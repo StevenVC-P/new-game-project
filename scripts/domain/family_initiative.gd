@@ -484,7 +484,8 @@ static func get_season_days(city: City, building_type: String) -> float:
 	var base: String = BuildingTiers.get_base_type(building_type)
 	var yields: Array[float] = []
 	if base == Building.BUILDING_FARM:
-		yields = EconomyBalance.FARM_SEASON_YIELD
+		# Under the farming year (S11) a grain field's food arrives at harvest.
+		yields = EconomyBalance.FARM_HARVEST_YIELD if TownHarvest.is_on(city) and building_type == Building.BUILDING_FARM else EconomyBalance.FARM_SEASON_YIELD
 	elif base == Building.BUILDING_HUNTER:
 		yields = EconomyBalance.HUNT_SEASON_YIELD
 	if yields.is_empty():
