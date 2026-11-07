@@ -30,6 +30,8 @@ extends SceneTree
 #                            then nearest the town centre; a family is found to work it as in play
 #   --repeat                 play each town twice and compare its monthly fingerprints (determinism)
 #   --seed=N                 only the town on the site with this seed
+#   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
+#                            (tests/sim/attention_observer.gd)
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -37,6 +39,7 @@ const TownBuildingCheck = preload("res://tests/sim/town_building_check.gd")
 const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
 const Layouts = preload("res://tests/sim/residential_layouts.gd")
 const Invariants = preload("res://tests/sim/economy_invariants.gd")
+const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -60,6 +63,10 @@ var left_out: Array = []
 var compact: String = ""
 # The commons' rules under it (TownCommons): reserve days and grant rule, "30:in_need".
 var commons: String = ""
+# Player activity (Player Agency A): where each town's monthly attention lines go ("" off), and the
+# town being played's label.
+var attention_log: String = ""
+var playing_label: String = ""
 # The deposit a workplace is best placed on, for choosing a commissioned site.
 const DEPOSIT_OF: Dictionary = {"quarry": "stone", "brickworks": "clay"}
 
@@ -101,6 +108,9 @@ func run() -> void:
 			repeat = true
 		elif argument.begins_with("--seed="):
 			only_seed = int(argument.trim_prefix("--seed="))
+		elif argument.begins_with("--attention-log="):
+			attention_log = argument.trim_prefix("--attention-log=")
+			DirAccess.make_dir_recursive_absolute(attention_log)
 	var groups: Dictionary = classify(collect_pool())
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
@@ -123,6 +133,7 @@ func run() -> void:
 					if only_seed >= 0 and int(site["seed"]) != only_seed:
 						continue
 					var start: int = from + index
+					playing_label = "%s_%s_%s_%d" % [environment, condition, policy, start]
 					var result: Dictionary = play(site, start, condition, policy)
 					if repeat:
 						var again: Dictionary = play(site, start, condition, policy)
@@ -274,6 +285,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
 		"departed": 0, "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
+	var attention = AttentionObserver.new() if attention_log != "" else null
 	scenario["each_day"] = func(town: City, day: int, player) -> void:
 		state["tick_usec"] = int(player.tick_usec)
 		state["days"] = day + 1
@@ -316,7 +328,17 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])))
 		state["ids"] = ids
 		state["departed"] = departed
+		# Player activity (Player Agency A): what the player is shown today, before the stand-in acts.
+		if attention != null:
+			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		act_as_player(town, day, policy, state)
+		if attention != null and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
+			var acts: int = int(state.get("player_acts", 0))
+			var line: Dictionary = attention.end_month(town, playing_label, day / Calendar.DAYS_PER_MONTH, acts - int(state.get("acts_counted", 0)))
+			line["acts_by_kind"] = (state.get("acts_by_kind_month", {}) as Dictionary).duplicate()
+			state["acts_by_kind_month"] = {}
+			state["acts_counted"] = acts
+			AttentionObserver.append(attention_log.path_join(playing_label + ".jsonl"), line)
 		for order: Dictionary in commissions:
 			if day == int(order["day"]):
 				var spot: Vector2i = choose_commission_site(town, str(order["type"]))
@@ -336,7 +358,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 		"investment_first":
 			if day == 0:
 				city.influence.set_priority(CommunityPriority.INVESTMENT)
-				state["player_acts"] = int(state.get("player_acts", 0)) + 1
+				note_act(state, "priority")
 		"overprotect":
 			if day == 7:
 				var size: Vector2i = city.logistics.map_size()
@@ -346,7 +368,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 						var to: Vector2i = (from + Vector2i.ONE * (TownWoodland.MAX_MARK_SIDE - 1)).min(size - Vector2i.ONE)
 						if not city.woodland.get_wooded_in_block(from, to).all(func(t: Vector2i) -> bool: return city.woodland.is_protected(t)):
 							city.woodland.protect_block(from, to)
-				state["player_acts"] = int(state.get("player_acts", 0)) + 1
+				note_act(state, "keep_woods")
 		"attentive":
 			if day % 7 != 0:
 				return
@@ -359,7 +381,14 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			for want: Array in [[food_short, TownInfluence.ACTIVITY_FOOD], [tools_short, TownInfluence.ACTIVITY_TOOLS], [wood_short, TownInfluence.ACTIVITY_WOOD]]:
 				if bool(want[0]) and not FocusedAppeal.is_active(city, str(want[1])):
 					FocusedAppeal.make(city, str(want[1]))
-					state["player_acts"] = int(state.get("player_acts", 0)) + 1
+					note_act(state, "appeal_" + str(want[1]))
+
+# A stand-in player's act, counted in all and by kind this month (Player Agency A).
+static func note_act(state: Dictionary, kind: String) -> void:
+	state["player_acts"] = int(state.get("player_acts", 0)) + 1
+	var kinds: Dictionary = state.get("acts_by_kind_month", {})
+	kinds[kind] = int(kinds.get(kind, 0)) + 1
+	state["acts_by_kind_month"] = kinds
 
 # The valid spot with the most of the workplace's deposit underfoot, then the nearest the stockpile.
 static func choose_commission_site(city: City, building_type: String) -> Vector2i:
