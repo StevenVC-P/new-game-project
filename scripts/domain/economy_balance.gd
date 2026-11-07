@@ -255,6 +255,14 @@ const HUNTER_FOOD_PER_DAY: float = 3.5
 const HUNTER_REACH: int = 6
 const HUNTER_FULL_WOODS_TILES: int = 40
 const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
+# Food kinds (sprint S10; TownFood). Each workplace's food is of a kind, and each kind spoils by its
+# share a day in the store, judged before any comparison from how such food keeps: grain about 10% a
+# year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
+# about half in 115. What leaves the store goes from the most perishable first.
+const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game"}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006}
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "vegetables", "grain"]
+
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach

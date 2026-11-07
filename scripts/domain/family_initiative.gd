@@ -629,6 +629,8 @@ static func get_use(city: City, good: String, days: int) -> float:
 	var use: float = 0.0
 	if good == TownInfluence.ACTIVITY_FOOD:
 		use += float(city.get_food_consumption_for_population(city.get_total_population())) * days
+		# What the store will lose to spoiling meanwhile (TownFood, sprint S10).
+		use += TownFood.get_expected_loss(city, days)
 	# The hearths' wood over the coming days, season by season (TownFuel).
 	if good == TownInfluence.ACTIVITY_WOOD:
 		use += TownFuel.get_need_over(city, days)

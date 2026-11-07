@@ -64,6 +64,11 @@ var tile: Vector2 = Vector2.ZERO
 # coordinates, which move; this does not. (-1, -1) where no planet is known (bounded maps).
 var global_site: Vector2i = Vector2i(-1, -1)
 var local_map: Array = []
+# The store's food by kind (TownFood, sprint S10): kind -> amount, summing to the food in store less
+# what is spoiling; its spoiling not yet a whole unit; and all it has lost to spoiling.
+var food_mix: Dictionary = {}
+var food_spoil_owed: float = 0.0
+var food_spoiled: int = 0
 var buildings: Array[Building] = []
 var households: Array[Household] = []
 var resources: Dictionary = {}
@@ -1036,6 +1041,8 @@ func tick():
 
 	resolve_soft_needs()
 	TownLedger.settle(self)
+	# The store's food, by kind, spoils (TownFood, sprint S10).
+	TownFood.advance_day(self)
 	if resources["food_shortage"] == true:
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
 
@@ -1400,6 +1407,8 @@ func apply_building_production(building: Building):
 			TownDeposits.extract(self, building, made)
 		# A catch comes out of the town's fish or game (TownLand, sprint S13).
 		land.note_catch(building, made)
+		if str(chain["output"]) == "food":
+			TownFood.note_made(self, building, made)
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):
