@@ -1025,6 +1025,9 @@ static func choose_site(city: City, household: Household, building_type: String)
 				var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
 				if lives_off_land:
 					score -= LAND_SITE_TILES * city.land.get_reach_factor_at(building_type, origin, size)
+				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
+					# A field is worth its soil (S12): tired land counts against a site as thin land does.
+					score -= LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
 				if score < best_score:
 					best = origin
 					best_score = score

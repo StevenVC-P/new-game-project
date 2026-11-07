@@ -55,6 +55,8 @@ func advance_day() -> void:
 		return
 	fish_stock = regrow(fish_stock, EconomyBalance.FISH_GROWTH_PER_YEAR)
 	game_stock = regrow(game_stock, EconomyBalance.GAME_GROWTH_PER_YEAR)
+	if (city.get_day_of_year() - 1) % Calendar.DAYS_PER_MONTH == 0:
+		advance_soil_month()
 	if city.get_day_of_year() != 1:
 		return
 	springs_seen += 1
@@ -66,6 +68,50 @@ func advance_day() -> void:
 	high_water_this_year = rng.randf() < EconomyBalance.HIGH_WATER_CHANCE
 	if high_water_this_year:
 		high_water_springs += 1
+
+# --- Soil (sprint S12) --------------------------------------------------------------------------
+
+# A field tile's fertility, 0 to 1 (kept on the tile only once it differs from new land's 1).
+static func get_tile_fertility(tile: Dictionary) -> float:
+	return float(tile.get("fertility", 1.0))
+
+# The mean fertility under a footprint: what a field there yields by.
+func get_fertility_at(origin: Vector2i, size: Vector2i) -> float:
+	if not has_map():
+		return 1.0
+	var total: float = 0.0
+	var tiles: int = 0
+	for y in range(origin.y, origin.y + size.y):
+		for x in range(origin.x, origin.x + size.x):
+			if y >= 0 and y < city.local_map.size() and x >= 0 and x < (city.local_map[y] as Array).size():
+				total += get_tile_fertility(city.local_map[y][x])
+				tiles += 1
+	return total / tiles if tiles > 0 else 1.0
+
+# Monthly: the soil under fields a family works tires; all farmland recovers toward new land's.
+func advance_soil_month() -> void:
+	var worked: Dictionary = {}
+	for building: Building in city.buildings:
+		if TownLogistics.is_field(building) and building.assigned_household_id >= 0:
+			for y in range(building.tile.y, building.tile.y + building.size.y):
+				for x in range(building.tile.x, building.tile.x + building.size.x):
+					worked[Vector2i(x, y)] = true
+	var tiring: float = EconomyBalance.SOIL_TIRING_PER_YEAR / 12.0
+	var recovery: float = EconomyBalance.SOIL_RECOVERY_PER_YEAR / 12.0
+	for y in range(city.local_map.size()):
+		var row: Array = city.local_map[y]
+		for x in range(row.size()):
+			var tile: Dictionary = row[x]
+			if tile["is_fertile"] != true:
+				continue
+			var fertility: float = get_tile_fertility(tile)
+			if worked.has(Vector2i(x, y)):
+				fertility -= tiring * fertility
+			fertility += recovery * (1.0 - fertility)
+			if fertility >= 0.9999:
+				tile.erase("fertility")
+			else:
+				tile["fertility"] = fertility
 
 # --- Fish and game stocks (sprint S13) ----------------------------------------------------------
 
@@ -134,6 +180,8 @@ func get_output_factor(building: Building) -> float:
 	var factor: float = 1.0
 	if TownLogistics.is_field(building):
 		factor *= (EconomyBalance.FARM_GROWTH_YIELD if TownHarvest.is_on(city) and TownHarvest.is_grain_field(building) else EconomyBalance.FARM_SEASON_YIELD)[season]
+		# The soil under it (S12).
+		factor *= get_fertility_at(building.tile, building.size)
 		if season == SEASON_SPRING and is_waterlogged(building):
 			factor *= EconomyBalance.HIGH_WATER_FIELD_YIELD
 	elif base == Building.BUILDING_FISHER:

@@ -44,6 +44,13 @@ const FARM_SEASON_YIELD: Array[float] = [0.8, 1.0, 1.4, 0.8]
 const FARM_GROWTH_YIELD: Array[float] = [2.0, 2.0, 0.0, 0.0]
 const FARM_HARVEST_YIELD: Array[float] = [0.0, 0.0, 4.0, 0.0]
 const HARVEST_PER_WORKER_DAY: float = 12.0
+# Soil (sprint S12; TownLand): each field tile's fertility, 1 when the land is new to the plough,
+# tires while a family crops it (SOIL_TIRING_PER_YEAR of what it has) and recovers toward 1 always
+# (SOIL_RECOVERY_PER_YEAR of what it lacks), so cropped without rest it settles near
+# RECOVERY / (RECOVERY + TIRING), about 0.62, and land left fallow comes back. A field yields by its
+# soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
+const SOIL_TIRING_PER_YEAR: float = 0.12
+const SOIL_RECOVERY_PER_YEAR: float = 0.2
 # Felling is winter work: woodcutters fell twice as fast in winter, marked woods or not.
 const WINTER_FELLING_FACTOR: float = 2.0
 const WOODCUTTER_WOOD_PER_DAY: float = 6.0
