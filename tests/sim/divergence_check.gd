@@ -280,6 +280,12 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
 	scenario["guided"] = policy == "guided"
+	# The steward also plans: fences round fields people walk through, storehouses by workplaces that
+	# lose their day to carrying (the stand-in's "planned").
+	scenario["planned"] = policy == "steward"
+	# And trades: builds a road out once it has wood to spare, and swaps surplus for shortage with the
+	# trader (the stand-in's "trades").
+	scenario["trades"] = policy == "steward"
 	var checker = Invariants.new()
 	checker.watch(city)
 	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
@@ -332,6 +338,15 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		if attention != null:
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		act_as_player(town, day, policy, state)
+		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
+		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
+			for _act in range(int(player.player_actions) - int(state.get("stand_in_acts", 0))):
+				note_act(state, "planning")
+			state["stand_in_acts"] = int(player.player_actions)
+		if policy == "steward" and town.trade.trades_made > int(state.get("trades_counted", 0)):
+			for _trade in range(town.trade.trades_made - int(state.get("trades_counted", 0))):
+				note_act(state, "trade")
+			state["trades_counted"] = town.trade.trades_made
 		if attention != null and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
 			var acts: int = int(state.get("player_acts", 0))
 			var line: Dictionary = attention.end_month(town, playing_label, day / Calendar.DAYS_PER_MONTH, acts - int(state.get("acts_counted", 0)))
@@ -382,6 +397,135 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				if bool(want[0]) and not FocusedAppeal.is_active(city, str(want[1])):
 					FocusedAppeal.make(city, str(want[1]))
 					note_act(state, "appeal_" + str(want[1]))
+		"steward":
+			# Player Agency B's informed baseline: the attentive player's appeals, and every existing lever
+			# a skilled player would reach for, weekly, through the game's own controls only.
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "attentive", state)
+			steward_trade(city, state)
+			steward_commission(city, state)
+			steward_till(city, state)
+
+# What the town is short of, read as a skilled player would: food for under three months, tools for
+# a season's upkeep, wood below what it needs through the next winter, wool when no one has clothing.
+static func get_shortages(city: City) -> Array[String]:
+	var short: Array[String] = []
+	if FamilyInitiative.get_food_days(city) < 90.0:
+		short.append("food")
+	if int(city.resources["tools"]) < 15:
+		short.append("tools")
+	if float(TownLedger.get_community(city, "wood")) < FamilyInitiative.get_wood_need(city):
+		short.append("wood")
+	if FamilyInitiative.get_unmet_need(city, "wool") != "":
+		short.append("wool")
+	return short
+
+# What the community could give without going short itself.
+static func get_spare(city: City, good: String) -> int:
+	var community: int = TownLedger.get_community(city, good)
+	match good:
+		"food":
+			return community - int(180.0 * city.get_food_consumption_for_population(city.get_total_population()))
+		"wood":
+			var need: float = FamilyInitiative.get_wood_need(city)
+			return community - int(need + FamilyInitiative.get_wood_margin(need))
+		"tools":
+			return community - 30
+	return community if FamilyInitiative.has_no_use(city, good) else 0
+
+# With a trader in town, swap the community's surplus for what the town is short of, a few lots a day.
+static func steward_trade(city: City, state: Dictionary) -> void:
+	if not city.trade.is_trader_here():
+		return
+	var short: Array[String] = get_shortages(city)
+	for _lot in range(3):
+		var chosen: int = -1
+		var lots: Array[Dictionary] = city.trade.get_lots()
+		for i in range(lots.size()):
+			if short.has(str(lots[i]["get"])) and get_spare(city, str(lots[i]["give"])) >= int(lots[i]["give_amount"]):
+				chosen = i
+				break
+		if chosen < 0 or not city.trade.accept_lot(chosen):
+			return
+
+# Open the tool trade when no one makes tools and they run short (the known tool gap): a tool mender
+# the player commissions, which a free family takes up as in play.
+static func steward_commission(city: City, state: Dictionary) -> void:
+	if int(city.resources["tools"]) >= 15 or FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) > 0:
+		return
+	for project: ConstructionProject in city.construction.projects:
+		if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_TOOLMAKER:
+			return
+	var spot: Vector2i = choose_commission_site(city, "tool_mender")
+	if spot.x >= 0 and city.construction.request_building("tool_mender", spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+		note_act(state, "commission_tools")
+
+# Families who want fields and find no farmland: mark the most tillable block near the stockpile.
+static func steward_till(city: City, state: Dictionary) -> void:
+	if not city.households.any(func(h: Household) -> bool: return h.blocked_work_type == Building.BUILDING_FARM) or not city.farmland.marked.is_empty():
+		return
+	city.logistics.ensure_ready()
+	var center: Vector2i = city.logistics.stockpile_tile
+	var best: Array = []
+	var best_score: float = -INF
+	var size: Vector2i = city.logistics.map_size()
+	for y in range(0, size.y - 5, 3):
+		for x in range(0, size.x - 5, 3):
+			var tillable: int = city.farmland.get_tillable_in_block(Vector2i(x, y), Vector2i(x + 5, y + 5)).size()
+			var score: float = tillable * 10.0 - Vector2(x + 3, y + 3).distance_to(Vector2(center))
+			if tillable >= 12 and score > best_score:
+				best_score = score
+				best = [Vector2i(x, y), Vector2i(x + 5, y + 5)]
+	if not best.is_empty() and city.farmland.mark_block(best[0], best[1]) > 0:
+		note_act(state, "till")
+
+# Outcomes beyond survival (Player Agency B; owner, 2026-11-07): specialization (distinct trades
+# worked), productive capacity (the town's workplaces' daily output, in grain), food security (days
+# of food in store and larders), prosperity and its spread (household wealth: median and Gini), and
+# culture (distinct values held, and how evenly: entropy in bits).
+static func agency_measures(city: City) -> Dictionary:
+	var trades: Dictionary = {}
+	var capacity: float = 0.0
+	for building: Building in city.buildings:
+		if not building.is_production_building() or building.assigned_household_id < 0:
+			continue
+		var base: String = BuildingTiers.get_base_type(building.type)
+		trades[base] = true
+		var chain: Dictionary = EconomyBalance.PRODUCTION.get(base, {})
+		if not chain.is_empty():
+			capacity += city.get_base_building_output_amount(building.type) * float(EconomyBalance.VALUE_IN_GRAIN.get(str(chain["output"]), 1.0))
+	var wealth: Array[float] = []
+	for household: Household in city.households:
+		wealth.append(TownMarket.get_wealth(household) if TownCompact.is_set(city) else household.larder)
+	wealth.sort()
+	var gini: float = 0.0
+	var total: float = 0.0
+	for i in range(wealth.size()):
+		gini += (2.0 * (i + 1) - wealth.size() - 1) * wealth[i]
+		total += wealth[i]
+	gini = gini / (wealth.size() * total) if total > 0.0 and wealth.size() > 0 else 0.0
+	var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
+	var held: float = 0.0
+	for value: String in counts:
+		held += float(counts[value])
+	var entropy: float = 0.0
+	for value: String in counts:
+		var p: float = float(counts[value]) / held
+		entropy -= p * log(p) / log(2.0)
+	var larders: float = 0.0
+	for household: Household in city.households:
+		larders += household.larder
+	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	return {
+		"trades_worked": trades.size(),
+		"capacity_grain": snappedf(capacity, 0.1),
+		"food_days": snappedf((float(city.resources["food"]) + larders) / eats, 0.1),
+		"wealth_median": snappedf(wealth[wealth.size() / 2], 0.1) if not wealth.is_empty() else 0.0,
+		"wealth_gini": snappedf(gini, 0.001),
+		"values_held": counts.size(),
+		"value_entropy": snappedf(entropy, 0.01),
+	}
 
 # A stand-in player's act, counted in all and by kind this month (Player Agency A).
 static func note_act(state: Dictionary, kind: String) -> void:
@@ -511,6 +655,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["failure"] = city.households.size() < EconomyBalance.FOUNDING_FAMILIES
 	m["people"] = city.get_total_population()
 	m["households"] = city.households.size()
+	# Player Agency B: outcomes beyond survival.
+	m["agency"] = agency_measures(city)
 	m["departed"] = int(city.resources.get("departed_households", 0))
 	m["arrived"] = int(city.resources.get("arrived_households", 0))
 	m["old_age"] = int(state["old_age"])
