@@ -410,6 +410,8 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				steward_commission(city, state)
 			if not city.has_meta("steward_no_till"):
 				steward_till(city, state)
+			if not city.has_meta("steward_no_homes"):
+				steward_homes(city, state)
 
 # What the town is short of, read as a skilled player would: food for under three months, tools for
 # a season's upkeep, wood below what it needs through the next winter, wool when no one has clothing.
@@ -464,6 +466,37 @@ static func steward_commission(city: City, state: Dictionary) -> void:
 	var spot: Vector2i = choose_commission_site(city, "tool_mender")
 	if spot.x >= 0 and city.construction.request_building("tool_mender", spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
 		note_act(state, "commission_tools")
+
+# Room for homes running out (HomeSites): new families form only into an empty house, and families
+# build homes only on land set aside for them, which only the player marks (the starting land is
+# modest by design, owner 2026-10-31). Mark the 7x7 block with the most room for homes, sparing
+# farmland, nearest the heart.
+static func steward_homes(city: City, state: Dictionary) -> void:
+	if HomeSites.count_room(city) >= 3:
+		return
+	city.logistics.ensure_ready()
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var size: Vector2i = city.logistics.map_size()
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = -INF
+	for y in range(0, size.y - 6, 2):
+		for x in range(0, size.x - 6, 2):
+			var room: int = 0
+			var fields: int = 0
+			for yy in range(y, y + 7):
+				for xx in range(x, x + 7):
+					var tile: Vector2i = Vector2i(xx, yy)
+					if HomeSites.get_land(city, tile) != HomeSites.LAND_NONE:
+						continue
+					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
+						room += 1
+						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
+			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5
+			if room >= 12 and score > best_score:
+				best_score = score
+				best = Vector2i(x, y)
+	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
+		note_act(state, "home_land")
 
 # Families who want fields and find no farmland: mark the most tillable block near the stockpile.
 static func steward_till(city: City, state: Dictionary) -> void:
