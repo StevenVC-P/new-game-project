@@ -101,6 +101,11 @@ var compact_given: Dictionary = {}
 # families asking their neighbours: times asked, food given, and the month each pair last counted.
 var commons_reserve_days: int = 0
 var commons_grants: String = "none"
+# Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
+# sites; what it has paid, and the days worked for it.
+var commons_relief: bool = false
+var commons_relief_paid: int = 0
+var commons_relief_days: int = 0
 var commons_granted: Dictionary = {}
 var commons_help_asked: int = 0
 var commons_help_given: float = 0.0

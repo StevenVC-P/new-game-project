@@ -32,12 +32,60 @@ static func build(context: Dictionary) -> Array:
 	if city.social.enabled:
 		blocks.append_array(get_wisdom(city))
 	if city.influence.enabled:
+		blocks.append_array(get_asks(city))
 		blocks.append_array(get_priorities(city))
 		blocks.append_array(get_stores(city))
 	if city.social.enabled:
 		blocks.append_array(get_customs(city))
 		blocks.append_array(get_regard(city))
 		blocks.append_array(get_gathering(city))
+	return blocks
+
+# The community's asks (FocusedAppeal; docs/PLAYER_AUTHORITY_INVESTIGATION.md): each standing ask,
+# who raised it, how many families it still waits for and who has answered, with buttons to ask for
+# one family more or take it back; then the work the player may ask for.
+static func get_asks(city: City) -> Array:
+	var gathering: bool = FocusedAppeal.is_gathering_view(city)
+	var blocks: Array = [{"kind": "heading", "text": "What the community asks"}]
+	if gathering:
+		blocks.append({"kind": "text", "text": "Families learn what the town needs from what the gathering asks. It meets once a month and asks for what everyone can see the town lacks; you can ask before a need shows, ask for more, or have it leave an ask. An ask ends once enough families have answered it.", "muted": true})
+	else:
+		blocks.append({"kind": "text", "text": "An ask draws families toward one kind of work until enough have taken it up.", "muted": true})
+	var standing: Array[String] = []
+	for good: String in city.influence.appeals.keys():
+		if FocusedAppeal.is_active(city, good):
+			standing.append(good)
+	standing.sort()
+	for good: String in standing:
+		var appeal: Dictionary = city.influence.appeals[good]
+		var name: String = GoodsNeedBucketHelper.get_good_display_name(good)
+		var buttons: Array = []
+		if FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
+			buttons.append({"text": "One more family", "action": {"action": "ask_more", "good": good}})
+		buttons.append({"text": "Withdraw", "action": {"action": "withdraw_ask", "good": good}})
+		var muted: Array = []
+		if gathering and not FocusedAppeal.is_by_player(appeal):
+			muted.append("Withdrawn, the gathering leaves it for %d days." % FocusedAppeal.SET_ASIDE_DAYS)
+		var weight: float = float(appeal.get("weight", FocusedAppeal.NEED_WEIGHT))
+		var tone: String = SP.TONE_ALERT if gathering and weight >= FocusedAppeal.URGENT_WEIGHT else SP.TONE_INFO
+		blocks.append({"kind": "card", "title": name, "tag": "your ask" if FocusedAppeal.is_by_player(appeal) else "the gathering's", "tone": tone, "lines": FocusedAppeal.describe(city, good), "muted": muted, "buttons": buttons, "columns": 2})
+	var asks: Array = []
+	for good: String in FocusedAppeal.get_askable(city):
+		if standing.has(good):
+			continue
+		asks.append({"text": GoodsNeedBucketHelper.get_good_display_name(good), "action": {"action": "ask_more", "good": good}})
+	if not asks.is_empty():
+		var lines: Array = ["Ask for a family to take up work making it. Families answer by their own reasons, skill and land; none is bound to."]
+		var set_aside: Array[String] = []
+		for good: String in city.influence.asks_set_aside.keys():
+			if city.construction.day - int(city.influence.asks_set_aside[good]) < FocusedAppeal.SET_ASIDE_DAYS:
+				set_aside.append(GoodsNeedBucketHelper.get_good_display_name(good).to_lower())
+		var muted: Array = []
+		if gathering and not set_aside.is_empty():
+			muted.append("The gathering leaves, at your word: " + ", ".join(set_aside) + ".")
+		blocks.append({"kind": "card", "title": "Ask for work", "lines": lines, "muted": muted, "buttons": asks, "columns": 2})
+	if gathering:
+		blocks.append({"kind": "text", "text": "Asks raised by the gathering so far: %d; answered: %d." % [city.influence.asks_raised, city.influence.appeals_answered], "muted": true})
 	return blocks
 
 static func get_priorities(city: City) -> Array:
@@ -51,7 +99,10 @@ static func get_priorities(city: City) -> Array:
 	var changes: int = city.social.get_recent_policy_changes() if city.social.enabled else 0
 	if city.social.enabled:
 		muted.append("Changed %d time%s in the last %d days; families lose trust in a gathering that changes its mind %d times." % [changes, "" if changes == 1 else "s", TownSocial.POLICY_WINDOW_DAYS, TownSocial.MANY_CHANGES])
-	blocks.append({"kind": "card", "title": "What the community puts first", "tag": CommunityPriority.get_display_name(current).to_lower(), "lines": [PRIORITY_ASKS[current]], "muted": muted, "buttons": buttons, "columns": 2, "tone": SP.TONE_CAUTION if changes >= TownSocial.MANY_CHANGES - 1 else ""})
+	var asks_text: Array = [PRIORITY_ASKS[current]]
+	if FocusedAppeal.is_gathering_view(city) and current in [CommunityPriority.FOOD, CommunityPriority.INVESTMENT]:
+		asks_text.append("Families choosing their work answer the community's asks above; the priority leans only on improving work.")
+	blocks.append({"kind": "card", "title": "What the community puts first", "tag": CommunityPriority.get_display_name(current).to_lower(), "lines": asks_text, "muted": muted, "buttons": buttons, "columns": 2, "tone": SP.TONE_CAUTION if changes >= TownSocial.MANY_CHANGES - 1 else ""})
 	var earlier: Array[String] = influence.get_earlier_asks()
 	if not earlier.is_empty():
 		var names: Array[String] = []
@@ -189,6 +240,10 @@ static func get_commons_card(city: City) -> Dictionary:
 		"Hungry families ask the families they know; %d times so far, %d food given." % [city.commons_help_asked, roundi(city.commons_help_given)],
 		"Granted to families so far: %d goods. Families judge whether grants are fair." % granted,
 	]
+	buttons.append({"text": "Relief work: %s" % ("on" if city.commons_relief else "off"), "toggle": true, "active": city.commons_relief, "action": {"action": "set_commons_relief", "on": not city.commons_relief}})
+	if city.commons_relief:
+		lines.append("Families in need earn %d food a day from the commons for spare time on the town's sites." % EconomyBalance.RELIEF_FOOD_PER_DAY)
+		muted.append("Relief paid so far: %d food for %d days of work." % [city.commons_relief_paid, city.commons_relief_days])
 	var tone: String = ""
 	if TownCommons.get_reserve(city) > 0 and TownLedger.get_community(city, "food") <= TownCommons.get_reserve(city):
 		lines.append("The commons holds no more than the reserve: the table feeds only families in danger, and others go short first.")

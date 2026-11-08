@@ -1266,6 +1266,12 @@ func apply_city_action(option_data: Dictionary) -> void:
 		city.influence.set_priority(str(option_data["priority"]))
 	elif action == "make_appeal":
 		FocusedAppeal.make(city, str(option_data["good"]))
+	elif action == "ask_more":
+		FocusedAppeal.ask_more(city, str(option_data["good"]))
+	elif action == "withdraw_ask":
+		FocusedAppeal.withdraw(city, str(option_data["good"]))
+	elif action == "set_commons_relief":
+		TownCommons.set_relief(city, bool(option_data["on"]))
 	elif action == "keep_hunting_ground":
 		for building: Building in city.buildings:
 			if building.id == int(option_data["building"]):

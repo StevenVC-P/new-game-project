@@ -49,6 +49,11 @@ const ELDER_SLOTS: int = 3
 # A lesson that bears out the town's wisdom: as if the family held the value at strength 1 (owner,
 # 2026-10-31). Lessons' value terms run 0.3-0.6 a level; this is their middle.
 const WISDOM_LESSON_SUPPORT: float = 0.5
+# A wisdom long held frames lessons more readily (docs/PLAYER_AUTHORITY_INVESTIGATION.md: culture
+# cultivated over a generation compounds): this much more support for each full year it has been
+# held, up to WISDOM_LESSON_SUPPORT_MAX.
+const WISDOM_SUPPORT_PER_YEAR: float = 0.25
+const WISDOM_LESSON_SUPPORT_MAX: float = 1.5
 # Conduct becomes an experience when a family has met a wisdom's choice this often, at most once
 # a season for each wisdom.
 const LESSON_MIN_ACTS: int = 2
@@ -175,6 +180,20 @@ static func review(city: City) -> void:
 const SHORT_ASKS: Dictionary = {ENDURE: "give to its neighbours", RESPECT: "defer to others' claims", PREPARE: "keep something back", PRIDE: "put its effort into its work"}
 
 # --- What families learn --------------------------------------------------------------------------
+
+# The support a held wisdom gives a lesson bearing it out: WISDOM_LESSON_SUPPORT when first chosen,
+# growing with each year the town has held it (the longest-held wisdom framing that value). 0 when
+# no held wisdom frames it.
+static func get_lesson_support(city: City, value_id: String, direction: int) -> float:
+	if direction <= 0 or value_id == "":
+		return 0.0
+	var support: float = 0.0
+	for wisdom: String in city.social.wisdoms:
+		if not (QUALITIES[wisdom] as Array).has(value_id):
+			continue
+		var years: int = maxi(0, city.construction.day - int(city.social.wisdom_days.get(wisdom, city.construction.day))) / Calendar.DAYS_PER_YEAR
+		support = maxf(support, minf(WISDOM_LESSON_SUPPORT_MAX, WISDOM_LESSON_SUPPORT + WISDOM_SUPPORT_PER_YEAR * years))
+	return support
 
 # Whether a lesson bears out a wisdom the town holds (HouseholdMemory.experience adds
 # WISDOM_LESSON_SUPPORT to it).

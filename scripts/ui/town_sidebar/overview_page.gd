@@ -84,6 +84,8 @@ static func get_summary(city: City) -> Array:
 	if food["severity"] != "danger":
 		food_value += " — %d days stored" % days
 	blocks.append({"kind": "status", "label": "Food", "value": food_value, "tone": severity_tone(food["severity"]), "detail": "Families are going hungry" if food["severity"] == "danger" else ""})
+	if city.influence.enabled:
+		blocks.append_array(get_forecast(city))
 
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])
@@ -131,6 +133,25 @@ static func get_summary(city: City) -> Array:
 	else:
 		blocks.append({"kind": "status", "label": "Building", "value": "%d site%s, %d famil%s at work today" % [construction.projects.size(), "" if construction.projects.size() == 1 else "s", construction.builders_today.size(), "y" if construction.builders_today.size() == 1 else "ies"], "tone": SP.TONE_INFO})
 	blocks.append({"kind": "status", "label": "Newcomers", "value": HouseholdMigration.get_arrival_blocker_text(HouseholdMigration.get_arrival_blocker(city)), "tone": SP.TONE_NEUTRAL})
+	return blocks
+
+# The season ahead (docs/PLAYER_AUTHORITY_INVESTIGATION.md: the player's edge is foresight): food in
+# store, in larders and coming from the town's work over the next months, and wood to the end of the
+# next winter, each against what the town will use. The same figures families weigh.
+static func get_forecast(city: City) -> Array:
+	var blocks: Array = []
+	var months: int = FamilyInitiative.SURVIVAL_HORIZON_DAYS / Calendar.DAYS_PER_MONTH
+	var coverage: float = FamilyInitiative.get_food_coverage(city)
+	if not is_inf(coverage):
+		var tone: String = SP.TONE_ALERT if coverage < 1.0 else SP.TONE_CAUTION if coverage < 1.25 else SP.TONE_GOOD
+		blocks.append({"kind": "status", "label": "Food ahead", "value": "%d%% of the next %d months" % [roundi(coverage * 100.0), months], "tone": tone, "detail": "in store and coming, against what the town will eat"})
+	var need: float = FamilyInitiative.get_wood_need(city)
+	if need > 0.0:
+		var days: int = Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1) + (Calendar.DAYS_PER_YEAR if city.get_season_index() == 3 else 0)
+		var held: float = float(TownLedger.get_community(city, "wood")) if TownCompact.is_set(city) else float(int(city.resources["wood"]))
+		var wood: float = (held + FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * days) / need
+		var tone: String = SP.TONE_ALERT if wood < 1.0 else SP.TONE_CAUTION if wood < 1.25 else SP.TONE_GOOD
+		blocks.append({"kind": "status", "label": "Wood ahead", "value": "%d%% to the end of winter" % roundi(wood * 100.0), "tone": tone, "detail": "in store and coming, against hearths, upkeep and building"})
 	return blocks
 
 static func get_work_status(city: City, labor: Dictionary) -> Dictionary:
@@ -260,7 +281,20 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var labor: Dictionary = pressure["labor"]
 	if labor["severity"] == "danger" or labor["severity"] == "warning":
 		var unstaffed: int = int(labor["values"]["unassigned_jobs"])
-		cards.append(make_card(45, severity_tone(labor["severity"]), "Workplaces stand empty", ["%d workplace%s no family to work %s." % [unstaffed, " has" if unstaffed == 1 else "s have", "it" if unstaffed == 1 else "them"], "Select one to see who could take it."], []))
+		var lines: Array = ["%d workplace%s no family to work %s." % [unstaffed, " has" if unstaffed == 1 else "s have", "it" if unstaffed == 1 else "them"], "Select one to see who could take it."]
+		var buttons: Array = []
+		if families_lead:
+			var goods: Array[String] = []
+			for building: Building in city.buildings:
+				var good: String = FamilyInitiative.get_activity(building.type)
+				if building.assigned_household_id < 0 and good != "" and not goods.has(good) and FocusedAppeal.get_askable(city).has(good):
+					goods.append(good)
+			for good: String in goods:
+				if FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
+					buttons.append(get_ask_button(city, good))
+			if not buttons.is_empty():
+				lines.append("Families take up empty work when it suits them; the gathering can ask for it.")
+		cards.append(make_card(45, severity_tone(labor["severity"]), "Workplaces stand empty", lines, buttons))
 
 	if city.social.enabled:
 		var open: int = city.social.disputes.filter(func(d: Dictionary) -> bool: return not bool(d["settled"])).size()
@@ -379,6 +413,8 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 				title = "Timber is running out"
 				lines.append("The trees round %d woodcutter%s now give %d%% of the wood they did." % [count, plural, share])
 				lines.append("Felled land grows young woods again only slowly; keeping woods saves them for later.")
+				lines.append("Woodcutters fell woods marked for clearing before any others, wherever they are.")
+				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
 			"pasture":
 				title = "Grazing land is being lost"
 				lines.append("The open ground round %d grazing workplace%s now feeds %d%% of the flock it did." % [count, plural, share])
@@ -557,11 +593,20 @@ static func get_food_causes(city: City) -> Array:
 		causes.append("%d famil%s already going hungry." % [hungry, "y is" if hungry == 1 else "ies are"])
 	return causes
 
-# A focused appeal for a good, with who would likely answer, and its button while none stands.
+# A focused appeal for a good, with who would likely answer, and its button while none stands (or,
+# under the gathering's view, a button asking for one family more than the standing ask).
 static func add_appeal_response(city: City, good: String, text: String, lines: Array, buttons: Array) -> void:
 	lines.append_array(FocusedAppeal.describe(city, good))
 	if not FocusedAppeal.is_active(city, good):
 		buttons.append({"text": text, "action": {"action": "make_appeal", "good": good}})
+	elif FocusedAppeal.is_gathering_view(city) and FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
+		buttons.append(get_ask_button(city, good))
+
+# A button asking for one more family at the work making `good` (FocusedAppeal.ask_more).
+static func get_ask_button(city: City, good: String) -> Dictionary:
+	var remaining: int = FocusedAppeal.get_remaining(city, good) if FocusedAppeal.is_active(city, good) else 0
+	var name: String = GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
+	return {"text": "Ask: %d famil%s on %s" % [remaining + 1, "y" if remaining == 0 else "ies", name], "action": {"action": "ask_more", "good": good}}
 
 # What the player could do about food, with what each costs; nothing is prescribed.
 static func get_food_responses(city: City, lines: Array) -> Array:

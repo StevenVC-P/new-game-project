@@ -294,6 +294,11 @@ const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
 # about half in 115. What leaves the store goes from the most perishable first.
 const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
 const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006}
+# Food kept under a storehouse's roof, raised and dry, spoils at this share of the open rate, up to
+# STOREHOUSE_FOOD_KEPT a storehouse (judged 2026-11-08, before any comparison: the answer to S10's
+# spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
+const STOREHOUSE_SPOIL_FACTOR: float = 0.4
+const STOREHOUSE_FOOD_KEPT: float = 600.0
 const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "vegetables", "grain"]
 
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
@@ -430,6 +435,12 @@ const HELP_KEEPS_FOOD_DAYS: int = 30
 # run: reading danger only from hardship and severe months, families left without ever counting
 # as in danger while the reserve held food.
 const DANGER_SHORT_DAYS: int = 5
+# Relief work (TownCommons.offers_relief; docs/PLAYER_AUTHORITY_INVESTIGATION.md, E4): food the commons
+# pays a family in need for each day it gives its spare time to a communal site. About what that
+# fifth of a working day would make on a farm (judged 2026-11-08, before any comparison), and half
+# what a family of four eats in a day. Its pull on the family's choice to help.
+const RELIEF_FOOD_PER_DAY: int = 1
+const RELIEF_WEIGHT: float = 2.0
 
 # --- The market day (sprint S9; TownMarket) ---
 # Monthly, families barter what they hold beyond their own needs, food the medium. A family keeps

@@ -149,7 +149,7 @@ static func gather(city: City) -> void:
 			continue
 		if standing.is_empty():
 			influence.asks_raised += 1
-		influence.appeals[good] = {"day": day, "producers": FamilyInitiative.count_producers(city, good), "wanted": int(need["wanted"]), "by": BY_GATHERING, "weight": float(need["weight"]), "until": day + GATHERING_INTERVAL_DAYS + 1, "reason": str(need["reason"])}
+		influence.appeals[good] = {"day": day, "producers": FamilyInitiative.count_producers(city, good), "wanted": int(need["wanted"]), "by": BY_GATHERING, "weight": float(need["weight"]), "until": day + GATHERING_INTERVAL_DAYS + 1, "reason": str(need["reason"]), "voice": city.social.speaker_id if city.social.enabled else -1}
 
 # How near hunger the town is, as its families judge it at the meeting: hunger near (the outlook) or
 # a town growing less than it eats, the larger (as FamilyInitiative.get_hardship weighs them).
@@ -296,15 +296,24 @@ static func describe(city: City, good: String) -> Array:
 	var lines: Array = []
 	if is_active(city, good):
 		var appeal: Dictionary = city.influence.appeals[good]
-		lines.append("The gathering %s (%d days ago, for %d more); families weigh it for themselves." % [ASKS[good], city.construction.day - int(appeal["day"]), APPEAL_DAYS - (city.construction.day - int(appeal["day"]))])
+		var who: String = "at your word" if is_by_player(appeal) else "at its own meeting"
+		var voice: int = int(appeal.get("voice", -1))
+		if not is_by_player(appeal) and voice >= 0 and city.social.find(voice) != null:
+			who = "at the Speaker's call, %s" % city.get_household_label(voice)
+		lines.append("The gathering %s (%s, %d days ago, for %d more); families weigh it for themselves." % [describe_ask(city, good), who, city.construction.day - int(appeal["day"]), get_until(appeal) - city.construction.day])
+		var answered: Array[String] = []
+		for household: Household in get_answered(city, good):
+			answered.append(city.get_household_label(household.id))
+		if not answered.is_empty():
+			lines.append("Answered so far by " + ", ".join(answered) + ".")
 		return lines
 	var responses: Array[Dictionary] = get_responses(city, good)
 	var likely: Array = responses.filter(func(r: Dictionary) -> bool: return r["outlook"] == LIKELY or r["outlook"] == MIGHT)
 	if likely.is_empty():
-		lines.append("If the gathering %s, no family is likely to answer now." % ASKS[good])
+		lines.append("If the gathering %s, no family is likely to answer now." % get_ask_text(good))
 	else:
 		var names: Array[String] = []
 		for response: Dictionary in likely.slice(0, 2):
 			names.append("%s %s answer (%s)" % [city.get_household_label((response["household"] as Household).id), "would likely" if response["outlook"] == LIKELY else "might", "; ".join(response["reasons"])])
-		lines.append("If the gathering %s: %s." % [ASKS[good], "; ".join(names)])
+		lines.append("If the gathering %s: %s." % [get_ask_text(good), "; ".join(names)])
 	return lines

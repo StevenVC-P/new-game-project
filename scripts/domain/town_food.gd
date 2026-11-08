@@ -32,9 +32,10 @@ static func get_mix_total(city: City) -> float:
 static func advance_day(city: City) -> void:
 	reconcile(city)
 	var spoiling: float = 0.0
+	var kept: float = get_kept_factor(city)
 	for kind: String in city.food_mix:
 		var amount: float = float(city.food_mix[kind])
-		var lost: float = amount * float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0))
+		var lost: float = amount * float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)) * kept
 		city.food_mix[kind] = amount - lost
 		spoiling += lost
 	city.food_spoil_owed += spoiling
@@ -64,6 +65,19 @@ static func reconcile(city: City) -> void:
 # The food the store will lose to spoiling over the coming days, at today's make-up.
 static func get_expected_loss(city: City, days: int) -> float:
 	var loss: float = 0.0
+	var kept: float = get_kept_factor(city)
 	for kind: String in city.food_mix:
-		loss += float(city.food_mix[kind]) * (1.0 - pow(1.0 - float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)), days))
+		loss += float(city.food_mix[kind]) * (1.0 - pow(1.0 - float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)) * kept, days))
 	return loss
+
+# How fast the store spoils against the open rate: the share of it kept under storehouse roofs
+# spoils at STOREHOUSE_SPOIL_FACTOR.
+static func get_kept_factor(city: City) -> float:
+	var total: float = get_mix_total(city)
+	if total <= 0.0:
+		return 1.0
+	var roofs: int = 0
+	for building: Building in city.buildings:
+		roofs += 1 if building.type == "storehouse" else 0
+	var covered: float = clampf(roofs * EconomyBalance.STOREHOUSE_FOOD_KEPT / total, 0.0, 1.0)
+	return 1.0 - covered * (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR)

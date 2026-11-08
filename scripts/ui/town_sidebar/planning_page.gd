@@ -51,6 +51,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "heading", "text": "Shared works", "note": "paid from the stores"})
 		blocks.append({"kind": "text", "text": "Roads, stores and the watch serve everyone. Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return SHARED_WORKS.has(id), false))
+		blocks.append({"kind": "text", "text": "A storehouse shortens the carrying of workplaces near it, and keeps up to %d food dry: food under its roof spoils at %d%% of the open rate (%d%% of the store is covered now)." % [roundi(EconomyBalance.STOREHOUSE_FOOD_KEPT), roundi(EconomyBalance.STOREHOUSE_SPOIL_FACTOR * 100.0), roundi((1.0 - TownFood.get_kept_factor(city)) / (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR) * 100.0)], "muted": true})
 		var private: Array = [{"kind": "text", "text": "Families build their own homes and choose their own work. Commissioning places a building for them, paid from the stores, for when one is wanted just there.", "muted": true}]
 		private.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return not SHARED_WORKS.has(id), true))
 		blocks.append({"kind": "gap", "size": 4.0})
