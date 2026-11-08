@@ -10,6 +10,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 - **On `develop`:** Phase 1 (`docs/phase1/`: land from position without floors, the land-use record, Stage C foundations, E13 V0, scale check and benchmark, X1 and X4), and S13 fish and game stocks.
 - **Built and held for the owner's review:** S10, S11 (behind a switch), S12, S14 (`docs/phase2/S10_S12_S14_review.md`, `docs/phase2/OPEN_QUESTIONS.md`), on the stacked branches `feature/p2-s10-food` … `feature/p2-s14-livestock` (worktree `../ngg-p1`).
 - **Player Agency A and B** (owner, 2026-11-07): on `feature/player-agency` (worktree `../ngg-agency`), not to be merged or pushed without the owner's approval.
+- **Player authority investigation** (owner brief 2026-11-08): `docs/PLAYER_AUTHORITY_INVESTIGATION.md` on `docs/player-authority-investigation`. Design only, nothing built; its nine decisions wait for the owner.
 - **Playtests deferred, not dropped:** checkpoints 0 and 1 are owed when the owner returns.
 
 - **Economic Foundations:** backlog and sprint cards in `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`, tests and evidence in `docs/ECONOMIC_FOUNDATIONS_TEST_PLAN.md`, sprint reports in `docs/economic_foundations/`.
