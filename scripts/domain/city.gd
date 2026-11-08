@@ -1018,8 +1018,10 @@ func tick():
 	# A day after families look at their homes, and from the first day, so founders take up work
 	# at once.
 	if influence.enabled and construction.day % FamilyInitiative.INTERVAL_DAYS == 1:
+		# Under the gathering's view, families choose by what the gathering last said (it meets first).
+		FocusedAppeal.gather(self)
 		FamilyInitiative.advance(self)
-	if influence.enabled and not influence.appeals.is_empty():
+	if influence.enabled and (not influence.appeals.is_empty() or FocusedAppeal.is_gathering_view(self)):
 		FocusedAppeal.advance_day(self)
 	social.advance_day()
 	land.advance_day()

@@ -27,6 +27,9 @@ const RULE_PRIORITIES: String = "priorities"
 const WORK_GROUND_KEY: String = "work_ground"
 const WORK_GROUND: String = WORK_GROUND_KEY
 
+const VIEW_DIRECT: String = "direct"
+const VIEW_GATHERING: String = "gathering"
+
 var _city_ref: WeakRef = null
 var city: City:
 	get:
@@ -86,9 +89,22 @@ var larder_eaten_short: float = 0.0
 var household_short_days: int = 0
 var food_gifts: int = 0
 var food_gift_units: float = 0.0
-# Focused appeals standing (FocusedAppeal): good -> {"day", "producers"}; and for balance tools, how
-# many were made, answered, and decisions they tipped.
+# Focused appeals standing (FocusedAppeal), the community's asks: good -> {"day", "producers",
+# "wanted", "by", "weight", "until", "reason"}; and for balance tools, how many were made, answered,
+# and decisions they tipped.
 var appeals: Dictionary = {}
+# How families learn what the town needs (docs/PLAYER_AUTHORITY_INVESTIGATION.md):
+# VIEW_DIRECT, each family reads the whole town's state itself (the rules before 2026-11-08);
+# VIEW_GATHERING, the town's needs reach a family only as the community's asks, which the gathering
+# raises at its monthly meeting (FocusedAppeal.gather) and the player posts, sizes and withdraws.
+var town_view: String = VIEW_DIRECT
+# The day of the gathering's last meeting, and the asks the player told it to leave: good -> day.
+var gathering_day: int = -1
+var asks_set_aside: Dictionary = {}
+var asks_raised: int = 0
+# How near hunger the gathering judged the town at its last meeting (FocusedAppeal.get_food_danger):
+# under its view, what families weigh as the town's hunger until it meets again.
+var gathering_food_danger: float = 0.0
 var appeals_made: int = 0
 var appeals_answered: int = 0
 var appeals_tipped: int = 0

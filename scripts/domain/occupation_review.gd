@@ -210,8 +210,14 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).
+# Under the gathering's view, what families know of it: an urgent ask standing for that good.
 static func get_danger(city: City, own: String) -> float:
 	var worst: float = 0.0
+	if FocusedAppeal.is_gathering_view(city):
+		for good: String in city.influence.appeals.keys():
+			if good != own and FocusedAppeal.is_active(city, good) and float(city.influence.appeals[good].get("weight", 0.0)) >= FocusedAppeal.URGENT_WEIGHT:
+				worst = 1.0
+		return worst
 	for good: String in FamilyInitiative.ACTIVITIES:
 		if good != own:
 			worst = maxf(worst, FamilyInitiative.get_shortage(city, good))
