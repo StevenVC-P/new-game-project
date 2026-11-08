@@ -484,7 +484,8 @@ static func get_season_days(city: City, building_type: String) -> float:
 	var base: String = BuildingTiers.get_base_type(building_type)
 	var yields: Array[float] = []
 	if base == Building.BUILDING_FARM:
-		yields = EconomyBalance.FARM_SEASON_YIELD
+		# Under the farming year (S11) a grain field's food arrives at harvest.
+		yields = EconomyBalance.FARM_HARVEST_YIELD if TownHarvest.is_on(city) and building_type == Building.BUILDING_FARM else EconomyBalance.FARM_SEASON_YIELD
 	elif base == Building.BUILDING_HUNTER:
 		yields = EconomyBalance.HUNT_SEASON_YIELD
 	if yields.is_empty():
@@ -629,6 +630,8 @@ static func get_use(city: City, good: String, days: int) -> float:
 	var use: float = 0.0
 	if good == TownInfluence.ACTIVITY_FOOD:
 		use += float(city.get_food_consumption_for_population(city.get_total_population())) * days
+		# What the store will lose to spoiling meanwhile (TownFood, sprint S10).
+		use += TownFood.get_expected_loss(city, days)
 	# The hearths' wood over the coming days, season by season (TownFuel).
 	if good == TownInfluence.ACTIVITY_WOOD:
 		use += TownFuel.get_need_over(city, days)
@@ -1022,6 +1025,9 @@ static func choose_site(city: City, household: Household, building_type: String)
 				var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
 				if lives_off_land:
 					score -= LAND_SITE_TILES * city.land.get_reach_factor_at(building_type, origin, size)
+				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
+					# A field is worth its soil (S12): tired land counts against a site as thin land does.
+					score -= LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
 				if score < best_score:
 					best = origin
 					best_score = score

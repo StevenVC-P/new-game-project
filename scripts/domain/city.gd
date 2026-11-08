@@ -64,6 +64,15 @@ var tile: Vector2 = Vector2.ZERO
 # coordinates, which move; this does not. (-1, -1) where no planet is known (bounded maps).
 var global_site: Vector2i = Vector2i(-1, -1)
 var local_map: Array = []
+# The store's food by kind (TownFood, sprint S10): kind -> amount, summing to the food in store less
+# what is spoiling; its spoiling not yet a whole unit; and all it has lost to spoiling.
+var food_mix: Dictionary = {}
+var food_spoil_owed: float = 0.0
+var food_spoiled: int = 0
+# Grain left standing when winter came (TownHarvest, sprint S11).
+var crop_lost: int = 0
+# Meat from flocks culled each autumn (TownLand, sprint S14).
+var meat_culled: int = 0
 var buildings: Array[Building] = []
 var households: Array[Household] = []
 var resources: Dictionary = {}
@@ -1036,6 +1045,8 @@ func tick():
 
 	resolve_soft_needs()
 	TownLedger.settle(self)
+	# The store's food, by kind, spoils (TownFood, sprint S10).
+	TownFood.advance_day(self)
 	if resources["food_shortage"] == true:
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
 
@@ -1390,6 +1401,9 @@ func apply_building_production(building: Building):
 		output_amount = mini(output_amount, TownDeposits.get_left_under(self, building))
 	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
 		output_amount = woodland.take_timber(building, output_amount)
+	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
+	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):
+		output_amount = TownHarvest.take(self, building, output_amount)
 	if output_amount > 0:
 		# Tier 0 buildings produce the same goods as their tier 1 counterpart, at a lower rate.
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
@@ -1400,6 +1414,8 @@ func apply_building_production(building: Building):
 			TownDeposits.extract(self, building, made)
 		# A catch comes out of the town's fish or game (TownLand, sprint S13).
 		land.note_catch(building, made)
+		if str(chain["output"]) == "food":
+			TownFood.note_made(self, building, made)
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):

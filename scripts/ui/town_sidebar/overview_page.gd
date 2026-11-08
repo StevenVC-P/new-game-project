@@ -219,6 +219,15 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		cards.append(make_card(85 if unsheltered > 0 else 60, SP.TONE_ALERT if unsheltered > 0 else SP.TONE_CAUTION, "Permanent housing needed", lines, buttons))
 	elif want_plot > 0 and families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families cannot find a home site", [get_home_site_obstacle(city)], [LAND_BUTTON]))
+	# Grown children ready to start families of their own, and no empty home for them (City: a new
+	# family forms only into an empty house). Until now this stopped a town's growth silently
+	# (Player Agency A, 2026-11-08). Homes stand only on land set aside for them.
+	var waiting: int = get_families_waiting_for_a_home(city)
+	if waiting > 0 and families_lead and unsheltered == 0:
+		var room: int = HomeSites.count_room(city)
+		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
+		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
+		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
 	elif want_plot > 0:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))
 
@@ -623,6 +632,17 @@ const LAND_BUTTON: Dictionary = {"text": "Set aside residential land (N)", "acti
 
 # Why families wanting a home last month could not build one, in the words of the latest of them
 # (HomeSites: no land set aside, all of it taken, or none reachable from their work).
+# Households whose grown children have waited past their culture's delay to start a family while no
+# house stands empty (as City.advance_new_family_formation_month finds them).
+static func get_families_waiting_for_a_home(city: City) -> int:
+	if city.find_empty_house_building_id() >= 0:
+		return 0
+	var waiting: int = 0
+	for household: Household in city.households:
+		if household.can_form_new_family() and household.family_formation_wait_months > CultureEffects.get_family_formation_delay_months(household.values):
+			waiting += 1
+	return waiting
+
 static func get_home_site_obstacle(city: City) -> String:
 	var latest: Household = null
 	for household: Household in city.households:

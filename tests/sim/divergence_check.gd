@@ -32,6 +32,8 @@ extends SceneTree
 #   --seed=N                 only the town on the site with this seed
 #   --value-log=DIR          E13 V0: each town's monthly value inputs to DIR (tests/sim/value_observer.gd)
 #   --every-year             a TOWN line at every year's end (X1's long runs), not only years 3 and last
+#   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
+#                            (tests/sim/attention_observer.gd)
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -40,6 +42,7 @@ const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
 const Layouts = preload("res://tests/sim/residential_layouts.gd")
 const Invariants = preload("res://tests/sim/economy_invariants.gd")
 const ValueObserver = preload("res://tests/sim/value_observer.gd")
+const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -68,6 +71,9 @@ var value_log: String = ""
 var playing_label: String = ""
 # X1 (master roadmap Phase 1): a snapshot at every year's end, for long runs.
 var every_year: bool = false
+# Player activity (Player Agency A): where each town's monthly attention lines go ("" off), and the
+# town being played's label.
+var attention_log: String = ""
 # The deposit a workplace is best placed on, for choosing a commissioned site.
 const DEPOSIT_OF: Dictionary = {"quarry": "stone", "brickworks": "clay"}
 
@@ -114,6 +120,9 @@ func run() -> void:
 		elif argument.begins_with("--value-log="):
 			value_log = argument.trim_prefix("--value-log=")
 			DirAccess.make_dir_recursive_absolute(value_log)
+		elif argument.begins_with("--attention-log="):
+			attention_log = argument.trim_prefix("--attention-log=")
+			DirAccess.make_dir_recursive_absolute(attention_log)
 	var groups: Dictionary = classify(collect_pool())
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
@@ -287,11 +296,18 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
 	scenario["guided"] = policy == "guided"
+	# The steward also plans: fences round fields people walk through, storehouses by workplaces that
+	# lose their day to carrying (the stand-in's "planned").
+	scenario["planned"] = policy == "steward" and not metas.has("steward_no_plan")
+	# And trades: builds a road out once it has wood to spare, and swaps surplus for shortage with the
+	# trader (the stand-in's "trades").
+	scenario["trades"] = policy == "steward" and not metas.has("steward_no_link")
 	var checker = Invariants.new()
 	checker.watch(city)
 	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
 		"departed": 0, "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
+	var attention = AttentionObserver.new() if attention_log != "" else null
 	scenario["each_day"] = func(town: City, day: int, player) -> void:
 		state["tick_usec"] = int(player.tick_usec)
 		state["days"] = day + 1
@@ -344,7 +360,26 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])))
 		state["ids"] = ids
 		state["departed"] = departed
+		# Player activity (Player Agency A): what the player is shown today, before the stand-in acts.
+		if attention != null:
+			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		act_as_player(town, day, policy, state)
+		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
+		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
+			for _act in range(int(player.player_actions) - int(state.get("stand_in_acts", 0))):
+				note_act(state, "planning")
+			state["stand_in_acts"] = int(player.player_actions)
+		if policy == "steward" and town.trade.trades_made > int(state.get("trades_counted", 0)):
+			for _trade in range(town.trade.trades_made - int(state.get("trades_counted", 0))):
+				note_act(state, "trade")
+			state["trades_counted"] = town.trade.trades_made
+		if attention != null and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
+			var acts: int = int(state.get("player_acts", 0))
+			var line: Dictionary = attention.end_month(town, playing_label, day / Calendar.DAYS_PER_MONTH, acts - int(state.get("acts_counted", 0)))
+			line["acts_by_kind"] = (state.get("acts_by_kind_month", {}) as Dictionary).duplicate()
+			state["acts_by_kind_month"] = {}
+			state["acts_counted"] = acts
+			AttentionObserver.append(attention_log.path_join(playing_label + ".jsonl"), line)
 		for order: Dictionary in commissions:
 			if day == int(order["day"]):
 				var spot: Vector2i = choose_commission_site(town, str(order["type"]))
@@ -366,7 +401,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 		"investment_first":
 			if day == 0:
 				city.influence.set_priority(CommunityPriority.INVESTMENT)
-				state["player_acts"] = int(state.get("player_acts", 0)) + 1
+				note_act(state, "priority")
 		"overprotect":
 			if day == 7:
 				var size: Vector2i = city.logistics.map_size()
@@ -376,7 +411,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 						var to: Vector2i = (from + Vector2i.ONE * (TownWoodland.MAX_MARK_SIDE - 1)).min(size - Vector2i.ONE)
 						if not city.woodland.get_wooded_in_block(from, to).all(func(t: Vector2i) -> bool: return city.woodland.is_protected(t)):
 							city.woodland.protect_block(from, to)
-				state["player_acts"] = int(state.get("player_acts", 0)) + 1
+				note_act(state, "keep_woods")
 		"attentive":
 			if day % 7 != 0:
 				return
@@ -389,7 +424,192 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			for want: Array in [[food_short, TownInfluence.ACTIVITY_FOOD], [tools_short, TownInfluence.ACTIVITY_TOOLS], [wood_short, TownInfluence.ACTIVITY_WOOD]]:
 				if bool(want[0]) and not FocusedAppeal.is_active(city, str(want[1])):
 					FocusedAppeal.make(city, str(want[1]))
-					state["player_acts"] = int(state.get("player_acts", 0)) + 1
+					note_act(state, "appeal_" + str(want[1]))
+		"homes":
+			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
+			# homes when room runs short.
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "attentive", state)
+			steward_homes(city, state)
+		"steward":
+			# Player Agency B's informed baseline: the attentive player's appeals, and every existing lever
+			# a skilled player would reach for, weekly, through the game's own controls only.
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "attentive", state)
+			# Ablations (comparison only): metas steward_no_link, _no_plan, _no_till, _no_commission.
+			if not city.has_meta("steward_no_link"):
+				steward_trade(city, state)
+			if not city.has_meta("steward_no_commission"):
+				steward_commission(city, state)
+			if not city.has_meta("steward_no_till"):
+				steward_till(city, state)
+			if not city.has_meta("steward_no_homes"):
+				steward_homes(city, state)
+
+# What the town is short of, read as a skilled player would: food for under three months, tools for
+# a season's upkeep, wood below what it needs through the next winter, wool when no one has clothing.
+static func get_shortages(city: City) -> Array[String]:
+	var short: Array[String] = []
+	if FamilyInitiative.get_food_days(city) < 90.0:
+		short.append("food")
+	if int(city.resources["tools"]) < 15:
+		short.append("tools")
+	if float(TownLedger.get_community(city, "wood")) < FamilyInitiative.get_wood_need(city):
+		short.append("wood")
+	if FamilyInitiative.get_unmet_need(city, "wool") != "":
+		short.append("wool")
+	return short
+
+# What the community could give without going short itself.
+static func get_spare(city: City, good: String) -> int:
+	var community: int = TownLedger.get_community(city, good)
+	match good:
+		"food":
+			return community - int(180.0 * city.get_food_consumption_for_population(city.get_total_population()))
+		"wood":
+			var need: float = FamilyInitiative.get_wood_need(city)
+			return community - int(need + FamilyInitiative.get_wood_margin(need))
+		"tools":
+			return community - 30
+	return community if FamilyInitiative.has_no_use(city, good) else 0
+
+# With a trader in town, swap the community's surplus for what the town is short of, a few lots a day.
+static func steward_trade(city: City, state: Dictionary) -> void:
+	if not city.trade.is_trader_here():
+		return
+	var short: Array[String] = get_shortages(city)
+	for _lot in range(3):
+		var chosen: int = -1
+		var lots: Array[Dictionary] = city.trade.get_lots()
+		for i in range(lots.size()):
+			if short.has(str(lots[i]["get"])) and get_spare(city, str(lots[i]["give"])) >= int(lots[i]["give_amount"]):
+				chosen = i
+				break
+		if chosen < 0 or not city.trade.accept_lot(chosen):
+			return
+
+# Open the tool trade when no one makes tools and they run short (the known tool gap): a tool mender
+# the player commissions, which a free family takes up as in play.
+# First version (B-pooled-steward) commissioned whenever tools fell under 15, so in a new town's first
+# weeks, taking a family from food in its hardest season: removing it lifted towns from 5 to 11 of 15.
+# A skilled player waits: tools nearly gone, two months of food in hand, the first half-year past.
+static func steward_commission(city: City, state: Dictionary) -> void:
+	if int(city.resources["tools"]) >= 5 or FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) > 0:
+		return
+	if city.construction.day < 180 or FamilyInitiative.get_food_days(city) < 60.0:
+		return
+	for project: ConstructionProject in city.construction.projects:
+		if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_TOOLMAKER:
+			return
+	var spot: Vector2i = choose_commission_site(city, "tool_mender")
+	if spot.x >= 0 and city.construction.request_building("tool_mender", spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+		note_act(state, "commission_tools")
+
+# Room for homes running out (HomeSites): new families form only into an empty house, and families
+# build homes only on land set aside for them, which only the player marks (the starting land is
+# modest by design, owner 2026-10-31). Mark the 7x7 block with the most room for homes, sparing
+# farmland, nearest the heart.
+static func steward_homes(city: City, state: Dictionary) -> void:
+	if HomeSites.count_room(city) >= 3:
+		return
+	city.logistics.ensure_ready()
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var size: Vector2i = city.logistics.map_size()
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = -INF
+	for y in range(0, size.y - 6, 2):
+		for x in range(0, size.x - 6, 2):
+			var room: int = 0
+			var fields: int = 0
+			for yy in range(y, y + 7):
+				for xx in range(x, x + 7):
+					var tile: Vector2i = Vector2i(xx, yy)
+					if HomeSites.get_land(city, tile) != HomeSites.LAND_NONE:
+						continue
+					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
+						room += 1
+						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
+			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5
+			if room >= 12 and score > best_score:
+				best_score = score
+				best = Vector2i(x, y)
+	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
+		note_act(state, "home_land")
+
+# Families who want fields and find no farmland: mark the most tillable block near the stockpile.
+static func steward_till(city: City, state: Dictionary) -> void:
+	if not city.households.any(func(h: Household) -> bool: return h.blocked_work_type == Building.BUILDING_FARM) or not city.farmland.marked.is_empty():
+		return
+	city.logistics.ensure_ready()
+	var center: Vector2i = city.logistics.stockpile_tile
+	var best: Array = []
+	var best_score: float = -INF
+	var size: Vector2i = city.logistics.map_size()
+	for y in range(0, size.y - 5, 3):
+		for x in range(0, size.x - 5, 3):
+			var tillable: int = city.farmland.get_tillable_in_block(Vector2i(x, y), Vector2i(x + 5, y + 5)).size()
+			var score: float = tillable * 10.0 - Vector2(x + 3, y + 3).distance_to(Vector2(center))
+			if tillable >= 12 and score > best_score:
+				best_score = score
+				best = [Vector2i(x, y), Vector2i(x + 5, y + 5)]
+	if not best.is_empty() and city.farmland.mark_block(best[0], best[1]) > 0:
+		note_act(state, "till")
+
+# Outcomes beyond survival (Player Agency B; owner, 2026-11-07): specialization (distinct trades
+# worked), productive capacity (the town's workplaces' daily output, in grain), food security (days
+# of food in store and larders), prosperity and its spread (household wealth: median and Gini), and
+# culture (distinct values held, and how evenly: entropy in bits).
+static func agency_measures(city: City) -> Dictionary:
+	var trades: Dictionary = {}
+	var capacity: float = 0.0
+	for building: Building in city.buildings:
+		if not building.is_production_building() or building.assigned_household_id < 0:
+			continue
+		var base: String = BuildingTiers.get_base_type(building.type)
+		trades[base] = true
+		var chain: Dictionary = EconomyBalance.PRODUCTION.get(base, {})
+		if not chain.is_empty():
+			capacity += city.get_base_building_output_amount(building.type) * float(EconomyBalance.VALUE_IN_GRAIN.get(str(chain["output"]), 1.0))
+	var wealth: Array[float] = []
+	for household: Household in city.households:
+		wealth.append(TownMarket.get_wealth(household) if TownCompact.is_set(city) else household.larder)
+	wealth.sort()
+	var gini: float = 0.0
+	var total: float = 0.0
+	for i in range(wealth.size()):
+		gini += (2.0 * (i + 1) - wealth.size() - 1) * wealth[i]
+		total += wealth[i]
+	gini = gini / (wealth.size() * total) if total > 0.0 and wealth.size() > 0 else 0.0
+	var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
+	var held: float = 0.0
+	for value: String in counts:
+		held += float(counts[value])
+	var entropy: float = 0.0
+	for value: String in counts:
+		var p: float = float(counts[value]) / held
+		entropy -= p * log(p) / log(2.0)
+	var larders: float = 0.0
+	for household: Household in city.households:
+		larders += household.larder
+	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	return {
+		"trades_worked": trades.size(),
+		"capacity_grain": snappedf(capacity, 0.1),
+		"food_days": snappedf((float(city.resources["food"]) + larders) / eats, 0.1),
+		"wealth_median": snappedf(wealth[wealth.size() / 2], 0.1) if not wealth.is_empty() else 0.0,
+		"wealth_gini": snappedf(gini, 0.001),
+		"values_held": counts.size(),
+		"value_entropy": snappedf(entropy, 0.01),
+	}
+
+# A stand-in player's act, counted in all and by kind this month (Player Agency A).
+static func note_act(state: Dictionary, kind: String) -> void:
+	state["player_acts"] = int(state.get("player_acts", 0)) + 1
+	var kinds: Dictionary = state.get("acts_by_kind_month", {})
+	kinds[kind] = int(kinds.get(kind, 0)) + 1
+	state["acts_by_kind_month"] = kinds
 
 # The valid spot with the most of the workplace's deposit underfoot, then the nearest the stockpile.
 static func choose_commission_site(city: City, building_type: String) -> Vector2i:
@@ -525,6 +745,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 				used += 1 if tile["occupied"] == true else 0
 				open += 1 if LocalCityMapGenerator.is_buildable(tile) and tile["occupied"] != true else 0
 		m["map_fill"] = {"ground": ground, "used": used, "open": open, "share_used": snappedf(float(used) / maxf(1.0, ground), 0.001)}
+	# Player Agency B: outcomes beyond survival.
+	m["agency"] = agency_measures(city)
 	m["departed"] = int(city.resources.get("departed_households", 0))
 	m["arrived"] = int(city.resources.get("arrived_households", 0))
 	m["old_age"] = int(state["old_age"])

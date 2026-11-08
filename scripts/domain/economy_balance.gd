@@ -34,6 +34,39 @@ const FARM_FOOD_PER_DAY: float = 4.0
 # founded in spring (map luck 32/48); 0.7/1.0/1.6/0.7 with founding stores of 300 still lost 3 of 20
 # sensible openings; 0.8/1.0/1.4/0.8 keeps the year's shape and the towns.
 const FARM_SEASON_YIELD: Array[float] = [0.8, 1.0, 1.4, 0.8]
+# The farming year as sowing and harvest (sprint S11; TownHarvest), behind the comparison switch
+# "farming_year" until the owner decides (docs/phase2/OPEN_QUESTIONS.md): a grain field grows its
+# crop through spring and summer (FARM_GROWTH_YIELD, the year's total unchanged), its family brings
+# it in through autumn at HARVEST_PER_WORKER_DAY for each working adult, by its skill, and what still
+# stands at winter is lost. In forecasts the grain arrives at harvest (FARM_HARVEST_YIELD). Judged
+# before any comparison: a proper farm's year, 1,440, needs 16 a day over autumn's 90 days; two
+# skilled hands bring in 24, two novices (60%) about 14.
+const FARM_GROWTH_YIELD: Array[float] = [2.0, 2.0, 0.0, 0.0]
+const FARM_HARVEST_YIELD: Array[float] = [0.0, 0.0, 4.0, 0.0]
+const HARVEST_PER_WORKER_DAY: float = 12.0
+# Soil (sprint S12; TownLand): each field tile's fertility, 1 when the land is new to the plough,
+# tires while a family crops it (SOIL_TIRING_PER_YEAR of what it has) and recovers toward 1 always
+# (SOIL_RECOVERY_PER_YEAR of what it lacks), so cropped without rest it settles near
+# RECOVERY / (RECOVERY + TIRING), about 0.62, and land left fallow comes back. A field yields by its
+# soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
+const SOIL_TIRING_PER_YEAR: float = 0.12
+const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
+# worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
+# carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
+# FLOCK_FULL. Each autumn the family keeps FLOCK_CULL_AT of what the pasture carries as breeding stock,
+# where a flock grows fastest, and culls the heads above it, each MEAT_PER_HEAD of food (meat, which
+# keeps as game does). (First set at 0.85 before any comparison; the rules test showed a flock never
+# reached it in six years, since it breeds half the year, so no herder could ever take meat.) Fields within MANURE_REACH of a fold with a
+# flock recover their soil MANURE_RECOVERY_FACTOR times as fast. Judged before any comparison: about
+# a lamb a ewe a year, half the flock ewes, less losses; a new fold's wool comes over some years.
+const FLOCK_START: float = 8.0
+const FLOCK_FULL: float = 40.0
+const FLOCK_GROWTH_PER_YEAR: float = 0.4
+const FLOCK_CULL_AT: float = 0.7
+const MEAT_PER_HEAD: int = 12
+const MANURE_REACH: int = 4
+const MANURE_RECOVERY_FACTOR: float = 1.5
 # Felling is winter work: woodcutters fell twice as fast in winter, marked woods or not.
 const WINTER_FELLING_FACTOR: float = 2.0
 const WOODCUTTER_WOOD_PER_DAY: float = 6.0
@@ -255,6 +288,14 @@ const HUNTER_FOOD_PER_DAY: float = 3.5
 const HUNTER_REACH: int = 6
 const HUNTER_FULL_WOODS_TILES: int = 40
 const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
+# Food kinds (sprint S10; TownFood). Each workplace's food is of a kind, and each kind spoils by its
+# share a day in the store, judged before any comparison from how such food keeps: grain about 10% a
+# year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
+# about half in 115. What leaves the store goes from the most perishable first.
+const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006}
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "vegetables", "grain"]
+
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
