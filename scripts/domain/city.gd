@@ -71,6 +71,8 @@ var food_spoil_owed: float = 0.0
 var food_spoiled: int = 0
 # Grain left standing when winter came (TownHarvest, sprint S11).
 var crop_lost: int = 0
+# Meat from flocks culled each autumn (TownLand, sprint S14).
+var meat_culled: int = 0
 var buildings: Array[Building] = []
 var households: Array[Household] = []
 var resources: Dictionary = {}

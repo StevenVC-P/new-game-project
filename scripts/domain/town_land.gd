@@ -88,14 +88,22 @@ func get_fertility_at(origin: Vector2i, size: Vector2i) -> float:
 				tiles += 1
 	return total / tiles if tiles > 0 else 1.0
 
-# Monthly: the soil under fields a family works tires; all farmland recovers toward new land's.
+# Monthly: the soil under fields a family works tires; all farmland recovers toward new land's,
+# faster where a fold's flock manures it (S14).
 func advance_soil_month() -> void:
+	advance_flocks_month()
 	var worked: Dictionary = {}
+	var manured: Dictionary = {}
 	for building: Building in city.buildings:
 		if TownLogistics.is_field(building) and building.assigned_household_id >= 0:
 			for y in range(building.tile.y, building.tile.y + building.size.y):
 				for x in range(building.tile.x, building.tile.x + building.size.x):
 					worked[Vector2i(x, y)] = true
+		elif BuildingTiers.get_base_type(building.type) == Building.BUILDING_HERDER and building.flock > 0.0:
+			var reach: int = EconomyBalance.MANURE_REACH
+			for y in range(building.tile.y - reach, building.tile.y + building.size.y + reach):
+				for x in range(building.tile.x - reach, building.tile.x + building.size.x + reach):
+					manured[Vector2i(x, y)] = true
 	var tiring: float = EconomyBalance.SOIL_TIRING_PER_YEAR / 12.0
 	var recovery: float = EconomyBalance.SOIL_RECOVERY_PER_YEAR / 12.0
 	for y in range(city.local_map.size()):
@@ -107,11 +115,46 @@ func advance_soil_month() -> void:
 			var fertility: float = get_tile_fertility(tile)
 			if worked.has(Vector2i(x, y)):
 				fertility -= tiring * fertility
-			fertility += recovery * (1.0 - fertility)
+			fertility += recovery * (EconomyBalance.MANURE_RECOVERY_FACTOR if manured.has(Vector2i(x, y)) else 1.0) * (1.0 - fertility)
 			if fertility >= 0.9999:
 				tile.erase("fertility")
 			else:
 				tile["fertility"] = fertility
+
+# --- Flocks (sprint S14) ------------------------------------------------------------------------
+
+# A fold's flock, in head: FLOCK_START until it has been worked and counted.
+func get_flock(building: Building) -> float:
+	return building.flock if building.flock >= 0.0 else EconomyBalance.FLOCK_START
+
+# What a fold's pasture carries, in head: FLOCK_FULL at full pasture.
+func get_flock_capacity(building: Building) -> float:
+	return EconomyBalance.FLOCK_FULL * get_land_factor(building)
+
+# Monthly: a worked fold's flock breeds in spring and summer toward what its pasture carries, and in
+# autumn's first month the heads above FLOCK_CULL_AT of that are culled for meat, the fold's
+# family's under its compact (City.apply_input_output_production). A flock on pasture that can carry
+# fewer dwindles toward it.
+func advance_flocks_month() -> void:
+	var season: int = city.get_season_index()
+	var autumn_starts: bool = (city.get_day_of_year() - 1) / Calendar.DAYS_PER_MONTH == 6
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) != Building.BUILDING_HERDER or building.assigned_household_id < 0:
+			continue
+		var flock: float = get_flock(building)
+		var capacity: float = get_flock_capacity(building)
+		if season <= 1:
+			flock += EconomyBalance.FLOCK_GROWTH_PER_YEAR / 6.0 * flock * (1.0 - flock / maxf(1.0, capacity))
+		elif flock > capacity:
+			flock = capacity
+		if autumn_starts and flock > capacity * EconomyBalance.FLOCK_CULL_AT:
+			var culled: int = int(floor(flock - capacity * EconomyBalance.FLOCK_CULL_AT))
+			if culled > 0:
+				flock -= culled
+				var made: int = city.apply_input_output_production("food", culled * EconomyBalance.MEAT_PER_HEAD, {}, building)
+				TownFood.note_made(city, building, made)
+				city.meat_culled += made
+		building.flock = maxf(0.0, flock)
 
 # --- Fish and game stocks (sprint S13) ----------------------------------------------------------
 
@@ -189,7 +232,8 @@ func get_output_factor(building: Building) -> float:
 	elif base == Building.BUILDING_HUNTER:
 		factor *= get_reach_factor(building) * EconomyBalance.HUNT_SEASON_YIELD[season]
 	elif base == Building.BUILDING_HERDER:
-		factor *= get_reach_factor(building)
+		# The wool follows the flock, which grows toward what the pasture carries (S14).
+		factor *= get_flock(building) / EconomyBalance.FLOCK_FULL if has_map() else get_reach_factor(building)
 	elif base == Building.BUILDING_WOODCUTTER:
 		# The trees it may still fell, and how far it must walk to them (TownWoodland); felling is
 		# winter work.

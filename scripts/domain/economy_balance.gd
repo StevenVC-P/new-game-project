@@ -51,6 +51,22 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
+# worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
+# carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
+# FLOCK_FULL. Each autumn the family keeps FLOCK_CULL_AT of what the pasture carries as breeding stock,
+# where a flock grows fastest, and culls the heads above it, each MEAT_PER_HEAD of food (meat, which
+# keeps as game does). (First set at 0.85 before any comparison; the rules test showed a flock never
+# reached it in six years, since it breeds half the year, so no herder could ever take meat.) Fields within MANURE_REACH of a fold with a
+# flock recover their soil MANURE_RECOVERY_FACTOR times as fast. Judged before any comparison: about
+# a lamb a ewe a year, half the flock ewes, less losses; a new fold's wool comes over some years.
+const FLOCK_START: float = 8.0
+const FLOCK_FULL: float = 40.0
+const FLOCK_GROWTH_PER_YEAR: float = 0.4
+const FLOCK_CULL_AT: float = 0.7
+const MEAT_PER_HEAD: int = 12
+const MANURE_REACH: int = 4
+const MANURE_RECOVERY_FACTOR: float = 1.5
 # Felling is winter work: woodcutters fell twice as fast in winter, marked woods or not.
 const WINTER_FELLING_FACTOR: float = 2.0
 const WOODCUTTER_WOOD_PER_DAY: float = 6.0
@@ -276,9 +292,9 @@ const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
 # share a day in the store, judged before any comparison from how such food keeps: grain about 10% a
 # year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
 # about half in 115. What leaves the store goes from the most perishable first.
-const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game"}
-const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006}
-const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "vegetables", "grain"]
+const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006}
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "vegetables", "grain"]
 
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half

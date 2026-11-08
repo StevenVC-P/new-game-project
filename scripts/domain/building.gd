@@ -56,6 +56,8 @@ var fenced: bool = false
 # (TownHarvest, sprint S11; only under the comparison switch "farming_year").
 var standing_crop: float = 0.0
 var harvest_owed: float = 0.0
+# A herder's fold's flock, in head; -1 until the fold is first worked (TownLand, sprint S14).
+var flock: float = -1.0
 # A proper workplace short of tools keeps its building and works by hand, at tier 0's pace, instead
 # of standing idle (influence prototype; City.set_hand_method_fallback). Off: today's rules.
 var works_by_hand_without_tools: bool = false
