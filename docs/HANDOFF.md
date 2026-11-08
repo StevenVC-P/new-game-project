@@ -2,15 +2,14 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-08.* Phase 0 (Economic Foundations S1a–S9) and master roadmap Phase 1 with S13 are on `develop`. 60 of 60 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-08.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, and the player authority work. 66 of 66 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
 
 **Master roadmap Phases 1–3 (authorized 2026-11-07; Phase 4 is not).** The order of all work is `docs/MASTER_ROADMAP.md`. Each sprint merges into `develop` at its gate.
 - **On `develop`:** Phase 1 (`docs/phase1/`: land from position without floors, the land-use record, Stage C foundations, E13 V0, scale check and benchmark, X1 and X4), and S13 fish and game stocks.
-- **Built and held for the owner's review:** S10, S11 (behind a switch), S12, S14 (`docs/phase2/S10_S12_S14_review.md`, `docs/phase2/OPEN_QUESTIONS.md`), on the stacked branches `feature/p2-s10-food` … `feature/p2-s14-livestock` (worktree `../ngg-p1`).
-- **Player Agency A and B** (owner, 2026-11-07): on `feature/player-agency` (worktree `../ngg-agency`), not to be merged or pushed without the owner's approval.
-- **Player authority investigation** (owner brief 2026-11-08): `docs/PLAYER_AUTHORITY_INVESTIGATION.md` on `docs/player-authority-investigation`. Design only, nothing built; its nine decisions wait for the owner.
+- **Merged for the owner's playtest** (owner, 2026-11-08: "complete the game with all feedback and direction given"): Phase 2 (`docs/phase2/S10_S12_S14_review.md`; S11's farming year stays off), Player Agency A and B (`docs/player_agency/`), and community asks, relief work, keeping storehouses and compounding wisdom (`docs/PLAYER_AUTHORITY_INVESTIGATION.md`, section 9). The owner's earlier calls on Phase 2's rates were made by me and are open to reversal.
+- **Next: the owner's playtest.** Phase 2 halved the unattended baseline (6 of 15 towns ok at year 6, median 0 people); good play still adds about two towns. Whether that is too harsh is the first question. The gathering's view lost its comparison and is a Town rules choice, not the default.
 - **Playtests deferred, not dropped:** checkpoints 0 and 1 are owed when the owner returns.
 
 - **Economic Foundations:** backlog and sprint cards in `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`, tests and evidence in `docs/ECONOMIC_FOUNDATIONS_TEST_PLAN.md`, sprint reports in `docs/economic_foundations/`.
@@ -61,7 +60,7 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
   A 12-town, 6-year run takes 20–60 minutes per process. Run them in parallel from separate `git worktree`s.
 - **Worktrees** beside the main folder (`ngg-occupations`, `ngg-p5-runs`, `ngg-p5-base`, `ngg-occ-runs`…`ngg-occ-runs11`, `ngg-baseline`) are detached and safe to remove.
 - **Merged feature branches** are kept for reference.
-- **The owner's playtest town** is the autosave at day 82 (`%APPDATA%/Godot/app_userdata/New Game Project/saves/autosave.save`). It has no forge-called family, 8 tools, and a loom family wishing for a fold.
+- **Saves were cleared for the playtest** (owner, 2026-11-08). The old day-82 town is in `saves_backup_2026-11-08/` beside `saves/`.
 - **Deferred map work:**
   - draw the player's town on the regional map;
   - roads beyond the town's spur, abandoned settlements, mines;
