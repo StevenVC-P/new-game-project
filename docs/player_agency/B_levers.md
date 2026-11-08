@@ -41,6 +41,16 @@ Runs: 5 lands × 3 starts, 6 years, ordinary. Outcomes are measured beyond survi
 - **Planning (fences, storehouses) made no measurable difference** within six years.
 - **Attentive appeals are the one lever with a clear upside:** +2 towns and +16 people at the median.
 
+**B2, the steward corrected** (commissions tools only once they are nearly gone, with two months of food and the first half-year past; also sets aside home land):
+
+| Pooled, year 6 | Towns ok | Median people | Food made | Raided (all goods) | Median capacity (grain a day) |
+|---|---|---|---|---|---|
+| No player | 9 | 25 | 432,730 | 161 | 39 |
+| Attentive | 11 | 34 | 571,096 | 1,595 | 48 |
+| Steward, corrected | 11 | 35 | 557,867 | **47,867** | 48 |
+
+Played well, the levers beyond appeals add nothing measurable within six years. The road out costs about 48,000 units to bandits across 15 towns. Home land doesn't show yet, since no town reaches the ceiling before year 6; it shows at ten years (below). **Within six years, good play means good timing and avoiding harm. Beyond that, the lever that pays is home land.**
+
 ## 2. The silent growth ceiling
 
 Every town under every player stopped at 25 households (X1, and the A runs at year 10). A new family forms only into an empty house. Homes stand only on land set aside for them, and only the player marks it; the starting land is modest by design (owner, 2026-10-31). No card said so, and no player model marked more land. So the lever with the clearest real upside, growth, was invisible and unused.
