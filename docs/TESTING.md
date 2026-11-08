@@ -104,6 +104,11 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # controls (none, informed, informed_priority/_commission/_woods, late, inappropriate); "--seed=N --trace" prints one town's
 # timeline (warnings, the player's acts, every family's choice and review with reasons; filter for [TRACE], else [INT])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/intervention_check.gd -- --conditions=stressed --policies=none,informed > int.log
+
+# The community's asks and the gathering's view (docs/PLAYER_AUTHORITY_INVESTIGATION.md): the rules, then matched
+# batches of the divergence check under each view ("--town-view=direct|gathering"; players leader and overask)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_asks_validation.gd
+.\scripts\run_divergence.ps1 -Label G1-gathering -Conditions ordinary -Policies none,attentive,homes,leader,overask -Starts 3 -Extra "--town-view=gathering"
 # Gameplay regression: a viable founding (seed 20261102) must come through its year, and the sidebar test's founding
 # (20261101) must fail for hunger, families leaving only after the stores ran out; both stay consistent day by day, and the
 # failing town saved mid-decline loads and plays on identically (own save folder). "-- --probe=1,2,3" prints seeds' years.

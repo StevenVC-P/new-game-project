@@ -55,6 +55,8 @@ static func get_help_desire(city: City, household: Household, project: Construct
 		add(terms, INCENTIVE_WEIGHT + 0.25 * maxi(0, axis(household, HouseholdCharacter.AMBITION)), "the gathering gives first claim on the stores to families who help")
 	add_inspiration(city, household, TownSocial.RECOGNITION_SERVICE, terms, 0.5, "helping is honoured here")
 	var appeal: float = CommunityPriority.add_help_appeal(city, household, project, terms)
+	if TownCommons.offers_relief(city, project) and TownCommons.needs_relief(household):
+		add(terms, EconomyBalance.RELIEF_WEIGHT, "the commons pays food for work on the town's site")
 	return {"score": sum(terms), "terms": terms, "appeal": appeal}
 
 # How strongly a household feels bound to help kin: always a strong pull, stronger for close-knit

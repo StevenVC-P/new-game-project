@@ -27,6 +27,32 @@ static func get_reserve(city: City) -> int:
 		return 0
 	return int(ceil(float(city.commons_reserve_days) * float(city.get_food_consumption_for_population(city.get_total_population()))))
 
+# Relief work (owner direction 2026-11-08; Player Agency B's missing exchange: a third of hunger
+# under a private compact happened beside spare food, and a family with nothing to sell had no way to
+# make its need count). Under any compact the player may have the commons pay families in need food,
+# from what it holds above the reserve, for days of their spare time on a communal site: roads,
+# storehouses, the town's own buildings. Families choose whether to take it (SocialDecisions), by
+# their need and values; the commons gets the work, the family gets food it earned.
+static func offers_relief(city: City, project: ConstructionProject) -> bool:
+	if not city.commons_relief or not is_on(city) or city.social.get_project_owner(project) != null:
+		return false
+	return TownLedger.get_community(city, "food") - get_reserve(city) >= EconomyBalance.RELIEF_FOOD_PER_DAY
+
+# Whether a family would work for relief: it went short this month, or is in danger.
+static func needs_relief(household: Household) -> bool:
+	return household.short_days_this_month > 0 or is_in_danger(household)
+
+# A day's relief paid: food from the commons becomes the family's own (TownConstruction).
+static func pay_relief(city: City, household: Household, project: ConstructionProject) -> void:
+	if not offers_relief(city, project) or not needs_relief(household):
+		return
+	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + EconomyBalance.RELIEF_FOOD_PER_DAY)
+	city.commons_relief_paid += EconomyBalance.RELIEF_FOOD_PER_DAY
+	city.commons_relief_days += 1
+
+static func set_relief(city: City, on: bool) -> void:
+	city.commons_relief = on
+
 # A family going hungry this month, one the shortage could drive away, or one already in severe
 # hunger or cold (HouseholdMortality).
 static func is_in_danger(household: Household) -> bool:

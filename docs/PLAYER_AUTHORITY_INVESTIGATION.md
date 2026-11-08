@@ -273,3 +273,44 @@ All matched: same lands and starts, same commit, every change behind a switch, w
 
    This is a new major system, so the Phase 1–3 authorization doesn't cover building it.
 9. **Old saves:** accept that a save made before the change plays under the new rules?
+
+## 9. What was built and what it showed (2026-11-08)
+
+The owner then asked for the game to be completed on this direction ("I trust your judgement"). The recommended answers to section 8 were used: (1a) behind a switch, (2) sized asks that fade, (3) weights fixed in advance (urgent 4, need 3, comfort 1.5 under the gathering's view; 2.0 under the direct view, as before), (5) culture as nudges, with held wisdom compounding, (6) the Speaker voices the gathering's asks, (7) relief work, (8) on a branch, then `develop` for the playtest, (9) old saves removed.
+
+**Built** (`feature/authority-asks`; `tests/community_asks_validation.gd`):
+
+- **Community asks** (`FocusedAppeal`): an ask names a good and how many more families it wants, and ends when filled or after 90 days. The player can ask, ask for one more family, or withdraw. Under the gathering's view the gathering meets monthly and raises the town's asks; families stop reading the town's aggregates and see its danger through the gathering.
+- **Town rules** (Esc): how families learn what the town needs, the gathering's asks or each family reading the town.
+- **Interface (E0):** "Food ahead" and "Wood ahead" in the overview; ask buttons on the empty-workplace and timber cards; the asks section on the Community page; who raised each ask and who answered.
+- **Relief work** (switch on the commons card): under a compact, the commons pays a family in need 1 food a day for spare time on a communal site.
+- **Storehouses keep food:** spoilage 0.4 times as fast for up to 600 food per storehouse, the player's answer to S10.
+- **Wisdom compounds:** +0.25 lesson support for each year held, up to 1.5.
+
+Phase 2 (S10, S11 off, S12, S14) and Player Agency A and B were merged first: the investigation's results stand on them.
+
+**Matched results** (5 lands × 3 starts, 6 years, ordinary; `tests/sim/summarize_authority.py`):
+
+| Year 6 | Towns ok | Median people | Food made | Paired vs none (better/worse) |
+|---|---|---|---|---|
+| Direct view, no player | 6 of 15 | 0 | 226,721 | |
+| Direct, attentive | 8 | 25 | 397,799 | +16.7 (5/3) |
+| Direct, attentive + home land | 8 | 25 | 399,844 | +18.0 (5/3) |
+| Direct, overasking | 7 | 19 | 431,658 | +20.4 (6/3) |
+| Direct, leader (sized asks, home land) | 6 | 0 | 232,755 | +1.2 (1/1) |
+| Direct, relief (leader + early storehouse) | 5 | 0 | 250,110 | -1.0 (2/5) |
+| **Gathering view, no player** | **4** | 0 | 282,278 | |
+| Gathering, attentive | 6 | 0 | 300,429 | +5.4 (2/3) |
+| Gathering, overasking | 4 | 0 | 184,615 | -9.4 (1/3) |
+| Private compact + commons, no player | 1 | 13 | 198,659 | |
+| Private, attentive | 3 | 18 | 244,523 | +5.6 (6/0) |
+| Private, relief | 2 | 14 | 221,891 | +2.1 (4/2) |
+
+**What it means:**
+
+- **The gathering's view lost, in the case named before the runs** (section 7): unattended towns fell from 6 to 4 ok, and attentive play gained a third as much. It is not the main cause of the redundant pull, so the game plays under the direct view (`TownInfluence.PLAYED_VIEW`) and the gathering's view stays a choice in Town rules. Under it, overasking does real harm (-9.4), which is the authority the brief asked for, but good play doesn't pay enough to make up for it.
+- **Asks sized from the town's shortage add nothing under the direct view** (+1.2): families already read the same shortage. The attentive player's broad appeals still pay most.
+- **Relief work barely runs:** 85 days across 15 private towns in six years, +2.1. It doesn't fix the private compact's exchange failure at this size. On the ordinary compact it never runs (no common store), and an early storehouse cost the town a little.
+- **Phase 2 halved the unattended baseline.** Before it (Player Agency B, same settings) no player reached 9 towns ok, median 27, 433,000 food; now 6, median 0, 227,000. Most of it is S12's tiring soil and S10's spoilage (`docs/phase2/S10_S12_S14_review.md`). Good play pays about as before (+2 towns), so the game is harder rather than less responsive. This is the playtest's first question.
+
+**Next, by this evidence:** change 3 and change 4 (institutions and returns) on today's decision rules, as section 7 said for this case; relief sized larger or open to any family; and the owner's call on Phase 2's rates after playing.

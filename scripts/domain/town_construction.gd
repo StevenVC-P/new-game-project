@@ -541,6 +541,7 @@ func project_add_spare(project: ConstructionProject, household: Household) -> vo
 	# A family working long days (TownSocial.choose_hours) takes the time from its rest.
 	spare_time_today[household.id] = 0.0 if household.long_days else EconomyBalance.SPARE_TIME_SHARE
 	apply_labor(project, get_builder_labor(household) * EconomyBalance.SPARE_TIME_SHARE)
+	TownCommons.pay_relief(city, household, project)
 
 # A family at work on a holding gives spare time to its own project first (its home, or its
 # workplace's upgrade), else to the first site in the queue whose crew has room.

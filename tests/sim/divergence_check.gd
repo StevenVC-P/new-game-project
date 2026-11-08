@@ -22,6 +22,11 @@ extends SceneTree
 #                            investment_first (productive investment as the town's priority from
 #                            founding, never changed), overprotect (keeps every wood from the first week)
 #   --meta=a,b               comparison switches set on each town before its first day
+#   --town-view=view         direct (default) or gathering: how families learn what the town needs
+#                            (TownInfluence.town_view; docs/PLAYER_AUTHORITY_INVESTIGATION.md). Players
+#                            for it: leader (sized asks with foresight, home land), overask (the largest
+#                            food ask kept standing all game: the misuse), relief (the leader with
+#                            relief work on and a storehouse planned)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
@@ -66,6 +71,8 @@ var left_out: Array = []
 var compact: String = ""
 # The commons' rules under it (TownCommons): reserve days and grant rule, "30:in_need".
 var commons: String = ""
+# How families learn what the town needs (TownInfluence.town_view).
+var town_view: String = TownInfluence.VIEW_DIRECT
 # E13 V0: where each town's monthly value inputs go ("" off), and the town being played's label.
 var value_log: String = ""
 var playing_label: String = ""
@@ -106,6 +113,8 @@ func run() -> void:
 			compact = argument.trim_prefix("--compact=")
 		elif argument.begins_with("--commons="):
 			commons = argument.trim_prefix("--commons=")
+		elif argument.begins_with("--town-view="):
+			town_view = argument.trim_prefix("--town-view=")
 		elif argument.begins_with("--leave-out="):
 			left_out.assign(argument.trim_prefix("--leave-out=").split(","))
 		elif argument.begins_with("--commission="):
@@ -284,6 +293,7 @@ static func found(site: Dictionary, start: int) -> City:
 
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
+	city.influence.town_view = town_view
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	if not left_out.is_empty():
@@ -425,6 +435,38 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				if bool(want[0]) and not FocusedAppeal.is_active(city, str(want[1])):
 					FocusedAppeal.make(city, str(want[1]))
 					note_act(state, "appeal_" + str(want[1]))
+		"leader":
+			# The community's asks played well (docs/PLAYER_AUTHORITY_INVESTIGATION.md): weekly, what a
+			# leader adds to the gathering is foresight, size and the choice of good, and home land.
+			if day % 7 != 0:
+				return
+			leader_asks(city, state)
+			steward_homes(city, state)
+		"relief":
+			# E4 (docs/PLAYER_AUTHORITY_INVESTIGATION.md): the leader, with relief work on and a
+			# storehouse planned once the first two months are past, so the commons has work to pay for.
+			if day % 7 != 0:
+				return
+			if not city.commons_relief:
+				TownCommons.set_relief(city, true)
+				note_act(state, "relief")
+			leader_asks(city, state)
+			steward_homes(city, state)
+			if day >= 60 and not city.buildings.any(func(b: Building) -> bool: return b.type == Building.BUILDING_STOREHOUSE) and not city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == Building.BUILDING_STOREHOUSE):
+				var spot: Vector2i = choose_commission_site(city, Building.BUILDING_STOREHOUSE)
+				if spot.x >= 0 and city.construction.request_building(Building.BUILDING_STOREHOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+					note_act(state, "storehouse")
+		"overask":
+			# The misuse: the largest food ask, kept standing all game.
+			if day % 7 != 0:
+				return
+			var food: String = TownInfluence.ACTIVITY_FOOD
+			if not FocusedAppeal.is_active(city, food) or not FocusedAppeal.is_by_player(city.influence.appeals[food]):
+				FocusedAppeal.withdraw(city, food)
+				FocusedAppeal.make(city, food, FocusedAppeal.MAX_WANTED)
+				note_act(state, "overask")
+			elif FocusedAppeal.get_remaining(city, food) < FocusedAppeal.MAX_WANTED and FocusedAppeal.ask_more(city, food):
+				note_act(state, "overask")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -447,6 +489,32 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				steward_till(city, state)
 			if not city.has_meta("steward_no_homes"):
 				steward_homes(city, state)
+
+# The leader's asks: food sized to what the coming winter needs, before the gathering sees it short;
+# a toolmaker before tools run out, once the first half-year is past with food in hand (Player Agency
+# B's lesson); and food asks set aside when food is plentiful and tools are short.
+static func leader_asks(city: City, state: Dictionary) -> void:
+	var food: String = TownInfluence.ACTIVITY_FOOD
+	var tools: String = TownInfluence.ACTIVITY_TOOLS
+	var coverage: float = FamilyInitiative.get_food_coverage(city)
+	var eats: float = float(city.get_food_consumption_for_population(city.get_total_population()))
+	# Autumn: will the store and what is coming see the town through winter, with a margin?
+	var autumn: bool = city.get_season_index() == 2
+	if autumn and FamilyInitiative.get_food_ratio(city) < 1.15 and not (FocusedAppeal.is_active(city, food) and FocusedAppeal.is_by_player(city.influence.appeals[food])):
+		var output: float = FamilyInitiative.get_working_output(city, food)
+		var producers: int = FamilyInitiative.count_producers(city, food)
+		var per_family: float = output / producers if producers > 0 and output > 0.0 else 2.0
+		var wanted: int = clampi(ceili((eats * 1.15 - output) / maxf(0.5, per_family)), 1, FocusedAppeal.MAX_WANTED)
+		FocusedAppeal.withdraw(city, food)
+		if FocusedAppeal.make(city, food, wanted):
+			note_act(state, "ask_food")
+	var tool_makers: int = FamilyInitiative.count_producers(city, tools)
+	if tool_makers == 0 and int(city.resources["tools"]) < 20 and city.construction.day >= 180 and FamilyInitiative.get_food_days(city) >= 60.0 and not FocusedAppeal.is_active(city, tools):
+		if FocusedAppeal.make(city, tools):
+			note_act(state, "ask_tools")
+	if coverage > 1.6 and FocusedAppeal.is_active(city, food) and not FocusedAppeal.is_by_player(city.influence.appeals[food]) and tool_makers == 0 and int(city.resources["tools"]) < 20:
+		FocusedAppeal.withdraw(city, food)
+		note_act(state, "set_aside_food")
 
 # What the town is short of, read as a skilled player would: food for under three months, tools for
 # a season's upkeep, wood below what it needs through the next winter, wool when no one has clothing.
@@ -595,6 +663,10 @@ static func agency_measures(city: City) -> Dictionary:
 		larders += household.larder
 	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
 	return {
+		"relief_days": city.commons_relief_days,
+		"relief_paid": city.commons_relief_paid,
+		"asks_raised": city.influence.asks_raised,
+		"asks_answered": city.influence.appeals_answered,
 		"trades_worked": trades.size(),
 		"capacity_grain": snappedf(capacity, 0.1),
 		"food_days": snappedf((float(city.resources["food"]) + larders) / eats, 0.1),

@@ -279,6 +279,10 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	elif match_quality == CultureEffects.MATCH_POOR:
 		add(terms, -2.0 * prosperity, "it is not the family's calling")
 	var cautious: bool = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK) < 0
+	# Under the gathering's view (docs/PLAYER_AUTHORITY_INVESTIGATION.md) what the town needs reaches a
+	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what
+	# it sees around it (others already at the work, plenty in store, its own wood) it still weighs.
+	var reads_town: bool = not FocusedAppeal.is_gathering_view(city)
 	match activity:
 		TownInfluence.ACTIVITY_FOOD:
 			var ratio: float = get_food_ratio(city)
@@ -288,30 +292,32 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				# it eats, is weighed below as survival and not again here; here only how comfortably
 				# the town is fed, by what it grows and what it holds for the coming months.
 				var coverage: float = get_food_coverage(city)
-				if ratio >= 1.0 and coverage >= 1.0 and (ratio < 1.25 or coverage < 1.25):
+				if reads_town and ratio >= 1.0 and coverage >= 1.0 and (ratio < 1.25 or coverage < 1.25):
 					add(terms, 1.5 * weight, "the town's food will only just last")
 				elif ratio > 1.6 and coverage > 1.6:
 					add(terms, -1.5, "the town has plenty of food in store and coming")
-			elif ratio < 1.0:
+			elif ratio < 1.0 and reads_town:
 				add(terms, 3.0 * weight, "the town grows less food than it eats" + (", and it puts food first" if cautious else ""))
-			elif ratio < 1.25:
+			elif ratio < 1.25 and ratio >= 1.0 and reads_town:
 				add(terms, 1.5 * weight, "the town's food is only just enough")
 			elif ratio > 1.6:
 				add(terms, -1.5, "the town grows plenty of food")
 		TownInfluence.ACTIVITY_WOOD:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
-			if producers == 0:
+			if producers == 0 and reads_town:
 				add(terms, 2.5, "no one cuts wood")
 			elif producers >= 2:
 				add(terms, -1.5 * (producers - 1), "others already cut wood")
-			if get_reachable_wood(city, household) < 20:
+			if reads_town and get_reachable_wood(city, household) < 20:
 				add(terms, 1.5, "wood is short")
 			var plenty: float = get_wood_plenty(city, household)
 			if plenty > 0.0:
 				add(terms, -WOOD_PLENTY_WEIGHT * plenty, WOOD_PLENTY_REASON)
 		TownInfluence.ACTIVITY_TOOLS:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
-			if producers == 0 and int(city.resources["tools"]) < 10:
+			if producers == 0 and not reads_town:
+				pass
+			elif producers == 0 and int(city.resources["tools"]) < 10:
 				add(terms, 2.5, "tools are running out")
 			elif producers == 0:
 				add(terms, 1.0, "no one makes tools")
@@ -325,16 +331,16 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			var unmet: String = get_unmet_need(city, activity)
 			# What the town only goes without counts for less as hunger nears.
 			var comfort: float = 1.0 - level
-			if producers == 0 and comfort > 0.0:
+			if producers == 0 and comfort > 0.0 and reads_town:
 				add(terms, COMFORT_NONE_WEIGHT * comfort, "no one makes " + name)
 			elif unmet == "":
 				add(terms, -COMFORT_OTHERS_WEIGHT * producers, "others already make " + name)
-			if unmet != "" and comfort > 0.0:
+			if unmet != "" and comfort > 0.0 and reads_town:
 				add(terms, COMFORT_UNMET_WEIGHT * comfort, "the town goes without " + unmet)
 			# Building that waits for this good (stone for stone buildings, sprint S4c): wanted, not
 			# merely missed, but still less than what the town lives on.
 			var waiting_for: int = int(city.construction.get_committed_materials().get(activity, 0)) - int(city.resources.get(activity, 0))
-			if waiting_for > 0 and comfort > 0.0:
+			if waiting_for > 0 and comfort > 0.0 and reads_town:
 				add(terms, BUILDING_WAITS_WEIGHT * comfort * minf(1.0, float(waiting_for) / 20.0), "the town's building waits for " + name)
 			# A family that means to build its own home of this (sprint S4 review, owner 2026-11-03) has
 			# its own reason to make it, before anyone else wants it: how new industries start.
@@ -353,7 +359,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				if insecurity > 0.0:
 					add(terms, -FOOD_INSECURITY_WEIGHT * insecurity * get_survival_mindedness(household), "the town's food isn't secure yet")
 	# An essential good running out within the season: the danger competes with everything else.
-	var shortage: float = get_shortage(city, activity)
+	var shortage: float = get_shortage(city, activity) if reads_town else 0.0
 	if shortage > 0.0:
 		var no_one: bool = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0) <= 0
 		add(terms, SHORTAGE_WEIGHT * shortage, "the town will run out of %s within the season%s" % [TownInfluence.get_activity_name(activity), ", and no one here makes any" if no_one else ""])
@@ -393,9 +399,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			# only on work for what the town merely goes without, like wool (meta "familiar_comfort_yields").
 			var familiar: float = prosperity if (city.has_meta("known_work_yields_to_survival") and activity != TownInfluence.ACTIVITY_FOOD) or (city.has_meta("familiar_comfort_yields") and not essential) else 1.0
 			add(terms, HouseholdEconomy.KNOWN_WORK_WEIGHT * familiar * minf(1.0, knows / HouseholdEconomy.ESTABLISHED), "it knows the work (%s)" % HouseholdEconomy.describe_level(knows))
-	var appeal: float = add_encouragement(city, household, activity, terms, "the gathering asks for " + TownInfluence.get_activity_name(activity))
+	var appeal: float = add_encouragement(city, household, activity, terms, "the gathering asks for " + TownInfluence.get_activity_name(activity)) if reads_town else 0.0
 	# A focused appeal for this good, while it stands (FocusedAppeal): apart from the priority's ask.
-	result["focused"] = FocusedAppeal.add_appeal(city, household, activity, terms)
+	result["focused"] = FocusedAppeal.add_appeal(city, household, activity, terms, 1.0 if essential else 1.0 - level)
 	if GuidingWisdom.is_short_of(city, activity):
 		GuidingWisdom.add_appeal(city, household, GuidingWisdom.PREPARE, terms)
 	result["score"] = sum(terms)
@@ -418,6 +424,10 @@ static func get_hardship(city: City, household: Household) -> Dictionary:
 	# which a full store only puts off. Until 2026-11-01 only the first (meta "hunger_horizon_only").
 	var near: float = get_food_outlook(city)
 	var deficit: float = 0.0 if city.has_meta("hunger_horizon_only") else clampf((1.0 - get_food_ratio(city)) * DEFICIT_WEIGHT, 0.0, 1.0)
+	# Under the gathering's view, the town's hunger is what the gathering judged at its last meeting.
+	if FocusedAppeal.is_gathering_view(city):
+		near = city.influence.gathering_food_danger
+		deficit = 0.0
 	var town: float = clampf(maxf(near, deficit) * temperament, 0.0, 1.0)
 	var own: float = clampf(float(household.short_days_this_month) / HUNGRY_DAYS_DESPERATE, 0.0, 1.0)
 	if own > town:

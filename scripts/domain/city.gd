@@ -101,6 +101,11 @@ var compact_given: Dictionary = {}
 # families asking their neighbours: times asked, food given, and the month each pair last counted.
 var commons_reserve_days: int = 0
 var commons_grants: String = "none"
+# Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
+# sites; what it has paid, and the days worked for it.
+var commons_relief: bool = false
+var commons_relief_paid: int = 0
+var commons_relief_days: int = 0
 var commons_granted: Dictionary = {}
 var commons_help_asked: int = 0
 var commons_help_given: float = 0.0
@@ -1018,8 +1023,10 @@ func tick():
 	# A day after families look at their homes, and from the first day, so founders take up work
 	# at once.
 	if influence.enabled and construction.day % FamilyInitiative.INTERVAL_DAYS == 1:
+		# Under the gathering's view, families choose by what the gathering last said (it meets first).
+		FocusedAppeal.gather(self)
 		FamilyInitiative.advance(self)
-	if influence.enabled and not influence.appeals.is_empty():
+	if influence.enabled and (not influence.appeals.is_empty() or FocusedAppeal.is_gathering_view(self)):
 		FocusedAppeal.advance_day(self)
 	social.advance_day()
 	land.advance_day()
