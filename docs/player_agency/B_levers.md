@@ -78,6 +78,17 @@ Families hungry while another family held food beyond its own month, as a share 
 |---|---|---|---|---|---|
 | 0% | 1% | 3% | 9% | **33%** | **34%** |
 
+**No existing lever helps a private town.** Private compact with a 30-day reserve, year 6:
+
+| Player | Towns ok (of 15) | Median people | Food made | Median household wealth |
+|---|---|---|---|---|
+| No player | 4 | 21 | 268,355 | 259 |
+| Attentive | 4 | 21 | 308,395 | 252 |
+| Steward | 4 | 11 | 214,160 | 90 |
+| Steward, corrected | 4 | 18 | 282,753 | 139 |
+
+Appeals raise food made by 15%, but no player gets more towns off the ground. The corrected steward's road brings raids (16,900 units taken) and costs families wealth.
+
 A third of private hunger happens beside spare food, so its poor results are as much a failure of exchange as of shortage. A hungry family can only buy food by selling goods it owns. Neighbours give only when their values move them. A family with nothing to sell has a real need and no way to make it demand. Credit is ruled out (`ECONOMY_MODEL.md`), so the missing exchange is **work for food**. V0's rerun separates whole-town shortage from access failure per month (Q3), PRIVATE_RESULTS
 
 **Candidate for the next B step, not yet built: relief work.**
