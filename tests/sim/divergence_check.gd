@@ -397,6 +397,13 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				if bool(want[0]) and not FocusedAppeal.is_active(city, str(want[1])):
 					FocusedAppeal.make(city, str(want[1]))
 					note_act(state, "appeal_" + str(want[1]))
+		"homes":
+			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
+			# homes when room runs short.
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "attentive", state)
+			steward_homes(city, state)
 		"steward":
 			# Player Agency B's informed baseline: the attentive player's appeals, and every existing lever
 			# a skilled player would reach for, weekly, through the game's own controls only.
