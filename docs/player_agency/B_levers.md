@@ -47,7 +47,18 @@ Every town under every player stopped at 25 households (X1, and the A runs at ye
 
 **Changed in the game (the focused B improvement):** a sidebar card, "Young families have no home to start in". It names the waiting families and offers the residential land tool when room runs short. It reads the town and changes nothing; tested in `home_wait_card_validation`.
 
-**Measured:** the `homes` player (attentive, plus home land when room runs short) runs 10 years against the attentive player. HOMES_RESULTS
+**Measured:** the `homes` player (attentive, plus home land when room runs short) against the attentive and unattended players. 5 lands × 3 starts, 10 years, pooled; the same land and families.
+
+| Year 10 | Towns ok (of 15) | Total people | Households, largest towns | Hunger deaths |
+|---|---|---|---|---|
+| No player | 7 | 504 | 25, 25, 24, 14, 11 | 25 |
+| Attentive | 10 | 630 | 25, 25, 24, 20, 18 | 38 |
+| **Attentive + home land** | 10 | **1,046** (+66%) | **58, 54, 53, 36, 35** | 32 |
+
+- **Every town that reached the ceiling kept growing,** to 35–58 households. The largest fertile town went from 25 households and 99 people to 58 and 221.
+- **Towns below the ceiling were unchanged,** and the same towns failed. The lever does nothing for a town that isn't held back by homes, so it is a real mechanism, not a bonus.
+- **Hunger didn't rise** with the larger towns (32 against 38 attentive).
+- **What the player does barely changes:** acts per 10 minutes 4.3–4.7, against 3.7–4.7 attentive. One well-timed decision every few years doubles a town's size. That is the kind of governance the owner asked for: rare, meaningful, and dependent on understanding the town.
 
 ## 3. The private compact
 
