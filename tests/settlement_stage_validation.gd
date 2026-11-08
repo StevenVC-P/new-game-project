@@ -97,8 +97,13 @@ func test_wool_clothes_the_town() -> void:
 	var hill_factor: float = city.land.get_reach_factor_at(Building.BUILDING_HERDER, spot, Vector2i(3, 3))
 	print("[WOOL] a fold's grazing: %.0f%% on open land, %.0f%% on hill pasture" % [open_factor * 100.0, hill_factor * 100.0])
 	_check(hill_factor > open_factor, "hill pasture grazes better than open land")
-	city.add_building(Building.new(-1, Building.BUILDING_HERDER, spot, Vector2i(3, 3)), city.households[0])
+	var fold: Building = Building.new(-1, Building.BUILDING_HERDER, spot, Vector2i(3, 3))
+	city.add_building(fold, city.households[0])
 	city.resources["tools"] = 500
+	# A new fold's flock is small (S14): its wool comes over years, as the flock grows toward what the
+	# pasture carries. Grown, it clothes the town.
+	_check(city.land.get_output_factor(fold) < city.land.get_land_factor(fold), "a new fold's small flock gives less wool than its pasture could")
+	fold.flock = city.land.get_flock_capacity(fold)
 	var wool_made: int = 0
 	for day in range(1, 61):
 		city.day_of_year = 120
@@ -106,7 +111,7 @@ func test_wool_clothes_the_town() -> void:
 		city.tick()
 		wool_made += maxi(0, int(city.resources["wool"]) - before)
 	var clothing: Dictionary = city.soft_need_results.get(GoodsNeedBucketHelper.BUCKET_CLOTHING, {})
-	_check(str(clothing.get("status", "")) == "met", "wool from the fold meets the clothing need: %s" % str(clothing))
+	_check(str(clothing.get("status", "")) == "met", "wool from a grown flock meets the clothing need: %s" % str(clothing))
 	# Wolves at the woods' edge in winter, unless the fold is fenced.
 	var edge: City = ConstructionTest.make_city()
 	edge.add_building(Building.new(-1, Building.BUILDING_HERDER, Vector2i(52, 20), Vector2i(3, 3)), edge.households[0])
