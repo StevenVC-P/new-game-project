@@ -32,4 +32,22 @@ Rules compared:
 
 ## X1: today's limits and map fill
 
-X1_RESULTS
+The divergence check (`--every-year`) on P1-1's land: balanced, fertile valley and forested, 3 starts each, 25 years, ordinary, no player.
+
+| Year | Towns alive (of 9) | Largest towns (households / people) | Share of ground in use |
+|---|---|---|---|
+| 1 | 9 | 7 / 22 | 2–3% |
+| 5 | 4 | 13 / 52 | 2–4% |
+| 10 | 4 | 24 / 83 | up to 9% |
+| 15 | 3 | **25** / 114 | up to 11% |
+| 25 | 3 | **25** / 97, **25** / 93, 9 / 43 | up to 14% |
+
+- **Most unattended towns fail early.** 5 of 9 were empty by year 5 and 6 by year 15, and none failed after that.
+- **The survivors stop at 25 households** with 86–90% of their ground unused. The limit isn't land or food; it's homes.
+  - A new family forms only into an empty house (`City.advance_new_family_formation_month`).
+  - Families build homes only on land set aside for them.
+  - Only the player marks that land, and the starting land is modest by design (owner, 2026-10-31).
+  - With no player, every town stops there, and no card said so until Player Agency B added "Young families have no home to start in".
+- **Arrivals are few:** a median of 1 household in 25 years.
+- **Cost at 25 households:** the mean day is 11–480 ms by town, with the larger towns dearest.
+- The household ceiling found by the scale check (S19, about a thousand households) is never reached by today's game. The home-land limit comes first.

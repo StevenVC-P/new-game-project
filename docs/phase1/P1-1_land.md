@@ -40,4 +40,17 @@ Branch `feature/p1-land` (`2230650`). Town land is a pure function of global pos
 
 ## Shared compact with a reserve
 
-SHARED_RESULTS
+`P0-shared-commons` against `P1L-shared-commons`, on the same settings.
+
+| Land | Towns off the ground | People | Hunger / cold deaths |
+|---|---|---|---|
+| Balanced | 5 → 4 | 23 → 29 | 11 / 2 → 5 / **29** |
+| Fertile valley | 7 → 5 | 29 → 24 | 1 / 5 → 2 / 6 |
+| Forested | 3 → 5 | 21 → 28 | 2 / 6 → 5 / 5 |
+| Marginal | 3 → 4 | 19 → 20 | 1 / 17 → 5 / 19 |
+| Rocky highland | 2 → 3 | 7 → 9 | 8 / 4 → 7 / 12 |
+| **All** | **20 → 21** | | **23 / 34 → 24 / 71** |
+
+- **Towns off the ground hold** (20 → 21), and forested towns' food shortage days fall by more than two thirds (748 → 214).
+- **Cold deaths double** (34 → 71), mostly on balanced land (2 → 29). The old floor guaranteed 90 wooded tiles in every town. Without it some balanced sites have little wood near the heart, and their hearths went short far more often (median days 22 → 141). That is land as it is, not a defect. A player who reads a site with few woods, or plans its fuel, has a reason to.
+- Fertile valleys lose two successful towns. Their farmland is now what the land gives, so some have less.
