@@ -464,8 +464,13 @@ static func steward_trade(city: City, state: Dictionary) -> void:
 
 # Open the tool trade when no one makes tools and they run short (the known tool gap): a tool mender
 # the player commissions, which a free family takes up as in play.
+# First version (B-pooled-steward) commissioned whenever tools fell under 15, so in a new town's first
+# weeks, taking a family from food in its hardest season: removing it lifted towns from 5 to 11 of 15.
+# A skilled player waits: tools nearly gone, two months of food in hand, the first half-year past.
 static func steward_commission(city: City, state: Dictionary) -> void:
-	if int(city.resources["tools"]) >= 15 or FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) > 0:
+	if int(city.resources["tools"]) >= 5 or FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) > 0:
+		return
+	if city.construction.day < 180 or FamilyInitiative.get_food_days(city) < 60.0:
 		return
 	for project: ConstructionProject in city.construction.projects:
 		if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_TOOLMAKER:
