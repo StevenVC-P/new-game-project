@@ -13,6 +13,7 @@ signal resume_requested
 signal quit_to_start_requested
 signal quit_requested
 signal families_lead_chosen(on: bool)
+signal town_view_chosen(view: String)
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -95,6 +96,13 @@ func show_town_rules() -> void:
 	add_note("Each family takes up and improves its own work, chooses whether to help with building, how long to work, and whether to give way over land. You influence them through the gathering: appeals, rewards, honours and how fairly you share the stores.")
 	var classic_button: Button = add_button(("[x] " if not lead else "[  ] ") + "Classic", func() -> void: families_lead_chosen.emit(false))
 	add_note("You place every workplace; families help with building automatically. Families' convictions and memories are kept and come back if you switch again.")
+	if lead:
+		var gathering: bool = str(town_rules.get("town_view", TownInfluence.VIEW_DIRECT)) == TownInfluence.VIEW_GATHERING
+		add_title("How families learn what the town needs")
+		add_button(("[x] " if gathering else "[  ] ") + "From the gathering's asks" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_GATHERING else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_GATHERING))
+		add_note("The gathering meets monthly and asks for what the town lacks; you can ask sooner, ask for more, or withdraw an ask. Families weigh the asks with their own reasons.")
+		add_button(("[x] " if not gathering else "[  ] ") + "Each family reads the whole town" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_DIRECT else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_DIRECT))
+		add_note("The earlier rules: every family judges the town's needs for itself, and your asks add a small pull.")
 	add_button("Back", show_pause)
 	(lead_button if lead else classic_button).grab_focus()
 

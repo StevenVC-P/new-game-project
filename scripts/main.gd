@@ -1147,6 +1147,10 @@ func found_player_city_at_pending_site() -> bool:
 	var classic: bool = OS.get_cmdline_user_args().has("--classic") or OS.get_cmdline_args().has("--classic")
 	cities.append(founded_city)
 	set_families_lead(founded_city, not classic)
+	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--town-view="):
+			founded_city.influence.town_view = argument.trim_prefix("--town-view=")
 	var founded_city_index: int = cities.size() - 1
 	if not pending_local_map.is_empty():
 		founded_city.site_profile = pending_site_profile

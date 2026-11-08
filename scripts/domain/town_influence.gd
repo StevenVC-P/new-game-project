@@ -29,6 +29,9 @@ const WORK_GROUND: String = WORK_GROUND_KEY
 
 const VIEW_DIRECT: String = "direct"
 const VIEW_GATHERING: String = "gathering"
+# The view a newly founded town plays under (main.gd; "--town-view=direct" for comparison). Chosen
+# from the matched comparison in docs/PLAYER_AUTHORITY_INVESTIGATION.md.
+const PLAYED_VIEW: String = VIEW_GATHERING
 
 var _city_ref: WeakRef = null
 var city: City:

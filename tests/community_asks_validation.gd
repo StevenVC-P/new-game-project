@@ -22,6 +22,7 @@ func run_all() -> void:
 	test_storehouse_keeps_food()
 	test_wisdom_compounds()
 	test_interface()
+	test_saves()
 	if failure_count > 0:
 		push_error("Community asks validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -196,6 +197,20 @@ func test_interface() -> void:
 	var summary: Array = SidebarOverviewPage.get_summary(city)
 	var labels: Array = summary.filter(func(b: Dictionary) -> bool: return b.get("kind", "") == "status").map(func(b: Dictionary) -> String: return str(b["label"]))
 	_check(labels.has("Food ahead") and labels.has("Wood ahead"), "the overview forecasts food and wood: %s" % str(labels))
+
+# What the asks and the gathering keep comes back with a saved town (domain fields save themselves).
+func test_saves() -> void:
+	var city: City = town(3)
+	city.influence.town_view = TownInfluence.VIEW_GATHERING
+	FocusedAppeal.gather(city)
+	FocusedAppeal.make(city, "food", 2)
+	FocusedAppeal.withdraw(city, "wood")
+	city.commons_relief = true
+	city.commons_relief_paid = 7
+	var saved: Dictionary = GameState.capture_city(city)
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(saved)))
+	_check(GameState.capture_city(loaded) == saved, "a town with asks, the gathering's view and relief comes back exactly")
+	_check(loaded.influence.town_view == TownInfluence.VIEW_GATHERING and loaded.influence.appeals.has("food") and int(loaded.influence.appeals["food"]["wanted"]) == 2 and loaded.commons_relief, "its view, asks and relief are kept")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

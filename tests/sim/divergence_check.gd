@@ -25,7 +25,8 @@ extends SceneTree
 #   --town-view=view         direct (default) or gathering: how families learn what the town needs
 #                            (TownInfluence.town_view; docs/PLAYER_AUTHORITY_INVESTIGATION.md). Players
 #                            for it: leader (sized asks with foresight, home land), overask (the largest
-#                            food ask kept standing all game: the misuse)
+#                            food ask kept standing all game: the misuse), relief (the leader with
+#                            relief work on and a storehouse planned)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
@@ -441,6 +442,20 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			leader_asks(city, state)
 			steward_homes(city, state)
+		"relief":
+			# E4 (docs/PLAYER_AUTHORITY_INVESTIGATION.md): the leader, with relief work on and a
+			# storehouse planned once the first two months are past, so the commons has work to pay for.
+			if day % 7 != 0:
+				return
+			if not city.commons_relief:
+				TownCommons.set_relief(city, true)
+				note_act(state, "relief")
+			leader_asks(city, state)
+			steward_homes(city, state)
+			if day >= 60 and not city.buildings.any(func(b: Building) -> bool: return b.type == Building.BUILDING_STOREHOUSE) and not city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == Building.BUILDING_STOREHOUSE):
+				var spot: Vector2i = choose_commission_site(city, Building.BUILDING_STOREHOUSE)
+				if spot.x >= 0 and city.construction.request_building(Building.BUILDING_STOREHOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+					note_act(state, "storehouse")
 		"overask":
 			# The misuse: the largest food ask, kept standing all game.
 			if day % 7 != 0:
@@ -648,6 +663,10 @@ static func agency_measures(city: City) -> Dictionary:
 		larders += household.larder
 	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
 	return {
+		"relief_days": city.commons_relief_days,
+		"relief_paid": city.commons_relief_paid,
+		"asks_raised": city.influence.asks_raised,
+		"asks_answered": city.influence.appeals_answered,
 		"trades_worked": trades.size(),
 		"capacity_grain": snappedf(capacity, 0.1),
 		"food_days": snappedf((float(city.resources["food"]) + larders) / eats, 0.1),

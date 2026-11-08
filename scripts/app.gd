@@ -28,6 +28,7 @@ func _ready() -> void:
 	menu.quit_to_start_requested.connect(quit_to_start)
 	menu.quit_requested.connect(quit)
 	menu.families_lead_chosen.connect(choose_families_lead)
+	menu.town_view_chosen.connect(choose_town_view)
 	menu.show_start()
 
 func _notification(what: int) -> void:
@@ -96,13 +97,21 @@ func open_menu() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled}
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view}
 
 func choose_families_lead(on: bool) -> void:
 	var town: City = game.get_player_city() if game != null else null
 	if town == null:
 		return
 	game.set_families_lead(town, on)
+	refresh_town_rules()
+	menu.show_town_rules()
+
+func choose_town_view(view: String) -> void:
+	var town: City = game.get_player_city() if game != null else null
+	if town == null:
+		return
+	town.influence.town_view = view
 	refresh_town_rules()
 	menu.show_town_rules()
 
