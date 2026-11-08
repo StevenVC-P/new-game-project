@@ -23,6 +23,7 @@ func run() -> void:
 	for dir: String in dirs:
 		var towns: Array = load_dir(dir)
 		say("=== %s: %d towns ===" % [dir.get_file(), towns.size()])
+		by_minute(towns, "all lands")
 		by_window(towns, "all lands")
 		var lands: Dictionary = {}
 		for months: Array in towns:
@@ -31,7 +32,7 @@ func run() -> void:
 				lands[land] = []
 			(lands[land] as Array).append(months)
 		for land: String in lands:
-			by_window(lands[land], land)
+			by_minute(lands[land], land)
 		by_stage(towns)
 		top_cards(towns)
 	quit()
@@ -50,6 +51,72 @@ func load_dir(dir: String) -> Array:
 				months.append(JSON.parse_string(line))
 			towns.append(months)
 	return towns
+
+# A card's title without its numbers ("3 families are thinking of leaving" is one card at any count).
+static func card_key(title: String) -> String:
+	var regex: RegEx = RegEx.create_from_string("\\d+")
+	return regex.sub(title, "N", true)
+
+# The month's new openings, minute by minute: cards shown this month that were not shown at all the
+# month before (one real minute), so a card flickering day to day counts once. Returns
+# {"decisions": [keys], "notifications": [keys], "standing": [decision keys shown all month]}.
+static func month_openings(months: Array, m: int) -> Dictionary:
+	var before: Dictionary = {}
+	if m > 0:
+		for title: String in (months[m - 1] as Dictionary)["cards"]:
+			before[card_key(title)] = true
+	var result: Dictionary = {"decisions": [], "notifications": [], "standing": []}
+	var cards: Dictionary = (months[m] as Dictionary)["cards"]
+	for title: String in cards:
+		var key: String = card_key(title)
+		var card: Dictionary = cards[title]
+		if bool(card["decision"]) and int(card["days"]) >= 30:
+			(result["standing"] as Array).append(key)
+		if before.has(key):
+			continue
+		(result["decisions" if bool(card["decision"]) else "notifications"] as Array).append(key)
+	return result
+
+# By minute (month): new decisions and notifications, minutes with a new decision, minutes between
+# them, standing decisions (open the whole minute), and what the stand-in did, per town.
+func by_minute(towns: Array, label: String) -> void:
+	for window: Array in WINDOWS:
+		var decisions: Array[float] = []
+		var notifications: Array[float] = []
+		var active: Array[float] = []
+		var gaps: Array[float] = []
+		var standing: Array[float] = []
+		var acts: Array[float] = []
+		var counted: int = 0
+		for months: Array in towns:
+			if months.size() < int(window[1]):
+				continue
+			counted += 1
+			var d: int = 0
+			var n: int = 0
+			var minutes_with: int = 0
+			var s: int = 0
+			var a: int = 0
+			var last: int = -1
+			for m in range(int(window[0]), int(window[1])):
+				var openings: Dictionary = month_openings(months, m)
+				d += (openings["decisions"] as Array).size()
+				n += (openings["notifications"] as Array).size()
+				s += (openings["standing"] as Array).size()
+				a += int((months[m] as Dictionary)["player_acts"])
+				if not (openings["decisions"] as Array).is_empty():
+					minutes_with += 1
+					if last >= 0:
+						gaps.append(float(m - last))
+					last = m
+			var minutes: float = float(int(window[1]) - int(window[0]))
+			decisions.append(d / minutes * 10.0)
+			notifications.append(n / minutes * 10.0)
+			active.append(minutes_with / minutes)
+			standing.append(s / minutes)
+			acts.append(a / minutes * 10.0)
+		if counted > 0:
+			say("BY MINUTE %s, minutes %d-%d (%d towns): new decisions per 10 min %s | new notifications per 10 min %s | share of minutes with a new decision %s | minutes between new decisions %s | standing decisions open all minute %s | stand-in acts per 10 min %s" % [label, int(window[0]), int(window[1]), counted, q(decisions), q(notifications), q(active), q(gaps), q(standing), q(acts)])
 
 # Per window of real minutes (months): decisions newly offered, notifications, minutes with a decision
 # open, the wait between new decisions, other openings, and what the stand-in did, per town.

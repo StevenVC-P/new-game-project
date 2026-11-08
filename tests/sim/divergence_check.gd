@@ -282,10 +282,10 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	scenario["guided"] = policy == "guided"
 	# The steward also plans: fences round fields people walk through, storehouses by workplaces that
 	# lose their day to carrying (the stand-in's "planned").
-	scenario["planned"] = policy == "steward"
+	scenario["planned"] = policy == "steward" and not metas.has("steward_no_plan")
 	# And trades: builds a road out once it has wood to spare, and swaps surplus for shortage with the
 	# trader (the stand-in's "trades").
-	scenario["trades"] = policy == "steward"
+	scenario["trades"] = policy == "steward" and not metas.has("steward_no_link")
 	var checker = Invariants.new()
 	checker.watch(city)
 	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
@@ -403,9 +403,13 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			if day % 7 != 0:
 				return
 			act_as_player(city, day, "attentive", state)
-			steward_trade(city, state)
-			steward_commission(city, state)
-			steward_till(city, state)
+			# Ablations (comparison only): metas steward_no_link, _no_plan, _no_till, _no_commission.
+			if not city.has_meta("steward_no_link"):
+				steward_trade(city, state)
+			if not city.has_meta("steward_no_commission"):
+				steward_commission(city, state)
+			if not city.has_meta("steward_no_till"):
+				steward_till(city, state)
 
 # What the town is short of, read as a skilled player would: food for under three months, tools for
 # a season's upkeep, wood below what it needs through the next winter, wool when no one has clothing.
