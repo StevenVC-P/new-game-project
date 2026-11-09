@@ -158,6 +158,10 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
+	if household.prepared_trade != "":
+		lines.append("Came prepared for %s." % FoundingPreparation.get_trade_name(household.prepared_trade))
+	if household.kept_at_work:
+		lines.append("The town keeps it at its work: in a shortage the store feeds it before the others.")
 	lines.append_array(HouseholdLifecycleDisplayHelper.get_lifecycle_lines(household, city))
 	return lines
 
@@ -165,5 +169,7 @@ static func get_detail_buttons(city: City, household: Household) -> Array:
 	var buttons: Array = []
 	if household.residence_building_id >= 0 and household.residence_building_id < city.buildings.size() and city.buildings[household.residence_building_id].is_house():
 		buttons.append({"text": "Show on map", "action": {"action": "select_household", "household": household.id, "focus_camera": true}})
+	if city.influence.enabled and FamilyInitiative.get_holding(city, household) != null:
+		buttons.append({"text": "Kept at its work: %s" % ("yes" if household.kept_at_work else "no"), "toggle": true, "active": household.kept_at_work, "action": {"action": "set_kept_at_work", "household": household.id, "on": not household.kept_at_work}})
 	buttons.append({"text": "Close", "action": {"action": "focus_household", "household": household.id}})
 	return buttons

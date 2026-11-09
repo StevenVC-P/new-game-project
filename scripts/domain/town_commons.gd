@@ -79,8 +79,10 @@ static func feed_from_table(city: City, from_store: Dictionary) -> void:
 	var reserve_left: float = float(community - units)
 	var drawn_from_reserve: float = 0.0
 	var town_short: bool = false
+	# Families the town keeps at their work eat first at the table (KeptAtWork).
+	var shares: Dictionary = KeptAtWork.get_fed_shares(city, from_store, from_open) if KeptAtWork.any_kept(city) else {}
 	for household: Household in city.households:
-		var unmet: float = float(from_store[household.id]) * (1.0 - fed_open)
+		var unmet: float = float(from_store[household.id]) * (1.0 - float(shares.get(household.id, fed_open)))
 		if unmet <= 0.001:
 			continue
 		town_short = true
