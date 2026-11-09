@@ -51,7 +51,7 @@ func test_preview_matches_founding() -> void:
 	for i in range(founders.size()):
 		same = same and founders[i].id == city.households[i].id and founders[i].values == city.households[i].values and founders[i].lifecycle_stage == city.households[i].lifecycle_stage
 	_check(same, "the families prepared are the families who found the town")
-	_check(FoundingPreparation.describe_family(founders[0]).contains("called to"), "a founder is described by its stage and calling")
+	_check(FoundingPreparation.describe_family(founders[0]).contains("):"), "a founder is described by its stage and calling")
 	_check(FoundingPreparation.next_choice("") == FoundingPreparation.TRADES[0] and FoundingPreparation.next_choice(FoundingPreparation.TRADES[-1]) == "", "the trade button cycles through every trade and back to the family's own choice")
 
 func test_preparation() -> void:

@@ -2203,7 +2203,7 @@ func draw_inspector_panel():
 				var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[preset]) * 100.0)
 				var label: String = ("Chosen: %s, %d%%" if preset == pending_founding_compact else "%s: %d%% to the community") % [TownCompact.PRESET_NAMES[preset], percent]
 				y = draw_region_action_option(font, font_size, label, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "choose_founding_compact", "preset": preset}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if preset == pending_founding_compact else VisualStyle.COLOR_UI_BUTTON_DISABLED)
-			y = draw_sidebar_like_line(font, font_size, "Prepare the founding families (click to change each one's trade):", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
+			y = draw_sidebar_like_line(font, font_size, "Founders' trades (click to change):", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 			for founder: Household in pending_founders:
 				var trade: String = str(pending_founding_trades.get(founder.id, FoundingPreparation.OWN_CHOICE))
 				y = draw_sidebar_like_line(font, font_size, FoundingPreparation.describe_family(founder), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)

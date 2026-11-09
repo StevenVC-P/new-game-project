@@ -44,11 +44,12 @@ static func next_choice(trade: String) -> String:
 static func get_trade_name(trade: String) -> String:
 	return str(TRADE_NAMES.get(trade, trade))
 
-# A founding family in a line: its life stage and size, and what it is called to.
+# A founding family in one short line for the founding panel: its life stage, size and callings
+# ("Young (4): Soil, Forest").
 static func describe_family(household: Household) -> String:
 	var callings: Array = CultureEffects.get_callings(household.values)
-	var called: String = ", ".join(callings.map(func(c) -> String: return CultureValues.get_display_name(str(c)).to_lower())) if not callings.is_empty() else "no calling"
-	return "%s, %d people; called to %s" % [household.lifecycle_stage.replace("_", " ").capitalize(), household.total_population, called]
+	var called: String = ", ".join(callings.map(func(c) -> String: return CultureValues.get_display_name(str(c)).trim_prefix("Of the ").trim_prefix("Of "))) if not callings.is_empty() else "no calling"
+	return "%s (%d): %s" % [household.lifecycle_stage.get_slice("_", 0).capitalize(), household.total_population, called]
 
 # In a family's choice of work: the trade it came prepared for.
 static func add_prepared_term(household: Household, occupation: String, prosperity: float, hard_times: String, terms: Array) -> void:
