@@ -2,14 +2,18 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-08.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, and the player authority work. 66 of 66 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-09.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
 
 **Master roadmap Phases 1–3 (authorized 2026-11-07; Phase 4 is not).** The order of all work is `docs/MASTER_ROADMAP.md`. Each sprint merges into `develop` at its gate.
 - **On `develop`:** Phase 1 (`docs/phase1/`: land from position without floors, the land-use record, Stage C foundations, E13 V0, scale check and benchmark, X1 and X4), and S13 fish and game stocks.
 - **Merged for the owner's playtest** (owner, 2026-11-08: "complete the game with all feedback and direction given"): Phase 2 (`docs/phase2/S10_S12_S14_review.md`; S11's farming year stays off), Player Agency A and B (`docs/player_agency/`), and community asks, relief work, keeping storehouses and compounding wisdom (`docs/PLAYER_AUTHORITY_INVESTIGATION.md`, section 9). The owner's earlier calls on Phase 2's rates were made by me and are open to reversal.
-- **Next: the owner's playtest.** Phase 2 halved the unattended baseline (6 of 15 towns ok at year 6, median 0 people); good play still adds about two towns. Whether that is too harsh is the first question. The gathering's view lost its comparison and is a Town rules choice, not the default.
+- **Founding and leadership** (owner, 2026-11-09; `docs/FOUNDING_AND_LEADERSHIP.md`). The player sets the founders' trades before founding and can keep a family at its work.
+  - Led towns: 12 of 15 ok and 871 people, against 6 of 15 and 222 for unled towns.
+  - The owner's test, play mattering more than the site, is only half met: play now matters about as much as the site. Open questions are in that doc.
+  - Offices chosen from families high in prestige are a future system, not built.
+- **Next: the owner's playtest.** Phase 2 halved the unattended baseline (6 of 15 towns ok at year 6, median 0 people). Whether that is too harsh is the first question. The gathering's view lost its comparison and is a Town rules choice, not the default.
 - **Playtests deferred, not dropped:** checkpoints 0 and 1 are owed when the owner returns.
 
 - **Economic Foundations:** backlog and sprint cards in `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`, tests and evidence in `docs/ECONOMIC_FOUNDATIONS_TEST_PLAN.md`, sprint reports in `docs/economic_foundations/`.

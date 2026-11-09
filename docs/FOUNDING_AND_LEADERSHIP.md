@@ -36,4 +36,34 @@ Judge it by the test the owner set, not by how unattended towns do: at a single 
 
 ## Results
 
-Pending: batch F1, 5 lands × 3 starts, 6 years, ordinary.
+Batch F1 (2026-11-09): 5 lands × 3 starts, 6 years, ordinary, with the same sites and founders for every player. The towns no one leads came out exactly as in G1-direct (6 of 15 ok, 222 people), so nothing changed for a town no one leads.
+
+| Player | Towns ok | People | Paired vs none (better/worse) |
+|---|---|---|---|
+| none | 6 of 15 | 222 | — |
+| careless | 5 of 15 | 235 | +0.9 (3/4) |
+| prepared | 9 of 15 | 638 | +27.7 (7/2) |
+| led | 12 of 15 | 871 | +43.3 (11/1) |
+
+People at year 6, averaged over the three starts on each land:
+
+| Land | careless | led |
+|---|---|---|
+| balanced | 38 | 38 |
+| fertile valley | 18 | 60 |
+| forested | 7 | 69 |
+| marginal | 15 | 96 |
+| rocky highland | 0 | 27 |
+
+**Against the owner's test:**
+- **Play now matters as much as the site, but not yet more.** At one site, the players' spread has a standard deviation of 22, up from about 15. For one player, the spread across sites is 24 for careless and 39 for led. Played well, a town's people at year 6 average about 4 times what careless play leaves (58 against 16).
+- **Hard sites still decide some towns.** Balanced start 0 and rocky highland start 2 die under every player. Those starts are the founder sets that are unlucky whoever plays.
+- **Bad play on easy land is not yet "survives but weaker".**
+  - Careless play on fertile valley died in 2 of 3 starts, because random trades can leave too few farmers.
+  - On balanced start 1, careless play (81) beat led play (65).
+- **Leading costs evenness.** The wealth Gini is 0.69 led against 0.28 careless, because kept families eat first.
+
+**Open:**
+- whether to strengthen leadership further (warnings that name the cause, keeping more than one trade);
+- whether the hardest starts should stay lethal;
+- whether careless play on easy land should be harder to kill.
