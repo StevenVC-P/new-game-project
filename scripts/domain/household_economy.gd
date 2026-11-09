@@ -309,8 +309,15 @@ static func feed(city: City, rate: int) -> void:
 	if consumed >= demand:
 		return
 	var fed: float = float(consumed) / float(demand)
+	# Families the town keeps at their work eat first (KeptAtWork); the rest share what is left.
+	var shares: Dictionary = {}
+	if KeptAtWork.any_kept(city):
+		var total: float = 0.0
+		for household: Household in city.households:
+			total += float(from_store[household.id])
+		shares = KeptAtWork.get_fed_shares(city, from_store, total * fed)
 	for household: Household in city.households:
-		var unmet: float = float(from_store[household.id]) * (1.0 - fed)
+		var unmet: float = float(from_store[household.id]) * (1.0 - float(shares.get(household.id, fed)))
 		var reserve: float = minf(unmet, household.larder)
 		household.larder -= reserve
 		unmet -= reserve

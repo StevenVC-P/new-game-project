@@ -85,6 +85,11 @@ var pending_site_survey: Array[String] = []
 # The founding compact the player picked for the new town (TownCompact preset); founding from the
 # panel waits for one. Founding called directly (tests, sims) with none keeps the pooled store.
 var pending_founding_compact: String = ""
+# Preparation (FoundingPreparation): the founding seed drawn when a site is chosen, so the families
+# shown are the ones who found the town, and the trade chosen for each (household id -> trade).
+var pending_founding_seed: int = 0
+var pending_founders: Array[Household] = []
+var pending_founding_trades: Dictionary = {}
 var current_view: String = VIEW_REGION
 var selected_city_index: int = -1
 var household_debug_inspector: Control = null
@@ -1092,12 +1097,17 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_profile = analyze_site(tile_pos)
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
 	pending_site_survey = SiteSurvey.get_lines(pending_local_map, pending_site_profile)
+	pending_founding_seed = rng.randi()
+	pending_founders = FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
+	pending_founding_trades.clear()
 
 func clear_pending_founding_tile() -> void:
 	pending_founding_tile = Vector2i(-1, -1)
 	pending_site_profile = null
 	pending_local_map = []
 	pending_site_survey.clear()
+	pending_founders.clear()
+	pending_founding_trades.clear()
 
 func has_pending_founding_tile() -> bool:
 	return is_inside_map(pending_founding_tile.x, pending_founding_tile.y)
@@ -1140,6 +1150,7 @@ func found_player_city_at_pending_site() -> bool:
 		return false
 
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
+	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
 	# Families leading their own work is how the game is played (owner, 2026-10-30); --classic
@@ -1187,7 +1198,8 @@ func get_nearest_neutral_town_name(town: City) -> String:
 	return nearest.name if nearest != null else town.trade.partner_name
 
 func create_player_city_at_tile(tile_pos: Vector2i) -> City:
-	return City.new("Player Town", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, rng.randi())
+	var founding_seed: int = pending_founding_seed if tile_pos == pending_founding_tile and not pending_founders.is_empty() else rng.randi()
+	return City.new("Player Town", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
 
 func configure_new_city_map(city: City) -> void:
 	city.site_profile = analyze_site(Vector2i(city.tile))
@@ -1249,6 +1261,10 @@ func apply_region_action(option_data: Dictionary):
 	elif action == "choose_founding_compact":
 		pending_founding_compact = str(option_data["preset"])
 		queue_redraw()
+	elif action == "choose_founding_trade":
+		var founder_id: int = int(option_data["household"])
+		pending_founding_trades[founder_id] = FoundingPreparation.next_choice(str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE)))
+		queue_redraw()
 	elif action == "found_player_city":
 		if pending_founding_compact != "":
 			found_player_city_at_pending_site()
@@ -1276,6 +1292,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		FocusedAppeal.withdraw(city, str(option_data["good"]))
 	elif action == "set_commons_relief":
 		TownCommons.set_relief(city, bool(option_data["on"]))
+	elif action == "set_kept_at_work":
+		var kept: Household = city.get_household_by_id(int(option_data["household"]))
+		if kept != null:
+			KeptAtWork.set_kept(kept, bool(option_data["on"]))
 	elif action == "keep_hunting_ground":
 		for building: Building in city.buildings:
 			if building.id == int(option_data["building"]):
@@ -2183,6 +2203,11 @@ func draw_inspector_panel():
 				var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[preset]) * 100.0)
 				var label: String = ("Chosen: %s, %d%%" if preset == pending_founding_compact else "%s: %d%% to the community") % [TownCompact.PRESET_NAMES[preset], percent]
 				y = draw_region_action_option(font, font_size, label, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "choose_founding_compact", "preset": preset}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if preset == pending_founding_compact else VisualStyle.COLOR_UI_BUTTON_DISABLED)
+			y = draw_sidebar_like_line(font, font_size, "Founders' trades (click to change):", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
+			for founder: Household in pending_founders:
+				var trade: String = str(pending_founding_trades.get(founder.id, FoundingPreparation.OWN_CHOICE))
+				y = draw_sidebar_like_line(font, font_size, FoundingPreparation.describe_family(founder), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
+				y = draw_region_action_option(font, font_size, "Trade: " + FoundingPreparation.get_trade_name(trade), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "choose_founding_trade", "household": founder.id}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if trade != FoundingPreparation.OWN_CHOICE else VisualStyle.COLOR_UI_BUTTON_DISABLED)
 			var found_label: String = "Found Town" if pending_founding_compact != "" else "Choose the founding compact first"
 			y = draw_region_action_option(font, font_size, found_label, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if pending_founding_compact != "" else VisualStyle.COLOR_UI_BUTTON_DISABLED)
 

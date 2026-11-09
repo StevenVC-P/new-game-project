@@ -37,6 +37,10 @@ var young_children: int = 0
 var older_children: int = 0
 var adult_children: int = 0
 var family_trade: String = "general"
+# The trade a founding family came prepared for ("" its own choice; FoundingPreparation), and whether
+# the town keeps it at the work it does, fed first in a shortage (KeptAtWork).
+var prepared_trade: String = ""
+var kept_at_work: bool = false
 # The parent household whose lineage this family joined (set by the culture's lineage rule).
 var parent_household_id: int = -1
 # The other parent household in a marriage; -1 for founders and for a spouse from outside the town.

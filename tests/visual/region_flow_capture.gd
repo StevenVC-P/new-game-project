@@ -56,7 +56,18 @@ func run() -> void:
 	main.apply_region_action({"action": "choose_founding_compact", "preset": "shared"})
 	await settle(main)
 	await shot("f4b_compact_chosen")
+	# Preparation: the first founder to toolmaking (three steps on), the second to woodcutting (two).
+	for step in range(3):
+		main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[0].id})
+	for step in range(2):
+		main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[1].id})
+	await settle(main)
+	await shot("f4c_founders_prepared")
+	var prepared_ids: Array = main.pending_founders.map(func(h: Household) -> int: return h.id)
 	main.apply_region_action({"action": "found_player_city"})
+	if main.has_player_city():
+		var town: City = main.get_player_city()
+		print("[CAPTURE] founders as previewed: ", town.households.map(func(h: Household) -> int: return h.id) == prepared_ids, "; prepared: ", town.households.map(func(h: Household) -> String: return h.prepared_trade))
 	print("[CAPTURE] founded with the shared compact: ", main.has_player_city(), " ", main.get_player_city().compact if main.has_player_city() else {})
 	await settle(main)
 	await shot("f5_town_view")

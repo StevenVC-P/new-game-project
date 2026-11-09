@@ -27,6 +27,10 @@ extends SceneTree
 #                            for it: leader (sized asks with foresight, home land), overask (the largest
 #                            food ask kept standing all game: the misuse), relief (the leader with
 #                            relief work on and a storehouse planned)
+#                            Founding and leadership (docs/FOUNDING_AND_LEADERSHIP.md): careless (founders'
+#                            trades chosen at random, nothing after), prepared (founders' trades chosen
+#                            sensibly, nothing after), led (prepared, keeps its toolmaker at its work, the
+#                            attentive player's appeals, home land)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
@@ -303,6 +307,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
+	prepare_founders(city, policy, start + int(site["seed"]))
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
 	scenario["guided"] = policy == "guided"
@@ -467,6 +472,16 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				note_act(state, "overask")
 			elif FocusedAppeal.get_remaining(city, food) < FocusedAppeal.MAX_WANTED and FocusedAppeal.ask_more(city, food):
 				note_act(state, "overask")
+		"led":
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "attentive", state)
+			steward_homes(city, state)
+			for household: Household in city.households:
+				var holding: Building = FamilyInitiative.get_holding(city, household)
+				if holding != null and BuildingTiers.get_base_type(holding.type) == "toolmaker" and not household.kept_at_work:
+					KeptAtWork.set_kept(household, true)
+					note_act(state, "keep_at_work")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -489,6 +504,39 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				steward_till(city, state)
 			if not city.has_meta("steward_no_homes"):
 				steward_homes(city, state)
+
+# The founders' trades (FoundingPreparation), chosen by the player before the first day: at random
+# (careless), or as a sensible player reading the site would (prepared, led): one toolmaker, one
+# woodcutter, a fisher where there is fishing water, and farmers, each slot given the family whose
+# calling fits it best.
+static func prepare_founders(city: City, policy: String, salt: int) -> void:
+	var choices: Dictionary = {}
+	if policy == "careless":
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = hash([salt, "careless"])
+		for household: Household in city.households:
+			choices[household.id] = FoundingPreparation.TRADES[rng.randi_range(0, FoundingPreparation.TRADES.size() - 1)]
+	elif policy == "prepared" or policy == "led":
+		var slots: Array[String] = ["toolmaker", "woodcutter"]
+		if not city.households.is_empty() and FamilyInitiative.choose_site(city, city.households[0], BuildingTiers.get_hand_work_type("fisher")).x >= 0:
+			slots.append("fisher")
+		while slots.size() < city.households.size():
+			slots.append("farm")
+		var free: Array[Household] = city.households.duplicate()
+		for slot: String in slots:
+			if free.is_empty():
+				break
+			var best: Household = free[0]
+			var best_rank: int = 3
+			for household: Household in free:
+				var quality: String = household.get_match_quality(slot)
+				var rank: int = 0 if quality == CultureEffects.MATCH_GOOD else (2 if quality == CultureEffects.MATCH_POOR else 1)
+				if rank < best_rank:
+					best = household
+					best_rank = rank
+			choices[best.id] = slot
+			free.erase(best)
+	FoundingPreparation.apply(city, choices)
 
 # The leader's asks: food sized to what the coming winter needs, before the gathering sees it short;
 # a toolmaker before tools run out, once the first half-year is past with food in hand (Player Agency
