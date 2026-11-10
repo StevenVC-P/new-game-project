@@ -56,11 +56,11 @@ func run() -> void:
 	main.apply_region_action({"action": "choose_founding_compact", "preset": "shared"})
 	await settle(main)
 	await shot("f4b_compact_chosen")
-	# Preparation: the first founder to toolmaking (three steps on), the second to woodcutting (two).
-	for step in range(3):
-		main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[0].id})
-	for step in range(2):
-		main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[1].id})
+	# Preparation in the founding window (a click on a site opens it; here the inspector's button):
+	# the first founder to toolmaking, the second to woodcutting.
+	main.apply_region_action({"action": "open_founding_dialog"})
+	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[0].id, "trade": "toolmaker"})
+	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[1].id, "trade": "woodcutter"})
 	await settle(main)
 	await shot("f4c_founders_prepared")
 	var prepared_ids: Array = main.pending_founders.map(func(h: Household) -> int: return h.id)
