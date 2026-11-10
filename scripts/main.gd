@@ -94,6 +94,8 @@ var current_view: String = VIEW_REGION
 var selected_city_index: int = -1
 var household_debug_inspector: Control = null
 var trade_menu: TradeMenu = TradeMenu.new()
+# The founding's required choices, in a window that opens when the player picks a site.
+var founding_dialog: FoundingDialog = FoundingDialog.new()
 var selected_building_type: String = BUILDING_HOUSE
 # Nothing in hand until the player picks a tool: a stray click on the town must not plan a building.
 var is_placing_building: bool = false
@@ -360,6 +362,9 @@ func get_region_map_screen_rect() -> Rect2:
 	return Rect2(Vector2(0.0, TOP_BAR_HEIGHT), Vector2(maxf(right, 100.0), maxf(viewport_size.y - TOP_BAR_HEIGHT, 100.0)))
 
 func is_over_region_panels(mouse_pos: Vector2) -> bool:
+	# The founding window is modal: the map takes no input while it is open.
+	if founding_dialog.is_open():
+		return true
 	if mouse_pos.y < TOP_BAR_HEIGHT or get_region_inspector_rect().has_point(mouse_pos):
 		return true
 	return trade_menu.is_open() and trade_menu.menu_rect.has_point(mouse_pos)
@@ -783,6 +788,11 @@ func _input(event: InputEvent):
 	if current_view == VIEW_WORLD:
 		return
 	if event is InputEventKey:
+		if founding_dialog.is_open() and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			founding_dialog.close()
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
 		if event.pressed and not event.echo and event.keycode == KEY_F4:
 			if current_view != VIEW_CITY:
 				if city_pressure_debug_panel != null:
@@ -1058,6 +1068,7 @@ func try_select_founding_tile_at_position(mouse_pos: Vector2) -> bool:
 		return false
 	if set_pending_founding_tile(tile_pos):
 		print("Pending founding site: ", tile_pos)
+		founding_dialog.open()
 	else:
 		print(get_founding_tile_invalid_reason(tile_pos))
 	queue_redraw()
@@ -1108,6 +1119,7 @@ func clear_pending_founding_tile() -> void:
 	pending_site_survey.clear()
 	pending_founders.clear()
 	pending_founding_trades.clear()
+	founding_dialog.close()
 
 func has_pending_founding_tile() -> bool:
 	return is_inside_map(pending_founding_tile.x, pending_founding_tile.y)
@@ -1220,6 +1232,13 @@ func get_city_index_at_position(mouse_pos: Vector2) -> int:
 	return -1
 
 func try_handle_region_action_click(mouse_pos: Vector2) -> bool:
+	if founding_dialog.is_open():
+		var dialog_action: Dictionary = founding_dialog.get_action_at(mouse_pos)
+		if not dialog_action.is_empty():
+			apply_region_action(dialog_action)
+			if current_view != VIEW_REGION:
+				get_viewport().set_input_as_handled()
+		return true
 	for option_data: Dictionary in region_action_options:
 		var option_rect: Rect2 = option_data["rect"] as Rect2
 		if not option_rect.has_point(mouse_pos):
@@ -1263,8 +1282,14 @@ func apply_region_action(option_data: Dictionary):
 		queue_redraw()
 	elif action == "choose_founding_trade":
 		var founder_id: int = int(option_data["household"])
-		pending_founding_trades[founder_id] = FoundingPreparation.next_choice(str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE)))
+		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
+		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
 		queue_redraw()
+	elif action == "open_founding_dialog":
+		if can_found_player_city():
+			founding_dialog.open()
+	elif action == "close_founding_dialog":
+		founding_dialog.close()
 	elif action == "found_player_city":
 		if pending_founding_compact != "":
 			found_player_city_at_pending_site()
@@ -1844,6 +1869,7 @@ func _draw():
 		draw_hover()
 	draw_inspector_panel()
 	draw_trade_menu_popup()
+	draw_founding_dialog()
 	draw_city_resource_tooltip()
 	draw_top_bar()
 
@@ -2198,18 +2224,11 @@ func draw_inspector_panel():
 			y = draw_sidebar_like_line(font, font_size, "The gold circle is the town's land.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 		y = draw_sidebar_like_line(font, font_size, "Right-click to clear.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 		if can_found_player_city():
-			y = draw_sidebar_like_line(font, font_size, "Founding compact:", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-			for preset: String in EconomyBalance.COMPACT_PRESETS.keys():
-				var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[preset]) * 100.0)
-				var label: String = ("Chosen: %s, %d%%" if preset == pending_founding_compact else "%s: %d%% to the community") % [TownCompact.PRESET_NAMES[preset], percent]
-				y = draw_region_action_option(font, font_size, label, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "choose_founding_compact", "preset": preset}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if preset == pending_founding_compact else VisualStyle.COLOR_UI_BUTTON_DISABLED)
-			y = draw_sidebar_like_line(font, font_size, "Founders' trades (click to change):", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-			for founder: Household in pending_founders:
-				var trade: String = str(pending_founding_trades.get(founder.id, FoundingPreparation.OWN_CHOICE))
-				y = draw_sidebar_like_line(font, font_size, FoundingPreparation.describe_family(founder), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
-				y = draw_region_action_option(font, font_size, "Trade: " + FoundingPreparation.get_trade_name(trade), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "choose_founding_trade", "household": founder.id}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if trade != FoundingPreparation.OWN_CHOICE else VisualStyle.COLOR_UI_BUTTON_DISABLED)
-			var found_label: String = "Found Town" if pending_founding_compact != "" else "Choose the founding compact first"
-			y = draw_region_action_option(font, font_size, found_label, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if pending_founding_compact != "" else VisualStyle.COLOR_UI_BUTTON_DISABLED)
+			var compact_text: String = "Compact: " + (str(TownCompact.PRESET_NAMES[pending_founding_compact]) if pending_founding_compact != "" else "not chosen")
+			y = draw_sidebar_like_line(font, font_size, compact_text, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
+			var prepared: int = pending_founding_trades.values().filter(func(t) -> bool: return str(t) != FoundingPreparation.OWN_CHOICE).size()
+			y = draw_sidebar_like_line(font, font_size, "Families prepared: %d of %d" % [prepared, pending_founders.size()], text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
+			y = draw_region_action_option(font, font_size, "Prepare the founding...", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 
 	y += 12.0
 	y = draw_region_section_title(font, "Trade / Routes", text_pos.x, y)
@@ -2302,6 +2321,13 @@ func get_time_control_color(label: String) -> Color:
 		return VisualStyle.COLOR_UI_BUTTON_ACTIVE
 
 	return VisualStyle.COLOR_UI_BUTTON_DISABLED
+
+func draw_founding_dialog() -> void:
+	if not founding_dialog.is_open():
+		return
+	var site_lines: Array[String] = [RegionTileDisplayHelper.describe_site_character(pending_site_profile)]
+	site_lines.append_array(pending_site_survey)
+	founding_dialog.draw(self, get_region_map_screen_rect(), site_lines, pending_founders, pending_founding_trades, pending_founding_compact)
 
 func draw_trade_menu_popup():
 	var font: Font = ThemeDB.fallback_font

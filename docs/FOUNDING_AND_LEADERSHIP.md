@@ -17,7 +17,12 @@ In the matched comparison (`PLAYER_AUTHORITY_INVESTIGATION.md`, section 9), luck
 ## What is built
 
 - **Preparation** (`FoundingPreparation`).
-  - Before founding, the inspector lists the six founding families, with each one's life stage, size and callings. The player sets each family's trade (farming, woodcutting, toolmaking, fishing, hunting or herding) or leaves it to the family.
+  - Picking a site opens the "Prepare the founding" window (`FoundingDialog`; owner, 2026-11-10). It shows:
+    - the site;
+    - the founding compact;
+    - the six founding families, each with its life stage, size and callings, and a row of trade chips (Own, Farm, Wood, Tools, Fish, Hunt, Herd).
+  - Its button founds the town and opens it.
+  - "Back to the map" (or Esc) keeps the choices, and the inspector's "Prepare the founding..." reopens the window. Right-click clears the site.
   - The preview uses the founding seed drawn when the site is chosen, so these are the families who found the town.
   - A prepared family starts established in its trade. Its choice of work weighs "it came prepared for this work" as strongly as a calling (3.0), and that pull yields to hunger the way a calling does.
   - Its values stay its own, so a family prepared against its calling feels both pulls.
