@@ -18,6 +18,8 @@ static func build(context: Dictionary) -> Array:
 	blocks.append(get_stage_card(city))
 	blocks.append({"kind": "heading", "text": "Settlement"})
 	blocks.append_array(get_summary(city))
+	if HomeLadder.is_on(city):
+		blocks.append_array(get_homes(city))
 
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
@@ -37,6 +39,41 @@ static func build(context: Dictionary) -> Array:
 		for line: String in chronicle:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
+	return blocks
+
+# --- Homes ----------------------------------------------------------------------------------------
+
+# What building answers each need, for its button.
+const NEED_BUTTONS: Dictionary = {
+	HomeLadder.HOUSED: {"text": "Mark a home plot (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}},
+	HomeLadder.FED: {"text": "Plan a farm (2)", "action": {"action": "select_tool", "tool": Building.BUILDING_FARM}},
+	HomeLadder.WARM: {"text": "Plan a woodcutter", "action": {"action": "select_tool", "tool": Building.BUILDING_WOODCUTTER}},
+	HomeLadder.TOOLS: {"text": "Plan a toolmaker", "action": {"action": "select_tool", "tool": Building.BUILDING_TOOLMAKER}},
+	HomeLadder.CLOTHING: {"text": "Plan a herder's fold", "action": {"action": "select_tool", "tool": Building.BUILDING_HERDER}},
+	HomeLadder.GOODS: {"text": "Plan a carver", "action": {"action": "select_tool", "tool": Building.BUILDING_CARVER}},
+}
+const HOME_NEEDS_SHOWN: int = 4
+
+# How families live (HomeLadder): homes on each rung, then what they lack, the homes about to slip
+# first, each with what answers it.
+static func get_homes(city: City) -> Array:
+	var counts: Array[int] = HomeLadder.count_rungs(city)
+	var parts: Array[String] = []
+	for rung in range(HomeLadder.NAMES.size()):
+		if counts[rung] > 0:
+			parts.append("%d %s" % [counts[rung], HomeLadder.NAMES[rung].to_lower()])
+	var blocks: Array = [{"kind": "heading", "text": "How families live", "note": ", ".join(parts)}]
+	var needs: Array[Dictionary] = HomeLadder.get_needs(city)
+	if needs.is_empty():
+		blocks.append({"kind": "text", "text": "Every home has what it needs for now." if counts[HomeLadder.PROSPEROUS] < city.households.size() else "Every home is prosperous.", "tone": SP.TONE_GOOD})
+		return blocks
+	for entry: Dictionary in needs.slice(0, HOME_NEEDS_SHOWN):
+		var homes: int = int(entry["homes"])
+		var slipping: int = int(entry["slipping"])
+		var muted: Array = []
+		if slipping > 0:
+			muted.append("%d home%s will slip back a rung without it." % [slipping, "" if slipping == 1 else "s"])
+		blocks.append({"kind": "card", "title": "%d home%s lack %s" % [homes, "" if homes == 1 else "s", HomeLadder.NEED_NAMES[entry["need"]]], "tone": SP.TONE_CAUTION if slipping > 0 else SP.TONE_INFO, "lines": [entry["answer"]], "muted": muted, "buttons": [NEED_BUTTONS[entry["need"]]]})
 	return blocks
 
 # --- Stage ----------------------------------------------------------------------------------------

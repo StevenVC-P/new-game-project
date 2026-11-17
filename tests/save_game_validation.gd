@@ -174,7 +174,7 @@ func test_app_menus() -> void:
 # starting land when loaded, around what already stands; a town whose player cleared the land keeps
 # it cleared.
 func test_older_saves_get_starting_land() -> void:
-	var original: Node2D = await make_main({"use_authored_world": true})
+	var original: Node2D = await make_main({"use_authored_world": true, "families_lead_by_default": true})
 	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
 	var town_index: int = original.get_player_city_index()
 	var town: City = original.cities[town_index]

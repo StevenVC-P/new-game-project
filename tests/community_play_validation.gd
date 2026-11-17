@@ -25,6 +25,8 @@ func run_all() -> void:
 	root.size = Vector2i(1600, 900)
 	clear_directory()
 	var main: Node2D = MainScript.new()
+	# Families lead in this town (the game's default is the builder, docs/BUILDER_DIRECTION.md).
+	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = FOUNDING_SEED

@@ -24,6 +24,9 @@ func _init() -> void:
 func run_all() -> void:
 	root.size = Vector2i(1920, 1080)
 	var main: Node2D = MainScript.new()
+	# Families lead in this town, so every page shows (a town the player builds has no Community page;
+	# tests/home_ladder_validation.gd).
+	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = FOUNDING_SEED

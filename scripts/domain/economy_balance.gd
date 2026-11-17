@@ -365,6 +365,25 @@ const FENCE_WISH_TRIPS: float = 0.5
 const CONTENT_ATTRACTION: int = 3
 const CONTENT_ATTRACTION_MAX: int = 15
 
+# --- Home ladder (docs/BUILDER_DIRECTION.md; HomeLadder) ---
+# A home climbs a rung after LADDER_RISE_MONTHS months with every need of the next rung, and drops
+# one after LADDER_FALL_MONTHS lacking a need of its own; LADDER_SLIPPING_MONTHS into slipping it
+# endures LADDER_SLIPPING_STRAIN less hardship. Each rung adds LADDER_OUTPUT_BONUS to the family's
+# work, LADDER_ENDURANCE_PER_RUNG to the hardship it endures, and LADDER_ATTRACTION_PER_RUNG to
+# the town's monthly arrival chance (at most LADDER_ATTRACTION_MAX). A proper workplace counts as
+# kept in tools at LADDER_KEPT_UP_LEVEL upkeep or better. A home uses one item of household goods
+# every LADDER_GOODS_DAYS_PER_HOME days. First values for the owner's playtest, not tuned.
+const LADDER_RISE_MONTHS: int = 3
+const LADDER_FALL_MONTHS: int = 3
+const LADDER_SLIPPING_MONTHS: int = 2
+const LADDER_SLIPPING_STRAIN: int = 1
+const LADDER_OUTPUT_BONUS: Array[float] = [0.0, 0.1, 0.2]
+const LADDER_ENDURANCE_PER_RUNG: int = 1
+const LADDER_ATTRACTION_PER_RUNG: int = 2
+const LADDER_ATTRACTION_MAX: int = 12
+const LADDER_KEPT_UP_LEVEL: int = 75
+const LADDER_GOODS_DAYS_PER_HOME: float = 30.0
+
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from
 # TRADER_WANTS and offers TRADER_OFFER_KINDS from TRADER_OFFERS, about TRADER_GRAIN_PER_GOOD grain

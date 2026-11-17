@@ -24,8 +24,9 @@ static func build(context: Dictionary) -> Array:
 	if leaving > 0:
 		summary.append("%d thinking of leaving" % leaving)
 	blocks.append({"kind": "text", "text": ", ".join(summary) + ".", "muted": true})
-	if not city.influence.enabled:
-		blocks.append({"kind": "text", "text": "Classic rules: you assign work, so families record no decisions of their own. Esc > Town rules (or I) lets families lead.", "muted": true})
+	if HomeLadder.is_on(city):
+		var counts: Array[int] = HomeLadder.count_rungs(city)
+		blocks.append({"kind": "text", "text": "%d settlers, %d established, %d prosperous. A home climbs a rung after a season with all it needs, and slips back after a season without." % [counts[0], counts[1], counts[2]], "muted": true})
 	if city.households.is_empty():
 		blocks.append({"kind": "text", "text": "No families live here.", "muted": true})
 	blocks.append({"kind": "gap", "size": 4.0})
@@ -58,6 +59,8 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 	var lines: Array = []
 	var calling: String = get_calling(household)
 	lines.append((calling + " · " if calling != "" else "") + describe_now(city, household))
+	if HomeLadder.is_on(city):
+		lines.append(HomeLadder.describe(household))
 	lines.append("Home: " + describe_home(city, household))
 	if FamilyDevelopment.is_home_site_blocked(city, household):
 		lines.append("Cannot build a home: " + household.home_site_obstacle)

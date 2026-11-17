@@ -122,6 +122,8 @@ var world_map_data: WorldMapData = null
 # after "--" on the command line) to replay one; tests that look up places by name set
 # use_authored_world for the hand-authored planet.
 var world_seed: int = -1
+# New towns found with families leading (tests and tools; the game's default is the builder).
+var families_lead_by_default: bool = false
 var use_authored_world: bool = false
 # A saved game (GameState.capture) to restore once the world is built; set before _ready,
 # together with world_seed and use_authored_world from the save.
@@ -1165,11 +1167,12 @@ func found_player_city_at_pending_site() -> bool:
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
-	# Families leading their own work is how the game is played (owner, 2026-10-30); --classic
-	# founds a town under the earlier rules, for comparison. Either can be switched in the menu.
-	var classic: bool = OS.get_cmdline_user_args().has("--classic") or OS.get_cmdline_args().has("--classic")
+	# The player builds the town (owner, 2026-11-16: docs/BUILDER_DIRECTION.md); --families-lead
+	# founds a town where families lead, as was the default from 2026-10-30. Either can be switched
+	# in the menu.
+	var lead: bool = families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")
 	cities.append(founded_city)
-	set_families_lead(founded_city, not classic)
+	set_families_lead(founded_city, lead)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--town-view="):

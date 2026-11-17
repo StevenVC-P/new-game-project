@@ -407,9 +407,43 @@ func choose_build(city, scenario: Dictionary, day: int) -> String:
 	# Once the town has grown past its founders, a fold for the clothing need (wool).
 	if idle_labor and int(counts.get(Building.BUILDING_HERDER, 0)) == 0 and city.households.size() >= HERDER_FROM_HOUSEHOLDS and not city.local_map.is_empty():
 		wants.append(Building.BUILDING_HERDER)
+	# "answer_needs": once the basics above are in hand, a builder answers what the town's homes
+	# lack (HomeLadder).
+	if scenario.get("answer_needs", false) and HomeLadder.is_on(city):
+		var answer: String = answer_home_needs(city, scenario, day, counts, idle_labor)
+		if answer != "":
+			wants.append(answer)
 	for want: String in wants:
 		if allowed(want, scenario, day, counts):
 			return want
+	return ""
+
+# The building that answers the need most homes lack, if one is due: homes on plots, food, more
+# woodcutters for the hearths, a toolmaker or more proper work, a fold for wool, a carver for
+# household goods; workplaces only while a family is free to work them.
+func answer_home_needs(city, scenario: Dictionary, day: int, counts: Dictionary, idle_labor: bool) -> String:
+	var homes: int = city.households.size()
+	for entry: Dictionary in HomeLadder.get_needs(city):
+		match str(entry["need"]):
+			HomeLadder.HOUSED:
+				if int(counts.get("house", 0)) < homes + 1:
+					return "house"
+			HomeLadder.FED:
+				if idle_labor:
+					return choose_food(city, scenario, day, counts)
+			HomeLadder.WARM:
+				# Another woodcutter only when the store won't see the hearths through the coming season.
+				if idle_labor and float(city.resources["wood"]) < TownFuel.get_need_over(city, 90) and int(counts.get("woodcutter", 0)) < 1 + homes / 6:
+					return "woodcutter"
+			HomeLadder.TOOLS:
+				if idle_labor:
+					return "toolmaker" if int(city.resources["tools"]) < 10 and int(counts.get("toolmaker", 0)) < 1 + homes / 10 else choose_food(city, scenario, day, counts)
+			HomeLadder.CLOTHING:
+				if idle_labor and int(counts.get(Building.BUILDING_HERDER, 0)) < 1 + homes / 20:
+					return Building.BUILDING_HERDER
+			HomeLadder.GOODS:
+				if idle_labor and int(counts.get(Building.BUILDING_CARVER, 0)) < 1 + homes / 15:
+					return Building.BUILDING_CARVER
 	return ""
 
 # Food from the land where it is good (docs/FIRST_STAGE_LOOP.md, Geography): a fisher's hut on a
