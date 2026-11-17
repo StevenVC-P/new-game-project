@@ -10,7 +10,7 @@ extends SceneTree
 # - no ladder: answers needs with the ladder switched off, to see what the ladder itself adds.
 #
 # Reports towns off the ground, people, families, and homes on each rung.
-# Run: <godot> --headless --path . --script res://tests/sim/home_ladder_check.gd -- [--days=1080] [--regions=10] > log;
+# Run: <godot> --headless --path . --script res://tests/sim/home_ladder_check.gd -- [--days=1080] [--regions=10] [--only=basic,answers needs] > log;
 # then filter for [LADDER] (write it to a file: piping stalls Godot on Windows).
 
 const TownBuildingCheck = preload("res://tests/sim/town_building_check.gd")
@@ -24,6 +24,8 @@ const POLICIES: Array = [
 
 var days: int = 1080
 var regions: int = 10
+# "--only=answers needs,basic": run only the named policies.
+var only: Array = []
 
 func _init() -> void:
 	call_deferred("run")
@@ -34,9 +36,13 @@ func run() -> void:
 			days = int(argument.trim_prefix("--days="))
 		elif argument.begins_with("--regions="):
 			regions = int(argument.trim_prefix("--regions="))
+		elif argument.begins_with("--only="):
+			only = Array(argument.trim_prefix("--only=").split(","))
 	var sites: Array = TownBuildingCheck.collect_sites(regions, 2)
 	_report("%d towns, %d days, the builder's rules" % [sites.size(), days])
 	for policy: Dictionary in POLICIES:
+		if not only.is_empty() and not only.has(policy["name"]):
+			continue
 		var results: Array[Dictionary] = []
 		for site: Dictionary in sites:
 			var result: Dictionary = play(site, policy)

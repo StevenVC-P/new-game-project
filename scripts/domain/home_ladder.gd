@@ -52,7 +52,7 @@ const ANSWERS: Dictionary = {
 	WARM: "Firewood: a woodcutter, and wood kept in store for the cold.",
 	TOOLS: "Proper workplaces in place of hand work, and a toolmaker to keep them up.",
 	CLOTHING: "Wool: a herder's fold.",
-	GOODS: "Household goods: a carver.",
+	GOODS: "Household goods: a carver. It uses a tool and a wood for every item, so add a toolmaker first.",
 }
 # A month counts a need as had when the home had it on this share of its days.
 const MONTH_SHARE: float = 0.9

@@ -442,8 +442,14 @@ func answer_home_needs(city, scenario: Dictionary, day: int, counts: Dictionary,
 				if idle_labor and int(counts.get(Building.BUILDING_HERDER, 0)) < 1 + homes / 20:
 					return Building.BUILDING_HERDER
 			HomeLadder.GOODS:
-				if idle_labor and int(counts.get(Building.BUILDING_CARVER, 0)) < 1 + homes / 15:
-					return Building.BUILDING_CARVER
+				# A carver uses a tool for every item (two a day, against a toolmaker's one): a careful
+				# builder keeps two toolmakers for each carver, and a store of tools besides.
+				var carvers: int = int(counts.get(Building.BUILDING_CARVER, 0))
+				if idle_labor and carvers < 1 + homes / 15:
+					if int(counts.get("toolmaker", 0)) < 2 * (carvers + 1) + homes / 10:
+						return "toolmaker"
+					if int(city.resources["tools"]) >= 30:
+						return Building.BUILDING_CARVER
 	return ""
 
 # Food from the land where it is good (docs/FIRST_STAGE_LOOP.md, Geography): a fisher's hut on a
