@@ -372,7 +372,8 @@ const CONTENT_ATTRACTION_MAX: int = 15
 # work, LADDER_ENDURANCE_PER_RUNG to the hardship it endures, and LADDER_ATTRACTION_PER_RUNG to
 # the town's monthly arrival chance (at most LADDER_ATTRACTION_MAX). A proper workplace counts as
 # kept in tools at LADDER_KEPT_UP_LEVEL upkeep or better. A home uses one item of household goods
-# every LADDER_GOODS_DAYS_PER_HOME days. First values for the owner's playtest, not tuned.
+# every LADDER_GOODS_DAYS_PER_HOME days, and keeps clothing or goods it was given for
+# LADDER_SOFT_GOODS_KEEP_DAYS. First values for the owner's playtest, not tuned.
 const LADDER_RISE_MONTHS: int = 3
 const LADDER_FALL_MONTHS: int = 3
 const LADDER_SLIPPING_MONTHS: int = 2
@@ -383,6 +384,8 @@ const LADDER_ATTRACTION_PER_RUNG: int = 2
 const LADDER_ATTRACTION_MAX: int = 12
 const LADDER_KEPT_UP_LEVEL: int = 75
 const LADDER_GOODS_DAYS_PER_HOME: float = 30.0
+# A home supplied with clothing or household goods has them this many days.
+const LADDER_SOFT_GOODS_KEEP_DAYS: int = 30
 
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from

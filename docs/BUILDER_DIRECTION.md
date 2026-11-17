@@ -56,7 +56,7 @@ Play run 2 on the same start under the classic rules: Play this start again, fou
 ## What B1 built
 
 - **The builder is the default.** New towns found with families leading off (`main.gd`); `-- --families-lead` founds them the old way, and Esc > Town rules still switches either way.
-- **`HomeLadder`** (`scripts/domain/home_ladder.gd`, numbers under Home ladder in `economy_balance.gd`). Each day (City.tick, after the soft needs) records what each home had: housed (not a tent or hut), fed, warm, a proper workplace kept at 75% upkeep or better, clothing, household goods. The town's wool and carved goods reach whole homes at a time, best off first. A month counts a need when the home had it on 90% of its days. Three such months of the next rung's needs lift a home (+2 contentment); three months short of one of its own drop it (−1 contentment). Each rung: +10% work, +1 hardship endured, +2 to the monthly arrival chance (12 at most). Two months into slipping, a home endures 1 less.
+- **`HomeLadder`** (`scripts/domain/home_ladder.gd`, numbers under Home ladder in `economy_balance.gd`). Each day (City.tick, after the soft needs) records what each home had: housed (not a tent or hut), fed, warm, a proper workplace kept at 75% upkeep or better, clothing, household goods. The town's wool and carved goods reach whole homes at a time, best off first. A month counts a need when the home had it on 90% of its days. Clothing and household goods last: a home supplied keeps them 30 days. Three such months of the next rung's needs lift a home (+2 contentment); three months short of one of its own drop it (−1 contentment). Each rung: +10% work, +1 hardship endured, +2 to the monthly arrival chance (12 at most). Two months into slipping, a home endures 1 less.
 - **Household goods wear out slowly under the ladder:** one item a home every 30 days, as clothing is counted, instead of one a home every day (which no town could meet). Towns where families lead keep the old count.
 - **The player sees it:** the Overview's "How families live" (homes on each rung, then what homes lack, slipping homes first, with the building that answers it and a button to plan it); a line on each family's card; gold pips on each home on the map (amber while slipping). A town the player builds shows three sidebar pages: Overview, Families, Planning.
 - **Not built:** the settlement stage does not yet follow the homes' rungs (it still counts households, a family formed here, a stable season and the first winter). Homes don't change their building with their rung (decision 4).
@@ -64,3 +64,23 @@ Play run 2 on the same start under the classic rules: Play this start again, fou
 ## Validation
 
 `tests/home_ladder_validation.gd` (headless). `tests/sim/home_ladder_check.gd` compares a stand-in builder that answers the homes' needs (`answer_needs` in `stand_in_player.gd`) with one that builds only homes, food, wood and tools, and with the ladder switched off, on 20 frontier sites over three years.
+
+### Results (2026-11-16, 20 sites, three years)
+
+| Builder | Towns ok | People avg / median | Homes: settlers, established, prosperous |
+| --- | --- | --- | --- |
+| Basic (homes, food, wood, tools) | 18/20 | 75 / 84 | 163, 248, 0 |
+| Answers needs | 16/20 | 66 / 81 | 112, 72, 184 |
+| Answers needs, ladder off (first run) | 18/20 | 66 / 73 | all settlers |
+
+What this shows:
+- **The ladder works and can be climbed.** A builder who answers needs gets most homes to prosperous; a basic one stops at established.
+- **The ladder adds people on its own:** the basic builder with it averages 75, against 66 with it off (that run used the first, worse needs-answering stand-in with the ladder off, so it compares roughly).
+- **Answering needs doesn't grow the town.** Where both survive, the two builders end the same size (Dust Basin 85 and 87 both times). Newcomers come from a regional pool of 5 families that refills by one every four months (`HouseholdMigration`), about 14 arrivals in three years however attractive the town is, so every well-run town ends near the same size. Living better shows in the homes, not yet in the town's size.
+- **Answering needs costs fragile towns.** Labor and wood spent on folds, carvers and extra toolmakers cost two more towns (Taigard twice, Horn of Sabre once, against Western Shore and Horn of Sabre for both).
+- **Carvers can wreck the tool supply.** A carver uses a tool for every item (two a day, against a toolmaker's one), and nothing holds tools back for upkeep, as wood is held back for the hearths. The first needs-answering stand-in emptied the tool store and starved its towns. The Overview's answer for household goods now warns of it.
+
+### For the owner
+
+1. **Should living well grow the town?** Recommended: let homes above settlers widen the newcomer pool (a faster refill, or a larger pool, per established or prosperous home), so leading well shows in the town's size as well as its homes.
+2. **A tool reserve for workshops,** as the hearths have for wood: carvers and sculptors would use only tools beyond what upkeep needs. A balance change for every town.

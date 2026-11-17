@@ -78,12 +78,20 @@ static func record_day(city: City) -> void:
 			FED: not town_short and not household.short_today,
 			WARM: not household.cold_today,
 			TOOLS: has_proper_work(city, household),
-			CLOTHING: clothed.has(household.id),
-			GOODS: furnished.has(household.id),
+			CLOTHING: keeps(city, household, CLOTHING, clothed.has(household.id)),
+			GOODS: keeps(city, household, GOODS, furnished.has(household.id)),
 		}
 		for need: String in had:
 			if had[need]:
 				household.ladder_met[need] = int(household.ladder_met.get(need, 0)) + 1
+
+# Clothes and household goods last: a home supplied in the last LADDER_SOFT_GOODS_KEEP_DAYS still
+# has them, so a day the store had none to give takes nothing away.
+static func keeps(city: City, household: Household, need: String, supplied_today: bool) -> bool:
+	var today: int = city.construction.day
+	if supplied_today:
+		household.ladder_supplied[need] = today
+	return household.ladder_supplied.has(need) and today - int(household.ladder_supplied[need]) <= EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
 
 # The homes a soft need reached today. The town's store is shared out whole homes at a time, best
 # off first (they need it to keep or climb their rung), then oldest family first.

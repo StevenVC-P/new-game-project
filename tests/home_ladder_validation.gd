@@ -107,6 +107,13 @@ func test_soft_goods_reach_whole_homes() -> void:
 	_check(supplied.size() == 2 and supplied.has(city.households[3].id) and supplied.has(city.households[0].id), "a store for two homes clothes two whole homes, the established one first: %s" % str(supplied.keys()))
 	city.soft_need_results = {GoodsNeedBucketHelper.BUCKET_CLOTHING: {"status": "unavailable", "satisfaction_ratio": 0.0}}
 	_check(HomeLadder.get_supplied(city, GoodsNeedBucketHelper.BUCKET_CLOTHING).is_empty(), "and nothing to be had clothes no one")
+	var home: Household = city.households[0]
+	city.construction.day = 100
+	_check(HomeLadder.keeps(city, home, HomeLadder.CLOTHING, true), "a home clothed today has clothing")
+	city.construction.day = 100 + EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
+	_check(HomeLadder.keeps(city, home, HomeLadder.CLOTHING, false), "and keeps it on days the store has none")
+	city.construction.day += 1
+	_check(not HomeLadder.keeps(city, home, HomeLadder.CLOTHING, false), "until its clothes wear out")
 
 func test_a_season_lifts_a_home() -> void:
 	var city: City = town()

@@ -2,9 +2,17 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-09.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-16.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
+
+**The builder direction** (owner, 2026-11-16; `docs/BUILDER_DIRECTION.md`). After playtest run 1 left the owner feeling unneeded, the game became a settlement builder whose citizens are families. B1 is on `feature/builder-direction` (from `develop`, unmerged):
+- the player builds by default, and families leading is a Town rules choice;
+- `HomeLadder` ranks homes as settlers, established or prosperous from the needs they had;
+- town pages: Overview, Families and Planning;
+- the vision and philosophy docs were rewritten (decision 6).
+
+Results and two open owner calls (does living well grow the town; a tool reserve for workshops) are in that doc. The playtest build is `playtest/2026-11-16-builder` (B1 plus replay start; throwaway). `feature/leadership-responses` stays unmerged (decision 5). Everything below predates the change.
 
 **Master roadmap Phases 1–3 (authorized 2026-11-07; Phase 4 is not).** The order of all work is `docs/MASTER_ROADMAP.md`. Each sprint merges into `develop` at its gate.
 - **On `develop`:** Phase 1 (`docs/phase1/`: land from position without floors, the land-use record, Stage C foundations, E13 V0, scale check and benchmark, X1 and X4), and S13 fish and game stocks.
@@ -23,7 +31,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 
 Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RECONSIDERATION.md`, `HOUSEHOLD_SELF_SUFFICIENCY.md`, `EMERGENT_RECOGNITION_AND_LEADERSHIP.md`, `GUIDING_WISDOM.md`, `COMMUNITY_PRIORITIES.md`, `HOME_SITES.md`, `TOWN_UI.md`, `PLAYER_AGENCY_AUDIT.md`.
 
-- **Families lead by default.** Esc > Town rules (or `-- --classic`) switches a town to the classic rules.
+- **The player builds by default** (2026-11-16). Esc > Town rules (or `-- --families-lead`) lets families lead.
 - **Occupations:** families choose every trade with a hand-work stage: farm, woodcutter, toolmaker, fisher, hunter and herder. They choose by scored terms with seeded noise, and survival comes before a calling. Stone and craft workshops are player-built only. Quarries stand on stone deposits, and deposits run out (S1b).
 - **Shared land:** woods, fishing water and pasture are divided among the workplaces of their kind in use. The tool trap is fixed. Kept woods are binding.
 - **Reproducing the old defaults:** `--meta=comfort_calling_kept,water_not_shared,pasture_not_shared` on `tests/sim/intervention_check.gd`.

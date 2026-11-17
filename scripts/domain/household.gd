@@ -80,6 +80,8 @@ var ladder_met: Dictionary = {}
 var ladder_ready_months: int = 0
 var ladder_short_months: int = 0
 var ladder_wants: Array[String] = []
+# The day the town's store last reached the home with each soft good (HomeLadder.keeps).
+var ladder_supplied: Dictionary = {}
 # The family's latest decision about its own work and why (FamilyInitiative, influence prototype),
 # the day it was made, and the first day it decided to improve its work (-1: never).
 var initiative_note: String = ""
