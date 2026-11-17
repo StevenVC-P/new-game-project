@@ -126,6 +126,8 @@ var use_authored_world: bool = false
 # A saved game (GameState.capture) to restore once the world is built; set before _ready,
 # together with world_seed and use_authored_world from the save.
 var pending_save_state: Dictionary = {}
+# A town's start to play again (GameState.get_replay), set before _ready with world_seed from it.
+var pending_replay: Dictionary = {}
 # World region the current regional map was generated for; -1 before any region is entered.
 var entered_world_region_id: int = -1
 # The regional landscape draws on its own canvas layer under this node's panels. Without it
@@ -183,6 +185,32 @@ func _ready():
 		pending_save_state = {}
 		if error != "":
 			load_failed.emit.call_deferred(error)
+	elif not pending_replay.is_empty():
+		start_replay()
+
+# A new game at an earlier town's start (the menu's "Play this start again"): the same world,
+# neighbourhood, founding day, site and founding families, so one start can be played more than one
+# way. It stops at the founding window, paused; the founding choices are the player's again.
+# Until founding, the neighbourhood stays put (a town's chances are drawn from its tile in it) and
+# the site keeps its founders. Not saved: a game saved before founding loads as an ordinary one.
+func start_replay() -> void:
+	# Nothing lives in the world before founding, so only the calendar has to catch up.
+	for _day in range(int(pending_replay["founding_days"])):
+		world_calendar.advance_day()
+	_ensure_regional_terrain()
+	var origin: Vector2i = pending_replay["origin"]
+	place_neighbourhood(origin + NEIGHBOURHOOD_SIZE / 2)
+	# Entered at its center, which leaves it where it is; the camera then goes to the site.
+	enter_regional_map_at(regional_terrain.tile_center_to_world(local_to_global_tile(NEIGHBOURHOOD_SIZE / 2)), REGION_ENTRY_ZOOM, Vector2(-1.0, -1.0))
+	var site: Vector2i = pending_replay["tile"]
+	region_map_view.focus_on_global_tile(Vector2(local_to_global_tile(site)) + Vector2(0.5, 0.5), REGION_ENTRY_ZOOM)
+	simulation_clock.pause()
+	if set_pending_founding_tile(site):
+		founding_dialog.open()
+	queue_redraw()
+
+func is_replay_site(tile_pos: Vector2i) -> bool:
+	return not pending_replay.is_empty() and tile_pos == Vector2i(pending_replay["tile"])
 
 func _ensure_region_map_view() -> void:
 	if region_map_view != null:
@@ -654,6 +682,9 @@ static func scan_founding_sites(window_tiles: Array, town_tiles: PackedVector2Ar
 func apply_neighbourhood(data: Dictionary) -> void:
 	var kept_site: Vector2i = local_to_global_tile(pending_founding_tile) if has_pending_founding_tile() else Vector2i(-1, -1)
 	neighbourhood_origin = data["origin"]
+	# Moving elsewhere leaves a replayed start (start_replay).
+	if not pending_replay.is_empty() and neighbourhood_origin != Vector2i(pending_replay["origin"]):
+		pending_replay = {}
 	region_map_size = NEIGHBOURHOOD_SIZE
 	tiles = data["tiles"]
 	neighbourhood_regions = data["regions"]
@@ -690,7 +721,7 @@ func place_neighbourhood(center: Vector2i) -> void:
 # Before founding, the neighbourhood follows the camera once it comes to rest near the
 # neighbourhood's edge.
 func follow_camera_with_neighbourhood() -> void:
-	if not is_continuous_region_map() or has_player_city() or region_map_view == null:
+	if not is_continuous_region_map() or has_player_city() or region_map_view == null or not pending_replay.is_empty():
 		return
 	if not region_map_view.is_camera_resting(NEIGHBOURHOOD_FOLLOW_REST_MSEC):
 		return
@@ -1108,7 +1139,7 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_profile = analyze_site(tile_pos)
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
 	pending_site_survey = SiteSurvey.get_lines(pending_local_map, pending_site_profile)
-	pending_founding_seed = rng.randi()
+	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
 	pending_founders = FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
 	pending_founding_trades.clear()
 
@@ -1162,6 +1193,7 @@ func found_player_city_at_pending_site() -> bool:
 		return false
 
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
+	pending_replay = {}
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
