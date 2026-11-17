@@ -1,6 +1,8 @@
 # Household Simulation Philosophy
 
-This project is not a city builder about anonymous worker slots. It is a civilization simulation where households are the basic social, economic, and cultural unit.
+This project is a settlement builder whose citizens are families. The player builds the town; households live in it. It is not a builder about anonymous worker slots: the household is the basic social, economic and cultural unit, and what the player builds is judged by how the families in it live.
+
+*Rewritten 2026-11-16 for the builder direction (owner; `docs/BUILDER_DIRECTION.md`).* Before then, families led the town and the player guided them indirectly. That design is kept as a Town rules choice (families leading), and the systems it produced (families' own work choices, social life, regard) stay available. The household model below did not change; who decides what did.
 
 A house is not simply population storage, and it is not just worker capacity. A house anchors a productive family or social unit. The household is the place where labor, values, survival pressure, prosperity, and cultural continuity meet.
 
@@ -11,6 +13,14 @@ Households are the DNA of society.
 Households shape labor behavior. Labor behavior shapes the economy. Economic pressure shapes settlement structure. Settlement structure shapes culture. Culture shapes politics, expansion, conflict, and long-term civilization identity.
 
 The long-term goal is to show how lived values and household conditions affect economies, and how those effects scale up into regional and eventually world-shaping patterns.
+
+## The Player Builds, Families Live
+
+- **The player** plans the town: homes, workplaces, roads, land, what is built first and who works where.
+- **Families** live in what the player builds. They say what they need, and how well each home lives is the measure of the player's town (`HomeLadder`: settlers, established, prosperous). Homes that live well work better, endure hard times and draw newcomers. Homes left short slip back, and families who go without for long enough leave.
+- **The simulation is the town's character, not its engine.** Families keep their values, trades, lineages, skills and memories, and these show in what they need, how well they work, and whether they stay. They do not run the town for the player.
+
+Owner, 2026-11-16: "home is really tied to culture". What a home needs, and what a good home is, should eventually differ by a family's values, not be one ladder for everyone. That is open design work (`docs/BUILDER_DIRECTION.md`).
 
 ## Population And Labor
 
@@ -27,7 +37,7 @@ Labor should emerge from household capability. Labor capacity should represent t
 - health
 - tools
 - values
-- prosperity
+- prosperity (today: the home's rung on the ladder)
 - season
 - household stability
 - cultural expectations
@@ -70,14 +80,16 @@ Values should not be flavor text. Values should influence real outcomes, includi
 - willingness to fight
 - openness to trade or innovation
 - social instability
+- what a family needs of its home
 - regional identity over generations
 
 ## Design Target
 
 The long-term design target combines:
 
-- Manor Lords-style grounded settlement economy
-- Dwarf Fortress-style values, personality, and emergent culture
+- a settlement builder's planning and production chains, where the player's choices visibly decide how the town does
+- a needs-driven growth loop: families' needs rise as they live better, and meeting them is how the town grows
+- Dwarf Fortress-style values, personality, and emergent culture, carried by families
 - regional, state, and nation scaling where local household behavior aggregates upward
 
 Individuals may appear as walkers or expressive city life, but households are the main economic and social simulation unit.
@@ -100,18 +112,17 @@ Each higher layer should inherit patterns from lower layers instead of inventing
 
 ## Player Agency
 
-The player should not simply assign anonymous labor tokens. The player guides a living society by:
+The player decides, and families respond. The player:
 
-- shaping settlement layout
-- assigning or encouraging household labor
-- supporting industries
-- managing shortages
-- deciding what gets priority
-- creating conditions where certain values and household types thrive
+- lays out the settlement and builds every workplace, home plot and road
+- assigns work, or leaves families to the work nearest to hand
+- builds the production chains that answer families' needs
+- manages shortages and decides what gets built first
+- creates conditions where certain values and household types thrive
 
-The player does not control everything. They influence conditions and priorities.
+Families respond through how they live: what they lack, how well they work, how content they are, whether they stay, and, later, their opinions of the player's laws and policies. The player's success is visible in the town's homes.
 
-Assignments can exist, but they should connect to households, their values, their capacity, and their lived situation.
+Assignments connect to households: their values, their capacity, and their lived situation.
 
 ## Important Distinction
 
@@ -121,7 +132,7 @@ Labor should represent household capability. If a system needs a worker number, 
 
 ## Current Known Tension
 
-The latest household and labor refactor exposed a mismatch:
+The household and labor refactor exposed a mismatch:
 
 - one household currently represents about 4 population
 - each household currently provides only 1 labor capacity
@@ -140,7 +151,8 @@ Short-term abstractions are acceptable when they point in the right direction:
 - a household may have a simple labor capacity value
 - visible walkers may represent household activity rather than individual people
 - production can remain simple while the model is being shaped
-- city-level resources can stand in for household inventories temporarily
+- city-level resources can stand in for household inventories temporarily (the ladder shares the town's soft goods out a whole home at a time)
+- one needs ladder for every family, before needs differ by culture
 
 These shortcuts are dangerous if they become permanent design anchors:
 
@@ -157,7 +169,7 @@ Local agents may be used for real implementation work when explicitly assigned b
 
 Feature branches and checkpoint commits are required for reviewable progress.
 
-Agents must not reinterpret the game as a conventional worker-slot city builder.
+The game is a settlement builder, but its citizens are households, not worker slots. Agents must not reduce families to anonymous workers to make the builder simpler.
 
 Baseline household labor capacity is one responsibility unit by default. Household population is demographic weight, consumption pressure, growth potential, and family continuity, not directly assignable labor.
 

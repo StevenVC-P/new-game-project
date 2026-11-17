@@ -46,6 +46,12 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # (write to a file, then filter for [BUILD]; piping Godot's household log stalls it on Windows)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/town_building_check.gd > building.log
 
+# Home ladder (docs/BUILDER_DIRECTION.md): the rules, then a builder answering the homes' needs against one
+# building only homes, food, wood and tools, and with the ladder off, on 20 real town maps over three years
+# (write to a file, filter for [LADDER]; "-- --days=N --regions=N")
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_ladder_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/home_ladder_check.gd > ladder.log
+
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_initiative_validation.gd
