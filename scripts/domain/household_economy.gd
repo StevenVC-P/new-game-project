@@ -220,7 +220,7 @@ static func work_day(city: City) -> void:
 static func produce_secondary(city: City, household: Household, activity: String, share: float) -> void:
 	var trade: String = str(SECONDARY_WORK[activity])
 	var rate: float = city.get_base_building_output_amount(trade) * EconomyBalance.TIER0_OUTPUT_FRACTION
-	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade)
+	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade) * HouseholdEffort.get_output_factor(city, household)
 	var influence: TownInfluence = city.influence
 	match activity:
 		"food":

@@ -20,6 +20,8 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_summary(city))
 	if HomeLadder.is_on(city):
 		blocks.append_array(get_homes(city))
+	if HouseholdEffort.is_on(city) and not city.households.is_empty():
+		blocks.append(get_effort_card(city))
 
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
@@ -75,6 +77,21 @@ static func get_homes(city: City) -> Array:
 			muted.append("%d home%s will slip back a rung without it." % [slipping, "" if slipping == 1 else "s"])
 		blocks.append({"kind": "card", "title": "%d home%s lack %s" % [homes, "" if homes == 1 else "s", HomeLadder.NEED_NAMES[entry["need"]]], "tone": SP.TONE_CAUTION if slipping > 0 else SP.TONE_INFO, "lines": [entry["answer"]], "muted": muted, "buttons": [NEED_BUTTONS[entry["need"]]]})
 	return blocks
+
+# How hard families work (HouseholdEffort): families at each stage, and a caution when most ease off.
+static func get_effort_card(city: City) -> Dictionary:
+	var counts: Array[int] = HouseholdEffort.count_stages(city)
+	var parts: Array[String] = []
+	for stage in range(HouseholdEffort.STAGE_NAMES.size()):
+		if counts[stage] > 0:
+			parts.append("%d %s" % [counts[stage], HouseholdEffort.STAGE_NAMES[stage].to_lower()])
+	var easing: int = counts[HouseholdEffort.SATISFIED] + counts[HouseholdEffort.LAZY]
+	var lines: Array = [", ".join(parts)]
+	var muted: Array = ["Families work as hard as they need to: short of something, they work harder to make it or to trade for it; with what they need, they ease off. Their values, and the town's wisdom, decide how far."]
+	var tone: String = SP.TONE_CAUTION if easing * 2 > city.households.size() else SP.TONE_INFO
+	if easing > 0:
+		lines.append("%d famil%s easing off: the town makes less than it could." % [easing, "y is" if easing == 1 else "ies are"])
+	return {"kind": "card", "title": "How hard families work", "tone": tone, "lines": lines, "muted": muted, "action": {"action": "show_tab", "tab": "families"}}
 
 # --- Stage ----------------------------------------------------------------------------------------
 

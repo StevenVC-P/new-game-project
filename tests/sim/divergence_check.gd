@@ -838,6 +838,8 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 	m["stances"] = stances
 	m["proud_taken_days"] = taken
 	m["humbled"] = humbled
+	# Working to need (HouseholdEffort; --meta=no_work_to_need turns it off): families at each stage.
+	m["effort"] = HouseholdEffort.count_stages(city) if HouseholdEffort.is_on(city) else []
 	m["help_asked"] = city.commons_help_asked
 	m["help_given"] = roundi(city.commons_help_given)
 	var granted: int = 0

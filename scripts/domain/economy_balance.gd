@@ -494,6 +494,23 @@ const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
+# --- Working to need (HouseholdEffort; owner, 2026-11-19: docs/WORK_TO_NEED.md) ---
+# Under a compact, each family's output follows its effort: dedicated, eager, satisfied, lazy.
+# It wants EFFORT_ENOUGH_DAYS of food and winter fuel (EFFORT_ENOUGH_PER_THRIFT more a point of
+# thrifty, less a point of lavish, never under EFFORT_ENOUGH_MIN_DAYS), plus its own sites' materials
+# and tools for its holding. A shortfall weighs EFFORT_NEED_WEIGHT at nothing met; holding twice its
+# need weighs -EFFORT_PLENTY_WEIGHT. A score at or above each EFFORT_STAGE_SCORES entry reaches that
+# stage (dedicated, eager, satisfied), below the last is lazy; a month moves one stage at most.
+# Under EFFORT_SURVIVAL_DAYS of its own food, a family works as hard as it can.
+const EFFORT_OUTPUT: Array[float] = [1.0, 0.85, 0.7, 0.55]
+const EFFORT_ENOUGH_DAYS: float = 90.0
+const EFFORT_ENOUGH_PER_THRIFT: float = 30.0
+const EFFORT_ENOUGH_MIN_DAYS: float = 30.0
+const EFFORT_NEED_WEIGHT: float = 8.0
+const EFFORT_PLENTY_WEIGHT: float = 2.0
+const EFFORT_STAGE_SCORES: Array[float] = [1.5, 0.5, -0.5]
+const EFFORT_SURVIVAL_DAYS: float = 30.0
+
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
 # toward a town with BANDIT_MONTHLY_CHANCE by how traders reach it, times the town's temptation

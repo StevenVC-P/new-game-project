@@ -198,6 +198,9 @@ var social_note_day: int = -1
 var long_days: bool = false
 var long_weeks_this_month: int = 0
 var hours_note: String = ""
+# How hard it works its holding and side work (HouseholdEffort.DEDICATED..LAZY), and why.
+var effort_stage: int = 0
+var effort_note: String = ""
 # Peace kept: amends made, land given up or a claim settled by agreement (civic recognition).
 var civic_acts: int = 0
 # An honour it saw as deserved and wants to match: its kind (TownSocial.RECOGNITION_*), whose it

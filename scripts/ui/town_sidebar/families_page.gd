@@ -73,6 +73,8 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines.append("Content")
 	if household.humbled_months > 0:
 		lines.append("Humbled: it had to take from the common stores")
+	if HouseholdEffort.is_on(city) and household.effort_note != "":
+		lines.append(household.effort_note)
 	var muted: Array = []
 	var brief: String = HouseholdCharacter.describe_briefly(household)
 	if brief != "":

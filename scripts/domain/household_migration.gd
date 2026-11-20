@@ -68,6 +68,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	TownCommons.advance_month(city)
 	# Proud families that took from the community this month are humbled (TownRelease).
 	TownRelease.advance_month(city)
+	# How hard each family works next month, now the market has set its prices (HouseholdEffort).
+	HouseholdEffort.advance_month(city)
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
 	update_hardship(city)

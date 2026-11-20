@@ -1516,6 +1516,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= HouseholdEconomy.get_output_factor(self, household, building.type)
 	# A family that lives better works better (HomeLadder).
 	family_output *= HomeLadder.get_output_factor(self, household)
+	# A family works only as hard as it needs to (HouseholdEffort).
+	family_output *= HouseholdEffort.get_output_factor(self, household)
 	# A field people walk through loses some of its harvest underfoot; the land and season decide
 	# the rest (TownLand).
 	family_output *= 1.0 - logistics.get_field_trample_loss(building)

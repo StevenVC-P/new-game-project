@@ -27,7 +27,7 @@ static func build(context: Dictionary) -> Array:
 	if not city.influence.enabled and not city.social.enabled and TownCompact.is_set(city):
 		# A town the player builds: only the tax and what the community gives back (owner, 2026-11-19).
 		blocks.append({"kind": "heading", "text": "Shared resources"})
-		blocks.append_array([get_compact_card(city), get_release_card(city), get_treasury_card(city)])
+		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city), get_treasury_card(city)])
 		return blocks
 	if not city.influence.enabled and not city.social.enabled:
 		blocks.append({"kind": "heading", "text": "Community"})
@@ -220,11 +220,20 @@ static func get_market_card(city: City) -> Dictionary:
 	goods.sort()
 	for good: String in goods:
 		var deal: Dictionary = city.market_last[good]
-		lines.append("%d %s at %.1f food each" % [int(deal["units"]), good.replace("_", " "), float(deal["price"])])
+		lines.append("%s (%d traded)" % [describe_rate(float(deal["price"]), GoodsNeedBucketHelper.get_good_display_name(good).to_lower()), int(deal["units"])])
 	if lines.is_empty():
 		lines.append("Nothing changed hands at the last market day.")
 	var muted: Array = ["Families trade what they hold beyond their own needs, paying in food; prices follow what the town wants and has.", "Sold for food on hungry days: %d goods." % city.market_emergency_sales]
 	return {"kind": "card", "title": "Market day", "lines": lines, "muted": muted}
+
+# A price in food per unit as families would say it: "2 food for 1 wood", "1 food for 2 wool".
+# The fewest units of the good (up to 4) whose price in whole food is within a tenth of it.
+static func describe_rate(price: float, good: String) -> String:
+	for units: int in range(1, 5):
+		var food: int = roundi(price * float(units))
+		if food >= 1 and absf(float(food) / float(units) - price) <= 0.1 * price:
+			return "%d food for %d %s" % [food, units, good]
+	return "%d food for 1 %s" % [maxi(1, roundi(price)), good]
 
 # The commons' rules (TownCommons): how many days of food the table keeps back for families in
 # danger, and whether the community grants part of its surplus to families each month.

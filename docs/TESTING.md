@@ -28,6 +28,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Taxing and giving back (docs/TAX_AND_RELEASE.md): stances from values, hoarders and proud families at the table and
 # hearth, the shame of taking, the release holding back for danger and from projects (divergence: --release=F, --meta=no_draw_stances)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_release_validation.gd
+# Working to need (docs/WORK_TO_NEED.md): effort stages from need and culture, a stage a month, survival first, stores
+# counted by stance, trading for what a family doesn't make (divergence: --meta=no_work_to_need)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/household_effort_validation.gd
 # Diagnostic: one divergence town under a compact, a line for each family short a day (filter for [CT])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/compact_trace.gd -- --environment=forested --start=0 --compact=private > trace.log
 # Divergence check: the same founder sets on five kinds of land, daily invariants (filter for [DIV]; "-- --survey" lists
