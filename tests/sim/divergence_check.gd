@@ -33,6 +33,7 @@ extends SceneTree
 #                            attentive player's appeals, home land)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --release=F              the share of the community's goods made available (TownRelease; default 1)
+#   --wisdoms=a,b            guiding wisdoms held from founding (GuidingWisdom ids, e.g. pride_in_work)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
 #   --commission=type@day    the player commissions one workplace of that type on that day (repeat
@@ -78,6 +79,8 @@ var compact: String = ""
 var commons: String = ""
 # The share of the community's goods made available to families (TownRelease), -1 unchanged.
 var release: float = -1.0
+# Guiding wisdoms the town holds from its founding (GuidingWisdom).
+var wisdoms: Array[String] = []
 # How families learn what the town needs (TownInfluence.town_view).
 var town_view: String = TownInfluence.VIEW_DIRECT
 # E13 V0: where each town's monthly value inputs go ("" off), and the town being played's label.
@@ -120,6 +123,8 @@ func run() -> void:
 			compact = argument.trim_prefix("--compact=")
 		elif argument.begins_with("--release="):
 			release = float(argument.trim_prefix("--release="))
+		elif argument.begins_with("--wisdoms="):
+			wisdoms.assign(argument.trim_prefix("--wisdoms=").split(","))
 		elif argument.begins_with("--commons="):
 			commons = argument.trim_prefix("--commons=")
 		elif argument.begins_with("--town-view="):
@@ -314,6 +319,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
 	if release >= 0.0:
 		city.release = release
+	for wisdom: String in wisdoms:
+		GuidingWisdom.choose(city, wisdom)
 	prepare_founders(city, policy, start + int(site["seed"]))
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"

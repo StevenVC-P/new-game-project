@@ -1,6 +1,10 @@
-# Working to need (proposal)
+# Working to need
 
-Owner, 2026-11-19: "families may only work as hard as they need. If they need nothing, they may not work much." Not built; decisions below.
+Owner, 2026-11-19: "families may only work as hard as they need. If they need nothing, they may not work much." Then: "the goal of the player should be to keep production high through some cultural means they encourage."
+
+**Built** on `feature/tax-and-release` (10ee77b): `scripts/domain/household_effort.gd` (`HouseholdEffort`), numbers under *Working to need* in `economy_balance.gd`, test `tests/household_effort_validation.gd`, comparison meta `no_work_to_need`. Under a compact only. Stages scale all production (holding and side work; building and helping unchanged). Shown on the Overview ("How hard families work"), on each family's card, and as ratios on the Market day card (now also in builder towns).
+
+**Open:** guiding wisdom works only where families lead (the social system is off in builder towns, owner 2026-11-16). So the default game has no cultural lever on effort yet.
 
 ## The idea
 
