@@ -71,6 +71,8 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines.append("Wants " + wants)
 	elif household.contentment > 0:
 		lines.append("Content")
+	if household.humbled_months > 0:
+		lines.append("Humbled: it had to take from the common stores")
 	var muted: Array = []
 	var brief: String = HouseholdCharacter.describe_briefly(household)
 	if brief != "":
@@ -161,6 +163,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
+	if TownRelease.is_on(city):
+		var stance: String = TownRelease.get_stance(city, household)
+		lines.append("The common stores: %s%s." % [str(TownRelease.STANCE_NAMES[stance]).to_lower() if stance != TownRelease.ORDINARY else "uses its own first, the community's for the rest", "; has taken from them on %d days" % household.stores_taken_days if household.stores_taken_days > 0 else ""])
 	if household.prepared_trade != "":
 		lines.append("Came prepared for %s." % FoundingPreparation.get_trade_name(household.prepared_trade))
 	if household.kept_at_work:

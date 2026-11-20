@@ -66,6 +66,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	TownCompact.advance_month(city)
 	# The commons' grants, by the player's rule (TownCommons).
 	TownCommons.advance_month(city)
+	# Proud families that took from the community this month are humbled (TownRelease).
+	TownRelease.advance_month(city)
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
 	update_hardship(city)
@@ -140,7 +142,7 @@ static func update_hardship(city) -> void:
 # Content families (FamilyAmbitions) and homes that live well (HomeLadder) endure more before
 # leaving; a family whose wish has waited too long, or whose home is slipping, endures less.
 static func get_departure_threshold(household: Household) -> int:
-	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household) + HomeLadder.get_endurance(household)
+	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household) + HomeLadder.get_endurance(household) - TownRelease.get_strain(household)
 
 static func is_considering_departure(household: Household) -> bool:
 	return household.hardship_points > 0 and household.hardship_points >= get_departure_threshold(household) - DEPARTURE_WARNING_MARGIN

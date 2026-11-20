@@ -70,6 +70,11 @@ var ambition: String = ""
 var ambition_months: int = 0
 var contentment: int = 0
 var contentment_months: int = 0
+# A proud family taking from the community (TownRelease): days this month, days in all, and months
+# it stays humbled.
+var stores_taken_days_this_month: int = 0
+var stores_taken_days: int = 0
+var humbled_months: int = 0
 var fulfilled_ambitions: int = 0
 # How well the home lives (HomeLadder: 0 settlers, 1 established, 2 prosperous); this month's days
 # counted and the days it had each need; months in a row it had all of the next rung's needs, or

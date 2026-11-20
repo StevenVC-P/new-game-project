@@ -162,10 +162,16 @@ func get_protected_reserve() -> Dictionary:
 	for building: Building in city.buildings:
 		if building.needs_maintenance():
 			proper_workplaces += 1
-	return {
+	var reserve: Dictionary = {
 		"wood": EconomyBalance.INFLUENCE_WOOD_RESERVE,
 		"tools": maxi(EconomyBalance.INFLUENCE_TOOL_RESERVE_MIN, proper_workplaces * EconomyBalance.INFLUENCE_TOOL_RESERVE_PER_WORKPLACE),
 	}
+	# What the player's release holds back is kept from families' projects too (TownRelease).
+	for good: String in TownCompact.CATEGORY_OF.keys():
+		var held_back: int = TownRelease.get_held_back(city, good)
+		if held_back > int(reserve.get(good, 0)):
+			reserve[good] = held_back
+	return reserve
 
 # Why the stores will not fund a family's project, or "" when they will. Under the priorities rule
 # a project is funded when any of the activities it serves is encouraged: an improvement serves

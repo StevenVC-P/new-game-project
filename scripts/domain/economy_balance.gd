@@ -425,6 +425,18 @@ const TRADER_INTERVAL_JITTER_DAYS: int = 6
 # them to VALUE_IN_GRAIN would change the stores' temptation to bandits).
 const COMPACT_PRESETS: Dictionary = {"communal": 1.0, "shared": 0.6, "private": 0.2}
 const COMPACT_RATE_STEP: float = 0.1
+# A town founded through the founding window starts here; the player changes it in town (owner,
+# 2026-11-19: the compact is no longer chosen at founding).
+const DEFAULT_COMPACT_PRESET: String = "shared"
+# --- Taxing and giving back (TownRelease; owner, 2026-11-19) ---
+# The player's release of the community's goods moves in RELEASE_STEP. A family whose pride or
+# grasp (weighted value strengths, TownRelease) reaches DRAW_STANCE_THRESHOLD draws as proud or as a
+# hoarder. A proud family that takes from the community is humbled for HUMBLED_MONTHS: it endures
+# HUMBLED_DEPARTURE_STRAIN less before leaving.
+const RELEASE_STEP: float = 0.1
+const DRAW_STANCE_THRESHOLD: float = 2.0
+const HUMBLED_MONTHS: int = 3
+const HUMBLED_DEPARTURE_STRAIN: int = 1
 const WORKED_VALUE_IN_GRAIN: Dictionary = {
 	"lime": 6.0,
 	"mortar": 10.0,

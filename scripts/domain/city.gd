@@ -101,6 +101,9 @@ var compact_given: Dictionary = {}
 # families asking their neighbours: times asked, food given, and the month each pair last counted.
 var commons_reserve_days: int = 0
 var commons_grants: String = "none"
+# The share of the community's goods the player makes available to families (TownRelease); the
+# rest feeds only families in danger.
+var release: float = 1.0
 # Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
 # sites; what it has paid, and the days worked for it.
 var commons_relief: bool = false

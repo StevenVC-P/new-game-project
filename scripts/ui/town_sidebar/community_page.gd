@@ -166,7 +166,7 @@ static func get_stores(city: City) -> Array:
 	return [
 		{"kind": "heading", "text": "Shared resources"},
 		get_compact_card(city),
-	] + ([get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + [
+	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + [
 		get_treasury_card(city),
 		{"kind": "card", "title": "Common stores", "tag": "priorities first" if priorities else "open", "lines": lines, "muted": muted, "columns": 2, "buttons": [
 			{"text": "Open", "toggle": true, "active": not priorities, "action": {"action": "set_store_rule", "rule": TownInfluence.RULE_OPEN}},
@@ -250,6 +250,29 @@ static func get_commons_card(city: City) -> Dictionary:
 		tone = SP.TONE_CAUTION
 	return {"kind": "card", "title": "The commons", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2, "tone": tone}
 
+# Giving back (TownRelease): how much of the community's goods families may draw on, and how the
+# families draw by their values.
+static func get_release_card(city: City) -> Dictionary:
+	var percent: int = roundi(TownRelease.get_release(city) * 100.0)
+	var lines: Array = ["Made available to families: %d%% of what the community holds." % percent]
+	if percent < 100:
+		lines.append("The rest feeds, warms and builds only for families in danger.")
+	var counts: Dictionary = {TownRelease.HOARDS: 0, TownRelease.ORDINARY: 0, TownRelease.PROUD: 0}
+	var humbled: int = 0
+	for household: Household in city.households:
+		var stance: String = TownRelease.get_stance(city, household)
+		counts[stance] = int(counts[stance]) + 1
+		humbled += 1 if household.humbled_months > 0 else 0
+	var muted: Array = [
+		"%d take from the stores before their own, %d use their own first, %d are too proud to take." % [counts[TownRelease.HOARDS], counts[TownRelease.ORDINARY], counts[TownRelease.PROUD]],
+		"Proud families take only rather than go without, and it shames them: %d humbled now." % humbled,
+	]
+	var buttons: Array = [
+		{"text": "Release less", "action": {"action": "change_release", "steps": -1}},
+		{"text": "Release more", "action": {"action": "change_release", "steps": 1}},
+	]
+	return {"kind": "card", "title": "Giving back", "tag": "%d%%" % percent, "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
+
 # The founding compact (TownCompact): what share of each kind of work families give the community.
 # The player may change it; families keep the rest as their own.
 static func get_compact_card(city: City) -> Dictionary:
@@ -266,7 +289,7 @@ static func get_compact_card(city: City) -> Dictionary:
 		buttons.append({"text": "%s -" % TownCompact.CATEGORY_NAMES[category], "action": {"action": "change_compact_rate", "category": category, "steps": -1}})
 		buttons.append({"text": "%s +" % TownCompact.CATEGORY_NAMES[category], "action": {"action": "change_compact_rate", "category": category, "steps": 1}})
 	var muted: Array = ["An agreement among the families: what they keep is theirs to eat, warm, build and work from, and some give more than it asks."]
-	return {"kind": "card", "title": "The founding compact", "tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
+	return {"kind": "card", "title": "Share of production","tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
 
 # The town's guiding wisdom (GuidingWisdom): the leader's title and slots, each wisdom held with
 # what families have done about it and the qualities appearing, and the wisdoms that may still be

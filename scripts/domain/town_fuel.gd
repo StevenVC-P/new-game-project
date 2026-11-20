@@ -68,23 +68,46 @@ static func burn(city: City) -> void:
 	var season: int = city.get_season_index()
 	# Under a compact (TownCompact) each hearth burns its family's own wood first; the community's
 	# wood warms the rest, and only hearths it can't warm go cold.
+	# How each family draws (TownRelease): a hoarder burns the community's wood before its own; a
+	# proud family takes the community's only for what its own can't warm, and is humbled. The
+	# player's release holds back part of the community's wood for hearths in danger.
 	var from_store: Dictionary = {}
+	var hoarders: Array[Household] = []
 	var store_need: float = get_daily_need(city)
+	var danger_need: float = 0.0
 	if TownCompact.is_set(city):
 		store_need = 0.0
 		for household: Household in city.households:
-			from_store[household.id] = burn_own_share(city, household, get_household_need(city, household, season))
+			var hearth: float = get_household_need(city, household, season)
+			var stance: String = TownRelease.get_stance(city, household)
+			if stance == TownRelease.HOARDS:
+				hoarders.append(household)
+				from_store[household.id] = hearth
+			else:
+				from_store[household.id] = burn_own_share(city, household, hearth)
 			store_need += float(from_store[household.id])
+			if TownCommons.is_in_danger(household):
+				danger_need += float(from_store[household.id])
+			if stance == TownRelease.PROUD and float(from_store[household.id]) > 0.0 and TownLedger.get_community(city, "wood") > 0:
+				TownRelease.note_taken(household)
 	var need: float = store_need + city.fuel_carry
 	var whole: int = int(floor(need))
 	city.fuel_carry = need - float(whole)
 	if whole <= 0:
 		return
-	var available: int = whole if not TownCompact.is_set(city) else mini(whole, TownLedger.get_community(city, "wood"))
-	var burned: int = city.consume_need_bucket(GoodsNeedBucketHelper.BUCKET_FUEL, available)
+	var available: int = whole
+	if TownCompact.is_set(city):
+		var held_back: int = TownRelease.get_held_back(city, "wood")
+		var community: int = TownLedger.get_community(city, "wood")
+		available = mini(whole, community - held_back + mini(held_back, int(ceil(danger_need - 0.000001))))
+	var burned: int = city.consume_need_bucket(GoodsNeedBucketHelper.BUCKET_FUEL, maxi(0, available))
 	city.fuel_burned += burned
 	if burned >= whole:
 		return
+	# Short of the community's wood: hoarders burn their own for what it didn't warm.
+	var fed: float = float(burned) / float(whole)
+	for household: Household in hoarders:
+		from_store[household.id] = burn_own_share(city, household, float(from_store[household.id]) * (1.0 - fed))
 	# Short: the warmth missed today is gone, not owed, so nothing is carried; every hearth that needs
 	# fuel from the store goes cold today.
 	city.fuel_carry = 0.0
