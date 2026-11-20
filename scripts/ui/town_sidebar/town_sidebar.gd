@@ -95,10 +95,11 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	queue_redraw()
 
 # The pages this town shows: a town the player builds has no community page, since its families
-# make no choices the player guides (docs/BUILDER_DIRECTION.md, owner decision 5).
+# make no choices the player guides (docs/BUILDER_DIRECTION.md, owner decision 5), unless it has a
+# compact: then the page holds only the tax and what the community gives back (docs/TAX_AND_RELEASE.md).
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")
-	if city == null or city.influence.enabled or city.social.enabled:
+	if city == null or city.influence.enabled or city.social.enabled or TownCompact.is_set(city):
 		return TABS
 	var tabs: Array[Dictionary] = []
 	for entry: Dictionary in TABS:

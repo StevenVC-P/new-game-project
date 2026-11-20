@@ -24,6 +24,11 @@ const SWAYED_NAMES: Dictionary = {"improve": "improvements", "help": "days of he
 static func build(context: Dictionary) -> Array:
 	var city: City = context["city"]
 	var blocks: Array = []
+	if not city.influence.enabled and not city.social.enabled and TownCompact.is_set(city):
+		# A town the player builds: only the tax and what the community gives back (owner, 2026-11-19).
+		blocks.append({"kind": "heading", "text": "Shared resources"})
+		blocks.append_array([get_compact_card(city), get_release_card(city), get_treasury_card(city)])
+		return blocks
 	if not city.influence.enabled and not city.social.enabled:
 		blocks.append({"kind": "heading", "text": "Community"})
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Town rules (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
