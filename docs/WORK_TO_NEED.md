@@ -64,5 +64,5 @@ Divergence check, Shared compact, families leading, 5 environments × ordinary a
 - **Without a cultural push, working to need costs towns.** About 14% fewer people and a quarter less in the community's stores, mostly in the towns doing well (fertile 1: 44 → 30, forested 2: 79 → 62). That's where families have enough and ease off. Towns slow; they don't collapse. Easing families are a minority (28 of 174 at year 4), but they're the comfortable producers the tax lives on.
 - **Take Pride in Your Work closes the gap entirely.** With the wisdom held, effort on does as well as effort off (609 vs 593 people, stores 118k vs 114k), and no family is lazy. The lever works as the owner intended.
 - **But the wisdom held from founding costs towns by itself**, effort or not (684 → 593 people; all six balanced towns fail). That's the existing wisdom's behaviour, not this change, and it needs a look before the wisdom is the player's main lever.
-- No stage seesaw at year-end snapshots. The batches record only yearly snapshots, so monthly swings aren't measured yet.
+- Monthly swings between stages (the seesaw risk) aren't measured yet: the batches record only yearly snapshots.
 - 30 towns is a small sample, and any change shifts every later decision, so single towns can't be read as cause and effect.
