@@ -66,3 +66,26 @@ Divergence check, Shared compact, families leading, 5 environments × ordinary a
 - **But the wisdom held from founding costs towns by itself**, effort or not (684 → 593 people; all six balanced towns fail). That's the existing wisdom's behaviour, not this change, and it needs a look before the wisdom is the player's main lever.
 - Monthly swings between stages (the seesaw risk) aren't measured yet: the batches record only yearly snapshots.
 - 30 towns is a small sample, and any change shifts every later decision, so single towns can't be read as cause and effect.
+
+## Every wisdom (2026-11-20, commit 759421d)
+
+Owner: "the other wisdoms should find a means to increase the production as well." Each wisdom now adds its appeal to the effort decision where it bears on the family (`HouseholdEffort.add_wisdom_appeals`):
+
+- **Pride:** always.
+- **Prepare:** until the family holds half again its need (`EFFORT_PREPARED_PLENTY`).
+- **Endure:** while the town runs dangerously short of food or wood.
+- **Respect:** while the family has less than the town's middle, or its own site waits.
+
+Same 30 towns, each wisdom held from founding, effort off and on (labels `WN-<wisdom>-off/on`):
+
+| Year 4 (sums) | People, off → on | Community's worth, off → on | Lazy families (on) | Hunger / cold deaths (on) |
+|---|---|---|---|---|
+| No wisdom | 684 → 587 (−14%) | 103k → 79k | 20 | 46 / 6 |
+| Take Pride in Your Work | 593 → 609 (+3%) | 114k → 118k | 0 | 44 / 5 |
+| Prepare for Hard Times | 635 → 663 (+4%) | 40k → 34k | 7 | 36 / 27 |
+| We Endure Together | 800 → 733 (−8%) | 143k → 132k | 6 | 36 / 0 |
+| Respect What Others Build | 713 → 680 (−5%) | 115k → 98k | 20 | 46 / 4 |
+
+- **Pride and Prepare cancel the cost of working to need. Endure halves it, Respect cuts it by about a third.** Endure works only while the town is short, by design, so in fed towns families still ease off.
+- **Respect misses the families that ease off.** It asks the poorer half to work, but the families easing off are the comfortable ones (20 lazy, as with no wisdom).
+- **The wisdoms differ a lot on their own (effort off).** Endure 800 and Respect 713 beat no wisdom (684). Pride 593 and Prepare 635 fall short of it. Prepare also loses 24 people to cold against 5, and holds far less in the community's stores (40k). That's the existing wisdoms' behaviour, not working to need, and it's worth a look before the wisdoms are the player's main levers.
