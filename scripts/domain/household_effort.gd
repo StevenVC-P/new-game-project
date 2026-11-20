@@ -14,7 +14,7 @@ extends RefCounted
 # half, proud ones on none).
 #
 # How far need moves it is cultural: diligence, ambition, perfectionist, keepers of craft and
-# expedient, and the town's wisdom Take Pride in Your Work (through its appeal, as for long days).
+# expedient, and the town's wisdoms, each where it bears on the family (add_wisdom_appeals).
 # A family short of food to eat works as hard as it can: everyone survives first.
 
 const DEDICATED: int = 0
@@ -126,9 +126,42 @@ static func get_desire(city: City, household: Household) -> Dictionary:
 		var strength: int = HouseholdCharacter.get_strength(household, value_id)
 		if strength > 0:
 			SocialDecisions.add(terms, float(CRAFT_VALUES[value_id][0]) * strength, str(CRAFT_VALUES[value_id][1]))
-	var pride: float = GuidingWisdom.add_appeal(city, household, GuidingWisdom.PRIDE, terms)
+	var appeals: Dictionary = add_wisdom_appeals(city, household, plenty, terms)
 	var survival: bool = get_food_days(household) < EconomyBalance.EFFORT_SURVIVAL_DAYS and met < 1.0
-	return {"score": SocialDecisions.sum(terms) + FamilyInitiative.get_noise(city, household, "effort"), "terms": terms, "pride": pride, "survival": survival}
+	return {"score": SocialDecisions.sum(terms) + FamilyInitiative.get_noise(city, household, "effort"), "terms": terms, "appeals": appeals, "survival": survival}
+
+# Each wisdom gives its own reason to work on (owner, 2026-11-20: "the other wisdoms should find a
+# means to increase the production as well"), each only where it bears on the family, through the
+# wisdom's appeal as in every other decision. wisdom -> appeal added.
+# - Take Pride in Your Work: always; doing work well is its own reason.
+# - Prepare for Hard Times: while the family hasn't put by half again what it needs.
+# - We Endure Together: while the town runs dangerously short of food or wood, for the neighbours.
+# - Respect What Others Build: while the family has less of its own than the town's middle, or its
+#   own site waits for materials: something of its own to show.
+static func add_wisdom_appeals(city: City, household: Household, plenty: float, terms: Array) -> Dictionary:
+	var appeals: Dictionary = {GuidingWisdom.PRIDE: GuidingWisdom.add_appeal(city, household, GuidingWisdom.PRIDE, terms)}
+	if plenty < EconomyBalance.EFFORT_PREPARED_PLENTY:
+		appeals[GuidingWisdom.PREPARE] = GuidingWisdom.add_appeal(city, household, GuidingWisdom.PREPARE, terms)
+	if GuidingWisdom.is_short_of(city, TownInfluence.ACTIVITY_FOOD) or GuidingWisdom.is_short_of(city, TownInfluence.ACTIVITY_WOOD):
+		appeals[GuidingWisdom.ENDURE] = GuidingWisdom.add_appeal(city, household, GuidingWisdom.ENDURE, terms)
+	if is_below_middle(city, household) or has_waiting_site(city, household):
+		appeals[GuidingWisdom.RESPECT] = GuidingWisdom.add_appeal(city, household, GuidingWisdom.RESPECT, terms)
+	return appeals
+
+static func is_below_middle(city: City, household: Household) -> bool:
+	if city.households.size() < 2:
+		return false
+	var wealth: Array[float] = []
+	for other: Household in city.households:
+		wealth.append(TownMarket.get_wealth(other))
+	wealth.sort()
+	return TownMarket.get_wealth(household) < wealth[wealth.size() / 2]
+
+static func has_waiting_site(city: City, household: Household) -> bool:
+	for good: String in TownLedger.SHOWN_GOODS:
+		if TownMarket.get_project_need(city, household, good) > TownLedger.get_share(household, good):
+			return true
+	return false
 
 static func get_target(score: float) -> int:
 	for stage: int in EconomyBalance.EFFORT_STAGE_SCORES.size():
@@ -146,7 +179,9 @@ static func advance_month(city: City) -> void:
 		var score: float = float(desire["score"])
 		var target: int = DEDICATED if bool(desire["survival"]) else get_target(score)
 		household.effort_stage = clampi(household.effort_stage + signi(target - household.effort_stage), DEDICATED, LAZY)
-		GuidingWisdom.record_if_at_stake(city, household, GuidingWisdom.PRIDE, target <= EAGER, score, EconomyBalance.EFFORT_STAGE_SCORES[EAGER], float(desire["pride"]))
+		var appeals: Dictionary = desire["appeals"]
+		for wisdom: String in appeals.keys():
+			GuidingWisdom.record_if_at_stake(city, household, wisdom, target <= EAGER, score, EconomyBalance.EFFORT_STAGE_SCORES[EAGER], float(appeals[wisdom]))
 		var harder: bool = household.effort_stage <= EAGER
 		var reasons: Array[String] = ["it must eat first"]
 		if not bool(desire["survival"]):

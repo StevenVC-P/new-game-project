@@ -19,6 +19,7 @@ func run_all() -> void:
 	test_short_of_what_it_does_not_make()
 	test_survival_first()
 	test_culture_moves_it()
+	test_each_wisdom_has_its_reason()
 	test_stores_counted_by_stance()
 	test_output_follows_effort()
 	if failure_count > 0:
@@ -129,7 +130,36 @@ func test_culture_moves_it() -> void:
 	var before: float = float(HouseholdEffort.get_desire(city, household)["score"])
 	GuidingWisdom.choose(city, GuidingWisdom.PRIDE)
 	var desire: Dictionary = HouseholdEffort.get_desire(city, household)
-	_check(float(desire["pride"]) > 0.0 and float(desire["score"]) > before, "Take Pride in Your Work moves families to work on: %.2f" % float(desire["pride"]))
+	var pride: float = float(desire["appeals"].get(GuidingWisdom.PRIDE, 0.0))
+	_check(pride > 0.0 and float(desire["score"]) > before, "Take Pride in Your Work moves families to work on: %.2f" % pride)
+
+# Each other wisdom moves families to work on only where it bears on them.
+func test_each_wisdom_has_its_reason() -> void:
+	var city: City = town()
+	empty_community(city)
+	var household: Household = city.households[0]
+	for wisdom: String in [GuidingWisdom.PREPARE, GuidingWisdom.ENDURE, GuidingWisdom.RESPECT]:
+		city.social.wisdoms.append(wisdom)
+		city.social.ensure_norms()
+		city.social.norms[GuidingWisdom.NORMS[wisdom]]["promoted"] = true
+	# Enough but not half again: Prepare asks it to put by more.
+	stock(city, household, 100.0)
+	var appeals: Dictionary = HouseholdEffort.get_desire(city, household)["appeals"]
+	_check(float(appeals.get(GuidingWisdom.PREPARE, 0.0)) > 0.0, "Prepare for Hard Times: put by more while not well stocked")
+	# The town's store is nearly empty of food: Endure asks it to work for the neighbours.
+	_check(float(appeals.get(GuidingWisdom.ENDURE, 0.0)) > 0.0, "We Endure Together: work on while the town runs short")
+	# It holds more than every other family: Respect has nothing to ask.
+	_check(not appeals.has(GuidingWisdom.RESPECT), "Respect What Others Build: nothing to ask of the town's best-off family")
+	# Well stocked, in a town with food: neither Prepare nor Endure asks; a poorer family hears Respect.
+	stock(city, household, 400.0)
+	city.resources["food"] = int(city.resources["food"]) + 5000
+	city.resources["wood"] = int(city.resources.get("wood", 0)) + 5000
+	for other: Household in city.households.slice(2):
+		stock(city, other, 60.0)
+	appeals = HouseholdEffort.get_desire(city, household)["appeals"]
+	_check(not appeals.has(GuidingWisdom.PREPARE) and not appeals.has(GuidingWisdom.ENDURE), "a well-stocked family in a fed town hears neither: %s" % str(appeals.keys()))
+	var poorer: Household = city.households[1]
+	_check(float(HouseholdEffort.get_desire(city, poorer)["appeals"].get(GuidingWisdom.RESPECT, 0.0)) > 0.0, "a family with less than the middle wants something of its own")
 
 func test_stores_counted_by_stance() -> void:
 	var city: City = town()

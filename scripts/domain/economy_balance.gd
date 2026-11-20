@@ -510,6 +510,8 @@ const EFFORT_NEED_WEIGHT: float = 8.0
 const EFFORT_PLENTY_WEIGHT: float = 2.0
 const EFFORT_STAGE_SCORES: Array[float] = [1.5, 0.5, -0.5]
 const EFFORT_SURVIVAL_DAYS: float = 30.0
+# Prepare for Hard Times asks a family to work on until it holds this much of its need.
+const EFFORT_PREPARED_PLENTY: float = 1.5
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
