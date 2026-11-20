@@ -45,3 +45,24 @@ What it does to the player's levers:
 
 - Towns produce less. That's intended for comfortable towns, but the stores feeding the needy (and the tax) come from what comfortable families make, so the community's share shrinks when everyone is comfortable. A town can drift into "everyone fine, stores thin" until a bad winter. That fits the fragility principle, but the matched runs need to show it isn't simply a slow decline.
 - A town where everyone eases off at once could seesaw: comfortable, then short, then working hard. Monthly steps and the 40% floor are there to damp that, and the runs should check for it.
+
+## First results (2026-11-19, commits 10ee77b / 25a5d1c)
+
+Divergence check, Shared compact, families leading, 5 environments × ordinary and stressed × 3 starts, 4 years: 30 towns per batch, the same sites and founders in each. No player acts beyond the wisdom. Labels WN-off, WN-on, WN-pride-off, WN-pride.
+
+| Year 4 (sums) | No wisdom, effort off | No wisdom, effort on | Pride, effort off | Pride, effort on |
+|---|---|---|---|---|
+| People | 684 | 587 | 593 | 609 |
+| Towns succeeded / failed | 12 / 12 | 10 / 13 | 11 / 17 | 11 / 16 |
+| Hunger deaths | 43 | 46 | 41 | 44 |
+| Families departed | 137 | 146 | 142 | 136 |
+| Community's worth | 103k | 79k | 114k | 118k |
+| Families' worth | 61k | 48k | 61k | 65k |
+| Food days in store (median) | 46 | 30 | 20 | 33 |
+| Families dedicated / eager / satisfied / lazy | n/a | 134 / 12 / 8 / 20 | n/a | 171 / 9 / 0 / 0 |
+
+- **Without a cultural push, working to need costs towns.** About 14% fewer people and a quarter less in the community's stores, mostly in the towns doing well (fertile 1: 44 → 30, forested 2: 79 → 62). That's where families have enough and ease off. Towns slow; they don't collapse. Easing families are a minority (28 of 174 at year 4), but they're the comfortable producers the tax lives on.
+- **Take Pride in Your Work closes the gap entirely.** With the wisdom held, effort on does as well as effort off (609 vs 593 people, stores 118k vs 114k), and no family is lazy. The lever works as the owner intended.
+- **But the wisdom held from founding costs towns by itself**, effort or not (684 → 593 people; all six balanced towns fail). That's the existing wisdom's behaviour, not this change, and it needs a look before the wisdom is the player's main lever.
+- No stage seesaw at year-end snapshots. The batches record only yearly snapshots, so monthly swings aren't measured yet.
+- 30 towns is a small sample, and any change shifts every later decision, so single towns can't be read as cause and effect.
