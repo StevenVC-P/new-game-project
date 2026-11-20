@@ -24,6 +24,26 @@ The release holds back food (the table's reserve is the larger of the old reserv
 
 Only under a compact; pooled towns are unchanged. The comparison meta `no_draw_stances` makes every family ordinary. The divergence check takes `--release=F` and reports stances, proud days taken, and humbled families.
 
+## First results (2026-11-19, commit 9bb1c2b)
+
+Divergence check, Shared compact, ordinary condition, 5 environments × 3 starts, 3 years, the same sites and founders in each batch (labels TR-off, TR-on, TR-half). No player acts, no invariant violations.
+
+| Year 3 | Stances off | Stances on | On, 50% released |
+|---|---|---|---|
+| People (sum) | 344 | 312 | 291 |
+| Towns failed / succeeded | 5 / 10 | 6 / 7 | 7 / 5 |
+| Hunger deaths (sum) | 10 | 19 | 8 |
+| Families departed (sum) | 46 | 55 | 46 |
+| Days the town ran short (sum) | 2519 | 4104 | 5276 |
+| Unevenness of families' holdings (Gini, median) | 0.67 | 0.53 | 0.55 |
+| Hungry families asking neighbours (sum) | 639 | 7223 | 6634 |
+
+- Stances at year 3 (on): 56 ordinary, 27 hoarders, 9 proud. Hoarders are common because founders often hold acquisitive and private holdings.
+- **Hoarders cost towns.** They eat the open table first, so it empties sooner and ordinary families go short. Two towns that lived with stances off failed with them on (balanced 0, marginal 2), and neither had a proud family taking.
+- **Proud families concentrate.** Three towns hold most of the proud days taken (forested 2: 848, marginal 0: 510, fertile 2: 203). Proud families ask their neighbours on hungry days before coming to the table, hence the jump in asking.
+- **Holding back half with no player watching makes things worse.** That's expected: the release is for a player who keeps stores for a hard winter, and these runs have no player.
+- Fifteen towns is a small sample, and any change to who eats when shifts every later decision, so single towns can't be read as cause and effect. The direction (fewer people, more failures) is consistent across the totals.
+
 ## Left for later (owner, 2026-11-19: staged)
 
 - **Stage 2, neighbours notice:** resentment of hoarders, standing for the proud (TownRegard).
