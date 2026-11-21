@@ -1,12 +1,13 @@
 class_name FoundingDialog
 extends RefCounted
 
-# The choices a founding needs, in one window over the regional map (owner, 2026-11-10: after
-# picking a site, the required choices come as a popup, and once they are made the player goes to
-# the site). It opens when the player picks a site and holds the founding compact and the
-# founders' trades (FoundingPreparation); its button founds the town and opens it. The choices
-# themselves stay on main.gd (pending_founding_compact, pending_founding_trades), so closing the
-# window keeps them for the same site. A click returns the region action main.gd applies.
+# The founding, in one window over the regional map (owner, 2026-11-10: after picking a site, the
+# choices come as a popup, then the player goes to the site). The owner, 2026-11-19: it is only a
+# choice to begin the settlement, or to choose the families carefully first (the founders' trades,
+# FoundingPreparation; a fuller menu later). The compact is no longer chosen here: the town starts
+# at EconomyBalance.DEFAULT_COMPACT_PRESET and the player changes it in town. The trades stay on
+# main.gd (pending_founding_trades), so closing the window keeps them for the same site. A click
+# returns the region action main.gd applies.
 
 const WIDTH: float = 720.0
 const PADDING: float = 18.0
@@ -20,14 +21,20 @@ const FONT_SIZE: int = 14
 const CHIP_NAMES: Dictionary = {"": "Own", "farm": "Farm", "woodcutter": "Wood", "toolmaker": "Tools", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd"}
 
 var open_state: bool = false
+# Whether the founders' trades are shown ("Choose families carefully").
+var trades_shown: bool = false
 var rect: Rect2 = Rect2()
 var action_options: Array[Dictionary] = []
 
 func open() -> void:
 	open_state = true
 
+func show_trades() -> void:
+	trades_shown = true
+
 func close() -> void:
 	open_state = false
+	trades_shown = false
 	rect = Rect2()
 	action_options.clear()
 
@@ -42,12 +49,15 @@ func get_action_at(mouse_pos: Vector2) -> Dictionary:
 	return {}
 
 # Draws the window centred in `area`; `site_lines` are the site's character and survey.
-func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, compact: String) -> void:
+func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary) -> void:
 	action_options.clear()
 	if not open_state:
 		return
+	# Trades already chosen for this site (the window closed and reopened) stay in view.
+	if trades.values().any(func(t) -> bool: return str(t) != FoundingPreparation.OWN_CHOICE):
+		trades_shown = true
 	var font: Font = ThemeDB.fallback_font
-	var height: float = get_height(site_lines.size(), founders.size())
+	var height: float = get_height(site_lines.size(), founders.size() if trades_shown else 0)
 	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), height)
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
@@ -65,17 +75,21 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 		y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT)
 
 	y += 8.0
-	y = text(canvas, font, "1. The founding compact: how much of what families make goes to the community", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
-	for preset: String in EconomyBalance.COMPACT_PRESETS.keys():
-		var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[preset]) * 100.0)
-		var label: String = "%s: %d%% to the community%s" % [TownCompact.PRESET_NAMES[preset], percent, "  (chosen)" if preset == compact else ""]
-		var compact_rect: Rect2 = Rect2(x, y, width, BUTTON_HEIGHT)
-		y = button(canvas, font, label, compact_rect, {"action": "choose_founding_compact", "preset": preset}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if preset == compact else VisualStyle.COLOR_UI_BUTTON_DISABLED)
-		if preset == compact:
-			canvas.draw_rect(compact_rect, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
+	var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[EconomyBalance.DEFAULT_COMPACT_PRESET]) * 100.0)
+	y = text(canvas, font, "%d families. The community takes %d%% of what they make; change it, and what it gives back, in town." % [founders.size(), percent], x, y, width, VisualStyle.COLOR_MUTED)
+	if trades_shown:
+		y = draw_trades(canvas, font, founders, trades, x, y + 8.0, width)
 
-	y += 8.0
-	y = text(canvas, font, "2. The founders' trades: a prepared family starts skilled and holds to its trade", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+	y += 12.0
+	var third: float = (width - 16.0) / 3.0
+	button(canvas, font, "Begin the settlement", Rect2(x, y, third, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
+	if not trades_shown:
+		button(canvas, font, "Choose families carefully", Rect2(x + third + 8.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "choose_families_carefully"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+
+# The founders' trades: a prepared family starts skilled and holds to its trade.
+func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], trades: Dictionary, x: float, y: float, width: float) -> float:
+	y = text(canvas, font, "The founders' trades: a prepared family starts skilled and holds to its trade", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y = text(canvas, font, "Life stage (people): callings. A trade a family is called to holds firmest; \"Own\" lets it choose.", x, y, width, VisualStyle.COLOR_MUTED)
 	var choices: Array[String] = [FoundingPreparation.OWN_CHOICE]
 	choices.append_array(FoundingPreparation.TRADES)
@@ -91,19 +105,12 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 				canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
 			chip_x += CHIP_WIDTH + CHIP_GAP
 		y += BUTTON_HEIGHT + 4.0
+	return y
 
-	y += 12.0
-	var half: float = (width - 8.0) * 0.5
-	if compact != "":
-		button(canvas, font, "Found the town and go to the site", Rect2(x, y, half, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
-	else:
-		canvas.draw_rect(Rect2(x, y, half, BUTTON_HEIGHT + 4.0), VisualStyle.COLOR_UI_BUTTON_DISABLED)
-		canvas.draw_string(font, Vector2(x + 8.0, y + 18.0), "Choose the compact first", HORIZONTAL_ALIGNMENT_LEFT, half - 16.0, FONT_SIZE, VisualStyle.COLOR_MUTED)
-	button(canvas, font, "Back to the map (Esc)", Rect2(x + half + 8.0, y, half, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
-
+# `founder_count` 0 when the trades are hidden.
 func get_height(site_line_count: int, founder_count: int) -> float:
-	var compacts: int = EconomyBalance.COMPACT_PRESETS.size()
-	return 55.0 + site_line_count * LINE + 8.0 + LINE + compacts * (BUTTON_HEIGHT + 4.0) + 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+	var trades: float = 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
+	return 55.0 + site_line_count * LINE + 8.0 + LINE + trades + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 
 func text(canvas: CanvasItem, font: Font, line: String, x: float, y: float, width: float, color: Color) -> float:
 	canvas.draw_string(font, Vector2(x, y + 13.0), line, HORIZONTAL_ALIGNMENT_LEFT, width, FONT_SIZE, color)

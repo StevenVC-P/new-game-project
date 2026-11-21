@@ -70,7 +70,23 @@ var ambition: String = ""
 var ambition_months: int = 0
 var contentment: int = 0
 var contentment_months: int = 0
+# A proud family taking from the community (TownRelease): days this month, days in all, and months
+# it stays humbled.
+var stores_taken_days_this_month: int = 0
+var stores_taken_days: int = 0
+var humbled_months: int = 0
 var fulfilled_ambitions: int = 0
+# How well the home lives (HomeLadder: 0 settlers, 1 established, 2 prosperous); this month's days
+# counted and the days it had each need; months in a row it had all of the next rung's needs, or
+# lacked one of its own; and what it lacked last month.
+var ladder_rung: int = 0
+var ladder_days: int = 0
+var ladder_met: Dictionary = {}
+var ladder_ready_months: int = 0
+var ladder_short_months: int = 0
+var ladder_wants: Array[String] = []
+# The day the town's store last reached the home with each soft good (HomeLadder.keeps).
+var ladder_supplied: Dictionary = {}
 # The family's latest decision about its own work and why (FamilyInitiative, influence prototype),
 # the day it was made, and the first day it decided to improve its work (-1: never).
 var initiative_note: String = ""
@@ -182,6 +198,9 @@ var social_note_day: int = -1
 var long_days: bool = false
 var long_weeks_this_month: int = 0
 var hours_note: String = ""
+# How hard it works its holding and side work (HouseholdEffort.DEDICATED..LAZY), and why.
+var effort_stage: int = 0
+var effort_note: String = ""
 # Peace kept: amends made, land given up or a claim settled by agreement (civic recognition).
 var civic_acts: int = 0
 # An honour it saw as deserved and wants to match: its kind (TownSocial.RECOGNITION_*), whose it

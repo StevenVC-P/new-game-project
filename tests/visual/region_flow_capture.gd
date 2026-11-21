@@ -50,15 +50,12 @@ func run() -> void:
 	await settle(main)
 	await shot("f4_site_chosen")
 
-	# Founding through the panel's own actions (sprint S7): it waits for a founding compact.
-	main.apply_region_action({"action": "found_player_city"})
-	print("[CAPTURE] founded without a compact: ", main.has_player_city())
-	main.apply_region_action({"action": "choose_founding_compact", "preset": "shared"})
-	await settle(main)
-	await shot("f4b_compact_chosen")
-	# Preparation in the founding window (a click on a site opens it; here the inspector's button):
-	# the first founder to toolmaking, the second to woodcutting.
+	# The founding window (a click on a site opens it; here the inspector's button): begin, or choose
+	# the families carefully (owner, 2026-11-19); the first founder to toolmaking, the second to woodcutting.
 	main.apply_region_action({"action": "open_founding_dialog"})
+	await settle(main)
+	await shot("f4b_founding_window")
+	main.apply_region_action({"action": "choose_families_carefully"})
 	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[0].id, "trade": "toolmaker"})
 	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[1].id, "trade": "woodcutter"})
 	await settle(main)

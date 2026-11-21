@@ -57,6 +57,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	city.resources["migration_month_index"] = month_index
 
 	FamilyAmbitions.advance_month(city)
+	HomeLadder.advance_month(city)
 	OccupationReview.advance_month(city)
 	HouseholdEconomy.advance_month(city)
 	# The market day: families barter what they hold beyond their needs (TownMarket).
@@ -65,6 +66,10 @@ static func advance_month(city, city_index: int = 0) -> void:
 	TownCompact.advance_month(city)
 	# The commons' grants, by the player's rule (TownCommons).
 	TownCommons.advance_month(city)
+	# Proud families that took from the community this month are humbled (TownRelease).
+	TownRelease.advance_month(city)
+	# How hard each family works next month, now the market has set its prices (HouseholdEffort).
+	HouseholdEffort.advance_month(city)
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
 	update_hardship(city)
@@ -136,10 +141,10 @@ static func update_hardship(city) -> void:
 		else:
 			household.hardship_points = max(0, household.hardship_points - HARDSHIP_RECOVERY_POINTS)
 
-# Content families (FamilyAmbitions) endure more before leaving; a family whose wish has waited
-# too long endures less.
+# Content families (FamilyAmbitions) and homes that live well (HomeLadder) endure more before
+# leaving; a family whose wish has waited too long, or whose home is slipping, endures less.
 static func get_departure_threshold(household: Household) -> int:
-	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household)
+	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household) + HomeLadder.get_endurance(household) - TownRelease.get_strain(household)
 
 static func is_considering_departure(household: Household) -> bool:
 	return household.hardship_points > 0 and household.hardship_points >= get_departure_threshold(household) - DEPARTURE_WARNING_MARGIN
@@ -228,6 +233,8 @@ static func get_attractiveness(city) -> int:
 	score += CultureEffectsScript.get_community_attraction(profiles)
 	# Word of content families travels.
 	score += mini(EconomyBalanceScript.CONTENT_ATTRACTION_MAX, content_families * EconomyBalanceScript.CONTENT_ATTRACTION)
+	# And word of homes that live well (HomeLadder).
+	score += HomeLadder.get_attraction(city)
 	return clampi(score, 0, MAX_ARRIVAL_CHANCE)
 
 # Expected daily food from every worked workplace that makes food (farms, fishers, hunters),

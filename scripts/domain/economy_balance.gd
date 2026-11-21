@@ -365,6 +365,28 @@ const FENCE_WISH_TRIPS: float = 0.5
 const CONTENT_ATTRACTION: int = 3
 const CONTENT_ATTRACTION_MAX: int = 15
 
+# --- Home ladder (docs/BUILDER_DIRECTION.md; HomeLadder) ---
+# A home climbs a rung after LADDER_RISE_MONTHS months with every need of the next rung, and drops
+# one after LADDER_FALL_MONTHS lacking a need of its own; LADDER_SLIPPING_MONTHS into slipping it
+# endures LADDER_SLIPPING_STRAIN less hardship. Each rung adds LADDER_OUTPUT_BONUS to the family's
+# work, LADDER_ENDURANCE_PER_RUNG to the hardship it endures, and LADDER_ATTRACTION_PER_RUNG to
+# the town's monthly arrival chance (at most LADDER_ATTRACTION_MAX). A proper workplace counts as
+# kept in tools at LADDER_KEPT_UP_LEVEL upkeep or better. A home uses one item of household goods
+# every LADDER_GOODS_DAYS_PER_HOME days, and keeps clothing or goods it was given for
+# LADDER_SOFT_GOODS_KEEP_DAYS. First values for the owner's playtest, not tuned.
+const LADDER_RISE_MONTHS: int = 3
+const LADDER_FALL_MONTHS: int = 3
+const LADDER_SLIPPING_MONTHS: int = 2
+const LADDER_SLIPPING_STRAIN: int = 1
+const LADDER_OUTPUT_BONUS: Array[float] = [0.0, 0.1, 0.2]
+const LADDER_ENDURANCE_PER_RUNG: int = 1
+const LADDER_ATTRACTION_PER_RUNG: int = 2
+const LADDER_ATTRACTION_MAX: int = 12
+const LADDER_KEPT_UP_LEVEL: int = 75
+const LADDER_GOODS_DAYS_PER_HOME: float = 30.0
+# A home supplied with clothing or household goods has them this many days.
+const LADDER_SOFT_GOODS_KEEP_DAYS: int = 30
+
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from
 # TRADER_WANTS and offers TRADER_OFFER_KINDS from TRADER_OFFERS, about TRADER_GRAIN_PER_GOOD grain
@@ -403,6 +425,18 @@ const TRADER_INTERVAL_JITTER_DAYS: int = 6
 # them to VALUE_IN_GRAIN would change the stores' temptation to bandits).
 const COMPACT_PRESETS: Dictionary = {"communal": 1.0, "shared": 0.6, "private": 0.2}
 const COMPACT_RATE_STEP: float = 0.1
+# A town founded through the founding window starts here; the player changes it in town (owner,
+# 2026-11-19: the compact is no longer chosen at founding).
+const DEFAULT_COMPACT_PRESET: String = "shared"
+# --- Taxing and giving back (TownRelease; owner, 2026-11-19) ---
+# The player's release of the community's goods moves in RELEASE_STEP. A family whose pride or
+# grasp (weighted value strengths, TownRelease) reaches DRAW_STANCE_THRESHOLD draws as proud or as a
+# hoarder. A proud family that takes from the community is humbled for HUMBLED_MONTHS: it endures
+# HUMBLED_DEPARTURE_STRAIN less before leaving.
+const RELEASE_STEP: float = 0.1
+const DRAW_STANCE_THRESHOLD: float = 2.0
+const HUMBLED_MONTHS: int = 3
+const HUMBLED_DEPARTURE_STRAIN: int = 1
 const WORKED_VALUE_IN_GRAIN: Dictionary = {
 	"lime": 6.0,
 	"mortar": 10.0,
@@ -459,6 +493,25 @@ const INSULAR_MARKET_SHARE: float = 0.25
 const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
+
+# --- Working to need (HouseholdEffort; owner, 2026-11-19: docs/WORK_TO_NEED.md) ---
+# Under a compact, each family's output follows its effort: dedicated, eager, satisfied, lazy.
+# It wants EFFORT_ENOUGH_DAYS of food and winter fuel (EFFORT_ENOUGH_PER_THRIFT more a point of
+# thrifty, less a point of lavish, never under EFFORT_ENOUGH_MIN_DAYS), plus its own sites' materials
+# and tools for its holding. A shortfall weighs EFFORT_NEED_WEIGHT at nothing met; holding twice its
+# need weighs -EFFORT_PLENTY_WEIGHT. A score at or above each EFFORT_STAGE_SCORES entry reaches that
+# stage (dedicated, eager, satisfied), below the last is lazy; a month moves one stage at most.
+# Under EFFORT_SURVIVAL_DAYS of its own food, a family works as hard as it can.
+const EFFORT_OUTPUT: Array[float] = [1.0, 0.85, 0.7, 0.55]
+const EFFORT_ENOUGH_DAYS: float = 90.0
+const EFFORT_ENOUGH_PER_THRIFT: float = 30.0
+const EFFORT_ENOUGH_MIN_DAYS: float = 30.0
+const EFFORT_NEED_WEIGHT: float = 8.0
+const EFFORT_PLENTY_WEIGHT: float = 2.0
+const EFFORT_STAGE_SCORES: Array[float] = [1.5, 0.5, -0.5]
+const EFFORT_SURVIVAL_DAYS: float = 30.0
+# Prepare for Hard Times asks a family to work on until it holds this much of its need.
+const EFFORT_PREPARED_PLENTY: float = 1.5
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road

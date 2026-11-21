@@ -32,6 +32,8 @@ extends SceneTree
 #                            sensibly, nothing after), led (prepared, keeps its toolmaker at its work, the
 #                            attentive player's appeals, home land)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
+#   --release=F              the share of the community's goods made available (TownRelease; default 1)
+#   --wisdoms=a,b            guiding wisdoms held from founding (GuidingWisdom ids, e.g. pride_in_work)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
 #   --commission=type@day    the player commissions one workplace of that type on that day (repeat
@@ -75,6 +77,10 @@ var left_out: Array = []
 var compact: String = ""
 # The commons' rules under it (TownCommons): reserve days and grant rule, "30:in_need".
 var commons: String = ""
+# The share of the community's goods made available to families (TownRelease), -1 unchanged.
+var release: float = -1.0
+# Guiding wisdoms the town holds from its founding (GuidingWisdom).
+var wisdoms: Array[String] = []
 # How families learn what the town needs (TownInfluence.town_view).
 var town_view: String = TownInfluence.VIEW_DIRECT
 # E13 V0: where each town's monthly value inputs go ("" off), and the town being played's label.
@@ -115,6 +121,10 @@ func run() -> void:
 			metas.assign(argument.trim_prefix("--meta=").split(","))
 		elif argument.begins_with("--compact="):
 			compact = argument.trim_prefix("--compact=")
+		elif argument.begins_with("--release="):
+			release = float(argument.trim_prefix("--release="))
+		elif argument.begins_with("--wisdoms="):
+			wisdoms.assign(argument.trim_prefix("--wisdoms=").split(","))
 		elif argument.begins_with("--commons="):
 			commons = argument.trim_prefix("--commons=")
 		elif argument.begins_with("--town-view="):
@@ -307,6 +317,10 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
+	if release >= 0.0:
+		city.release = release
+	for wisdom: String in wisdoms:
+		GuidingWisdom.choose(city, wisdom)
 	prepare_founders(city, policy, start + int(site["seed"]))
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
@@ -817,6 +831,22 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 	m["commons"] = "%d:%s" % [city.commons_reserve_days, city.commons_grants]
 	m["short_beside_commons"] = int(state.get("short_beside_commons", 0))
 	m["short_beside_spare"] = int(state.get("short_beside_spare", 0))
+	# Taxing and giving back (TownRelease): the release, families by how they draw, proud families
+	# humbled now, and days they took from the community.
+	m["release"] = TownRelease.get_release(city)
+	var stances: Dictionary = {}
+	var taken: int = 0
+	var humbled: int = 0
+	for household: Household in city.households:
+		var stance: String = TownRelease.get_stance(city, household)
+		stances[stance] = int(stances.get(stance, 0)) + 1
+		taken += household.stores_taken_days
+		humbled += 1 if household.humbled_months > 0 else 0
+	m["stances"] = stances
+	m["proud_taken_days"] = taken
+	m["humbled"] = humbled
+	# Working to need (HouseholdEffort; --meta=no_work_to_need turns it off): families at each stage.
+	m["effort"] = HouseholdEffort.count_stages(city) if HouseholdEffort.is_on(city) else []
 	m["help_asked"] = city.commons_help_asked
 	m["help_given"] = roundi(city.commons_help_given)
 	var granted: int = 0

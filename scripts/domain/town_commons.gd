@@ -25,7 +25,9 @@ static func is_on(city: City) -> bool:
 static func get_reserve(city: City) -> int:
 	if not is_on(city):
 		return 0
-	return int(ceil(float(city.commons_reserve_days) * float(city.get_food_consumption_for_population(city.get_total_population()))))
+	var by_days: int = int(ceil(float(city.commons_reserve_days) * float(city.get_food_consumption_for_population(city.get_total_population()))))
+	# The player's release holds back a share of the food as well; the larger keeps (TownRelease).
+	return maxi(by_days, TownRelease.get_held_back(city, "food"))
 
 # Relief work (owner direction 2026-11-08; Player Agency B's missing exchange: a third of hunger
 # under a private compact happened beside spare food, and a family with nothing to sell had no way to
@@ -64,12 +66,19 @@ static func is_in_danger(household: Household) -> bool:
 # who will give, then from selling its goods for food (TownMarket, S9), and only then, for a family
 # in danger, from the reserve: own means first, the player's reserve last (owner, 2026-11-07; S9c).
 # The reserve's draw is limited only by what it holds. A family left wanting is short today.
+# How each family draws (TownRelease): a hoarder ate at the table before its own share, and eats its
+# share next; a proud family skips the table, and comes to it (humbled) only after its larder,
+# neighbours and the market.
 static func feed_from_table(city: City, from_store: Dictionary) -> void:
 	var community: int = TownLedger.get_community(city, "food")
 	var open: float = float(maxi(0, community - get_reserve(city)))
+	var stances: Dictionary = {}
+	var table_need: Dictionary = {}
 	var total_need: float = 0.0
 	for household: Household in city.households:
-		total_need += float(from_store[household.id])
+		stances[household.id] = TownRelease.get_stance(city, household)
+		table_need[household.id] = 0.0 if stances[household.id] == TownRelease.PROUD else float(from_store[household.id])
+		total_need += float(table_need[household.id])
 	var from_open: float = minf(total_need, open)
 	var fed_open: float = from_open / total_need if total_need > 0.0 else 1.0
 	var units: int = mini(community, int(ceil(from_open - 0.000001)))
@@ -77,15 +86,23 @@ static func feed_from_table(city: City, from_store: Dictionary) -> void:
 	# Help and sales are paid from the givers' own shares, so the community's food left here holds
 	# through the loop.
 	var reserve_left: float = float(community - units)
+	var open_left: float = maxf(0.0, open - from_open)
 	var drawn_from_reserve: float = 0.0
 	var town_short: bool = false
 	# Families the town keeps at their work eat first at the table (KeptAtWork).
-	var shares: Dictionary = KeptAtWork.get_fed_shares(city, from_store, from_open) if KeptAtWork.any_kept(city) else {}
+	var shares: Dictionary = KeptAtWork.get_fed_shares(city, table_need, from_open) if KeptAtWork.any_kept(city) else {}
 	for household: Household in city.households:
-		var unmet: float = float(from_store[household.id]) * (1.0 - float(shares.get(household.id, fed_open)))
+		var proud: bool = stances[household.id] == TownRelease.PROUD
+		var unmet: float = float(from_store[household.id]) if proud else float(from_store[household.id]) * (1.0 - float(shares.get(household.id, fed_open)))
 		if unmet <= 0.001:
 			continue
-		town_short = true
+		if stances[household.id] == TownRelease.HOARDS:
+			unmet -= HouseholdEconomy.eat_own_share(city, household, unmet)
+			if unmet <= 0.001:
+				continue
+		var took: bool = false
+		if not proud:
+			town_short = true
 		var reserve_food: float = minf(unmet, household.larder)
 		household.larder -= reserve_food
 		unmet -= reserve_food
@@ -95,12 +112,24 @@ static func feed_from_table(city: City, from_store: Dictionary) -> void:
 		# Still short: it may sell what it holds for food, any day (TownMarket, sprint S9).
 		if unmet > 0.001:
 			unmet -= TownMarket.sell_for_food(city, household, unmet)
+		# A proud family comes to the open table only now, rather than go without.
+		if unmet > 0.001 and proud:
+			var from_table: float = minf(unmet, open_left)
+			open_left -= from_table
+			reserve_left -= from_table
+			drawn_from_reserve += from_table
+			unmet -= from_table
+			took = from_table > 0.0
 		if unmet > 0.001 and is_in_danger(household):
 			var draw: float = minf(unmet, reserve_left)
 			reserve_left -= draw
 			drawn_from_reserve += draw
 			unmet -= draw
+			took = took or draw > 0.0
+		if took and proud:
+			TownRelease.note_taken(household)
 		if unmet > 0.001:
+			town_short = true
 			household.short_today = true
 			household.short_days_this_month += 1
 			city.influence.household_short_days += 1

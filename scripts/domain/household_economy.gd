@@ -220,7 +220,7 @@ static func work_day(city: City) -> void:
 static func produce_secondary(city: City, household: Household, activity: String, share: float) -> void:
 	var trade: String = str(SECONDARY_WORK[activity])
 	var rate: float = city.get_base_building_output_amount(trade) * EconomyBalance.TIER0_OUTPUT_FRACTION
-	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade)
+	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade) * HouseholdEffort.get_output_factor(city, household)
 	var influence: TownInfluence = city.influence
 	match activity:
 		"food":
@@ -328,23 +328,31 @@ static func feed(city: City, rate: int) -> void:
 			city.influence.household_short_days += 1
 
 # What families eat of their own shares in the store (TownCompact), lowering what each still needs
-# from the table. Whole units leave the store as the fractions add up (Household.share_food_owed).
+# from the table. Hoarders eat at the table first and keep their own for after (TownRelease).
 static func eat_own_shares(city: City, from_store: Dictionary) -> float:
 	var eaten: float = 0.0
 	for household: Household in city.households:
-		var own: float = float(TownLedger.get_share(household, "food")) - household.share_food_owed
-		var take: float = clampf(float(from_store[household.id]), 0.0, maxf(0.0, own))
-		if take <= 0.0:
+		if TownRelease.get_stance(city, household) == TownRelease.HOARDS:
 			continue
-		household.share_food_owed += take
-		var whole: int = int(floor(household.share_food_owed + 0.000001))
-		if whole > 0:
-			city.remove_resource("food", whole, "need_food")
-			TownLedger.charge(household, "food", whole)
-			household.share_food_owed = maxf(0.0, household.share_food_owed - float(whole))
+		var take: float = eat_own_share(city, household, float(from_store[household.id]))
 		from_store[household.id] = float(from_store[household.id]) - take
 		eaten += take
 	return eaten
+
+# Eats up to `wanted` of a family's own share in the store; returns what it ate. Whole units leave
+# the store as the fractions add up (Household.share_food_owed).
+static func eat_own_share(city: City, household: Household, wanted: float) -> float:
+	var own: float = float(TownLedger.get_share(household, "food")) - household.share_food_owed
+	var take: float = clampf(wanted, 0.0, maxf(0.0, own))
+	if take <= 0.0:
+		return 0.0
+	household.share_food_owed += take
+	var whole: int = int(floor(household.share_food_owed + 0.000001))
+	if whole > 0:
+		city.remove_resource("food", whole, "need_food")
+		TownLedger.charge(household, "food", whole)
+		household.share_food_owed = maxf(0.0, household.share_food_owed - float(whole))
+	return take
 
 # --- The month --------------------------------------------------------------------------------
 

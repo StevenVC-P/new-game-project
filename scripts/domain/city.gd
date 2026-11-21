@@ -101,6 +101,9 @@ var compact_given: Dictionary = {}
 # families asking their neighbours: times asked, food given, and the month each pair last counted.
 var commons_reserve_days: int = 0
 var commons_grants: String = "none"
+# The share of the community's goods the player makes available to families (TownRelease); the
+# rest feeds only families in danger.
+var release: float = 1.0
 # Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
 # sites; what it has paid, and the days worked for it.
 var commons_relief: bool = false
@@ -1051,6 +1054,7 @@ func tick():
 	settlement.advance_day()
 
 	resolve_soft_needs()
+	HomeLadder.record_day(self)
 	TownLedger.settle(self)
 	# The store's food, by kind, spoils (TownFood, sprint S10).
 	TownFood.advance_day(self)
@@ -1510,6 +1514,10 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	var family_output: float = base_output * get_family_labor_factor(household) * get_work_time_factor(building)
 	# A family new to its work makes less until it learns it (HouseholdEconomy).
 	family_output *= HouseholdEconomy.get_output_factor(self, household, building.type)
+	# A family that lives better works better (HomeLadder).
+	family_output *= HomeLadder.get_output_factor(self, household)
+	# A family works only as hard as it needs to (HouseholdEffort).
+	family_output *= HouseholdEffort.get_output_factor(self, household)
 	# A field people walk through loses some of its harvest underfoot; the land and season decide
 	# the rest (TownLand).
 	family_output *= 1.0 - logistics.get_field_trample_loss(building)
@@ -1965,7 +1973,9 @@ func get_household_goods_need_demand() -> int:
 	for household: Household in households:
 		if household.housing_status == Household.RESIDENCE_HOUSED:
 			demand += 1
-
+	# Under the home ladder a home wears out an item now and then, not one a day (HomeLadder).
+	if HomeLadder.is_on(self):
+		return HomeLadder.get_goods_demand(demand)
 	return demand
 
 func get_clothing_need_pressure() -> Dictionary:

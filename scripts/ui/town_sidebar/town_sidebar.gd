@@ -94,6 +94,19 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	layout_footer()
 	queue_redraw()
 
+# The pages this town shows: a town the player builds has no community page, since its families
+# make no choices the player guides (docs/BUILDER_DIRECTION.md, owner decision 5), unless it has a
+# compact: then the page holds only the tax and what the community gives back (docs/TAX_AND_RELEASE.md).
+func get_tabs() -> Array[Dictionary]:
+	var city: City = context.get("city")
+	if city == null or city.influence.enabled or city.social.enabled or TownCompact.is_set(city):
+		return TABS
+	var tabs: Array[Dictionary] = []
+	for entry: Dictionary in TABS:
+		if entry["id"] != TAB_COMMUNITY:
+			tabs.append(entry)
+	return tabs
+
 func show_tab(id: String) -> void:
 	if get_tab_index(id) < 0 or id == tab:
 		return
@@ -103,7 +116,7 @@ func show_tab(id: String) -> void:
 
 # Next or previous tab (Tab and Shift+Tab).
 func cycle_tab(step: int) -> void:
-	show_tab(TABS[posmod(get_tab_index(tab) + step, TABS.size())]["id"])
+	show_tab(get_tabs()[posmod(get_tab_index(tab) + step, get_tabs().size())]["id"])
 
 func focus_household(household_id: int) -> void:
 	focused_household_id = household_id
@@ -159,9 +172,11 @@ func rebuild() -> void:
 	var city: City = context.get("city")
 	if city == null:
 		return
+	if get_tab_index(tab) < 0:
+		tab = TAB_OVERVIEW
 	var page_context: Dictionary = context.duplicate()
 	page_context["focused_household_id"] = focused_household_id
-	var blocks: Array = (TABS[get_tab_index(tab)]["page"] as Script).call("build", page_context)
+	var blocks: Array = (get_tabs()[get_tab_index(tab)]["page"] as Script).call("build", page_context)
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))
@@ -215,13 +230,13 @@ func clamp_scroll() -> void:
 	scroll_by_tab[tab] = clampf(get_scroll(), 0.0, get_max_scroll())
 
 func get_tab_index(id: String) -> int:
-	for index in range(TABS.size()):
-		if TABS[index]["id"] == id:
+	for index in range(get_tabs().size()):
+		if get_tabs()[index]["id"] == id:
 			return index
 	return -1
 
 func get_tab_rect(index: int) -> Rect2:
-	var width: float = size.x / TABS.size()
+	var width: float = size.x / get_tabs().size()
 	return Rect2(index * width, 0.0, width, HEADER_HEIGHT)
 
 func get_scroll_track() -> Rect2:
@@ -238,9 +253,9 @@ func get_scroll_thumb() -> Rect2:
 
 func click(point: Vector2) -> Dictionary:
 	if point.y < HEADER_HEIGHT:
-		for index in range(TABS.size()):
+		for index in range(get_tabs().size()):
 			if get_tab_rect(index).has_point(point):
-				show_tab(TABS[index]["id"])
+				show_tab(get_tabs()[index]["id"])
 		return {"action": ""}
 	if get_max_scroll() > 0.0 and point.x >= get_scroll_track().position.x - 4.0 and point.y < get_view_bottom():
 		var thumb: Rect2 = get_scroll_thumb()
@@ -305,18 +320,18 @@ func draw_header() -> void:
 	var font_size: int = 14
 	while font_size > 10:
 		var widest: float = 0.0
-		for entry: Dictionary in TABS:
+		for entry: Dictionary in get_tabs():
 			widest = maxf(widest, font.get_string_size(entry["title"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
-		if widest + 12.0 <= size.x / TABS.size():
+		if widest + 12.0 <= size.x / get_tabs().size():
 			break
 		font_size -= 1
-	for index in range(TABS.size()):
+	for index in range(get_tabs().size()):
 		var rect: Rect2 = get_tab_rect(index)
-		var id: String = TABS[index]["id"]
+		var id: String = get_tabs()[index]["id"]
 		var active: bool = id == tab
 		if rect.has_point(hover) and not active:
 			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.04))
-		var title: String = TABS[index]["title"]
+		var title: String = get_tabs()[index]["title"]
 		var badge: String = str(attention_count) if id == TAB_OVERVIEW and attention_count > 0 else ""
 		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
 		var badge_width: float = 18.0 if badge != "" else 0.0
