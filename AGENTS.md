@@ -9,8 +9,8 @@ Binding rules for any agent working in this Godot 4.6 project. Current status an
 
 ## Design North Star
 
-- A household-rooted civilization simulation, not a worker-slot city builder. Households are the social, economic and cultural unit. Towns aggregate households, and regions aggregate towns.
-- **The player controls what the community holds in common; families decide what is their own.** Families choose and improve their own work, and the player leads through the commons, priorities, appeals and wisdoms.
+- A settlement builder whose citizens are families (owner, 2026-11-16; `docs/BUILDER_DIRECTION.md`). Households are the social, economic and cultural unit, not worker slots. Towns aggregate households, and regions aggregate towns.
+- **The player builds the town; families live in it, say what they need, and grow when those needs are met.** A home's needs carry it from settlers to established to prosperous (`HomeLadder`). The family simulation is the town's character, not its engine. Families leading their own work is a Town rules choice, not the default.
 - A household is about 3–6 people with one primary responsibility. Food scales with population. Labor comes from household capability.
 - Don't tune away household, population or labor tensions without an owner decision.
 
