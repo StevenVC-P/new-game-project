@@ -112,7 +112,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # (filter for [OCC]; "-- --years=N --sites=N --from=K --priority=investment"); and a copy of a saved game's town replayed under a
 # mode, every work decision traced with the priority's part ("--no-priority" clears it; filter for [REPLAY])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/autonomous_occupations_validation.gd
-# Player agency (docs/PLAYER_AGENCY_AUDIT.md): the towns under kinds of player acting only on what the game shows, through its
+# Player agency (docs/archive/PLAYER_AGENCY_AUDIT.md): the towns under kinds of player acting only on what the game shows, through its
 # controls (none, informed, informed_priority/_commission/_woods, late, inappropriate); "--seed=N --trace" prints one town's
 # timeline (warnings, the player's acts, every family's choice and review with reasons; filter for [TRACE], else [INT])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/intervention_check.gd -- --conditions=stressed --policies=none,informed > int.log

@@ -1,5 +1,7 @@
 # Families Reconsidering Their Work
 
+> **Scope (2026-11-21):** this system runs where families lead, which is a Town rules choice since 2026-11-16. In the default game the player builds the town (`docs/BUILDER_DIRECTION.md`). The premise below is the owner's brief for families-lead towns, not the game's premise.
+
 **Status: implemented (2026-11-01). Branch `feature/occupation-reconsideration`, stacked on `feature/guiding-wisdom`. Merged into `develop`.**
 
 Code: `scripts/domain/occupation_review.gd` (`OccupationReview`), with hooks in `FamilyInitiative.get_work_desire`, `HouseholdMigration.advance_month`, `City.add_building`, `TownConstruction` (claimants) and `FamilyAmbitions`. Tests: `tests/occupation_review_validation.gd`. Comparison: `tests/sim/wisdom_check.gd` with `--no-reconsider` and `--change-limit=N`.

@@ -145,7 +145,7 @@ The fishing loss is the double count removed. Game rises where towns survive tha
 - The one systematic shift is fishing towns' smaller catch.
 - The first three trades still do better on stressed and difficult sites, by 4–8 people. Most of that is families off food work in the first weeks, which the treasury's founding allocation is meant to answer.
 
-**Player agency** under the final rules: `docs/PLAYER_AGENCY_AUDIT.md`, Round 6.
+**Player agency** under the final rules: `docs/archive/PLAYER_AGENCY_AUDIT.md`, Round 6.
 
 ### Remaining for the owner
 
@@ -230,7 +230,7 @@ Starting cargo `--provisions`, people at year 6, paired against today's (300 foo
 - **No cargo helps reliably, and more food alone does not help.** With more food, hardship reads lower at founding and more families take non-food or comfort work (founding herders rise); losing a third of the food costs little. Tools and wood traded away cost the most on hard land.
 - **So** the founding fragility is about which work families take up in the first weeks, not the size of the larder. An expedition-provisioning decision would mostly be a trade-off the player cannot judge from these results. Not worth developing now; the treasury's founding allocation (`docs/archive/TREASURY_AUDIT.md`) acts on the same weeks more directly.
 
-### Player agency: see `docs/PLAYER_AGENCY_AUDIT.md`, Round 5
+### Player agency: see `docs/archive/PLAYER_AGENCY_AUDIT.md`, Round 5
 
 In short: answering the early card helps ordinary (+2.9) and difficult (+6.4) sites and costs stressed ones (−3.4); keeping every wood is clearly harmful (−15.6 / −16.4 / −2.4); the informed player helps (+8.4 / +1.6 / +18.1).
 
@@ -365,7 +365,7 @@ Nothing in the rules families decide by was changed. Two candidate changes were 
    Seen in the new-trade towns. Not investigated further (decision below).
 5. **Known limitation, confirmed:** several lodges in the same woods each count the whole woods, so each family expects more game than the woods can give two.
 
-### How much player guidance helps (Round 4 of `docs/PLAYER_AGENCY_AUDIT.md`)
+### How much player guidance helps (Round 4 of `docs/archive/PLAYER_AGENCY_AUDIT.md`)
 
 - **Informed play** (appeals and land) under all rules: +7.4 / +6.6 / +18.4 people.
 - **Keeping the woods round lodges early:** +6.8 / +13.8 / +1.1. The card's late timing gives almost nothing: 0 / +1.1 / +1.2.
@@ -387,7 +387,7 @@ Nothing in the rules families decide by was changed. Two candidate changes were 
 
 ## Fourth Round, Phase 2 (2026-11-01): Early Food Warning, Cards, Kept Woods, Focused Appeals
 
-The owner's brief "Finish player warnings, then proceed to priority 4" (its decisions on this phase are in phase 3). It stops for review before priority 5 (the new trades reevaluated). Agency results: `docs/PLAYER_AGENCY_AUDIT.md`, "Round 3".
+The owner's brief "Finish player warnings, then proceed to priority 4" (its decisions on this phase are in phase 3). It stops for review before priority 5 (the new trades reevaluated). Agency results: `docs/archive/PLAYER_AGENCY_AUDIT.md`, "Round 3".
 
 ### Warnings
 
@@ -418,7 +418,7 @@ The owner's brief "Finish player warnings, then proceed to priority 4" (its deci
 
 ### Validation (six years, 12 towns per condition)
 
-Seven kinds of player, under both rule sets: none; informed; appeals only; land only; priority switcher; investment from founding; keeping every wood from founding. Results and judgement: `docs/PLAYER_AGENCY_AUDIT.md`, "Round 3". All 44 tests pass.
+Seven kinds of player, under both rule sets: none; informed; appeals only; land only; priority switcher; investment from founding; keeping every wood from founding. Results and judgement: `docs/archive/PLAYER_AGENCY_AUDIT.md`, "Round 3". All 44 tests pass.
 
 ### For the owner (phase 2)
 
@@ -431,7 +431,7 @@ Seven kinds of player, under both rule sets: none; informed; appeals only; land 
 
 ## Fourth Round, Phase 1 (2026-11-01): Hunger Counted Once; Warnings; Player Agency
 
-The owner's six priorities (player agency and economic adaptation). This phase covers priorities 1–3 and stops for review before 4 (protected woodland, focused appeals) and 5 (the new trades reevaluated). Agency results: `docs/PLAYER_AGENCY_AUDIT.md`, "Round 2".
+The owner's six priorities (player agency and economic adaptation). This phase covers priorities 1–3 and stops for review before 4 (protected woodland, focused appeals) and 5 (the new trades reevaluated). Agency results: `docs/archive/PLAYER_AGENCY_AUDIT.md`, "Round 2".
 
 ### Priority 1: hunger counted once
 
@@ -473,7 +473,7 @@ Both read only simulation state. Tests: `tests/autonomous_occupations_validation
 
 ## Third Round (2026-11-01): Reasoning Corrections, the Full Comparison, Player Agency
 
-The player agency audit has its own document: `docs/PLAYER_AGENCY_AUDIT.md`.
+The player agency audit has its own document: `docs/archive/PLAYER_AGENCY_AUDIT.md`.
 
 **Owner decisions:**
 - **Approved:** narrow shortage recognition and survival awareness.
@@ -534,7 +534,7 @@ All modes but "existing" include the two corrections.
 - **Callings and geography** (mode 5, as in the second round): water families fish, loom families herd, forest and shield families hunt. Lake towns build fisher-and-farm economies, wooded towns hunt, open farmland farms and herds.
 - **Player priorities change outcomes:**
   - **Investment from founding** gives difficult sites 64.2 people and 11 towns kept (against 51.2), but costs ordinary sites 14 people.
-  - **Answering every warning promptly** does worse than no player (`docs/PLAYER_AGENCY_AUDIT.md`).
+  - **Answering every warning promptly** does worse than no player (`docs/archive/PLAYER_AGENCY_AUDIT.md`).
 
 ### The owner's town (day-82 autosave, replayed two years)
 
@@ -556,7 +556,7 @@ All modes but "existing" include the two corrections.
 
 **What improves player agency:**
 - **Real influence:** priorities now have measurable, decisive effects. The Investment priority is what gets the owner's town making tools.
-- **Not yet meaningful:** the warnings the player sees do not suggest controls that help (`docs/PLAYER_AGENCY_AUDIT.md`). No new control was built; five proposals await decision there.
+- **Not yet meaningful:** the warnings the player sees do not suggest controls that help (`docs/archive/PLAYER_AGENCY_AUDIT.md`). No new control was built; five proposals await decision there.
 
 **Unresolved:**
 1. **What to merge:**
@@ -569,7 +569,7 @@ All modes but "existing" include the two corrections.
    - cap the two together.
 
    Not changed without the owner.
-4. **The agency proposals** (`docs/PLAYER_AGENCY_AUDIT.md`): two warning cards (interface only), woods kept for the town, narrower asks, rationing.
+4. **The agency proposals** (`docs/archive/PLAYER_AGENCY_AUDIT.md`): two warning cards (interface only), woods kept for the town, narrower asks, rationing.
 5. **Flaky tests on `develop` as well:**
    - `save_game_validation`, where an errand route's layout counter is off by one after loading: 1 failure in 3 runs on `develop`, and passed 3 of 3 on the branch when run alone;
    - `community_play_validation`, which failed once while running alongside other tests and passed alone.
