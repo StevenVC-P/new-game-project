@@ -50,7 +50,8 @@ extends SceneTree
 #   while the stores can spare it, newcomers and settlers' homes while there is food and no one is
 #   leaving, calling work while food holds; at the
 #   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom),
-#   led_wise (led, answering as wise). Every other player leaves petitions to lapse.
+#   led_wise (led, answering as wise). Every other player leaves petitions to lapse. To take the
+#   wise player's choices apart: --meta=wise_refuses_callings, --meta=wise_keeps_release.
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -547,8 +548,9 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 	if not TownPetitions.is_council_open(city):
 		return
 	if how == "wise":
-		# Stores held back for winter at the autumn council, released at the spring one.
-		if TownCompact.is_set(city):
+		# Stores held back for winter at the autumn council, released at the spring one (comparison:
+		# --meta=wise_keeps_release leaves the release alone).
+		if TownCompact.is_set(city) and not city.has_meta("wise_keeps_release"):
 			var target: float = 0.7 if city.council_season == 2 else (1.0 if city.council_season == 0 else TownRelease.get_release(city))
 			var steps: int = int(round((target - TownRelease.get_release(city)) / EconomyBalance.RELEASE_STEP))
 			if steps != 0:
@@ -576,6 +578,9 @@ static func choose_wisely(city: City, record: Dictionary) -> String:
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
 			return TownPetitions.BUILD_HOME if food_days >= 45.0 and leaving == 0 else TownPetitions.NOT_NOW
 		TownPetitions.CALLING:
+			# Comparison: --meta=wise_refuses_callings turns every calling down.
+			if city.has_meta("wise_refuses_callings"):
+				return TownPetitions.NOT_NOW
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			return TownPetitions.BUILD_IT if food_days >= 30.0 else TownPetitions.NOT_NOW
 	return TownPetitions.ANSWERS[str(record["kind"])][0]
