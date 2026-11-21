@@ -2,7 +2,7 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-21.* This file describes `develop` once `docs/builder-docs-cleanup` merges, which brings the builder, tax and working-to-need branches with it. On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-21.* This file describes `develop` once `docs/builder-docs-cleanup` merges, which brings the builder, tax and working-to-need branches with it. On this branch 70 of 70 tests pass (2026-11-21), including save round trips for builder, compact and families-lead towns. On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
 
