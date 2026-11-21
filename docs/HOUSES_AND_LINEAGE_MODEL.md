@@ -12,7 +12,7 @@ Items marked **Default** were set during planning to complete the model; the own
 
 - A founding family has children. Those children form households, and their children form more. Together they are a **lineage**.
 - When a lineage is large enough, and the settlement is large enough, its member households **collapse into a House**: one entity that carries the lineage's name, its families' combined values, trades, and wealth.
-- A House is both the social idea and the simulation shortcut. Collapsing lineages is how a growing settlement stays inside the household budget measured in `docs/HOUSEHOLD_SIM_BENCHMARK.md`.
+- A House is both the social idea and the simulation shortcut. Collapsing lineages is how a growing settlement stays inside the household budget measured in `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`.
 
 Houses rise mainly through **procreation**: families that have many children, whose children found families of their own. Wealth does not decide whether a House exists; it decides how strong the House is. A large, poor farming clan and a small, rich merchant House can exist side by side.
 

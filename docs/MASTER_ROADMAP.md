@@ -2,7 +2,7 @@
 
 *Approved by the owner on 2026-11-07.* Work is authorized through the end of Phase 1, including Phase 0's integration. The sprints inside that span go ahead without separate permission, but the Phase 0 checkpoint (owner review and playtest) comes before Phase 1 starts. Nothing merges into `develop` or `main` without the owner's review. Settled design decisions don't change, and no new major system starts, without consulting the owner. Each sprint still builds on a branch, runs matched sims and regression checks, and is reported honestly. The doc orders three planning threads into six phases, and the owner playtests after each phase before the next is built.
 
-Sources (all unmerged):
+Sources (unmerged when this was written; all are on `develop` now):
 - **Economic Foundations:** `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md` and `docs/economic_foundations/` on `feature/ef-s5d-wood-margin` (S1a–S9 built). The reserve experiments are on `experiment/ef-reserve-rules`.
 - **Map scale:** `docs/MAP_SCALE_ARCHITECTURE.md` on `docs/map-scale-architecture`.
 - **Scale Brief 1:** the population, settlement, culture and fragility design (E14/E15), recorded outside the repo. Phase 0 writes its direction into the docs.
@@ -91,7 +91,7 @@ Also in this phase:
 - **Generation without guarantees:** remove `LocalCityMapGenerator.ensure_floors`. Today it forces 180 buildable, 18 fertile and 90 wooded tiles into every town by clearing rock, making land arable and adding copses. This changes behaviour, so it gets matched sims, and `town_map_validation`'s floor checks change. Saved games keep their land.
 - **Stage C foundations:** a demographic record with a labour table, a culture observer, lookups, a stored town heart and stable settlement IDs. Gate: logs identical.
 - **E13 V0**, observe only, for the owner to play.
-- **S19 scale check**, replacing the stale `HOUSEHOLD_SIM_BENCHMARK.md`.
+- **S19 scale check**, replacing the stale `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`.
 - **Scale benchmark (first run).** Synthetic family records (households, not people), with plausible labour and value spreads, at 1 and 10 million inhabitants. Each size runs in two patterns: **concentrated** (one or a few cities near or above a million) and **distributed** (many towns and satellites). Measure:
   - memory per record and in total;
   - a monthly update over all records;
