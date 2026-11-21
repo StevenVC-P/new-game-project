@@ -22,13 +22,29 @@ High-risk means: change it only for the assigned goal, avoid unrelated rewrites,
 
 ## Branches and Commits
 
-- `main` is stable. Never work on it directly, and never merge into it without the owner's review.
+- `main` is stable. Never work on it directly, and never merge into it without the owner's review. A merge the owner asked for says "owner approved merge" in its message.
 - `develop` is the integration branch. Branch from it as `feature/`, `fix/`, `chore/` or `docs/<short-name>`.
+- **Merge into `develop` only on the owner's word,** or under a standing authorization recorded in `docs/HANDOFF.md`. Passing the tests is not a merge word, and neither is the owner accepting a result.
+- **Don't push unless the owner asks.** This project narrows the workspace's autonomous commit, push and merge rule (`D:\AI\.claude\rules\git-workflow.md`): only committing on a feature branch is autonomous here.
+- Work in a `git worktree` beside the main folder, not in the main folder itself. The owner playtests from the main folder and may have the editor open there.
 - Commit logical units with clear messages. Keep `.godot/`, `.godot-exe` and other machine state out of commits.
-- No force-push, reset, rebase or history rewrites unless the owner asks.
+- No force-push, reset, rebase or history rewrites unless the owner asks. `.claude/hooks/git_guard.ps1` blocks these for Claude Code.
 - Don't delete files without instruction. Retire outdated docs to `docs/archive/`.
 - Don't change gameplay scripts for documentation-only tasks.
 
+## Working With the Owner
+
+The owner doesn't read code. They review reports and playtest. Each milestone goes:
+1. **Audit and propose.** When a brief says "propose" or "audit first", write the audit and the smallest coherent proposal, with numbered decisions, in a `docs/*.md` on a new branch. Commit it, report, and stop.
+2. **Build exactly the approved scope** on a named branch. Approval with adjustments means build without asking again.
+3. **Validate** with the tests, plus matched simulations for behavior changes (same seeds, on against off, weights fixed first).
+4. **Report honestly,** costs included, and list the decisions waiting for the owner. Close the milestone in the docs (`docs/HANDOFF.md`).
+
+"Don't run simulations yet" means exactly that. For an investigation ("before changing anything, investigate why"), trace real decisions on reproducible seeds and change nothing.
+
 ## Validation
 
-`scripts/validate_project.ps1` (or `.sh`) runs a headless import pass. It is the pre-commit gate: it catches load, import and parse errors, not gameplay bugs. Tests and balance checks are listed in `docs/TESTING.md`.
+`scripts/validate_project.ps1` (or `.sh`) runs a headless import pass. It is the pre-commit gate: it catches load, import and parse errors, not gameplay bugs. `scripts/run_tests.ps1` runs every rules test. Tests and balance checks are listed in `docs/TESTING.md`.
+
+- **At most four Godot processes at once** across all worktrees (the owner's limit).
+- Rules for each area of the code (saves, maps and determinism, the main scene, simulation, tests) are in `.claude/rules/`. Claude Code loads them when it touches matching files; other agents should read the one for the area they're changing.

@@ -53,6 +53,16 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 - Decoration never shows what the tile data doesn't hold (enforced by tests).
 - Saves: named slots plus one autosave each season and on quit.
 
+## In Flight (unmerged, as of 2026-11-20)
+
+Each line: branch (worktree), what it holds, what it waits for. Remove a line when its branch merges or is dropped.
+
+- `feature/builder-direction` (`ngg-builder`): B1, the player builds by default, with the home ladder (`docs/BUILDER_DIRECTION.md`). Waits on two owner calls in that doc, then a merge word. Its `AGENTS.md` still describes the families-lead North Star; update it when this merges.
+- `feature/tax-and-release` (`ngg-tax`, stacked on the builder branch): the compact off founding, the release lever, culture-driven drawing (`docs/TAX_AND_RELEASE.md`), and working to need with `HouseholdEffort` (`docs/WORK_TO_NEED.md`). The hoarder cost was accepted, which is not a merge word. Open question: builder towns have no cultural lever.
+- `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
+- `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
+- `chore/claude-setup` (`ngg-claude-setup`): the Claude Code setup (rules by area, skills, git guard hook).
+
 ## Where Things Are
 
 - **Comparison harnesses** (commands in `TESTING.md`):
@@ -62,7 +72,7 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
   - `tests/sim/intervention_check.gd` (`--leave-out`, `--veto`, `--meta`, `--trace`, `--trace-tools`, `--provisions`).
 
   A 12-town, 6-year run takes 20–60 minutes per process. Run them in parallel from separate `git worktree`s.
-- **Worktrees** beside the main folder (`ngg-occupations`, `ngg-p5-runs`, `ngg-p5-base`, `ngg-occ-runs`…`ngg-occ-runs11`, `ngg-baseline`) are detached and safe to remove.
+- **Worktrees:** about 60 beside the main folder (`git worktree list`), 42 of them detached run copies (`ngg-*-runs*`, `ngg-*-base`, `ngg-lr-*`, `ngg-agency-*`). Detached ones are safe to remove once their results are in a doc. Pruning them waits for the owner's word.
 - **Merged feature branches** are kept for reference.
 - **Saves were cleared for the playtest** (owner, 2026-11-08). The old day-82 town is in `saves_backup_2026-11-08/` beside `saves/`.
 - **Deferred map work:**
@@ -74,23 +84,8 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 
 ## Risks And Gotchas
 
+Code gotchas live with the code they concern, in `.claude/rules/` (saves, maps and determinism, the main scene, simulation, tests). Only project-level risks stay here.
+
 - **Flaky test:** `tests/world_map_flow_validation.gd`, wheel-zoom drift (fails about 2 runs in 8 on a busy machine). It waits a frame count instead of for the animation to end.
-- **State that steers play must be saved,** even if it looks like a cache. New object-valued domain fields, caches and new `main.gd` state need a line in `GameState`. `tests/save_game_validation.gd` only catches what its town exercises.
-- **Saves rebuild their planet from its seed.** Changing `WorldGenerator` or `WorldFieldBuilder` output makes existing saves refuse to load (a world fingerprint).
-- **Determinism:**
-  - generated worlds use only the generator's `rng`, in a fixed order, with ties broken by index;
-  - regional tiles are pointwise in global position;
-  - town maps never use the game `rng`, and the founded town must equal the surveyed one. Changing that generator changes balance: re-run `map_luck_check` and `town_map_probe`.
-- **`RegionalTerrain.wait_for_tasks()`** must be called before quitting a script that streamed chunks, or Godot hangs.
-- **Large coordinates** reach 72,000. Keep polygons local and shader noise coordinates small.
-- **Visibility:** don't toggle `visible` on map layers. Use `RenderingServer.canvas_item_set_visible`, and re-apply it in `_ready`.
-- **`main.gd` input:** a click that switches views calls `set_input_as_handled()`. Map clicks go through the views (`map_clicked`).
-- **Headless tests:** the root window is 64×64, so tests that click set `root.size`. Streaming takes seconds; wait on wall-clock time.
-- **New `class_name` scripts** need an import pass (`validate_project.ps1`) before tests run.
-- **Balance tools print long logs.** Write them to a file; piping stalls Godot on Windows.
-- **Town maps change in play.** Watch `TownWoodland.land_version`, `TownLogistics.paths_version` and `layout_version`. A route-grid rebuild costs about 40 ms, so avoid layout changes in loops. Routes are half-tile cells (`cell_position`).
-- **Buildings are never placed finished in play.** `City.add_building` is the completion step. City's helpers hold the city weakly.
-- **Git:** run it as `git -c safe.directory=D:/AI/projects/incubating/games/new-game-godot …`.
+- **Stacked branches:** the unmerged work under In Flight builds on itself. Merge it in order, and re-run the test gate after each step.
 - **Python on Windows:** write files with `newline=''`.
-- **Long comparison runs:** run from a fixed-commit worktree, and stop only processes whose command line names that worktree.
-- **Visual checks** need a real window: `tests/visual/*_capture.gd`.
