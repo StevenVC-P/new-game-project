@@ -76,6 +76,24 @@ def new_decisions(months, m):
     return {card_key(t) for t, card in months[m]["cards"].items() if card["decision"] and card_key(t) not in before}
 
 
+# Petitions and councils by their card titles (TownPetitions.describe), against the older cards.
+PETITION_TITLES = re.compile(r"council$|would settle here|if the town builds one|asks for food from the stores|has nowhere to build a home|if the town backs it|has arrived and asks to stay")
+
+
+def petition_share(towns_months, first, last):
+    petitions = other = 0
+    for months in towns_months:
+        if len(months) < last:
+            continue
+        for m in range(first, last):
+            for key in new_decisions(months, m):
+                if PETITION_TITLES.search(key):
+                    petitions += 1
+                else:
+                    other += 1
+    return petitions / (petitions + other) if petitions + other else 0.0
+
+
 def longest_quiet(counts):
     longest = run = 0
     for n in counts:
@@ -86,7 +104,7 @@ def longest_quiet(counts):
 
 # Minutes [first, last): the attention report's windows (0-30, 30-60).
 def rhythm(towns_months, first, last):
-    per10, share, quiet, acts = [], [], [], []
+    per10, share, quiet, acts, busy, busiest = [], [], [], [], [], []
     for months in towns_months:
         if len(months) < last:
             continue
@@ -96,9 +114,12 @@ def rhythm(towns_months, first, last):
         share.append(sum(1 for n in counts if n > 0) / minutes)
         quiet.append(longest_quiet(counts))
         acts.append(10.0 * sum(int(months[m].get("player_acts", 0)) for m in range(first, last)) / minutes)
+        # Spikes: minutes bringing three or more new decisions at once, and the busiest minute.
+        busy.append(sum(1 for n in counts if n >= 3) / minutes)
+        busiest.append(max(counts))
     if not per10:
         return None
-    return statistics.median(per10), statistics.median(share), statistics.median(quiet), max(quiet), statistics.median(acts)
+    return statistics.median(per10), statistics.median(share), statistics.median(quiet), max(quiet), statistics.median(acts), statistics.median(busy), statistics.median(busiest)
 
 
 def sd(values):
@@ -117,13 +138,13 @@ def main():
             for policy, towns_months in load_attention(Path(folder)).items():
                 attention.setdefault(policy, []).extend(towns_months)
         print("### How often the player has something new to decide (medians across towns)\n")
-        print("| Player | Minutes | New decisions per 10 min | Minutes with a new decision | Longest quiet stretch (median / worst) | Acts per 10 min |")
-        print("|---|---|---|---|---|---|")
+        print("| Player | Minutes | New decisions per 10 min | Of them petitions or councils | Minutes with a new decision | Minutes with 3+ new | Busiest minute | Longest quiet stretch (median / worst) | Acts per 10 min |")
+        print("|---|---|---|---|---|---|---|---|---|")
         for policy in sorted(attention, key=lambda p: (p != "none", p)):
             for first, last in [(0, 30), (30, 60)]:
                 r = rhythm(attention[policy], first, last)
                 if r:
-                    print(f"| {policy} | {first}-{last} | {r[0]:.1f} | {r[1]:.0%} | {r[2]:.0f} / {r[3]} min | {r[4]:.1f} |")
+                    print(f"| {policy} | {first}-{last} | {r[0]:.1f} | {petition_share(attention[policy], first, last):.0%} | {r[1]:.0%} | {r[5]:.0%} | {r[6]:.0f} | {r[2]:.0f} / {r[3]} min | {r[4]:.1f} |")
         print()
     if div:
         towns = {}
