@@ -3,7 +3,8 @@
 # monthly lines (--attention-log). At the owner's pace one game month is one real minute.
 #
 #   python tests/sim/summarize_play.py --div=test-logs/div/FLP0 --att=test-logs/att/FLP0 --year=5 [--label=FLP0]
-# (--div and --att take comma-separated folders, for a batch run in parts)
+# (--div and --att take comma-separated folders, for a batch run in parts; "folder#name" adds
+# "+name" to that folder's players, to set a variant beside them, e.g. FLD3#no_callings)
 #
 # Rhythm, per player, over minutes 0-30 and 30-60: new decisions per 10 minutes (cards offering an
 # action, petitions and councils included, new when not shown at all the minute before, as the
@@ -28,7 +29,12 @@ def arg(name, default=None):
     return default
 
 
-def load_towns(folder: Path, year: int) -> dict:
+def split_folder(entry: str):
+    folder, _, name = entry.partition("#")
+    return Path(folder), ("+" + name if name else "")
+
+
+def load_towns(folder: Path, year: int, suffix: str = "") -> dict:
     towns = {}
     for log in folder.glob("*.log"):
         for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -39,7 +45,7 @@ def load_towns(folder: Path, year: int) -> dict:
             if f"year {year}" not in parts:
                 continue
             environment = parts[0].split()[-1]
-            towns[(parts[2], environment, parts[3])] = json.loads("{" + body)
+            towns[(parts[2] + suffix, environment, parts[3])] = json.loads("{" + body)
     return towns
 
 
@@ -53,14 +59,14 @@ def parse_label(label: str):
     return None
 
 
-def load_attention(folder: Path) -> dict:
+def load_attention(folder: Path, suffix: str = "") -> dict:
     by_policy = {}
     for path in sorted(folder.glob("*.jsonl")):
         months = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         parsed = parse_label(path.stem)
         if parsed is None or not months:
             continue
-        by_policy.setdefault(parsed[2], []).append(months)
+        by_policy.setdefault(parsed[2] + suffix, []).append(months)
     return by_policy
 
 
@@ -134,8 +140,8 @@ def main():
     print(f"## {label} (year {year})\n")
     if att:
         attention = {}
-        for folder in att.split(","):
-            for policy, towns_months in load_attention(Path(folder)).items():
+        for entry in att.split(","):
+            for policy, towns_months in load_attention(*split_folder(entry)).items():
                 attention.setdefault(policy, []).extend(towns_months)
         print("### How often the player has something new to decide (medians across towns)\n")
         print("| Player | Minutes | New decisions per 10 min | Of them petitions or councils | Minutes with a new decision | Minutes with 3+ new | Busiest minute | Longest quiet stretch (median / worst) | Acts per 10 min |")
@@ -148,8 +154,9 @@ def main():
         print()
     if div:
         towns = {}
-        for folder in div.split(","):
-            towns.update(load_towns(Path(folder), year))
+        for entry in div.split(","):
+            folder, suffix = split_folder(entry)
+            towns.update(load_towns(folder, year, suffix))
         policies = sorted({k[0] for k in towns}, key=lambda p: (p != "none", p))
         sites = sorted({(k[1], k[2]) for k in towns})
         print("### How much play matters\n")

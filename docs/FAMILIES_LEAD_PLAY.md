@@ -1,6 +1,6 @@
 # Families Lead, You Play
 
-**Status: FL1 built (2026-11-21) on `feature/families-lead-play`, unmerged.** The owner approved the proposal ("I like that") with all eight recommendations, and asked for a playtest by stand-in players of how often a player decides and how much play matters: see What FL1 built and Results.
+**Status: FL1 built and measured (2026-11-21) on `feature/families-lead-play`, unmerged.** The owner approved the proposal ("I like that") with all eight recommendations, and asked for a playtest by stand-in players of how often a player decides and how much play matters. Results: decisions now come often, but without spikes; one petition (calling) is a trap that makes answering worse than ignoring; without it, good answers pay. Next decisions at the end.
 
 ## What the owner said (2026-11-21)
 
@@ -99,9 +99,52 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 - **Councils** at each season's start (after the first), open 10 days: a card with the levers' state, opening the Community page.
 - **Auto-pause** when a petition or council opens (`main.gd`, `pause_for_new_decision`); the setting is kept in `user://settings.cfg`, not in saves. The first day after starting or loading a game only notes what is open, so a petition opening that day doesn't pause.
 - **The home ladder** runs where families lead too (decision 7). Two side effects: household goods wear out slowly there, as in the builder (about one item a day for the town rather than one a family); and an old families-lead save turns the ladder on mid-month, so its first partial month can count toward a family's rise (once per save; left as is so the merged code is the measured code).
-- **Stand-in players** (`tests/sim/divergence_check.gd`): generous (yes to every petition), strict (no to every one), wise (answers by the town's state; at the autumn council holds back stores for winter and releases them in spring; takes up a wisdom), and led_wise (led, answering as wise). `tests/sim/summarize_play.py` makes the tables.
+- **Stand-in players** (`tests/sim/divergence_check.gd`): generous (yes to every petition), strict (no to every one), wise (answers by the town's state; at the autumn council holds back stores for winter and releases them in spring; takes up a wisdom), and led_wise (led, answering as wise). `--meta=wise_refuses_callings` and `--meta=wise_keeps_release` take the wise player's choices apart. `tests/sim/summarize_play.py` makes the tables.
 
-## Decisions for the owner
+## Results (2026-11-21)
+
+Matched runs: five site kinds, three starts each (15 towns a player), five years, the shared compact, one game month to one real minute. Baseline FLP0 is `develop` before FL1 (`f92f537`); FL1 is `cdb749f` (FLP1a, FLP1b); the diagnostics FLD1–4 are `60a5ee5` (harness switches only). Medians across towns.
+
+### How often the player decides
+
+| | Baseline, minutes 0–30 / 30–60 | FL1, minutes 0–30 / 30–60 |
+|---|---|---|
+| New decisions per 10 minutes | 3.0–5.3 / 2.0–3.3 | 8.0–11.0 / 5.7–9.0 |
+| Of them petitions or councils | none | 48–63% / 61–74% |
+| Minutes with a new decision | 20–37% / 17–30% | 57–70% / 50–60% |
+| Minutes with 3+ new decisions | 3% / 0% | 3–10% / 0–7% |
+| Busiest minute | 3 / 1–2 | 4 / 2–3 |
+| Longest quiet stretch, worst town | 11–25 / 13–30 min | 2 / 2 min |
+
+(Ranges are across players.)
+
+- **Frequency: the target is met and passed.** Something new comes in more than half of all minutes, and no town goes more than two minutes without one; the season's council, every three minutes, sets that ceiling. A town gets about 16 petitions and 19 councils an hour.
+- **Spikes: not there.** It is a steady drip; three or more new decisions in one minute are rare. Auto-pause would stop the game every 1.5–2 minutes.
+- Calling petitions are half of all petitions. Land never arose in any town.
+
+### How much play matters
+
+| Player (FL1) | Towns ok | People | Against no player, same site (better / worse by 5+) |
+|---|---|---|---|
+| none | 7 of 15 | 545 | |
+| led (founders prepared, the attentive player's levers; petitions lapse) | 8 of 15 | 566 | +1.4 (8 / 5) |
+| strict | 6 of 15 | 367 | −11.9 (0 / 6) |
+| wise | 4 of 15 | 257 | −19.2 (4 / 7) |
+| generous | 2 of 15 | 226 | −21.3 (1 / 7) |
+| led_wise | 3 of 15 | 213 | −22.1 (1 / 9) |
+| led_wise, callings turned down (FLD1) | 8 of 15 | 640 | +6.3 (7 / 6) |
+| led_wise, release left alone (FLD2) | 4 of 15 | 209 | −22.4 (2 / 9) |
+| led_wise, both (FLD3) | 11 of 15 | 719 | +11.6 (10 / 3) |
+
+1. **Unanswered, FL1 is inert.** With the ladder off (FLD4), `none` and `led` towns match the baseline field for field in 30 of 30 towns.
+2. **The ladder lifts families-lead towns** (it adds contentment on a rise, endurance on a higher rung, a draw for newcomers, and slower wear of goods): `none` 364 → 545 people (5 → 7 ok), `led` 495 → 566, `careless` 221 → 294. That narrows what leadership adds on its own (`led` over `none`: +8.7 people a town before, +1.4 now).
+3. **The calling "yes" is a trap.** It moves a family off the land into a workshop (most often a carver's shop) in the first year or two, when a six-family town can't spare a food producer; food falls behind and the town empties. The card doesn't show the cost. `generous` lost 319 people against `none`, mostly in the four best towns.
+4. **The wise player's autumn holdback cost a little** (FLD3 against FLD1: 79 people, 3 towns). Holding back never paid in these runs.
+5. **`strict`'s loss is the 43 newcomer families it turned away** (−178 people): plain to see, and fair.
+6. **Without the trap, good answers pay.** Homes for settlers and welcomes while food holds, relief while the stores can spare it, and backing work the town lacks: 719 people and 11 of 15 ok, against 545 and 7 with no player.
+7. **The owner's test is not passed.** At one site, players spread by 17–20 people (standard deviation); one strong player across sites spreads by 33–40. Weak players spread less across sites (12–24) only because they fail everywhere. Play matters more than in the baseline (15), but for a good player the site still matters about twice as much.
+
+## Decisions (the owner approved all eight, 2026-11-21)
 
 1. **Default rules:** families lead again, with the player building the commons; the builder stays a choice. *Recommended: yes.*
 2. **The rhythm:** one new petition every 2–3 real minutes, at most one or two open, councils each season plus turning points. *Recommended: yes, tuned after a playtest.*
@@ -111,3 +154,10 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 6. **Unanswered petitions** expire, and the family decides for itself. *Recommended: yes, so the game never waits on the player.*
 7. **The home ladder** runs only in towns the player builds today. Turn it on where families lead too, as the measure of how each home lives. *Recommended: yes.*
 8. **`feature/leadership-responses`:** keep it as a reference and don't merge it; its ask records and sidebar work may be reused. *Recommended: yes.*
+
+## Next decisions for the owner (from the results)
+
+9. **The calling trap.** (a) The family asks only when the town can spare it (it makes more food than it eats by that family's share): a "yes" is then always safe, so less of a decision. (b) Keep asking, and the card shows the cost ("they would leave the fields: the town would make about 15% less food, now 108% of what it eats"): a real choice, which a careless player can still get wrong. *Recommended: (b), with the wise stand-in reading the same numbers.*
+10. **Spikes.** Non-urgent petitions (calling, land, settler, work) wait for the next council and are brought there together, so each season's council is a spike of two to four decisions; relief and newcomers still come as they arise. Auto-pause then only for councils and urgent petitions, about every three minutes instead of every 1.5–2. *Recommended: yes.*
+11. **The ladder where families lead** (decision 7) makes unled towns sturdier and narrows what leadership alone adds; with good answers the gap returns (+11.6 a town, more than the baseline's +8.7). *Recommended: keep it on.*
+12. **Merging.** FL1 unanswered is inert and tested, but a playtest now would meet the calling trap and a pause every two minutes. *Recommended: build 9 and 10 on this branch as FL2, measure again (frequency, spikes, the owner's test), then merge on the owner's word.*
