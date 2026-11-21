@@ -1,5 +1,7 @@
 # Implementation Roadmap
 
+> **Superseded as the plan (2026-11-21).** The order of work is `docs/MASTER_ROADMAP.md`, and the current direction is `docs/BUILDER_DIRECTION.md`. This file stays because code and tests cite its milestone sections; read it as history.
+
 *Beyond the first playable village, the proposed order of work is `docs/MASTER_ROADMAP.md` (approved as planning, 2026-11-07).*
 
 Ordered milestones from the current code (a founded hamlet) to the **first playable village**, drawn from the build orders in the design models (2026-10-19). Blocking owner decisions R1-R6 are resolved (see end).
@@ -308,7 +310,7 @@ Done; owner-approved.
 - **Merges:** into `develop` at `91e820e`; `develop` into `main` at `6611c74`, which closes the early-game simulation sprint.
 - **Verified on both:** the full 46-script suite, import validation, save loading and deterministic reruns.
 
-Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round at the top); player agency is in `docs/PLAYER_AGENCY_AUDIT.md` (round 6).
+Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round at the top); player agency is in `docs/archive/PLAYER_AGENCY_AUDIT.md` (round 6).
 
 **The final occupation rules:**
 - **The trades.** Families choose their own work among every trade with a hand-work stage: farming, woodcutting, toolmaking, fishing, hunting and herding.

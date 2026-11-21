@@ -33,7 +33,7 @@ Results and two open owner calls (does living well grow the town; a tool reserve
 
 ## State of Play
 
-Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RECONSIDERATION.md`, `HOUSEHOLD_SELF_SUFFICIENCY.md`, `EMERGENT_RECOGNITION_AND_LEADERSHIP.md`, `GUIDING_WISDOM.md`, `COMMUNITY_PRIORITIES.md`, `HOME_SITES.md`, `TOWN_UI.md`, `PLAYER_AGENCY_AUDIT.md`.
+Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RECONSIDERATION.md`, `HOUSEHOLD_SELF_SUFFICIENCY.md`, `EMERGENT_RECOGNITION_AND_LEADERSHIP.md`, `GUIDING_WISDOM.md`, `COMMUNITY_PRIORITIES.md`, `HOME_SITES.md`, `TOWN_UI.md`, `archive/PLAYER_AGENCY_AUDIT.md`.
 
 - **The player builds by default** (2026-11-16). Esc > Town rules (or `-- --families-lead`) lets families lead.
 - **Occupations:** families choose every trade with a hand-work stage: farm, woodcutter, toolmaker, fisher, hunter and herder. They choose by scored terms with seeded noise, and survival comes before a calling. Stone and craft workshops are player-built only. Quarries stand on stone deposits, and deposits run out (S1b).
@@ -43,18 +43,32 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 
 ## Open Owner Decisions
 
-1. **Proficiency's cost** (`HOUSEHOLD_SELF_SUFFICIENCY.md`, "For the owner"). Novices work at 60%, which costs ordinary towns 10–15 people. Options: keep it, soften it to 75%, give founders basic trades, or first measure which half of the cost does it.
-2. **A harder stores disruption** for validation (the first autumn, or food before winter).
-3. **The tool gap.** A town with no forge-called family may never take up tool work. Recommended: let the occupation review start early when the town has no toolmaking and is out of tools.
-4. **The "it knows the work" pull** (up to +2) in a family's first choice when the town lacks a whole trade.
-5. **The Speaker:** immediate opposition to an appointment? A prompt to reappoint after a vacancy? Any Speaker leaves trust below having none.
-6. **Still standing:**
-   - occupation reconsideration's rate and the retired swap's cost;
-   - the guiding-wisdom list;
-   - generated worlds (no seed choice or reroll in game; the amount of ice; frontier skews tropical or dry);
-   - town building (`TOWN_BUILDING_MODEL.md`, Open Owner Decisions);
-   - upkeep plates shown only when they need attention;
-   - balance after the town terrain (don't tune before the next design pass).
+Consolidated 2026-11-21, with recommendations fitted to the builder direction. Decide the first group first.
+
+**The builder game**
+1. **Working to need in builder towns.** It is on in every default town (the Shared compact turns it on, `HouseholdEffort.is_on`). It cost 14% of people in families-lead runs, has never been measured under the builder, and the builder has no lever against it (wisdom needs the social system). *Recommended:* measure the builder with effort on and off first. Then tie effort to the home ladder: a family short of its next rung keeps working, so building what creates wants is the lever.
+2. **Living well grows the town** (`BUILDER_DIRECTION.md`, call 1). *Recommended:* first run the missing control (the basic builder with the ladder off). Then draw newcomers by the town's standing (the share of homes above settlers), not by how many homes it has, so answering needs beats building more.
+3. **A tool reserve for workshops** (call 2). *Recommended:* yes, as the hearths have for wood.
+4. **The wisdoms as levers** (`WORK_TO_NEED.md`, Second reading). Pride turns working to need off (+4%). Prepare's gain costs cold deaths (27 against 6). Endure is the strongest. *Recommended:* Pride moves a family one stage toward dedicated rather than straight to it. Trace Prepare's cold deaths before changing it. Nothing is retuned before the measurement in 1.
+5. **Tax stances** (`TAX_AND_RELEASE.md`). *Recommended:* keep them; check the result town by town and re-run with working to need on; build Stage 2 (neighbours resent hoarders) next, because it makes the cost visible to the player; Stage 3 later. Retire the commons' "keep N days" reserve in favour of the release: one lever, not two.
+6. **The master roadmap's "owner principles"** still say household autonomy and indirect influence. *Recommended restatement:* "the player builds; families decide how they live in it; culture shapes their needs and effort; the player's soft levers are culture, not orders."
+7. **Playtest runs 2 and 3** on the merged build (builder, tax, working to need). *Recommended* before any new system, since all three changed after run 1.
+8. **Push `develop` to `origin`.** It is far ahead of the remote and exists on one disk. *Recommended:* yes, as a backup (the owner pushes; `AGENTS.md`).
+
+**Families-lead only (parked).** *Recommended:* leave these until families leading is played again, and keep `feature/leadership-responses` as a reference branch.
+- proficiency's cost (novices at 60%, `HOUSEHOLD_SELF_SUFFICIENCY.md`);
+- the tool gap;
+- the "it knows the work" pull;
+- the Speaker;
+- occupation reconsideration's rate;
+- the guiding-wisdom list.
+
+**Still standing:**
+- a harder stores disruption for validation (recommended: the first autumn);
+- generated worlds (seed choice, ice, frontier climate);
+- town building (`TOWN_BUILDING_MODEL.md`);
+- upkeep plates;
+- balance after the town terrain.
 
 ## Decisions Made (don't re-litigate without the owner)
 

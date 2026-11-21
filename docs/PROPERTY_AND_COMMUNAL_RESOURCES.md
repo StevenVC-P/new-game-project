@@ -1,4 +1,6 @@
-﻿# Property, Contributions and the Town Treasury
+# Property, Contributions and the Town Treasury
+
+> **Built (2026-11-21):** the ledger, compact, commons and market are sprints S6–S9 (`docs/economic_foundations/`), and tax and giving back are `docs/TAX_AND_RELEASE.md`. This file stays because code cites it; the built docs win where they differ.
 
 > **Superseded in part (owner decision D1, 2026-11-02; `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`).** The player sets communal contribution percentages per resource category, of total production, with no subsistence exemption and no family approval; a new game asks for the initial rates at founding, and 100% pooling stays only for old saves and comparisons. So **§4.3 (families setting their own share, the player setting none) no longer holds**, nor decision P3's options or P5's automatic common table. The ledger (§4.1, P1), building rights (§4.2, P2), commitments and offers (§4.4, Phase 3) and the market day (§4.5, P4, approved as D2) are the mechanism sprints S6–S9 build on. Brought in from its branch when S6 began.
 

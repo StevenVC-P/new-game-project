@@ -1,5 +1,7 @@
 # Guiding Wisdom
 
+> **Scope (2026-11-21):** this system runs where families lead, which is a Town rules choice since 2026-11-16. In the default game the player builds the town (`docs/BUILDER_DIRECTION.md`). The premise below is the owner's brief for families-lead towns, not the game's premise.
+
 Owner brief (2026-10-31): the player is an unseen guiding hand; families make their own decisions, but the values a settlement promotes shape how families behave and what kind of community develops over generations. This is the founding-town foundation of a system that will later reach government, law, crime and justice; none of those is built.
 
 Code: `scripts/domain/guiding_wisdom.gd` (`GuidingWisdom`), with hooks in `TownSocial`, `SocialDecisions`, `FamilyInitiative`, `HouseholdMemory`. Tests: `tests/guiding_wisdom_validation.gd`; comparison: `tests/sim/wisdom_check.gd`. Branch `feature/guiding-wisdom` (from the Step 3 integration branch), not merged.

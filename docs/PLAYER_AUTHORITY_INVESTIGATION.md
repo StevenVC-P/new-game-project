@@ -3,7 +3,7 @@
 Owner brief, 2026-11-08 ("Reassessing Player Agency and Family Autonomy"). This is a design investigation and recommendation, not an implementation. Nothing in the game changed. Branch `docs/player-authority-investigation`.
 
 Evidence used:
-- `docs/PLAYER_AGENCY_AUDIT.md`, rounds 1–6;
+- `docs/archive/PLAYER_AGENCY_AUDIT.md`, rounds 1–6;
 - Player Agency A and B (`docs/player_agency/` on `feature/player-agency`);
 - `docs/COMMUNITY_PRIORITIES.md`, `docs/GUIDING_WISDOM.md`, `docs/EMERGENT_RECOGNITION_AND_LEADERSHIP.md`;
 - the decision code itself: `FamilyInitiative.get_work_desire` and `get_receptiveness`, `OccupationReview`, `CommunityPriority`, `FocusedAppeal`, `GuidingWisdom`, `TownCompact`, `TownCommons`, `HouseholdMigration`.
