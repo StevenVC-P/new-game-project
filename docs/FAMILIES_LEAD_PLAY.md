@@ -97,8 +97,8 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 
 - **The pace:** at most one new petition every 40 days, two open at once; unanswered, a petition lapses after 30 days and changes nothing. A town no one answers plays exactly as before (`tests/town_petitions_validation.gd` compares 240 days with and without).
 - **Councils** at each season's start (after the first), open 10 days: a card with the levers' state, opening the Community page.
-- **Auto-pause** when a petition or council opens (`main.gd`, `pause_for_new_decision`).
-- **The home ladder** runs where families lead too (decision 7).
+- **Auto-pause** when a petition or council opens (`main.gd`, `pause_for_new_decision`); the setting is kept in `user://settings.cfg`, not in saves. The first day after starting or loading a game only notes what is open, so a petition opening that day doesn't pause.
+- **The home ladder** runs where families lead too (decision 7). Two side effects: household goods wear out slowly there, as in the builder (about one item a day for the town rather than one a family); and an old families-lead save turns the ladder on mid-month, so its first partial month can count toward a family's rise (once per save; left as is so the merged code is the measured code).
 - **Stand-in players** (`tests/sim/divergence_check.gd`): generous (yes to every petition), strict (no to every one), wise (answers by the town's state; at the autumn council holds back stores for winter and releases them in spring; takes up a wisdom), and led_wise (led, answering as wise). `tests/sim/summarize_play.py` makes the tables.
 
 ## Decisions for the owner

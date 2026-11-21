@@ -28,6 +28,7 @@ func run_all() -> void:
 	test_cards_offer_the_answers()
 	test_petitions_survive_a_save()
 	test_unanswered_town_plays_as_before()
+	test_a_saved_town_plays_on_with_its_petitions()
 	if failure_count > 0:
 		push_error("Town petitions validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -265,15 +266,48 @@ func test_unanswered_town_plays_as_before() -> void:
 	for city: City in [with, without]:
 		city.resources["food"] = 400
 		in_danger(city, city.households[0])
+	# Every kind of petition is brought and left to lapse (relief arises on its own from the family in
+	# danger; the rest are opened as the game would open them, the same days in both towns, where the
+	# town without petitions ignores them).
+	var brought: Dictionary = {
+		50: {"kind": TownPetitions.NEWCOMER, "household": 1},
+		90: {"kind": TownPetitions.LAND, "household": 2},
+		130: {"kind": TownPetitions.WORK, "household": 0, "activity": TownInfluence.ACTIVITY_TOOLS},
+		170: {"kind": TownPetitions.CALLING, "household": 1, "building": "carver"},
+		205: {"kind": TownPetitions.SETTLER, "household": TownPetitions.NO_HOUSEHOLD},
+	}
 	for day in range(1, 241):
 		for city: City in [with, without]:
 			city.tick()
+			if brought.has(day) and TownPetitions.is_on(city):
+				var record: Dictionary = (brought[day] as Dictionary).duplicate()
+				record["household"] = city.households[int(record["household"])].id if int(record["household"]) >= 0 else TownPetitions.NO_HOUSEHOLD
+				TownPetitions.open(city, record, city.construction.day)
 			if day % Calendar.DAYS_PER_MONTH == 0:
 				city.advance_household_lifecycle_month()
-	_check(with.decisions_opened > 0, "petitions or councils opened in the compared town: %d" % with.decisions_opened)
+	for kind: String in [TownPetitions.RELIEF, TownPetitions.NEWCOMER, TownPetitions.LAND, TownPetitions.WORK, TownPetitions.CALLING, TownPetitions.SETTLER, TownPetitions.COUNCIL]:
+		_check(int(with.petition_counts.get(kind + ":" + TownPetitions.LAPSED, 0)) >= 1, "a %s petition lapsed in the compared town: %s" % [kind, str(with.petition_counts)])
 	var a: Dictionary = strip(GameState.capture_city(with))
 	var b: Dictionary = strip(GameState.capture_city(without))
 	_check(a == b, "a town whose petitions lapse plays exactly as one without them")
+
+# A town saved while a family is backed and a petition stands, loaded, and played on, plays as the
+# town that was never saved.
+func test_a_saved_town_plays_on_with_its_petitions() -> void:
+	var original: City = town()
+	original.petitions.append({"id": 1, "kind": TownPetitions.WORK, "household": original.households[0].id, "activity": TownInfluence.ACTIVITY_TOOLS, "day": original.construction.day})
+	original.petition_next_id = 2
+	TownPetitions.answer(original, 1, TownPetitions.BACK)
+	in_danger(original, original.households[1])
+	for day in range(1, 21):
+		original.tick()
+	var loaded: City = GameState.restore_city(GameState.capture_city(original))
+	for day in range(21, 141):
+		for city: City in [original, loaded]:
+			city.tick()
+			if day % Calendar.DAYS_PER_MONTH == 0:
+				city.advance_household_lifecycle_month()
+	_check(GameState.capture_city(loaded) == GameState.capture_city(original), "a loaded town with a backed family and its petitions plays on exactly as the original")
 
 func strip(value: Variant) -> Variant:
 	if value is Dictionary:
