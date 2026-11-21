@@ -104,6 +104,18 @@ var commons_grants: String = "none"
 # The share of the community's goods the player makes available to families (TownRelease); the
 # rest feeds only families in danger.
 var release: float = 1.0
+# Petitions and councils (TownPetitions): the petitions open now (plain records), the next id, the
+# day the last one opened, how each kind was answered ("relief:give" -> count), the last day each
+# family petitioned for each kind ("relief:3" -> day), the season of the last council and the day it
+# opened (-1 none open), and how many petitions and councils have opened (auto-pause watches it).
+var petitions: Array = []
+var petition_next_id: int = 1
+var petition_last_day: int = -1
+var petition_counts: Dictionary = {}
+var petition_recent: Dictionary = {}
+var council_season: int = -1
+var council_day: int = -1
+var decisions_opened: int = 0
 # Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
 # sites; what it has paid, and the days worked for it.
 var commons_relief: bool = false
@@ -1060,6 +1072,8 @@ func tick():
 	TownFood.advance_day(self)
 	if resources["food_shortage"] == true:
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
+	# Families bring the player petitions, and the season's council sits (TownPetitions).
+	TownPetitions.advance_day(self)
 
 func update_worker_counts():
 	update_shelter_counts()

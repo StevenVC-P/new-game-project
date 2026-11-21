@@ -14,6 +14,7 @@ signal quit_to_start_requested
 signal quit_requested
 signal families_lead_chosen(on: bool)
 signal town_view_chosen(view: String)
+signal auto_pause_chosen(on: bool)
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -22,7 +23,8 @@ const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The player's town for the Town rules page: {"name", "families_lead"}; empty before founding.
+# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause"};
+# empty before founding.
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
 var in_game: bool = false
@@ -86,16 +88,16 @@ func show_pause() -> void:
 	add_button("Quit game", quit_requested.emit)
 	add_note("Leaving or quitting saves to the autosave first.")
 
-# How the player's town is run (docs/HOUSEHOLD_SOCIAL_MODEL.md). Families leading is the default
-# for new towns; the classic rules stay available for comparison.
+# How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families leading is the default for new
+# towns; the player can build the town instead (docs/BUILDER_DIRECTION.md).
 func show_town_rules() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
 	add_title("Town rules: " + String(town_rules["name"]))
 	var lead: bool = bool(town_rules["families_lead"])
 	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead (default)", func() -> void: families_lead_chosen.emit(true))
-	add_note("Each family takes up and improves its own work, chooses whether to help with building, how long to work, and whether to give way over land. You influence them through the gathering: appeals, rewards, honours and how fairly you share the stores.")
-	var classic_button: Button = add_button(("[x] " if not lead else "[  ] ") + "Classic", func() -> void: families_lead_chosen.emit(false))
-	add_note("You place every workplace; families help with building automatically. Families' convictions and memories are kept and come back if you switch again.")
+	add_note("Each family takes up and improves its own work, builds its own home, and decides how hard to work and whether to give way over land. Families bring you petitions, and each season a council sets the town's course. You build what the town holds in common, and lead through the tax, giving back, the priority and guiding wisdom.")
+	var classic_button: Button = add_button(("[x] " if not lead else "[  ] ") + "You build the town", func() -> void: families_lead_chosen.emit(false))
+	add_note("You place every workplace; families live in what you build and say what their homes need. Families' convictions and memories are kept and come back if you switch again.")
 	if lead:
 		var gathering: bool = str(town_rules.get("town_view", TownInfluence.VIEW_DIRECT)) == TownInfluence.VIEW_GATHERING
 		add_title("How families learn what the town needs")
@@ -103,6 +105,11 @@ func show_town_rules() -> void:
 		add_note("The gathering meets monthly and asks for what the town lacks; you can ask sooner, ask for more, or withdraw an ask. Families weigh the asks with their own reasons.")
 		add_button(("[x] " if not gathering else "[  ] ") + "Each family reads the whole town" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_DIRECT else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_DIRECT))
 		add_note("The earlier rules: every family judges the town's needs for itself, and your asks add a small pull.")
+	if lead:
+		var pausing: bool = bool(town_rules.get("auto_pause", true))
+		add_title("Petitions and councils")
+		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
+		add_note("Unanswered petitions lapse after a month, and the family goes on as it would have.")
 	add_button("Back", show_pause)
 	(lead_button if lead else classic_button).grab_focus()
 

@@ -1,0 +1,506 @@
+class_name TownPetitions
+extends RefCounted
+
+# Petitions and councils (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md). Where families lead, the
+# player's play was mostly watching: levers set once, nothing brought to them. Here families bring
+# the player small decisions, and the seasons bring a council.
+#
+# A petition grows out of the town's real state, never an invented event or a shortage made to
+# order. Each has two answers, and each answer acts through a system that already exists; the family
+# remembers it (trust in the gathering, TownSocial.adjust_trust) and draws its own lesson from it
+# (HouseholdMemory.experience), so the player's answers shape the town's culture over a playthrough:
+# - relief: a family in danger, its own means spent, asks for food from the community's stores
+#   (TownLedger shares: give, or refuse);
+# - land: a family waits for a home and the town has no room left on its residential land (HomeSites:
+#   set a block aside, or not now);
+# - work: the town makes none of something essential and will run short within the season, and the
+#   family best suited could take it up if the town backs it (the backing is a term in its choice of
+#   work, as keeping a family at its work is, and brings its review forward: OccupationReview);
+# - newcomer: a family has arrived and asks to stay (welcome it, or turn it away). Its values
+#   join the town's mix if it stays;
+# - settler: a family from the region would settle, but no house stands empty (build a home for
+#   newcomers, or not now). Growth against the timber and hands a home costs;
+# - calling: a family wants work of its calling that only the town builds, a carver's shop, a
+#   quarry, a watch post (build it, with the family to work it, or not now). The player building
+#   what families can't is the commons this game gives the player.
+# Relief, work and land arise in trouble; settlers and callings in a town doing well, so a well-led
+# town still brings the player decisions.
+#
+# A petition no one answers lapses after PETITION_EXPIRY_DAYS, and the family goes on as it would
+# have without one: no food is given, no land set aside, no backing, the newcomer stays. So a town
+# no player answers plays exactly as before. The pace is governed (PETITION_MIN_GAP_DAYS,
+# PETITION_MAX_OPEN), so the player decides often without being swamped.
+#
+# A council opens at each season's start (after the first), for COUNCIL_DAYS: the moment to set the
+# town's course with the levers that exist (the tax, giving back, the priority, a wisdom). It changes
+# nothing by itself; it is the management spike, and the levers stay changeable at any time.
+# Numbers in EconomyBalance (Petitions and councils).
+
+const RELIEF: String = "relief"
+const LAND: String = "land"
+const WORK: String = "work"
+const NEWCOMER: String = "newcomer"
+const SETTLER: String = "settler"
+const CALLING: String = "calling"
+const COUNCIL: String = "council"
+
+const GIVE: String = "give"
+const REFUSE: String = "refuse"
+const SET_ASIDE: String = "set_aside"
+const NOT_NOW: String = "not_now"
+const BACK: String = "back"
+const DECLINE: String = "decline"
+const WELCOME: String = "welcome"
+const BUILD_HOME: String = "build_home"
+const BUILD_IT: String = "build_it"
+const TURN_AWAY: String = "turn_away"
+const LAPSED: String = "lapsed"
+
+# Each kind's answers, the first the generous one.
+const ANSWERS: Dictionary = {RELIEF: [GIVE, REFUSE], LAND: [SET_ASIDE, NOT_NOW], WORK: [BACK, DECLINE], NEWCOMER: [WELCOME, TURN_AWAY], SETTLER: [BUILD_HOME, NOT_NOW], CALLING: [BUILD_IT, NOT_NOW]}
+# The workplace each essential activity is petitioned for.
+const WORK_OCCUPATIONS: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "toolmaker", TownInfluence.ACTIVITY_WOOD: "woodcutter", TownInfluence.ACTIVITY_FOOD: "farm"}
+const WORK_NAMES: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "tools", TownInfluence.ACTIVITY_WOOD: "wood", TownInfluence.ACTIVITY_FOOD: "food"}
+# A backed family's pull toward the work it is backed in (as strong as a calling).
+const BACKED_WEIGHT: float = 3.0
+# Relief is looked for weekly, on this day of the week; work and land monthly, on this day.
+const RELIEF_WEEKDAY: int = 3
+const MONTH_DAY: int = 12
+# A family does not bring the same kind of petition again for this long.
+const REPEAT_DAYS: int = 120
+const SEASON_NAMES: Array[String] = ["spring", "summer", "autumn", "winter"]
+# A calling waits this many months before the family petitions for it.
+const CALLING_PETITION_MONTHS: int = 2
+# Calling work the town builds, and what each needs standing first to have anything to work. Hand
+# work families take up themselves (FamilyInitiative.get_occupations) never needs a petition.
+const CALLING_NEEDS: Dictionary = {
+	"quarry": [], "carver": [], "watch_post": [], "brickworks": [], "lime_kiln": [],
+	"stonecutter": ["quarry"], "mason_yard": ["quarry"], "sculptor": ["quarry"],
+	"tileworks": ["brickworks"], "mortar_yard": ["lime_kiln"], "paver_yard": ["quarry"],
+}
+# How far from the stockpile a workshop's site is looked for.
+const SITE_RADIUS: int = 20
+# The petition with no family yet (a settler) carries this household id.
+const NO_HOUSEHOLD: int = -1
+
+static func is_on(city: City) -> bool:
+	return city.influence.enabled and city.role == City.ROLE_PLAYER and not city.has_meta("no_petitions")
+
+# Daily, at the end of City.tick.
+static func advance_day(city: City) -> void:
+	if not is_on(city):
+		return
+	var today: int = city.construction.day
+	expire(city, today)
+	update_council(city, today)
+	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY:
+		clear_backing(city, today)
+	if not can_open(city, today):
+		return
+	if today % 7 == RELIEF_WEEKDAY:
+		var relief: Dictionary = find_relief(city, today)
+		if not relief.is_empty():
+			open(city, relief, today)
+			return
+	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY:
+		var work: Dictionary = find_work(city, today)
+		if not work.is_empty():
+			open(city, work, today)
+			return
+		var land: Dictionary = find_land(city, today)
+		if not land.is_empty():
+			open(city, land, today)
+			return
+		var calling: Dictionary = find_calling(city, today)
+		if not calling.is_empty():
+			open(city, calling, today)
+
+# A family has just arrived (HouseholdMigration.resolve_arrival): it asks to stay.
+static func on_arrival(city: City, household: Household) -> void:
+	if not is_on(city) or not can_open(city, city.construction.day):
+		return
+	open(city, {"kind": NEWCOMER, "household": household.id}, city.construction.day)
+
+# A family from the region would have come this month (the arrival roll passed) but no house stands
+# empty (HouseholdMigration.resolve_arrival).
+static func on_settler_blocked(city: City) -> void:
+	var today: int = city.construction.day
+	if not is_on(city) or not can_open(city, today):
+		return
+	if city.petitions.any(func(r: Dictionary) -> bool: return str(r["kind"]) == SETTLER):
+		return
+	var key: String = "%s:%d" % [SETTLER, NO_HOUSEHOLD]
+	if city.petition_recent.has(key) and today - int(city.petition_recent[key]) < REPEAT_DAYS:
+		return
+	open(city, {"kind": SETTLER, "household": NO_HOUSEHOLD}, today)
+
+static func can_open(city: City, today: int) -> bool:
+	if city.petitions.size() >= EconomyBalance.PETITION_MAX_OPEN:
+		return false
+	return city.petition_last_day < 0 or today - city.petition_last_day >= EconomyBalance.PETITION_MIN_GAP_DAYS
+
+static func open(city: City, record: Dictionary, today: int) -> void:
+	record["id"] = city.petition_next_id
+	record["day"] = today
+	city.petition_next_id += 1
+	city.petitions.append(record)
+	city.petition_last_day = today
+	city.petition_recent["%s:%d" % [record["kind"], int(record["household"])]] = today
+	city.decisions_opened += 1
+
+static func get_petition(city: City, id: int) -> Dictionary:
+	for record: Dictionary in city.petitions:
+		if int(record["id"]) == id:
+			return record
+	return {}
+
+static func is_petitioning(city: City, household: Household, kind: String = "") -> bool:
+	for record: Dictionary in city.petitions:
+		if int(record["household"]) == household.id and (kind == "" or str(record["kind"]) == kind):
+			return true
+	return false
+
+static func petitioned_recently(city: City, kind: String, household: Household, today: int) -> bool:
+	var key: String = "%s:%d" % [kind, household.id]
+	return city.petition_recent.has(key) and today - int(city.petition_recent[key]) < REPEAT_DAYS
+
+static func count(city: City, key: String) -> void:
+	city.petition_counts[key] = int(city.petition_counts.get(key, 0)) + 1
+
+# Unanswered petitions lapse; ones whose family has gone are dropped.
+static func expire(city: City, today: int) -> void:
+	for index in range(city.petitions.size() - 1, -1, -1):
+		var record: Dictionary = city.petitions[index]
+		if int(record["household"]) != NO_HOUSEHOLD and city.get_household_by_id(int(record["household"])) == null:
+			city.petitions.remove_at(index)
+			count(city, "%s:gone" % record["kind"])
+		elif today - int(record["day"]) >= EconomyBalance.PETITION_EXPIRY_DAYS:
+			city.petitions.remove_at(index)
+			count(city, "%s:%s" % [record["kind"], LAPSED])
+
+# --- Finding petitions ---------------------------------------------------------------------------
+
+# A family in danger whose own means are spent, while the community holds enough food to give it
+# RELIEF_PETITION_DAYS of its own eating. Needs a compact: without one there is nothing the family
+# doesn't already share.
+static func find_relief(city: City, today: int) -> Dictionary:
+	if not TownCompact.is_set(city):
+		return {}
+	var community: int = TownLedger.get_community(city, "food")
+	for household: Household in get_ordered(city):
+		if not TownCommons.is_in_danger(household) or is_petitioning(city, household) or petitioned_recently(city, RELIEF, household, today):
+			continue
+		if TownLedger.get_share(household, "food") > 0:
+			continue
+		var amount: int = get_relief_amount(city, household)
+		if amount > 0 and community >= amount:
+			return {"kind": RELIEF, "household": household.id, "amount": amount}
+	return {}
+
+static func get_relief_amount(city: City, household: Household) -> int:
+	return int(ceil(float(city.get_food_consumption_for_population(household.total_population)) * EconomyBalance.RELIEF_PETITION_DAYS))
+
+# The town makes none of something essential and will run short of it within the season: the family
+# best suited, whose leaving its own work wouldn't leave the town without something else essential.
+static func find_work(city: City, today: int) -> Dictionary:
+	for activity: String in [TownInfluence.ACTIVITY_TOOLS, TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD]:
+		if FamilyInitiative.count_producers(city, activity) > 0 or FamilyInitiative.get_shortage(city, activity) < EconomyBalance.WORK_PETITION_SHORTAGE:
+			continue
+		if city.households.any(func(h: Household) -> bool: return h.backed_activity == activity):
+			continue
+		var backer: Household = choose_backer(city, activity, today)
+		if backer != null:
+			return {"kind": WORK, "household": backer.id, "activity": activity}
+	return {}
+
+static func choose_backer(city: City, activity: String, today: int) -> Household:
+	var occupation: String = WORK_OCCUPATIONS[activity]
+	var best: Household = null
+	var best_score: int = -1
+	for household: Household in get_ordered(city):
+		if household.labor_capacity <= 0 or household.kept_at_work or household.backed_activity != "" or is_petitioning(city, household) or petitioned_recently(city, WORK, household, today):
+			continue
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		var own: String = FamilyInitiative.get_activity(holding.type) if holding != null else ""
+		if own == activity:
+			continue
+		if own in [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS] and FamilyInitiative.count_producers(city, own) <= 1:
+			continue
+		var quality: String = household.get_match_quality(occupation)
+		var score: int = 2 if quality == CultureEffects.MATCH_GOOD else (0 if quality == CultureEffects.MATCH_POOR else 1)
+		if score > best_score:
+			best = household
+			best_score = score
+	return best
+
+# A family waiting for a home while no spot is left on the town's residential land.
+static func find_land(city: City, today: int) -> Dictionary:
+	var waiting: Household = null
+	for household: Household in get_ordered(city):
+		if household.ambition == FamilyAmbitions.HOME and household.ambition_months >= 1 and not is_petitioning(city, household) and not petitioned_recently(city, LAND, household, today):
+			waiting = household
+			break
+	if waiting == null or HomeSites.count_room(city) > 0:
+		return {}
+	return {"kind": LAND, "household": waiting.id}
+
+# A family whose wish for work of its calling has waited, where that work is something only the town
+# builds, can run here, has a site, and isn't already standing empty or being built.
+static func find_calling(city: City, today: int) -> Dictionary:
+	var hand_work: Array[String] = FamilyInitiative.get_occupations(city)
+	for household: Household in get_ordered(city):
+		if household.ambition != FamilyAmbitions.CALLING or household.ambition_months < CALLING_PETITION_MONTHS or household.labor_capacity <= 0:
+			continue
+		if is_petitioning(city, household) or petitioned_recently(city, CALLING, household, today):
+			continue
+		for building_type: String in FamilyAmbitions.get_calling_work(household, city):
+			if hand_work.has(building_type) or not CALLING_NEEDS.has(building_type) or not can_run(city, building_type):
+				continue
+			if city.buildings.any(func(b: Building) -> bool: return b.type == building_type and b.assigned_workers <= 0) or city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == building_type):
+				continue
+			# Only work that has somewhere to stand (a quarry needs its deposit): a "yes" must build.
+			if find_site(city, building_type).x < 0:
+				continue
+			return {"kind": CALLING, "household": household.id, "building": building_type}
+	return {}
+
+static func can_run(city: City, building_type: String) -> bool:
+	for needed: String in CALLING_NEEDS[building_type]:
+		if not city.buildings.any(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == needed):
+			return false
+	return true
+
+# The nearest valid site for a workplace, out from the stockpile; Vector2i(-1, -1) if none.
+static func find_site(city: City, building_type: String) -> Vector2i:
+	city.logistics.ensure_ready()
+	var heart: Vector2i = city.logistics.stockpile_tile
+	for radius in range(1, SITE_RADIUS + 1):
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dy)) != radius:
+					continue
+				var tile: Vector2i = heart + Vector2i(dx, dy)
+				if city.construction.is_inside(tile) and city.construction.validate(building_type, tile)["is_valid"] == true:
+					return tile
+	return Vector2i(-1, -1)
+
+# The nearest spot on residential land a home can be built on, setting a block aside if none is left.
+static func find_home_site(city: City) -> Vector2i:
+	for attempt in range(2):
+		city.logistics.ensure_ready()
+		var heart: Vector2 = Vector2(city.logistics.stockpile_tile)
+		var best: Vector2i = Vector2i(-1, -1)
+		for tile: Vector2i in HomeSites.get_candidates(city, Building.BUILDING_HOUSE):
+			if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true and (best.x < 0 or Vector2(tile).distance_to(heart) < Vector2(best).distance_to(heart)):
+				best = tile
+		if best.x >= 0 or attempt == 1:
+			return best
+		var block: Vector2i = HomeSites.find_home_block(city)
+		if block.x < 0:
+			return best
+		HomeSites.mark(city, block, block + Vector2i(6, 6), HomeSites.LAND_PERMITTED)
+	return Vector2i(-1, -1)
+
+static func get_ordered(city: City) -> Array[Household]:
+	var ordered: Array[Household] = city.households.duplicate()
+	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	return ordered
+
+# --- Answering -----------------------------------------------------------------------------------
+
+# The player's answer to an open petition. Returns whether it was taken.
+static func answer(city: City, id: int, choice: String) -> bool:
+	var record: Dictionary = get_petition(city, id)
+	if record.is_empty() or not (ANSWERS[str(record["kind"])] as Array).has(choice):
+		return false
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	city.petitions.erase(record)
+	if household == null and int(record["household"]) != NO_HOUSEHOLD:
+		count(city, "%s:gone" % record["kind"])
+		return false
+	count(city, "%s:%s" % [record["kind"], choice])
+	match choice:
+		GIVE:
+			var amount: int = mini(int(record["amount"]), TownLedger.get_community(city, "food"))
+			if amount > 0:
+				TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + amount)
+				household.grants_received += 1
+			HouseholdMemory.experience(city, household, "food_received", "The town gave us food from its stores")
+			city.social.adjust_trust(household, 0.5, "petition answered")
+			city.social.judge_distribution(household, "food from the stores")
+		REFUSE:
+			var could_not: bool = TownLedger.get_community(city, "food") < int(record["amount"])
+			HouseholdMemory.experience(city, household, "food_refused", "The town refused us food from its stores", null, {"could_not": could_not})
+			city.social.adjust_trust(household, -0.5, "petition refused")
+		SET_ASIDE:
+			var block: Vector2i = HomeSites.find_home_block(city)
+			if block.x >= 0:
+				HomeSites.mark(city, block, block + Vector2i(6, 6), HomeSites.LAND_PERMITTED)
+				HouseholdMemory.experience(city, household, "land_given", "The town set land aside for our home")
+				city.social.adjust_trust(household, 0.5, "petition answered")
+			else:
+				count(city, "land:no_room")
+		NOT_NOW:
+			if str(record["kind"]) == LAND:
+				HouseholdMemory.experience(city, household, "land_refused", "The town had no land for our home", null, {"accepted": true})
+			if household != null:
+				city.social.adjust_trust(household, -0.25, "petition refused")
+		BUILD_HOME:
+			var spot: Vector2i = find_home_site(city)
+			if spot.x < 0 or city.construction.request_building(Building.BUILDING_HOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) == null:
+				count(city, "settler:no_room")
+		BUILD_IT:
+			var building_type: String = str(record["building"])
+			var site: Vector2i = find_site(city, building_type)
+			if site.x >= 0 and city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_PLAYER, -1, household.id) != null:
+				city.social.adjust_trust(household, 0.5, "petition answered")
+			else:
+				count(city, "calling:no_site")
+		BACK:
+			household.backed_activity = str(record["activity"])
+			household.backed_until = city.construction.day + EconomyBalance.BACKED_DAYS
+			city.social.adjust_trust(household, 0.25, "petition answered")
+		DECLINE:
+			city.social.adjust_trust(household, -0.25, "petition refused")
+		WELCOME:
+			household.contentment = mini(EconomyBalance.MAX_CONTENTMENT, household.contentment + 1)
+			city.social.adjust_trust(household, 0.5, "petition answered")
+		TURN_AWAY:
+			turn_away(city, household)
+	return true
+
+# A newcomer turned away leaves at once, back to the region's families looking for a home.
+static func turn_away(city: City, household: Household) -> void:
+	HouseholdMigration.release_departing_household_work(city, household, 0)
+	city.households.erase(household)
+	city.resources["turned_away_households"] = int(city.resources.get("turned_away_households", 0)) + 1
+	city.resources["regional_migrant_families"] = mini(HouseholdMigration.POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
+	city.update_shelter_counts()
+	city.auto_assign_workers()
+
+# --- Backing -------------------------------------------------------------------------------------
+
+# In a family's choice of work (FamilyInitiative.get_work_desire): the town backs it in this work.
+static func add_backed_term(city: City, household: Household, occupation: String, terms: Array) -> void:
+	if not is_backed(city, household) or FamilyInitiative.get_activity(occupation) != household.backed_activity:
+		return
+	terms.append({"weight": BACKED_WEIGHT, "reason": "the town backs it in this work"})
+
+static func is_backed(city: City, household: Household) -> bool:
+	return household.backed_activity != "" and city.construction.day <= household.backed_until
+
+# A review reason (OccupationReview): the family is backed in work other than its own.
+static func is_backed_elsewhere(city: City, household: Household, holding: Building) -> bool:
+	return is_backed(city, household) and (holding == null or FamilyInitiative.get_activity(holding.type) != household.backed_activity)
+
+# Monthly: backing ends once the family works what it was backed in, or when it runs out.
+static func clear_backing(city: City, today: int) -> void:
+	for household: Household in city.households:
+		if household.backed_activity == "":
+			continue
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		var taken_up: bool = holding != null and FamilyInitiative.get_activity(holding.type) == household.backed_activity
+		if taken_up or today > household.backed_until:
+			count(city, "work:%s" % ("taken_up" if taken_up else "backing_ended"))
+			household.backed_activity = ""
+			household.backed_until = -1
+
+# --- Councils ------------------------------------------------------------------------------------
+
+static func update_council(city: City, today: int) -> void:
+	var season: int = city.get_season_index()
+	if city.council_season < 0:
+		city.council_season = season
+	elif season != city.council_season:
+		city.council_season = season
+		city.council_day = today
+		city.decisions_opened += 1
+	if city.council_day >= 0 and today - city.council_day >= EconomyBalance.COUNCIL_DAYS:
+		city.council_day = -1
+		count(city, "council:%s" % LAPSED)
+
+static func is_council_open(city: City) -> bool:
+	return is_on(city) and city.council_day >= 0
+
+static func close_council(city: City) -> void:
+	if city.council_day < 0:
+		return
+	city.council_day = -1
+	count(city, "council:held")
+
+# --- What the player sees ------------------------------------------------------------------------
+
+# Each open petition as a card for the sidebar's Needs attention, and the council while it sits:
+# {"title", "lines", "buttons"} (buttons carry their action for main.gd's apply_city_action).
+static func get_cards(city: City) -> Array[Dictionary]:
+	var cards: Array[Dictionary] = []
+	if not is_on(city):
+		return cards
+	if is_council_open(city):
+		cards.append({
+			"title": "The %s council" % SEASON_NAMES[clampi(city.council_season, 0, 3)],
+			"lines": get_council_lines(city),
+			"buttons": [
+				{"text": "Open the Community page", "action": {"action": "show_tab", "tab": "community"}},
+				{"text": "Carry on as we are", "action": {"action": "council_done"}},
+			],
+		})
+	for record: Dictionary in city.petitions:
+		var household: Household = city.get_household_by_id(int(record["household"]))
+		if household == null and int(record["household"]) != NO_HOUSEHOLD:
+			continue
+		var card: Dictionary = describe(city, record, household)
+		var buttons: Array = []
+		for index in range((ANSWERS[str(record["kind"])] as Array).size()):
+			var choice: String = ANSWERS[str(record["kind"])][index]
+			buttons.append({"text": (card["answers"] as Array)[index], "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
+		var days_left: int = EconomyBalance.PETITION_EXPIRY_DAYS - (city.construction.day - int(record["day"]))
+		(card["lines"] as Array).append("Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"])
+		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons})
+	return cards
+
+static func describe(city: City, record: Dictionary, household: Household) -> Dictionary:
+	var name: String = city.get_household_label(household.id) if household != null else "A family"
+	match str(record["kind"]):
+		SETTLER:
+			return {"title": "A family would settle here, if there were a home", "lines": [
+				"Families from the region are looking for a place, and no house stands empty.",
+				"A home costs timber and builders' days. A new family brings hands, mouths and its own values."], "answers": ["Build a home for newcomers", "Not now"]}
+		CALLING:
+			var building_type: String = str(record["building"])
+			var holding: Building = FamilyInitiative.get_holding(city, household)
+			return {"title": "%s would work a %s, if the town builds one" % [name, FamilyInitiative.describe_type(building_type, false)], "lines": [
+				"It is its calling%s." % (", and it works %s now" % FamilyInitiative.describe_type(holding.type) if holding != null else ""),
+				"The town builds it with the family's help and the family works it; its present work goes to whoever takes it up."], "answers": ["Build it", "Not now"]}
+		RELIEF:
+			var amount: int = int(record["amount"])
+			return {"title": "%s asks for food from the stores" % name, "lines": [
+				"It is going hungry and its own food is spent.",
+				"%d food feeds its %d people for %d days. The community holds %d." % [amount, household.total_population, int(EconomyBalance.RELIEF_PETITION_DAYS), TownLedger.get_community(city, "food")],
+				"Others will judge whether it was fair."], "answers": ["Give %d food" % amount, "Refuse"]}
+		LAND:
+			return {"title": "%s has nowhere to build a home" % name, "lines": [
+				"No spot is left on the land set aside for homes.",
+				"Setting a block aside lets families build there; it is land no field or workplace can use."], "answers": ["Set a block aside", "Not now"]}
+		WORK:
+			var activity: String = str(record["activity"])
+			return {"title": "%s would take up %s, if the town backs it" % [name, WORK_NAMES[activity]], "lines": [
+				"No family makes %s, and the town will run short within the season." % WORK_NAMES[activity],
+				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."], "answers": ["Back it", "Decline"]}
+		NEWCOMER:
+			var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
+			var defining: Array[String] = []
+			for value_id: String in CultureValues.get_defining_values(household.values, counts, city.households.size(), 3):
+				defining.append(CultureValues.get_display_name(value_id))
+			return {"title": "%s has arrived and asks to stay" % name, "lines": [
+				"%d people, %s." % [household.total_population, household.family_trade],
+				"They hold to %s." % (", ".join(defining) if not defining.is_empty() else "the ways of the region"),
+				"Turned away, they leave at once and the house stands empty."], "answers": ["Welcome them", "Turn them away"]}
+	return {"title": name, "lines": [], "answers": ANSWERS[str(record["kind"])]}
+
+static func get_council_lines(city: City) -> Array:
+	var lines: Array = ["The season turns. Set the town's course: the tax, how much the community gives back, the priority and its guiding wisdom."]
+	if TownCompact.is_set(city):
+		lines.append("Families may draw on %d%% of what the community holds; the rest is kept for families in danger." % int(round(TownRelease.get_release(city) * 100.0)))
+	lines.append("Wisdoms held: %d." % city.social.wisdoms.size())
+	return lines

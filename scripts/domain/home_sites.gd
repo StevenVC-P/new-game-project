@@ -106,6 +106,33 @@ static func count_room(city: City) -> int:
 				count += 1
 	return count
 
+# The block of 7x7 tiles a player would set aside for homes when room runs short: the most open
+# spots for a home, fewest on fertile land, nearest the stockpile. Vector2i(-1, -1) when no block
+# holds at least 12 spots. Its origin; the block runs to origin + (6, 6).
+static func find_home_block(city: City) -> Vector2i:
+	city.logistics.ensure_ready()
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var size: Vector2i = city.logistics.map_size()
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = -INF
+	for y in range(0, size.y - 6, 2):
+		for x in range(0, size.x - 6, 2):
+			var room: int = 0
+			var fields: int = 0
+			for yy in range(y, y + 7):
+				for xx in range(x, x + 7):
+					var tile: Vector2i = Vector2i(xx, yy)
+					if get_land(city, tile) != LAND_NONE:
+						continue
+					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
+						room += 1
+						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
+			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5
+			if room >= 12 and score > best_score:
+				best_score = score
+				best = Vector2i(x, y)
+	return best
+
 # A new town's modest starting residential land (owner, 2026-10-31: doing nothing must not be fatal
 # for want of land, nor should it get an optimized layout): a square block a few tiles off the
 # stockpile, on whichever side (north, east, south, west, in that order on ties) has most room,

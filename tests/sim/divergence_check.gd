@@ -45,6 +45,12 @@ extends SceneTree
 #   --every-year             a TOWN line at every year's end (X1's long runs), not only years 3 and last
 #   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
 #                            (tests/sim/attention_observer.gd)
+#   Petitions and councils (docs/FAMILIES_LEAD_PLAY.md), players for them, weekly: generous (says
+#   yes to every petition), strict (says no to every one), wise (answers by the town's state: relief
+#   while the stores can spare it, newcomers and settlers' homes while there is food and no one is
+#   leaving, calling work while food holds; at the
+#   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom),
+#   led_wise (led, answering as wise). Every other player leaves petitions to lapse.
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -496,6 +502,14 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				if holding != null and BuildingTiers.get_base_type(holding.type) == "toolmaker" and not household.kept_at_work:
 					KeptAtWork.set_kept(household, true)
 					note_act(state, "keep_at_work")
+		"generous", "strict", "wise":
+			if day % 7 == 0:
+				answer_petitions(city, state, policy)
+		"led_wise":
+			if day % 7 != 0:
+				return
+			act_as_player(city, day, "led", state)
+			answer_petitions(city, state, "wise")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -519,6 +533,53 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			if not city.has_meta("steward_no_homes"):
 				steward_homes(city, state)
 
+# Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
+# the same answers the sidebar's cards offer. Every answer counts as an act.
+static func answer_petitions(city: City, state: Dictionary, how: String) -> void:
+	for record: Dictionary in city.petitions.duplicate():
+		var kind: String = str(record["kind"])
+		var answers: Array = TownPetitions.ANSWERS[kind]
+		var choice: String = answers[0] if how == "generous" else answers[1]
+		if how == "wise":
+			choice = choose_wisely(city, record)
+		if TownPetitions.answer(city, int(record["id"]), choice):
+			note_act(state, "petition_%s_%s" % [kind, choice])
+	if not TownPetitions.is_council_open(city):
+		return
+	if how == "wise":
+		# Stores held back for winter at the autumn council, released at the spring one.
+		if TownCompact.is_set(city):
+			var target: float = 0.7 if city.council_season == 2 else (1.0 if city.council_season == 0 else TownRelease.get_release(city))
+			var steps: int = int(round((target - TownRelease.get_release(city)) / EconomyBalance.RELEASE_STEP))
+			if steps != 0:
+				TownRelease.change_release(city, steps)
+				note_act(state, "council_release")
+		for wisdom: String in [GuidingWisdom.ENDURE, GuidingWisdom.RESPECT]:
+			if GuidingWisdom.can_choose(city, wisdom) and not GuidingWisdom.is_active(city, wisdom) and GuidingWisdom.choose(city, wisdom):
+				note_act(state, "council_wisdom")
+				break
+	TownPetitions.close_council(city)
+	note_act(state, "council")
+
+static func choose_wisely(city: City, record: Dictionary) -> String:
+	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	match str(record["kind"]):
+		TownPetitions.RELIEF:
+			var after: float = float(TownLedger.get_community(city, "food") - int(record["amount"]))
+			return TownPetitions.GIVE if after >= 30.0 * eating else TownPetitions.REFUSE
+		TownPetitions.NEWCOMER:
+			var food_days: float = float(int(city.resources.get("food", 0))) / eating
+			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			return TownPetitions.WELCOME if food_days >= 30.0 and leaving == 0 else TownPetitions.TURN_AWAY
+		TownPetitions.SETTLER:
+			var food_days: float = float(int(city.resources.get("food", 0))) / eating
+			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			return TownPetitions.BUILD_HOME if food_days >= 45.0 and leaving == 0 else TownPetitions.NOT_NOW
+		TownPetitions.CALLING:
+			var food_days: float = float(int(city.resources.get("food", 0))) / eating
+			return TownPetitions.BUILD_IT if food_days >= 30.0 else TownPetitions.NOT_NOW
+	return TownPetitions.ANSWERS[str(record["kind"])][0]
+
 # The founders' trades (FoundingPreparation), chosen by the player before the first day: at random
 # (careless), or as a sensible player reading the site would (prepared, led): one toolmaker, one
 # woodcutter, a fisher where there is fishing water, and farmers, each slot given the family whose
@@ -530,7 +591,7 @@ static func prepare_founders(city: City, policy: String, salt: int) -> void:
 		rng.seed = hash([salt, "careless"])
 		for household: Household in city.households:
 			choices[household.id] = FoundingPreparation.TRADES[rng.randi_range(0, FoundingPreparation.TRADES.size() - 1)]
-	elif policy == "prepared" or policy == "led":
+	elif policy == "prepared" or policy == "led" or policy == "led_wise":
 		var slots: Array[String] = ["toolmaker", "woodcutter"]
 		if not city.households.is_empty() and FamilyInitiative.choose_site(city, city.households[0], BuildingTiers.get_hand_work_type("fisher")).x >= 0:
 			slots.append("fisher")
@@ -644,27 +705,7 @@ static func steward_commission(city: City, state: Dictionary) -> void:
 static func steward_homes(city: City, state: Dictionary) -> void:
 	if HomeSites.count_room(city) >= 3:
 		return
-	city.logistics.ensure_ready()
-	var heart: Vector2i = city.logistics.stockpile_tile
-	var size: Vector2i = city.logistics.map_size()
-	var best: Vector2i = Vector2i(-1, -1)
-	var best_score: float = -INF
-	for y in range(0, size.y - 6, 2):
-		for x in range(0, size.x - 6, 2):
-			var room: int = 0
-			var fields: int = 0
-			for yy in range(y, y + 7):
-				for xx in range(x, x + 7):
-					var tile: Vector2i = Vector2i(xx, yy)
-					if HomeSites.get_land(city, tile) != HomeSites.LAND_NONE:
-						continue
-					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
-						room += 1
-						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
-			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5
-			if room >= 12 and score > best_score:
-				best_score = score
-				best = Vector2i(x, y)
+	var best: Vector2i = HomeSites.find_home_block(city)
 	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
 		note_act(state, "home_land")
 
@@ -874,6 +915,9 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	var m: Dictionary = {}
 	m["off_the_ground"] = off_the_ground
+	# Petitions and councils (TownPetitions): how each kind was answered, and newcomers turned away.
+	m["petitions"] = city.petition_counts.duplicate()
+	m["turned_away"] = int(city.resources.get("turned_away_households", 0))
 	# The test plan's success (section 10b), measured the same at any snapshot: alive, its founding
 	# families' number kept, everyone housed, and fed this past month.
 	var housed: bool = city.households.all(func(h: Household) -> bool: return h.housing_status == Household.RESIDENCE_HOUSED)

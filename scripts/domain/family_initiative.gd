@@ -280,6 +280,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		add(terms, -2.0 * prosperity, "it is not the family's calling")
 	FoundingPreparation.add_prepared_term(household, occupation, prosperity, hard_times, terms)
 	KeptAtWork.add_kept_term(city, household, occupation, own, prosperity, terms)
+	TownPetitions.add_backed_term(city, household, occupation, terms)
 	var cautious: bool = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK) < 0
 	# Under the gathering's view (docs/PLAYER_AUTHORITY_INVESTIGATION.md) what the town needs reaches a
 	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what

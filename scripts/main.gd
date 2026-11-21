@@ -123,8 +123,15 @@ var world_map_data: WorldMapData = null
 # after "--" on the command line) to replay one; tests that look up places by name set
 # use_authored_world for the hand-authored planet.
 var world_seed: int = -1
-# New towns found with families leading (tests and tools; the game's default is the builder).
-var families_lead_by_default: bool = false
+# New towns found with families leading, the default again since 2026-11-21 (docs/FAMILIES_LEAD_PLAY.md;
+# "-- --builder" or false founds a town the player builds, docs/BUILDER_DIRECTION.md).
+var families_lead_by_default: bool = true
+# The game pauses itself when a family brings a petition or the season's council sits
+# (TownPetitions), so the player never misses a decision; Town rules turns it off. A setting, not
+# part of a save. The count of decisions already seen, -1 until the first day after starting or
+# loading (so a loaded game doesn't pause for petitions it already showed).
+var auto_pause_decisions: bool = true
+var _decisions_seen: int = -1
 var use_authored_world: bool = false
 # A saved game (GameState.capture) to restore once the world is built; set before _ready,
 # together with world_seed and use_authored_world from the save.
@@ -768,6 +775,8 @@ func _process(_delta: float):
 	var days_to_advance: int = simulation_clock.advance_realtime(_delta)
 	for day_index in range(days_to_advance):
 		run_simulation_day()
+		if pause_for_new_decision():
+			break
 
 	if current_view == VIEW_REGION:
 		var mouse_pos: Vector2 = get_local_mouse_position()
@@ -1168,10 +1177,10 @@ func found_player_city_at_pending_site() -> bool:
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
-	# The player builds the town (owner, 2026-11-16: docs/BUILDER_DIRECTION.md); --families-lead
-	# founds a town where families lead, as was the default from 2026-10-30. Either can be switched
-	# in the menu.
-	var lead: bool = families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")
+	# Families lead (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md), with petitions and councils; the
+	# player builds what the town holds in common. "--builder" founds a town the player builds
+	# (docs/BUILDER_DIRECTION.md). Either can be switched in the menu.
+	var lead: bool = (families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")) and not OS.get_cmdline_user_args().has("--builder")
 	cities.append(founded_city)
 	set_families_lead(founded_city, lead)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
@@ -1312,6 +1321,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		city.trade.accept_lot(int(option_data["lot"]))
 	elif action == "call_militia":
 		city.defense.call_militia()
+	elif action == "petition":
+		TownPetitions.answer(city, int(option_data["id"]), str(option_data["answer"]))
+	elif action == "council_done":
+		TownPetitions.close_council(city)
 	elif action == "set_priority":
 		city.influence.set_priority(str(option_data["priority"]))
 	elif action == "make_appeal":
@@ -1707,6 +1720,20 @@ func is_placing_home_on_plot(tile_pos: Vector2i) -> bool:
 		return false
 	var plot: Variant = cities[selected_city_index].construction.get_plot_at(tile_pos)
 	return plot != null and int(plot["project_id"]) < 0
+
+# After a day: a petition or council opened in the player's town, and the player wants the game to
+# stop for it. Returns whether the clock was paused.
+func pause_for_new_decision() -> bool:
+	var town: City = get_player_city()
+	if town == null:
+		return false
+	var opened: int = town.decisions_opened
+	var is_new: bool = _decisions_seen >= 0 and opened > _decisions_seen
+	_decisions_seen = opened
+	if is_new and auto_pause_decisions:
+		simulation_clock.pause()
+		return true
+	return false
 
 func run_simulation_day():
 	world_calendar.advance_day()

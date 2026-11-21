@@ -271,7 +271,12 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	var young_children: int = 0 if newlywed else rng.randi_range(1, 2)
 	var family_size: int = 2 + young_children
 
-	if get_arrival_blocker(city, family_size) != "":
+	var blocker: String = get_arrival_blocker(city, family_size)
+	if blocker != "":
+		# A family would have come but for want of a house: where families lead, it asks the player
+		# for one (TownPetitions). The roll is this month's own, so it changes no other draw.
+		if blocker == BLOCKER_NO_HOUSE and TownPetitions.is_on(city) and rng.randi_range(0, 99) < get_attractiveness(city):
+			TownPetitions.on_settler_blocked(city)
 		return
 	if rng.randi_range(0, 99) >= get_attractiveness(city):
 		return
@@ -295,6 +300,8 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	city.update_shelter_counts()
 	city.update_worker_counts()
 	city.auto_assign_workers()
+	# Where families lead, the newcomer asks the player to let it stay (TownPetitions).
+	TownPetitions.on_arrival(city, household)
 
 # Newcomers bring the culture of the region they come from, not the town's.
 static func get_regional_value_counts(city) -> Dictionary:

@@ -41,6 +41,10 @@ var family_trade: String = "general"
 # the town keeps it at the work it does, fed first in a shortage (KeptAtWork).
 var prepared_trade: String = ""
 var kept_at_work: bool = false
+# The work the town backs this family to take up, answering its petition (TownPetitions), and the
+# last day of the backing ("" none).
+var backed_activity: String = ""
+var backed_until: int = -1
 # The parent household whose lineage this family joined (set by the culture's lineage rule).
 var parent_household_id: int = -1
 # The other parent household in a marriage; -1 for founders and for a spouse from outside the town.

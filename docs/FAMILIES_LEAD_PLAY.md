@@ -1,6 +1,6 @@
 # Families Lead, You Play
 
-**Status: proposal (2026-11-21). Nothing is built.** Branch `docs/families-lead-play`. It waits for the owner's decisions below.
+**Status: FL1 built (2026-11-21) on `feature/families-lead-play`, unmerged.** The owner approved the proposal ("I like that") with all eight recommendations, and asked for a playtest by stand-in players of how often a player decides and how much play matters: see What FL1 built and Results.
 
 ## What the owner said (2026-11-21)
 
@@ -80,6 +80,26 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 - That answers matter: matched runs of stand-in players who answer petitions differently (generous, strict, ignoring) should diverge more than the same player on different sites.
 - That culture shows: founders with different values should end in measurably different towns (the divergence check's tables).
 - Saves: petitions and councils survive a load (the `save-determinism-auditor` agent before merge).
+
+## What FL1 built
+
+- **Families lead by default again** (`main.gd`, `families_lead_by_default`; `-- --builder` for the builder). Town rules offers both, and a setting for auto-pause.
+- **Petitions** (`TownPetitions`), six kinds. The first four were proposed; a smoke run showed a well-led town got none in two years, because relief, work and land arise only in trouble. Two everyday kinds were added, so a town doing well still brings decisions:
+
+| Kind | Arises when | Answers |
+|---|---|---|
+| Relief | a family is in danger with its own food spent, and the community holds 20 days of its eating | give it, or refuse (trust, lessons, fairness judged by others) |
+| Land | a family waits for a home and no spot is left on residential land | set a block aside, or not now |
+| Work | the town makes none of something essential and will run short within the season | back the best-suited family (it weighs it as strongly as a calling and looks at its work now), or decline |
+| Newcomer | a family has just arrived | welcome it (contentment), or turn it away (it leaves at once) |
+| Settler | a family would have come, but no house stands empty | build a home for newcomers, or not now |
+| Calling | a family's calling is work only the town builds (a carver's shop, a quarry, a watch post), with a site for it | build it, with the family to work it, or not now |
+
+- **The pace:** at most one new petition every 40 days, two open at once; unanswered, a petition lapses after 30 days and changes nothing. A town no one answers plays exactly as before (`tests/town_petitions_validation.gd` compares 240 days with and without).
+- **Councils** at each season's start (after the first), open 10 days: a card with the levers' state, opening the Community page.
+- **Auto-pause** when a petition or council opens (`main.gd`, `pause_for_new_decision`).
+- **The home ladder** runs where families lead too (decision 7).
+- **Stand-in players** (`tests/sim/divergence_check.gd`): generous (yes to every petition), strict (no to every one), wise (answers by the town's state; at the autumn council holds back stores for winter and releases them in spring; takes up a wisdom), and led_wise (led, answering as wise). `tests/sim/summarize_play.py` makes the tables.
 
 ## Decisions for the owner
 

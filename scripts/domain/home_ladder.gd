@@ -16,9 +16,9 @@ extends RefCounted
 # live well draw newcomers (HouseholdMigration). Owner, decision 3: better work and contentment
 # only for now; building upgrades and keeping higher tiers come later.
 #
-# The builder's ladder: on only where the player builds (families not leading) and the town has a
-# town map; comparisons switch it off with the meta "no_home_ladder". Numbers in EconomyBalance
-# (Home ladder).
+# On in every town with a town map, whether the player builds or families lead (owner, 2026-11-21:
+# docs/FAMILIES_LEAD_PLAY.md, decision 7; it was the builder's alone from 2026-11-16); comparisons
+# switch it off with the meta "no_home_ladder". Numbers in EconomyBalance (Home ladder).
 
 const SETTLERS: int = 0
 const ESTABLISHED: int = 1
@@ -60,7 +60,7 @@ const MONTH_SHARE: float = 0.9
 const LIVE_AFTER_DAYS: int = 5
 
 static func is_on(city: City) -> bool:
-	return not city.influence.enabled and not city.local_map.is_empty() and not city.has_meta("no_home_ladder")
+	return not city.local_map.is_empty() and not city.has_meta("no_home_ladder")
 
 # --- The day --------------------------------------------------------------------------------------
 
