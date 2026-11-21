@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project Overview
 
 A household-rooted civilization sandbox: founding families on a frontier grow into lineages, Houses, and settlements, with culture and economics building on each other. Identity and status live in `project.md`.
 
-**Read `AGENTS.md` first.** It holds the binding working rules: branch from `develop`, never work on or merge to `main` without review, high-risk files, and validation. Current status, open owner decisions, and gotchas: `docs/HANDOFF.md`.
+The binding working rules, shared with other agents, are imported here: @AGENTS.md
+
+Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. Read it at the start of a session.
 
 ## Design Sources
 
@@ -26,9 +26,20 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # Run one test (tests extend SceneTree and quit with a non-zero code on failure)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_city_validation.gd
+
+# Every rules test, four at a time; summary in test-logs/<time>/summary.txt ("-Filter quarry*" for some)
+.\scripts\run_tests.ps1
 ```
 
 Balance checks live in `tests/sim/` (opening, map luck, town building, planning, site variety). Write their output to a file: piping Godot's household log stalls it on Windows.
+
+Git refuses this repo without an override (`.git` has another owner): run it as `git -c safe.directory=* …`.
+
+## Claude Code Setup
+
+- **Skills:** `test-gate` (validate and every test before a commit or merge), `matched-runs` (balance comparisons from fixed-commit worktrees), `close-milestone` (bringing `HANDOFF.md` and the design docs up to date).
+- **Rules by area:** `.claude/rules/` loads when you touch saves, maps, the main scene, simulation or tests.
+- **Hook:** `.claude/hooks/git_guard.ps1` blocks force-push, pushes to `main`, `reset --hard`, rebase, `clean -f`, amends and commits on `main`. A merge on `main` passes only when its message says "owner approved".
 
 ## Architecture
 
