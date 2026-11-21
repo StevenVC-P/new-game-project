@@ -84,6 +84,7 @@ Consolidated 2026-11-21, with recommendations fitted to the builder direction. D
 Each line: branch (worktree), what it holds, what it waits for. Remove a line when its branch merges or is dropped.
 
 - `docs/builder-docs-cleanup` (`ngg-tax-docs`): `develop`, the builder branch and the tax branch merged together, plus the docs cleanup and the compact save test. Merging it is the owner's merge word for all three.
+- `docs/families-lead-play` (`ngg-claude-setup`): the proposal `docs/FAMILIES_LEAD_PLAY.md` (2026-11-21). Families lead again, with petitions, season councils, the player building the commons, and auto-pause. It waits on eight owner decisions; nothing is built.
 - `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
 - `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
 
