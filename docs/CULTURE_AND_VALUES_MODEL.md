@@ -280,7 +280,7 @@ The story writes itself: the old farming core distrusts coin while the merchant 
 
 ## Performance
 
-Values are small integer IDs: at most 24 per family, and 3-4 shares per category per House. The benchmark (`docs/HOUSEHOLD_SIM_BENCHMARK.md`) shows per-household work is cheap; aggregation can run monthly. Culture is not expected to be a performance concern if aggregation avoids the repeated full scans identified there.
+Values are small integer IDs: at most 24 per family, and 3-4 shares per category per House. The benchmark (`docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`) shows per-household work is cheap; aggregation can run monthly. Culture is not expected to be a performance concern if aggregation avoids the repeated full scans identified there.
 
 ## Build Order
 

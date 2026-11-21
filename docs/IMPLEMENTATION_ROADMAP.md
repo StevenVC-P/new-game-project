@@ -342,7 +342,7 @@ Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round
 - communal contributions;
 - treasury allocations, binding, with a founding allocation as the intended lever on the first weeks.
 
-It has its own architectural plan, with the agreed design decisions and implementation sequence, on branch `docs/property-and-communal-resources` (preserved, not merged), and the earlier `docs/TREASURY_AUDIT.md`. It is planned but not yet authorized: the owner is reviewing the long-term vision before the next sprint.
+It has its own architectural plan, with the agreed design decisions and implementation sequence, on branch `docs/property-and-communal-resources` (preserved, not merged), and the earlier `docs/archive/TREASURY_AUDIT.md`. It is planned but not yet authorized: the owner is reviewing the long-term vision before the next sprint.
 
 ## Map And Presentation Track (2026-10-20)
 
@@ -399,7 +399,7 @@ Ideas recorded for later design, not scheduled:
 
 Before work on Houses, neighborhoods, coin, armies, or a larger world:
 
-- `chore/household-sim-lookup-tables`: remove the quadratic scans and slow auto-assignment found in `docs/HOUSEHOLD_SIM_BENCHMARK.md`, then re-run the benchmark.
+- `chore/household-sim-lookup-tables`: remove the quadratic scans and slow auto-assignment found in `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`, then re-run the benchmark.
 - Keep simulation logic out of `scripts/main.gd` as these milestones add systems (`SIMULATION_SCALE_MODEL.md`, Architecture Guardrails).
 
 Village-scale milestones do not need this gate: the measured daily tick is 2.2 ms at 100 households, so a 30-50 household village stays around 1 ms.

@@ -1,6 +1,6 @@
 # Autonomous Occupations and Survival-Aware Work Decisions
 
-**Status: implemented (2026-11-02), awaiting owner review.** Branch `feature/autonomous-occupations`, from `develop`. Not merged.
+**Status: implemented (2026-11-02), awaiting owner review.** Branch `feature/autonomous-occupations`, merged into `develop`.
 
 Code:
 - `scripts/domain/building_tiers.gd`: the three new hand-work stages.
@@ -156,7 +156,7 @@ The fishing loss is the double count removed. Game rises where towns survive tha
 
 *Its open decisions were made in the sixth round (above).*
 
-The owner's overnight brief on Priority 5 and the remaining founding-economy problems. It authorized the scoped changes below on this branch, no merge. Ownership, communal contributions, markets and treasury spending are untouched; the treasury roadmap (`docs/TREASURY_AUDIT.md`) stands.
+The owner's overnight brief on Priority 5 and the remaining founding-economy problems. It authorized the scoped changes below on this branch, no merge. Ownership, communal contributions, markets and treasury spending are untouched; the treasury roadmap (`docs/archive/TREASURY_AUDIT.md`) stands.
 
 **What changed, and whether it changes decisions:**
 
@@ -228,7 +228,7 @@ Starting cargo `--provisions`, people at year 6, paired against today's (300 foo
 | food 400 (others today's) | −4.3 | −6.0 | −8.9 |
 
 - **No cargo helps reliably, and more food alone does not help.** With more food, hardship reads lower at founding and more families take non-food or comfort work (founding herders rise); losing a third of the food costs little. Tools and wood traded away cost the most on hard land.
-- **So** the founding fragility is about which work families take up in the first weeks, not the size of the larder. An expedition-provisioning decision would mostly be a trade-off the player cannot judge from these results. Not worth developing now; the treasury's founding allocation (`docs/TREASURY_AUDIT.md`) acts on the same weeks more directly.
+- **So** the founding fragility is about which work families take up in the first weeks, not the size of the larder. An expedition-provisioning decision would mostly be a trade-off the player cannot judge from these results. Not worth developing now; the treasury's founding allocation (`docs/archive/TREASURY_AUDIT.md`) acts on the same weeks more directly.
 
 ### Player agency: see `docs/PLAYER_AGENCY_AUDIT.md`, Round 5
 
@@ -251,7 +251,7 @@ The owner's brief "Decisions on Priority 4; the Town Treasury; Priority 5". It c
 - the founding food warning;
 - appeals, single against repeated;
 - kept hunting grounds;
-- the treasury audit (`docs/TREASURY_AUDIT.md`);
+- the treasury audit (`docs/archive/TREASURY_AUDIT.md`);
 - why hunting, fishing and herding cost towns people.
 
 Nothing in the rules families decide by was changed. Two candidate changes were measured as comparison metas only.
@@ -370,7 +370,7 @@ Nothing in the rules families decide by was changed. Two candidate changes were 
 - **Informed play** (appeals and land) under all rules: +7.4 / +6.6 / +18.4 people.
 - **Keeping the woods round lodges early:** +6.8 / +13.8 / +1.1. The card's late timing gives almost nothing: 0 / +1.1 / +1.2.
 - **A single appeal against repeated ones:** below.
-- **Resource-backed subsidies (untested; `docs/TREASURY_AUDIT.md`).** The founding fragility is about how fast food work becomes proper work, and whether a family off food work can be carried. An allocation of wood and tools for field improvements at founding acts on exactly that, through families' existing affordability reasoning. So would, later, food set aside for a family establishing food work. Both should be measured with the treasury's first version on these seeds.
+- **Resource-backed subsidies (untested; `docs/archive/TREASURY_AUDIT.md`).** The founding fragility is about how fast food work becomes proper work, and whether a family off food work can be carried. An allocation of wood and tools for field improvements at founding acts on exactly that, through families' existing affordability reasoning. So would, later, food set aside for a family establishing food work. Both should be measured with the treasury's first version on these seeds.
 
 ### For the owner (Priority 5)
 
@@ -383,7 +383,7 @@ Nothing in the rules families decide by was changed. Two candidate changes were 
 2. **The hunting-grounds warning should come earlier** (interface only, recommended): when woodcutters begin felling within a worked lodge's reach, not after a third of its yield is gone. The evidence: keeping early saves the hunting towns; keeping on today's card does not.
 3. **Shared woods counted per lodge:** a correctness fix to what families expect from hunting (each lodge's share of the woods it shares). It changes what lodges are judged to yield, not production numbers. Approval wanted.
 4. **The low-tool trap:** the protected reserve can block every improvement in a town that makes tools by hand only. Investigate before changing.
-5. **The treasury foundation:** `docs/TREASURY_AUDIT.md`, decisions listed there.
+5. **The treasury foundation:** `docs/archive/TREASURY_AUDIT.md`, decisions listed there.
 
 ## Fourth Round, Phase 2 (2026-11-01): Early Food Warning, Cards, Kept Woods, Focused Appeals
 

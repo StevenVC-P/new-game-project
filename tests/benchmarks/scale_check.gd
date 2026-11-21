@@ -1,6 +1,6 @@
 extends SceneTree
 
-# S19 scale check (master roadmap Phase 1; replaces the stale docs/HOUSEHOLD_SIM_BENCHMARK.md): what a
+# S19 scale check (master roadmap Phase 1; replaces the stale docs/archive/HOUSEHOLD_SIM_BENCHMARK.md): what a
 # day of today's game costs as a town grows. Towns of 10 to 800 households, families leading, social
 # life on, a private compact with its market and commons, on a town map, with plenty in store so the
 # size holds; each plays 60 days. Reports the ordinary day, the month's turn (the 1st), memory, and how
