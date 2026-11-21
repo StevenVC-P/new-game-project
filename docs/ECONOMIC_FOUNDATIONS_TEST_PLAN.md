@@ -18,7 +18,7 @@ All commands are in `docs/TESTING.md`. Tests extend `SceneTree` and exit non-zer
 | Family-led towns over years | `tests/sim/wisdom_check.gd`, `intervention_check.gd` (6 years with a year-3 snapshot, `--conditions=ordinary/stressed/difficult`, `--disrupt=`, `--meta=` switches, `--seed=N --trace`) | The engine for Level 3: one 6-year run gives both the 3- and 6-year results |
 | Player stand-in | `tests/sim/stand_in_player.gd` (acts only through real controls) | Player policies in comparisons |
 | Longer runs | `tests/sim/settlement_growth_run.gd` | Level 4, after a check of how far it runs reliably |
-| Performance | `tests/benchmarks/household_sim_benchmark.gd`, `docs/HOUSEHOLD_SIM_BENCHMARK.md` (2.2 ms daily tick at 100 households) | Baseline and per-milestone re-runs |
+| Performance | `tests/benchmarks/household_sim_benchmark.gd`, `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md` (2.2 ms daily tick at 100 households) | Baseline and per-milestone re-runs |
 | Map checks | `map_luck_check`, `town_map_probe`, regional fingerprint tests | Re-run whenever town map generation changes (S5) |
 
 **Gaps this plan fills** (built in sprint S1a; see section 9):

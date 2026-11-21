@@ -107,6 +107,8 @@ S7, S8 and S9 go in order; no food exchange is pulled forward into S7. Low-contr
 
 ## 5. Tracking
 
+**Status as of 2026-11-21:** S1a–S9, S10, S12, S13 and S14 are built and on `develop`. S11 is built and switched off. S15 onward are planned. The order of all work is `docs/MASTER_ROADMAP.md`. The status cells below record each sprint at the time and aren't kept up to date.
+
 Status: Planned, Active, Complete, Blocked. Complexity: S (days), M (about a week), L (more). ◆ = review point for the owner (merge to `develop`).
 
 | Sprint | Epic | Status | Depends on | Acceptance (short) | Validation | Commit | Follow-up |
@@ -136,7 +138,7 @@ Status: Planned, Active, Complete, Blocked. Complexity: S (days), M (about a wee
 | S16 Tool tiers and quality ◆ | E10, E11 | Planned | S15 | Wood and iron tools differ in cost, life and productivity; families choose by values | Report | — | — |
 | S17 Wood species | E3 | Planned | S2, S4 | Species by climate and soil; each has a distinct use (durability, handles, baskets, fuel) | Report | — | — |
 | S18 Values from experience | E11 | Planned | S7, S9 | Economic experience moves values (e.g. hunger under hoarding → private holdings) | Report: culture drift by policy | — | — |
-| S19 Scale check | E12 | Planned | Track B | Tick cost at 100 households within the benchmark's budget | `HOUSEHOLD_SIM_BENCHMARK.md` | — | — |
+| S19 Scale check | E12 | Planned | Track B | Tick cost at 100 households within the benchmark's budget | `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md` | — | — |
 | V0 Observe | E13 | Planned; **not authorized** ([proposal](economic_foundations/E13_local_value.md)) | S9b reviewed; owner authorizes | Harness only: monthly raw inputs logged, the proposal's eight questions answered | Gameplay logs identical with it on or off; report reviewed | — | — |
 | V1 Town Reference ◆ | E13 | Planned | V0 | Local values in market and wealth; signals preserved; food floats | Pooled towns identical day for day; saves and determinism hold; owner reviews how far exchange diverges from values | — | — |
 | V2 Work Decisions ◆ | E13 | Planned | V1; timing set by V0 | One reasoned term; old scarcity terms retired one at a time | Fixed weights; matched on/off runs; no boom-and-bust cycle; callings, values and survival remain meaningful | — | — |

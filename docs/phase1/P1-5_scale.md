@@ -1,6 +1,6 @@
 # P1-5: Scale Check and Scale Benchmark
 
-Branch `feature/p1-scale`. This replaces `docs/HOUSEHOLD_SIM_BENCHMARK.md`, which measured a classic-rules town with no map and is retired. It answers master roadmap decision 6: can the architecture hold millions of inhabitants, concentrated or distributed? It reports measurements in full, with no target to hit. Timings were taken alongside three simulation processes on an i9-12900K, so absolute times are pessimistic and the trend with size is what counts.
+Branch `feature/p1-scale`. This replaces `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`, which measured a classic-rules town with no map and is retired. It answers master roadmap decision 6: can the architecture hold millions of inhabitants, concentrated or distributed? It reports measurements in full, with no target to hit. Timings were taken alongside three simulation processes on an i9-12900K, so absolute times are pessimistic and the trend with size is what counts.
 
 ## S19: a day of today's game by town size
 

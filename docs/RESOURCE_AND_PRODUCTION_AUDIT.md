@@ -21,7 +21,7 @@ Evidence: **[code]** read in code; **[doc]** a document's claim; **[inferred]** 
 | `TOWN_BUILDING_MODEL.md` | Construction, logistics, paths, woodland, tilling, fences | **Current, Implemented.** |
 | `TOWN_MAP.md`, `REGIONAL_MAP.md`, `WORLD_MAP.md` | Map scales and tile data | **Current.** The world/regional maps carry geography only; their economic and political layers are Planned. |
 | `FAMILY_INFLUENCE_PROTOTYPE.md`, `COMMUNITY_PRIORITIES.md`, `GUIDING_WISDOM.md`, `HOME_SITES.md` | The player's levers and the commons-versus-own split | **Current, Implemented.** |
-| `TREASURY_AUDIT.md`, plus branch `docs/property-and-communal-resources` | Household property, private exchange, treasury | **Planned and agreed, not built or authorized.** |
+| `docs/archive/TREASURY_AUDIT.md`, plus branch `docs/property-and-communal-resources` | Household property, private exchange, treasury | **Planned and agreed, not built or authorized.** |
 | `archive/RESOURCE_HOUSEHOLD_LABOR_TRADE_MODEL.md` | Describes the code's resources, labor and trade | **Outdated** (last edited 2026-10-20). It predates land, trade, wool, larders and family choice. |
 | `GOODS_AND_PRODUCTION_EXPANSION_MODEL.md` | Planned goods (wheat, bread, fish, planks, clay, pottery…) | **Speculative/partial** (2026-05-30). Its stone and craft chain exists in code; most of its goods don't. |
 | `GOODS_DEMAND_AND_NEED_BUCKETS_MODEL.md`, `soft_need_consumption_model.md` | Need buckets | **Partially implemented** (May 2026). The buckets exist; only food, household goods and clothing are consumed. |
