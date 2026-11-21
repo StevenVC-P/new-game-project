@@ -89,3 +89,13 @@ Same 30 towns, each wisdom held from founding, effort off and on (labels `WN-<wi
 - **Pride and Prepare cancel the cost of working to need. Endure halves it, Respect cuts it by about a third.** Endure works only while the town is short, by design, so in fed towns families still ease off.
 - **Respect misses the families that ease off.** It asks the poorer half to work, but the families easing off are the comfortable ones (20 lazy, as with no wisdom).
 - **The wisdoms differ a lot on their own (effort off).** Endure 800 and Respect 713 beat no wisdom (684). Pride 593 and Prepare 635 fall short of it. Prepare also loses 24 people to cold against 5, and holds far less in the community's stores (40k). That's the existing wisdoms' behaviour, not working to need, and it's worth a look before the wisdoms are the player's main levers.
+
+## Second reading (balance review, 2026-11-21)
+
+- **Pride doesn't close the gap the player faces.** With no wisdom, working to need takes a town from 684 to 587 people. Holding Pride gives 609, which recovers 22 of the 97 (about +4%), not all of them. The "closes the gap entirely" above compares Pride with effort on against Pride with effort off (593), which already costs 91 people against no wisdom.
+- **Pride works by turning working to need off.** Every family is dedicated or eager under it (171 / 9 / 0 / 0), so effort's stages never bite.
+- **Endure is the strongest lever with effort on:** 733 people, the best of every effort-on row, with no cold deaths.
+- **Prepare's gain costs lives:** with effort on it has 27 cold deaths against 6 with no wisdom. The text above gives the cold deaths only for effort off.
+- **A thinner buffer:** with no wisdom, effort on cuts the median food days in store from 46 to 30. By the fragility principle that's a cost, and it isn't split by ordinary against stressed towns.
+- **Every run had families leading.** The default game is the builder, where no wisdom lever exists, so it takes the full cost with nothing against it. Nothing combining the builder, effort and the tax stances has been run.
+- The no-wisdom and Pride rows come from earlier commits than the other wisdoms (10ee77b and 25a5d1c against 759421d). Pride's appeal didn't change in between, but they weren't re-run at the final commit.

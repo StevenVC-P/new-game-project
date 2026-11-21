@@ -52,7 +52,7 @@ A designation-driven civilization simulation, not command and control. The playe
 - **C6. The player trades, and bandits raid, the whole store** (`TownTrade`, `TownDefense`). Once households hold goods in the store, the player may trade only the community's share, and a raid's loss must fall on the owners.
 - **C7. Respected voices blur reputation and authority.** See section 3.
 
-`docs/ECONOMY_MODEL.md` decision 4 ("Hamlet: the player assigns families directly") is already superseded in play by families leading (owner, 2026-10-30) but not yet rewritten. It's listed among the conflicts in `docs/FAMILY_INFLUENCE_PROTOTYPE.md`; nothing new here.
+`docs/ECONOMY_MODEL.md` decision 4 ("Hamlet: the player assigns families directly") was superseded in play by families leading (owner, 2026-10-30), and holds again since the builder direction made the player the builder by default (2026-11-16). It's listed among the conflicts in `docs/FAMILY_INFLUENCE_PROTOTYPE.md`; nothing new here.
 
 ### Duplication to avoid
 

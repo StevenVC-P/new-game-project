@@ -44,6 +44,12 @@ Divergence check, Shared compact, ordinary condition, 5 environments × 3 starts
 - **Holding back half with no player watching makes things worse.** That's expected: the release is for a player who keeps stores for a hard winter, and these runs have no player.
 - Fifteen towns is a small sample, and any change to who eats when shifts every later decision, so single towns can't be read as cause and effect. The direction (fewer people, more failures) is consistent across the totals.
 
+## Second reading (balance review, 2026-11-21)
+
+- **The robust costs of the stances are hunger and asking, more than people.** Hunger deaths 10 → 19, days short 2519 → 4104, and help asks 639 → 7223 (eleven times as many). The people total (344 → 312) rests on 15 towns, and much of it may come from one or two of them. Check town by town before reading it as a trend.
+- **Holding back half isn't simply worse.** It has the fewest hunger deaths of the three (8), but the most towns failed (7), the fewest people (291) and the most days short (5276). With no player acting, the runs can't judge the lever.
+- **Run before working to need.** How the stances interact with `HouseholdEffort` (both read what a family holds) is unmeasured.
+
 ## Left for later (owner, 2026-11-19: staged)
 
 - **Stage 2, neighbours notice:** resentment of hoarders, standing for the proud (TownRegard).

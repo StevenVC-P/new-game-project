@@ -2,17 +2,22 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-16.* On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-21.* This file describes `develop` once `docs/builder-docs-cleanup` merges, which brings the builder, tax and working-to-need branches with it. On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
 
 **The builder direction** (owner, 2026-11-16; `docs/BUILDER_DIRECTION.md`). After playtest run 1 left the owner feeling unneeded, the game became a settlement builder whose citizens are families. B1 is on `feature/builder-direction` (from `develop`, unmerged):
 - the player builds by default, and families leading is a Town rules choice;
 - `HomeLadder` ranks homes as settlers, established or prosperous from the needs they had;
-- town pages: Overview, Families and Planning;
+- town pages: Overview, Families and Planning, plus Community (tax and giving back only) while the town has a compact;
 - the vision and philosophy docs were rewritten (decision 6).
 
-Results and two open owner calls (does living well grow the town; a tool reserve for workshops) are in that doc. The playtest build is `playtest/2026-11-16-builder` (B1 plus replay start; throwaway). `feature/leadership-responses` stays unmerged (decision 5). Everything below predates the change.
+Results and two open owner calls (does living well grow the town; a tool reserve for workshops) are in that doc. The playtest build is `playtest/2026-11-16-builder` (B1 plus replay start; throwaway). `feature/leadership-responses` stays unmerged (decision 5). Everything after the next bullet predates the change.
+
+**Tax, giving back and working to need** (owner, 2026-11-19 and 11-20; on `feature/tax-and-release`, stacked on the builder branch):
+- the compact is off the founding window, and towns start at Shared 60%; one release percentage of the community's holdings is open to families; families draw by culture (hoarders first, the proud last) (`docs/TAX_AND_RELEASE.md`);
+- families work only as hard as they need, in four stages, and every guiding wisdom pushes production where it bears on the family (`HouseholdEffort`, `docs/WORK_TO_NEED.md`);
+- open: builder towns have no cultural lever, because wisdom needs the social system, which is off there. Each doc's *Second reading* section holds the balance review's caveats.
 
 **Master roadmap Phases 1–3 (authorized 2026-11-07; Phase 4 is not).** The order of all work is `docs/MASTER_ROADMAP.md`. Each sprint merges into `develop` at its gate.
 - **On `develop`:** Phase 1 (`docs/phase1/`: land from position without floors, the land-use record, Stage C foundations, E13 V0, scale check and benchmark, X1 and X4), and S13 fish and game stocks.
@@ -21,8 +26,7 @@ Results and two open owner calls (does living well grow the town; a tool reserve
   - Led towns: 12 of 15 ok and 871 people, against 6 of 15 and 222 for unled towns.
   - The owner's test, play mattering more than the site, is only half met: play now matters about as much as the site. Open questions are in that doc.
   - Offices chosen from families high in prestige are a future system, not built.
-- **Next: the owner's playtest.** Phase 2 halved the unattended baseline (6 of 15 towns ok at year 6, median 0 people). Whether that is too harsh is the first question. The gathering's view lost its comparison and is a Town rules choice, not the default.
-- **Playtests deferred, not dropped:** checkpoints 0 and 1 are owed when the owner returns.
+- **The owner's playtest** was held on 2026-11-16 (run 1, unled on easy land: stable and small, "I just felt unneeded"), and it led to the builder direction. Runs 2 and 3 are still to come. The gathering's view lost its comparison and is a Town rules choice, not the default.
 
 - **Economic Foundations:** backlog and sprint cards in `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`, tests and evidence in `docs/ECONOMIC_FOUNDATIONS_TEST_PLAN.md`, sprint reports in `docs/economic_foundations/`.
 - **Design baseline for the economy and geography work:** `docs/RESOURCE_AND_PRODUCTION_AUDIT.md` (2026-11-02).
@@ -61,12 +65,11 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 - Decoration never shows what the tile data doesn't hold (enforced by tests).
 - Saves: named slots plus one autosave each season and on quit.
 
-## In Flight (unmerged, as of 2026-11-20)
+## In Flight (unmerged, as of 2026-11-21)
 
 Each line: branch (worktree), what it holds, what it waits for. Remove a line when its branch merges or is dropped.
 
-- `feature/builder-direction` (`ngg-builder`): B1, the player builds by default, with the home ladder (`docs/BUILDER_DIRECTION.md`). Waits on two owner calls in that doc, then a merge word. Its `AGENTS.md` North Star is updated for the builder direction.
-- `feature/tax-and-release` (`ngg-tax`, stacked on the builder branch): the compact off founding, the release lever, culture-driven drawing (`docs/TAX_AND_RELEASE.md`), and working to need with `HouseholdEffort` (`docs/WORK_TO_NEED.md`). The hoarder cost was accepted, which is not a merge word. Open question: builder towns have no cultural lever.
+- `docs/builder-docs-cleanup` (`ngg-tax-docs`): `develop`, the builder branch and the tax branch merged together, plus the docs cleanup and the compact save test. Merging it is the owner's merge word for all three.
 - `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
 - `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
 
@@ -94,5 +97,4 @@ Each line: branch (worktree), what it holds, what it waits for. Remove a line wh
 Code gotchas live with the code they concern, in `.claude/rules/` (saves, maps and determinism, the main scene, simulation, tests). Only project-level risks stay here.
 
 - **Flaky test:** `tests/world_map_flow_validation.gd`, wheel-zoom drift (fails about 2 runs in 8 on a busy machine). It waits a frame count instead of for the animation to end.
-- **Stacked branches:** the unmerged work under In Flight builds on itself. Merge it in order, and re-run the test gate after each step.
 - **Python on Windows:** write files with `newline=''`.

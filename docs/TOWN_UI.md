@@ -1,6 +1,6 @@
 # Town Interface
 
-The town view's interface after the redesign of 2026-10-30 (owner brief: make the household simulation understandable without hiding it). The map stays the centre; a top bar says where and when; a sidebar with four pages answers what is happening, why, what families are doing and why, and what the player can do about it.
+The town view's interface after the redesign of 2026-10-30 (owner brief: make the household simulation understandable without hiding it). The map stays the centre; a top bar says where and when; a sidebar with up to four pages (which ones depends on the town's rules, `TownSidebar.get_tabs`) answers what is happening, why, what families are doing and why, and what the player can do about it.
 
 ## Layout
 

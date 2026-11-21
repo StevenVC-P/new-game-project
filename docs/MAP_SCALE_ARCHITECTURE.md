@@ -42,7 +42,7 @@ Sources were developer statements, the store page, devlogs and player reports. T
 
 - **Individually simulating everyone.** Syx reaches tens of thousands, and our target is many times that. Our route through Houses and groups stays right, and Syx shows the limit of the alternative.
 - **A split in truth between city and world.** The views may be separate; the facts may not.
-- **The player placing every room and zone.** Families lead in this game.
+- **The player placing every room and zone.** Families led when this was written. Since 2026-11-16 the player builds the town (`docs/BUILDER_DIRECTION.md`), so this item is open again at the scale of rooms and zones.
 - **One city per game.** Our vision requires several settlements.
 
 ## 2. Current State

@@ -1,5 +1,7 @@
 # Family Influence Prototype
 
+> **2026-11-16:** the player builds by default; families leading is a Town rules choice (Esc > Town rules, or `-- --families-lead`; `--classic` is gone). See `docs/BUILDER_DIRECTION.md`. What follows describes the families-lead rules and when they were the default.
+
 A small, reversible experiment to answer one question (owner, 2026-10-28):
 
 > **Can the player experience meaningful agency and satisfaction by influencing families to develop a settlement rather than directly constructing everything?**

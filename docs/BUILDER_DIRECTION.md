@@ -46,7 +46,7 @@ The owner's answers:
 2. Yes.
 3. "Better work and contentment only, for now; eventually building upgrades will be connected, including maintaining higher tiers."
 4. "Not yet, home is really tied to culture, so we may need extra thought here." What a home needs should come to differ by a family's values; that is open design work, not B1.
-5. "This part just feels really messy on the UI, or at least I felt uncertain." Built as: a town the player builds has no Community page (priorities, asks, stores rule, wisdom, regard). Those stay for towns where families lead. `feature/leadership-responses` stays unmerged.
+5. "This part just feels really messy on the UI, or at least I felt uncertain." Built as: a town the player builds has no Community page (priorities, asks, stores rule, wisdom, regard). Those stay for towns where families lead. Since `TAX_AND_RELEASE.md` (2026-11-19), a builder town with a compact, which every town founded through the window has, shows the page again with only the tax and giving back. `feature/leadership-responses` stays unmerged.
 6. "Rewrite them now, then after I play we can adjust again." Done the same day.
 
 ## Tonight, before anything was built
@@ -79,6 +79,13 @@ What this shows:
 - **Answering needs doesn't grow the town.** Where both survive, the two builders end the same size (Dust Basin 85 and 87 both times). Newcomers come from a regional pool of 5 families that refills by one every four months (`HouseholdMigration`), about 14 arrivals in three years however attractive the town is, so every well-run town ends near the same size. Living better shows in the homes, not yet in the town's size.
 - **Answering needs costs fragile towns.** Labor and wood spent on folds, carvers and extra toolmakers cost two more towns (Taigard twice, Horn of Sabre once, against Western Shore and Horn of Sabre for both).
 - **Carvers can wreck the tool supply.** A carver uses a tool for every item (two a day, against a toolmaker's one), and nothing holds tools back for upkeep, as wood is held back for the hearths. The first needs-answering stand-in emptied the tool store and starved its towns. The Overview's answer for household goods now warns of it.
+
+### Second reading (balance review, 2026-11-21)
+
+- **"The ladder adds people on its own" has no proper control.** The 75 against 66 compares the basic builder with the ladder against the needs-answering builder without it. The missing run is the basic builder with the ladder off. Until it exists, the ladder's own effect on people is unmeasured.
+- **Good play loses here.** Answering needs ends with fewer towns ok (16/20 against 18/20) and fewer people (66 against 75) than basic play. That's the opposite of what the builder direction wants, as the results above already say.
+- **Owner call 1 may not open a gap.** Widening the newcomer pool per established-or-better home also rewards the basic builder, which already holds 248 established homes against 72 for the needs-answering one.
+- No deaths or departures are reported, and the runs' commits and arguments aren't recorded.
 
 ### For the owner
 
