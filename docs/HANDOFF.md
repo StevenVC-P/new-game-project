@@ -57,11 +57,10 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 
 Each line: branch (worktree), what it holds, what it waits for. Remove a line when its branch merges or is dropped.
 
-- `feature/builder-direction` (`ngg-builder`): B1, the player builds by default, with the home ladder (`docs/BUILDER_DIRECTION.md`). Waits on two owner calls in that doc, then a merge word. Its `AGENTS.md` still describes the families-lead North Star; update it when this merges.
+- `feature/builder-direction` (`ngg-builder`): B1, the player builds by default, with the home ladder (`docs/BUILDER_DIRECTION.md`). Waits on two owner calls in that doc, then a merge word. Its `AGENTS.md` North Star is updated for the builder direction.
 - `feature/tax-and-release` (`ngg-tax`, stacked on the builder branch): the compact off founding, the release lever, culture-driven drawing (`docs/TAX_AND_RELEASE.md`), and working to need with `HouseholdEffort` (`docs/WORK_TO_NEED.md`). The hoarder cost was accepted, which is not a merge word. Open question: builder towns have no cultural lever.
 - `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
 - `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
-- `chore/claude-setup` (`ngg-claude-setup`): the Claude Code setup (rules by area, skills, git guard hook).
 
 ## Where Things Are
 
@@ -72,7 +71,7 @@ Each line: branch (worktree), what it holds, what it waits for. Remove a line wh
   - `tests/sim/intervention_check.gd` (`--leave-out`, `--veto`, `--meta`, `--trace`, `--trace-tools`, `--provisions`).
 
   A 12-town, 6-year run takes 20–60 minutes per process. Run them in parallel from separate `git worktree`s.
-- **Worktrees:** about 60 beside the main folder (`git worktree list`), 42 of them detached run copies (`ngg-*-runs*`, `ngg-*-base`, `ngg-lr-*`, `ngg-agency-*`). Detached ones are safe to remove once their results are in a doc. Pruning them waits for the owner's word.
+- **Worktrees:** the detached run copies were pruned on 2026-11-21 (owner's word), except `ngg-auth-runs`, which holds unrecorded run logs. Remove run worktrees once their results are in a doc (`matched-runs` skill).
 - **Merged feature branches** are kept for reference.
 - **Saves were cleared for the playtest** (owner, 2026-11-08). The old day-82 town is in `saves_backup_2026-11-08/` beside `saves/`.
 - **Deferred map work:**
