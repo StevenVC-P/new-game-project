@@ -5,8 +5,8 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** FL2 with an engineer (ngg-s-fl2); SCALE1 harness with an engineer (ngg-s-scale1); IND1 brief with the designer (`docs/sprint/briefs/IND1_industries.md`). Base gate green: 71 of 71 at c148c27.
-- **Next:** IND1a build (after FL2 merges: both touch economy_balance.gd); FL2 measure; SCALE1 runs; GEO1 brief
+- **Now:** FL2 (ngg-s-fl2), SCALE1 harness (ngg-s-scale1), IND1a cloth (ngg-s-ind1a), each with an engineer. IND1 brief done (42a3548). Base gate green: 71 of 71 at c148c27.
+- **Next:** FL2 measure; SCALE1 runs; IND1a matched arms A-D; GEO1 lenses; IND1b pottery
 - **Waiting on the owner:** none yet
 - **Running:** three agents (see Active work)
 - **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD.
@@ -25,7 +25,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | id | opportunity | value | cost | risk | depends on | status |
 |---|---|---|---|---|---|---|
 | FL2 | Calling's cost on its card (9b), non-urgent petitions held for the council (10), pause only for councils and urgent petitions; then FL2's measure (12) | H - the owner's open first group; fixes the trap and adds spikes | M | main.gd pause, petitions saves | base gate | next |
-| IND1 | Industries wave 1: textiles, pottery, leather, preservation, milling, charcoal (brief first) | H - mission priority 1; household goods and clothing need real chains | L | economy numbers, city.gd | brief | active (brief) |
+| IND1 | Industries wave 1 (brief `docs/sprint/briefs/IND1_industries.md`): IND1a cloth + honest soft needs; IND1b pottery, jars, spoilage; later leather, smoking, flax, milling | H - mission priority 1 | L | economy numbers, city.gd | brief done | IND1a active |
 | GEO1 | Geography the player reads: overlays (soil, water, deposits, woods, pasture) and site comparison | H - mission priority 2; the owner's "site vs play" test needs a readable site | M | town map view | TOWN_MAP.md | idea |
 | SCALE1 | What breaks as a town grows: run towns to 100 / 500 / 2,000 people, measure food per worker, travel share, wood radius, labour, cost per day | H - mission priority 3, evidence before mechanics | M | none (harness) | none | idea |
 | WATER1 | Water and wells as a common work: fetching distance limits density; wells, then sanitation and disease from density | H - first emergent urban problem | M | errands, city.gd | SCALE1 | idea |
@@ -37,7 +37,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
-| IND1 | systems-designer | (docs only) | ngg-sprint | docs/sprint/briefs/IND1_industries.md | 2026-11-27 |
+| IND1a | godot-engineer | sprint/2026-11-27/ind1a | ngg-s-ind1a | economy_balance.gd (own section), building_tiers, family_initiative, household_economy, home_ladder, city.gd (need readers), goods_need_bucket_helper, culture_effects, building registries, tests/ind1_cloth_validation.gd, docs/INDUSTRIES.md | 2026-11-27 |
 | FL2 | godot-engineer | sprint/2026-11-27/fl2 | ngg-s-fl2 | town_petitions.gd, economy_balance.gd (petition constants), sidebar petition cards, tests/town_petitions*, divergence_check.gd choose_wisely, attention_observer.gd, FAMILIES_LEAD_PLAY/ARCHITECTURE/TESTING | 2026-11-27 |
 | SCALE1 | godot-engineer | sprint/2026-11-27/scale1 | ngg-s-scale1 | tests/sim/growth_pressure_check.gd (new), TESTING.md line | 2026-11-27 |
 
@@ -45,13 +45,17 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 (id, what changed, commit, evidence)
 
 ## Decisions
+- 2026-11-27 parallel work: two engineers may hold different sections of one shared file (FL2: petition constants; IND1a: a new section of economy_balance.gd); no two engineers on city.gd, household.gd, main.gd or persistence at once - wall-clock gain, and merges conflict only by section; reversible by serializing.
 - 2026-11-27 start: the owner hadn't run `sprint.ps1 start`; the director ran it (dry run first, clean), from chore/autonomous-studio + feature/families-lead-play, so the lock and hooks were in place before any work - it only adds safeguards; reversible by the owner's `sprint.ps1 end`.
 
 ## Findings
-(id, finding, numbers, where the detail is)
+- IND1: soft needs are counted lumpily: a town draws max(1, ceil(people/90)) garments a day and a supplied home keeps it 30 days, so one garment a month clothes up to 90 people; household goods likewise (ceil(homes/30)). No craft can be scale-dependent under this rule. Fixed behind `ind1_needs`. (`docs/sprint/briefs/IND1_industries.md`, The problem)
+- IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
 ## Waiting on the owner
-(id, question, options, recommendation, evidence, what the sprint does meanwhile)
+- IND1-1: should cloth rather than raw wool meet the clothing need by default? Recommended: yes, after arm C's measure. Meanwhile: behind `ind1_cloth`, default off.
+- IND1-2: should the honest soft-need count be the default? Recommended: yes; arm B shows its cost first. Meanwhile: `ind1_needs`, default off.
+- IND1-3: the store keeps its jars before homes get pots - a rule or a council lever? Recommended: a rule for now (IND1b).
 
 ## Sprint report
 (Written at close, for the owner: what changed, evidence, costs, decisions made, decisions waiting, what to playtest.)
