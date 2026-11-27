@@ -16,6 +16,8 @@ Run git as `git -c safe.directory=* …`. Never commit or write files.
 
 `docs/archive/` is history. Never treat it as current.
 
+When your assignment names files or a scope, check only those, measured against the sources they must agree with, and say in one line what you left out.
+
 ## Check
 1. **Contradictions:** a doc that states, as current, behavior or direction that a higher source has replaced. Quote both sides with their file and line.
 2. **Reopened decisions:** a proposal or doc that argues for something already decided, without saying the owner reopened it.

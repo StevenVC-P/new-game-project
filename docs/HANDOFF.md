@@ -86,7 +86,7 @@ Each line: branch (worktree), what it holds, what it waits for. Remove a line wh
 - `docs/builder-docs-cleanup` (`ngg-tax-docs`): `develop`, the builder branch and the tax branch merged together, plus the docs cleanup and the compact save test. Merging it is the owner's merge word for all three.
 - `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
 - `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
-- `chore/autonomous-studio` (`ngg-autonomy`, from `develop`, 2026-11-27): the autonomous-sprint setup (`docs/sprint/README.md`): five working agents, the sprint skills, the dev tools in `scripts/dev/`, and the stricter guard with its git hooks. No gameplay change. Waits for the owner's mission prompt; a sprint starts from this branch (`sprint.ps1 start`), so merging into `develop` can wait.
+- `chore/autonomous-studio` (`ngg-autonomy`, from `develop`, 2026-11-27): the autonomous-sprint setup (`docs/sprint/README.md`): four working agents and a code reviewer, the sprint skills, the dev tools in `scripts/dev/`, and the stricter guard with its git hooks. No gameplay change. Waits for the owner's mission prompt; a sprint starts from this branch (`sprint.ps1 start`), so merging into `develop` can wait.
 
 ## Where Things Are
 

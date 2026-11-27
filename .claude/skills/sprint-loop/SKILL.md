@@ -56,7 +56,7 @@ Argument: `$ARGUMENTS` (start: first session of a sprint; resume: the default; n
 
 - **Parallel:** read-only research, design and review agents may run together. Implementation in parallel only when the file claims don't overlap and no claim includes a high-risk file (`AGENTS.md`), each in an isolated worktree (`isolation: "worktree"` on the Agent call; worktrees branch from the current HEAD). Never two engineers on `city.gd`, `household.gd`, `main.gd`, `economy_balance.gd` or `scripts/persistence/`.
 - **File claims** live in BOARD → Active work: one row per running assignment, giving its branch, worktree and owned paths. Before merging a task branch, `git diff --name-only <base>...<task>` must stay inside its claim, or the RESULT must explain why.
-- **Integration:** merge task branches into the base one at a time (`git merge --no-ff`), and run the gate after each merge that touched code. Then `git worktree remove <path>` and `git branch -d <task>`.
+- **Integration:** merge task branches into the base one at a time (`git merge --no-ff`), and run the gate after each merge that touched code. Then `git worktree remove <path>` and `git branch -d <task>`. An isolated agent works in `.claude/worktrees/agent-<id>` on `worktree-agent-<id>` (seen in the dry run). It must commit there; a worktree without changes is removed automatically. Merge that branch like any task branch.
 - **Godot budget:** four processes on the machine, the owner's editor included. The scripts wait for a slot. Keep one gate at a time, and a batch at `-Parallel 2` while a gate may run.
 - **Agent teams** aren't used: subagents with structured results cost less and suit this repo's shared high-risk files.
 
