@@ -2,11 +2,13 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-11-21.* This file describes `develop` once `docs/builder-docs-cleanup` merges, which brings the builder, tax and working-to-need branches with it. On this branch 70 of 70 tests pass (2026-11-21), including save round trips for builder, compact and families-lead towns. On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
+*Last updated: 2026-11-21.* This file describes `feature/families-lead-play`: `develop` (the builder, tax and working-to-need branches merged in `e93bd2c`, the docs cleanup in `f372a27`) plus FL1; 71 of 71 tests pass on this branch (2026-11-21). On `develop`: Phase 0 (Economic Foundations S1a–S9), master roadmap Phase 1 with S13, Phase 2 (S10, S11 off, S12, S14), Player Agency A and B, the player authority work, and founding preparation with keeping a family at its work. 67 of 67 tests pass, along with saves and determinism. `main` is unchanged since 2026-11-02 and awaits the owner's review.
 
 ## Current Objective
 
-**The builder direction** (owner, 2026-11-16; `docs/BUILDER_DIRECTION.md`). After playtest run 1 left the owner feeling unneeded, the game became a settlement builder whose citizens are families. B1 is on `feature/builder-direction` (from `develop`, unmerged):
+**Families lead, you play** (owner, 2026-11-21; `docs/FAMILIES_LEAD_PLAY.md`). The owner liked families leading but play became watching, and wants frequent decisions with spikes of management. FL1 (on `feature/families-lead-play`, unmerged) makes families lead by default again, with petitions families bring, season councils, auto-pause, and the home ladder where families lead. Its stand-in playtest: decisions now come in more than half of all minutes but without spikes; the calling petition is a trap (a "yes" takes a food producer off the land too early), so answering did worse than ignoring; without it, good answers pay (11 of 15 towns ok against 7). The owner's test (play matters more than the site) is not passed. Decisions 9–12 in that doc wait on the owner; the recommendation is FL2 (the calling's cost on its card, non-urgent petitions brought to the council) and a second measure before merging.
+
+**The builder direction** (owner, 2026-11-16; `docs/BUILDER_DIRECTION.md`; a Town rules choice once FL1 merges). After playtest run 1 left the owner feeling unneeded, the game became a settlement builder whose citizens are families. B1 is on `feature/builder-direction` (from `develop`, unmerged):
 - the player builds by default, and families leading is a Town rules choice;
 - `HomeLadder` ranks homes as settlers, established or prosperous from the needs they had;
 - town pages: Overview, Families and Planning, plus Community (tax and giving back only) while the town has a compact;
@@ -43,9 +45,11 @@ Detail on each system is in its doc: `AUTONOMOUS_OCCUPATIONS.md`, `OCCUPATION_RE
 
 ## Open Owner Decisions
 
-Consolidated 2026-11-21, with recommendations fitted to the builder direction. Decide the first group first.
+Consolidated 2026-11-21. Decide the first group first.
 
-**The builder game**
+**Families lead, you play (first):** decisions 9–12 in `docs/FAMILIES_LEAD_PLAY.md`: the calling trap, spikes at the council, keeping the ladder where families lead, and merging after FL2.
+
+**The builder game** (stands for the builder rules)
 1. **Working to need in builder towns.** It is on in every default town (the Shared compact turns it on, `HouseholdEffort.is_on`). It cost 14% of people in families-lead runs, has never been measured under the builder, and the builder has no lever against it (wisdom needs the social system). *Recommended:* measure the builder with effort on and off first. Then tie effort to the home ladder: a family short of its next rung keeps working, so building what creates wants is the lever.
 2. **Living well grows the town** (`BUILDER_DIRECTION.md`, call 1). *Recommended:* first run the missing control (the basic builder with the ladder off). Then draw newcomers by the town's standing (the share of homes above settlers), not by how many homes it has, so answering needs beats building more.
 3. **A tool reserve for workshops** (call 2). *Recommended:* yes, as the hearths have for wood.
@@ -78,12 +82,13 @@ Consolidated 2026-11-21, with recommendations fitted to the builder direction. D
 - Generated continent-style planets with a new seed each launch; the authored planet is the test world.
 - Decoration never shows what the tile data doesn't hold (enforced by tests).
 - Saves: named slots plus one autosave each season and on quit.
+- Families lead by default again; families bring petitions, each season's council sets the town's course, and the builder is a Town rules choice (owner, 2026-11-21: `FAMILIES_LEAD_PLAY.md` decisions 1–8; on `feature/families-lead-play` until it merges).
 
 ## In Flight (unmerged, as of 2026-11-21)
 
 Each line: branch (worktree), what it holds, what it waits for. Remove a line when its branch merges or is dropped.
 
-- `docs/builder-docs-cleanup` (`ngg-tax-docs`): `develop`, the builder branch and the tax branch merged together, plus the docs cleanup and the compact save test. Merging it is the owner's merge word for all three.
+- `feature/families-lead-play` (`ngg-flp`): the proposal, FL1 and its results (`docs/FAMILIES_LEAD_PLAY.md`); it holds all of `docs/families-lead-play`, which can be dropped. Waits on decisions 9–12. The run worktrees `ngg-flp-base` (baseline, `f92f537`) and `ngg-flp-runs` (`cdb749f`) hold the playtest logs; remove them after FL2's measure.
 - `feature/leadership-responses`: asks, records and five tabs. Stays unmerged (builder decision 5).
 - `playtest/2026-11-16-builder` (the main folder): the throwaway playtest build.
 - `chore/autonomous-studio` (`ngg-autonomy`, from `develop`, 2026-11-27): the autonomous-sprint setup (`docs/sprint/README.md`): four working agents and a code reviewer, the sprint skills, the dev tools in `scripts/dev/`, and the stricter guard with its git hooks. No gameplay change. Waits for the owner's mission prompt; a sprint starts from this branch (`sprint.ps1 start`), so merging into `develop` can wait.

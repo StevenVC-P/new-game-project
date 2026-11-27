@@ -29,6 +29,7 @@ func _ready() -> void:
 	menu.quit_requested.connect(quit)
 	menu.families_lead_chosen.connect(choose_families_lead)
 	menu.town_view_chosen.connect(choose_town_view)
+	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.show_start()
 
 func _notification(what: int) -> void:
@@ -56,6 +57,8 @@ func start_game(state: Dictionary) -> void:
 	for _frame in range(2):
 		await get_tree().process_frame
 	game = MainScene.instantiate()
+	# Settings outlive a game and aren't part of a save.
+	game.auto_pause_decisions = bool(load_setting("auto_pause_decisions", true))
 	if not state.is_empty():
 		game.use_authored_world = bool(state["authored_world"])
 		game.world_seed = int(state["world_seed"])
@@ -97,7 +100,7 @@ func open_menu() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view}
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions}
 
 func choose_families_lead(on: bool) -> void:
 	var town: City = game.get_player_city() if game != null else null
@@ -106,6 +109,29 @@ func choose_families_lead(on: bool) -> void:
 	game.set_families_lead(town, on)
 	refresh_town_rules()
 	menu.show_town_rules()
+
+func choose_auto_pause(on: bool) -> void:
+	if game == null:
+		return
+	game.auto_pause_decisions = on
+	save_setting("auto_pause_decisions", on)
+	refresh_town_rules()
+	menu.show_town_rules()
+
+# The player's settings (user://settings.cfg), kept across games.
+const SETTINGS_PATH: String = "user://settings.cfg"
+
+static func load_setting(key: String, default_value: Variant) -> Variant:
+	var config: ConfigFile = ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return default_value
+	return config.get_value("game", key, default_value)
+
+static func save_setting(key: String, value: Variant) -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value("game", key, value)
+	config.save(SETTINGS_PATH)
 
 func choose_town_view(view: String) -> void:
 	var town: City = game.get_player_city() if game != null else null

@@ -85,6 +85,9 @@ const COLD: String = "cold"
 # waiting for its year; what it then chooses is its own weighing. Only at real plenty (sprint S5d): a
 # little spare still weighs in its yearly look, but isn't cause to look again at once.
 const WOOD_PLENTY: String = "wood_beyond_winter"
+# The town backs the family in work it lacks, answering the family's petition (TownPetitions): it
+# looks at its work now, as in danger.
+const BACKED: String = "backed_by_town"
 const WOOD_PLENTY_TRIGGER: float = 0.5
 const TIMBER_FAILING_SHARE: float = 0.5
 
@@ -159,7 +162,7 @@ static func is_due(city: City, household: Household) -> bool:
 # Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger,
 # wood work whose trees are failing (after a season at half its best, or at once with none left).
 static func is_urgent(triggers: Array[String]) -> bool:
-	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY)
+	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED)
 
 static func is_timber_failing(city: City, holding: Building) -> bool:
 	if TownLand.get_reach_kind(holding.type) != TownLand.TIMBER or city.local_map.is_empty():
@@ -207,6 +210,8 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 	var activity: String = FamilyInitiative.get_activity(holding.type)
 	if activity == TownInfluence.ACTIVITY_WOOD and FamilyInitiative.get_wood_plenty(city, household) >= WOOD_PLENTY_TRIGGER and is_short_elsewhere(city, activity):
 		triggers.append(WOOD_PLENTY)
+	if TownPetitions.is_backed_elsewhere(city, household, holding):
+		triggers.append(BACKED)
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).

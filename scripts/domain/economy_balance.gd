@@ -513,6 +513,22 @@ const EFFORT_SURVIVAL_DAYS: float = 30.0
 # Prepare for Hard Times asks a family to work on until it holds this much of its need.
 const EFFORT_PREPARED_PLENTY: float = 1.5
 
+# --- Petitions and councils (TownPetitions; owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md) ---
+# Where families lead, a family brings the player a petition: relief, home land, backing for work
+# the town lacks, or a newcomer asking to stay. A new one opens at most every PETITION_MIN_GAP_DAYS,
+# with at most PETITION_MAX_OPEN open; one left unanswered PETITION_EXPIRY_DAYS lapses and the family
+# goes on as it would have. Relief gives RELIEF_PETITION_DAYS of the family's food from the
+# community's. Backing lasts BACKED_DAYS; a trade is petitioned for once the town would run short of
+# it by WORK_PETITION_SHORTAGE (FamilyInitiative.get_shortage). A council opens at each season's
+# start and stands COUNCIL_DAYS.
+const PETITION_MIN_GAP_DAYS: int = 40
+const PETITION_MAX_OPEN: int = 2
+const PETITION_EXPIRY_DAYS: int = 30
+const RELIEF_PETITION_DAYS: float = 20.0
+const BACKED_DAYS: int = 120
+const WORK_PETITION_SHORTAGE: float = 0.3
+const COUNCIL_DAYS: int = 10
+
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
 # toward a town with BANDIT_MONTHLY_CHANCE by how traders reach it, times the town's temptation

@@ -266,6 +266,11 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	if city.trade.is_trader_here():
 		cards.append(get_trader_card(city))
 
+	# Families' petitions and the season's council (TownPetitions), where families lead.
+	for petition: Dictionary in TownPetitions.get_cards(city):
+		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
+		cards.append(make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]))
+
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])
 	var want_plot: int = city.construction.families_without_plot

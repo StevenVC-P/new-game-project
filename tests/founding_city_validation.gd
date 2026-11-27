@@ -64,15 +64,15 @@ func test_pending_site_creates_player_city() -> void:
 	_check(main.selected_city_index == 1, "founded city should become selected city")
 	_check(main.current_view == MainScript.VIEW_CITY, "founding should enter city view")
 	_check(main.simulation_clock.is_paused, "a newly founded town should start paused")
-	# The player builds the town by default (docs/BUILDER_DIRECTION.md); families leading is a choice
-	# in Town rules.
-	_check(not founded_city.influence.enabled and not founded_city.social.enabled and not founded_city.hand_method_fallback, "a new town should be the player's to build")
-	_check(HomeLadder.is_on(founded_city), "with the home ladder")
+	# Families lead by default (docs/FAMILIES_LEAD_PLAY.md); the player building the town is a choice
+	# in Town rules (docs/BUILDER_DIRECTION.md). The home ladder runs under both.
+	_check(founded_city.influence.enabled and founded_city.social.enabled and founded_city.hand_method_fallback, "a new town should be one where families lead")
+	_check(HomeLadder.is_on(founded_city) and TownPetitions.is_on(founded_city), "with the home ladder and petitions")
 	_check(main.get_player_city() == founded_city, "the Town rules page should apply to the player's town")
-	main.set_families_lead(founded_city, true)
-	_check(founded_city.influence.enabled and founded_city.social.enabled and founded_city.hand_method_fallback and not HomeLadder.is_on(founded_city), "families leading turns both prototypes on and the ladder off")
 	main.set_families_lead(founded_city, false)
-	_check(not founded_city.influence.enabled and not founded_city.social.enabled, "and the builder's rules come back when switched back")
+	_check(not founded_city.influence.enabled and not founded_city.social.enabled and not founded_city.hand_method_fallback and HomeLadder.is_on(founded_city) and not TownPetitions.is_on(founded_city), "the player building the town turns both prototypes and petitions off, and keeps the ladder")
+	main.set_families_lead(founded_city, true)
+	_check(founded_city.influence.enabled and founded_city.social.enabled, "and families lead again when switched back")
 	main.free()
 
 func test_second_player_city_is_prevented() -> void:
@@ -117,8 +117,8 @@ func test_town_rules_page_reports_the_choice() -> void:
 	rules_button.pressed.emit()
 	var chosen: Array = []
 	menu.families_lead_chosen.connect(func(on: bool) -> void: chosen.append(on))
-	_menu_button(menu, "Classic").pressed.emit()
-	_check(chosen == [false], "choosing Classic should be reported to the app")
+	_menu_button(menu, "You build the town").pressed.emit()
+	_check(chosen == [false], "choosing to build the town should be reported to the app")
 	menu.free()
 
 # The live button whose text ends with `text` (the page may still hold the previous page's

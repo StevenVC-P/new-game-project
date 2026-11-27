@@ -64,15 +64,14 @@ func test_on_only_where_the_player_builds() -> void:
 	var city: City = town()
 	_check(HomeLadder.is_on(city), "a town the player builds, with a map, has the ladder")
 	city.influence.enabled = true
-	_check(not HomeLadder.is_on(city), "a town where families lead does not")
-	_check(not HomeLadder.is_on(ConstructionTest.make_city(false)), "nor a town without a map")
+	_check(HomeLadder.is_on(city), "and so does a town where families lead (owner, 2026-11-21)")
+	_check(not HomeLadder.is_on(ConstructionTest.make_city(false)), "but not a town without a map")
 	var off: City = town()
 	off.set_meta("no_home_ladder", true)
 	_check(not HomeLadder.is_on(off), "and comparisons can switch it off")
-	var household: Household = city.households[0]
-	city.influence.enabled = true
+	var household: Household = off.households[0]
 	household.ladder_rung = 2
-	_check(HomeLadder.get_output_factor(city, household) == 1.0 and HomeLadder.get_attraction(city) == 0, "where it is off, a rung changes nothing")
+	_check(HomeLadder.get_output_factor(off, household) == 1.0 and HomeLadder.get_attraction(off) == 0, "where it is off, a rung changes nothing")
 
 func test_a_day_records_what_a_home_had() -> void:
 	var city: City = town()
@@ -203,7 +202,9 @@ func test_goods_wear_out_slowly() -> void:
 		house(household)
 	_check(city.get_household_goods_need_demand() == 1, "so the town's homes want one a day between them")
 	city.influence.enabled = true
-	_check(city.get_household_goods_need_demand() == city.households.size(), "where families lead, the old count stands")
+	_check(city.get_household_goods_need_demand() == 1, "and where families lead too, now the ladder runs there")
+	city.set_meta("no_home_ladder", true)
+	_check(city.get_household_goods_need_demand() == city.households.size(), "with the ladder off, the old count stands")
 
 func test_the_player_sees_what_homes_lack() -> void:
 	var city: City = town()
