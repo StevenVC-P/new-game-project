@@ -5,27 +5,47 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** (no sprint running; this is the template `sprint.ps1 start` stamps)
-- **Next:** paste the mission prompt and run `/sprint-loop start`
-- **Waiting on the owner:** none
-- **Running:** none (background batches with their `test-logs/div/<label>/run.txt`)
+- **Now:** FL2 with an engineer (ngg-s-fl2); SCALE1 harness with an engineer (ngg-s-scale1); IND1 brief with the designer (`docs/sprint/briefs/IND1_industries.md`). Base gate green: 71 of 71 at c148c27.
+- **Next:** IND1a build (after FL2 merges: both touch economy_balance.gd); FL2 measure; SCALE1 runs; GEO1 brief
+- **Waiting on the owner:** none yet
+- **Running:** three agents (see Active work)
+- **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD.
 
 ## Mission
-(The owner's mission prompt, verbatim or as scope, authority and budget lines.)
+Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Open-Ended R&D Sprint"), as scope, authority and budget:
+- **Authority:** design and implement new systems, expand existing ones, new industries, resources, geography and map features, economic relationships, population and settlement mechanics, player interactions and UI; refactor experimental systems; provisional balance; historically plausible mechanics; simulation and test tools; reject failed experiments; pursue opportunities not named. Ordinary design and implementation decisions are delegated: when uncertain, assume, document, continue.
+- **Baseline:** include families-lead-play (done at start). Decisions 1–8 preserved. Decisions 9–12: implement the recommended options behind switches, consistent with the game's identity. Resolve stale or conflicting docs. **Phase 4 (grouped families) stays off-limits**; near a protected boundary, document it and take another avenue.
+- **Priorities:** (3) industries and interconnected economic complexity (agriculture, husbandry, forestry, hunting/fishing, mining, carpentry, masonry, pottery, textiles, leather, metallurgy, tools, food processing and preservation, construction, transport, storage, trade), emerging from needs, labour, knowledge, geography, density and access, viable at different scales, no arbitrary tech tree; (4) geography that changes decisions, with tools and overlays to read it; (5) what becomes hard as settlements grow (20 to 1,000,000+ people), emergent rather than population penalties, and the abstractions that would let millions keep the household identity; (6) player agency for every system (player-agency-check skill); (7) independent discovery.
+- **Workflow:** the sprint-loop; functional, testable prototypes over speculative docs; validation scaled to risk; switches for uncertain systems; hardships kept; negative results recorded.
+- **Budget:** open-ended. Don't stop to save tokens, but maximise development per token (scripts over reasoning, digests, selective agents, the Godot process limit, results in files). Continue until limits, a total block, the owner says stop, or nothing productive remains. Don't end the sprint lock. No approval checkpoints.
+- **Git:** sprint branches and worktrees only; commit milestones locally; never push, never merge into develop/main/master, never change protected refs, never bypass safeguards, never discard the owner's changes, never touch other projects.
+- **Deliverables:** working experiments, local commits, tests, findings, decisions and assumptions, defects, rejected approaches, performance findings, new opportunities, how to evaluate each feature; a prioritized handoff (recommended for integration / needs more experiment / rejected / architectural concerns / owner decisions).
 
 ## Backlog
 | id | opportunity | value | cost | risk | depends on | status |
 |---|---|---|---|---|---|---|
+| FL2 | Calling's cost on its card (9b), non-urgent petitions held for the council (10), pause only for councils and urgent petitions; then FL2's measure (12) | H - the owner's open first group; fixes the trap and adds spikes | M | main.gd pause, petitions saves | base gate | next |
+| IND1 | Industries wave 1: textiles, pottery, leather, preservation, milling, charcoal (brief first) | H - mission priority 1; household goods and clothing need real chains | L | economy numbers, city.gd | brief | active (brief) |
+| GEO1 | Geography the player reads: overlays (soil, water, deposits, woods, pasture) and site comparison | H - mission priority 2; the owner's "site vs play" test needs a readable site | M | town map view | TOWN_MAP.md | idea |
+| SCALE1 | What breaks as a town grows: run towns to 100 / 500 / 2,000 people, measure food per worker, travel share, wood radius, labour, cost per day | H - mission priority 3, evidence before mechanics | M | none (harness) | none | idea |
+| WATER1 | Water and wells as a common work: fetching distance limits density; wells, then sanitation and disease from density | H - first emergent urban problem | M | errands, city.gd | SCALE1 | idea |
+| STORE1 | Storage and spoilage: granary, pots, preservation make surplus keep | M - links pottery and preservation to winter | M | town_food | IND1 | idea |
+| IRON1 | S15 iron and S16 tool tiers (Phase 3 Track D, authorized) | M | L | tools economy | IND1 charcoal | idea |
+| FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
+| DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
 
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| IND1 | systems-designer | (docs only) | ngg-sprint | docs/sprint/briefs/IND1_industries.md | 2026-11-27 |
+| FL2 | godot-engineer | sprint/2026-11-27/fl2 | ngg-s-fl2 | town_petitions.gd, economy_balance.gd (petition constants), sidebar petition cards, tests/town_petitions*, divergence_check.gd choose_wisely, attention_observer.gd, FAMILIES_LEAD_PLAY/ARCHITECTURE/TESTING | 2026-11-27 |
+| SCALE1 | godot-engineer | sprint/2026-11-27/scale1 | ngg-s-scale1 | tests/sim/growth_pressure_check.gd (new), TESTING.md line | 2026-11-27 |
 
 ## Done
 (id, what changed, commit, evidence)
 
 ## Decisions
-(date, id, what, why, how to reverse)
+- 2026-11-27 start: the owner hadn't run `sprint.ps1 start`; the director ran it (dry run first, clean), from chore/autonomous-studio + feature/families-lead-play, so the lock and hooks were in place before any work - it only adds safeguards; reversible by the owner's `sprint.ps1 end`.
 
 ## Findings
 (id, finding, numbers, where the detail is)
