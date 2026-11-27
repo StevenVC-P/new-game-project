@@ -55,6 +55,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Petitions and councils (docs/FAMILIES_LEAD_PLAY.md): the rules (six kinds, answers, lapsing, the pace, councils,
 # saves, and a town whose petitions lapse playing exactly as one without them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_validation.gd
+# FL2: non-urgent petitions wait for the council and open with it, urgent ones still come as they arise, the
+# calling card's cost against a hand computation, the FL1 switches, and what waits surviving a save
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_fl2_validation.gd
 # How often a player decides and how much play matters: matched batches with attention logs, players none, careless,
 # led, and the petition players generous, strict, wise, led_wise (divergence_check.gd options); then the tables
 .\scripts\run_divergence.ps1 -Label FLP1 -Conditions ordinary -Policies none,careless,led,generous,strict,wise,led_wise -Starts 3 -Years 5 -Extra "--compact=shared --attention-log=<dir>"
