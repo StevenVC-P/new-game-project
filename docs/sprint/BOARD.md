@@ -5,11 +5,11 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** FL2 (ngg-s-fl2), SCALE1 harness (ngg-s-scale1), IND1a cloth (ngg-s-ind1a), each with an engineer. IND1 brief done (42a3548). Base gate green: 71 of 71 at c148c27.
-- **Next:** FL2 measure; SCALE1 runs; IND1a matched arms A-D; GEO1 lenses; IND1b pottery
-- **Waiting on the owner:** none yet
-- **Running:** three agents (see Active work)
-- **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD.
+- **Now:** IND1a under code review (save audit clean); TOOLS1 investigation (designer; `docs/sprint/briefs/TOOLS1_tool_collapse.md`); base gate at fd1aec8 running.
+- **Next:** IND1a review fixes then merge; FL2 measure (sim-scientist, run worktree at the merged base); TOOLS1 fix behind a switch; GEO1 lenses; IND1a matched arms A-D.
+- **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
+- **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
+- **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes.
 
 ## Mission
 Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Open-Ended R&D Sprint"), as scope, authority and budget:
@@ -42,13 +42,16 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | SCALE1 | godot-engineer | sprint/2026-11-27/scale1 | ngg-s-scale1 | tests/sim/growth_pressure_check.gd (new), TESTING.md line | 2026-11-27 |
 
 ## Done
-(id, what changed, commit, evidence)
+- FL2: calling cost on its card, wise stand-in reads it (with FL1's 30-day store check kept); work/land/calling/settler petitions brought to the season's council (up to 3); FL1 restored by metas `fl1_petition_pacing`, `no_calling_cost`. Merge 5ee2778 (task 2a2b85b + review fix cdb0076). Gate 72/72 on the task branch; review bug fixed (the family's construction share was left out of the cost); save audit clean. Not yet measured.
+- SCALE1: `tests/sim/growth_pressure_check.gd`, growth stand-in, `--arrivals=K` boom stressor, SNAP/LIMIT/END lines. Merge fd1aec8. Deterministic (--repeat). Test-only.
 
 ## Decisions
 - 2026-11-27 parallel work: two engineers may hold different sections of one shared file (FL2: petition constants; IND1a: a new section of economy_balance.gd); no two engineers on city.gd, household.gd, main.gd or persistence at once - wall-clock gain, and merges conflict only by section; reversible by serializing.
 - 2026-11-27 start: the owner hadn't run `sprint.ps1 start`; the director ran it (dry run first, clean), from chore/autonomous-studio + feature/families-lead-play, so the lock and hooks were in place before any work - it only adds safeguards; reversible by the owner's `sprint.ps1 end`.
 
 ## Findings
+- SCALE1: **no balanced town grows past 25-39 people under today's rules**, even with 4 extra arriving families a month (starts 0-2, growth and led stand-ins). The first binding limit is arrivals blocked by food shortage (day 449-509). By year 8: no toolmaker, 0 tools, farms at about the hand-work third (5 farms making 7.4 food a day against 4.0 each nominal), fields on 13 tiles with soil 0.69, departures 162 per 100 a year. Land, woods and travel aren't binding (2-7% of ground used). 40-70 ms a day at 15-30 people. (`test-logs/b_balanced_y8_arrivals4_growth.txt`; TOOLS1 traces the cause.)
+- FL2 review: relief and newcomer petitions now keep their own 40-day pace, so relief may open more often than in FL1; up to 5 petitions can stand open. Measure relief openings a year against FL1.
 - IND1: soft needs are counted lumpily: a town draws max(1, ceil(people/90)) garments a day and a supplied home keeps it 30 days, so one garment a month clothes up to 90 people; household goods likewise (ceil(homes/30)). No craft can be scale-dependent under this rule. Fixed behind `ind1_needs`. (`docs/sprint/briefs/IND1_industries.md`, The problem)
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
