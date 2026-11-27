@@ -182,6 +182,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Multi-year settlement run, yearly report (filter output for [SIM])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/settlement_growth_run.gd
 
+# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=8 --arrivals=4 > grow.log
+
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/benchmarks/household_sim_benchmark.gd
 

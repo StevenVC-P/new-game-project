@@ -1,0 +1,601 @@
+extends SceneTree
+
+# Growth pressure check (SCALE1): what becomes hard as a town grows? Real towns from the divergence
+# check's site pool grow from founding toward each target size under today's rules, and the first
+# time a town reaches each target this prints one snapshot of the pressures the simulation itself
+# produces (food, hunger and cold, deaths and departures, travel, woods and fuel, fish and game,
+# pasture, farmland and soil, ground and home land, families waiting for a home, tools, trades,
+# and the day's cost), so we can see which problems emerge at which scale. It changes nothing in
+# play and adds no penalty for size: every reading is the town's own state.
+#
+# Towns are founded as the divergence check founds them (founder set k on start k's site), family
+# led (today's default rules), under the default shared compact, and played by a growth stand-in
+# that acts only through the game's own controls, weekly: it keeps residential land set aside ahead
+# of demand (HomeSites' 7x7 blocks, the roomiest nearest the heart first, so the land moves outward
+# as homes fill), says yes to every newcomer and settler petition, and answers the rest, and the
+# councils, as the divergence check's wise player does.
+#
+#   <godot> --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 > grow.log
+# then filter for [GROW]. Options:
+#   --environments=a,b   fertile_valley, forested, rocky_highland, balanced, marginal (default balanced)
+#   --starts=N           starts per environment (1); --from=K skips the first K; --seed=N only that site
+#   --years=N            years (30)
+#   --targets=a,b        people (20,100,500,2000)
+#   --arrivals=K         test-only stressor: K extra families a month try to arrive through the
+#                        game's own arrival path (HouseholdMigration.resolve_arrival: its blockers
+#                        and its roll), as if the region sent a boom of settlers; one that doesn't
+#                        come goes back to the region. With K > 0 the stand-in also commissions homes
+#                        (as a settler petition's "build a home" does) to keep K homes empty or
+#                        building for them. 0 (default) is natural growth, the control.
+#   --meta=a,b           comparison switches set on each town before its first day
+#   --compact=preset     founding compact (communal, shared, private; default the game's, shared)
+#   --player=led         the growth stand-in also leads as the divergence check's "led" player
+#                        does (founders' trades chosen sensibly, the warning cards' appeals, its
+#                        toolmaker kept at its work); default "growth", the stand-in above alone
+#   --repeat             play each town twice and compare its SNAP, LIMIT and END lines (cost aside)
+# Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
+# binding limit detected (see check_limits), when it binds; "[GROW] END" at the run's end or when
+# the town empties, with every limit's first day; "[GROW] REPEAT" with --repeat. Readings under
+# "cost_ms" are wall-clock time and differ from run to run.
+
+const Divergence = preload("res://tests/sim/divergence_check.gd")
+const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
+const Layouts = preload("res://tests/sim/residential_layouts.gd")
+
+# "In reach of the town": tiles within this straight distance of the stockpile's middle. A family
+# walking 25 tiles each way on open ground spends a tenth of its day (2 x 25 of DAY_EFFORT_TILES),
+# about where a field or a felling site stops paying for the walk. A reading of this check only.
+const REACH_TILES: float = 25.0
+# Windows of the rolling readings, in days.
+const FOOD_WINDOW_DAYS: int = 90
+const YEAR_DAYS: int = 360
+const MONTH_DAYS: int = 30
+# The growth stand-in keeps this many spots for a home free beyond the families waiting for one
+# (and two more per family the boom may bring each month), marking at most MAX_MARKS blocks a week.
+const LAND_MARGIN: int = 3
+const MAX_MARKS: int = 3
+# The boom's arrival rolls use month indices far beyond any natural one, so they never repeat a
+# natural roll's draws: BOOM_MONTH_BASE + month * BOOM_SLOTS + k.
+const BOOM_MONTH_BASE: int = 1000000
+const BOOM_SLOTS: int = 100
+# Limits (check_limits). A stock below this share of what its water or woods hold, with families
+# working it, is depleted; open ground below this share of the map's ground is a full map; an
+# arrival blocker that holds this many months running binds.
+const STOCK_DEPLETED: float = 0.2
+const MAP_FULL_OPEN_SHARE: float = 0.05
+const BLOCKER_MONTHS: int = 6
+
+var environments: Array[String] = ["balanced"]
+var starts: int = 1
+var from: int = 0
+var only_seed: int = -1
+var years: int = 30
+var targets: Array[int] = [20, 100, 500, 2000]
+var arrivals: int = 0
+var metas: Array[String] = []
+var compact: String = EconomyBalance.DEFAULT_COMPACT_PRESET
+var repeat: bool = false
+# "growth" (the stand-in alone) or "led" (it also leads; see the options).
+var player: String = "growth"
+
+func _init() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--environments="):
+			environments.assign(argument.trim_prefix("--environments=").split(","))
+		elif argument.begins_with("--starts="):
+			starts = int(argument.trim_prefix("--starts="))
+		elif argument.begins_with("--from="):
+			from = int(argument.trim_prefix("--from="))
+		elif argument.begins_with("--seed="):
+			only_seed = int(argument.trim_prefix("--seed="))
+		elif argument.begins_with("--years="):
+			years = int(argument.trim_prefix("--years="))
+		elif argument.begins_with("--targets="):
+			targets.clear()
+			for text: String in argument.trim_prefix("--targets=").split(","):
+				targets.append(int(text))
+			targets.sort()
+		elif argument.begins_with("--arrivals="):
+			arrivals = clampi(int(argument.trim_prefix("--arrivals=")), 0, BOOM_SLOTS - 1)
+		elif argument.begins_with("--meta="):
+			metas.assign(argument.trim_prefix("--meta=").split(","))
+		elif argument.begins_with("--compact="):
+			compact = argument.trim_prefix("--compact=")
+		elif argument.begins_with("--player="):
+			player = argument.trim_prefix("--player=")
+		elif argument == "--repeat":
+			repeat = true
+	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
+	var failed: bool = false
+	for environment: String in environments:
+		if not groups.has(environment):
+			push_error("unknown environment " + environment)
+			failed = true
+			continue
+		var sites: Array = (groups[environment] as Array).slice(from, from + starts)
+		for index in range(sites.size()):
+			var site: Dictionary = sites[index]
+			if only_seed >= 0 and int(site["seed"]) != only_seed:
+				continue
+			var label: String = "%s_%d" % [environment, from + index]
+			var started: int = Time.get_ticks_msec()
+			var lines: Array = play(site, from + index, label)
+			print("[GROW]    (%s seed %d: %d years in %.0f s)" % [label, int(site["seed"]), years, (Time.get_ticks_msec() - started) / 1000.0])
+			if repeat:
+				var again: Array = play(site, from + index, label)
+				var same: bool = lines == again
+				failed = failed or not same
+				print("[GROW] REPEAT " + JSON.stringify({"town": label, "seed": int(site["seed"]), "lines": lines.size(), "identical": same}))
+	quit(1 if failed else 0)
+
+# --- Playing a town ------------------------------------------------------------------------------
+
+# One town for `years`, printing its lines as they happen. Returns the lines without their cost
+# readings, for --repeat.
+func play(site: Dictionary, start: int, label: String) -> Array:
+	var city: City = Divergence.found(site, start)
+	for meta: String in metas:
+		city.set_meta(meta, true)
+	if compact != "":
+		TownCompact.set_preset(city, compact)
+	# As the divergence check does for every player that doesn't choose the founders' trades.
+	Divergence.prepare_founders(city, "led_wise" if player == "led" else "wise", start + int(site["seed"]))
+	var state: Dictionary = {
+		"label": label, "seed": int(site["seed"]), "lines": [], "reached": {}, "ended": false,
+		"limits": {}, "limit_detail": {}, "blocker_streak": {"reason": "", "months": 0},
+		"made_window": [], "need_window": [], "made_total": 0,
+		"last_short": {}, "last_cold": {}, "events": [], "pops": {},
+		"counters": {"departed": 0, "turned_away": 0, "ended": 0, "deaths": 0, "arrived": 0},
+		"fuel_samples": [], "month_seen": 0, "no_home_block_day": -1,
+		"boom": {"came": 0, "blocked": {}}, "player_acts": 0,
+		"day_ms": [], "last_usec": Time.get_ticks_usec(),
+	}
+	var scenario: Dictionary = Divergence.BASE.duplicate(true)
+	scenario["each_day"] = func(town: City, day: int, _player) -> void:
+		on_day(town, day, state)
+	StandInPlayerScript.new().play(city, scenario, years * YEAR_DAYS)
+	if not bool(state["ended"]):
+		report_line(state, "END", measure(city, years * YEAR_DAYS - 1, state, "end"))
+	if (state["limits"] as Dictionary).is_empty():
+		report_line(state, "LIMIT", {"town": label, "seed": state["seed"], "limit": "none"})
+	return state["lines"]
+
+func on_day(town: City, day: int, state: Dictionary) -> void:
+	# The day's cost: the tick, the month's household lifecycle and the stand-in's own loop, not this
+	# check's measuring (the clock restarts at the end).
+	var day_ms: Array = state["day_ms"]
+	day_ms.append(float(Time.get_ticks_usec() - int(state["last_usec"])) / 1000.0)
+	if day_ms.size() > MONTH_DAYS:
+		day_ms.pop_front()
+	if bool(state["ended"]):
+		state["last_usec"] = Time.get_ticks_usec()
+		return
+	track_day(town, day, state)
+	var month_index: int = int(town.resources.get("migration_month_index", 0))
+	if month_index != int(state["month_seen"]):
+		state["month_seen"] = month_index
+		boom(town, month_index, state)
+		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
+		check_limits(town, day, state)
+	if day % 7 == 0:
+		grow_stand_in(town, day, state)
+	var people: int = town.get_total_population()
+	for target: int in targets:
+		if people >= target and not (state["reached"] as Dictionary).has(target):
+			state["reached"][target] = day
+			report_line(state, "SNAP", measure(town, day, state, str(target)))
+	if town.households.is_empty():
+		state["ended"] = true
+		report_line(state, "END", measure(town, day, state, "emptied"))
+	state["last_usec"] = Time.get_ticks_usec()
+
+# The day's readings that need history: food made and needed, who went hungry or cold, and who
+# left or died.
+func track_day(town: City, day: int, state: Dictionary) -> void:
+	# Food made into the store (every workplace's output, the family's share and the community's:
+	# TownCompact.deliver_output records both as "made") against what the town's people need to eat
+	# a day when fed (City.get_food_consumption_for_population).
+	var made_total: int = int((town._flows.get("food", {}) as Dictionary).get("made", 0))
+	push_window(state["made_window"], float(made_total - int(state["made_total"])), FOOD_WINDOW_DAYS)
+	state["made_total"] = made_total
+	push_window(state["need_window"], float(town.get_food_consumption_for_population(town.get_total_population())), FOOD_WINDOW_DAYS)
+	for household: Household in town.households:
+		if household.short_today:
+			state["last_short"][household.id] = day
+		if household.cold_today:
+			state["last_cold"][household.id] = day
+	# Families gone since yesterday: the first of them (by id) as many as departed or were turned
+	# away, then as many as hardship ended (their deaths are counted below), the rest old couples at
+	# the end of their lives (their people count as deaths).
+	var counters: Dictionary = state["counters"]
+	var departed: int = int(town.resources.get("departed_households", 0)) + int(town.resources.get("turned_away_households", 0))
+	var ended: int = town.households_ended_by_hardship
+	var deaths: int = 0
+	for cause: String in town.hardship_deaths:
+		deaths += int(town.hardship_deaths[cause])
+	var arrived: int = int(town.resources.get("arrived_households", 0))
+	var now: Dictionary = {}
+	for household: Household in town.households:
+		now[household.id] = household.total_population
+	var gone: Array = []
+	for id: int in (state["pops"] as Dictionary).keys():
+		if not now.has(id):
+			gone.append(id)
+	gone.sort()
+	var leaving: int = departed - int(counters["departed"])
+	var hardship_ended: int = ended - int(counters["ended"])
+	var events: Array = state["events"]
+	for i in range(gone.size()):
+		var people: int = int(state["pops"][gone[i]])
+		if i < leaving:
+			events.append([day, "departures", people])
+		elif i >= leaving + hardship_ended:
+			events.append([day, "deaths", people])
+	if deaths > int(counters["deaths"]):
+		events.append([day, "deaths", deaths - int(counters["deaths"])])
+	if arrived > int(counters["arrived"]):
+		events.append([day, "arrivals", arrived - int(counters["arrived"])])
+	while not events.is_empty() and int(events[0][0]) <= day - YEAR_DAYS:
+		events.pop_front()
+	state["pops"] = now
+	state["counters"] = {"departed": departed, "ended": ended, "deaths": deaths, "arrived": arrived}
+
+static func push_window(window: Array, value: float, size: int) -> void:
+	window.append(value)
+	if window.size() > size:
+		window.pop_front()
+
+# The stressor: K more families from the region try to arrive this month, each through the game's
+# own arrival (its blockers, its roll, the newcomer's petition). One that doesn't come goes back.
+func boom(town: City, month_index: int, state: Dictionary) -> void:
+	var tally: Dictionary = state["boom"]
+	for k in range(arrivals):
+		var roll_month: int = BOOM_MONTH_BASE + month_index * BOOM_SLOTS + k
+		town.resources["regional_migrant_families"] = int(town.resources["regional_migrant_families"]) + 1
+		var before: int = int(town.resources["arrived_households"])
+		var blocker: String = HouseholdMigration.get_arrival_blocker(town, get_boom_family_size(town, roll_month))
+		HouseholdMigration.resolve_arrival(town, 0, roll_month)
+		if int(town.resources["arrived_households"]) > before:
+			tally["came"] = int(tally["came"]) + 1
+			continue
+		town.resources["regional_migrant_families"] = maxi(0, int(town.resources["regional_migrant_families"]) - 1)
+		var reason: String = blocker if blocker != "" else "not_drawn"
+		tally["blocked"][reason] = int((tally["blocked"] as Dictionary).get(reason, 0)) + 1
+
+# The size of the family resolve_arrival would roll for this month index (its first two draws),
+# so the blocker tallied is the one it met.
+static func get_boom_family_size(town: City, month_index: int) -> int:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([town.founding_seed, int(town.tile.x), int(town.tile.y), month_index, "arrival"])
+	var newlywed: bool = rng.randi_range(0, 99) < HouseholdMigration.NEWLYWED_ARRIVAL_CHANCE
+	return 2 + (0 if newlywed else rng.randi_range(1, 2))
+
+# The growth stand-in's week, through the game's own controls only.
+func grow_stand_in(town: City, day: int, state: Dictionary) -> void:
+	if player == "led":
+		Divergence.act_as_player(town, day, "led", state)
+	# Newcomers welcomed and settlers' homes built; everything else, and the council, as the wise
+	# player answers it.
+	for record: Dictionary in town.petitions.duplicate():
+		var kind: String = str(record["kind"])
+		var choice: String = TownPetitions.WELCOME if kind == TownPetitions.NEWCOMER else (TownPetitions.BUILD_HOME if kind == TownPetitions.SETTLER else "")
+		if choice != "" and TownPetitions.answer(town, int(record["id"]), choice):
+			Divergence.note_act(state, "petition_%s_%s" % [kind, choice])
+	Divergence.answer_petitions(town, state, "wise")
+	# Under a boom, homes for the families it brings: one commissioned a week while fewer than K
+	# stand empty or are building for no one (the settler petition's answer, TownPetitions).
+	if arrivals > 0 and count_homes_ahead(town) < arrivals:
+		var spot: Vector2i = TownPetitions.find_home_site(town)
+		if spot.x >= 0 and town.construction.request_building(Building.BUILDING_HOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+			Divergence.note_act(state, "commission_home")
+	# Residential land ahead of demand: room for every family waiting and a margin.
+	var waiting: Dictionary = count_waiting(town)
+	var wanted: int = LAND_MARGIN + 2 * arrivals + int(waiting["unhoused"]) + int(waiting["without_site"]) + int(waiting["grown_children_waiting"])
+	var room: int = HomeSites.count_room(town)
+	var marks: int = 0
+	while room < wanted and marks < MAX_MARKS:
+		var block: Vector2i = HomeSites.find_home_block(town)
+		if block.x < 0:
+			if int(state["no_home_block_day"]) < 0:
+				state["no_home_block_day"] = day
+			break
+		if HomeSites.mark(town, block, block + Vector2i(6, 6), HomeSites.LAND_PERMITTED) <= 0:
+			break
+		Divergence.note_act(state, "home_land")
+		marks += 1
+		room = HomeSites.count_room(town)
+
+# Empty homes, and homes the player commissioned that are still building.
+static func count_homes_ahead(town: City) -> int:
+	var count: int = town.get_empty_house_building_ids().size()
+	for project: ConstructionProject in town.construction.projects:
+		if project.is_home() and project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER:
+			count += 1
+	return count
+
+# Families waiting for a home: without one, with none they can build (no site on the land set
+# aside: TownConstruction.families_without_plot), and grown children who can't marry out for want
+# of an empty house.
+static func count_waiting(town: City) -> Dictionary:
+	var unhoused: int = 0
+	var children: int = 0
+	var no_empty: bool = town.get_empty_house_building_ids().is_empty()
+	for household: Household in town.households:
+		unhoused += 1 if household.housing_status != Household.RESIDENCE_HOUSED else 0
+		if no_empty:
+			children += household.adult_children
+	return {"unhoused": unhoused, "without_site": town.construction.families_without_plot, "grown_children_waiting": children}
+
+# --- Limits --------------------------------------------------------------------------------------
+
+# Monthly: the binding limits this check can detect, each noted on the first day it holds, and the
+# first of them printed as LIMIT.
+# - home_land: the stand-in has found no block left to set aside and no spot for a home is free;
+# - arable_land: fewer free fertile tiles in reach than one field's footprint;
+# - woods: less timber in reach than a year of the hearths' wood;
+# - fish, game: the stock under STOCK_DEPLETED of what the water or woods hold, with families
+#   working it;
+# - map_full: open buildable ground under MAP_FULL_OPEN_SHARE of the map's ground;
+# - arrivals_<blocker>: the game's own arrival blocker (HouseholdMigration.get_arrival_blocker)
+#   the same BLOCKER_MONTHS months running (no empty house, food production too low, a shortage,
+#   no families left in the region).
+func check_limits(town: City, day: int, state: Dictionary) -> void:
+	if town.households.is_empty():
+		return
+	var found: Dictionary = {}
+	if int(state["no_home_block_day"]) >= 0 and HomeSites.count_room(town) == 0:
+		found["home_land"] = {"no_block_since": int(state["no_home_block_day"])}
+	var land: Dictionary = measure_farmland(town)
+	var field: Vector2i = town.construction.get_size(Building.BUILDING_FARM)
+	if int(land["arable_left_in_reach"]) < field.x * field.y:
+		found["arable_land"] = land
+	var woods: Dictionary = measure_woods(town, state)
+	var year_of_fuel: float = TownFuel.get_need_over(town, YEAR_DAYS)
+	if float(woods["timber_in_reach"]) < year_of_fuel:
+		found["woods"] = {"timber_in_reach": woods["timber_in_reach"], "year_of_fuel": snappedf(year_of_fuel, 0.1)}
+	var stocks: Dictionary = measure_stocks(town)
+	if int(stocks["fishers"]) > 0 and float(stocks["fish"]) < STOCK_DEPLETED:
+		found["fish"] = stocks
+	if int(stocks["hunters"]) > 0 and float(stocks["game"]) < STOCK_DEPLETED:
+		found["game"] = stocks
+	var ground: Dictionary = measure_ground(town)
+	if float(ground["open"]) < MAP_FULL_OPEN_SHARE * float(ground["ground"]):
+		found["map_full"] = ground
+	var blocker: String = HouseholdMigration.get_arrival_blocker(town)
+	var streak: Dictionary = state["blocker_streak"]
+	streak["months"] = int(streak["months"]) + 1 if blocker != "" and blocker == str(streak["reason"]) else (1 if blocker != "" else 0)
+	streak["reason"] = blocker
+	if int(streak["months"]) >= BLOCKER_MONTHS:
+		found["arrivals_" + blocker] = {"months": int(streak["months"])}
+	var limits: Dictionary = state["limits"]
+	var first: bool = limits.is_empty()
+	for limit: String in found.keys():
+		if not limits.has(limit):
+			limits[limit] = day
+			state["limit_detail"][limit] = found[limit]
+	if first and not limits.is_empty():
+		var limit_name: String = limits.keys()[0]
+		report_line(state, "LIMIT", {"town": state["label"], "seed": state["seed"], "limit": limit_name, "day": day, "year": snappedf(float(day) / YEAR_DAYS, 0.01),
+			"people": town.get_total_population(), "households": town.households.size(), "detail": found[limit_name], "also_now": found.keys()})
+
+# --- Readings ------------------------------------------------------------------------------------
+
+func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
+	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "player": player, "arrivals_option": arrivals, "at": at, "day": day, "year": snappedf(float(day) / YEAR_DAYS, 0.01),
+		"people": town.get_total_population(), "households": town.households.size()}
+	var adults: int = 0
+	for household: Household in town.households:
+		adults += household.working_adults
+	m["working_adults"] = adults
+	# Food over the last FOOD_WINDOW_DAYS: made a day, needed a day, their ratio, made per working adult.
+	var made: float = sum(state["made_window"]) / maxf(1.0, (state["made_window"] as Array).size())
+	var need: float = sum(state["need_window"]) / maxf(1.0, (state["need_window"] as Array).size())
+	m["food"] = {"made_per_day": snappedf(made, 0.01), "needed_per_day": snappedf(need, 0.01), "ratio": snappedf(made / maxf(0.01, need), 0.001),
+		"per_working_adult": snappedf(made / maxf(1.0, adults), 0.001), "food_days": snappedf(FamilyInitiative.get_food_days(town), 0.1)}
+	# Families short of food or cold on at least one day of the last month.
+	m["hungry_families_30d"] = count_recent(town, state["last_short"], day)
+	m["cold_families_30d"] = count_recent(town, state["last_cold"], day)
+	# People who died (hardship, and old couples at their lives' end), people who left (departed
+	# or turned away), and families who arrived, in the last year, per 100 people now.
+	var year: Dictionary = {"deaths": 0, "departures": 0, "arrivals": 0}
+	for event: Array in state["events"]:
+		year[event[1]] = int(year[event[1]]) + int(event[2])
+	var per_100: float = 100.0 / maxf(1.0, town.get_total_population())
+	m["last_year_per_100"] = {"deaths": snappedf(year["deaths"] * per_100, 0.01), "departures": snappedf(year["departures"] * per_100, 0.01), "arriving_families": snappedf(year["arrivals"] * per_100, 0.01)}
+	m["travel"] = measure_travel(town)
+	m["woods"] = measure_woods(town, state)
+	m["stocks"] = measure_stocks(town)
+	m["pasture"] = measure_pasture(town)
+	m["farmland"] = measure_farmland(town)
+	m["ground"] = measure_ground(town)
+	m["waiting_for_home"] = count_waiting(town)
+	m["tools"] = {"stock": int(town.resources.get("tools", 0)), "per_working_adult": snappedf(float(town.resources.get("tools", 0)) / maxf(1.0, adults), 0.01)}
+	m.merge(measure_work(town))
+	m["boom"] = (state["boom"] as Dictionary).duplicate(true)
+	m["arrived_all"] = int(town.resources.get("arrived_households", 0))
+	m["petitions"] = town.petition_counts.duplicate()
+	m["player_acts"] = int(state.get("player_acts", 0))
+	m["limits"] = (state["limits"] as Dictionary).duplicate()
+	var times: Array = (state["day_ms"] as Array).duplicate()
+	times.sort()
+	m["cost_ms"] = {"day_mean_30": snappedf(sum(times) / maxf(1.0, times.size()), 0.01), "day_max_30": snappedf(float(times[-1]) if not times.is_empty() else 0.0, 0.01)}
+	return m
+
+static func sum(values: Array) -> float:
+	var total: float = 0.0
+	for value in values:
+		total += float(value)
+	return total
+
+static func median(values: Array) -> float:
+	if values.is_empty():
+		return 0.0
+	var sorted: Array = values.duplicate()
+	sorted.sort()
+	return float(sorted[sorted.size() / 2])
+
+static func count_recent(town: City, last_days: Dictionary, day: int) -> int:
+	var count: int = 0
+	for household: Household in town.households:
+		if last_days.has(household.id) and int(last_days[household.id]) > day - MONTH_DAYS:
+			count += 1
+	return count
+
+static func get_heart(town: City) -> Vector2:
+	town.logistics.ensure_ready()
+	return Vector2(Layouts.get_heart(town))
+
+static func in_reach(heart: Vector2, x: int, y: int) -> bool:
+	return Vector2(x, y).distance_to(heart) <= REACH_TILES
+
+# The share of the working day each worked workplace loses to travel (TownLogistics.get_travel_share:
+# hauling to the store and the walk from home): median and worst.
+static func measure_travel(town: City) -> Dictionary:
+	var shares: Array = []
+	for building: Building in town.buildings:
+		if building.is_production_building() and building.assigned_workers > 0:
+			shares.append(town.logistics.get_travel_share(building))
+	shares.sort()
+	return {"workplaces": shares.size(), "median": snappedf(median(shares), 0.001), "worst": snappedf(float(shares[-1]) if not shares.is_empty() else 0.0, 0.001)}
+
+# Timber standing on trees families may fell, in reach and on the whole map; how far each working
+# woodcutter walks to the trees it cuts now (its middle to TownWoodland.get_cutting_target); and the
+# hearths' short days, in the last year and in all.
+static func measure_woods(town: City, state: Dictionary) -> Dictionary:
+	var heart: Vector2 = get_heart(town)
+	var in_reach_timber: int = 0
+	var fellable_tiles: int = 0
+	for y in range(town.local_map.size()):
+		var row: Array = town.local_map[y]
+		for x in range(row.size()):
+			if town.woodland.is_fellable(Vector2i(x, y)) and in_reach(heart, x, y):
+				in_reach_timber += TownWoodland.get_timber(row[x])
+				fellable_tiles += 1
+	var distances: Array = []
+	var woodcutters: Array[Building] = town.woodland.get_woodcutters()
+	for building: Building in woodcutters:
+		var target: Vector2i = town.woodland.get_cutting_target(building)
+		if target.x >= 0:
+			distances.append(Vector2(target - TownLogistics.center_tile(building.tile, building.size)).length())
+	# Fuel short days are sampled each month: the sample twelve months back is a year ago.
+	var samples: Array = state["fuel_samples"]
+	var year_ago: int = int(samples[samples.size() - 13][1]) if samples.size() > 12 else 0
+	return {"timber_in_reach": in_reach_timber, "wooded_tiles_in_reach": fellable_tiles, "timber_on_map": town.woodland.get_standing_timber(),
+		"woodcutters": woodcutters.size(), "felling_distance_median": snappedf(median(distances), 0.1),
+		"fuel_short_days_last_year": town.fuel_short_days - year_ago, "fuel_short_days_all": town.fuel_short_days}
+
+# Fish and game (TownLand, S13): each stock as a share of what the town's water or woods can hold,
+# and the families working them.
+static func measure_stocks(town: City) -> Dictionary:
+	var fishers: int = 0
+	var hunters: int = 0
+	for building: Building in town.buildings:
+		if building.assigned_household_id < 0:
+			continue
+		var kind: String = TownLand.get_stock_kind(building.type)
+		fishers += 1 if kind == "fish" else 0
+		hunters += 1 if kind == "game" else 0
+	return {"fish": snappedf(town.land.fish_stock, 0.001), "game": snappedf(town.land.game_stock, 0.001), "fishers": fishers, "hunters": hunters}
+
+# Each worked fold's pasture (TownLand.get_land_factor: its share of a full pasture) and flock as a
+# share of what that pasture carries (TownLand.get_flock_capacity).
+static func measure_pasture(town: City) -> Dictionary:
+	var pasture: Array = []
+	var flock_share: Array = []
+	var head: float = 0.0
+	for building: Building in town.buildings:
+		if BuildingTiers.get_base_type(building.type) != Building.BUILDING_HERDER or building.assigned_household_id < 0:
+			continue
+		pasture.append(town.land.get_land_factor(building))
+		flock_share.append(town.land.get_flock(building) / maxf(1.0, town.land.get_flock_capacity(building)))
+		head += town.land.get_flock(building)
+	return {"folds": pasture.size(), "pasture_mean": snappedf(sum(pasture) / maxf(1.0, pasture.size()), 0.001),
+		"flock_of_capacity_mean": snappedf(sum(flock_share) / maxf(1.0, flock_share.size()), 0.001), "head": roundi(head)}
+
+# Farmland: fertile tiles under worked fields, tiles families tilled into farmland (TownFarmland),
+# free fertile tiles in reach (open ground nothing stands on, where a field could go), open ground
+# in reach the Till tool could make farmland, and soil fertility (TownLand, S12) over all farmland
+# and under worked fields.
+static func measure_farmland(town: City) -> Dictionary:
+	var heart: Vector2 = get_heart(town)
+	var under_fields: Dictionary = {}
+	var fields: int = 0
+	for building: Building in town.buildings:
+		if not TownLogistics.is_field(building) or building.assigned_household_id < 0:
+			continue
+		fields += 1
+		for y in range(building.tile.y, building.tile.y + building.size.y):
+			for x in range(building.tile.x, building.tile.x + building.size.x):
+				under_fields[Vector2i(x, y)] = true
+	var fertile: int = 0
+	var free_in_reach: int = 0
+	var tillable_in_reach: int = 0
+	var fertility: float = 0.0
+	var field_tiles: int = 0
+	var field_fertility: float = 0.0
+	for y in range(town.local_map.size()):
+		var row: Array = town.local_map[y]
+		for x in range(row.size()):
+			var tile: Dictionary = row[x]
+			if tile["is_fertile"] == true:
+				fertile += 1
+				fertility += TownLand.get_tile_fertility(tile)
+				if under_fields.has(Vector2i(x, y)):
+					field_tiles += 1
+					field_fertility += TownLand.get_tile_fertility(tile)
+				elif in_reach(heart, x, y) and tile["type"] == "ground" and tile["has_trees"] != true and tile["occupied"] != true and tile.get("has_road", false) != true:
+					free_in_reach += 1
+			elif in_reach(heart, x, y) and TownFarmland.can_till(tile):
+				tillable_in_reach += 1
+	return {"fields": fields, "tiles_under_fields": field_tiles, "tilled_by_families": town.farmland.tilled_count, "fertile_tiles": fertile,
+		"arable_left_in_reach": free_in_reach, "tillable_open_in_reach": tillable_in_reach,
+		"fertility_mean": snappedf(fertility / maxf(1.0, fertile), 0.001), "fertility_under_fields": snappedf(field_fertility / maxf(1.0, field_tiles), 0.001)}
+
+# How full the town map is, as the divergence check reads it (X1): ground, ground in use, ground
+# still open to build on; and residential land: tiles set aside and spots a home could stand on now.
+static func measure_ground(town: City) -> Dictionary:
+	var ground: int = 0
+	var used: int = 0
+	var open: int = 0
+	for row: Array in town.local_map:
+		for tile: Dictionary in row:
+			if tile["type"] != "ground":
+				continue
+			ground += 1
+			used += 1 if tile["occupied"] == true else 0
+			open += 1 if LocalCityMapGenerator.is_buildable(tile) and tile["occupied"] != true else 0
+	return {"ground": ground, "used": used, "open": open, "share_used": snappedf(float(used) / maxf(1.0, ground), 0.001),
+		"home_land_tiles": HomeSites.count_land(town), "home_spots_free": HomeSites.count_room(town)}
+
+# Who does what: households by occupation (TownDemographics), and specialization: the share of
+# households working a holding that isn't a food trade (farm, fisher, hunter), and households with
+# no holding.
+static func measure_work(town: City) -> Dictionary:
+	var occupations: Dictionary = {}
+	var holders: int = 0
+	var outside_food: int = 0
+	for household: Household in town.households:
+		var occupation: String = TownDemographics.occupation_of(town, household)
+		occupations[occupation] = int(occupations.get(occupation, 0)) + 1
+		if occupation == TownDemographics.NONE:
+			continue
+		holders += 1
+		outside_food += 0 if Divergence.FOOD_TRADES.has(occupation) else 1
+	var sorted: Dictionary = {}
+	var keys: Array = occupations.keys()
+	keys.sort()
+	for key: String in keys:
+		sorted[key] = occupations[key]
+	return {"occupations": sorted, "not_food_share": snappedf(float(outside_food) / maxf(1.0, holders), 0.001), "no_work": int(occupations.get(TownDemographics.NONE, 0))}
+
+# --- Output --------------------------------------------------------------------------------------
+
+# Prints a line, and keeps it without its cost readings for --repeat.
+func report_line(state: Dictionary, kind: String, data: Dictionary) -> void:
+	print("[GROW] %s %s" % [kind, JSON.stringify(data)])
+	var kept: Dictionary = data.duplicate(true)
+	kept.erase("cost_ms")
+	(state["lines"] as Array).append(kind + " " + JSON.stringify(kept))
