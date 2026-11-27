@@ -528,6 +528,9 @@ const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3
 const COUNCIL_DAYS: int = 10
+# FL2 (owner decision 10): at most this many non-urgent petitions (work, land, calling, settler) are
+# brought to a council together, the season's spike of decisions ("two to four" with the council).
+const PETITION_COUNCIL_MAX: int = 3
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road

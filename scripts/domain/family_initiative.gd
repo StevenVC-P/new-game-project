@@ -949,11 +949,14 @@ static func get_building_output(city: City, building: Building) -> float:
 # its land, at that family's pace (its hands, its skill, the share of its day left after walking,
 # spare time and secondary work), and at hand work's pace where a proper workplace stands short of
 # tools. With `seasonal`, the total over the coming SURVIVAL_HORIZON_DAYS, fields and hunting
-# following their seasons.
-static func get_working_output(city: City, good: String, seasonal: bool = false) -> float:
+# following their seasons. With `household_id`, only that family's share (TownPetitions.get_calling_cost:
+# what the town loses if it leaves its work).
+static func get_working_output(city: City, good: String, seasonal: bool = false, household_id: int = -1) -> float:
 	var total: float = 0.0
 	for building: Building in city.buildings:
 		if building.assigned_household_id < 0 or get_activity(building.type) != good:
+			continue
+		if household_id >= 0 and building.assigned_household_id != household_id:
 			continue
 		total += get_building_output(city, building) * (get_season_days(city, building.type) if seasonal else 1.0)
 	for project: ConstructionProject in city.construction.projects:
@@ -968,7 +971,7 @@ static func get_working_output(city: City, good: String, seasonal: bool = false)
 			for building: Building in city.buildings:
 				if building.id == project.target_building_id:
 					worker = building.assigned_household_id
-		if worker < 0 or share <= 0.0:
+		if worker < 0 or share <= 0.0 or (household_id >= 0 and worker != household_id):
 			continue
 		var family: Household = city.get_household_by_id(worker)
 		var pace: float = city.get_family_labor_factor(family) * HouseholdEconomy.get_output_factor(city, family, project.building_type)

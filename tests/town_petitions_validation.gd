@@ -28,6 +28,7 @@ func run_all() -> void:
 	test_cards_offer_the_answers()
 	test_petitions_survive_a_save()
 	test_unanswered_town_plays_as_before()
+	test_unanswered_town_plays_as_before(["fl1_petition_pacing", "no_calling_cost"])
 	test_a_saved_town_plays_on_with_its_petitions()
 	if failure_count > 0:
 		push_error("Town petitions validation failed: " + str(failure_count) + " failure(s)")
@@ -171,8 +172,10 @@ func test_newcomers_ask_to_stay() -> void:
 	TownPetitions.answer(welcomed, int(welcomed.petitions[0]["id"]), TownPetitions.WELCOME)
 	_check(welcomed.households.has(guest) and guest.contentment == mini(EconomyBalance.MAX_CONTENTMENT, content + 1), "welcomed, it stays and is content")
 
+# As they arise, FL1's pacing (with FL2's, a settler waits for the council: town_petitions_fl2_validation.gd).
 func test_settlers_ask_for_a_home() -> void:
 	var city: City = town()
+	city.set_meta("fl1_petition_pacing", true)
 	TownPetitions.on_settler_blocked(city)
 	_check(city.petitions.size() == 1 and str(city.petitions[0]["kind"]) == TownPetitions.SETTLER, "a family that would settle asks for a home")
 	city.petition_last_day = -1
@@ -183,6 +186,7 @@ func test_settlers_ask_for_a_home() -> void:
 	var built: int = city.construction.projects.filter(func(p: ConstructionProject) -> bool: return p.is_home()).size()
 	_check(built == homes + 1 or int(city.petition_counts.get("settler:no_room", 0)) == 1, "a home for newcomers is planned: %d -> %d" % [homes, built])
 	var lapsing: City = town()
+	lapsing.set_meta("fl1_petition_pacing", true)
 	TownPetitions.on_settler_blocked(lapsing)
 	lapsing.construction.day += EconomyBalance.PETITION_EXPIRY_DAYS
 	TownPetitions.advance_day(lapsing)
@@ -259,11 +263,14 @@ func test_petitions_survive_a_save() -> void:
 # The petition records and the counters that only watch them, left out of the comparison.
 const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened"]
 
-func test_unanswered_town_plays_as_before() -> void:
+# Under FL2's pacing and, with the metas fl1_petition_pacing and no_calling_cost, FL1's.
+func test_unanswered_town_plays_as_before(metas: Array = []) -> void:
 	var with: City = town()
 	var without: City = town()
 	without.set_meta("no_petitions", true)
 	for city: City in [with, without]:
+		for meta: String in metas:
+			city.set_meta(meta, true)
 		city.resources["food"] = 400
 		in_danger(city, city.households[0])
 	# Every kind of petition is brought and left to lapse (relief arises on its own from the family in
@@ -289,7 +296,7 @@ func test_unanswered_town_plays_as_before() -> void:
 		_check(int(with.petition_counts.get(kind + ":" + TownPetitions.LAPSED, 0)) >= 1, "a %s petition lapsed in the compared town: %s" % [kind, str(with.petition_counts)])
 	var a: Dictionary = strip(GameState.capture_city(with))
 	var b: Dictionary = strip(GameState.capture_city(without))
-	_check(a == b, "a town whose petitions lapse plays exactly as one without them")
+	_check(a == b, "a town whose petitions lapse plays exactly as one without them %s" % str(metas))
 
 # A town saved while a family is backed and a petition stands, loaded, and played on, plays as the
 # town that was never saved.

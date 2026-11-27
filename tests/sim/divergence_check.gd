@@ -48,7 +48,8 @@ extends SceneTree
 #   Petitions and councils (docs/FAMILIES_LEAD_PLAY.md), players for them, weekly: generous (says
 #   yes to every petition), strict (says no to every one), wise (answers by the town's state: relief
 #   while the stores can spare it, newcomers and settlers' homes while there is food and no one is
-#   leaving, calling work while food holds; at the
+#   leaving, calling work while food holds and the cost its card shows allows it (FL2; with
+#   --meta=no_calling_cost while food holds, as in FL1); at the
 #   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom),
 #   led_wise (led, answering as wise). Every other player leaves petitions to lapse. To take the
 #   wise player's choices apart: --meta=wise_refuses_callings, --meta=wise_keeps_release.
@@ -581,8 +582,19 @@ static func choose_wisely(city: City, record: Dictionary) -> String:
 			# Comparison: --meta=wise_refuses_callings turns every calling down.
 			if city.has_meta("wise_refuses_callings"):
 				return TownPetitions.NOT_NOW
+			# FL1's rule, and still FL2's floor: only while the store holds 30 days of food.
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
-			return TownPetitions.BUILD_IT if food_days >= 30.0 else TownPetitions.NOT_NOW
+			if food_days < 30.0:
+				return TownPetitions.NOT_NOW
+			if not TownPetitions.shows_calling_cost(city):
+				return TownPetitions.BUILD_IT
+			# FL2 (unless --meta=no_calling_cost): and by the card's numbers. A food producer goes only
+			# if the town would still make about 110% of what it eats; a maker of anything else only if
+			# that good wouldn't run short.
+			var cost: Dictionary = TownPetitions.get_calling_cost(city, record)
+			if str(cost["good"]) == TownInfluence.ACTIVITY_FOOD:
+				return TownPetitions.BUILD_IT if float(cost["after"]) >= 1.1 else TownPetitions.NOT_NOW
+			return TownPetitions.BUILD_IT if bool(cost["covered"]) else TownPetitions.NOT_NOW
 	return TownPetitions.ANSWERS[str(record["kind"])][0]
 
 # The founders' trades (FoundingPreparation), chosen by the player before the first day: at random
