@@ -66,6 +66,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_ladder_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/home_ladder_check.gd > ladder.log
 
+# Cloth and honest soft needs (IND1a, docs/INDUSTRIES.md): the rules, then matched arms with the metas
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_cloth_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --meta=ind1_needs,ind1_cloth > div.log
+
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_initiative_validation.gd

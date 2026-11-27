@@ -134,6 +134,8 @@ var garden_land: float = 0.0
 var woods_land: float = 0.0
 var gathered_wood: float = 0.0
 var mending: float = 0.0
+# Spinning and weaving at home toward the next garment (IND1a, meta "ind1_cloth"; HouseholdEconomy).
+var spun_cloth: float = 0.0
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
 var stores_share: Dictionary = {}

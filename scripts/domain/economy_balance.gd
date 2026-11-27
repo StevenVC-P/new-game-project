@@ -128,7 +128,9 @@ const PRODUCTION: Dictionary = {
 	"paver_yard": {"output": "paving_stones", "inputs": {"stone_blocks": 1}},
 	"fisher": {"output": "food", "inputs": {}},
 	"hunter": {"output": "food", "inputs": {}},
-	"herder": {"output": "wool", "inputs": {}}
+	"herder": {"output": "wool", "inputs": {}},
+	# IND1a (meta "ind1_cloth"; Industries): spinning folded into the weaver's rate.
+	"weaver": {"output": "clothing", "inputs": {"wool": WEAVER_WOOL_PER_CLOTHING}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -177,6 +179,7 @@ const BUILD_COSTS: Dictionary = {
 	"fish_weir": {},
 	"snare_line": {},
 	"grazing_pen": {},
+	"hand_loom": {},
 	"house": {"wood": 6, "tools": 0},
 	"farm": {"wood": 4, "tools": 1},
 	"woodcutter": {"wood": 6, "tools": 1},
@@ -195,7 +198,8 @@ const BUILD_COSTS: Dictionary = {
 	"fisher": {"wood": 4, "tools": 0},
 	"hunter": {"wood": 5, "tools": 1},
 	"watch_post": {"wood": 6, "tools": 1},
-	"herder": {"wood": 6, "tools": 0}
+	"herder": {"wood": 6, "tools": 0},
+	"weaver": {"wood": 6, "tools": 1}
 }
 
 # --- Construction (docs/TOWN_BUILDING_MODEL.md) ---
@@ -212,6 +216,7 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"fish_weir": 2.0,
 	"snare_line": 2.0,
 	"grazing_pen": 3.0,
+	"hand_loom": 2.0,
 	"house": 8.0,
 	"farm": 6.0,
 	"woodcutter": 6.0,
@@ -345,8 +350,32 @@ const LIME_KILN_LIMESTONE_REACH: int = 4
 
 # --- Clothing (docs/FIRST_STAGE_LOOP.md, milestone 6) ---
 # A garment lasts CLOTHING_DAYS_PER_PERSON, so a town needs one for every that many people a day
-# (at least one). Wool is spun and worn at home: it meets the clothing need as it is.
+# (at least one). Wool is spun and worn at home: it meets the clothing need as it is, except under
+# the meta "ind1_cloth", where it must be spun and woven first (cloth, below).
 const CLOTHING_DAYS_PER_PERSON: float = 90.0
+
+# --- Industries wave 1: cloth (IND1a; Industries, docs/INDUSTRIES.md) ---
+# Brief: docs/sprint/briefs/IND1_industries.md. Only under the metas "ind1_cloth" and "ind1_needs".
+# A weaver's shed (spinning wheel and treadle loom) makes WEAVER_CLOTHING_PER_DAY garment units from
+# WEAVER_WOOL_PER_CLOTHING wool each; its hand loom (spindle and warp-weighted loom) a third of that
+# (TIER0_OUTPUT_FRACTION), with no tools. A garment unit is a quarter of a person's year of clothing:
+# the hand loom's 3 family-days a unit is about 60 working hours, the order of the experimental
+# archaeology (EXARC; KU Centre for Textile Research), and the tier ratio of 3 sits within the treadle
+# loom's and wheel's commonly cited two to three times. Inputs are whole units; wool per garment is
+# generous by game convention (one fold still clothes the town it clothes today).
+const WEAVER_CLOTHING_PER_DAY: float = 1.0
+const WEAVER_WOOL_PER_CLOTHING: int = 1
+# Goods that must be worked before they meet a need, and what they become: under ind1_cloth raw
+# wool clothes no one (City's need-bucket readers skip it). It still counts as the stuff of clothing
+# where families judge what the town goes without (FamilyInitiative.get_unmet_need).
+const WORKED_BEFORE_USE: Dictionary = {"wool": "clothing"}
+# A trade that works an input (the weaver) weighs the input in its reach against its use over
+# FamilyInitiative.SHORTAGE_HORIZON_DAYS: at most this much against when it would have none (judged).
+const INPUT_SHORT_WEIGHT: float = 2.0
+# Side work at home (HouseholdEconomy, activity "clothing"): winter is the time for spinning, and
+# the harvest takes the time in autumn (judged, before any comparison).
+const SPINNING_WINTER_WEIGHT: float = 1.0
+const SPINNING_HARVEST_WEIGHT: float = 0.5
 
 # --- Ambitions (docs/FIRST_STAGE_LOOP.md, milestone 3; FamilyAmbitions) ---
 # A fulfilled ambition adds FULFILLED_CONTENTMENT to a family's contentment (at most
@@ -444,6 +473,8 @@ const WORKED_VALUE_IN_GRAIN: Dictionary = {
 	"statues": 25.0,
 	"tiles": 7.0,
 	"paving_stones": 4.0,
+	# IND1a: wool 3 plus the spinning and weaving.
+	"clothing": 5.0,
 }
 # Giving more than the compact asks (monthly): a family whose values and trust lean toward the
 # community gives GIVE_SHARE_PER_POINT of what it holds beyond its own needs per point of lean, at

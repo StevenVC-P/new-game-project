@@ -22,7 +22,10 @@ const TIER0_TO_TIER1: Dictionary = {
 	# hand before any quarry is built.
 	"stone_pit": "quarry",
 	# Sprint S5: clay dug and fired in a clamp by hand where it lies, before a brickworks is built.
-	"clay_pit": "brickworks"
+	"clay_pit": "brickworks",
+	# IND1a (meta "ind1_cloth"; Industries): spinning and weaving by the home before a weaver's shed.
+	# Families are offered it only under the meta (FamilyInitiative.get_occupations).
+	"hand_loom": "weaver"
 }
 
 const DISPLAY_NAMES: Dictionary = {
@@ -38,7 +41,9 @@ const DISPLAY_NAMES: Dictionary = {
 	"fisher": "Fisher's Hut",
 	"hunter": "Hunter's Lodge",
 	"watch_post": "Watch Post",
-	"herder": "Herder's Fold"
+	"herder": "Herder's Fold",
+	"hand_loom": "Hand Loom",
+	"weaver": "Weaver's Shed"
 }
 
 static func is_tier0(building_type: String) -> bool:

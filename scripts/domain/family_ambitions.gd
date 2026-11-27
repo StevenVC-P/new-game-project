@@ -104,7 +104,7 @@ static func works_its_calling(city: City, household: Household) -> bool:
 static func get_calling_work(household: Household, city: City) -> Array[String]:
 	var types: Array[String] = []
 	for building_type: String in CultureEffects.BUILDING_CALLINGS.keys():
-		if building_type != "construction" and land_allows(city, building_type) and household.get_match_quality(building_type) == CultureEffects.MATCH_GOOD:
+		if building_type != "construction" and land_allows(city, building_type) and Industries.is_offered(city, building_type) and household.get_match_quality(building_type) == CultureEffects.MATCH_GOOD:
 			types.append(building_type)
 	return types
 

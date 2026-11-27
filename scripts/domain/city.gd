@@ -78,6 +78,16 @@ var households: Array[Household] = []
 var resources: Dictionary = {}
 var resource_history: Array = []
 var soft_need_results: Dictionary = {}
+# Honest soft needs (meta "ind1_needs"; resolve_honest_soft_need), by need: the draw's fraction of a
+# unit carried to tomorrow, the last LADDER_SOFT_GOODS_KEEP_DAYS days' [drawn, met], and the share
+# of draw met over them.
+var soft_need_carry: Dictionary = {}
+var soft_need_window: Dictionary = {}
+var soft_need_share: Dictionary = {}
+# Cloth (ind1_cloth): clothing made by source ("weaver", "hand_loom", "side_work"), and units
+# families put on of their own (HomeLadder.wear_own). Reports only; nothing decides by them.
+var cloth_made: Dictionary = {}
+var own_clothing_worn: int = 0
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
 # Goods into (+) and out of (-) the store, by good and cause, so a check can hold the store to what
@@ -1302,9 +1312,21 @@ func get_available_need_bucket_amount(bucket_id: String) -> int:
 	var available_amount: int = 0
 	for good_id in GoodsNeedBucketHelperScript.get_current_goods_for_need_bucket(bucket_id):
 		if resources.has(good_id):
-			available_amount += max(0, int(resources[good_id]))
+			available_amount += get_need_good_amount(good_id)
 
 	return available_amount
+
+# What of a good in store may meet a town need. Under ind1_cloth (Industries, IND1a) raw wool meets
+# none (it must be worked first, EconomyBalance.WORKED_BEFORE_USE), and the cloth families own is
+# theirs to wear (HomeLadder.wear_own): the town shares out only the community's. Off: the store.
+func get_need_good_amount(good_id: String) -> int:
+	if not Industries.is_cloth_on(self):
+		return max(0, int(resources.get(good_id, 0)))
+	if Industries.is_worked_before_use(self, good_id):
+		return 0
+	if EconomyBalanceScript.WORKED_BEFORE_USE.values().has(good_id):
+		return TownLedger.get_community(self, good_id)
+	return max(0, int(resources.get(good_id, 0)))
 
 func consume_need_bucket(bucket_id: String, amount: int) -> int:
 	if amount <= 0:
@@ -1318,12 +1340,12 @@ func consume_need_bucket(bucket_id: String, amount: int) -> int:
 		if not resources.has(good_id):
 			continue
 
-		var available_good_amount: int = max(0, int(resources[good_id]))
+		var available_good_amount: int = get_need_good_amount(good_id)
 		if available_good_amount <= 0:
 			continue
 
 		var consumed_good_amount: int = min(remaining_amount, available_good_amount)
-		resources[good_id] = available_good_amount - consumed_good_amount
+		resources[good_id] = max(0, int(resources[good_id])) - consumed_good_amount
 		record_flow(good_id, "need_" + bucket_id, -consumed_good_amount)
 		remaining_amount -= consumed_good_amount
 		consumed_amount += consumed_good_amount
@@ -1332,6 +1354,11 @@ func consume_need_bucket(bucket_id: String, amount: int) -> int:
 
 func resolve_soft_needs() -> Dictionary:
 	var results: Dictionary = {}
+	if Industries.is_needs_on(self):
+		results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS, get_household_goods_need_rate())
+		results[GoodsNeedBucketHelperScript.BUCKET_CLOTHING] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_CLOTHING, get_clothing_need_rate())
+		soft_need_results = results
+		return results
 	results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_soft_need_bucket(
 		GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS,
 		get_household_goods_need_demand()
@@ -1342,6 +1369,39 @@ func resolve_soft_needs() -> Dictionary:
 	)
 	soft_need_results = results
 	return results
+
+# Honest soft needs (meta "ind1_needs"; Industries, IND1a). The day's draw is the need's fractional
+# rate with the remainder carried, as buildings carry their output; a whole unit the store could not
+# give is gone, not owed. The share of homes reached is the share of the last
+# LADDER_SOFT_GOODS_KEEP_DAYS of draw that was met (soft_need_window); with no draw in that window
+# (a very small town) it stands where it was.
+func resolve_honest_soft_need(bucket_id: String, rate: float) -> Dictionary:
+	var carry: float = float(soft_need_carry.get(bucket_id, 0.0)) + maxf(0.0, rate)
+	var drawn: int = int(floor(carry + 0.000001))
+	soft_need_carry[bucket_id] = maxf(0.0, carry - float(drawn))
+	var result: Dictionary = resolve_soft_need_bucket(bucket_id, drawn)
+	var consumed: int = int(result.get("consumed_last_period", 0))
+	var window: Array = soft_need_window.get(bucket_id, [])
+	window.append([drawn, consumed])
+	while window.size() > EconomyBalanceScript.LADDER_SOFT_GOODS_KEEP_DAYS:
+		window.pop_front()
+	soft_need_window[bucket_id] = window
+	var drawn_total: int = 0
+	var met_total: int = 0
+	for day: Array in window:
+		drawn_total += int(day[0])
+		met_total += int(day[1])
+	if drawn_total > 0:
+		soft_need_share[bucket_id] = float(met_total) / float(drawn_total)
+	var share: float = float(soft_need_share.get(bucket_id, 0.0))
+	if rate <= 0.0:
+		return result
+	var status: String = "met" if share >= 0.999 else ("low" if share > 0.0 else "unmet")
+	result["status"] = status
+	result["severity"] = "positive" if status == "met" else "warning"
+	result["satisfaction_ratio"] = share
+	result["rate"] = rate
+	return result
 
 func resolve_soft_need_bucket(bucket_id: String, demand: int) -> Dictionary:
 	var safe_demand: int = max(0, demand)
@@ -1441,6 +1501,8 @@ func apply_building_production(building: Building):
 		land.note_catch(building, made)
 		if str(chain["output"]) == "food":
 			TownFood.note_made(self, building, made)
+		elif str(chain["output"]) == "clothing" and made > 0:
+			cloth_made[building.type] = int(cloth_made.get(building.type, 0)) + made
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):
@@ -1516,6 +1578,8 @@ func get_base_building_output_amount(building_type: String) -> float:
 		return EconomyBalanceScript.HUNTER_FOOD_PER_DAY
 	if building_type == Building.BUILDING_HERDER:
 		return EconomyBalanceScript.HERDER_WOOL_PER_DAY
+	if building_type == Building.BUILDING_WEAVER:
+		return EconomyBalanceScript.WEAVER_CLOTHING_PER_DAY
 	if building_type == BUILDING_TOOLMAKER:
 		return EconomyBalanceScript.TOOLMAKER_TOOLS_PER_DAY
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:
@@ -2020,12 +2084,32 @@ func get_clothing_need_pressure() -> Dictionary:
 # A garment lasts a person CLOTHING_DAYS_PER_PERSON, so the town needs one a day for every that
 # many people (at least one while anyone lives here).
 func get_clothing_need_demand() -> int:
-	var people: int = 0
-	for household: Household in households:
-		people += max(0, household.total_population)
+	var people: int = get_people_clothed_by_town()
 	if people <= 0:
 		return 0
 	return maxi(1, ceili(float(people) / EconomyBalanceScript.CLOTHING_DAYS_PER_PERSON))
+
+# The town's people the store must clothe: everyone, less (under ind1_cloth) the families that wear
+# cloth of their own (HomeLadder.clothes_itself).
+func get_people_clothed_by_town() -> int:
+	var people: int = 0
+	for household: Household in households:
+		if Industries.is_cloth_on(self) and HomeLadder.clothes_itself(self, household):
+			continue
+		people += max(0, household.total_population)
+	return people
+
+# Honest counting (ind1_needs): garments a day, people / CLOTHING_DAYS_PER_PERSON.
+func get_clothing_need_rate() -> float:
+	return float(get_people_clothed_by_town()) / EconomyBalanceScript.CLOTHING_DAYS_PER_PERSON
+
+# Honest counting (ind1_needs): household goods a day, housed homes / LADDER_GOODS_DAYS_PER_HOME.
+func get_household_goods_need_rate() -> float:
+	var homes: int = 0
+	for household: Household in households:
+		if household.housing_status == Household.RESIDENCE_HOUSED:
+			homes += 1
+	return float(homes) / EconomyBalanceScript.LADDER_GOODS_DAYS_PER_HOME
 
 func get_inactive_need_pressure(bucket_id: String) -> Dictionary:
 	return make_need_pressure(bucket_id, "pressure_only", "neutral", 0, get_available_need_bucket_amount(bucket_id), 0, false)
