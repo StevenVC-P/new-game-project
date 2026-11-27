@@ -2,7 +2,7 @@
 
 The sprint's live state; the director overwrites it, and git keeps the history. `scripts/dev/status.ps1` prints the Now, Next and Waiting lines at every session start. Formats: `.claude/skills/sprint-loop/templates.md`.
 
-Sprint **{{SPRINT}}** on `{{BRANCH}}` in `{{WORKTREE}}`, from {{FROM}}, started {{STARTED}}.
+Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
 - **Now:** (no sprint running; this is the template `sprint.ps1 start` stamps)
