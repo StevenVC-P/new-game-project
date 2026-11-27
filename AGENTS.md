@@ -14,6 +14,17 @@ Binding rules for any agent working in this Godot 4.6 project. Current status an
 - A household is about 3–6 people with one primary responsibility. Food scales with population. Labor comes from household capability.
 - Don't tune away household, population or labor tensions without an owner decision.
 
+## Game Identity (owner, 2026-11-27)
+
+Every change keeps these true. `docs/GAME_VISION.md` holds the detail and wins on conflict.
+- Households are the foundational social and economic unit. Settlements grow organically from the founding families into larger civilizations.
+- The player meaningfully directs the civilization through active decisions and long-term policies.
+- Industries sit inside interconnected economic systems, and geography matters.
+- Population growth brings qualitatively new problems, not only bigger numbers.
+- Hardship and scarcity stay meaningful. Progression is gradual and historically plausible.
+- Large-scale civilization uses simulation abstractions that keep all of this true (GAME_VISION, Families At Scale).
+- Established design constraints hold unless the owner designates them open to experimentation; a sprint's mission can.
+
 ## High-Risk Files
 
 `scripts/main.gd`, `scenes/main.tscn`, `scenes/app.tscn`, `scripts/persistence/`, `project.godot`, `scripts/domain/city.gd`, `scripts/domain/household.gd`, and anything touching the calendar, production formulas, trade, map generation, or save/load.
@@ -24,8 +35,9 @@ High-risk means: change it only for the assigned goal, avoid unrelated rewrites,
 
 - `main` is stable. Never work on it directly, and never merge into it without the owner's review. A merge the owner asked for says "owner approved merge" in its message.
 - `develop` is the integration branch. Branch from it as `feature/`, `fix/`, `chore/` or `docs/<short-name>`.
-- **Merge into `develop` only on the owner's word,** or under a standing authorization recorded in `docs/HANDOFF.md`. Passing the tests is not a merge word, and neither is the owner accepting a result.
-- **Don't push unless the owner asks.** This project narrows the workspace's autonomous commit, push and merge rule (`D:\AI\.claude\rules\git-workflow.md`): only committing on a feature branch is autonomous here.
+- **Merge into `develop` only on the owner's word,** or under a standing authorization recorded in `docs/HANDOFF.md`. Passing the tests is not a merge word, and neither is the owner accepting a result. For Claude Code, the guard asks the owner to confirm every commit or merge on `develop` or `main`.
+- **The owner pushes.** Claude Code sessions don't: the guard, the permission rules and the repo's pre-push hook refuse it. This project narrows the workspace's autonomous commit, push and merge rule (`D:\AI\.claude\rules\git-workflow.md`): only committing on a feature branch is autonomous here.
+- **Autonomous sprints** (`docs/sprint/README.md`) run in their own worktree on `sprint/<name>/…` branches. They never commit to, merge into or change `develop` or `main`, never push, and never open or merge pull requests. The guard, the permission rules in `.claude/settings.json` and the repo's git hooks (`scripts/dev/install_git_hooks.ps1`) enforce this; `scripts/dev/test_guard.ps1` tests them.
 - Work in a `git worktree` beside the main folder, not in the main folder itself. The owner playtests from the main folder and may have the editor open there.
 - Commit logical units with clear messages. Keep `.godot/`, `.godot-exe` and other machine state out of commits.
 - No force-push, reset, rebase or history rewrites unless the owner asks. `.claude/hooks/git_guard.ps1` blocks these for Claude Code.
@@ -44,7 +56,7 @@ The owner doesn't read code. They review reports and playtest. Each milestone go
 
 ## Validation
 
-`scripts/validate_project.ps1` (or `.sh`) runs a headless import pass. It is the pre-commit gate: it catches load, import and parse errors, not gameplay bugs. `scripts/run_tests.ps1` runs every rules test. Tests and balance checks are listed in `docs/TESTING.md`.
+`scripts/validate_project.ps1` (or `.sh`) runs a headless import pass. It is the pre-commit gate: it catches load, import and parse errors, not gameplay bugs. `scripts/run_tests.ps1` runs every rules test. `scripts/dev/gate.ps1` runs both and prints a short result. Tests and balance checks are listed in `docs/TESTING.md`; the dev tools in `scripts/dev/README.md`.
 
-- **At most four Godot processes at once** across all worktrees (the owner's limit).
+- **At most four Godot processes at once** across all worktrees (the owner's limit). The runners in `scripts/` and `scripts/dev/` count every Godot process on the machine and wait for a slot.
 - Rules for each area of the code (saves, maps and determinism, the main scene, simulation, tests) are in `.claude/rules/`. Claude Code loads them when it touches matching files; other agents should read the one for the area they're changing.

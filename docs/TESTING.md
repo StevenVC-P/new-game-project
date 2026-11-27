@@ -2,7 +2,7 @@
 
 Every test, balance check, and screenshot script, moved from `CLAUDE.md`. Tests extend `SceneTree` and quit with a non-zero code on failure.
 
-The Godot executable path is in the local, untracked `.godot-exe` file.
+The Godot executable path is in the local, untracked `.godot-exe` file. The commands below are the raw forms; `scripts/dev/` wraps them, finding Godot from any worktree, waiting for a process slot and printing a digest (`gate.ps1` for the gate, `godot_run.ps1 <script>` for any one script; see `scripts/dev/README.md`).
 
 ```powershell
 # Validate (headless import pass; the pre-commit gate)

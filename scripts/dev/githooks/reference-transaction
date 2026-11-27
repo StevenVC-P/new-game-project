@@ -1,0 +1,24 @@
+#!/bin/sh
+# ngg-guard: installed by scripts/dev/install_git_hooks.ps1 into the repo's shared .git/hooks.
+# While an autonomous sprint runs, nothing it starts may change develop, main or master: every way a
+# branch moves passes here (commit, merge, fast-forward, branch -f or -D, update-ref, fetch into a
+# branch). A sprint is NGG_SPRINT=1, or a sprint lock (<git common dir>/ngg-sprint.lock, made by
+# scripts/dev/sprint.ps1) for any process Claude Code started (CLAUDECODE=1). The owner's own git is
+# never affected, lock or not.
+[ "$1" = "prepared" ] || exit 0
+active=0
+[ "$NGG_SPRINT" = "1" ] && active=1
+if [ "$active" = "0" ] && [ "$CLAUDECODE" = "1" ]; then
+	common=$(git rev-parse --git-common-dir 2>/dev/null)
+	[ -n "$common" ] && [ -f "$common/ngg-sprint.lock" ] && active=1
+fi
+[ "$active" = "1" ] || exit 0
+while read -r old new ref; do
+	case "$ref" in
+	refs/heads/develop|refs/heads/main|refs/heads/master)
+		echo "ngg guard: a sprint never changes $ref (docs/sprint/README.md); the owner can do it by hand." >&2
+		exit 1
+		;;
+	esac
+done
+exit 0

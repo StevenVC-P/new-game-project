@@ -1,0 +1,11 @@
+#!/bin/sh
+# ngg-guard: installed by scripts/dev/install_git_hooks.ps1 into the repo's shared .git/hooks.
+# Pushes from processes Claude Code started (CLAUDECODE=1) or from a sprint (NGG_SPRINT=1) are
+# refused: the owner pushes (AGENTS.md). The owner's own git, in a terminal or the editor, is not
+# affected. The Claude Code guard (.claude/hooks/git_guard.ps1) already refuses git push; this
+# catches the pushes it can't see (scripts, aliases, other programs).
+if [ "$CLAUDECODE" = "1" ] || [ "$NGG_SPRINT" = "1" ]; then
+	echo "ngg guard: pushes from Claude Code sessions are refused; the owner pushes (AGENTS.md)." >&2
+	exit 1
+fi
+exit 0

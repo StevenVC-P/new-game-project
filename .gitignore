@@ -17,3 +17,6 @@ test-logs/
 
 # Personal Claude Code settings (the shared ones are .claude/settings.json)
 .claude/settings.local.json
+
+# Claude Code worktrees for isolated subagents (Godot skips hidden folders, so the project stays clean)
+.claude/worktrees/

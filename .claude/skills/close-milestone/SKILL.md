@@ -24,3 +24,5 @@ The next session starts with no memory of this one, and it reads `CLAUDE.md`, `A
 5. **Commit** the doc changes on the same branch as the work they describe, so a merge carries both.
 
 6. **Report to the owner:** what was built, the evidence, the costs, the decisions waiting for them, and the branch to merge or playtest. Don't merge without their word (`AGENTS.md`).
+
+**In a sprint** (`docs/sprint/BOARD.md` exists and the branch is `sprint/*`): for each milestone, do steps 1, 3 and 5, and update BOARD (Done, Findings, Decisions, Resume here). HANDOFF changes once, at the sprint's close. Its In Flight line names the sprint branch, its worktree and BOARD's Sprint report; the owner decisions the sprint raised go under Open Owner Decisions. BOARD's Sprint report is step 6.

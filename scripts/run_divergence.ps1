@@ -28,7 +28,12 @@ $ErrorActionPreference = "Stop"
 $Here = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..")).Path
 if ($ProjectRoot -eq "") { $ProjectRoot = $Here }
 $ProjectRoot = (Resolve-Path $ProjectRoot).Path
-if ([string]::IsNullOrWhiteSpace($GodotBin)) { $GodotBin = (Get-Content -LiteralPath (Join-Path $Here ".godot-exe")).Trim() }
+# Godot from GODOT_BIN, this worktree's .godot-exe or the main folder's; the four-process limit
+# counts every Godot process on the machine, so parallel batches and tests share it.
+. (Join-Path $PSScriptRoot "dev/godot_common.ps1")
+if ([string]::IsNullOrWhiteSpace($GodotBin)) { $GodotBin = Resolve-GodotBin $Here }
+if (-not $GodotBin) { throw "Godot not found: set GODOT_BIN or the main folder's .godot-exe." }
+$Limit = Get-GodotLimit
 $OutDir = Join-Path $Here "test-logs/div/$Label"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $Commit = (& git -c safe.directory=* -C $ProjectRoot rev-parse --short HEAD)
@@ -45,7 +50,7 @@ function Get-FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysical
 $Running = @()
 $Timer = [System.Diagnostics.Stopwatch]::StartNew()
 while ($Jobs.Count -gt 0 -or $Running.Count -gt 0) {
-	while ($Jobs.Count -gt 0 -and $Running.Count -lt $Parallel -and (Get-FreeMB) -ge $MinFreeMB) {
+	while ($Jobs.Count -gt 0 -and $Running.Count -lt $Parallel -and (Get-FreeMB) -ge $MinFreeMB -and (Get-GodotCount) -lt $Limit) {
 		$Job = $Jobs.Dequeue()
 		$Log = Join-Path $OutDir "$($Job.name).log"
 		$Arguments = "--headless --path `"$ProjectRoot`" --script res://tests/sim/divergence_check.gd -- $($Job.args)"

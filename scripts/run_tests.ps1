@@ -16,10 +16,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..")).Path
-if ([string]::IsNullOrWhiteSpace($GodotBin)) {
-	$ExeFile = Join-Path $ProjectRoot ".godot-exe"
-	if (Test-Path -LiteralPath $ExeFile) { $GodotBin = (Get-Content -LiteralPath $ExeFile).Trim() }
-}
+# Godot from GODOT_BIN, this worktree's .godot-exe or the main folder's; the four-process limit
+# counts every Godot process on the machine, so parallel sessions share it.
+. (Join-Path $PSScriptRoot "dev/godot_common.ps1")
+if ([string]::IsNullOrWhiteSpace($GodotBin)) { $GodotBin = Resolve-GodotBin $ProjectRoot }
+$Limit = Get-GodotLimit
 if ([string]::IsNullOrWhiteSpace($GodotBin) -or -not (Test-Path -LiteralPath $GodotBin)) {
 	Write-Host "ERROR: set GODOT_BIN or .godot-exe to the Godot executable." -ForegroundColor Red
 	exit 1
@@ -50,7 +51,7 @@ $Running = @()
 $Results = @()
 $Timer = [System.Diagnostics.Stopwatch]::StartNew()
 while ($Queue.Count -gt 0 -or $Running.Count -gt 0) {
-	while ($Queue.Count -gt 0 -and $Running.Count -lt $Parallel) {
+	while ($Queue.Count -gt 0 -and $Running.Count -lt $Parallel -and (Get-GodotCount) -lt $Limit) {
 		$Next = $Queue.Dequeue()
 		$Running += Start-Test $Next.test $Next.attempt
 	}

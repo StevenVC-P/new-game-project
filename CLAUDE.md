@@ -21,26 +21,28 @@ Godot 4.6 (Forward Plus, Jolt Physics), GDScript only. No external dependencies.
 The Godot executable path is in the local, untracked `.godot-exe` file. Every test, balance check, and screenshot script: `docs/TESTING.md`.
 
 ```powershell
-# Validate (headless import pass; the pre-commit gate)
-$env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
+# The gate: headless import pass, then every rules test; a few lines of output (test-logs/last_gate.json)
+.\scripts\dev\gate.ps1
 
-# Run one test (tests extend SceneTree and quit with a non-zero code on failure)
-& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_city_validation.gd
+# Run one test or sim script; full log to a file, a digest on screen (tests quit non-zero on failure)
+.\scripts\dev\godot_run.ps1 tests/founding_city_validation.gd
 
-# Every rules test, four at a time; summary in test-logs/<time>/summary.txt ("-Filter quarry*" for some)
-.\scripts\run_tests.ps1
+# Parse-check the GDScript files you changed (about a second each)
+.\scripts\dev\check_gd.ps1 -Changed
 ```
 
-Balance checks live in `tests/sim/` (opening, map luck, town building, planning, site variety). Write their output to a file: piping Godot's household log stalls it on Windows.
+The scripts find Godot themselves (GODOT_BIN, `.godot-exe` here or in the main folder). Every dev tool: `scripts/dev/README.md`. Balance checks live in `tests/sim/`. Write their output to a file: piping Godot's household log stalls it on Windows.
 
-Git refuses this repo without an override (`.git` has another owner): run it as `git -c safe.directory=* …`.
+In the main folder, git refuses without an override (`.git` has another owner): run it as `git -c safe.directory=* …`. Worktrees work with plain git.
 
 ## Claude Code Setup
 
-- **Skills:** `test-gate` (validate and every test before a commit or merge), `matched-runs` (balance comparisons from fixed-commit worktrees), `close-milestone` (bringing `HANDOFF.md` and the design docs up to date).
-- **Rules by area:** `.claude/rules/` loads when you touch saves, maps, the main scene, simulation or tests.
-- **Agents** (`.claude/agents/`, read-only reviewers): `save-determinism-auditor` before merging simulation, map or save changes; `balance-reviewer` on run results before they reach the owner; `vision-keeper` on proposals and for docs cleanup; `playtest-analyst` after the owner plays.
-- **Hook:** `.claude/hooks/git_guard.ps1` blocks force-push, pushes to `main`, `reset --hard`, rebase, `clean -f`, amends and commits on `main`. A merge on `main` passes only when its message says "owner approved".
+- **Skills:** `test-gate` (the gate before a commit or merge), `matched-runs` (smoke, then matched comparisons from fixed-commit worktrees; benchmarks), `close-milestone` (HANDOFF and the design docs up to date), `design-brief`, `implement-feature`, `player-agency-check`, and `sprint-loop` (directing an autonomous sprint).
+- **Rules by area:** `.claude/rules/` loads when you touch saves, maps, the main scene, simulation, tests or the dev tools.
+- **Agents** (`.claude/agents/`). Reviewers, read-only: `save-determinism-auditor` before merging simulation, map or save changes; `code-reviewer` on diffs; `balance-reviewer` on run results before they reach the owner; `vision-keeper` on proposals and for docs cleanup; `playtest-analyst` after the owner plays. Workers: `godot-engineer` (implements an assignment), `systems-designer` (design briefs), `sim-scientist` (experiments), `historian` (sourced facts).
+- **Guard:** `.claude/hooks/git_guard.ps1` (every Bash, PowerShell, Edit and Write call) blocks pushes, history rewrites, discarding work, pull requests and stopping Godot by name, and asks the owner before a commit or merge on `develop` or `main`. In a sprint it also confines git and file writes to the sprint's branches and worktrees. With the permission rules in `.claude/settings.json` and the git hooks (`scripts/dev/githooks`), it is tested by `scripts/dev/test_guard.ps1`.
+- **Session start:** `scripts/dev/status.ps1` prints the branch, mode, last gate and, in a sprint, the board's resume lines.
+- **Autonomous sprints:** `docs/sprint/README.md`.
 
 ## Architecture
 
