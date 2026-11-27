@@ -7,6 +7,8 @@ extends SceneTree
 # restore FL1; and what waits for the council survives a save.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+# The stand-in players (choose_wisely, static): the wise player's FL2 rule is tested here.
+const DivergenceCheck = preload("res://tests/sim/divergence_check.gd")
 
 const SUMMER_COUNCIL_DAY: int = 3 * 30 + 1
 
@@ -22,6 +24,9 @@ func run_all() -> void:
 	test_fl1_pacing_restores_the_drip()
 	test_the_calling_card_shows_its_cost_in_food()
 	test_the_calling_card_shows_its_cost_in_wood()
+	test_the_cost_counts_an_upgrade_under_way()
+	test_the_cost_says_when_a_good_would_run_short()
+	test_the_wise_player_reads_the_cost()
 	test_no_calling_cost_restores_the_fl1_card()
 	test_what_waits_survives_a_save()
 	if failure_count > 0:
@@ -195,6 +200,70 @@ func test_the_calling_card_shows_its_cost_in_wood() -> void:
 	_check(bool(cost["covered"]) == (500.0 >= daily_use * horizon), "and the store's 500 wood judges whether it runs short: %s" % str(cost))
 	city.petitions.append(record)
 	_check(card_lines(city).any(func(line: String) -> bool: return line.contains("less wood")), "the card words it for wood: %s" % str(card_lines(city)))
+
+# A family improving its forager's garden into a farm: the town loses the garden and the farm's part
+# under way, so what is left is exactly the other two farms.
+func test_the_cost_counts_an_upgrade_under_way() -> void:
+	var city: City = town()
+	city.resources["food"] = 5000
+	var family: Household = city.households[0]
+	var garden: Building = give(city, family, "forager_garden", Vector2i(14, 3))
+	var others: Array = [give(city, city.households[1], "farm", Vector2i(20, 3)), give(city, city.households[2], "farm", Vector2i(26, 3))]
+	wants_calling(family, "muse")
+	var project: ConstructionProject = city.construction.request_upgrade(garden.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, family.id)
+	_check(project != null, "the garden's upgrade is under way")
+	if project == null:
+		return
+	var rest: float = 0.0
+	for farm: Building in others:
+		rest += FamilyInitiative.get_building_output(city, farm)
+	var making: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD)
+	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	var cost: Dictionary = TownPetitions.get_calling_cost(city, calling_record(city, family))
+	_check(making > rest + FamilyInitiative.get_building_output(city, garden) + 0.001, "the upgrade under way adds to what the town counts: %.3f" % making)
+	_check(is_equal_approx(float(cost["after"]), rest / eats), "after: %.3f against the other farms' %.3f" % [float(cost["after"]), rest / eats])
+	_check(is_equal_approx(float(cost["loss"]), (making - rest) / making), "lost: %.3f, the garden and its upgrade, against %.3f" % [float(cost["loss"]), (making - rest) / making])
+
+# The only woodcutter, and no wood in store: leaving would leave the town short within the season.
+func test_the_cost_says_when_a_good_would_run_short() -> void:
+	var city: City = town()
+	city.resources["wood"] = 0
+	var cutter: Household = city.households[0]
+	give(city, cutter, "woodcutter", Vector2i(57, 14))
+	wants_calling(cutter, "muse")
+	var record: Dictionary = calling_record(city, cutter)
+	var use: float = FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_WOOD, FamilyInitiative.SHORTAGE_HORIZON_DAYS)
+	var cost: Dictionary = TownPetitions.get_calling_cost(city, record)
+	_check(use > 0.0 and not bool(cost["covered"]), "with nothing in store and nothing made, wood runs short: use %.1f, %s" % [use, str(cost)])
+	city.petitions.append(record)
+	_check(card_lines(city).any(func(line: String) -> bool: return line.contains("run short within the season")), "the card says so: %s" % str(card_lines(city)))
+	_check(DivergenceCheck.choose_wisely(city, record) == TownPetitions.NOT_NOW, "and the wise player says not now")
+
+# A six-family town where `farms` families farm, the first wanting a carver's shop.
+func farming_town(farms: int) -> City:
+	var city: City = town()
+	for index in range(farms):
+		give(city, city.households[index], "farm", Vector2i(14 + 6 * index, 3))
+	wants_calling(city.households[0], "muse")
+	city.resources["food"] = 5000
+	return city
+
+func test_the_wise_player_reads_the_cost() -> void:
+	var plenty: City = farming_town(5)
+	var record: Dictionary = calling_record(plenty, plenty.households[0])
+	var after: float = float(TownPetitions.get_calling_cost(plenty, record)["after"])
+	_check(after >= 1.1, "five farms of six spare one: after %.2f" % after)
+	_check(DivergenceCheck.choose_wisely(plenty, record) == TownPetitions.BUILD_IT, "the wise player builds when the town would still make 110%% of what it eats: %.2f" % after)
+	var eats: float = maxf(1.0, float(plenty.get_food_consumption_for_population(plenty.get_total_population())))
+	plenty.resources["food"] = int(eats * 29.0)
+	_check(DivergenceCheck.choose_wisely(plenty, record) == TownPetitions.NOT_NOW, "but not while the store holds less than 30 days of food")
+	var tight: City = farming_town(3)
+	var tight_record: Dictionary = calling_record(tight, tight.households[0])
+	var tight_after: float = float(TownPetitions.get_calling_cost(tight, tight_record)["after"])
+	_check(tight_after < 1.1, "three farms of six can't spare one: after %.2f" % tight_after)
+	_check(DivergenceCheck.choose_wisely(tight, tight_record) == TownPetitions.NOT_NOW, "the wise player says not now below 110%%: %.2f" % tight_after)
+	tight.set_meta("no_calling_cost", true)
+	_check(DivergenceCheck.choose_wisely(tight, tight_record) == TownPetitions.BUILD_IT, "with no_calling_cost it is FL1's rule: the store alone")
 
 func test_no_calling_cost_restores_the_fl1_card() -> void:
 	var with: City = food_town()

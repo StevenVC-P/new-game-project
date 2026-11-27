@@ -375,12 +375,14 @@ static func find_home_site(city: City) -> Vector2i:
 
 # What a calling's "yes" would cost the town (FL2, owner decision 9b): the good the family makes at
 # its present work, and the town's daily making of it against its daily use, now and once the family
-# leaves for the calling (its holding's output, as FamilyInitiative.get_working_output counts it,
-# taken away; the workplace stands empty until someone takes it up). Food is set against what the
+# leaves for the calling (its share of FamilyInitiative.get_working_output taken away: its holding
+# and what of that good it is building; the workplace stands empty until someone takes it up). Food is set against what the
 # town eats (FamilyInitiative.get_food_ratio); another good against what the town will use of it
 # over FamilyInitiative.SHORTAGE_HORIZON_DAYS (get_use), and "covered" says whether what it holds
 # with what it would still make sees it through that time. Computed from the town's state whenever
-# asked, so the card a loaded game draws is the one the original drew.
+# asked. The family's pace reads the day's working values (spare time, secondary work), which aren't
+# saved, so right after a load, before the first day passes, the numbers can differ; from the next
+# day on a loaded game draws the card the original would.
 # {"good": "" when the family makes nothing the town counts, "work", "now", "after", "loss" (the share
 # of the town's making lost), "covered"}; "now" and "after" are -1 when the town uses none.
 static func get_calling_cost(city: City, record: Dictionary) -> Dictionary:
@@ -395,7 +397,9 @@ static func get_calling_cost(city: City, record: Dictionary) -> Dictionary:
 		return cost
 	cost["good"] = good
 	var making: float = FamilyInitiative.get_working_output(city, good)
-	var own: float = minf(making, FamilyInitiative.get_building_output(city, holding))
+	# The family's whole share: its holding and any work of that good it is building or has claimed
+	# (an upgrade of its field counts the proper field's part), as `making` counts them.
+	var own: float = minf(making, FamilyInitiative.get_working_output(city, good, false, household.id))
 	cost["loss"] = own / making if making > 0.0 else 0.0
 	var horizon: int = FamilyInitiative.SHORTAGE_HORIZON_DAYS
 	var daily_use: float = 0.0
@@ -415,7 +419,7 @@ static func describe_calling_cost(cost: Dictionary) -> String:
 		return ""
 	var work: String = FamilyInitiative.describe_type(str(cost["work"]), false)
 	var good: String = str(cost["good"])
-	if good == "" or float(cost["loss"]) <= 0.0:
+	if good == "" or roundi(100.0 * float(cost["loss"])) <= 0:
 		return "They would leave their %s; the town would lose little it makes." % work
 	var name: String = str(WORK_NAMES.get(good, good))
 	var line: String = "They would leave their %s: the town would make about %d%% less %s" % [work, roundi(100.0 * float(cost["loss"])), name]
