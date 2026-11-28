@@ -1,0 +1,107 @@
+# What emerges as a hamlet becomes a town: water, waste and sickness, fire, congestion (brief URB1, 2026-11-27)
+Status: proposed
+
+This is the mission's priority 5 ("a city should not simply be a village with larger numbers"). It covers four candidate pressures. Each grows from a relationship the simulation already has: where homes stand relative to what families walk to, and what they share. Each gives the player something to build, or a place to choose. None reads the population count. **URB1a** is water as a real cost of a family's day, with wells as a common work, behind the meta `urb1_water`. URB1b to URB1d follow, ranked.
+
+## The problem
+- **Distance to water costs nothing today.** `TownErrands` sends every family to the nearest bank once a day (`ERRAND_ROUND_TRIPS_PER_DAY.water = 1.0`, economy_balance.gd:596). It wears paths, but the file's header says errands "cost the family's workplace nothing". A home 3 tiles from the river and one 30 tiles away live alike. GEO1a's water lens shows homes more than 10 tiles from water, but nothing in play follows from it.
+- **Sea counts as drinking water.** `TownErrands.is_beside_water` accepts any `type == "water"` tile, including `water_kind == "sea"`. A town with only a coast fetches its water from salt water.
+- **There is no well, no sickness, no fire, and no crowding of a shared source.** The only deaths come from hunger and cold (`HouseholdMortality`). Towns cap at 25-39 people (BOARD, SCALE1) because tools are stranded (TOOLS1), not because of anything urban. TOOLS2 removes that wall. Then the growth harness's towns get bigger with nothing new to manage. That is the "village with larger numbers" the owner warned about.
+- **What already scales with the footprint:** the haul and the commute (`TownLogistics.get_travel_share`, capped at `MAX_TRAVEL_SHARE` 0.6), path wear, trampled fields, the woodcutters' walk (`TownWoodland.get_felling_factor`), and the walk to stores, which storehouses (`get_store_tiles`) and roads (`ROAD_EFFORT` 0.5) answer. So congestion is already partly modelled. Water, waste and fire are not modelled at all.
+
+## The four candidates
+
+| | Water and wells | Fouled water and sickness | Fire | Congestion |
+|---|---|---|---|---|
+| **Grows from** | `TownErrands` water route (cached per family a month), `TownLogistics.route_effort`, the day budget in `City.get_work_time_factor` (city.gd:1613) and `HouseholdEconomy.plan_day` | URB1a's water sources × homes near them (`TownLogistics.get_home_tile`), the families drawing from each; `HouseholdMortality` for deaths | `MaterialChoice` (timber or stone), building footprints on the town map, hearths burning winter wood (`TownFuel`), the watch (`TownDefense`) | `TownErrands` store trips, `TownLogistics` traffic per tile (`add_traffic`), storehouses, roads |
+| **Absent at 30, present at 300 / 3,000** | 30: the first homes take the riverside, a few tiles out. 300: the footprint radius grows about with √homes (60 homes with yards ≈ 700 tiles, homes 15-30 tiles from the bank). A well's load passes its yield. 3,000: there are many sources, each with a catchment | One source, few homes around it: nothing. Density puts homes, middens and the source together, and many families share one source's fouling | Homes in a hamlet stand apart, so a fire stays in one building. Contiguous timber blocks let a spread chance × neighbours pass 1, a percolation threshold that comes from spacing alone | 30: every walk is short. 300+: the store walk, the fields' and the woods' radius, and traffic on the heart's paths all grow with the footprint |
+| **Player decision** | Where to set residential land (near water or near the fields), whether and where to dig a well, timber or stone lining. Comes up each time land is set aside or a block fills (every 1-2 seasons while growing), with a spike when a well is overloaded | Where the well stands relative to homes; midden pits or latrines (a common work); later a rule that keeps homes off the bank above the well. Seasonal | Stone for communal buildings (the player's, D6), spacing between residential blocks, a well near the dense quarter, a fire watch. Rare and spiky: a fire is an event | A second storehouse, a road, a market place, where districts form. Comes up as the town spreads |
+| **Household effect** | Hours of the family's day lost to water (side work first, then the holding), recorded short-water days | Sick days (a short day of work), a sickness death through `HouseholdMortality` (child first), departure through hardship | Home or workplace lost, stores burned in proportion to their owners (as raids do, `TownLedger`), unhoused families facing cold and departure | A longer haul and commute, so less output; errand time |
+| **Computed per** | Family: one share a month from its cached route. Source: load. Day: a lookup | Source: fouling (homes within a radius, counted once a month on a grid). Family: sick-day roll | Building: a seeded monthly ignition roll. Event: a spread search over neighbours within 2 tiles, on a grid | Tile: traffic and capacity (already tallied). Family: errand time |
+| **Riskiest assumption** | Homes spread far enough from water to make a decision. Check: the read-only SNAP field below, on existing harness runs | That sickness can be told apart from hunger (both are short days). Check: log sick days separately in URB1b's first run | That spread rates give rare large fires, neither none nor weekly ones. Check: an offline percolation script on saved town layouts | That crowding doesn't feed back into route churn. Check: the traffic distribution per tile in SNAP before any rule |
+
+## Grounding (rates to start from, tuned in matched runs)
+- **Water per person and access.** Sphere's minimum is 15 litres a person a day for drinking, cooking and hygiene. Consumption stays roughly level for collection times of about 5-30 minutes (100 m to 1 km), then falls, which is Cairncross and Feachem's plateau. Basic access is about 20 litres a person a day at 100 m to 1 km; water on the plot or within 100 m gives about 50 litres. Collection over 30 minutes is linked to more childhood diarrhoea. Sources: [Sphere water standard 1](https://sphereprototype.conted.ox.ac.uk/standards/watersupply/accessAndWaterQuantity.html), [Mellor 2012, citing Cairncross & Feachem](https://fr.ircwash.org/sites/default/files/Mellor-2012-Rural.pdf), [service levels](https://www.arctic.gov/uploads/assets/watersan6-water-quantity.pdf), [collection time and diarrhoea, Kenya](https://pmc.ncbi.nlm.nih.gov/articles/PMC4889070).
+- **People per source.** Sphere 2004 gives 400 people per open hand-dug well at 12.5 L/min, 500 per hand pump and 250 per tap. Sphere 2018 guidance gives ≤ 250 per hand pump or well (500 in emergencies) ([Sphere](https://sphereprototype.conted.ox.ac.uk/standards/watersupply/accessAndWaterQuantity.html), [UNHCR citing Sphere 2018](https://data.unhcr.org/ar/documents/download/63300), [Carter 2006](https://fr.ircwash.org/sites/default/files/Carter-2006-Rapid.pdf)). Game rate: a well serves `WELL_PEOPLE` = 250 people comfortably, and waiting grows past that.
+- **Fouled water and the urban penalty.** Early modern towns were "demographic sinks" with very high mortality, especially among the young and incomers ([Cambridge Group, migration/mortality](https://www.campop.geog.cam.ac.uk/research/projects/migrationmortalitymedicalisation/)). Density and shared disease pools drove the gap ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC7186836)), and waterborne causes stayed higher in cities into the 20th century ([IPUMS wp2020-09](https://assets.ipums.org/_files/mpc/wp2020-09.pdf)). Target shape: an unanswered dense town on one fouled source dies at about 1.3-2× a hamlet's rate per head. The latrine-to-well distance is not cited yet: it is usually given as about 30 m, so check it with the historian before URB1b.
+- **Fire.** Medieval London burned repeatedly (1135, 1212, 1220, 1227, 1299). After 1189 and 1212 the city required stone party walls about 3 ft thick and 16 ft high, banned new thatch and had existing thatch plastered. Stone spread only slowly because of its cost ([Early fires of London](https://en.wikipedia.com/wiki/Early_fires_of_London), [British History Online, 1212 regulations](https://prod.british-history.ac.uk/node/29075), [London Museum](https://londonmuseum.org.uk/collections/london-stories/myths-great-fire-london), [FIA](https://www.fia.uk.com/news/blogs/the-great-fire-of-london-1212.html)). Game convention: small hearth fires are common and large ones are rare and come from density. The answers are adopted (stone, spacing, wells, a watch), not unlocked.
+- **Tile size isn't calibrated** (`TOWN_BUILDING_MODEL.md`, Woodland). I read `DAY_EFFORT_TILES` = 500 as a day of about 10 hours, so about 50 effort-tiles an hour, and a 30-minute round trip is about 25 effort-tiles: a home about 12 tiles from water sits at the edge of "basic" access. That calibration is this brief's assumption, and the rates below follow from it.
+
+## The player's decision (URB1a)
+- **Where homes go.** Set aside residential land by the water, which is often the fertile land a farming family wants (`HomeSites`, "The land for its calling"), or farther out with a well.
+- **Whether, where and of what to dig a well.** A well is a common work. Timber-lined is cheap and quick; stone-lined costs quarried stone (`MaterialChoice` for communal buildings is the player's, D6). Placing it among homes cuts every family's walk. In URB1b, placing it among homes also fouls it, so URB1a's right answer changes once URB1b exists.
+- **What depends on the situation:** the site (river, lake, coast only, dry upland), the shape of the footprint, and how many families share a source. Coastal-only and dry sites need a well from the first seasons. River sites need one only once homes spread. That is geography deciding, which is mission priority 4.
+- **What families do on their own.** Families weigh water at hand when choosing a home site (a new `HomeSites` term). A family's day loses time to water before side work (`HouseholdEconomy`). Families far from water show it on their card ("2 hours a day carrying water from the river").
+- **Rhythm.** These are light decisions at each land plan. A management spike comes when a well's queue grows (an attention line), and where families lead, a later petition kind: "families of the north block ask for a well" (URB1b+, `TownPetitions`).
+
+## How it works (URB1a, behind `urb1_water`)
+1. **Drinking water.** Bank tiles beside river or lake water only, not sea, plus every finished well's tile. `TownErrands.refresh` builds `_banks` from these. Wells join the list when finished (layout change).
+2. **Trips.** A family's daily round trips are `people × WATER_LITRES_PER_PERSON (15) / WATER_CARRY_LITRES (30)`, so a family of 5 makes 2.5 trips. Path wear keeps today's 1 trip a day in URB1a, so that one variable moves. URB1a-2 can wear the real trips.
+3. **Time.** `water_share = trips × 2 × (route_effort + queue) / DAY_EFFORT_TILES`, from the cached errand route (`TownErrands.get_errand`, refreshed at most monthly). Paths and roads already shorten it. The share is capped at `WATER_TIME_CAP` (0.25, about 2.5 hours). Past the cap the family carries less, and the shortfall is recorded on the household (`water_short_days`, a domain field, saved automatically). URB1a records it only; URB1b turns it into sickness risk.
+4. **The day.** `HouseholdEconomy.plan_day` takes `water_share` out of `free` before side work, and `City.get_work_time_factor` subtracts it. So water comes first, then side work, then the holding. A family with no holding loses no output.
+5. **Wells.** A building type `well` (1×1) goes through `TownConstruction` like any project, at a player-chosen ground tile (not rock, road or water). It costs timber or stone plus work days, and hill ground takes double the work (a deeper dig). It serves `WELL_PEOPLE` (250) comfortably. Its load is the people whose nearest source it is, counted once a month. Past capacity each trip waits `WELL_QUEUE_TILES × (load / WELL_PEOPLE − 1)` extra effort-tiles. River and lake banks have no queue: they are many tiles.
+6. **Home sites.** A `HomeSites` term "water at hand" (everyone, weighed by the walk in tiles × trips) joins "Stores and roads". It applies only under the meta.
+7. **Reading it.** The water lens (`TownLenses`, read-only) adds wells, each source's load against its capacity, and homes by `water_share`. The family card shows its water time. All numbers go in `economy_balance.gd` (new section "Water").
+
+## Systems it touches
+- `town_errands.gd`: drinking-water banks (sea excluded), wells as sources, per-source load (monthly). A new `town_water.gd` (static, like `HomeLadder`) holds the share, cap, queue and shortfall, so `city.gd` gains only two calls (the high-risk file).
+- `household_economy.gd` (`plan_day`), `city.gd` (`get_work_time_factor`), `home_sites.gd` (term), `building` registries plus the build menu (the well), `town_lenses.gd`, `economy_balance.gd`, `household.gd` (`water_short_days`).
+- Not touched: `TownLedger` (no goods move: water is time), `main.gd` except the build entry, and the world fingerprint (no map change).
+
+## Scale
+- **Per family:** one share, recomputed when its errand route refreshes (monthly), and read daily: O(H) a day, the same loop `add_daily_traffic` already runs.
+- **Per source:** load counted monthly, O(H).
+- **No new pairwise loops.** Cost per day at 20 / 200 / 2,000 households is about 0.05 / 0.5 / 5 ms (lookups). The monthly route refresh is already paid.
+- **Existing pairwise loop found:** `TownErrands.get_kin` scans every household for each family's kin errand, O(H²) a month. It is not urgent, but it belongs on the scale list with social ties and the market: index children by parent id.
+- **What a later abstraction would need (not designed here; Phase 4 is off-limits):** every URB rule reads a field over tiles plus a location and a head count. That means distance to drinking water per tile (one flood fill from the sources per layout change, O(tiles), instead of per-family routes), a source's load, the fouling of a neighbourhood and fire clusters. A future record at a home tile, with a people count, gets the same answer as the families it stands for, without any URB rule assuming one record is one family. URB1a should therefore compute `water_share` from (home tile, people), not from the Household object. Water time shrinks people's working time, but no source and no family is ever smoothed away (guardrails: "never smooth capacity", "keep the source of supply").
+- **Map bound.** The 64×44 town map can't hold 3,000 people. URB rules are per tile and per source so they carry over to sectored land (settled decision 2) unchanged.
+
+## First milestone: URB1a
+Points 1-7 above, behind the city meta `urb1_water`, default off. Off, the town plays exactly as today (reference-town md5, as IND1a did).
+
+**Step 0, before any rule (cheapest check, test-only).** Add a read-only `water` block to the growth harness's SNAP (`tests/sim/growth_pressure_check.gd` `measure`), computed from `city.errands.get_saved()` routes without calling `get_errand`, to avoid TOOLS1's observer effect. It reports, for each family, the `water_share` it would pay under URB1a's rates: median, 90th percentile and worst; families over the cap; families whose nearest water is sea or none; and whether the town has any drinking bank. Run it on existing seeds (balanced, fertile_valley, forested, rocky_highland, marginal; starts 0-2) and on TOOLS2's growth arms.
+
+**Targets, fixed before running:**
+
+| Reading (SNAP) | 20-40 people, today | 100 people (TOOLS2 + `--arrivals=4`), no wells | 100 people, stand-in digs wells |
+|---|---|---|---|
+| Median `water_share` | ≤ 0.06 (it barely shows in a hamlet) | 0.08-0.15 | ≤ 0.07 |
+| 90th percentile | ≤ 0.12 | ≥ 0.18 | ≤ 0.12 |
+| Families at the cap | 0 on river sites | ≥ 10% | ≤ 2% |
+| Towns with no drinking bank | reported, expected only on coastal sites | | |
+
+If step 0 shows the 100-person median under 0.05, water distance doesn't create a decision on this map. Then drop URB1a, take URB1c (fire) or URB1d first, and record the negative result.
+
+**URB1a measures (switch on against off, the same seeds, `--repeat` for determinism):**
+- People at years 2 and 4. On river sites at 20-40 people they should be within ±10% of off. Dry and coastal sites are expected to be lower without a well: hardship stays real.
+- Food per working adult. Small river towns stay within 5% of off; at 100 people with no wells it drops, and wells recover at least half of the gap.
+- The decision matters: at 100+ people, a well-digging stand-in (rule: dig where a block's median share > 0.12, nearest that block's middle) beats the no-wells stand-in on food per working adult by ≥ 5% and on departures. If that gap is under 2%, there is no decision.
+- Cost: under 2 ms a day added at 100 households (`cost_ms`).
+
+**Rules tests (`tests/urb1_water_validation.gd`):**
+- off is identical to today;
+- a family of 5 with a home 10 open tiles from a river bank pays about 0.10 of its day, less on a worn path;
+- a sea-only bank isn't drinking water;
+- a finished well becomes the nearest source;
+- a well at 2× capacity adds the queue;
+- water time takes side work first and never goes past the cap;
+- a family with no holding loses no output;
+- save, load and continue matches an unbroken run (wells are buildings; shares are rebuilt caches).
+
+## Later, ranked by player decision against cost
+1. **URB1b, fouled water and sickness** (high value, medium cost). Each source's fouling is the homes and middens within `FOUL_RADIUS` (counted monthly on a grid; rivers carry fouling away, lakes and wells keep it), plus URB1a's short-water days. Families drawing from a fouled source roll seeded sick days (a short day of work). A `SICKNESS` cause joins `HouseholdMortality` (sustained months, child first). The answers are well siting (it reverses URB1a's "among the homes"), midden pits as a common work, later a scavenger trade, and a rule keeping homes off the bank above the source. It is the first candidate where the town is worse than the hamlet per head, as history's urban penalty says. Target: 1.3-2× a hamlet's deaths per head when left unanswered, near 1× when answered.
+2. **URB1c, fire** (high value, medium cost, measurable only once blocks are dense). A seeded monthly ignition roll per timber building (higher in winter, from `TownFuel` burning). Spread goes to buildings within 2 tiles, a chance per neighbour by material (timber high, stone low). A well within 6 tiles (bucket chain) and a kept watch (`TownDefense` watch post) each cut the spread. Losses: the building, its goods in proportion through `TownLedger` (as raids do), and the families unhoused. Cheapest check: an offline percolation pass on saved layouts from growth runs, to see whether the spacing of 7×7 blocks keeps fires single-building at the proposed rates. Target: in a 60-home timber town, about one fire every 1-2 years, with one in ten spreading past 3 buildings.
+3. **URB1d, congestion** (medium value, low to medium cost, partly built). Store errands cost time through URB1a's mechanism. Tiles get a traffic capacity (from `add_traffic`'s tally), and past it they slow down, which roads raise. A market place moves market day's walking. Answers already exist (storehouses, roads), so this mostly makes them pay.
+4. **Water carriers and conduits** (later; IND-style). A hand-work water-carrier trade whose demand is other families' water time (`BuildingTiers.TIER0_TO_TIER1`). Conduits or fountains bring water into the heart.
+5. **Districts** (DIST1), forming from shared sources and stores. They'd also be the natural unit a future abstraction reads fields by.
+
+## Owner calls
+- **Water costs a family's time.** This is a new hardship, so towns far from water get poorer. It isn't a population penalty: it comes from where homes stand, and a hamlet on a dry site pays it too. *Recommended:* build it behind `urb1_water`, off. The owner decides the default after the matched runs.
+- **Sea isn't drinking water.** This fixes a bug, but turned on it changes coastal towns. *Recommended:* fold it into `urb1_water` for now and make it the default with the rest.
+- **Who digs wells.** Common wells by the player only (builder direction, D6), or also families' own yard wells (`FamilyDevelopment`), or wells through a petition where families lead. *Recommended:* the player's common wells in URB1a, and a petition kind in URB1b+. Private wells wait for evidence that common ones create a decision.
+- Phase 4 (grouped families) isn't touched. The Scale section says only what a later abstraction would need.
+
+## Risks and the cheapest check
+- **Riskiest: that homes spread far enough from drinking water, on this map, for water to matter.** Residential land may already sit by the river, or the footprint may stay small. Check with step 0's read-only SNAP field on existing logs, before any rule.
+- **Second: that a 0.25 cap makes dry or coastal sites unplayable from day one.** Step 0's per-site numbers show it. The answer is a well in the first season (a decision), not a lower cap.
+- **Third: the tile calibration** (50 effort-tiles an hour). If the owner or the historian sets a tile size, the rates scale with it. Every rate is in `economy_balance.gd`.
