@@ -2,7 +2,7 @@ extends RefCounted
 
 # The reference town for IND1a's "off means unchanged" check (tests/ind1_cloth_validation.gd). It
 # uses only what the game had before IND1a, so the same script, run on the pre-IND1a build
-# (42a3548), gave REFERENCE_MD5: a family-led town under the shared compact, with wool in store, a
+# (42a3548; regenerated on 464f273 after FL2 changed when petitions open), gave REFERENCE_MD5: a family-led town under the shared compact, with wool in store, a
 # grazing pen at work and a family of the Loom (the parts IND1a touches), played 240 days with no
 # meta. Its saved state, less the fields IND1a added, must match field for field.
 #
@@ -12,7 +12,7 @@ extends RefCounted
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 
-const REFERENCE_MD5: String = "14e2b37f28bac8140de38a5510ed7b28"
+const REFERENCE_MD5: String = "dd9a7e83573cc452e31271d7150e0284"
 const DAYS: int = 240
 # Saved fields IND1a added (City, Household): not in the reference build's saves.
 const ADDED_CITY_FIELDS: Array[String] = ["soft_need_carry", "soft_need_window", "soft_need_share", "cloth_made", "own_clothing_worn"]
