@@ -32,7 +32,71 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 	elif good == "wood" and TownFuel.is_on(city):
 		keep += TownFuel.get_household_need(city, household, 3) * float(EconomyBalance.MARKET_WANTS_FUEL_DAYS)
 	keep += float(get_project_need(city, household, good))
+	# TOOLS2: under its metas, the tools its holding's coming upkeep needs and a month of its
+	# workshop's inputs are its own needs too, so it neither offers nor sells them.
+	if good == "tools" and city.has_meta(UPKEEP_TOOLS_REACH):
+		keep += float(get_upkeep_tools_keep(city, household))
+	keep += float(get_workshop_input_need(city, household, good))
 	return int(ceil(keep))
+
+# --- Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
+# Each fix behind its own city meta, off by default.
+const UPKEEP_TOOLS_REACH: String = "upkeep_tools_reach"
+const WORKSHOP_INPUTS_AT_MARKET: String = "workshop_inputs_at_market"
+
+# Whether a family wants tools for its holding's upkeep: when it keeps the holding up itself
+# (City.get_upkeep_payer), and under "upkeep_tools_reach" also while the community's tools are
+# below the protected reserve, because then its own tools pay the upkeep the community can't
+# (City.update_building_maintenance).
+static func wants_upkeep_tools(city: City, household: Household, holding: Building) -> bool:
+	if holding == null:
+		return false
+	if city.get_upkeep_payer(holding) == household:
+		return true
+	return city.has_meta(UPKEEP_TOOLS_REACH) and holding.needs_maintenance() and holding.receives_maintenance and is_short_of_upkeep_tools(city)
+
+static func is_short_of_upkeep_tools(city: City) -> bool:
+	return TownLedger.get_community(city, "tools") < int(city.influence.get_protected_reserve().get("tools", 0))
+
+# The tools a family keeps for its holding's coming upkeep under "upkeep_tools_reach".
+static func get_upkeep_tools_keep(city: City, household: Household) -> int:
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if not wants_upkeep_tools(city, household, holding):
+		return 0
+	return EconomyBalance.UPKEEP_REACH_UPKEEPS * holding.get_maintenance_tool_cost()
+
+# Under "workshop_inputs_at_market": a month of a working workshop's input of a good at its base
+# pace (EconomyBalance.PRODUCTION), less what it can already draw of the community's (what lies
+# beyond the hearths' reserve, as City.apply_input_output_production draws it).
+static func get_workshop_input_need(city: City, household: Household, good: String) -> int:
+	if not city.has_meta(WORKSHOP_INPUTS_AT_MARKET):
+		return 0
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null or not holding.can_produce():
+		return 0
+	var chain: Dictionary = EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {})
+	var per_unit: int = int((chain.get("inputs", {}) as Dictionary).get(good, 0))
+	if per_unit <= 0:
+		return 0
+	var need: int = int(ceil(city.get_base_building_output_amount(holding.type) * float(per_unit * EconomyBalance.WORKSHOP_INPUT_MARKET_DAYS)))
+	var drawable: int = maxi(0, TownLedger.get_community(city, good) - TownFuel.get_reserve(city, good))
+	return maxi(0, need - drawable)
+
+# The inputs of a family's workshop that the market's usual goods leave out (wool for a weaver), so
+# get_wants asks for them too under "workshop_inputs_at_market". Empty otherwise.
+static func get_workshop_inputs_beyond_shown(city: City, household: Household) -> Array[String]:
+	var goods: Array[String] = []
+	if not city.has_meta(WORKSHOP_INPUTS_AT_MARKET):
+		return goods
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null:
+		return goods
+	var chain: Dictionary = EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {})
+	for good: String in (chain.get("inputs", {}) as Dictionary).keys():
+		if not TownLedger.SHOWN_GOODS.has(good):
+			goods.append(good)
+	goods.sort()
+	return goods
 
 static func get_project_need(city: City, household: Household, good: String) -> int:
 	var need: int = 0
@@ -42,17 +106,18 @@ static func get_project_need(city: City, household: Household, good: String) -> 
 	return need
 
 # What a family would buy, good -> units: wood for the winter, materials its own sites wait for,
-# and tools for the holding it keeps up. (It wants food too, but food is what goods are paid in: it
-# gets food by selling.)
+# and tools for the holding it keeps up (TOOLS2's metas add the upkeep the community can't pay and
+# a month of its workshop's inputs: get_keep). (It wants food too, but food is what goods are paid
+# in: it gets food by selling.)
 static func get_wants(city: City, household: Household) -> Dictionary:
 	var wants: Dictionary = {}
-	for good: String in TownLedger.SHOWN_GOODS:
+	for good: String in TownLedger.SHOWN_GOODS + get_workshop_inputs_beyond_shown(city, household):
 		if good == "food":
 			continue
 		var want: int = get_keep(city, household, good) - TownLedger.get_share(household, good)
 		if good == "tools":
 			var holding: Building = FamilyInitiative.get_holding(city, household)
-			if holding != null and city.get_upkeep_payer(holding) == household:
+			if wants_upkeep_tools(city, household, holding):
 				want = maxi(want, 2 * holding.get_maintenance_tool_cost() + get_project_need(city, household, good) - TownLedger.get_share(household, good))
 		if want > 0:
 			wants[good] = want

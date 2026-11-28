@@ -73,6 +73,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_cloth_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --meta=ind1_needs,ind1_cloth > div.log
 
+# Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
+# "all off plays as before" (a 240-day reference town), then growth with the three metas against without
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=4 --arrivals=4 --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer > grow_tools2.log
+
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_initiative_validation.gd
@@ -186,7 +191,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Multi-year settlement run, yearly report (filter output for [SIM])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/settlement_growth_run.gd
 
-# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header)
+# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header). Readings give back the game's caches they fill (TOOLS2), so --targets never changes a town's END line
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=8 --arrivals=4 > grow.log
 
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)

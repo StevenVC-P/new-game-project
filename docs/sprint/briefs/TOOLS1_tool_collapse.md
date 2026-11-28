@@ -72,3 +72,23 @@ Success means fewer by-hand workplaces and no town past year 2 with more than 20
 
 ## Risks and the cheapest check
 **Riskiest assumption: that the market actually moves tools once farmers want them,** which needs farm families to have spare food at market. Cheapest check: rerun the trace with fix 1b only and read `market_traded.tools` and the toolmaker's food share. Also confirm the seed 190 divergence (targets) before using that run for comparisons.
+
+## TOOLS2 built (2026-11-27; branch `sprint/2026-11-27/tools2`)
+All three fixes, each behind its own city meta, off by default; with all three off a 240-day reference town plays field for field as before (`tests/tools_reach_validation.gd`). Numbers: `EconomyBalance` "Goods reach the work that needs them".
+- **`upkeep_tools_reach`** (fix 1): `City.update_building_maintenance` takes what the community lacks of a community-funded workplace's upkeep from the working family's own tools (the community's go first; through `TownLedger.charge`; another family's never). While the community's tools are below the protected reserve, a family keeps and wants 2 upkeeps of tools for its holding (`TownMarket.wants_upkeep_tools`, in `get_keep`, `get_wants` and `HouseholdEffort.get_needs`), so farmers buy the toolmakers' tools with food. A family with no food beyond its keep buys nothing and stays short.
+- **`workshop_inputs_at_market`** (fix 2): a working workshop keeps and wants 30 days of its inputs at its base pace, less what it can draw of the community's beyond the hearths' reserve (`TownMarket.get_workshop_input_need`); inputs outside the market's usual goods (wool) are added to its wants. Carvers and sculptors want tools this way too.
+- **`vacant_not_producer`** (fix 3): `FamilyInitiative.count_producers` counts only worked toolmakers (and projects); food and wood count as before.
+- **Harness:** `growth_pressure_check.gd`'s readings now give back the game caches they fill (`take_caches`: TownWoodland's cutting targets, kept until the woods change, and the logistics and land caches), and `--yearly` adds a YEAR line (people, food, tools by owner, workplaces by hand, toolmakers).
+- **The seed 190 divergence wasn't `--targets`.** Seed 190248778 (`--arrivals=4`) gives identical END and LIMIT lines with `--targets=20,100` and `--targets=20,40,100` (196 people at day 1079, three years), and `--repeat` is identical (`test-logs/tools2/proof_*.log`). On the unchanged base (d56c26e) `--targets=20,40` and `20,100` also agreed (92 people at two years). So today's build grows this town past 100 people whatever is read; the archived run that stopped at 39 people came from an earlier build (before FL2 changed petition timing). The cache hand-back stays as a guarantee that readings are pure; this run alone doesn't show that a reading ever changed an outcome.
+
+**Smoke** (seed 169371232, balanced start 0, `--arrivals=4 --years=4`; `test-logs/tools2/smoke_s169_y4_{off,on}.log`). One seed, so it shows direction only:
+
+| Year | People off / on | Food ratio off / on | Tools community+families off / on | Proper workplaces by hand off / on |
+|---|---|---|---|---|
+| 1 | 24 / 28 | 0.72 / 0.72 | 0+3 / 0+1 | 1 of 6 / 1 of 6 |
+| 2 | 47 / 44 | 0.82 / 0.84 | 0+7 / 17+18 | 0 of 9 / 0 of 11 |
+| 3 | 44 / 46 | 0.40 / 0.80 | 0+0 / 0+49 | 2 of 9 / 0 of 10 |
+| 4 | 25 / 38 | 0.56 / 0.81 | 0+0 / 0+46 | 3 of 6 / 2 of 8 |
+
+- On, the toolmaker stays and food holds (0.80 against 0.40-0.56 in years 3-4); the town still stops near 40 people (the `arrivals_food_shortage` limit at day 479 on, 449 off).
+- **Costs and open points:** 46-49 tools still sit in families' shares at years 3-4 with the community at 0 and 2 workplaces by hand at year 4, so not every family that needs tools can buy them (poor families stay short, as intended; not traced further). The last month's tick cost was 452 ms a day on against 83 off (both runs took about 270-280 s in all).
