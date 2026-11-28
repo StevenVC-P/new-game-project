@@ -34,6 +34,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
 | POL1 | Standing policies unlocked by settlement tier that answer petitions automatically, growing more complex (owner direction 2026-11-28); brief first | H - scales the player's role without micromanagement | M | petitions, settlement stage | FL3 | next (brief) |
 | FL3 | Newcomers brought to the council too (meta, default off): councils become the spike, newcomer pauses go; measure as FL2M | H - FL2M: pauses still every 2.5-2.8 min, from newcomers; spikes weak | S | petitions saves | FL2 | next |
+| PERF2 | Occupation review's site search (choose_site ring search per family per trade): the next scale cost; identity-proved fix | M - blocks studies at 100+ people | M | family_initiative.gd | PERF1 | next |
 | TOOL0 | run_divergence.ps1: report failed runs instead of a false `finished`; import a fresh worktree before running | M - false results are costly | S | none | none | next |
 | DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
 
@@ -52,6 +53,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - TOOLS2: three metas (upkeep_tools_reach, workshop_inputs_at_market, vacant_not_producer), default off; review fixes (per-good market reads, no tools as workshop inputs). Merge 2f5e68c. Base gate 75/75.
 - FL2M: results `docs/sprint/results/FL2_measure.md` (cb1f702).
 - POL1: brief, revised for the owner's answers (b134bfe, 664d709).
+- PERF1: month's turn at 196 people 22 s → 2.5 s (O(H^3) influence ranking fixed), byte-identical. Merge 9d0c510. Brief `docs/sprint/briefs/PERF1_slow_days.md`.
+- GEO1b: founding window's "What this land means" + comparison with the last site. Merge 305adc8.
 - TOOLS1: investigation `docs/sprint/briefs/TOOLS1_tool_collapse.md` (d56c26e).
 - SCALE1: `tests/sim/growth_pressure_check.gd`, growth stand-in, `--arrivals=K` boom stressor, SNAP/LIMIT/END lines. Merge fd1aec8. Deterministic (--repeat). Test-only.
 
@@ -72,6 +75,9 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - Scale: on today's build, seed 190248778 grows to about 196 people by day 1079 with no metas (so the 39-person cap isn't universal), but some of its days take up to 69 s (PERF1).
 - URB1: `TownErrands.is_beside_water` counts sea tiles, so coastal towns drink salt water (fixed under URB1a's meta).
 - IND1a reference fingerprint went stale when FL2 merged (FL2 changes petition timing); regenerated on 464f273, which matched the merged base with IND1a off (995f01f).
+- PERF1: **a print costs 50-200 ms when output goes to a file under D:\AI** (1.6 ms elsewhere; likely a watcher on the vault): the household log was about 27 s of a 49 s month's turn. Dev runs now mute it (NGG_QUIET_LOGS, set by godot_common.ps1); play keeps it. Owner may want to exclude `test-logs/` folders from the vault's indexing.
+- PERF1: next cost is the occupation review's site search (`FamilyInitiative.choose_site` ring search per trade): 11.7 s in a busy month at 59 families (about 380 ms a family). Two proposed fixes in the brief (PERF2).
+- TM1 partial (27 of 60 runs; 9 boom towns): median peak people OFF 75 / ON 93 (sign test on peak p = 0.03), 3-4 of 9 towns reach 100 people in every arm, none 500; toolmaker alive at year 6 in 3 of 9 OFF vs 5 of 9 ON; first limit still arrivals blocked by food shortage in 8 of 9.
 - Tooling defect: `scripts/run_divergence.ps1` writes `finished` to run.txt even when every run exited with an error (the first FL2a batch: 20 logs of 75 bytes). To fix: count failed runs and say so in run.txt.
 - FL2 review: relief and newcomer petitions now keep their own 40-day pace, so relief may open more often than in FL1; up to 5 petitions can stand open. Measure relief openings a year against FL1.
 - IND1: soft needs are counted lumpily: a town draws max(1, ceil(people/90)) garments a day and a supplied home keeps it 30 days, so one garment a month clothes up to 90 people; household goods likewise (ceil(homes/30)). No craft can be scale-dependent under this rule. Fixed behind `ind1_needs`. (`docs/sprint/briefs/IND1_industries.md`, The problem)
