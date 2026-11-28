@@ -23,6 +23,7 @@ func run_all() -> void:
 	test_speaker_urges_settlement()
 	test_replacement_follows_circumstances()
 	test_vacancy_off_and_saved()
+	test_ranking_reads_the_town_once()
 	if failure_count > 0:
 		push_error("Town regard validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -287,6 +288,52 @@ func test_vacancy_off_and_saved() -> void:
 	off.households[0].help_given = 8
 	TownRegard.advance_month(off)
 	_check(off.social.notices == 0 and not TownRegard.appoint(off, off.households[0]), "off: nothing noticed, no Speaker")
+
+# 9. Ranking every household (PERF1) reads the town once, each family's dispositions and whether
+# each activity serves the town, and gives each household the influence it has alone; the shared
+# reach cache's key is the one the three kinds' worked workplaces gave it.
+func test_ranking_reads_the_town_once() -> void:
+	var city: City = town()
+	var families: Array[Household] = city.households
+	set_tie(city, families[1], families[0], 2)
+	set_tie(city, families[2], families[0], -1)
+	set_tie(city, families[0], families[3], 1)
+	set_tie(city, families[2], families[1], 1)
+	# A second tie to the same family: the first is the one read.
+	families[2].ties.append({"with": families[1].id, "disposition": -3})
+	give(city, families[0], Building.BUILDING_FARM, Vector2i(10, 10))
+	give(city, families[1], Building.BUILDING_FISHER, Vector2i(20, 10))
+	give(city, families[2], "toolmaker", Vector2i(30, 20))
+	give(city, families[3], Building.BUILDING_HUNTER, Vector2i(10, 30))
+	var ranked: Array = TownRegard.get_ranked(city, city.households.size())
+	var ids: Callable = func(list: Array) -> Array: return list.map(func(household: Household) -> int: return household.id)
+	var same: bool = ranked.size() == city.households.size()
+	var weighty: bool = false
+	for entry: Dictionary in ranked:
+		var ranked_parts: Dictionary = entry["influence"]
+		var alone: Dictionary = TownRegard.get_influence(city, entry["household"])
+		for part: String in ["total", "regard", "following", "weight", "contribution"]:
+			same = same and float(ranked_parts[part]) == float(alone[part])
+		same = same and ids.call(ranked_parts["supporters"]) == ids.call(alone["supporters"]) and ids.call(ranked_parts["detractors"]) == ids.call(alone["detractors"])
+		weighty = weighty or float(alone["weight"]) >= 2.0
+	_check(same and weighty, "ranked, every household has the influence it has alone (a proper holding that serves the town among them)")
+	var keys_match: bool = city.land.get_shared_reach_key() == three_pass_reach_key(city)
+	for building: Building in city.buildings:
+		if building.assigned_household_id == families[1].id:
+			building.assigned_workers = 0
+	keys_match = keys_match and city.land.get_shared_reach_key() == three_pass_reach_key(city)
+	_check(keys_match, "the shared reach key is the one three passes over the buildings gave")
+
+# The shared reach key as TownLand built it before PERF1: one pass per kind.
+func three_pass_reach_key(city: City) -> int:
+	var keys: Array = [city.logistics.layout_version]
+	for kind: String in ["water", "woods", "pasture"]:
+		var worked: Array = []
+		for building: Building in city.buildings:
+			if building.can_produce() and TownLand.get_reach_kind(building.type) == kind:
+				worked.append(building.id)
+		keys.append(hash(worked))
+	return hash(keys)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
