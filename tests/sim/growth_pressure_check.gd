@@ -6,7 +6,8 @@ extends SceneTree
 # produces (food, hunger and cold, deaths and departures, travel, woods and fuel, fish and game,
 # pasture, farmland and soil, ground and home land, families waiting for a home, tools, trades,
 # and the day's cost), so we can see which problems emerge at which scale. It changes nothing in
-# play and adds no penalty for size: every reading is the town's own state.
+# play and adds no penalty for size: every reading is the town's own state, and gives back any cache
+# it filled (take_caches), so the readings asked for (--targets) never change a town's course.
 #
 # Towns are founded as the divergence check founds them (founder set k on start k's site), family
 # led (today's default rules), under the default shared compact, and played by a growth stand-in
@@ -33,6 +34,8 @@ extends SceneTree
 #                        does (founders' trades chosen sensibly, the warning cards' appeals, its
 #                        toolmaker kept at its work); default "growth", the stand-in above alone
 #   --repeat             play each town twice and compare its SNAP, LIMIT and END lines (cost aside)
+#   --yearly             also a YEAR line at each year's end: people, food, tools by owner, workplaces
+#                        by hand and toolmakers (TOOLS2's comparison)
 # Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
 # binding limit detected (see check_limits), when it binds; "[GROW] END" at the run's end or when
 # the town empties, with every limit's first day; "[GROW] REPEAT" with --repeat. Readings under
@@ -75,6 +78,7 @@ var arrivals: int = 0
 var metas: Array[String] = []
 var compact: String = EconomyBalance.DEFAULT_COMPACT_PRESET
 var repeat: bool = false
+var yearly: bool = false
 # "growth" (the stand-in alone) or "led" (it also leads; see the options).
 var player: String = "growth"
 
@@ -108,6 +112,8 @@ func run() -> void:
 			player = argument.trim_prefix("--player=")
 		elif argument == "--repeat":
 			repeat = true
+		elif argument == "--yearly":
+			yearly = true
 	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
 	var failed: bool = false
 	for environment: String in environments:
@@ -182,6 +188,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		check_limits(town, day, state)
 	if day % 7 == 0:
 		grow_stand_in(town, day, state)
+	if yearly and day % YEAR_DAYS == YEAR_DAYS - 1:
+		report_line(state, "YEAR", measure_year(town, day, state))
 	var people: int = town.get_total_population()
 	for target: int in targets:
 		if people >= target and not (state["reached"] as Dictionary).has(target):
@@ -345,6 +353,7 @@ static func count_waiting(town: City) -> Dictionary:
 func check_limits(town: City, day: int, state: Dictionary) -> void:
 	if town.households.is_empty():
 		return
+	var saved: Dictionary = take_caches(town)
 	var found: Dictionary = {}
 	if int(state["no_home_block_day"]) >= 0 and HomeSites.count_room(town) == 0:
 		found["home_land"] = {"no_block_since": int(state["no_home_block_day"])}
@@ -380,10 +389,12 @@ func check_limits(town: City, day: int, state: Dictionary) -> void:
 		var limit_name: String = limits.keys()[0]
 		report_line(state, "LIMIT", {"town": state["label"], "seed": state["seed"], "limit": limit_name, "day": day, "year": snappedf(float(day) / YEAR_DAYS, 0.01),
 			"people": town.get_total_population(), "households": town.households.size(), "detail": found[limit_name], "also_now": found.keys()})
+	give_back_caches(town, saved)
 
 # --- Readings ------------------------------------------------------------------------------------
 
 func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
+	var saved: Dictionary = take_caches(town)
 	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "player": player, "arrivals_option": arrivals, "at": at, "day": day, "year": snappedf(float(day) / YEAR_DAYS, 0.01),
 		"people": town.get_total_population(), "households": town.households.size()}
 	var adults: int = 0
@@ -422,6 +433,78 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	m["cost_ms"] = {"day_mean_30": snappedf(sum(times) / maxf(1.0, times.size()), 0.01), "day_max_30": snappedf(float(times[-1]) if not times.is_empty() else 0.0, 0.01)}
+	give_back_caches(town, saved)
+	return m
+
+# Readings must never change the game (TOOLS2). Some of the game's helpers keep what they found
+# until the town changes in a way they watch, and the game later reuses it: TownWoodland keeps a
+# woodcutter's cutting target until the woods change, though routes change meanwhile. A reading
+# that asks on a day the game wouldn't (a SNAP at one more target) left its answer for the game to
+# use, so --targets changed a town's course (TOOLS1: seed 190248778 diverged after day 209). Every
+# reading (measure, check_limits) takes these caches first and gives them back as they were, so
+# the game finds exactly what it would have without the reading.
+static func take_caches(town: City) -> Dictionary:
+	return {
+		"cut_targets": town.woodland._cut_targets.duplicate(), "cut_version": town.woodland._cut_targets_version,
+		"store": town.logistics.store_cache.duplicate(), "commute": town.logistics.commute_cache.duplicate(),
+		"site": town.logistics.site_cache.duplicate(), "cache_version": town.logistics.cache_version,
+		"reach": town.land._reach.duplicate(), "reach_version": town.land._reach_version,
+		"shared_reach": town.land._shared_reach.duplicate(), "shared_reach_key": town.land._shared_reach_key,
+		"capacity": town.land._capacity.duplicate(), "capacity_key": town.land._capacity_key,
+	}
+
+static func give_back_caches(town: City, saved: Dictionary) -> void:
+	town.woodland._cut_targets = saved["cut_targets"]
+	town.woodland._cut_targets_version = int(saved["cut_version"])
+	town.logistics.store_cache = saved["store"]
+	town.logistics.commute_cache = saved["commute"]
+	town.logistics.site_cache = saved["site"]
+	town.logistics.cache_version = int(saved["cache_version"])
+	town.land._reach = saved["reach"]
+	town.land._reach_version = int(saved["reach_version"])
+	town.land._shared_reach = saved["shared_reach"]
+	town.land._shared_reach_key = int(saved["shared_reach_key"])
+	town.land._capacity = saved["capacity"]
+	town.land._capacity_key = int(saved["capacity_key"])
+
+# A year's end, for --yearly: people, food made against needed over the last FOOD_WINDOW_DAYS, tools
+# held by the community and by families, proper workplaces worked and how many by hand or worn
+# (condition below half), and toolmakers worked and standing empty.
+func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
+	var saved: Dictionary = take_caches(town)
+	var adults: int = 0
+	for household: Household in town.households:
+		adults += household.working_adults
+	var made: float = sum(state["made_window"]) / maxf(1.0, (state["made_window"] as Array).size())
+	var need: float = sum(state["need_window"]) / maxf(1.0, (state["need_window"] as Array).size())
+	var proper: int = 0
+	var by_hand: int = 0
+	var worn: int = 0
+	var toolmakers: int = 0
+	var toolmakers_empty: int = 0
+	for building: Building in town.buildings:
+		if FamilyInitiative.get_activity(building.type) == TownInfluence.ACTIVITY_TOOLS:
+			toolmakers += 1 if building.has_worker() else 0
+			toolmakers_empty += 0 if building.has_worker() else 1
+		if not building.needs_maintenance() or not building.has_worker():
+			continue
+		proper += 1
+		by_hand += 1 if building.is_working_by_hand() else 0
+		worn += 1 if building.maintenance_level < 50 else 0
+	# Families' tools by the work of the family holding them.
+	var tools_by_work: Dictionary = {}
+	for household: Household in town.households:
+		var held: int = TownLedger.get_share(household, "tools")
+		if held > 0:
+			var work: String = TownDemographics.occupation_of(town, household)
+			tools_by_work[work] = int(tools_by_work.get(work, 0)) + held
+	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "day": day, "year": roundi(float(day + 1) / YEAR_DAYS),
+		"people": town.get_total_population(), "households": town.households.size(), "working_adults": adults,
+		"food_ratio": snappedf(made / maxf(0.01, need), 0.001), "food_per_working_adult": snappedf(made / maxf(1.0, adults), 0.001),
+		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
+		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
+		"market_traded": town.market_traded.duplicate()}
+	give_back_caches(town, saved)
 	return m
 
 static func sum(values: Array) -> float:

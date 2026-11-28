@@ -61,8 +61,16 @@ static func get_needs(city: City, household: Household) -> Dictionary:
 		if site_need > 0:
 			needs[good] = float(needs.get(good, 0.0)) + float(site_need)
 	var holding: Building = FamilyInitiative.get_holding(city, household)
-	if holding != null and city.get_upkeep_payer(holding) == household:
+	# Under "upkeep_tools_reach" (TOOLS2) also the upkeep the community's tools can't pay.
+	if TownMarket.wants_upkeep_tools(city, household, holding):
 		needs["tools"] = float(needs.get("tools", 0.0)) + 2.0 * float(holding.get_maintenance_tool_cost())
+	# Under "workshop_inputs_at_market" (TOOLS2): a month of its workshop's inputs.
+	if holding != null and city.has_meta(TownMarket.WORKSHOP_INPUTS_AT_MARKET):
+		var chain: Dictionary = EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {})
+		for good: String in (chain.get("inputs", {}) as Dictionary).keys():
+			var input_need: int = TownMarket.get_workshop_input_need(city, household, good)
+			if input_need > 0:
+				needs[good] = float(needs.get(good, 0.0)) + float(input_need)
 	return needs
 
 # What the family has of a good, counting the stores it counts on.

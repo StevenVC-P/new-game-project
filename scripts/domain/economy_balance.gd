@@ -525,6 +525,14 @@ const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
+# --- Goods reach the work that needs them (TOOLS2, behind metas; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
+# "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
+# and wants this many upkeeps of tools for its holding, as a family keeping its own holding up does.
+const UPKEEP_REACH_UPKEEPS: int = 2
+# "workshop_inputs_at_market": a working workshop's family keeps and wants this many days of its
+# inputs at its base pace, about a month: one market day to the next (TOOLS1's wood probe).
+const WORKSHOP_INPUT_MARKET_DAYS: int = 30
+
 # --- Working to need (HouseholdEffort; owner, 2026-11-19: docs/WORK_TO_NEED.md) ---
 # Under a compact, each family's output follows its effort: dedicated, eager, satisfied, lazy.
 # It wants EFFORT_ENOUGH_DAYS of food and winter fuel (EFFORT_ENOUGH_PER_THRIFT more a point of

@@ -1035,9 +1035,17 @@ static func get_expected_output(city: City, activity: String) -> float:
 			total += city.get_base_building_output_amount(project.building_type) * (1.0 - EconomyBalance.TIER0_OUTPUT_FRACTION) * city.land.get_reach_factor_at(project.building_type, project.tile, project.size)
 	return total
 
+# Workplaces and projects making a good. Under the meta "vacant_not_producer" (TOOLS2) a toolmaker
+# nobody works doesn't count, so a town whose toolmaker left sees that no one makes tools (the tool
+# gap); food and wood count every workplace, worked or not, as before.
+const VACANT_NOT_PRODUCER: String = "vacant_not_producer"
+
 static func count_producers(city: City, activity: String) -> int:
 	var count: int = 0
+	var worked_only: bool = activity == TownInfluence.ACTIVITY_TOOLS and city.has_meta(VACANT_NOT_PRODUCER)
 	for building: Building in city.buildings:
+		if worked_only and not building.has_worker():
+			continue
 		count += 1 if get_activity(building.type) == activity else 0
 	for project: ConstructionProject in city.construction.projects:
 		count += 1 if project.kind == ConstructionProject.KIND_BUILDING and get_activity(project.building_type) == activity else 0
