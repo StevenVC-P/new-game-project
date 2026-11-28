@@ -97,6 +97,36 @@ const SITE_SEARCH_RADIUS: int = 30
 const SITE_CANDIDATES: int = 8
 const HEART_PULL: float = FamilyDevelopment.HEART_PULL
 
+# The occupation review's memo (PERF2). A month's review weighs every trade for every family due,
+# and each weighing reads the same town-wide figures (what the town's work brings in, what it will
+# use) and searches the same ground for sites, at up to 380 ms a family at 59 families. Within the
+# review nothing those read changes until a family changes its work (a new project claims ground
+# and counts as work claimed), so OccupationReview.advance_month opens the memo for its pass and
+# clears it after each change; outside that pass nothing is kept. Each memoized value is what the
+# call would have returned, so every decision is the same.
+static var _memo: Dictionary = {}
+static var _memo_city: int = 0
+
+static func open_memo(city: City) -> void:
+	_memo = {}
+	_memo_city = city.get_instance_id()
+
+static func clear_memo() -> void:
+	_memo = {}
+
+static func close_memo() -> void:
+	_memo = {}
+	_memo_city = 0
+
+static func has_memo(city: City) -> bool:
+	return _memo_city != 0 and _memo_city == city.get_instance_id()
+
+# One kind of memoized value, by its key (a site search's tiles, by tile).
+static func get_memo_table(kind: String) -> Dictionary:
+	if not _memo.has(kind):
+		_memo[kind] = {}
+	return _memo[kind]
+
 const OUTLOOK_LIKELY: String = "likely"
 const OUTLOOK_UNCERTAIN: String = "uncertain"
 const OUTLOOK_RESIST: String = "likely to resist"
@@ -381,7 +411,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			if site.x < 0:
 				return {"score": -INF, "terms": terms, "appeal": 0.0, "available": false}
 			result["site"] = site
-			reach = city.land.get_reach_factor_at(hand_work, site, city.construction.get_size(hand_work))
+			reach = get_site_reach(city, hand_work, site, city.construction.get_size(hand_work))
 		var land: float = LAND_WEIGHT * (city.get_base_building_output_amount(occupation) * reach / get_best_output(city, activity) - 1.0)
 		if land <= -0.2:
 			add(terms, land, LAND_REASONS[reach_kind] if reach < 0.75 else "it yields less than other ways of getting " + GoodsNeedBucketHelper.get_good_display_name(activity).to_lower())
@@ -620,6 +650,14 @@ const WOOD_PLENTY_REASON: String = "more wood lies within reach than the town ne
 # could buy at the market as it stands (TownMarket.get_obtainable). Another family's wood is not
 # within reach beyond that.
 static func get_reachable_wood(city: City, household: Household) -> int:
+	if not has_memo(city):
+		return count_reachable_wood(city, household)
+	var wood: Dictionary = get_memo_table("reachable_wood")
+	if not wood.has(household.id):
+		wood[household.id] = count_reachable_wood(city, household)
+	return int(wood[household.id])
+
+static func count_reachable_wood(city: City, household: Household) -> int:
 	if not TownCompact.is_set(city):
 		return int(city.resources["wood"])
 	return TownLedger.get_share(household, "wood") + TownLedger.get_community(city, "wood") + TownMarket.get_obtainable(city, household, "wood")
@@ -681,6 +719,14 @@ static func get_reachable(city: City, household: Household, good: String) -> int
 	return TownLedger.get_share(household, good) + TownLedger.get_community(city, good) + TownMarket.get_obtainable(city, household, good)
 
 static func get_use(city: City, good: String, days: int) -> float:
+	if not has_memo(city):
+		return count_use(city, good, days)
+	var key: String = "use|%s|%d" % [good, days]
+	if not _memo.has(key):
+		_memo[key] = count_use(city, good, days)
+	return float(_memo[key])
+
+static func count_use(city: City, good: String, days: int) -> float:
 	var use: float = 0.0
 	if good == TownInfluence.ACTIVITY_FOOD:
 		use += float(city.get_food_consumption_for_population(city.get_total_population())) * days
@@ -993,6 +1039,14 @@ static func get_building_output(city: City, building: Building) -> float:
 # following their seasons. With `household_id`, only that family's share (TownPetitions.get_calling_cost:
 # what the town loses if it leaves its work).
 static func get_working_output(city: City, good: String, seasonal: bool = false, household_id: int = -1) -> float:
+	if not has_memo(city):
+		return count_working_output(city, good, seasonal, household_id)
+	var key: String = "working|%s|%s|%d" % [good, seasonal, household_id]
+	if not _memo.has(key):
+		_memo[key] = count_working_output(city, good, seasonal, household_id)
+	return float(_memo[key])
+
+static func count_working_output(city: City, good: String, seasonal: bool, household_id: int) -> float:
 	var total: float = 0.0
 	for building: Building in city.buildings:
 		if building.assigned_household_id < 0 or get_activity(building.type) != good:
@@ -1076,12 +1130,12 @@ static func choose_site(city: City, household: Household, building_type: String)
 	var best_score: float = INF
 	var found: int = 0
 	for radius in range(0, SITE_SEARCH_RADIUS + 1):
+		# The ring's tiles, row by row: the whole top and bottom rows, only its two ends between.
 		for y in range(anchor.y - radius, anchor.y + radius + 1):
-			for x in range(anchor.x - radius, anchor.x + radius + 1):
-				if maxi(absi(x - anchor.x), absi(y - anchor.y)) != radius:
-					continue
+			var step: int = 1 if absi(y - anchor.y) == radius else 2 * radius
+			for x in range(anchor.x - radius, anchor.x + radius + 1, step):
 				var origin: Vector2i = Vector2i(x, y)
-				if not city.influence.allows_site(origin, size) or city.construction.validate(building_type, origin)["is_valid"] != true:
+				if not is_open_site(city, building_type, origin, size):
 					continue
 				var center: Vector2 = Vector2(TownLogistics.center_tile(origin, size))
 				var to_store: float = INF
@@ -1089,7 +1143,7 @@ static func choose_site(city: City, household: Household, building_type: String)
 					to_store = minf(to_store, center.distance_to(Vector2(store)))
 				var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
 				if lives_off_land:
-					score -= LAND_SITE_TILES * city.land.get_reach_factor_at(building_type, origin, size)
+					score -= LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
 				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
 					# A field is worth its soil (S12): tired land counts against a site as thin land does.
 					score -= LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
@@ -1100,6 +1154,25 @@ static func choose_site(city: City, household: Household, building_type: String)
 		if found >= SITE_CANDIDATES:
 			break
 	return best
+
+# Whether families may open this work at `origin` (the work ground, and the land: TownConstruction.validate).
+static func is_open_site(city: City, building_type: String, origin: Vector2i, size: Vector2i) -> bool:
+	if not has_memo(city):
+		return city.influence.allows_site(origin, size) and city.construction.validate(building_type, origin)["is_valid"] == true
+	var sites: Dictionary = get_memo_table("site|" + building_type)
+	if not sites.has(origin):
+		sites[origin] = city.influence.allows_site(origin, size) and city.construction.validate(building_type, origin)["is_valid"] == true
+	return bool(sites[origin])
+
+# The land a workplace of this type would have at `origin`, sharing with the work families are
+# setting up (TownLand.get_reach_factor_at).
+static func get_site_reach(city: City, building_type: String, origin: Vector2i, size: Vector2i) -> float:
+	if not has_memo(city):
+		return city.land.get_reach_factor_at(building_type, origin, size)
+	var reaches: Dictionary = get_memo_table("reach|%s|%d|%d" % [building_type, size.x, size.y])
+	if not reaches.has(origin):
+		reaches[origin] = city.land.get_reach_factor_at(building_type, origin, size)
+	return float(reaches[origin])
 
 # Where a family lives, or will live: its home, the home being built for it, else the stockpile.
 static func get_anchor(city: City, household: Household) -> Vector2i:
