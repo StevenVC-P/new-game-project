@@ -145,6 +145,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # careless, prepared and led on the same sites and founders; tests/sim/summarize_authority.py summarizes the batch
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_leadership_validation.gd
 .\scripts\run_divergence.ps1 -Label F1 -Conditions ordinary -Policies none,careless,prepared,led -Starts 3
+# The founding site's assessment (GEO1b; what the land means, against the last site): rules on two hand-built sites, then the window
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/site_assessment_validation.gd
+.\scripts\dev\godot_run.ps1 tests/visual/founding_assessment_capture.gd -Windowed -ScriptArgs "<output_dir>"
 # Gameplay regression: a viable founding (seed 20261102) must come through its year, and the sidebar test's founding
 # (20261101) must fail for hunger, families leaving only after the stores ran out; both stay consistent day by day, and the
 # failing town saved mid-decline loads and plays on identically (own save folder). "-- --probe=1,2,3" prints seeds' years.

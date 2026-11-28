@@ -17,6 +17,8 @@ const FAMILY_COLUMN: float = 236.0
 const CHIP_WIDTH: float = 60.0
 const CHIP_GAP: float = 4.0
 const FONT_SIZE: int = 14
+# Space above the "What this land means" heading.
+const MEANING_GAP: float = 8.0
 # Short names for the trade chips; FoundingPreparation.TRADE_NAMES has the long ones.
 const CHIP_NAMES: Dictionary = {"": "Own", "farm": "Farm", "woodcutter": "Wood", "toolmaker": "Tools", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd"}
 
@@ -48,8 +50,10 @@ func get_action_at(mouse_pos: Vector2) -> Dictionary:
 			return option_data
 	return {}
 
-# Draws the window centred in `area`; `site_lines` are the site's character and survey.
-func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary) -> void:
+# Draws the window centred in `area`; `site_lines` are the site's character and survey, and
+# `meaning` what the land will mean for the founders and how it differs from the last site looked at
+# (SiteSurvey.get_meaning_entries, {"text", "rank"}; sprint GEO1b). Long lines wrap.
+func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, meaning: Array[Dictionary] = []) -> void:
 	action_options.clear()
 	if not open_state:
 		return
@@ -57,12 +61,15 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	if trades.values().any(func(t) -> bool: return str(t) != FoundingPreparation.OWN_CHOICE):
 		trades_shown = true
 	var font: Font = ThemeDB.fallback_font
-	var height: float = get_height(site_lines.size(), founders.size() if trades_shown else 0)
-	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), height)
+	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), 0.0)
+	var width: float = size.x - PADDING * 2.0
+	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
+	var founder_count: int = founders.size() if trades_shown else 0
+	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - get_height(site_rows.size(), founder_count))
+	size.y = get_height(site_rows.size(), founder_count, meaning_rows.size())
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
 	var x: float = rect.position.x + PADDING
-	var width: float = rect.size.x - PADDING * 2.0
 
 	canvas.draw_rect(Rect2(area.position, area.size), Color(0.0, 0.0, 0.0, 0.35))
 	canvas.draw_rect(rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
@@ -71,8 +78,12 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	var y: float = rect.position.y + 25.0
 	canvas.draw_string(font, Vector2(x, y), "Prepare the founding", HORIZONTAL_ALIGNMENT_LEFT, width, 17, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 30.0
-	for line: String in site_lines:
+	for line: String in site_rows:
 		y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT)
+	if not meaning_rows.is_empty():
+		y = text(canvas, font, "What this land means", x, y + MEANING_GAP, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+		for line: String in meaning_rows:
+			y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
 
 	y += 8.0
 	var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[EconomyBalance.DEFAULT_COMPACT_PRESET]) * 100.0)
@@ -107,10 +118,45 @@ func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], tra
 		y += BUTTON_HEIGHT + 4.0
 	return y
 
-# `founder_count` 0 when the trades are hidden.
-func get_height(site_line_count: int, founder_count: int) -> float:
+# `founder_count` 0 when the trades are hidden; line counts after wrapping.
+func get_height(site_line_count: int, founder_count: int, meaning_line_count: int = 0) -> float:
 	var trades: float = 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
-	return 55.0 + site_line_count * LINE + 8.0 + LINE + trades + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+	var meaning: float = MEANING_GAP + LINE * (meaning_line_count + 1) if meaning_line_count > 0 else 0.0
+	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+
+# The meaning's rows that fit in `room` pixels (its heading included): in a short window the lowest
+# ranked lines give way first (the comparison, then wild food; SiteSurvey.RANK_*), the later of two
+# alike first, so fuel and food stay longest. Reading order is kept.
+static func fit_meaning(font: Font, meaning: Array[Dictionary], width: float, room: float) -> Array[String]:
+	var kept: Array[Dictionary] = meaning.duplicate()
+	while not kept.is_empty():
+		var rows: Array[String] = []
+		for entry: Dictionary in kept:
+			rows.append_array(wrap_lines(font, [str(entry["text"])] as Array[String], width))
+		if MEANING_GAP + LINE * (rows.size() + 1) <= room:
+			return rows
+		var lowest: int = kept.size() - 1
+		for i in range(kept.size() - 1, -1, -1):
+			if int(kept[i]["rank"]) < int(kept[lowest]["rank"]):
+				lowest = i
+		kept.remove_at(lowest)
+	return [] as Array[String]
+
+# Lines broken at spaces to fit `width` at the window's font size; continuation rows are indented
+# and measured with their indent.
+static func wrap_lines(font: Font, lines: Array[String], width: float) -> Array[String]:
+	var rows: Array[String] = []
+	for line: String in lines:
+		var row: String = ""
+		for word: String in line.split(" ", false):
+			var longer: String = word if row == "" else row + " " + word
+			if row != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > width:
+				rows.append(row)
+				row = "    " + word
+			else:
+				row = longer
+		rows.append(row)
+	return rows
 
 func text(canvas: CanvasItem, font: Font, line: String, x: float, y: float, width: float, color: Color) -> float:
 	canvas.draw_string(font, Vector2(x, y + 13.0), line, HORIZONTAL_ALIGNMENT_LEFT, width, FONT_SIZE, color)

@@ -87,3 +87,299 @@ static func _level(value: int, high: int, middle: int, high_word: String, middle
 	if value >= middle:
 		return middle_word
 	return low_word
+
+# --- What the land means (sprint GEO1b) ----------------------------------------------------------
+# The survey above says what the land holds; the assessment says what it will mean for the founders,
+# from the same town map and the economy's own numbers (EconomyBalance; nothing here is a rule the
+# game plays by). Assessment tools reveal conditions and never change them (roadmap settled
+# decision 3): every function below only reads the map.
+
+# "Near the heart": tiles whose middle lies within this many tiles of the town map's middle, where
+# founding clears the heart (LocalCityMapGenerator.CENTER_CLEAR_RADIUS). Twice a woodcutter's full
+# felling reach (WOODCUTTER_FULL_DISTANCE): a woodcutter standing just beyond the heart's clearing
+# fells its full rate out to about here. Woods, farmland, water and pasture are all judged in it.
+const NEAR_HEART_TILES: float = 2.0 * EconomyBalance.WOODCUTTER_FULL_DISTANCE
+# The likely first hardship is the tighter of fuel and food: fuel when the woods near the heart hold
+# fewer than FUEL_SHORT_YEARS of the founders' hearth wood, food when the land near the heart feeds
+# fewer than FOOD_TIGHT_RATIO times the founders, at a new field's or full catch's yield. Survey
+# wording thresholds, judged before any comparison: about a decade of fuel is when a family would
+# see the near woods thin, and twice the founders is the room a town needs to grow its first
+# generation.
+const FUEL_SHORT_YEARS: float = 10.0
+const FOOD_TIGHT_RATIO: float = 2.0
+const SEASON_WORDS: Array[String] = ["spring", "summer", "autumn", "winter"]
+
+# The numbers behind the meaning lines. `climate` empty reads the profile's (or the default);
+# `people` the founders' head count, -1 for a founding town's usual (FOUNDING_FAMILIES of
+# City.STARTING_HOUSEHOLD_POPULATION).
+static func get_assessment(local_map: Array, profile: SettlementSiteProfile, climate: Dictionary = {}, people: int = -1) -> Dictionary:
+	if climate.is_empty():
+		climate = profile.climate if profile != null else LocalCityMapGenerator.DEFAULT_CLIMATE
+	if people < 0:
+		people = EconomyBalance.FOUNDING_FAMILIES * City.STARTING_HOUSEHOLD_POPULATION
+	var family_size: float = float(people) / float(EconomyBalance.FOUNDING_FAMILIES) if people > 0 else float(City.STARTING_HOUSEHOLD_POPULATION)
+	var temperature: float = float(climate.get("temperature", 0.55))
+
+	# Winter fuel, as TownFuel reckons a season's coldness, for every founder in a proper timber home:
+	# the years the woods last are judged at homes, not at the first winter's shelters, which burn
+	# ROUGH_SHELTER_FUEL_FACTOR as much.
+	var cold_seasons: Array[String] = []
+	var fuel_per_year: float = 0.0
+	for season in range(4):
+		var coldness: float = get_coldness(temperature, season)
+		if coldness > 0.0:
+			cold_seasons.append(SEASON_WORDS[season])
+		fuel_per_year += float(people) * EconomyBalance.FUEL_PER_PERSON_DAY * coldness * float(Calendar.DAYS_PER_YEAR) / 4.0
+
+	var timber_near: int = 0
+	var woods_near: int = 0
+	var farmland_near: int = 0
+	var water_near: int = 0
+	var pasture_near: int = 0
+	var stone_tiles: int = 0
+	var limestone_tiles: int = 0
+	var clay_tiles: int = 0
+	var water_tiles: int = 0
+	var woods_tiles: int = 0
+	var height: int = local_map.size()
+	var width: int = (local_map[0] as Array).size() if height > 0 else 0
+	var heart: Vector2 = Vector2(width, height) * 0.5
+	for y in range(height):
+		var row: Array = local_map[y]
+		for x in range(row.size()):
+			var tile: Dictionary = row[x]
+			if TownDeposits.is_stone(tile):
+				stone_tiles += 1
+				if str(tile.get("stone_kind", "")) == TownDeposits.LIMESTONE:
+					limestone_tiles += 1
+			elif TownDeposits.is_deposit(tile, TownDeposits.CLAY):
+				clay_tiles += 1
+			water_tiles += TownLand.get_tile_worth(tile, "water")
+			woods_tiles += TownLand.get_tile_worth(tile, "woods")
+			if Vector2(x + 0.5, y + 0.5).distance_to(heart) > NEAR_HEART_TILES:
+				continue
+			timber_near += TownWoodland.get_timber(tile)
+			woods_near += TownLand.get_tile_worth(tile, "woods")
+			water_near += TownLand.get_tile_worth(tile, "water")
+			pasture_near += TownLand.get_tile_worth(tile, "pasture")
+			if TownLenses.is_open_farmland(tile):
+				farmland_near += 1
+
+	var field_size: Vector2i = BuildingPlacement.new().get_building_size(BuildingPlacement.BUILDING_FARM)
+	var field_tiles: int = field_size.x * field_size.y
+	var fields_room: int = farmland_near / field_tiles
+	# A day's food feeds PEOPLE_FED_PER_FOOD people (HouseholdEconomy.get_daily_need).
+	var fed: float = float(EconomyBalance.PEOPLE_FED_PER_FOOD)
+	var farms_needed: int = ceili(float(people) / fed / EconomyBalance.FARM_FOOD_PER_DAY)
+	# One fisher per FISHER_FULL_WATER_TILES of water, or hunter per HUNTER_FULL_WOODS_TILES of woods,
+	# takes the most the stock sustains (EconomyBalance, fish and game stocks).
+	var fishers: int = water_near / EconomyBalance.FISHER_FULL_WATER_TILES
+	var hunters: int = woods_near / EconomyBalance.HUNTER_FULL_WOODS_TILES
+	var people_fed_near: float = fed * (fields_room * EconomyBalance.FARM_FOOD_PER_DAY + fishers * EconomyBalance.FISHER_FOOD_PER_DAY + hunters * EconomyBalance.HUNTER_FOOD_PER_DAY)
+
+	var assessment: Dictionary = {
+		"people": people,
+		"family_size": family_size,
+		"cold_seasons": cold_seasons,
+		"fuel_per_year": fuel_per_year,
+		"timber_near": timber_near,
+		# Years of the founders' hearth wood standing near the heart; -1 where no hearth burns.
+		"fuel_years": float(timber_near) / fuel_per_year if fuel_per_year > 0.0 else -1.0,
+		"farmland_near": farmland_near,
+		"field_tiles": field_tiles,
+		"fields_room": fields_room,
+		"farms_needed": farms_needed,
+		"field_families": EconomyBalance.FARM_FOOD_PER_DAY * fed / family_size,
+		"water_near": water_near,
+		"fishers": fishers,
+		"fisher_families": EconomyBalance.FISHER_FOOD_PER_DAY * fed / family_size,
+		"woods_near": woods_near,
+		"hunters": hunters,
+		"hunter_families": EconomyBalance.HUNTER_FOOD_PER_DAY * fed / family_size,
+		"people_fed_near": people_fed_near,
+		"pasture_near": pasture_near,
+		"folds": pasture_near / EconomyBalance.HERDER_FULL_PASTURE_TILES,
+		"stone_tiles": stone_tiles,
+		"limestone_tiles": limestone_tiles,
+		"clay_tiles": clay_tiles,
+		"water_tiles": water_tiles,
+		"woods_tiles": woods_tiles,
+	}
+	assessment["hardship"] = get_hardship(assessment)
+	return assessment
+
+# How cold a season is at a site of this temperature, 0 (no heating) to 1, as TownFuel.get_coldness.
+static func get_coldness(temperature: float, season: int) -> float:
+	var warmth: float = clampf(temperature + EconomyBalance.SEASON_TEMPERATURE_OFFSET[season], 0.0, 1.0)
+	return clampf((EconomyBalance.HEATING_BELOW_TEMPERATURE - warmth) / EconomyBalance.HEATING_BELOW_TEMPERATURE, 0.0, 1.0)
+
+# "fuel", "food", or "" when neither is tight: the tighter of the two against its threshold.
+static func get_hardship(assessment: Dictionary) -> String:
+	var fuel_years: float = float(assessment["fuel_years"])
+	var fuel_margin: float = fuel_years / FUEL_SHORT_YEARS if fuel_years >= 0.0 else INF
+	var people: int = int(assessment["people"])
+	var food_margin: float = float(assessment["people_fed_near"]) / float(people) / FOOD_TIGHT_RATIO if people > 0 else INF
+	if fuel_margin >= 1.0 and food_margin >= 1.0:
+		return ""
+	return "fuel" if fuel_margin <= food_margin else "food"
+
+static func get_meaning_lines(assessment: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for entry: Dictionary in get_meaning_entries(assessment):
+		lines.append(str(entry["text"]))
+	return lines
+
+# How long each kind of line holds its place in a window too short for them all: the lowest rank
+# gives way first (the comparison, then wild food), fuel and food last.
+const RANK_COMPARISON: int = 0
+const RANK_WILD_FOOD: int = 1
+const RANK_LACKS: int = 2
+const RANK_INVITES: int = 3
+const RANK_HARDSHIP: int = 4
+const RANK_FOOD: int = 5
+const RANK_FUEL: int = 6
+
+# The meaning lines in reading order, each {"text", "rank"}; with `previous`, the comparison last.
+static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {}) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	entries.append({"text": _fuel_text(assessment), "rank": RANK_FUEL})
+	entries.append({"text": _food_text(assessment), "rank": RANK_FOOD})
+	entries.append({"text": _wild_food_text(assessment), "rank": RANK_WILD_FOOD})
+	var invites: Array[String] = []
+	var lacks: Array[String] = []
+	var stone: bool = int(assessment["stone_tiles"]) > 0
+	var clay: bool = int(assessment["clay_tiles"]) > 0
+	if stone:
+		invites.append("quarries and stone homes, which need less firewood")
+		if int(assessment["limestone_tiles"]) > 0:
+			invites.append("lime from the limestone")
+	if clay:
+		invites.append("bricks from the clay")
+	if int(assessment["folds"]) > 0:
+		var folds: int = int(assessment["folds"])
+		invites.append("wool for clothing (pasture for %d fold%s)" % [folds, "" if folds == 1 else "s"])
+	else:
+		lacks.append("Little pasture: little wool")
+	if not stone and not clay:
+		lacks.push_front("No stone or clay: homes of timber")
+	elif not stone:
+		lacks.push_front("No stone: homes of timber or brick")
+	elif not clay:
+		lacks.push_front("No clay: no bricks")
+	if not invites.is_empty():
+		entries.append({"text": "The land invites " + "; ".join(invites) + ".", "rank": RANK_INVITES})
+	if not lacks.is_empty():
+		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})
+	entries.append({"text": _hardship_text(assessment), "rank": RANK_HARDSHIP})
+	for line: String in get_comparison_lines(assessment, previous):
+		entries.append({"text": line, "rank": RANK_COMPARISON})
+	return entries
+
+static func _fuel_text(assessment: Dictionary) -> String:
+	var seasons: Array = assessment["cold_seasons"]
+	var timber: int = int(assessment["timber_near"])
+	if seasons.is_empty():
+		if timber == 0:
+			return "Mild winters: hearths need no firewood, and no woods stand near the heart."
+		return "Mild winters: hearths need no firewood; the woods near the heart hold about %s timber." % TownLenses.thousands(timber)
+	# Winter is always the first season to need heating (SEASON_TEMPERATURE_OFFSET), spring and autumn
+	# next together, summer last.
+	var winters: String = "Winters need firewood"
+	if seasons.size() == 4:
+		winters = "Cold all year"
+	elif seasons.size() > 1:
+		winters = "Long winters, autumn to spring"
+	var text: String = "%s: the founders' hearths burn about %s wood a year; " % [winters, TownLenses.thousands(roundi(float(assessment["fuel_per_year"])))]
+	if timber == 0:
+		return text + "no woods stand near the heart."
+	return text + "the woods near the heart hold %s of it." % _years(float(assessment["fuel_years"]))
+
+static func _years(years: float) -> String:
+	if years < 1.0:
+		return "under a year"
+	var whole: int = roundi(years)
+	return "about %d year%s" % [whole, "" if whole == 1 else "s"]
+
+static func _families(families: float) -> String:
+	var whole: int = maxi(1, roundi(families))
+	return "about %s famil%s" % ["one" if whole == 1 else ("two" if whole == 2 else str(whole)), "y" if whole == 1 else "ies"]
+
+static func _food_text(assessment: Dictionary) -> String:
+	var room: int = int(assessment["fields_room"])
+	var needed: int = int(assessment["farms_needed"])
+	if room == 0:
+		return "Food: no room for a field near the heart; the founders need %d, so food must come from farther off or the wild." % needed
+	# Open farmland lies in patches that don't all pack into whole fields: an upper bound.
+	return "Food: farmland near the heart for at most about %d field%s; the founders need %d (a field feeds %s)." % [room, "" if room == 1 else "s", needed, _families(float(assessment["field_families"]))]
+
+static func _wild_food_text(assessment: Dictionary) -> String:
+	var parts: Array[String] = []
+	var fishers: int = int(assessment["fishers"])
+	var hunters: int = int(assessment["hunters"])
+	if fishers > 0:
+		parts.append("fishing water by the heart for up to %d fisher%s, each feeding %s" % [fishers, "" if fishers == 1 else "s", _families(float(assessment["fisher_families"]))])
+	elif int(assessment["water_near"]) > 0:
+		parts.append("a little water by the heart, short of a fisher's full catch")
+	elif int(assessment["water_tiles"]) > 0:
+		parts.append("fishing water only farther than %d tiles from the heart" % int(NEAR_HEART_TILES))
+	if hunters > 0:
+		parts.append("game near the heart for up to %d hunter%s, each feeding %s" % [hunters, "" if hunters == 1 else "s", _families(float(assessment["hunter_families"]))])
+	elif int(assessment["woods_tiles"]) >= EconomyBalance.HUNTER_FULL_WOODS_TILES:
+		parts.append("game only farther out")
+	if parts.is_empty():
+		return "No fishing water or hunting woods on this land."
+	var text: String = "; ".join(parts)
+	return text.substr(0, 1).to_upper() + text.substr(1) + "."
+
+static func _hardship_text(assessment: Dictionary) -> String:
+	match str(assessment["hardship"]):
+		"fuel":
+			if int(assessment["timber_near"]) == 0:
+				return "Likely first hardship: firewood. No woods stand near the heart to burn."
+			return "Likely first hardship: firewood. The woods near the heart may be burnt through in %s." % _years(float(assessment["fuel_years"]))
+		"food":
+			return "Likely first hardship: hunger. The land near the heart may feed only about %d people, the founders being %d." % [roundi(float(assessment["people_fed_near"])), int(assessment["people"])]
+	return "No early hardship stands out in the land."
+
+# Short differences from the last site surveyed (an empty `previous`: none).
+static func get_comparison_lines(assessment: Dictionary, previous: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if previous.is_empty():
+		return lines
+	var parts: Array[String] = []
+	var colder: int = (assessment["cold_seasons"] as Array).size() - (previous["cold_seasons"] as Array).size()
+	if colder != 0:
+		parts.append("longer winters" if colder > 0 else "milder winters")
+	var farmland: int = int(assessment["farmland_near"]) - int(previous["farmland_near"])
+	if absi(farmland) >= int(assessment["field_tiles"]):
+		parts.append("%s farmland (%s tiles)" % ["more" if farmland > 0 else "less", _signed(farmland)])
+	# Each site draws its own founders: the last site's woods are judged by this site's head count, so
+	# the difference is the land's and the climate's, not the families'.
+	var years: float = float(assessment["fuel_years"])
+	var previous_years: float = -1.0
+	var previous_people: int = int(previous["people"])
+	if float(previous["fuel_years"]) >= 0.0 and previous_people > 0 and int(assessment["people"]) > 0:
+		previous_years = float(previous["fuel_years"]) * float(previous_people) / float(assessment["people"])
+	if years >= 0.0 and previous_years >= 0.0:
+		var change: int = roundi(years - previous_years)
+		if change != 0:
+			parts.append("%s woods (%s years of fuel)" % ["more" if change > 0 else "fewer", _signed(change)])
+	else:
+		var timber: int = int(assessment["timber_near"]) - int(previous["timber_near"])
+		if absi(timber) >= EconomyBalance.TIMBER_PER_TILE:
+			parts.append("%s woods (%s timber)" % ["more" if timber > 0 else "fewer", _signed(timber)])
+	var fishers: int = int(assessment["fishers"]) - int(previous["fishers"])
+	if fishers != 0:
+		parts.append("%s fishing water (%s fishers)" % ["more" if fishers > 0 else "less", _signed(fishers)])
+	for kind: Array in [["stone_tiles", "stone"], ["clay_tiles", "clay"]]:
+		var here: bool = int(assessment[kind[0]]) > 0
+		if here != (int(previous[kind[0]]) > 0):
+			parts.append(("%s here" if here else "no %s") % kind[1])
+	if parts.is_empty():
+		lines.append("Against the last site: much the same land.")
+	else:
+		lines.append("Against the last site: " + ", ".join(parts) + ".")
+	return lines
+
+static func _signed(value: int) -> String:
+	return ("+" if value > 0 else "-") + TownLenses.thousands(absi(value))

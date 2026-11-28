@@ -82,6 +82,12 @@ var pending_founding_tile: Vector2i = Vector2i(-1, -1)
 var pending_site_profile: SettlementSiteProfile = null
 var pending_local_map: Array = []
 var pending_site_survey: Array[String] = []
+# What the pending site's land means for the founders, and how it differs from the last site looked
+# at (SiteSurvey assessment; GEO1b). The last site's numbers live only here, never in a save; a site
+# surveyed again keeps the comparison it had.
+var pending_site_meaning: Array[Dictionary] = []
+var last_surveyed_site: Dictionary = {}
+var site_compared_with: Dictionary = {}
 # The founding compact for the new town (TownCompact preset). Founding from the window starts at
 # EconomyBalance.DEFAULT_COMPACT_PRESET (owner, 2026-11-19: no longer chosen at founding; changed in
 # town). Founding called directly (tests, sims) with none keeps the pooled store.
@@ -424,6 +430,9 @@ func _ensure_world_map_view() -> void:
 	else:
 		world_map_data = WorldGenerator.build(resolve_world_seed())
 		print("World seed: ", world_map_data.world_seed)
+	# A new world's sites are never compared with another world's.
+	last_surveyed_site = {}
+	site_compared_with = {}
 	world_map_layer = CanvasLayer.new()
 	world_map_layer.layer = 1
 	add_child(world_map_layer)
@@ -1127,12 +1136,22 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_founding_seed = rng.randi()
 	pending_founders = FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
 	pending_founding_trades.clear()
+	var people: int = 0
+	for founder: Household in pending_founders:
+		people += founder.total_population
+	var assessment: Dictionary = SiteSurvey.get_assessment(pending_local_map, pending_site_profile, {}, people)
+	assessment["site"] = local_to_global_tile(tile_pos)
+	if last_surveyed_site.is_empty() or last_surveyed_site["site"] != assessment["site"]:
+		site_compared_with = last_surveyed_site
+	last_surveyed_site = assessment
+	pending_site_meaning = SiteSurvey.get_meaning_entries(assessment, site_compared_with)
 
 func clear_pending_founding_tile() -> void:
 	pending_founding_tile = Vector2i(-1, -1)
 	pending_site_profile = null
 	pending_local_map = []
 	pending_site_survey.clear()
+	pending_site_meaning.clear()
 	pending_founders.clear()
 	pending_founding_trades.clear()
 	founding_dialog.close()
@@ -2367,7 +2386,7 @@ func draw_founding_dialog() -> void:
 		return
 	var site_lines: Array[String] = [RegionTileDisplayHelper.describe_site_character(pending_site_profile)]
 	site_lines.append_array(pending_site_survey)
-	founding_dialog.draw(self, get_region_map_screen_rect(), site_lines, pending_founders, pending_founding_trades)
+	founding_dialog.draw(self, get_region_map_screen_rect(), site_lines, pending_founders, pending_founding_trades, pending_site_meaning)
 
 func draw_trade_menu_popup():
 	var font: Font = ThemeDB.fallback_font
