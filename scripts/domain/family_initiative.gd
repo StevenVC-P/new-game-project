@@ -103,13 +103,19 @@ const HEART_PULL: float = FamilyDevelopment.HEART_PULL
 # review nothing those read changes until a family changes its work (a new project claims ground
 # and counts as work claimed), so OccupationReview.advance_month opens the memo for its pass and
 # clears it after each change; outside that pass nothing is kept. Each memoized value is what the
-# call would have returned, so every decision is the same.
+# call would have returned, so every decision is the same. The memo holds for one town on one day
+# only, so a pass that never closed it can't leave stale figures for later callers. The comparison
+# can turn it off (meta "no_review_memo").
 static var _memo: Dictionary = {}
 static var _memo_city: int = 0
+static var _memo_day: int = -1
 
 static func open_memo(city: City) -> void:
+	if _memo_city != 0:
+		push_error("FamilyInitiative.open_memo: a memo is already open (a pass that never closed it)")
 	_memo = {}
 	_memo_city = city.get_instance_id()
+	_memo_day = city.construction.day
 
 static func clear_memo() -> void:
 	_memo = {}
@@ -117,9 +123,10 @@ static func clear_memo() -> void:
 static func close_memo() -> void:
 	_memo = {}
 	_memo_city = 0
+	_memo_day = -1
 
 static func has_memo(city: City) -> bool:
-	return _memo_city != 0 and _memo_city == city.get_instance_id()
+	return _memo_city != 0 and _memo_city == city.get_instance_id() and _memo_day == city.construction.day
 
 # One kind of memoized value, by its key (a site search's tiles, by tile).
 static func get_memo_table(kind: String) -> Dictionary:

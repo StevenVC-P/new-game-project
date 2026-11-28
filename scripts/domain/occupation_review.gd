@@ -103,7 +103,9 @@ static func advance_month(city: City) -> void:
 	var candidates: Array[Household] = []
 	# The town-wide figures and site searches every family's weighing reads, kept for this pass until
 	# a family changes its work (FamilyInitiative.open_memo; PERF2).
-	FamilyInitiative.open_memo(city)
+	var memo: bool = not city.has_meta("no_review_memo")
+	if memo:
+		FamilyInitiative.open_memo(city)
 	for household: Household in city.households:
 		# A plan to change that no longer has a site to build on is dropped.
 		if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
@@ -143,14 +145,15 @@ static func advance_month(city: City) -> void:
 			city.influence.work_triggers[trigger] = int(city.influence.work_triggers.get(trigger, 0)) + 1
 		household.work_review_day = today
 		var changed: bool = bool(decision["change"]) and change_work(city, household, holding, decision)
-		if bool(decision["change"]):
+		if memo and bool(decision["change"]):
 			FamilyInitiative.clear_memo()
 		if changed:
 			changes += 1
 		else:
 			stay(city, household, holding, decision)
 		city.influence._work_review_log.append({"day": today, "household": household.id, "families": city.households.size(), "from": BuildingTiers.get_base_type(holding.type), "proper": not holding.is_tier0(), "to": decision["activity"], "changed": changed, "triggers": triggers, "margin": float(decision["margin"]), "appeal": float(decision["appeal"]), "stay_appeal": float(decision["stay_appeal"]), "for": FamilyInitiative.get_reasons(decision["alternative_terms"], true, 2), "against": FamilyInitiative.get_reasons(decision["stay_terms"], true, 2)})
-	FamilyInitiative.close_memo()
+	if memo:
+		FamilyInitiative.close_memo()
 
 # The town's monthly limit; the comparison may lift it (meta "work_change_limit", 0 for none).
 static func get_change_limit(city: City) -> int:

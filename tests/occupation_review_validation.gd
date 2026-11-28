@@ -24,6 +24,7 @@ func run_all() -> void:
 	test_calling_swap_retired_where_families_lead()
 	test_off_and_saved()
 	test_review_memo_changes_nothing()
+	test_memo_same_with_several_changes()
 	if failure_count > 0:
 		push_error("Occupation review validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -298,9 +299,57 @@ func test_review_memo_changes_nothing() -> void:
 	_check(fresh != site and FamilyInitiative.choose_site(city, family, "fish_weir") == fresh, "after a change the memo should search afresh")
 	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true) == FamilyInitiative.count_working_output(city, TownInfluence.ACTIVITY_FOOD, true, -1), "after a change the memo should count afresh")
 	FamilyInitiative.close_memo()
-	FamilyInitiative.open_memo(city)
 	month(city)
 	_check(not FamilyInitiative.has_memo(city), "nothing should be kept after the month's review")
+	# A memo left open (a pass that never closed it) holds for its own day only.
+	FamilyInitiative.open_memo(city)
+	city.construction.day += 1
+	_check(not FamilyInitiative.has_memo(city), "a memo left open should not hold the next day")
+	FamilyInitiative.close_memo()
+
+# PERF2: a month in which several families change their work, one after another in one pass, decides
+# the same with the memo as without it (meta "no_review_memo"): the same reviews, in the same order
+# and words, and the same projects on the same tiles. Two follow their calling to the water and one
+# to the tool mender's bench, all looking from the stockpile, so the second fisher searches the bank
+# the first has just claimed (without clearing the memo after a change, it is blocked and this fails).
+func test_memo_same_with_several_changes() -> void:
+	var with_memo: City = changing_town()
+	var without: City = changing_town()
+	without.set_meta("no_review_memo", true)
+	var most: int = 0
+	for i in range(8):
+		var before: int = with_memo.influence.work_changes
+		month(with_memo)
+		month(without)
+		most = maxi(most, with_memo.influence.work_changes - before)
+		_check(JSON.stringify(with_memo.influence._work_review_log) == JSON.stringify(without.influence._work_review_log), "month %d: the memo should review as without it" % (i + 1))
+		_check(describe_projects(with_memo) == describe_projects(without), "month %d: the memo should open the same work: %s against %s" % [i + 1, describe_projects(with_memo), describe_projects(without)])
+	_check(most >= 2, "the test needs a month with two or more changes (most in a month: %d)" % most)
+
+func changing_town() -> City:
+	var city: City = town()
+	city.set_meta("no_wood_plenty", true)
+	city.set_meta("work_change_limit", 3)
+	var callings: Array[String] = ["water", "water", "forge_bench"]
+	var x: int = 4
+	for index in range(city.households.size()):
+		var household: Household = city.households[index]
+		var changing: bool = index < callings.size()
+		if changing:
+			household.set_values(profile(callings[index]))
+			for axis: String in HouseholdCharacter.AXES:
+				household.personality[axis] = 0
+			# Each looks for its site from the stockpile, so the two fishers want the same bank.
+			household.residence_building_id = -1
+		give(city, household, "forager_garden" if changing else "farm", Vector2i(x, 4) if changing else Vector2i(x, 30))
+		x += 6
+	return city
+
+func describe_projects(city: City) -> String:
+	var lines: Array[String] = []
+	for project: ConstructionProject in city.construction.projects:
+		lines.append("%s@%s for %d" % [project.building_type, project.tile, project.claimant_household_id])
+	return "; ".join(lines)
 
 # choose_site as it stood before PERF2: every tile of the square around the anchor, ring by ring.
 func full_square_site(city: City, household: Household, building_type: String) -> Vector2i:
