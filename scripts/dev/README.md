@@ -13,6 +13,8 @@ Deterministic helpers, so agents run a script instead of reasoning through logs.
 | `status.ps1` | branch, mode, uncommitted files, Godot in use, last gate, board lines (the SessionStart hook) | five or six `[ngg]` lines |
 | `sprint.ps1 start\|launch\|status\|end` | the owner's sprint controls (`docs/sprint/README.md`) | |
 | `test_guard.ps1` | the guard, permission and git-hook layers tested in a throwaway repo | `guard: N of N cases pass` |
+| `fast_logs.ps1 [-Worktree p] [-Check]` | moves a worktree's `test-logs` (gitignored) to the SSD as a junction: Godot syncs every print to disk, and D: is a spinning disk (about 85 ms a synced write against 4 ms on C:); run it on each new worktree while nothing writes there | `test-logs -> C:\...
+gg-test-logs\<worktree>` |
 | `install_git_hooks.ps1 [-Check\|-Uninstall]` | installs `githooks/` into the repo's shared `.git/hooks` | |
 | `godot_common.ps1` | shared helpers (dot-sourced by the others and by `scripts/run_*.ps1`) | |
 
