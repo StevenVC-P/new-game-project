@@ -5,8 +5,8 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** IND1a under code review (save audit clean); TOOLS1 investigation (designer; `docs/sprint/briefs/TOOLS1_tool_collapse.md`); base gate at fd1aec8 running.
-- **Next:** IND1a review fixes then merge; FL2 measure (sim-scientist, run worktree at the merged base); TOOLS1 fix behind a switch; GEO1 lenses; IND1a matched arms A-D.
+- **Now:** TOOLS2 (engineer, ngg-s-tools2): TOOLS1's three fixes behind metas + the harness's observer bug. GEO1a lenses (engineer, ngg-s-geo1). FL2 measure batch FL2a running in ngg-s-runs (rerun after the import fix). Base gate at f6aa66e running.
+- **Next:** TOOLS2 review, merge, matched growth runs (then the 100/500/2,000 snapshots); IND1a matched arms on fed towns; GEO1a review; FL2 results doc; IND1b pottery; TOOL0.
 - **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
 - **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
 - **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes. **A fresh worktree needs `godot --headless --path . --import` before any sim runs** (the gate's validate step does it; a bare run worktree doesn't), or every run dies with class-not-found errors.
@@ -44,6 +44,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 
 ## Done
 - FL2: calling cost on its card, wise stand-in reads it (with FL1's 30-day store check kept); work/land/calling/settler petitions brought to the season's council (up to 3); FL1 restored by metas `fl1_petition_pacing`, `no_calling_cost`. Merge 5ee2778 (task 2a2b85b + review fix cdb0076). Gate 72/72 on the task branch; review bug fixed (the family's construction share was left out of the cost); save audit clean. Not yet measured.
+- IND1a: weaver trade, wool not worn raw, spinning as side work (yields to hunger), own cloth first, honest soft-need count; metas `ind1_cloth`, `ind1_needs`, default off. Merge f6aa66e (task 7458cc3 + fixes ddda1db). Off play matches the base field for field (reference-town md5). Unmeasured in play: smoke towns made no cloth (one underfed, one without wool).
+- TOOLS1: investigation `docs/sprint/briefs/TOOLS1_tool_collapse.md` (d56c26e).
 - SCALE1: `tests/sim/growth_pressure_check.gd`, growth stand-in, `--arrivals=K` boom stressor, SNAP/LIMIT/END lines. Merge fd1aec8. Deterministic (--repeat). Test-only.
 
 ## Decisions
@@ -52,6 +54,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 
 ## Findings
 - SCALE1: **no balanced town grows past 25-39 people under today's rules**, even with 4 extra arriving families a month (starts 0-2, growth and led stand-ins). The first binding limit is arrivals blocked by food shortage (day 449-509). By year 8: no toolmaker, 0 tools, farms at about the hand-work third (5 farms making 7.4 food a day against 4.0 each nominal), fields on 13 tiles with soil 0.69, departures 162 per 100 a year. Land, woods and travel aren't binding (2-7% of ground used). 40-70 ms a day at 15-30 people. (`test-logs/b_balanced_y8_arrivals4_growth.txt`; TOOLS1 traces the cause.)
+- TOOLS1: **the growth wall is stranded goods, not scarcity.** Under the shared compact the toolmaker idles for wood every winter (it may use only community wood above the hearths' reserve; woodcutters' 500-1,000 private wood can't be bought: the market has no want for a workshop's inputs); community-funded holdings draw upkeep only from community tools while the toolmaker's 35-40% share finds no buyer; an empty toolmaker still counts as a producer, so no one takes the trade up. Led run, seed 169371232: 116 tools in toolmakers' shares, community 0, 15 of 18 workplaces by hand, people 58 → 22. A free monthly probe moving stranded tools: year-4 people 29 → 69. Tools fail before food; soil isn't the first cause.
+- TOOLS1: harness observer effect suspected: a run's outcome changed with `--targets` (TOOLS2 fixes it).
 - Tooling defect: `scripts/run_divergence.ps1` writes `finished` to run.txt even when every run exited with an error (the first FL2a batch: 20 logs of 75 bytes). To fix: count failed runs and say so in run.txt.
 - FL2 review: relief and newcomer petitions now keep their own 40-day pace, so relief may open more often than in FL1; up to 5 petitions can stand open. Measure relief openings a year against FL1.
 - IND1: soft needs are counted lumpily: a town draws max(1, ceil(people/90)) garments a day and a supplied home keeps it 30 days, so one garment a month clothes up to 90 people; household goods likewise (ceil(homes/30)). No craft can be scale-dependent under this rule. Fixed behind `ind1_needs`. (`docs/sprint/briefs/IND1_industries.md`, The problem)
@@ -60,6 +64,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Waiting on the owner
 - IND1-1: should cloth rather than raw wool meet the clothing need by default? Recommended: yes, after arm C's measure. Meanwhile: behind `ind1_cloth`, default off.
 - IND1-2: should the honest soft-need count be the default? Recommended: yes; arm B shows its cost first. Meanwhile: `ind1_needs`, default off.
+- TOOLS-1: should holdings' upkeep and workshops' inputs reach families' own goods through the market (`upkeep_tools_reach`, `workshop_inputs_at_market`)? It changes the property model's upkeep rule and the market's wants (touches the tax-and-release direction and open decision 1). Recommended: yes if TOOLS2's matched runs show towns keep tools without free transfers. Meanwhile: built behind metas, default off.
+- TOOLS-2: an empty toolmaker no longer counting as a producer (`vacant_not_producer`, tools only) is the parked "tool gap". Recommended: on, with the measure. Meanwhile: behind a meta, default off.
 - IND1-3: the store keeps its jars before homes get pots - a rule or a council lever? Recommended: a rule for now (IND1b).
 
 ## Sprint report
