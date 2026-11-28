@@ -8,8 +8,9 @@ extends Node2D
 # than a Camera2D, so main.gd's screen-space panels are unaffected.
 #
 # Layers, bottom to top: table (screen space), board, ground (shader), natural features,
-# buildings and camp, overlay. Ground and features are recorded once per town map; buildings
-# again only when the development signature changes; the overlay every frame.
+# buildings and camp, the map lens when one is on, overlay, and the lens's legend (screen space).
+# Ground and features are recorded once per town map; buildings again only when the development
+# signature changes; the lens when it changes or the day does; the overlay every frame.
 
 signal map_clicked(screen_position: Vector2, shift_pressed: bool)
 
@@ -39,6 +40,8 @@ var ground_layer: TownGroundLayer = null
 var feature_layer: TownFeatureLayer = null
 var structure_layer: TownStructureLayer = null
 var overlay_layer: TownOverlayLayer = null
+var lens_layer: TownLensLayer = null
+var lens_legend: TownFeatureLayer.Canvas = null
 var layers: Array[TownMapLayer] = []
 var shown: bool = true
 
@@ -70,6 +73,8 @@ var block_preview: Rect2i = Rect2i()
 var road_preview: Array[Vector2i] = []
 var walker_time: float = 0.0
 var walker_cycle_seconds: float = 12.0
+# The map lens shown (TownLenses: "soil", "water", ...), "" for the plain map.
+var lens: String = ""
 
 func _init() -> void:
 	table = TownFeatureLayer.Canvas.new()
@@ -83,7 +88,14 @@ func _init() -> void:
 	ground_layer = add_layer(TownGroundLayer.new(), "Ground")
 	feature_layer = add_layer(TownFeatureLayer.new(), "Features")
 	structure_layer = add_layer(TownStructureLayer.new(), "Structures")
+	lens_layer = add_layer(TownLensLayer.new(), "Lens")
 	overlay_layer = add_layer(TownOverlayLayer.new(), "Overlay")
+	# The lens's legend, in screen space over the map.
+	lens_legend = TownFeatureLayer.Canvas.new()
+	lens_legend.name = "LensLegend"
+	lens_legend.painter = lens_layer.paint_legend
+	lens_layer.legend = lens_legend
+	add_child(lens_legend)
 
 func add_layer(layer: TownMapLayer, layer_name: String) -> TownMapLayer:
 	layer.name = layer_name
@@ -129,6 +141,14 @@ func set_city(town: City) -> void:
 	for layer: TownMapLayer in layers:
 		layer.rebuild()
 	reset_camera()
+
+# The map lens to show, "" for none (docs/TOWN_MAP.md, Lenses). The lens layer reads the town
+# when the lens changes, and again once a day or when the land changes, while it is on.
+func set_lens(new_lens: String) -> void:
+	if new_lens == lens:
+		return
+	lens = new_lens
+	lens_layer.refresh()
 
 # Tile coordinates that per-tile variation is hashed from, unique to the town.
 func hash_tile(x: int, y: int) -> Vector2i:
@@ -226,6 +246,7 @@ func set_screen_rect(rect: Rect2) -> void:
 	var was_fit: bool = is_equal_approx(zoom, min_zoom())
 	screen_rect = rect
 	table.queue_redraw()
+	lens_legend.queue_redraw()
 	if was_fit:
 		zoom = min_zoom()
 		target_zoom = zoom
@@ -299,6 +320,7 @@ func _process(delta: float) -> void:
 	if not shown or city == null:
 		return
 	refresh_development()
+	lens_layer.refresh()
 	var pan: Vector2 = Vector2.ZERO
 	# Arrow keys only: letters and digits choose buildings in the town.
 	if Input.is_key_pressed(KEY_LEFT):

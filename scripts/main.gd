@@ -105,6 +105,9 @@ var block_start_tile: Vector2i = Vector2i(-1, -1)
 # First end of a road being laid with the road tool; (-1, -1) until the first click.
 var road_start_tile: Vector2i = Vector2i(-1, -1)
 var is_build_menu_open: bool = false
+# The town map's lens (TownLenses), "" for the plain map; the lens key cycles it, Esc clears it.
+# A view setting, not saved.
+var town_lens: String = ""
 var city_walker_time: float = 0.0
 var world_calendar: Calendar = Calendar.new()
 var simulation_clock: SimulationClock = SimulationClock.new()
@@ -335,6 +338,7 @@ func sync_town_map_view() -> void:
 	town_map_view.linked_indices = links
 	town_map_view.walker_time = city_walker_time
 	town_map_view.walker_cycle_seconds = CITY_WALKER_CYCLE_SECONDS
+	town_map_view.set_lens(town_lens)
 
 # Called after towns or roads change (founding, growth, building in the town view).
 func notify_region_map_changed() -> void:
@@ -1515,6 +1519,7 @@ func handle_clear_selection_key(key_event: InputEventKey) -> bool:
 	is_build_menu_open = false
 	block_start_tile = Vector2i(-1, -1)
 	road_start_tile = Vector2i(-1, -1)
+	town_lens = ""
 	clear_selected_household()
 	queue_redraw()
 	return true
@@ -1600,6 +1605,9 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 		# Shortcut for the menu's Town rules page.
 		var town: City = cities[selected_city_index]
 		set_families_lead(town, not town.influence.enabled)
+	elif is_letter_key(keycode, physical_keycode, KEY_Z):
+		# The map's next lens, and after the last the plain map (SidebarPlanningPage.LENS_KEY).
+		town_lens = TownLenses.next_lens(town_lens)
 	elif is_letter_key(keycode, physical_keycode, KEY_L):
 		# The families page, and back to the overview.
 		town_sidebar.show_tab(TownSidebar.TAB_OVERVIEW if town_sidebar.tab == TownSidebar.TAB_FAMILIES else TownSidebar.TAB_FAMILIES)

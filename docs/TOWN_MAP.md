@@ -31,6 +31,7 @@ City.local_map + City.buildings -------------------------------------------> |- 
 SettlementSiteProfile.climate --------------------------------------------> |- TownGroundLayer (shaders/town_terrain.gdshader)
                                                                               |- TownFeatureLayer (+ shrub and flower canvases)
                                                                               |- TownStructureLayer
+                                                                              |- TownLensLayer (TownLenses; legend in screen space)
                                                                               '- TownOverlayLayer (+ placement ghost)
 ```
 
@@ -48,9 +49,24 @@ SettlementSiteProfile.climate --------------------------------------------> |- T
 | Ground (shader) | Meadow and farmland in the site's climate colors, forest floor, rock and scree, stone and ore outcrops, tracks with ruts, banks and beaches, water with depth, gloss, and surf | New town map (camera moves change uniforms) |
 | Features | Trees on tree tiles, boulders on rock and deposits; shrubs from zoom 2.0 and flowers from 3.2 on open ground | New town map; shrubs and flowers when buildings change |
 | Structures | Every building on its plot; a tent for each family in temporary shelter and a bedroll by a fire for each unsheltered family, at the town's heart | Development signature changes, level of detail |
+| Lens (`TownLensLayer`) | Only while a lens is on: a light wash over the land and the lens's tiles tinted by kind and value; its legend and summary in a screen-space panel at the map area's lower left | The lens changes, the day changes, or the land or layout changes |
 | Overlay | Placement footprint and ghost, hover, selection, home-work links, worker badges, house pennants, upkeep plates, walkers | Every frame |
 
 Shrub and flower visibility is switched in the rendering server, never with `visible` (which re-records); the whole view is hidden the same way when another view is shown, and re-applies that state when it enters the tree.
+
+## Lenses
+
+Sprint GEO1a: the land's differences shown so they become decisions. Z cycles five lenses and back to the plain map; Esc also returns to it (`main.gd` holds `town_lens`, a view setting that is not saved, and passes it to `TownMapView.set_lens`). `TownLenses` (`scripts/ui/town_lenses.gd`) reads the town and returns the tiles (`get_tiles`: tile -> kind and a 0-1 value) and a one-line summary (`get_summary`); `TownLensLayer` only draws them. With no lens on the layer draws nothing, so the plain map is unchanged.
+
+| Lens | Tiles | Summary | Decision it serves |
+| --- | --- | --- | --- |
+| Soil | Open farmland (`is_fertile`, nothing on it) and each field tile, light to dark by its soil (`fertility`, S12); fields below 60% as tired | Open fertile tiles; the fields' average soil and how many are tired | Where to till, which field to rest |
+| Water | Water by `water_kind`, water in a fisher's reach, and open buildable land by its distance to water (straight distance, as the errand to the nearest bank goes) | Kinds of water, the fish stock as a share of what the water holds, homes more than 10 tiles from water | Where homes and fishers go |
+| Woods | Wooded tiles by standing timber, kept woods, woods marked for clearing, and where each woodcutter fells now (nearest marked woods, else nearest trees it may fell, by straight distance) | Timber that may be felled and kept; how far out the woodcutters fell (full wood within 6) | Which woods to keep or clear |
+| Stone & clay | Stone, limestone and clay deposits by `deposit_left` | What is left of each kind, in how many tiles | Where quarries, pits and kilns stand, how long they last |
+| Pasture | Open pasture (hill pasture darker: it counts double), and the pasture in a fold's reach | Folds and their flocks against what their pasture carries (S14); without folds, the open pasture | Where folds go, whether a flock has room |
+
+The lens reads only: it fills none of the simulation's caches (the woods lens judges felling by straight distance rather than `TownWoodland`'s cached route search), so a lens never changes how the town plays (`tests/town_lenses_validation.gd`). The 60% and 10-tile thresholds are reading thresholds of the lens, not economy rules, and live in `TownLenses`.
 
 ## Key Decisions
 
