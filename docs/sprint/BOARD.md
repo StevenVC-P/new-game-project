@@ -9,7 +9,7 @@ Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/au
 - **Next:** IND1a review fixes then merge; FL2 measure (sim-scientist, run worktree at the merged base); TOOLS1 fix behind a switch; GEO1 lenses; IND1a matched arms A-D.
 - **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
 - **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
-- **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes.
+- **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes. **A fresh worktree needs `godot --headless --path . --import` before any sim runs** (the gate's validate step does it; a bare run worktree doesn't), or every run dies with class-not-found errors.
 
 ## Mission
 Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Open-Ended R&D Sprint"), as scope, authority and budget:
@@ -32,6 +32,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | STORE1 | Storage and spoilage: granary, pots, preservation make surplus keep | M - links pottery and preservation to winter | M | town_food | IND1 | idea |
 | IRON1 | S15 iron and S16 tool tiers (Phase 3 Track D, authorized) | M | L | tools economy | IND1 charcoal | idea |
 | FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
+| TOOL0 | run_divergence.ps1: report failed runs instead of a false `finished`; import a fresh worktree before running | M - false results are costly | S | none | none | next |
 | DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
 
 ## Active work
@@ -51,6 +52,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 
 ## Findings
 - SCALE1: **no balanced town grows past 25-39 people under today's rules**, even with 4 extra arriving families a month (starts 0-2, growth and led stand-ins). The first binding limit is arrivals blocked by food shortage (day 449-509). By year 8: no toolmaker, 0 tools, farms at about the hand-work third (5 farms making 7.4 food a day against 4.0 each nominal), fields on 13 tiles with soil 0.69, departures 162 per 100 a year. Land, woods and travel aren't binding (2-7% of ground used). 40-70 ms a day at 15-30 people. (`test-logs/b_balanced_y8_arrivals4_growth.txt`; TOOLS1 traces the cause.)
+- Tooling defect: `scripts/run_divergence.ps1` writes `finished` to run.txt even when every run exited with an error (the first FL2a batch: 20 logs of 75 bytes). To fix: count failed runs and say so in run.txt.
 - FL2 review: relief and newcomer petitions now keep their own 40-day pace, so relief may open more often than in FL1; up to 5 petitions can stand open. Measure relief openings a year against FL1.
 - IND1: soft needs are counted lumpily: a town draws max(1, ceil(people/90)) garments a day and a supplied home keeps it 30 days, so one garment a month clothes up to 90 people; household goods likewise (ceil(homes/30)). No craft can be scale-dependent under this rule. Fixed behind `ind1_needs`. (`docs/sprint/briefs/IND1_industries.md`, The problem)
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
