@@ -5,8 +5,8 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** GEO1b review fixes (engineer, ngg-s-geo1b; owns main.gd until merged). PERF1 profiling the slow days (ngg-s-perf1). TM1: TOOLS2 matched growth runs in ngg-s-runs at 2f5e68c (sim-scientist). Base gate green: 75 of 75 at 2f5e68c (TOOLS2 merged).
-- **Next:** FL3 + POL1a (brief `docs/sprint/briefs/POL1_standing_policies.md`) once GEO1b merges; IND1b pottery; URB1a step 0 then URB1a; IND1a matched arms on fed towns (after TM1 shows which arms feed towns); TOOL0.
+- **Now:** PERF2 (occupation review's site search, ngg-s-perf2). TM1 TOOLS2 matched growth runs in ngg-s-runs (27+ of 60; watcher bb3w6o6ps fires at 60). Base gate after the POL1a merge (b3d441d) running.
+- **Next:** TM1 results doc (resume the sim-scientist); FL3/POL1a measure (policies none, wise, led_wise, policy, policy_only, careless_policy; new run worktree with fast_logs) once TM1 frees its slots; IND1b pottery; URB1a step 0 then URB1a; IND1a matched arms on fed towns; POL1b after the tier check (do towns reach Village?); TOOL0.
 - **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
 - **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
 - **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes. **Agents' PowerShell resets to the main folder, so a relative-path write lands in the owner's playtest folder:** three empty stray files appeared there this sprint (deleted 2026-11-28); every assignment says to use absolute paths. **New worktrees: run `scripts/dev/fast_logs.ps1 -Worktree <path>` before any run** (D: is a spinning disk; Godot syncs each print: 55 ms → 2 ms a print with test-logs on the SSD). **A fresh worktree needs `godot --headless --path . --import` before any sim runs** (the gate's validate step does it; a bare run worktree doesn't), or every run dies with class-not-found errors.
@@ -53,6 +53,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - TOOLS2: three metas (upkeep_tools_reach, workshop_inputs_at_market, vacant_not_producer), default off; review fixes (per-good market reads, no tools as workshop inputs). Merge 2f5e68c. Base gate 75/75.
 - FL2M: results `docs/sprint/results/FL2_measure.md` (cb1f702).
 - POL1: brief, revised for the owner's answers (b134bfe, 664d709).
+- POL1a: FL3 on (newcomers wait for the council; `fl1_newcomers_on_arrival` restores FL2); hamlet standing policies behind the saved `City.policies_enabled` (default off). Merge b3d441d. Reviewed + save-audited; a crowded-out settler now waits. Unmeasured.
+- Dev runs: household log muted (4844d31); `fast_logs.ps1` puts test-logs on the SSD (a7159c8).
 - PERF1: month's turn at 196 people 22 s → 2.5 s (O(H^3) influence ranking fixed), byte-identical. Merge 9d0c510. Brief `docs/sprint/briefs/PERF1_slow_days.md`.
 - GEO1b: founding window's "What this land means" + comparison with the last site. Merge 305adc8.
 - TOOLS1: investigation `docs/sprint/briefs/TOOLS1_tool_collapse.md` (d56c26e).
