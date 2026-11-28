@@ -6,6 +6,11 @@
 # Get-GodotCount / Wait-GodotSlot: the owner's limit is four Godot processes at once across every
 #   worktree, the editor included. A console run is a wrapper plus the engine it starts, so a run
 #   counts once: engines, plus wrappers whose engine hasn't started yet. NGG_GODOT_LIMIT overrides 4.
+# NGG_QUIET_LOGS: dev runs mute the household lifecycle log (City.log_household_lifecycle_event),
+#   whose prints cost 50-200 ms each when output lands under the workspace (PERF1). Set it to 0
+#   before running to keep the log.
+
+if ([string]::IsNullOrEmpty($env:NGG_QUIET_LOGS)) { $env:NGG_QUIET_LOGS = "1" }
 
 function Get-NggProjectRoot {
 	return (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
