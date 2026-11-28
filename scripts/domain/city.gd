@@ -1317,14 +1317,15 @@ func get_available_need_bucket_amount(bucket_id: String) -> int:
 	return available_amount
 
 # What of a good in store may meet a town need. Under ind1_cloth (Industries, IND1a) raw wool meets
-# none (it must be worked first, EconomyBalance.WORKED_BEFORE_USE), and the cloth families own is
-# theirs to wear (HomeLadder.wear_own): the town shares out only the community's. Off: the store.
+# none (it must be worked first, EconomyBalance.WORKED_BEFORE_USE), and where homes wear their own
+# (HomeLadder.wears_own_cloth) the cloth families own is theirs: the town shares out only the
+# community's. Off: the store.
 func get_need_good_amount(good_id: String) -> int:
 	if not Industries.is_cloth_on(self):
 		return max(0, int(resources.get(good_id, 0)))
 	if Industries.is_worked_before_use(self, good_id):
 		return 0
-	if EconomyBalanceScript.WORKED_BEFORE_USE.values().has(good_id):
+	if EconomyBalanceScript.WORKED_BEFORE_USE.values().has(good_id) and HomeLadder.wears_own_cloth(self):
 		return TownLedger.get_community(self, good_id)
 	return max(0, int(resources.get(good_id, 0)))
 

@@ -520,6 +520,13 @@ static func get_starting_step(city: City, household: Household, wanted: int) -> 
 	rng.seed = hash([city.founding_seed, household.id, city.construction.day, "secondary_start"])
 	return rng.randi_range(1, wanted)
 
+# How far a family is from danger, for what it only goes without: 1 − the greater of hunger and cold
+# as it weighs them choosing work (FamilyInitiative.get_hardship, get_cold_hardship).
+static func get_comfort(city: City, household: Household) -> float:
+	var hunger: float = float(FamilyInitiative.get_hardship(city, household)["level"])
+	var cold: float = float(FamilyInitiative.get_cold_hardship(city, household)["level"])
+	return clampf(1.0 - maxf(hunger, cold), 0.0, 1.0)
+
 # {"possible", "score", "terms", "appeal", "prepare", "pride"}.
 static func get_secondary_desire(city: City, household: Household, holding: Building, activity: String, claimed: Dictionary) -> Dictionary:
 	var result: Dictionary = {"possible": false, "score": 0.0, "terms": [], "appeal": 0.0, "prepare": 0.0, "pride": 0.0}
@@ -543,8 +550,11 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 	FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
 	# Clothing is short when the town's homes go without it (the need's status), not by a store level.
 	var town_short: bool = FamilyInitiative.get_unmet_need(city, activity) != "" if activity == "clothing" else GuidingWisdom.is_short_of(city, activity)
-	if town_short:
-		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT, "the town is short of " + activity)
+	# What a home only goes without (clothing) yields to the dangers of hunger and cold, as its trade's
+	# terms do in FamilyInitiative.get_work_desire: its pulls count for 1 − the greater danger.
+	var comfort: float = get_comfort(city, household) if activity == "clothing" else 1.0
+	if town_short and comfort > 0.0:
+		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT * comfort, "the town is short of " + activity)
 	var own_need: bool = false
 	match activity:
 		"food":
@@ -577,12 +587,13 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 			if household.mending >= 1.0:
 				FamilyInitiative.add(terms, -OWN_NEED_WEIGHT * household.mending, "it has mended enough for now")
 		"clothing":
-			if HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(HomeLadder.CLOTHING):
+			if HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(HomeLadder.CLOTHING) and comfort > 0.0:
 				own_need = true
-				FamilyInitiative.add(terms, OWN_NEED_WEIGHT, "its home lacks clothing")
+				FamilyInitiative.add(terms, OWN_NEED_WEIGHT * comfort, "its home lacks clothing")
 			match city.get_season_index():
 				3:
-					FamilyInitiative.add(terms, EconomyBalance.SPINNING_WINTER_WEIGHT, "winter is the time for spinning")
+					if comfort > 0.0:
+						FamilyInitiative.add(terms, EconomyBalance.SPINNING_WINTER_WEIGHT * comfort, "winter is the time for spinning")
 				2:
 					FamilyInitiative.add(terms, -EconomyBalance.SPINNING_HARVEST_WEIGHT, "the harvest needs it")
 	if OccupationReview.is_oversupplied(city, holding):

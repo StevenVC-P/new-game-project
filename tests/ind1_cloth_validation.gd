@@ -10,6 +10,7 @@ extends SceneTree
 # plays on as the original does.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const Reference = preload("res://tests/ind1_reference_town.gd")
 
 var failure_count: int = 0
 
@@ -25,6 +26,10 @@ func run_all() -> void:
 	test_honest_count()
 	test_the_weavers_terms()
 	test_saved_and_played_on()
+	test_off_plays_as_before_ind1a()
+	test_hungry_families_garden_before_they_spin()
+	test_an_older_save_plays_on()
+	test_no_ladder_no_own_wear()
 	if failure_count > 0:
 		push_error("IND1 cloth validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -57,6 +62,9 @@ func town(metas: Array = []) -> City:
 			household.value_strengths[value_id] = 0
 	for meta: String in metas:
 		city.set_meta(meta, true)
+	# These towns have food in store and no food work: judged by the coming months only (the game's
+	# comparison meta), so a family is fed unless a test makes it go hungry itself.
+	city.set_meta("hunger_horizon_only", true)
 	return city
 
 func give(city: City, household: Household, type: String, origin: Vector2i) -> Building:
@@ -229,10 +237,18 @@ func test_the_weavers_terms() -> void:
 	_check(not has_reason(stocked["terms"], "there is no wool to weave"), "with wool in store the term is gone")
 	var off: City = town()
 	_check(not has_reason(FamilyInitiative.get_work_desire(off, off.households[0], Building.BUILDING_WEAVER)["terms"], "there is no wool"), "off: no such term")
-	# Demand for wool follows the weaver's use: a worked shed and no fold, the town will run out.
+	# Wool feeds only what a town goes without: even with a shed at work and no fold it is never an
+	# essential shortage, so herding isn't pulled from food work unscaled; the herder's comfort terms
+	# carry the pull.
 	city.resources["wool"] = 0
 	give(city, city.households[1], Building.BUILDING_WEAVER, Vector2i(30, 20))
-	_check(FamilyInitiative.get_shortage(city, "wool") > 0.0, "a weaver and no wool: herding is wanted (shortage %.2f)" % FamilyInitiative.get_shortage(city, "wool"))
+	_check(FamilyInitiative.get_use(city, "wool", FamilyInitiative.SHORTAGE_HORIZON_DAYS) > 0.0 and FamilyInitiative.get_shortage(city, "wool") == 0.0, "a weaver and no wool: wool is used, but never an essential shortage")
+	var herder: Dictionary = FamilyInitiative.get_work_desire(city, city.households[2], Building.BUILDING_HERDER)
+	_check(not has_reason(herder["terms"], "the town will run out of wool"), "so a would-be herder hears no survival-sized reason: %s" % str(herder["terms"]))
+	# Hungry, the weaver's own-home pull yields as the branch's other comfort terms do.
+	family.short_days_this_month = int(FamilyInitiative.HUNGRY_DAYS_DESPERATE)
+	var hungry: Dictionary = FamilyInitiative.get_work_desire(city, family, Building.BUILDING_WEAVER)
+	_check(not has_reason(hungry["terms"], "its own home lacks clothing"), "a family going hungry sets its own home's clothing aside: %s" % str(hungry["terms"]))
 
 func test_saved_and_played_on() -> void:
 	var city: City = town([Industries.META_CLOTH, Industries.META_NEEDS])
@@ -255,6 +271,68 @@ func test_saved_and_played_on() -> void:
 	play(loaded, 50)
 	_check(GameState.capture_city(loaded) == GameState.capture_city(city), "a loaded town plays on as the original")
 	_check(int(city.cloth_made.get("side_work", 0)) > 0 or city.households[1].spun_cloth > 0.0, "side work went on: %s" % str(city.cloth_made))
+
+# Off means unchanged: the reference town (tests/ind1_reference_town.gd: wool in store, a grazing pen,
+# a family of the Loom, the shared compact), played 240 days with no meta, saves field for field as
+# the same script's town did on the build before IND1a (42a3548), less the fields IND1a added.
+func test_off_plays_as_before_ind1a() -> void:
+	var city: City = Reference.make()
+	Reference.play(city)
+	var md5: String = Reference.fingerprint(city)
+	_check(md5 == Reference.REFERENCE_MD5, "with both metas off the reference town plays exactly as before IND1a: %s, expected %s" % [md5, Reference.REFERENCE_MD5])
+	_check(int(city.cloth_made.size()) == 0 and city.own_clothing_worn == 0 and city.soft_need_window.is_empty(), "and IND1a's state stays empty")
+
+# A family going hungry sets spinning aside: the clothing pulls (town short, its home's lack, winter)
+# yield to hunger, as the trade's do, and it doesn't choose to spin.
+func test_hungry_families_garden_before_they_spin() -> void:
+	var city: City = town([Industries.META_CLOTH])
+	city.resources["wool"] = 50
+	city.day_of_year = 300
+	var family: Household = city.households[0]
+	var holding: Building = give(city, family, "gatherer_camp", Vector2i(50, 20))
+	family.ladder_wants = [HomeLadder.CLOTHING] as Array[String]
+	family.ladder_days = 0
+	var fed: Dictionary = HouseholdEconomy.get_secondary_desire(city, family, holding, "clothing", {})
+	_check(has_reason(fed["terms"], "winter is the time for spinning") and has_reason(fed["terms"], "its home lacks clothing") and float(fed["score"]) >= HouseholdEconomy.STEP_SCORES[1], "fed, in winter and lacking clothing, a family wants to spin: %.2f %s" % [float(fed["score"]), str(fed["terms"])])
+	family.short_days_this_month = int(FamilyInitiative.HUNGRY_DAYS_DESPERATE)
+	var hungry: Dictionary = HouseholdEconomy.get_secondary_desire(city, family, holding, "clothing", {})
+	_check(not has_reason(hungry["terms"], "winter is the time for spinning") and not has_reason(hungry["terms"], "its home lacks clothing") and not has_reason(hungry["terms"], "the town is short of clothing"), "going hungry, its clothing pulls fall away: %s" % str(hungry["terms"]))
+	_check(float(hungry["score"]) + FamilyInitiative.NOISE < HouseholdEconomy.STEP_SCORES[0], "so spinning scores below taking it up, whatever the unknown: %.2f" % float(hungry["score"]))
+	var food: Dictionary = HouseholdEconomy.get_secondary_desire(city, family, holding, "food", {})
+	if bool(food["possible"]):
+		_check(float(food["score"]) > float(hungry["score"]), "a garden comes before spinning: %.2f against %.2f" % [float(food["score"]), float(hungry["score"])])
+	HouseholdEconomy.decide_time(city, family, {})
+	_check(family.secondary_activity != "clothing", "and the hungry family doesn't spin: %s" % family.economy_note)
+
+# A save from before IND1a (none of its fields) loads and plays on: with the metas off as the full
+# save does, and with them on from empty state.
+func test_an_older_save_plays_on() -> void:
+	var city: City = Reference.make()
+	Reference.play(city, 60)
+	var old: Dictionary = Reference.strip(GameState.capture_city(city))
+	var from_old: City = GameState.restore_city(bytes_to_var(var_to_bytes(old)))
+	var from_new: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(from_old.soft_need_window.is_empty() and from_old.cloth_made.is_empty() and from_old.households[0].spun_cloth == 0.0, "an older save gets IND1a's fields empty")
+	Reference.play(from_old, 60)
+	Reference.play(from_new, 60)
+	_check(Reference.strip(GameState.capture_city(from_old)) == Reference.strip(GameState.capture_city(from_new)), "and plays on as the same town saved today")
+	var on: City = GameState.restore_city(bytes_to_var(var_to_bytes(old)))
+	on.set_meta(Industries.META_CLOTH, true)
+	on.set_meta(Industries.META_NEEDS, true)
+	Reference.play(on, 60)
+	_check(on.soft_need_window.has(GoodsNeedBucketHelper.BUCKET_CLOTHING) and on.households.size() > 0, "and with the metas on it starts IND1a's state from nothing and plays on")
+
+# Without the ladder (no town map) nothing puts a family's own cloth on, so the town's draw counts
+# that family too and its cloth stays in the town's share-out.
+func test_no_ladder_no_own_wear() -> void:
+	var city: City = ConstructionTest.make_city(false)
+	city.set_meta(Industries.META_CLOTH, true)
+	TownCompact.set_preset(city, "shared")
+	var family: Household = city.households[0]
+	var people: int = city.get_people_clothed_by_town()
+	TownLedger.credit(city, family, "clothing", 2, "test")
+	_check(not HomeLadder.is_on(city) and not HomeLadder.clothes_itself(city, family) and not HomeLadder.wear_own(city, family), "with the ladder off, no own wear")
+	_check(city.get_people_clothed_by_town() == people and city.get_available_need_bucket_amount(GoodsNeedBucketHelper.BUCKET_CLOTHING) == 2, "so the family is in the town's draw and its cloth is shared out")
 
 func play(city: City, days: int) -> void:
 	for _day in range(days):

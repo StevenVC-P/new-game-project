@@ -363,7 +363,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 					add(terms, -FOOD_INSECURITY_WEIGHT * insecurity * get_survival_mindedness(household), "the town's food isn't secure yet")
 			# The industries' trades (IND1a, under their metas): whether there is anything to work, and
 			# the family's own home's lack, in the pattern of means_to_build_with.
-			add_industry_terms(city, household, occupation, own, terms)
+			add_industry_terms(city, household, occupation, own, terms, comfort)
 	# An essential good running out within the season: the danger competes with everything else.
 	var shortage: float = get_shortage(city, activity) if reads_town else 0.0
 	if shortage > 0.0:
@@ -554,6 +554,11 @@ static func get_unmet_need(city: City, good: String) -> String:
 static func get_shortage(city: City, good: String) -> float:
 	if city.has_meta("no_shortage_recognition"):
 		return 0.0
+	# Wool feeds only clothing, which a town goes without, so even with a weaver at work (IND1a) it is
+	# never an essential shortage; the default branch's comfort-scaled terms carry its pull. Without a
+	# workshop using it its use is nothing anyway, so the default game is unchanged.
+	if EconomyBalance.WORKED_BEFORE_USE.has(good):
+		return 0.0
 	var making: float = 0.0
 	if count_producers(city, good) > 0:
 		if not city.has_meta("shortage_counts_deficits"):
@@ -648,10 +653,11 @@ const INPUT_SHORT_REASONS: Dictionary = {"wool": "there is no wool to weave"}
 # - the input in reach against what the town's workshops and this one would use over the coming
 #   SHORTAGE_HORIZON_DAYS: −INPUT_SHORT_WEIGHT × (1 − coverage). In reach: the family's own, the
 #   community's, what it could buy at the market, and what working workplaces will make meanwhile;
-# - its own home lacking what the trade makes (HomeLadder.get_missing): +OWN_DEMAND_WEIGHT.
-# Demand for the input follows with no code of its own: get_use counts workshop inputs, so a town
-# that weaves and doesn't herd sees a shortage of wool (get_shortage).
-static func add_industry_terms(city: City, household: Household, occupation: String, own: Building, terms: Array) -> void:
+# - its own home lacking what the trade makes (HomeLadder.get_missing): +OWN_DEMAND_WEIGHT, yielding
+#   to hunger and cold as the branch's other comfort terms do (`comfort`, 1 − the greater danger).
+# Demand for the input follows through the herder's own terms: a weaver at work makes the clothing
+# need the wool serves, and wool is never an essential shortage (get_shortage).
+static func add_industry_terms(city: City, household: Household, occupation: String, own: Building, terms: Array, comfort: float = 1.0) -> void:
 	if not Industries.TRADE_INPUT.has(occupation) or not Industries.is_offered(city, occupation):
 		return
 	var input: String = str(Industries.TRADE_INPUT[occupation])
@@ -664,8 +670,8 @@ static func add_industry_terms(city: City, household: Household, occupation: Str
 	if coverage < 1.0:
 		add(terms, -EconomyBalance.INPUT_SHORT_WEIGHT * (1.0 - coverage), str(INPUT_SHORT_REASONS.get(input, "there is no %s to work" % input)))
 	var need: String = str(Industries.TRADE_OWN_NEED.get(occupation, ""))
-	if need != "" and HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(need):
-		add(terms, OWN_DEMAND_WEIGHT, "its own home lacks %s" % HomeLadder.NEED_NAMES[need])
+	if need != "" and comfort > 0.0 and HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(need):
+		add(terms, OWN_DEMAND_WEIGHT * comfort, "its own home lacks %s" % HomeLadder.NEED_NAMES[need])
 
 # A good a family can actually turn to, as get_reachable_wood counts wood: the store in a pooled
 # town; under a compact its own, the community's, and what the market could bring it.

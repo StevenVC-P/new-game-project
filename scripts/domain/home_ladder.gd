@@ -106,9 +106,14 @@ static func keeps(city: City, household: Household, need: String, supplied_today
 # LADDER_SOFT_GOODS_KEEP_DAYS lapse. Its people are not counted in the town's draw
 # (City.get_people_clothed_by_town), so side-work cloth clothes its makers before anyone else.
 static func clothes_itself(city: City, household: Household) -> bool:
-	if not Industries.is_cloth_on(city):
+	if not wears_own_cloth(city):
 		return false
 	return wears_own_still(city, household) or TownLedger.get_share(household, "clothing") >= 1
+
+# Families wear their own cloth only where the ladder records what homes have (is_on) and wool is
+# worked first (ind1_cloth): elsewhere nothing would put it on, so the town's draw counts them too.
+static func wears_own_cloth(city: City) -> bool:
+	return Industries.is_cloth_on(city) and is_on(city)
 
 static func wears_own_still(city: City, household: Household) -> bool:
 	return household.ladder_supplied.has(OWN_CLOTHING) and city.construction.day - int(household.ladder_supplied[OWN_CLOTHING]) < EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
@@ -116,7 +121,7 @@ static func wears_own_still(city: City, household: Household) -> bool:
 # Whether a home is clothed by its own today, putting on a new unit if it is due (idempotent within
 # a day).
 static func wear_own(city: City, household: Household) -> bool:
-	if not Industries.is_cloth_on(city):
+	if not wears_own_cloth(city):
 		return false
 	if wears_own_still(city, household):
 		return true
