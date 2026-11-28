@@ -434,6 +434,9 @@ static func get_pasture_summary(city: City) -> String:
 	var flock: float = 0.0
 	var carried: float = 0.0
 	for fold: Building in folds:
+		# An unworked fold holds its starting flock on paper, but nothing breeds or culls it.
+		if fold.assigned_household_id < 0:
+			continue
 		flock += city.land.get_flock(fold)
 		carried += get_flock_capacity(city, fold)
 	var text: String = "Pasture: %d fold%s; flocks %d of the %d head their pasture carries" % [folds.size(), "" if folds.size() == 1 else "s", roundi(flock), roundi(carried)]
