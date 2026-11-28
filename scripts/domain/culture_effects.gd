@@ -55,6 +55,8 @@ const BUILDING_CALLINGS: Dictionary = {
 	"carver": ["forge_bench", "muse"],
 	"tileworks": ["stone"],
 	"paver_yard": ["stone"],
+	# IND1a (meta "ind1_cloth"; Industries): "Of the Loom" draws families to the weaver's shed too.
+	"weaver": ["loom"],
 	# Building sites (TownConstruction): masons and carpenters.
 	"construction": ["stone", "forest"]
 }

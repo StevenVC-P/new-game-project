@@ -361,6 +361,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				var insecurity: float = get_food_insecurity(city)
 				if insecurity > 0.0:
 					add(terms, -FOOD_INSECURITY_WEIGHT * insecurity * get_survival_mindedness(household), "the town's food isn't secure yet")
+			# The industries' trades (IND1a, under their metas): whether there is anything to work, and
+			# the family's own home's lack, in the pattern of means_to_build_with.
+			add_industry_terms(city, household, occupation, own, terms, comfort)
 	# An essential good running out within the season: the danger competes with everything else.
 	var shortage: float = get_shortage(city, activity) if reads_town else 0.0
 	if shortage > 0.0:
@@ -551,6 +554,11 @@ static func get_unmet_need(city: City, good: String) -> String:
 static func get_shortage(city: City, good: String) -> float:
 	if city.has_meta("no_shortage_recognition"):
 		return 0.0
+	# Wool feeds only clothing, which a town goes without, so even with a weaver at work (IND1a) it is
+	# never an essential shortage; the default branch's comfort-scaled terms carry its pull. Without a
+	# workshop using it its use is nothing anyway, so the default game is unchanged.
+	if EconomyBalance.WORKED_BEFORE_USE.has(good):
+		return 0.0
 	var making: float = 0.0
 	if count_producers(city, good) > 0:
 		if not city.has_meta("shortage_counts_deficits"):
@@ -638,6 +646,39 @@ static func get_wood_plenty(city: City, household: Household) -> float:
 		return 0.0
 	var need: float = get_wood_need(city)
 	return clampf((float(get_reachable_wood(city, household)) - need - get_wood_margin(need)) / maxf(need, WOOD_PLENTY_FLOOR), 0.0, 1.0)
+
+const INPUT_SHORT_REASONS: Dictionary = {"wool": "there is no wool to weave"}
+
+# The industries' trades (Industries.TRADE_INPUT; IND1a, under the trade's meta only):
+# - the input in reach against what the town's workshops and this one would use over the coming
+#   SHORTAGE_HORIZON_DAYS: −INPUT_SHORT_WEIGHT × (1 − coverage). In reach: the family's own, the
+#   community's, what it could buy at the market, and what working workplaces will make meanwhile;
+# - its own home lacking what the trade makes (HomeLadder.get_missing): +OWN_DEMAND_WEIGHT, yielding
+#   to hunger and cold as the branch's other comfort terms do (`comfort`, 1 − the greater danger).
+# Demand for the input follows through the herder's own terms: a weaver at work makes the clothing
+# need the wool serves, and wool is never an essential shortage (get_shortage).
+static func add_industry_terms(city: City, household: Household, occupation: String, own: Building, terms: Array, comfort: float = 1.0) -> void:
+	if not Industries.TRADE_INPUT.has(occupation) or not Industries.is_offered(city, occupation):
+		return
+	var input: String = str(Industries.TRADE_INPUT[occupation])
+	var inputs: Dictionary = (EconomyBalance.PRODUCTION[occupation] as Dictionary)["inputs"]
+	var works: String = own.type if own != null else BuildingTiers.get_hand_work_type(occupation)
+	var mine: float = city.get_base_building_output_amount(works) * float(inputs.get(input, 0)) * SHORTAGE_HORIZON_DAYS
+	var use: float = get_use(city, input, SHORTAGE_HORIZON_DAYS) + (0.0 if own != null and own.can_produce() else mine)
+	var coming: float = get_working_output(city, input) * SHORTAGE_HORIZON_DAYS
+	var coverage: float = 1.0 if use <= 0.0 else clampf((float(get_reachable(city, household, input)) + coming) / use, 0.0, 1.0)
+	if coverage < 1.0:
+		add(terms, -EconomyBalance.INPUT_SHORT_WEIGHT * (1.0 - coverage), str(INPUT_SHORT_REASONS.get(input, "there is no %s to work" % input)))
+	var need: String = str(Industries.TRADE_OWN_NEED.get(occupation, ""))
+	if need != "" and comfort > 0.0 and HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(need):
+		add(terms, OWN_DEMAND_WEIGHT * comfort, "its own home lacks %s" % HomeLadder.NEED_NAMES[need])
+
+# A good a family can actually turn to, as get_reachable_wood counts wood: the store in a pooled
+# town; under a compact its own, the community's, and what the market could bring it.
+static func get_reachable(city: City, household: Household, good: String) -> int:
+	if not TownCompact.is_set(city):
+		return int(city.resources.get(good, 0))
+	return TownLedger.get_share(household, good) + TownLedger.get_community(city, good) + TownMarket.get_obtainable(city, household, good)
 
 static func get_use(city: City, good: String, days: int) -> float:
 	var use: float = 0.0
@@ -1088,7 +1129,8 @@ static func get_occupations(city: City) -> Array[String]:
 	if city.construction.day >= int(city.get_meta("occupations_left_out_until", 1 << 30)):
 		left_out = []
 	for proper: String in BuildingTiers.TIER0_TO_TIER1.values():
-		if EconomyBalance.PRODUCTION.has(proper) and not left_out.has(proper):
+		# The industries' trades only under their metas (Industries.is_offered).
+		if EconomyBalance.PRODUCTION.has(proper) and not left_out.has(proper) and Industries.is_offered(city, proper):
 			occupations.append(proper)
 	return occupations
 

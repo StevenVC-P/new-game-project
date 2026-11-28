@@ -54,6 +54,10 @@ const ANSWERS: Dictionary = {
 	CLOTHING: "Wool: a herder's fold.",
 	GOODS: "Household goods: a carver. It uses a tool and a wood for every item, so add a toolmaker first.",
 }
+# Where wool must be worked before it is worn (Industries, meta "ind1_cloth").
+const CLOTH_ANSWER: String = "Cloth: a hand loom or weaver's shed, with wool from a fold or a trader."
+# The day a home last put on cloth of its own (Household.ladder_supplied, under ind1_cloth).
+const OWN_CLOTHING: String = "own_clothing"
 # A month counts a need as had when the home had it on this share of its days.
 const MONTH_SHARE: float = 0.9
 # Days into a month before the month so far stands for what a home lacks (before that, last month).
@@ -78,7 +82,7 @@ static func record_day(city: City) -> void:
 			FED: not town_short and not household.short_today,
 			WARM: not household.cold_today,
 			TOOLS: has_proper_work(city, household),
-			CLOTHING: keeps(city, household, CLOTHING, clothed.has(household.id)),
+			CLOTHING: wear_own(city, household) or keeps(city, household, CLOTHING, clothed.has(household.id)),
 			GOODS: keeps(city, household, GOODS, furnished.has(household.id)),
 		}
 		for need: String in had:
@@ -91,20 +95,65 @@ static func keeps(city: City, household: Household, need: String, supplied_today
 	var today: int = city.construction.day
 	if supplied_today:
 		household.ladder_supplied[need] = today
+	# Honest counting (Industries, "ind1_needs"): the share reached already is the last
+	# LADDER_SOFT_GOODS_KEEP_DAYS of draw, so a home has what the town reached it with today.
+	if Industries.is_needs_on(city):
+		return supplied_today
 	return household.ladder_supplied.has(need) and today - int(household.ladder_supplied[need]) <= EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
 
+# Wear your own first (Industries, "ind1_cloth"): a home whose family holds cloth of its own is
+# clothed by it, and puts on a new unit (from its share in the store, TownLedger) when the last one's
+# LADDER_SOFT_GOODS_KEEP_DAYS lapse. Its people are not counted in the town's draw
+# (City.get_people_clothed_by_town), so side-work cloth clothes its makers before anyone else.
+static func clothes_itself(city: City, household: Household) -> bool:
+	if not wears_own_cloth(city):
+		return false
+	return wears_own_still(city, household) or TownLedger.get_share(household, "clothing") >= 1
+
+# Families wear their own cloth only where the ladder records what homes have (is_on) and wool is
+# worked first (ind1_cloth): elsewhere nothing would put it on, so the town's draw counts them too.
+static func wears_own_cloth(city: City) -> bool:
+	return Industries.is_cloth_on(city) and is_on(city)
+
+static func wears_own_still(city: City, household: Household) -> bool:
+	return household.ladder_supplied.has(OWN_CLOTHING) and city.construction.day - int(household.ladder_supplied[OWN_CLOTHING]) < EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
+
+# Whether a home is clothed by its own today, putting on a new unit if it is due (idempotent within
+# a day).
+static func wear_own(city: City, household: Household) -> bool:
+	if not wears_own_cloth(city):
+		return false
+	if wears_own_still(city, household):
+		return true
+	if TownLedger.get_share(household, "clothing") < 1 or int(city.resources.get("clothing", 0)) < 1:
+		return false
+	city.remove_resource("clothing", 1, "need_" + GoodsNeedBucketHelper.BUCKET_CLOTHING)
+	TownLedger.charge(household, "clothing", 1)
+	household.ladder_supplied[OWN_CLOTHING] = city.construction.day
+	city.own_clothing_worn += 1
+	return true
+
 # The homes a soft need reached today. The town's store is shared out whole homes at a time, best
-# off first (they need it to keep or climb their rung), then oldest family first.
+# off first (they need it to keep or climb their rung), then oldest family first. Homes clothed by
+# their own cloth (ind1_cloth) take none of the town's.
 static func get_supplied(city: City, bucket: String) -> Dictionary:
 	var result: Dictionary = city.soft_need_results.get(bucket, {})
 	var ratio: float = float(result.get("satisfaction_ratio", 0.0)) if str(result.get("status", "")) in ["met", "low"] else 0.0
 	var homes: Array[Household] = city.households.duplicate()
+	if bucket == GoodsNeedBucketHelper.BUCKET_CLOTHING and Industries.is_cloth_on(city):
+		homes = homes.filter(func(h: Household) -> bool: return not wear_own(city, h))
 	homes.sort_custom(func(a: Household, b: Household) -> bool: return a.ladder_rung > b.ladder_rung or (a.ladder_rung == b.ladder_rung and a.id < b.id))
 	var reached: int = roundi(ratio * homes.size())
 	var supplied: Dictionary = {}
 	for i in range(mini(reached, homes.size())):
 		supplied[homes[i].id] = true
 	return supplied
+
+# What answers a need, in the player's terms (ANSWERS; the cloth answer where wool is worked first).
+static func get_answer(city: City, need: String) -> String:
+	if need == CLOTHING and Industries.is_cloth_on(city):
+		return CLOTH_ANSWER
+	return str(ANSWERS[need])
 
 # Works a proper workplace (not hand work) that is kept up.
 static func has_proper_work(city: City, household: Household) -> bool:
@@ -226,7 +275,7 @@ static func get_needs(city: City) -> Array[Dictionary]:
 	var by_need: Dictionary = {}
 	for household: Household in city.households:
 		for need: String in get_missing(household):
-			var entry: Dictionary = by_need.get(need, {"need": need, "homes": 0, "slipping": 0, "answer": ANSWERS[need]})
+			var entry: Dictionary = by_need.get(need, {"need": need, "homes": 0, "slipping": 0, "answer": get_answer(city, need)})
 			entry["homes"] = int(entry["homes"]) + 1
 			if household.ladder_rung > SETTLERS and NEEDS[household.ladder_rung].has(need):
 				entry["slipping"] = int(entry["slipping"]) + 1

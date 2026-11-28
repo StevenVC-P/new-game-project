@@ -928,6 +928,43 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 		wealth_by_trade[trade] = roundi(float(wealth_by_trade[trade]) / float(counts[trade]))
 	m["wealth_by_trade"] = wealth_by_trade
 
+# Cloth and honest soft needs (IND1a; docs/INDUSTRIES.md): clothing made by source (shed, hand loom,
+# side work), wool used, weavers (holdings of the trade, hand loom and shed) and families spinning
+# at home, own cloth worn, the share of the trailing window met for clothing and household goods
+# (honest counting), homes clothed and furnished today, and homes on each rung.
+func measure_cloth(city: City, m: Dictionary) -> void:
+	var made: int = 0
+	for source: String in city.cloth_made.keys():
+		made += int(city.cloth_made[source])
+	m["clothing_made"] = made
+	m["clothing_by_source"] = city.cloth_made.duplicate()
+	m["wool_used"] = -int((city._flows.get("wool", {}) as Dictionary).get("used", 0))
+	var weavers: int = 0
+	var spinning: int = 0
+	for household: Household in city.households:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and BuildingTiers.get_base_type(holding.type) == Building.BUILDING_WEAVER:
+			weavers += 1
+		if household.secondary_activity == "clothing" and household.secondary_share > 0.0:
+			spinning += 1
+	m["weavers"] = weavers
+	m["spinning_at_home"] = spinning
+	m["own_clothing_worn"] = city.own_clothing_worn
+	m["clothed_share_window"] = snappedf(float(city.soft_need_share.get(GoodsNeedBucketHelper.BUCKET_CLOTHING, -1.0)), 0.01)
+	m["furnished_share_window"] = snappedf(float(city.soft_need_share.get(GoodsNeedBucketHelper.BUCKET_HOUSEHOLD_GOODS, -1.0)), 0.01)
+	var clothed: int = 0
+	var furnished: int = 0
+	var keep: int = 0 if Industries.is_needs_on(city) else EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS
+	var today: int = city.construction.day
+	for household: Household in city.households:
+		var had: Dictionary = household.ladder_supplied
+		var own: bool = HomeLadder.wears_own_still(city, household) and Industries.is_cloth_on(city)
+		clothed += 1 if own or (had.has(HomeLadder.CLOTHING) and today - int(had[HomeLadder.CLOTHING]) <= keep) else 0
+		furnished += 1 if had.has(HomeLadder.GOODS) and today - int(had[HomeLadder.GOODS]) <= keep else 0
+	m["clothed_share"] = snappedf(float(clothed) / maxf(1.0, city.households.size()), 0.01)
+	m["furnished_share"] = snappedf(float(furnished) / maxf(1.0, city.households.size()), 0.01)
+	m["rungs"] = HomeLadder.count_rungs(city)
+
 # One town at one moment, in the test plan's metric categories (section 6).
 func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	var m: Dictionary = {}
@@ -1029,6 +1066,9 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["value_changes"] = city.social.value_changes
 	if TownCompact.is_set(city):
 		measure_compact(city, state, m)
+	# Industries wave 1 (IND1a; only under its metas, so the default line is unchanged).
+	if Industries.is_cloth_on(city) or Industries.is_needs_on(city):
+		measure_cloth(city, m)
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	var total: float = 0.0

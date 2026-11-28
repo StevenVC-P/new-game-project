@@ -41,13 +41,17 @@ const RELATED: Dictionary = {
 	"tileworks": ["brickworks"],
 }
 # Work a family can know (watch posts are not a trade).
-const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard"]
+# The weaver (IND1a) is known only where the meta "ind1_cloth" offers it (Industries.is_offered).
+const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver"]
 
 # --- Secondary work ---
 const SECONDARY_STEPS: Array[float] = [0.0, 0.1, 0.2, 0.3]
-# The trade each activity practises, and whose hand-work rate it works at.
-const SECONDARY_WORK: Dictionary = {"food": "farm", "wood": "woodcutter", "tools": "toolmaker"}
-const SECONDARY_NAMES: Dictionary = {"food": "a garden", "wood": "gathering wood", "tools": "mending its tools"}
+# The trade each activity practises, and whose hand-work rate it works at. Spinning and weaving at
+# home ("clothing", IND1a) is open only under the meta "ind1_cloth" (get_secondary_activities): it
+# takes a wool for each garment, from the family's own first, and its cloth is the family's own
+# under a compact. Practising it teaches weaving, so a trade grows out of household knowledge.
+const SECONDARY_WORK: Dictionary = {"food": "farm", "wood": "woodcutter", "tools": "toolmaker", "clothing": "weaver"}
+const SECONDARY_NAMES: Dictionary = {"food": "a garden", "wood": "gathering wood", "tools": "mending its tools", "clothing": "spinning and weaving"}
 # A garden takes free ground within reach of home: fertile land in full, plain ground at half.
 const GARDEN_REACH: int = 3
 const GARDEN_TILES: int = 2
@@ -103,9 +107,11 @@ static func describe_level(level: float) -> String:
 	return "learning"
 
 # Work a family knows on arrival: what its calling and its trade are.
-static func get_known_trades(household: Household) -> Array[String]:
+static func get_known_trades(household: Household, city: City = null) -> Array[String]:
 	var known: Array[String] = []
 	for trade: String in TRADES:
+		if not Industries.is_offered(city, trade):
+			continue
 		if household.get_match_quality(trade) == CultureEffects.MATCH_GOOD:
 			known.append(trade)
 	return known
@@ -128,7 +134,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 				if inherited >= FORGOTTEN_BELOW:
 					household.proficiency[trade] = maxf(float(household.proficiency.get(trade, 0.0)), inherited)
 		return
-	for trade: String in get_known_trades(household):
+	for trade: String in get_known_trades(household, city):
 		household.proficiency[trade] = ESTABLISHED
 
 # A day's practice: {trade: share of the day}. Practice teaches the trade and a little of related
@@ -239,7 +245,32 @@ static func produce_secondary(city: City, household: Household, activity: String
 				deliver_wood(city, household)
 		"tools":
 			household.mending = minf(MENDING_MAX, household.mending + amount)
+		"clothing":
+			household.spun_cloth += amount
+			while household.spun_cloth >= 1.0:
+				# Each garment takes a wool, the family's own first; with none in reach the time
+				# spent comes to nothing, as gathering does with no trees left.
+				if not weave_garment(city, household):
+					household.spun_cloth = 0.0
+					break
+				household.spun_cloth -= 1.0
 	influence.secondary_output[activity] = float(influence.secondary_output.get(activity, 0.0)) + amount
+
+# A garment woven at home (activity "clothing", IND1a): its wool is charged as a workshop's inputs
+# are (City.apply_input_output_production: the family's own share first, then the community's), and
+# the cloth is the family's own under a compact, the community's while pooled. False without wool.
+static func weave_garment(city: City, household: Household) -> bool:
+	var wool: int = EconomyBalance.WEAVER_WOOL_PER_CLOTHING
+	if TownLedger.get_available(city, household, "wool") < wool:
+		return false
+	city.remove_resource("wool", wool, "used")
+	TownLedger.charge(household, "wool", wool)
+	if TownCompact.is_set(city):
+		TownLedger.credit(city, household, "clothing", 1, "made")
+	else:
+		city.add_resource("clothing", 1, "made")
+	city.cloth_made["side_work"] = int(city.cloth_made.get("side_work", 0)) + 1
+	return true
 
 # Wood a family gathered goes to its own building first, carried straight to the site; else to the
 # store: the community's while pooled, the family's own under a compact.
@@ -427,7 +458,7 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	var best: Dictionary = {}
 	var best_activity: String = ""
 	var best_score: float = -INF
-	for activity: String in SECONDARY_WORK.keys():
+	for activity: String in get_secondary_activities(city):
 		var desire: Dictionary = get_secondary_desire(city, household, holding, activity, claimed)
 		if not bool(desire["possible"]):
 			continue
@@ -475,11 +506,26 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	else:
 		set_note(city, household, "Keeps to its own work rather than %s (%s)" % [SECONDARY_NAMES[best_activity], "; ".join(FamilyInitiative.get_reasons(best["terms"], false))])
 
+# The secondary work open in a town: spinning and weaving only where its trade is offered.
+static func get_secondary_activities(city: City) -> Array[String]:
+	var activities: Array[String] = []
+	for activity: String in SECONDARY_WORK.keys():
+		if Industries.is_offered(city, str(SECONDARY_WORK[activity])):
+			activities.append(activity)
+	return activities
+
 # Drawn from the town, the family and the day, so a loaded game chooses as the original would have.
 static func get_starting_step(city: City, household: Household, wanted: int) -> int:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([city.founding_seed, household.id, city.construction.day, "secondary_start"])
 	return rng.randi_range(1, wanted)
+
+# How far a family is from danger, for what it only goes without: 1 − the greater of hunger and cold
+# as it weighs them choosing work (FamilyInitiative.get_hardship, get_cold_hardship).
+static func get_comfort(city: City, household: Household) -> float:
+	var hunger: float = float(FamilyInitiative.get_hardship(city, household)["level"])
+	var cold: float = float(FamilyInitiative.get_cold_hardship(city, household)["level"])
+	return clampf(1.0 - maxf(hunger, cold), 0.0, 1.0)
 
 # {"possible", "score", "terms", "appeal", "prepare", "pride"}.
 static func get_secondary_desire(city: City, household: Household, holding: Building, activity: String, claimed: Dictionary) -> Dictionary:
@@ -494,14 +540,21 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 			land = get_woods_land(city, household)
 		"tools":
 			land = 1.0 if holding.needs_maintenance() else 0.0
+		"clothing":
+			# Wool the family can reach: its own share, then the community's (TownLedger).
+			land = 1.0 if TownLedger.get_available(city, household, "wool") >= EconomyBalance.WEAVER_WOOL_PER_CLOTHING else 0.0
 	if land <= 0.0:
 		return result
 	result["possible"] = true
 	var terms: Array = []
 	FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
-	var town_short: bool = GuidingWisdom.is_short_of(city, activity)
-	if town_short:
-		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT, "the town is short of " + activity)
+	# Clothing is short when the town's homes go without it (the need's status), not by a store level.
+	var town_short: bool = FamilyInitiative.get_unmet_need(city, activity) != "" if activity == "clothing" else GuidingWisdom.is_short_of(city, activity)
+	# What a home only goes without (clothing) yields to the dangers of hunger and cold, as its trade's
+	# terms do in FamilyInitiative.get_work_desire: its pulls count for 1 − the greater danger.
+	var comfort: float = get_comfort(city, household) if activity == "clothing" else 1.0
+	if town_short and comfort > 0.0:
+		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT * comfort, "the town is short of " + activity)
 	var own_need: bool = false
 	match activity:
 		"food":
@@ -533,6 +586,16 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 				FamilyInitiative.add(terms, OWN_NEED_WEIGHT, "its workplace needs mending")
 			if household.mending >= 1.0:
 				FamilyInitiative.add(terms, -OWN_NEED_WEIGHT * household.mending, "it has mended enough for now")
+		"clothing":
+			if HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(HomeLadder.CLOTHING) and comfort > 0.0:
+				own_need = true
+				FamilyInitiative.add(terms, OWN_NEED_WEIGHT * comfort, "its home lacks clothing")
+			match city.get_season_index():
+				3:
+					if comfort > 0.0:
+						FamilyInitiative.add(terms, EconomyBalance.SPINNING_WINTER_WEIGHT * comfort, "winter is the time for spinning")
+				2:
+					FamilyInitiative.add(terms, -EconomyBalance.SPINNING_HARVEST_WEIGHT, "the harvest needs it")
 	if OccupationReview.is_oversupplied(city, holding):
 		FamilyInitiative.add(terms, OWN_PLENTY_WEIGHT, "the town has plenty of what it makes")
 	var risk: int = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)

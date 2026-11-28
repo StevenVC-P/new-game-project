@@ -40,6 +40,8 @@ const PROFILES: Dictionary = {
 	"hunter": {"drawing": "lodge", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	"watch_post": {"drawing": "watch_post", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	"herder": {"drawing": "fold", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
+	# IND1a: a timber workshop under thatch; the carver's drawing until the shed has one of its own.
+	"weaver": {"drawing": "carver", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 }
 
 const TIER0_DRAWINGS: Dictionary = {

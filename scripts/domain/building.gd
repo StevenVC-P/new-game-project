@@ -22,6 +22,8 @@ const BUILDING_SCULPTOR: String = "sculptor"
 const BUILDING_CARVER: String = "carver"
 const BUILDING_TILEWORKS: String = "tileworks"
 const BUILDING_PAVER_YARD: String = "paver_yard"
+# IND1a (meta "ind1_cloth"; Industries).
+const BUILDING_WEAVER: String = "weaver"
 const BUILDING_STOREHOUSE: String = "storehouse"
 const WORK_PREF_NEUTRAL: String = "neutral"
 const ASSIGNMENT_NONE: String = "none"
