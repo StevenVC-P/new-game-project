@@ -22,6 +22,7 @@ func run_all() -> void:
 	test_the_card_is_honest_about_the_wait()
 	test_answers_are_unchanged()
 	test_those_not_brought_stay()
+	test_a_settler_crowded_out_waits()
 	test_fl2_and_fl1_restored()
 	test_waiting_survives_a_save()
 	if failure_count > 0:
@@ -147,6 +148,35 @@ func test_those_not_brought_stay() -> void:
 	_check(int(crowded.petition_counts.get("newcomer:not_brought", 0)) >= 1 and crowded.households.size() == size, "one not brought stays, as an unanswered one does: %s" % str(crowded.petition_counts))
 	_check(crowded.newcomers_waiting.is_empty(), "and doesn't wait for another council")
 
+func wants_calling(household: Household, calling: String) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	household.set_values(CultureValues.make_random_profile(rng, {CultureValues.CATEGORY_CALLING: [calling], CultureValues.CATEGORY_WORK_ETHIC: ["steady"], CultureValues.CATEGORY_HOME_PLACE: ["open_country"]}))
+	household.ambition = FamilyAmbitions.CALLING
+	household.ambition_months = TownPetitions.CALLING_PETITION_MONTHS
+
+# A newcomer, a work petition and a calling fill the council's places before the settler's turn: the
+# settler turned back waits for the next council, and is brought there.
+func test_a_settler_crowded_out_waits() -> void:
+	var city: City = town()
+	city.resources["food"] = 0
+	city.resources["wood"] = 0
+	wants_calling(city.households[0], "muse")
+	day(city, 5)
+	arrive(city, city.households.back(), 20)
+	day(city, TownPetitions.MONTH_DAY + 30)
+	TownPetitions.on_settler_blocked(city)
+	day(city, SUMMER_COUNCIL_DAY)
+	_check(city.petitions.size() == EconomyBalance.PETITION_COUNCIL_MAX and not kinds(city).has(TownPetitions.SETTLER), "the places fill before the settler's turn: %s" % str(kinds(city)))
+	_check(city.petition_recent.has(TownPetitions.SETTLER_BLOCKED_KEY), "and the settler still waits")
+	city.petitions.clear()
+	city.resources["food"] = 5000
+	city.resources["wood"] = 500
+	city.households[0].ambition = ""
+	day(city, 2 * SUMMER_COUNCIL_DAY - 1)
+	_check(kinds(city).has(TownPetitions.SETTLER), "it is brought to the next council: %s" % str(kinds(city)))
+	_check(not city.petition_recent.has(TownPetitions.SETTLER_BLOCKED_KEY), "and its wait ends there")
+
 func test_fl2_and_fl1_restored() -> void:
 	for meta: String in ["fl1_newcomers_on_arrival", "fl1_petition_pacing"]:
 		var city: City = town([meta])
@@ -170,6 +200,20 @@ func test_waiting_survives_a_save() -> void:
 	for city: City in [original, loaded]:
 		day(city, SUMMER_COUNCIL_DAY)
 	_check(loaded.petitions == original.petitions and kinds(loaded).has(TownPetitions.NEWCOMER), "and the loaded town's council brings them: %s" % str(kinds(loaded)))
+	# FL3 alone (no policies): saved with a newcomer waiting, loaded and played on.
+	var waiting: City = town()
+	for today in range(1, 41):
+		waiting.tick()
+	arrive(waiting, waiting.households.back(), waiting.construction.day)
+	var reloaded: City = GameState.restore_city(GameState.capture_city(waiting))
+	reloaded.set_meta("economy_no_proficiency_effects", true)
+	_check(reloaded.newcomers_waiting == waiting.newcomers_waiting and not waiting.newcomers_waiting.is_empty(), "FL3 alone, the newcomer waiting comes back")
+	for city: City in [waiting, reloaded]:
+		for today in range(1, 91):
+			city.tick()
+			if today % Calendar.DAYS_PER_MONTH == 0:
+				city.advance_household_lifecycle_month()
+	_check(GameState.capture_city(reloaded) == GameState.capture_city(waiting), "and the loaded town plays on through the council exactly as the original")
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

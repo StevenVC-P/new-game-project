@@ -21,7 +21,9 @@ extends RefCounted
 # comes up for review at the next council (at most POLICY_REVIEWS_MAX a council): keep it, change it
 # a step, or suspend it. Nothing adjusts itself.
 #
-# Off unless the meta "pol1a_policies" is set (until measured). With no rule set the town plays
+# Off unless the town's saved choice City.policies_enabled is on (until measured, only the meta
+# "pol1a_policies" turns it on, noting it in the field on the first day so it saves). Switched off,
+# the rules and the log are kept for when it is on again. With no rule set the town plays
 # exactly as without policies (tests/town_policies_validation.gd). Numbers in EconomyBalance
 # (Policies).
 
@@ -51,7 +53,7 @@ const LOCKED_TIERS: Dictionary = {
 }
 
 static func is_on(city: City) -> bool:
-	return TownPetitions.is_on(city) and city.has_meta("pol1a_policies")
+	return TownPetitions.is_on(city) and (city.policies_enabled or city.has_meta("pol1a_policies"))
 
 static func get_tier(kind: String) -> String:
 	for tier: String in KINDS.keys():
@@ -65,6 +67,8 @@ static func get_tier(kind: String) -> String:
 # whether or not policies are on (so a town with policies on and no rule set is field-for-field the
 # town without them); the misfire check runs only where a rule has answered.
 static func advance_day(city: City, today: int) -> void:
+	if city.has_meta("pol1a_policies"):
+		city.policies_enabled = true
 	if city.founders_values.is_empty() and not city.households.is_empty():
 		for household: Household in city.households:
 			for value_id: String in CultureValues.count_values([household.values]).keys():

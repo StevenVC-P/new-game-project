@@ -28,8 +28,13 @@ func run_all() -> void:
 	test_institutions_pause_a_rule()
 	test_a_misfire_brings_the_rule_up()
 	test_reviews_are_capped()
-	test_no_rule_set_plays_as_without_policies()
+	test_no_rule_set_plays_as_without_policies(false)
+	test_no_rule_set_plays_as_without_policies(true)
 	test_a_save_mid_season_plays_on()
+	test_switched_off_keeps_the_rules()
+	test_a_save_from_before_policies_loads()
+	test_a_saved_file_round_trip()
+	test_a_passed_up_petition_survives_a_save()
 	test_the_policies_section_lists_the_rules()
 	root.size = Vector2i(1600, 900)
 	await test_the_council_card_opens_the_rules()
@@ -267,13 +272,16 @@ func test_reviews_are_capped() -> void:
 	TownPolicies.change(city, {"kind": TownPetitions.RELIEF, "change": "suspend"})
 	_check(TownPolicies.get_state(city, TownPetitions.RELIEF) == TownPolicies.SUSPENDED and str(city.policies[TownPetitions.RELIEF]["review"]) == "", "suspending settles one too")
 
-# Field for field, a town with policies on and no rule set is the town without them (FL3 alone).
-func test_no_rule_set_plays_as_without_policies() -> void:
+# Field for field, a town with policies on and no rule set is the town without them (FL3 alone),
+# the switch itself aside; also when both are hamlets with the rules unlocked from the first day.
+func test_no_rule_set_plays_as_without_policies(unlocked: bool) -> void:
 	var with: City = town(true)
 	var without: City = town(false)
 	for city: City in [with, without]:
 		city.resources["food"] = 400
 		in_danger(city.households[0])
+		if unlocked:
+			city.settlement.stage = SettlementStage.HAMLET
 	for today in range(1, 241):
 		for city: City in [with, without]:
 			city.tick()
@@ -281,8 +289,13 @@ func test_no_rule_set_plays_as_without_policies() -> void:
 				TownPetitions.on_arrival(city, city.households[1])
 			if today % Calendar.DAYS_PER_MONTH == 0:
 				city.advance_household_lifecycle_month()
-	_check(with.policy_unlocked == without.policy_unlocked, "both note the same unlocks: %s" % str(with.policy_unlocked))
-	_check(GameState.capture_city(with) == GameState.capture_city(without), "and play exactly the same")
+	_check(with.policy_unlocked == without.policy_unlocked and (not unlocked or with.policy_unlocked.has(TownPolicies.HAMLET)), "both note the same unlocks: %s" % str(with.policy_unlocked))
+	_check(with.policies_enabled and not without.policies_enabled, "the switch is noted in the town that has it")
+	var a: Dictionary = GameState.capture_city(with)
+	(a["fields"] as Dictionary).erase("policies_enabled")
+	var b: Dictionary = GameState.capture_city(without)
+	(b["fields"] as Dictionary).erase("policies_enabled")
+	_check(a == b, "and play exactly the same (unlocked: %s)" % str(unlocked))
 
 func test_a_save_mid_season_plays_on() -> void:
 	var original: City = hamlet([TownPetitions.NEWCOMER, TownPetitions.RELIEF])
@@ -293,9 +306,10 @@ func test_a_save_mid_season_plays_on() -> void:
 	arrive(original, original.households[4], original.construction.day)
 	_check(original.policy_log.size() == 1 and original.newcomers_waiting.size() == 1, "saved with a log and a newcomer waiting: %s, %s" % [str(original.policy_log), str(original.newcomers_waiting)])
 	var loaded: City = GameState.restore_city(GameState.capture_city(original))
-	# Comparison metas are not saved; the test's own are set again.
-	for meta: String in ["economy_no_proficiency_effects", "pol1a_policies"]:
-		loaded.set_meta(meta, true)
+	# Comparison metas are not saved; the test's own is set again. Policies stay on through the town's
+	# own saved switch.
+	loaded.set_meta("economy_no_proficiency_effects", true)
+	_check(loaded.policies_enabled and TownPolicies.is_on(loaded), "policies come back on with the save")
 	_check(loaded.policies == original.policies and loaded.policy_log == original.policy_log and loaded.newcomers_waiting == original.newcomers_waiting and loaded.policy_unlocked == original.policy_unlocked, "the rules, the log and the waiting come back")
 	for city: City in [original, loaded]:
 		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "resume"})
@@ -304,6 +318,70 @@ func test_a_save_mid_season_plays_on() -> void:
 			if today % Calendar.DAYS_PER_MONTH == 0:
 				city.advance_household_lifecycle_month()
 	_check(GameState.capture_city(loaded) == GameState.capture_city(original), "and the loaded town plays on exactly as the original")
+
+# The town's switch, off mid-game: no rule answers, and the rules and log are kept for when it is on.
+func test_switched_off_keeps_the_rules() -> void:
+	var city: City = town(false)
+	city.policies_enabled = true
+	city.settlement.stage = SettlementStage.HAMLET
+	day(city, 2)
+	TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "set"})
+	arrive(city, city.households.back(), 40)
+	_check(city.policy_log.size() == 1, "on, the rule answers")
+	city.policies_enabled = false
+	arrive(city, city.households[4], 41)
+	_check(city.newcomers_waiting.size() == 1 and not city.newcomers_waiting[0].has("policy_note"), "off, the newcomer waits for the council as in FL3")
+	_check(city.policies.has(TownPetitions.NEWCOMER) and city.policy_log.size() == 1, "and the rule and its log are kept")
+	city.policies_enabled = true
+	_check(TownPolicies.get_state(city, TownPetitions.NEWCOMER) == TownPolicies.ACTIVE, "on again, it stands as it was")
+
+# A save from before POL1a: the six fields missing. It loads with policies off and FL3 on, decides as
+# FL3 does, and notes its founders and its unlock on the first day.
+func test_a_save_from_before_policies_loads() -> void:
+	var original: City = town(false)
+	original.settlement.stage = SettlementStage.HAMLET
+	for today in range(1, 31):
+		original.tick()
+	var data: Dictionary = GameState.capture_city(original)
+	for key: String in ["newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled"]:
+		_check((data["fields"] as Dictionary).erase(key), "the save holds %s" % key)
+	var loaded: City = GameState.restore_city(data)
+	_check(loaded != null and not loaded.policies_enabled and loaded.policies.is_empty() and loaded.policy_log.is_empty() and loaded.newcomers_waiting.is_empty(), "it loads, policies off")
+	if loaded == null:
+		return
+	loaded.set_meta("economy_no_proficiency_effects", true)
+	_check(loaded.founders_values.is_empty() and loaded.policy_unlocked.is_empty(), "with nothing noted yet")
+	loaded.tick()
+	_check(not loaded.founders_values.is_empty() and loaded.policy_unlocked.has(TownPolicies.HAMLET), "the first day notes its founders and its unlock: %s" % str(loaded.policy_unlocked))
+	arrive(loaded, loaded.households.back(), loaded.construction.day)
+	_check(loaded.newcomers_waiting.size() == 1 and loaded.petitions.is_empty(), "and a newcomer waits for the council, as FL3 decides")
+	_check(not TownPolicies.change(loaded, {"kind": TownPetitions.NEWCOMER, "change": "set"}), "no rule can be set while policies are off")
+
+# Through a save file (SaveStore), as the game writes and reads one.
+func test_a_saved_file_round_trip() -> void:
+	var directory: String = "user://town_policies_validation_%d" % OS.get_process_id()
+	var original: City = hamlet([TownPetitions.NEWCOMER, TownPetitions.SETTLER])
+	arrive(original, original.households.back(), 40)
+	TownPolicies.change(original, {"kind": TownPetitions.SETTLER, "change": "suspend"})
+	original.policies[TownPetitions.NEWCOMER]["review"] = "a test misfire"
+	var store: SaveStore = SaveStore.new(directory)
+	_check(store.write("Policies", {"format": GameState.FORMAT, "name": "Policies", "saved_unix": 1}, {"city": GameState.capture_city(original)}) == OK, "the save is written")
+	var state: Dictionary = store.read_state(store.slot_path("Policies"))
+	var loaded: City = GameState.restore_city(state["city"]) if state.has("city") else null
+	_check(loaded != null and GameState.capture_city(loaded) == GameState.capture_city(original), "and read back field for field")
+	store.delete(store.slot_path("Policies"))
+	DirAccess.remove_absolute(directory)
+
+func test_a_passed_up_petition_survives_a_save() -> void:
+	var original: City = hamlet([TownPetitions.NEWCOMER])
+	original.resources["food"] = int(eating(original) * 20.0)
+	arrive(original, original.households.back(), 40)
+	day(original, SUMMER_COUNCIL_DAY)
+	_check(original.petitions.any(func(r: Dictionary) -> bool: return r.has("policy_note")), "a petition the rule passed up stands open")
+	var loaded: City = GameState.restore_city(GameState.capture_city(original))
+	loaded.set_meta("economy_no_proficiency_effects", true)
+	_check(loaded.petitions == original.petitions, "it comes back with its reason")
+	_check(TownPetitions.get_cards(loaded) == TownPetitions.get_cards(original), "and its card, the rule's reason and link included")
 
 func test_the_policies_section_lists_the_rules() -> void:
 	var city: City = hamlet([TownPetitions.NEWCOMER, TownPetitions.RELIEF])

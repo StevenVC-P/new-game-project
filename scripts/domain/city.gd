@@ -131,7 +131,11 @@ var decisions_opened: int = 0
 # {"answer", "conditions": {"days"}, "otherwise", "set_day", "suspended", "review", "reviewing"}; the
 # day each tier's rules unlocked ("hamlet" -> day); what the rules did over two seasons (records:
 # day, kind, household, name, answer, by "rule" or "passed", reading, text, checked, misfire); and the
-# values the founders held (value id -> true), for the founders'-values reading.
+# values the founders held (value id -> true), for the founders'-values reading. policies_enabled is
+# the town's choice to use standing policies at all (off by default, so a save from before them
+# loads with them off; the meta "pol1a_policies" sets it for comparison runs); switched off, the
+# rules and log are kept.
+var policies_enabled: bool = false
 var newcomers_waiting: Array = []
 var policies: Dictionary = {}
 var policy_unlocked: Dictionary = {}

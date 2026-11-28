@@ -16,7 +16,7 @@ const REFERENCE_MD5: String = "dd9a7e83573cc452e31271d7150e0284"
 const DAYS: int = 240
 # Saved fields IND1a added (City, Household): not in the reference build's saves.
 # And POL1a's (FL3 and standing policies; with them left out the town is unchanged, checked on its build).
-const ADDED_CITY_FIELDS: Array[String] = ["soft_need_carry", "soft_need_window", "soft_need_share", "cloth_made", "own_clothing_worn", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values"]
+const ADDED_CITY_FIELDS: Array[String] = ["soft_need_carry", "soft_need_window", "soft_need_share", "cloth_made", "own_clothing_worn", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled"]
 const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["spun_cloth"]
 
 static func profile(calling: String) -> Dictionary:

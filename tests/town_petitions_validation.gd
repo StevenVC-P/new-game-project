@@ -264,7 +264,7 @@ func test_petitions_survive_a_save() -> void:
 	_check(family != null and family.backed_activity == TownInfluence.ACTIVITY_TOOLS and family.backed_until == 400, "and so does a family's backing")
 
 # The petition records and the counters that only watch them, left out of the comparison.
-const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values"]
+const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled"]
 
 # Under FL2's pacing and, with the metas fl1_petition_pacing and no_calling_cost, FL1's.
 func test_unanswered_town_plays_as_before(metas: Array = []) -> void:

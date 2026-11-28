@@ -181,17 +181,21 @@ static func on_settler_blocked(city: City) -> void:
 	var today: int = city.construction.day
 	if not is_on(city):
 		return
-	# A homes rule builds now, rather than at the council, if it can.
+	# A homes rule builds now, rather than at the council, if it can; a record it passes up keeps why.
+	var record: Dictionary = {}
 	if TownPolicies.answers(city, SETTLER):
-		var record: Dictionary = find_settler(city, today)
+		record = find_settler(city, today)
 		if not record.is_empty() and TownPolicies.decide(city, record, today):
 			return
 	if gathers_at_council(city):
 		city.petition_recent[SETTLER_BLOCKED_KEY] = today
 		return
-	if not can_open(city, today) or find_settler(city, today).is_empty():
+	if not can_open(city, today):
 		return
-	open(city, {"kind": SETTLER, "household": NO_HOUSEHOLD}, today)
+	if record.is_empty():
+		record = find_settler(city, today)
+	if not record.is_empty():
+		open(city, record, today)
 
 # A settler petition, unless one is open or was brought within REPEAT_DAYS.
 static func find_settler(city: City, today: int) -> Dictionary:
@@ -237,7 +241,7 @@ static func bring(city: City, record: Dictionary, today: int, at_council: bool =
 # a standing rule answers (bring) doesn't take a place.
 static func gather_for_council(city: City, today: int) -> void:
 	var settler_waiting: bool = city.petition_recent.has(SETTLER_BLOCKED_KEY) and city.get_empty_house_building_ids().is_empty()
-	city.petition_recent.erase(SETTLER_BLOCKED_KEY)
+	var settler_reached: bool = false
 	var brought: int = 0
 	var found_any: bool = true
 	while found_any and brought < EconomyBalance.PETITION_COUNCIL_MAX:
@@ -256,12 +260,18 @@ static func gather_for_council(city: City, today: int) -> void:
 				CALLING:
 					record = find_calling(city, today)
 				SETTLER:
+					settler_reached = true
 					record = find_settler(city, today) if settler_waiting else {}
 			if record.is_empty():
 				continue
 			found_any = true
 			if bring(city, record, today, true):
 				brought += 1
+	# The settler's wait ends once the council reaches it (brought, answered by rule, or no longer
+	# needed). With FL3 newcomers lead each turn, so the places can fill first: then it waits for the
+	# next council. FL2's council (fl1_newcomers_on_arrival) let it go, and still does.
+	if settler_reached or not settler_waiting or not newcomers_wait(city):
+		city.petition_recent.erase(SETTLER_BLOCKED_KEY)
 	for entry: Dictionary in city.newcomers_waiting:
 		if city.get_household_by_id(int(entry["household"])) != null:
 			count(city, "newcomer:not_brought")
