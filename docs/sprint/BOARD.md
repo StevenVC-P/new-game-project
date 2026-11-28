@@ -5,8 +5,8 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** TOOLS2 under code review (task e768b91; cost question first). PERF1 investigating the 69-second days at about 200 people (ngg-s-perf1). FL2a measure batch running (ngg-s-runs). Base gate green: 74 of 74 at 995f01f.
-- **Next:** merge TOOLS2, then the TOOLS matched growth runs (starts 0-4, arrivals 0 and 4, metas off/on); URB1a step 0 (read-only water block in the growth harness) then URB1a; IND1a matched arms on fed towns; FL2 results doc; GEO1b founding-site comparison; IND1b pottery; TOOL0.
+- **Now:** GEO1b review fixes (engineer, ngg-s-geo1b; owns main.gd until merged). PERF1 profiling the slow days (ngg-s-perf1). TM1: TOOLS2 matched growth runs in ngg-s-runs at 2f5e68c (sim-scientist). Base gate green: 75 of 75 at 2f5e68c (TOOLS2 merged).
+- **Next:** FL3 + POL1a (brief `docs/sprint/briefs/POL1_standing_policies.md`) once GEO1b merges; IND1b pottery; URB1a step 0 then URB1a; IND1a matched arms on fed towns (after TM1 shows which arms feed towns); TOOL0.
 - **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
 - **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
 - **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes. **Agents' PowerShell resets to the main folder, so a relative-path write lands in the owner's playtest folder:** three empty stray files appeared there this sprint (deleted 2026-11-28); every assignment says to use absolute paths. **A fresh worktree needs `godot --headless --path . --import` before any sim runs** (the gate's validate step does it; a bare run worktree doesn't), or every run dies with class-not-found errors.
@@ -49,6 +49,9 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - IND1a: weaver trade, wool not worn raw, spinning as side work (yields to hunger), own cloth first, honest soft-need count; metas `ind1_cloth`, `ind1_needs`, default off. Merge f6aa66e (task 7458cc3 + fixes ddda1db). Off play matches the base field for field (reference-town md5). Unmeasured in play: smoke towns made no cloth (one underfed, one without wool).
 - GEO1a: Z cycles five read-only map lenses (soil, water, woods, stone & clay, pasture), legend and one-line summary each. Merge 02be03d, pasture fix 25ba145. Reviewed read-only. Screens: soil and woods read clearly; the soil lens marks most of a fertile map green (true, but little contrast).
 - URB1: brief `docs/sprint/briefs/URB1_urban_pressures.md` (039c102): water fetching and wells first (kill rule if homes never sit far from water), then fouled water and sickness, fire, congestion.
+- TOOLS2: three metas (upkeep_tools_reach, workshop_inputs_at_market, vacant_not_producer), default off; review fixes (per-good market reads, no tools as workshop inputs). Merge 2f5e68c. Base gate 75/75.
+- FL2M: results `docs/sprint/results/FL2_measure.md` (cb1f702).
+- POL1: brief, revised for the owner's answers (b134bfe, 664d709).
 - TOOLS1: investigation `docs/sprint/briefs/TOOLS1_tool_collapse.md` (d56c26e).
 - SCALE1: `tests/sim/growth_pressure_check.gd`, growth stand-in, `--arrivals=K` boom stressor, SNAP/LIMIT/END lines. Merge fd1aec8. Deterministic (--repeat). Test-only.
 
