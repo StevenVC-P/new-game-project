@@ -278,7 +278,7 @@ func get_land_factor(building: Building) -> float:
 	if get_reach_kind(building.type) == STONE or get_reach_kind(building.type) == CLAY:
 		return TownDeposits.get_factor(city, building)
 	if is_shared(get_reach_kind(building.type)):
-		var key: int = hash([city.logistics.layout_version, get_rivals_key(Building.BUILDING_FISHER), get_rivals_key(Building.BUILDING_HUNTER), get_rivals_key(Building.BUILDING_HERDER)])
+		var key: int = get_shared_reach_key()
 		if _shared_reach_key != key:
 			_shared_reach_key = key
 			_shared_reach.clear()
@@ -390,14 +390,18 @@ func get_rival_reaches(building_type: String, origin: Vector2i, planned: bool) -
 				rivals.append(get_reach_rect(project.building_type, project.tile, project.size))
 	return rivals
 
-# Which workplaces of a kind are in use, as one number: a standing one's share changes when it does.
-func get_rivals_key(building_type: String) -> int:
-	var worked: Array = []
-	var kind: String = get_reach_kind(building_type)
+# The shared reach cache's key: the layout, and which fishing huts, lodges and folds are worked (a
+# standing one's share changes when they do), each kind's worked building ids hashed in building
+# order. One pass over the buildings: it is read for every shared-reach workplace's yield, many times
+# a day (each family's view of the town's food reads every one), and was three passes (PERF1).
+func get_shared_reach_key() -> int:
+	var worked: Dictionary = {"water": [], "woods": [], "pasture": []}
 	for building: Building in city.buildings:
-		if building.can_produce() and get_reach_kind(building.type) == kind:
-			worked.append(building.id)
-	return hash(worked)
+		if building.can_produce():
+			var kind: String = get_reach_kind(building.type)
+			if worked.has(kind):
+				(worked[kind] as Array).append(building.id)
+	return hash([city.logistics.layout_version, hash(worked["water"]), hash(worked["woods"]), hash(worked["pasture"])])
 
 # Wooded tiles within a hunter's reach of a footprint, each divided among the lodges whose reach it
 # lies in.

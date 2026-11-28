@@ -19,6 +19,7 @@ Branch `feature/p1-scale`. This replaces `docs/archive/HOUSEHOLD_SIM_BENCHMARK.m
 - **A fixed cost of about 50 ms a day** appears once a town has more than a handful of families. It doesn't grow with size, and it is most likely the town map's routes and paths. The first day costs about 1.5–2.3 s, when routes and caches are built.
 - **Per-household cost turns superlinear at 400–800 households** (exponent 1.22 for the day, 1.12 for the month's turn). Some daily systems compare households with each other: social ties, sharing, and the market's buyers. **Full household detail stops scaling at about a thousand households a town.** That is the limit Phase 4's grouping is for.
 - At 1x speed (2 s a game day), 800 households fit. At higher speeds they don't.
+- **A real grown town was far worse than this synthetic one** (PERF1, `docs/sprint/briefs/PERF1_slow_days.md`). The growth harness's town of 59 families spent 22-49 s on a month's turn. The cause was mostly every family's decision re-ranking the whole town's influence, O(H³) a month. That is fixed, and the turn is now about 2.5 s. Two costs remain that this benchmark doesn't show: the household log's prints (50-200 ms each when output goes to a file under the workspace), and the occupation review's site search per family per trade, up to 12 s in a month with many reviews.
 
 ## The synthetic benchmark: millions of inhabitants
 

@@ -1063,13 +1063,24 @@ func is_prosperous(household: Household) -> bool:
 # Whether a household's own achievement benefits the town: its work supplies what the town is
 # short of, or what no one else here supplies. Service and civic work always serve others.
 func serves_town(household: Household, category: String) -> bool:
+	return serves_town_memo(household, category, {})
+
+# The same, with `memo` keeping the town's answer per activity while the town is unchanged
+# (TownRegard.get_ranked asks for every household at once; get_waiting_risk for food reads every
+# workplace's output).
+func serves_town_memo(household: Household, category: String, memo: Dictionary) -> bool:
 	if category == RECOGNITION_SERVICE or category == RECOGNITION_CIVIC:
 		return true
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null:
 		return false
 	var activity: String = FamilyInitiative.get_activity(holding.type)
-	return activity != "" and (FamilyInitiative.get_waiting_risk(city, activity) > 0.0 or FamilyInitiative.count_producers(city, activity) == 1)
+	if activity == "":
+		return false
+	var key: String = "serves:" + activity
+	if not memo.has(key):
+		memo[key] = FamilyInitiative.get_waiting_risk(city, activity) > 0.0 or FamilyInitiative.count_producers(city, activity) == 1
+	return bool(memo[key])
 
 # Gives a household first claim on the stores for its own projects for a while: a distribution of
 # the town's common stores, judged for fairness (judge_distribution).
