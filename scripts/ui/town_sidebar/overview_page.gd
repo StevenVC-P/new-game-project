@@ -29,6 +29,14 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "text", "text": "Nothing needs you right now.", "tone": SP.TONE_GOOD})
 	for card: Dictionary in attention:
 		blocks.append(card)
+	# What standing rules did lately (TownPolicies): notices, not decisions, so they sit apart from
+	# Needs attention and never pause the game; a misfire offers its rule.
+	for notice: Dictionary in TownPolicies.get_notices(city):
+		var block: Dictionary = {"kind": "card", "title": str(notice["text"]), "tag": "rule"}
+		if bool(notice["misfire"]):
+			block["tone"] = SP.TONE_CAUTION
+			block["buttons"] = [{"text": "Open this rule", "action": {"action": "show_policies", "kind": str(notice["kind"])}}]
+		blocks.append(block)
 
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))

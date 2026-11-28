@@ -154,8 +154,10 @@ func test_backing_pulls_a_family_to_the_work() -> void:
 	TownPetitions.clear_backing(city, city.construction.day)
 	_check(family.backed_activity == "", "the backing ends when it runs out")
 
+# As they arrive, FL2's newcomers (FL3 has them wait for the council: tests/fl3_newcomers_validation.gd).
 func test_newcomers_ask_to_stay() -> void:
 	var city: City = town()
+	city.set_meta("fl1_newcomers_on_arrival", true)
 	var newcomer: Household = city.households.back()
 	var pool: int = int(city.resources["regional_migrant_families"])
 	var families: int = city.households.size()
@@ -165,6 +167,7 @@ func test_newcomers_ask_to_stay() -> void:
 	_check(city.households.size() == families - 1 and not city.households.has(newcomer), "turned away, it leaves at once")
 	_check(int(city.resources["regional_migrant_families"]) == mini(HouseholdMigration.POOL_MAX_FAMILIES, pool + 1), "back to the region's families looking for a home")
 	var welcomed: City = town()
+	welcomed.set_meta("fl1_newcomers_on_arrival", true)
 	var guest: Household = welcomed.households.back()
 	var content: int = guest.contentment
 	welcomed.petition_last_day = -1
@@ -261,7 +264,7 @@ func test_petitions_survive_a_save() -> void:
 	_check(family != null and family.backed_activity == TownInfluence.ACTIVITY_TOOLS and family.backed_until == 400, "and so does a family's backing")
 
 # The petition records and the counters that only watch them, left out of the comparison.
-const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened"]
+const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values"]
 
 # Under FL2's pacing and, with the metas fl1_petition_pacing and no_calling_cost, FL1's.
 func test_unanswered_town_plays_as_before(metas: Array = []) -> void:

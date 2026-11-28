@@ -43,6 +43,18 @@ extends RefCounted
 # and urgent petitions only. And a calling's card shows what the town would lose (get_calling_cost):
 # FL1's "yes" took a food producer off the land with no warning. The meta "fl1_petition_pacing"
 # restores FL1's pacing, "no_calling_cost" its calling card.
+#
+# FL3 (owner, 2026-11-28: docs/sprint/briefs/POL1_standing_policies.md). Newcomers' petitions were
+# most of FL2's pauses. Now a newcomer is noted on arrival (City.newcomers_waiting) and brought to the
+# next council, first among the kinds it takes in turn; one not brought stays, as an unanswered one
+# does. Its card says how long it has lived here and what work it would leave. Off with the meta
+# "fl1_newcomers_on_arrival", which restores FL2 (and FL1's pacing keeps FL1's newcomers).
+#
+# Standing policies (POL1a, TownPolicies, behind the meta "pol1a_policies"): before a petition opens
+# (bring), a rule for its kind may answer it through apply_answer, the player's own answer, without a
+# pause or a place in the governor's gap or caps; a petition it passes up opens as before, its card
+# saying why the rule didn't decide it. Each kind's reading (get_reading) is the numbers its card
+# shows and its rule tests.
 # Numbers in EconomyBalance (Petitions and councils).
 
 const RELIEF: String = "relief"
@@ -91,8 +103,9 @@ const CALLING_NEEDS: Dictionary = {
 const SITE_RADIUS: int = 20
 # The petition with no family yet (a settler) carries this household id.
 const NO_HOUSEHOLD: int = -1
-# The kinds that wait for the council (FL2), in the order the council's scan takes them.
-const COUNCIL_KINDS: Array[String] = [WORK, LAND, CALLING, SETTLER]
+# The kinds that wait for the council (FL2; newcomers first, FL3), in the order the council's scan
+# takes them.
+const COUNCIL_KINDS: Array[String] = [NEWCOMER, WORK, LAND, CALLING, SETTLER]
 # In City.petition_recent: the day a settler was last turned back for want of a house, kept until the
 # next council brings it (FL2). Not a "kind:household" key, so it never reads as a recent petition.
 const SETTLER_BLOCKED_KEY: String = "settler_blocked"
@@ -104,6 +117,10 @@ static func is_on(city: City) -> bool:
 static func gathers_at_council(city: City) -> bool:
 	return not city.has_meta("fl1_petition_pacing")
 
+# FL3: newcomers wait for the council (off with the meta "fl1_newcomers_on_arrival").
+static func newcomers_wait(city: City) -> bool:
+	return gathers_at_council(city) and not city.has_meta("fl1_newcomers_on_arrival")
+
 # Daily, at the end of City.tick.
 static func advance_day(city: City) -> void:
 	if not is_on(city):
@@ -113,15 +130,21 @@ static func advance_day(city: City) -> void:
 	var council_opened: bool = update_council(city, today)
 	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY:
 		clear_backing(city, today)
+	if council_opened:
+		TownPolicies.on_council(city)
 	if council_opened and gathers_at_council(city):
 		gather_for_council(city, today)
-	if not can_open(city, today):
-		return
-	if today % 7 == RELIEF_WEEKDAY:
+	TownPolicies.advance_day(city, today)
+	var paced: bool = can_open(city, today)
+	# Relief is looked for weekly. A rule's answer counts toward neither the gap nor the cap, so where
+	# a relief rule stands the scan runs even while the pace holds petitions back.
+	if today % 7 == RELIEF_WEEKDAY and (paced or TownPolicies.answers(city, RELIEF)):
 		var relief: Dictionary = find_relief(city, today)
-		if not relief.is_empty():
+		if not relief.is_empty() and not TownPolicies.decide(city, relief, today) and paced:
 			open(city, relief, today)
 			return
+	if not paced:
+		return
 	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY and not gathers_at_council(city):
 		var work: Dictionary = find_work(city, today)
 		if not work.is_empty():
@@ -135,11 +158,21 @@ static func advance_day(city: City) -> void:
 		if not calling.is_empty():
 			open(city, calling, today)
 
-# A family has just arrived (HouseholdMigration.resolve_arrival): it asks to stay.
+# A family has just arrived (HouseholdMigration.resolve_arrival): it asks to stay. With FL3 it waits
+# for the next council, unless a welcome rule takes it in now.
 static func on_arrival(city: City, household: Household) -> void:
-	if not is_on(city) or not can_open(city, city.construction.day):
+	if not is_on(city):
 		return
-	open(city, {"kind": NEWCOMER, "household": household.id}, city.construction.day)
+	var today: int = city.construction.day
+	var record: Dictionary = {"kind": NEWCOMER, "household": household.id}
+	if newcomers_wait(city):
+		record["arrived"] = today
+		if not TownPolicies.decide(city, record, today):
+			city.newcomers_waiting.append({"household": household.id, "day": today})
+		return
+	if TownPolicies.decide(city, record, today) or not can_open(city, today):
+		return
+	open(city, record, today)
 
 # A family from the region would have come this month (the arrival roll passed) but no house stands
 # empty (HouseholdMigration.resolve_arrival).
@@ -148,6 +181,11 @@ static func on_settler_blocked(city: City) -> void:
 	var today: int = city.construction.day
 	if not is_on(city):
 		return
+	# A homes rule builds now, rather than at the council, if it can.
+	if TownPolicies.answers(city, SETTLER):
+		var record: Dictionary = find_settler(city, today)
+		if not record.is_empty() and TownPolicies.decide(city, record, today):
+			return
 	if gathers_at_council(city):
 		city.petition_recent[SETTLER_BLOCKED_KEY] = today
 		return
@@ -182,10 +220,21 @@ static func open(city: City, record: Dictionary, today: int, at_council: bool = 
 		city.petition_last_day = today
 	city.petition_recent["%s:%d" % [record["kind"], int(record["household"])]] = today
 	city.decisions_opened += 1
+	if record.has("policy_note"):
+		TownPolicies.note_passed(city, record, today)
+
+# A petition found: a standing rule answers it, or it opens. Returns whether it opened.
+static func bring(city: City, record: Dictionary, today: int, at_council: bool = false) -> bool:
+	if TownPolicies.decide(city, record, today):
+		return false
+	open(city, record, today, at_council)
+	return true
 
 # At a council's opening (FL2): the non-urgent scans run, and up to PETITION_COUNCIL_MAX of what they
 # find open with it the same day, taking the kinds in turn so one kind doesn't crowd out the rest. A
 # settler is brought only if one was turned back since the last council and no house stands empty now.
+# Newcomers waiting (FL3) come first in each turn; those not brought stay, as unanswered ones do. What
+# a standing rule answers (bring) doesn't take a place.
 static func gather_for_council(city: City, today: int) -> void:
 	var settler_waiting: bool = city.petition_recent.has(SETTLER_BLOCKED_KEY) and city.get_empty_house_building_ids().is_empty()
 	city.petition_recent.erase(SETTLER_BLOCKED_KEY)
@@ -198,6 +247,8 @@ static func gather_for_council(city: City, today: int) -> void:
 				break
 			var record: Dictionary = {}
 			match kind:
+				NEWCOMER:
+					record = find_newcomer(city)
 				WORK:
 					record = find_work(city, today)
 				LAND:
@@ -208,9 +259,26 @@ static func gather_for_council(city: City, today: int) -> void:
 					record = find_settler(city, today) if settler_waiting else {}
 			if record.is_empty():
 				continue
-			open(city, record, today, true)
-			brought += 1
 			found_any = true
+			if bring(city, record, today, true):
+				brought += 1
+	for entry: Dictionary in city.newcomers_waiting:
+		if city.get_household_by_id(int(entry["household"])) != null:
+			count(city, "newcomer:not_brought")
+	city.newcomers_waiting.clear()
+
+# The first newcomer waiting (FL3) still in town and not petitioning already; those gone are dropped.
+static func find_newcomer(city: City) -> Dictionary:
+	while not city.newcomers_waiting.is_empty():
+		var entry: Dictionary = city.newcomers_waiting.pop_front()
+		var household: Household = city.get_household_by_id(int(entry["household"]))
+		if household == null:
+			continue
+		if is_petitioning(city, household):
+			count(city, "newcomer:not_brought")
+			continue
+		return {"kind": NEWCOMER, "household": household.id, "arrived": int(entry["day"])}
+	return {}
 
 static func get_petition(city: City, id: int) -> Dictionary:
 	for record: Dictionary in city.petitions:
@@ -434,6 +502,39 @@ static func describe_calling_cost(cost: Dictionary) -> String:
 static func shows_calling_cost(city: City) -> bool:
 	return not city.has_meta("no_calling_cost")
 
+# The numbers a petition's card shows, and its standing rule tests (TownPolicies), so the two can't
+# disagree. Worked out from the town as it stands, counting everyone in it (a newcomer is already).
+# - newcomer: {"food_days" (the store's, in days of the town's eating), "leaving" (families thinking
+#   of leaving), "empty_houses", "days_here", "work" (its holding's type, "" none), "values"};
+# - settler: {"food_days", "timber" (wood in store), "home_cost" (a home's wood), "leaving"};
+# - relief: {"after_days" (the community's food after giving, in days of the town's eating),
+#   "community", "amount"};
+# - calling: get_calling_cost. Other kinds: {}.
+static func get_reading(city: City, record: Dictionary) -> Dictionary:
+	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	var food_days: float = float(int(city.resources.get("food", 0))) / eating
+	var leaving: int = int(city.resources.get("households_considering_departure", 0))
+	match str(record["kind"]):
+		NEWCOMER:
+			var household: Household = city.get_household_by_id(int(record["household"]))
+			var holding: Building = FamilyInitiative.get_holding(city, household) if household != null else null
+			var values: Array[String] = []
+			if household != null:
+				var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
+				values = CultureValues.get_defining_values(household.values, counts, city.households.size(), 3)
+			return {"food_days": food_days, "leaving": leaving, "empty_houses": city.get_empty_house_building_ids().size(), "days_here": city.construction.day - int(record.get("arrived", city.construction.day)), "work": holding.type if holding != null else "", "values": values}
+		SETTLER:
+			return {"food_days": food_days, "timber": int(city.resources.get("wood", 0)), "home_cost": int(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE).get("wood", 0)), "leaving": leaving}
+		RELIEF:
+			var community: int = TownLedger.get_community(city, "food")
+			return {"after_days": float(community - int(record.get("amount", 0))) / eating, "community": community, "amount": int(record.get("amount", 0))}
+		CALLING:
+			return get_calling_cost(city, record)
+	return {}
+
+static func plural(count: int, one: String, many: String) -> String:
+	return "%d %s" % [count, one if count == 1 else many]
+
 static func get_ordered(city: City) -> Array[Household]:
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
@@ -446,12 +547,17 @@ static func answer(city: City, id: int, choice: String) -> bool:
 	var record: Dictionary = get_petition(city, id)
 	if record.is_empty() or not (ANSWERS[str(record["kind"])] as Array).has(choice):
 		return false
-	var household: Household = city.get_household_by_id(int(record["household"]))
 	city.petitions.erase(record)
+	return apply_answer(city, record, choice)
+
+# An answer's effects, the same whether the player gives it or a standing rule does (TownPolicies);
+# only the tally tells them apart ("newcomer:welcome:policy"). The family can't.
+static func apply_answer(city: City, record: Dictionary, choice: String, by_policy: bool = false) -> bool:
+	var household: Household = city.get_household_by_id(int(record["household"]))
 	if household == null and int(record["household"]) != NO_HOUSEHOLD:
 		count(city, "%s:gone" % record["kind"])
 		return false
-	count(city, "%s:%s" % [record["kind"], choice])
+	count(city, "%s:%s%s" % [record["kind"], choice, ":policy" if by_policy else ""])
 	match choice:
 		GIVE:
 			var amount: int = mini(int(record["amount"]), TownLedger.get_community(city, "food"))
@@ -580,7 +686,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			"buttons": [
 				{"text": "Open the Community page", "action": {"action": "show_tab", "tab": "community"}},
 				{"text": "Carry on as we are", "action": {"action": "council_done"}},
-			],
+			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else []),
 		})
 	for record: Dictionary in city.petitions:
 		var household: Household = city.get_household_by_id(int(record["household"]))
@@ -593,6 +699,10 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			buttons.append({"text": (card["answers"] as Array)[index], "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
 		var days_left: int = EconomyBalance.PETITION_EXPIRY_DAYS - (city.construction.day - int(record["day"]))
 		(card["lines"] as Array).append("Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"])
+		# Passed up by its standing rule (TownPolicies): why the rule didn't decide it.
+		if record.has("policy_note"):
+			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
+			buttons.append({"text": "Open the rule", "action": {"action": "show_policies", "kind": str(record["kind"])}})
 		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons})
 	return cards
 
@@ -600,9 +710,11 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 	var name: String = city.get_household_label(household.id) if household != null else "A family"
 	match str(record["kind"]):
 		SETTLER:
+			var settler: Dictionary = get_reading(city, record)
 			return {"title": "A family would settle here, if there were a home", "lines": [
 				"Families from the region are looking for a place, and no house stands empty.",
-				"A home costs timber and builders' days. A new family brings hands, mouths and its own values."], "answers": ["Build a home for newcomers", "Not now"]}
+				"A home costs timber and builders' days. A new family brings hands, mouths and its own values.",
+				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])]], "answers": ["Build a home for newcomers", "Not now"]}
 		CALLING:
 			var building_type: String = str(record["building"])
 			var holding: Building = FamilyInitiative.get_holding(city, household)
@@ -619,6 +731,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "%s asks for food from the stores" % name, "lines": [
 				"It is going hungry and its own food is spent.",
 				"%d food feeds its %d people for %d days. The community holds %d." % [amount, household.total_population, int(EconomyBalance.RELIEF_PETITION_DAYS), TownLedger.get_community(city, "food")],
+				"After giving, the community keeps %d days of the town's eating." % maxi(0, floori(float(get_reading(city, record)["after_days"]))),
 				"Others will judge whether it was fair."], "answers": ["Give %d food" % amount, "Refuse"]}
 		LAND:
 			return {"title": "%s has nowhere to build a home" % name, "lines": [
@@ -630,14 +743,22 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"No family makes %s, and the town will run short within the season." % WORK_NAMES[activity],
 				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."], "answers": ["Back it", "Decline"]}
 		NEWCOMER:
-			var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
+			var reading: Dictionary = get_reading(city, record)
 			var defining: Array[String] = []
-			for value_id: String in CultureValues.get_defining_values(household.values, counts, city.households.size(), 3):
+			for value_id: String in reading["values"]:
 				defining.append(CultureValues.get_display_name(value_id))
-			return {"title": "%s has arrived and asks to stay" % name, "lines": [
+			var lines: Array = [
 				"%d people, %s." % [household.total_population, household.family_trade],
 				"They hold to %s." % (", ".join(defining) if not defining.is_empty() else "the ways of the region"),
-				"Turned away, they leave at once and the house stands empty."], "answers": ["Welcome them", "Turn them away"]}
+				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
+			# FL3: brought to the council after living here a while, so turning it away costs more.
+			if record.has("arrived"):
+				var work: String = str(reading["work"])
+				lines.insert(0, "Has lived here %d days%s." % [int(reading["days_here"]), " and works " + FamilyInitiative.describe_type(work) if work != "" else ""])
+				lines.append("Turned away, they leave at once, their house stands empty and their work goes to whoever takes it up.")
+			else:
+				lines.append("Turned away, they leave at once and the house stands empty.")
+			return {"title": "%s %s and asks to stay" % [name, "lives here" if record.has("arrived") else "has arrived"], "lines": lines, "answers": ["Welcome them", "Turn them away"]}
 	return {"title": name, "lines": [], "answers": ANSWERS[str(record["kind"])]}
 
 static func get_council_lines(city: City) -> Array:
@@ -645,4 +766,5 @@ static func get_council_lines(city: City) -> Array:
 	if TownCompact.is_set(city):
 		lines.append("Families may draw on %d%% of what the community holds; the rest is kept for families in danger." % int(round(TownRelease.get_release(city) * 100.0)))
 	lines.append("Wisdoms held: %d." % city.social.wisdoms.size())
+	lines.append_array(TownPolicies.get_council_lines(city))
 	return lines

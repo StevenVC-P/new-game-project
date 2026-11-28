@@ -58,6 +58,16 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # FL2: non-urgent petitions wait for the council and open with it, urgent ones still come as they arise, the
 # calling card's cost against a hand computation, the FL1 switches, and what waits surviving a save
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_fl2_validation.gd
+# FL3: newcomers noted on arrival and brought first to the council, the honest card, those not brought staying,
+# fl1_newcomers_on_arrival and fl1_petition_pacing restoring FL2 and FL1, and the waiting surviving a save
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/fl3_newcomers_validation.gd
+# POL1a standing policies (meta pol1a_policies): unlock at Hamlet, each rule answering or passing up, the answer
+# the player's own, institutions pausing a rule, misfires and capped reviews, no rule set playing exactly as
+# without policies, a mid-season save playing on, the Policies section, and (in the real game, about 60 s) the
+# council card's Review policies opening it through main.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_policies_validation.gd
+# Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, with --meta=pol1a_policies
+.\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=fertile_valley,forested --starts=1 --years=2 --policies=policy --meta=pol1a_policies --compact=shared --attention-log=test-logs/pol1a" -Filter '^\[DIV\] (TOWN|SUM|INV)'
 # How often a player decides and how much play matters: matched batches with attention logs, players none, careless,
 # led, and the petition players generous, strict, wise, led_wise (divergence_check.gd options); then the tables
 .\scripts\run_divergence.ps1 -Label FLP1 -Conditions ordinary -Policies none,careless,led,generous,strict,wise,led_wise -Starts 3 -Years 5 -Extra "--compact=shared --attention-log=<dir>"
