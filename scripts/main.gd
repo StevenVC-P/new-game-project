@@ -85,7 +85,7 @@ var pending_site_survey: Array[String] = []
 # What the pending site's land means for the founders, and how it differs from the last site looked
 # at (SiteSurvey assessment; GEO1b). The last site's numbers live only here, never in a save; a site
 # surveyed again keeps the comparison it had.
-var pending_site_meaning: Array[String] = []
+var pending_site_meaning: Array[Dictionary] = []
 var last_surveyed_site: Dictionary = {}
 var site_compared_with: Dictionary = {}
 # The founding compact for the new town (TownCompact preset). Founding from the window starts at
@@ -430,6 +430,9 @@ func _ensure_world_map_view() -> void:
 	else:
 		world_map_data = WorldGenerator.build(resolve_world_seed())
 		print("World seed: ", world_map_data.world_seed)
+	# A new world's sites are never compared with another world's.
+	last_surveyed_site = {}
+	site_compared_with = {}
 	world_map_layer = CanvasLayer.new()
 	world_map_layer.layer = 1
 	add_child(world_map_layer)
@@ -1141,8 +1144,7 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	if last_surveyed_site.is_empty() or last_surveyed_site["site"] != assessment["site"]:
 		site_compared_with = last_surveyed_site
 	last_surveyed_site = assessment
-	pending_site_meaning = SiteSurvey.get_meaning_lines(assessment)
-	pending_site_meaning.append_array(SiteSurvey.get_comparison_lines(assessment, site_compared_with))
+	pending_site_meaning = SiteSurvey.get_meaning_entries(assessment, site_compared_with)
 
 func clear_pending_founding_tile() -> void:
 	pending_founding_tile = Vector2i(-1, -1)

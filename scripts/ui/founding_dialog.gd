@@ -51,9 +51,9 @@ func get_action_at(mouse_pos: Vector2) -> Dictionary:
 	return {}
 
 # Draws the window centred in `area`; `site_lines` are the site's character and survey, and
-# `meaning_lines` what the land will mean for the founders and how it differs from the last site
-# looked at (SiteSurvey.get_meaning_lines, get_comparison_lines; sprint GEO1b). Long lines wrap.
-func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, meaning_lines: Array[String] = []) -> void:
+# `meaning` what the land will mean for the founders and how it differs from the last site looked at
+# (SiteSurvey.get_meaning_entries, {"text", "rank"}; sprint GEO1b). Long lines wrap.
+func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, meaning: Array[Dictionary] = []) -> void:
 	action_options.clear()
 	if not open_state:
 		return
@@ -64,12 +64,8 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), 0.0)
 	var width: float = size.x - PADDING * 2.0
 	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
-	var meaning_rows: Array[String] = wrap_lines(font, meaning_lines, width)
 	var founder_count: int = founders.size() if trades_shown else 0
-	# In a short window, the meaning gives way to its last lines (the first hardship, the comparison)
-	# before the window outgrows the map.
-	while not meaning_rows.is_empty() and get_height(site_rows.size(), founder_count, meaning_rows.size()) > area.size.y - 16.0:
-		meaning_rows.remove_at(0)
+	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - get_height(site_rows.size(), founder_count))
 	size.y = get_height(site_rows.size(), founder_count, meaning_rows.size())
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
@@ -128,7 +124,26 @@ func get_height(site_line_count: int, founder_count: int, meaning_line_count: in
 	var meaning: float = MEANING_GAP + LINE * (meaning_line_count + 1) if meaning_line_count > 0 else 0.0
 	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 
-# Lines broken at spaces to fit `width` at the window's font size.
+# The meaning's rows that fit in `room` pixels (its heading included): in a short window the lowest
+# ranked lines give way first (the comparison, then wild food; SiteSurvey.RANK_*), the later of two
+# alike first, so fuel and food stay longest. Reading order is kept.
+static func fit_meaning(font: Font, meaning: Array[Dictionary], width: float, room: float) -> Array[String]:
+	var kept: Array[Dictionary] = meaning.duplicate()
+	while not kept.is_empty():
+		var rows: Array[String] = []
+		for entry: Dictionary in kept:
+			rows.append_array(wrap_lines(font, [str(entry["text"])] as Array[String], width))
+		if MEANING_GAP + LINE * (rows.size() + 1) <= room:
+			return rows
+		var lowest: int = kept.size() - 1
+		for i in range(kept.size() - 1, -1, -1):
+			if int(kept[i]["rank"]) < int(kept[lowest]["rank"]):
+				lowest = i
+		kept.remove_at(lowest)
+	return [] as Array[String]
+
+# Lines broken at spaces to fit `width` at the window's font size; continuation rows are indented
+# and measured with their indent.
 static func wrap_lines(font: Font, lines: Array[String], width: float) -> Array[String]:
 	var rows: Array[String] = []
 	for line: String in lines:

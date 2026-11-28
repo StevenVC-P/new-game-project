@@ -225,11 +225,26 @@ static func get_hardship(assessment: Dictionary) -> String:
 
 static func get_meaning_lines(assessment: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
-	lines.append(_fuel_text(assessment))
-	lines.append(_food_text(assessment))
-	var wild: String = _wild_food_text(assessment)
-	if wild != "":
-		lines.append(wild)
+	for entry: Dictionary in get_meaning_entries(assessment):
+		lines.append(str(entry["text"]))
+	return lines
+
+# How long each kind of line holds its place in a window too short for them all: the lowest rank
+# gives way first (the comparison, then wild food), fuel and food last.
+const RANK_COMPARISON: int = 0
+const RANK_WILD_FOOD: int = 1
+const RANK_LACKS: int = 2
+const RANK_INVITES: int = 3
+const RANK_HARDSHIP: int = 4
+const RANK_FOOD: int = 5
+const RANK_FUEL: int = 6
+
+# The meaning lines in reading order, each {"text", "rank"}; with `previous`, the comparison last.
+static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {}) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	entries.append({"text": _fuel_text(assessment), "rank": RANK_FUEL})
+	entries.append({"text": _food_text(assessment), "rank": RANK_FOOD})
+	entries.append({"text": _wild_food_text(assessment), "rank": RANK_WILD_FOOD})
 	var invites: Array[String] = []
 	var lacks: Array[String] = []
 	var stone: bool = int(assessment["stone_tiles"]) > 0
@@ -252,11 +267,13 @@ static func get_meaning_lines(assessment: Dictionary) -> Array[String]:
 	elif not clay:
 		lacks.push_front("No clay: no bricks")
 	if not invites.is_empty():
-		lines.append("The land invites " + "; ".join(invites) + ".")
+		entries.append({"text": "The land invites " + "; ".join(invites) + ".", "rank": RANK_INVITES})
 	if not lacks.is_empty():
-		lines.append(". ".join(lacks) + ".")
-	lines.append(_hardship_text(assessment))
-	return lines
+		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})
+	entries.append({"text": _hardship_text(assessment), "rank": RANK_HARDSHIP})
+	for line: String in get_comparison_lines(assessment, previous):
+		entries.append({"text": line, "rank": RANK_COMPARISON})
+	return entries
 
 static func _fuel_text(assessment: Dictionary) -> String:
 	var seasons: Array = assessment["cold_seasons"]
@@ -292,20 +309,21 @@ static func _food_text(assessment: Dictionary) -> String:
 	var needed: int = int(assessment["farms_needed"])
 	if room == 0:
 		return "Food: no room for a field near the heart; the founders need %d, so food must come from farther off or the wild." % needed
-	return "Food: farmland near the heart for about %d field%s; the founders need %d (a field feeds %s)." % [room, "" if room == 1 else "s", needed, _families(float(assessment["field_families"]))]
+	# Open farmland lies in patches that don't all pack into whole fields: an upper bound.
+	return "Food: farmland near the heart for at most about %d field%s; the founders need %d (a field feeds %s)." % [room, "" if room == 1 else "s", needed, _families(float(assessment["field_families"]))]
 
 static func _wild_food_text(assessment: Dictionary) -> String:
 	var parts: Array[String] = []
 	var fishers: int = int(assessment["fishers"])
 	var hunters: int = int(assessment["hunters"])
 	if fishers > 0:
-		parts.append("fishing water by the heart for %d fisher%s, each feeding %s" % [fishers, "" if fishers == 1 else "s", _families(float(assessment["fisher_families"]))])
+		parts.append("fishing water by the heart for up to %d fisher%s, each feeding %s" % [fishers, "" if fishers == 1 else "s", _families(float(assessment["fisher_families"]))])
 	elif int(assessment["water_near"]) > 0:
 		parts.append("a little water by the heart, short of a fisher's full catch")
 	elif int(assessment["water_tiles"]) > 0:
 		parts.append("fishing water only farther than %d tiles from the heart" % int(NEAR_HEART_TILES))
 	if hunters > 0:
-		parts.append("game near the heart for %d hunter%s, each feeding %s" % [hunters, "" if hunters == 1 else "s", _families(float(assessment["hunter_families"]))])
+		parts.append("game near the heart for up to %d hunter%s, each feeding %s" % [hunters, "" if hunters == 1 else "s", _families(float(assessment["hunter_families"]))])
 	elif int(assessment["woods_tiles"]) >= EconomyBalance.HUNTER_FULL_WOODS_TILES:
 		parts.append("game only farther out")
 	if parts.is_empty():
@@ -316,6 +334,8 @@ static func _wild_food_text(assessment: Dictionary) -> String:
 static func _hardship_text(assessment: Dictionary) -> String:
 	match str(assessment["hardship"]):
 		"fuel":
+			if int(assessment["timber_near"]) == 0:
+				return "Likely first hardship: firewood. No woods stand near the heart to burn."
 			return "Likely first hardship: firewood. The woods near the heart may be burnt through in %s." % _years(float(assessment["fuel_years"]))
 		"food":
 			return "Likely first hardship: hunger. The land near the heart may feed only about %d people, the founders being %d." % [roundi(float(assessment["people_fed_near"])), int(assessment["people"])]

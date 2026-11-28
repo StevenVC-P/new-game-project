@@ -20,10 +20,11 @@ In the matched comparison (`PLAYER_AUTHORITY_INVESTIGATION.md`, section 9), luck
   - Picking a site opens the "Prepare the founding" window (`FoundingDialog`; owner, 2026-11-10). It shows:
     - the site: its survey (what the land holds), then "What this land means" (`SiteSurvey.get_assessment`, sprint GEO1b), read from the same town map, the climate and the economy's numbers, judged within 12 tiles of the heart (twice a woodcutter's full reach):
       - winter fuel: the founders' yearly hearth wood (TownFuel's rule) against the years of it standing in the woods near the heart;
-      - food: fields the near farmland holds against the fields the founders need, and fishers and hunters the near water and woods sustain (each feeding about two families);
+      - food: at most how many fields the near farmland holds (patches don't all pack into whole fields) against the fields the founders need, and up to how many fishers and hunters the near water and woods sustain (each feeding about two families of four);
       - what the land invites (quarries and stone homes, lime, bricks, wool) and lacks ("No stone: homes of timber or brick");
       - the likely first hardship: firewood when the near woods hold under 10 years of hearth wood, hunger when the near land feeds under twice the founders, whichever is tighter; otherwise none stands out;
       - against the last site looked at: winters, farmland, woods (in years of fuel, or timber where one site burns none), fishing water, stone and clay. The last site's numbers live only in the window's state, never in a save; a site looked at again is not compared with itself.
+      - In a window too short for it all, the comparison gives way first, then wild food, what the land lacks and invites, and the hardship; fuel and food stay longest.
       - It only reads (roadmap settled decision 3: assessment reveals conditions and never changes them). Its thresholds are survey wording, not rules the game plays by.
     - the founding compact;
     - the six founding families, each with its life stage, size and callings, and a row of trade chips (Own, Farm, Wood, Tools, Fish, Hunt, Herd).

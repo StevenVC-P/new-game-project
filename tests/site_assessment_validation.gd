@@ -29,6 +29,9 @@ func run_all() -> void:
 	test_a_generated_site()
 	test_the_window_keeps_the_last_site()
 	test_long_lines_wrap_inside_the_window()
+	test_a_short_window_keeps_fuel_and_food()
+	test_a_cold_site_without_near_woods()
+	test_heating_on_one_site_only()
 	if failure_count > 0:
 		push_error("Site assessment validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -111,8 +114,8 @@ func test_a_cold_wooded_site() -> void:
 	var text: String = "\n".join(SiteSurvey.get_meaning_lines(a))
 	print(text)
 	_check(text.contains("Long winters, autumn to spring: the founders' hearths burn about 756 wood a year; the woods near the heart hold about 7 years of it."), "the fuel line gives the numbers")
-	_check(text.contains("farmland near the heart for about 12 fields; the founders need 3 (a field feeds about two families)"), "the food line gives the numbers")
-	_check(text.contains("Game near the heart for 1 hunter"), "game near the heart is named")
+	_check(text.contains("farmland near the heart for at most about 12 fields; the founders need 3 (a field feeds about two families)"), "the food line gives the numbers")
+	_check(text.contains("Game near the heart for up to 1 hunter"), "game near the heart is named")
 	_check(text.contains("No stone or clay: homes of timber"), "what the land lacks is named")
 	_check(text.contains("wool for clothing"), "pasture invites wool")
 	_check(text.contains("Likely first hardship: firewood"), "the hardship line names firewood")
@@ -128,7 +131,7 @@ func test_a_warm_open_site() -> void:
 	var text: String = "\n".join(SiteSurvey.get_meaning_lines(b))
 	print(text)
 	_check(text.contains("Mild winters: hearths need no firewood, and no woods stand near the heart."), "the fuel line says no hearth wood")
-	_check(text.contains("Fishing water by the heart for 2 fishers, each feeding about two families"), "fishing water: a fisher feeds two families")
+	_check(text.contains("Fishing water by the heart for up to 2 fishers, each feeding about two families"), "fishing water: a fisher feeds two families")
 	_check(text.contains("quarries and stone homes") and text.contains("lime from the limestone") and text.contains("bricks from the clay"), "stone, lime and clay invite their work")
 	_check(not text.contains("No stone") and not text.contains("No clay"), "nothing it holds is called lacking")
 	_check(text.contains("No early hardship stands out"), "the hardship line says none stands out")
@@ -206,9 +209,9 @@ func test_the_window_keeps_the_last_site() -> void:
 	main.tiles = make_region_tiles()
 	main.cities = [] as Array[City]
 	_check(main.set_pending_founding_tile(Vector2i(35, 35)), "a first site is picked")
-	_check(not main.pending_site_meaning.is_empty() and not "\n".join(main.pending_site_meaning).contains("Against the last site"), "the first site has meaning but nothing to compare")
+	_check(not main.pending_site_meaning.is_empty() and not meaning_text(main.pending_site_meaning).contains("Against the last site"), "the first site has meaning but nothing to compare")
 	_check(main.set_pending_founding_tile(Vector2i(20, 20)), "a second site is picked")
-	_check("\n".join(main.pending_site_meaning).contains("Against the last site"), "the second site compares with the first")
+	_check(meaning_text(main.pending_site_meaning).contains("Against the last site"), "the second site compares with the first")
 	main.clear_pending_founding_tile()
 	_check(main.pending_site_meaning.is_empty() and not main.last_surveyed_site.is_empty(), "clearing the site keeps the last site's numbers")
 	_check(main.set_pending_founding_tile(Vector2i(20, 20)), "the second site is picked again")
@@ -224,8 +227,50 @@ func test_long_lines_wrap_inside_the_window() -> void:
 	_check(rows.size() >= lines.size(), "wrapping never drops a line")
 	for row: String in rows:
 		_check(font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, FoundingDialog.FONT_SIZE).x <= width, "a wrapped row fits the window: " + row)
+	# Narrow, with many continuation rows: each is measured with its indent.
+	for row: String in FoundingDialog.wrap_lines(font, lines, 260.0):
+		_check(font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, FoundingDialog.FONT_SIZE).x <= 260.0, "an indented row fits a narrow window: " + row)
 	var dialog: FoundingDialog = FoundingDialog.new()
 	_check(dialog.get_height(7, 0, rows.size()) == dialog.get_height(7, 0) + FoundingDialog.MEANING_GAP + FoundingDialog.LINE * (rows.size() + 1), "the window grows by the meaning's rows and heading")
+
+# In a short window the comparison gives way first, then wild food; fuel and food stay longest, and
+# what stays keeps its reading order.
+func test_a_short_window_keeps_fuel_and_food() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var entries: Array[Dictionary] = SiteSurvey.get_meaning_entries(cold(), warm())
+	_check(entries.size() == 7 and int(entries[-1]["rank"]) == SiteSurvey.RANK_COMPARISON, "seven lines, the comparison last")
+	var wide: float = 100000.0
+	var all: Array[String] = FoundingDialog.fit_meaning(font, entries, wide, 10000.0)
+	_check(all.size() == 7, "a tall window shows every line")
+	var five: Array[String] = FoundingDialog.fit_meaning(font, entries, wide, FoundingDialog.MEANING_GAP + FoundingDialog.LINE * 6)
+	_check(five.size() == 5 and five[0].begins_with("Long winters") and five[1].begins_with("Food:") and five[2].begins_with("The land invites") and five[4].begins_with("Likely first hardship"), "five rows drop the comparison and wild food: " + str(five))
+	var two: Array[String] = FoundingDialog.fit_meaning(font, entries, wide, FoundingDialog.MEANING_GAP + FoundingDialog.LINE * 3)
+	_check(two.size() == 2 and two[0].begins_with("Long winters") and two[1].begins_with("Food:"), "two rows keep fuel and food: " + str(two))
+	_check(FoundingDialog.fit_meaning(font, entries, wide, 10.0).is_empty(), "no room, no meaning")
+
+# A cold site with no woods near the heart: the lines agree there is nothing near to burn.
+func test_a_cold_site_without_near_woods() -> void:
+	var map: Array = cold_wooded_map()
+	fill(map, Vector2i(28, 12), Vector2i(37, 15), {"has_trees": false})
+	var a: Dictionary = SiteSurvey.get_assessment(map, null, climate(0.35), PEOPLE)
+	_check(int(a["timber_near"]) == 0 and str(a["hardship"]) == "fuel", "no near woods on a cold site: firewood first")
+	var text: String = "\n".join(SiteSurvey.get_meaning_lines(a))
+	_check(text.contains("no woods stand near the heart.") and text.contains("Likely first hardship: firewood. No woods stand near the heart to burn."), "both lines say no woods stand near: " + text)
+	_check(not text.contains("burnt through"), "nothing near is said to be burnt through")
+
+# One site heats and the other doesn't: woods compare in timber, never in years of fuel.
+func test_heating_on_one_site_only() -> void:
+	var map: Array = warm_open_map()
+	fill(map, Vector2i(28, 12), Vector2i(37, 13), {"has_trees": true})
+	var warm_wooded: Dictionary = SiteSurvey.get_assessment(map, null, climate(0.8), PEOPLE)
+	_check(int(warm_wooded["timber_near"]) == 20 * EconomyBalance.TIMBER_PER_TILE, "20 near wooded tiles on the warm site")
+	var warm_vs_cold: String = "\n".join(SiteSurvey.get_comparison_lines(warm_wooded, cold()))
+	var cold_vs_warm: String = "\n".join(SiteSurvey.get_comparison_lines(cold(), warm_wooded))
+	_check(warm_vs_cold.contains("fewer woods (-2,700 timber)") and cold_vs_warm.contains("more woods (+2,700 timber)"), "timber compares both ways: " + warm_vs_cold + " / " + cold_vs_warm)
+	_check(not warm_vs_cold.contains("years of fuel") and not cold_vs_warm.contains("years of fuel"), "no years of fuel where one site burns none")
+
+func meaning_text(entries: Array[Dictionary]) -> String:
+	return "\n".join(entries.map(func(entry: Dictionary) -> String: return str(entry["text"])))
 
 func make_region_tiles() -> Array:
 	var generated: Array = []

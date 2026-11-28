@@ -44,7 +44,7 @@ func run() -> void:
 		return
 	main.set_pending_founding_tile(sites[0])
 	main.set_pending_founding_tile(sites[1])
-	print("[CAPTURE] sites ", sites, "\n", "\n".join(main.pending_site_meaning))
+	print("[CAPTURE] sites ", sites, "\n", "\n".join(main.pending_site_meaning.map(func(entry: Dictionary) -> String: return str(entry["text"]))))
 	main.apply_region_action({"action": "open_founding_dialog"})
 	main.queue_redraw()
 	await settle(main)
