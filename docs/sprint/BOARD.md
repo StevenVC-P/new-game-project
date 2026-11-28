@@ -24,7 +24,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Backlog
 | id | opportunity | value | cost | risk | depends on | status |
 |---|---|---|---|---|---|---|
-| FL2 | Calling's cost on its card (9b), non-urgent petitions held for the council (10), pause only for councils and urgent petitions; then FL2's measure (12) | H - the owner's open first group; fixes the trap and adds spikes | M | main.gd pause, petitions saves | base gate | next |
+| FL2 | (done, measured) Calling's cost on its card (9b), non-urgent petitions held for the council (10), pause only for councils and urgent petitions; then FL2's measure (12) | H - the owner's open first group; fixes the trap and adds spikes | M | main.gd pause, petitions saves | base gate | next |
 | IND1 | Industries wave 1 (brief `docs/sprint/briefs/IND1_industries.md`): IND1a cloth + honest soft needs; IND1b pottery, jars, spoilage; later leather, smoking, flax, milling | H - mission priority 1 | L | economy numbers, city.gd | brief done | IND1a active |
 | GEO1 | Geography the player reads: overlays (soil, water, deposits, woods, pasture) and site comparison | H - mission priority 2; the owner's "site vs play" test needs a readable site | M | town map view | TOWN_MAP.md | idea |
 | SCALE1 | What breaks as a town grows: run towns to 100 / 500 / 2,000 people, measure food per worker, travel share, wood radius, labour, cost per day | H - mission priority 3, evidence before mechanics | M | none (harness) | none | idea |
@@ -32,6 +32,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | STORE1 | Storage and spoilage: granary, pots, preservation make surplus keep | M - links pottery and preservation to winter | M | town_food | IND1 | idea |
 | IRON1 | S15 iron and S16 tool tiers (Phase 3 Track D, authorized) | M | L | tools economy | IND1 charcoal | idea |
 | FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
+| FL3 | Newcomers brought to the council too (meta, default off): councils become the spike, newcomer pauses go; measure as FL2M | H - FL2M: pauses still every 2.5-2.8 min, from newcomers; spikes weak | S | petitions saves | FL2 | next |
 | TOOL0 | run_divergence.ps1: report failed runs instead of a false `finished`; import a fresh worktree before running | M - false results are costly | S | none | none | next |
 | DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
 
