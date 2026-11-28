@@ -32,6 +32,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | STORE1 | Storage and spoilage: granary, pots, preservation make surplus keep | M - links pottery and preservation to winter | M | town_food | IND1 | idea |
 | IRON1 | S15 iron and S16 tool tiers (Phase 3 Track D, authorized) | M | L | tools economy | IND1 charcoal | idea |
 | FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
+| POL1 | Standing policies unlocked by settlement tier that answer petitions automatically, growing more complex (owner direction 2026-11-28); brief first | H - scales the player's role without micromanagement | M | petitions, settlement stage | FL3 | next (brief) |
 | FL3 | Newcomers brought to the council too (meta, default off): councils become the spike, newcomer pauses go; measure as FL2M | H - FL2M: pauses still every 2.5-2.8 min, from newcomers; spikes weak | S | petitions saves | FL2 | next |
 | TOOL0 | run_divergence.ps1: report failed runs instead of a false `finished`; import a fresh worktree before running | M - false results are costly | S | none | none | next |
 | DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
@@ -52,6 +53,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - SCALE1: `tests/sim/growth_pressure_check.gd`, growth stand-in, `--arrivals=K` boom stressor, SNAP/LIMIT/END lines. Merge fd1aec8. Deterministic (--repeat). Test-only.
 
 ## Decisions
+- 2026-11-28 owner: "go with your recommendations" on all twelve questions: (1) newcomers wait for the council (FL3); (2) FL2 becomes the game's play once FL3 is measured; (3) the ladder stays on where families lead (decision 11); (4) cloth, not raw wool, meets clothing and (5) the honest soft-need count, default on after matched runs on fed towns hold; (6) the store keeps its jars before homes get pots, a rule; (7) families' own tools pay upkeep when the community's run out and (8) workshops buy inputs at market, default on after measurement; (9) an empty toolmaker doesn't count as a producer; (10) water fetching costs time, behind a switch first; (11) only the player digs wells at first; (12) the stray file deleted (done). Still no merge to develop without the owner's word.
+- 2026-11-28 owner, new direction: as towns reach higher tiers, unlock standing policies that answer petitions automatically, growing more complex or adding levers (POL1).
 - 2026-11-27 parallel work: two engineers may hold different sections of one shared file (FL2: petition constants; IND1a: a new section of economy_balance.gd); no two engineers on city.gd, household.gd, main.gd or persistence at once - wall-clock gain, and merges conflict only by section; reversible by serializing.
 - 2026-11-27 start: the owner hadn't run `sprint.ps1 start`; the director ran it (dry run first, clean), from chore/autonomous-studio + feature/families-lead-play, so the lock and hooks were in place before any work - it only adds safeguards; reversible by the owner's `sprint.ps1 end`.
 
@@ -70,12 +73,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
 ## Waiting on the owner
-- FL-9/10 (decisions 9 and 10, `docs/FAMILIES_LEAD_PLAY.md`): FL2 is built (default on, metas restore FL1) and measured: the calling trap is gone (answering no longer costs the town), but councils don't yet make spikes and pauses still come every 2.5-2.8 minutes, now mostly from newcomers. Options: (a) adopt FL2 as is; (b) FL2 plus newcomers brought to the council too (they're not urgent: an arrival can wait a few weeks) and auto-pause only for councils and relief; (c) revert to FL1. Recommended: (b), measured the same way before merging. Evidence: `docs/sprint/results/FL2_measure.md`. Meanwhile: FL2 stays on in the sprint build.
-- IND1-1: should cloth rather than raw wool meet the clothing need by default? Recommended: yes, after arm C's measure. Meanwhile: behind `ind1_cloth`, default off.
-- IND1-2: should the honest soft-need count be the default? Recommended: yes; arm B shows its cost first. Meanwhile: `ind1_needs`, default off.
-- TOOLS-1: should holdings' upkeep and workshops' inputs reach families' own goods through the market (`upkeep_tools_reach`, `workshop_inputs_at_market`)? It changes the property model's upkeep rule and the market's wants (touches the tax-and-release direction and open decision 1). Recommended: yes if TOOLS2's matched runs show towns keep tools without free transfers. Meanwhile: built behind metas, default off.
-- TOOLS-2: an empty toolmaker no longer counting as a producer (`vacant_not_producer`, tools only) is the parked "tool gap". Recommended: on, with the measure. Meanwhile: behind a meta, default off.
-- IND1-3: the store keeps its jars before homes get pots - a rule or a council lever? Recommended: a rule for now (IND1b).
+- (none open: the owner answered all twelve on 2026-11-28; see Decisions)
 
 ## Sprint report
 (Written at close, for the owner: what changed, evidence, costs, decisions made, decisions waiting, what to playtest.)
