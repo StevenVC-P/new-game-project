@@ -18,6 +18,9 @@ const TOOL_KEYS: Dictionary = {
 	"hunter": "U", "watch_post": "O", "herder": "H", "plot": "P", "clear_woods": "C", "protect_woods": "V", "till_land": "F",
 	"road": "G", "work_ground": "K", "residential": "N",
 }
+# The key that cycles the map's lenses (TownLenses), mirroring main.gd's KEY_Z; not a tool, so
+# tests/town_lenses_validation.gd presses it rather than the shortcut test above.
+const LENS_KEY: String = "Z"
 const DESIGNATIONS: Array[String] = [TownConstruction.PLOT, TownInfluence.WORK_GROUND, TownWoodland.CLEAR, TownWoodland.PROTECT, TownFarmland.TILL]
 # Communal infrastructure: what families leading their own work still look to the community for.
 const SHARED_WORKS: Array[String] = [TownConstruction.ROAD, Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]
@@ -71,7 +74,7 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_project_blocks(city))
 
 	var keys: Array = []
-	for line: String in ["1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", "Space pauses; I switches the town's rules"]:
+	for line: String in ["1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})

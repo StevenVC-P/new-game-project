@@ -222,6 +222,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Town map: generator (determinism, follows the region, floors) and the view in the real flow (fit, coordinates, click/drag/wheel)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_map_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_map_view_validation.gd
+# Map lenses (docs/TOWN_MAP.md, Lenses): each lens's tiles, values and summary on a small town, reading changes nothing,
+# the view reads only on a change or a new day, Z cycles them in the real game and Esc closes; screenshots need a window
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_lenses_validation.gd
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/town_lens_capture.gd -- <output_dir>
 
 # Town sidebar (docs/TOWN_UI.md): layout, every page from a new and a grown town without changing it, attention from state,
 # tabs, wheel, buttons and family focus by real clicks, the footer, every shortcut the Planning page lists, starting land at
