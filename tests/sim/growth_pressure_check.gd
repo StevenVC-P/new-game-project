@@ -491,10 +491,17 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 		proper += 1
 		by_hand += 1 if building.is_working_by_hand() else 0
 		worn += 1 if building.maintenance_level < 50 else 0
+	# Families' tools by the work of the family holding them.
+	var tools_by_work: Dictionary = {}
+	for household: Household in town.households:
+		var held: int = TownLedger.get_share(household, "tools")
+		if held > 0:
+			var work: String = TownDemographics.occupation_of(town, household)
+			tools_by_work[work] = int(tools_by_work.get(work, 0)) + held
 	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "day": day, "year": roundi(float(day + 1) / YEAR_DAYS),
 		"people": town.get_total_population(), "households": town.households.size(), "working_adults": adults,
 		"food_ratio": snappedf(made / maxf(0.01, need), 0.001), "food_per_working_adult": snappedf(made / maxf(1.0, adults), 0.001),
-		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools")},
+		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
 		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
 		"market_traded": town.market_traded.duplicate()}
 	give_back_caches(town, saved)

@@ -137,6 +137,7 @@ func test_farmer_buys_tools_at_market() -> void:
 	var stocked_pair: Array[Household] = farmer_and_toolmaker(stocked, 2000)
 	stocked.add_resource("tools", int(stocked.influence.get_protected_reserve()["tools"]), "made")
 	_check(int(TownMarket.get_wants(stocked, stocked_pair[0]).get("tools", 0)) == 0, "a farmer wants no tools while the community holds its reserve")
+	_check(TownMarket.get_keep(stocked, stocked_pair[1], "tools") == 0 and int(TownMarket.get_offers(stocked, stocked_pair[1]).get("tools", 0)) == 20, "and the toolmaker keeps none back for its upkeep then: it offers all 20")
 
 func test_a_poor_family_stays_short() -> void:
 	var city: City = town(["upkeep_tools_reach"])
@@ -189,6 +190,14 @@ func test_inputs_net_of_the_community() -> void:
 	var idle_pair: Array[Household] = toolmaker_and_woodcutter(idle)
 	FamilyInitiative.get_holding(idle, idle_pair[0]).maintenance_level = 0
 	_check(TownMarket.get_workshop_input_need(idle, idle_pair[0], "wood") == 0, "a workshop that can't work wants no inputs")
+	# A carver uses wood and tools; it buys its wood, but tools only through upkeep_tools_reach.
+	var carving: City = town(["workshop_inputs_at_market"])
+	var carver: Household = carving.households[0]
+	place(carving, "carver", Vector2i(12, 12), carver)
+	TownLedger.credit(carving, carver, "food", 3000, "made")
+	_check(TownMarket.get_workshop_input_need(carving, carver, "wood") > 0, "a carver wants wood for its work")
+	_check(TownMarket.get_workshop_input_need(carving, carver, "tools") == 0 and int(TownMarket.get_wants(carving, carver).get("tools", 0)) == 0, "but no tools: a workshop's tools aren't bought at market")
+	_check(not HouseholdEffort.get_needs(carving, carver).has("tools"), "nor counted in its needs")
 
 func test_vacant_toolmaker_is_no_producer() -> void:
 	for on: bool in [false, true]:
