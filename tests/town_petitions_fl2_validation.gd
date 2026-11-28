@@ -50,6 +50,8 @@ func town() -> City:
 	city.influence.enabled = true
 	city.social.set_enabled(true)
 	city.set_meta("economy_no_proficiency_effects", true)
+	# FL2's newcomers, who ask on arrival (FL3 has them wait for the council: tests/fl3_newcomers_validation.gd).
+	city.set_meta("fl1_newcomers_on_arrival", true)
 	city.resources["wood"] = 500
 	city.resources["tools"] = 200
 	TownCompact.set_preset(city, "shared")

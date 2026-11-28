@@ -241,8 +241,14 @@ static func play(city: City, days: int) -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 
+# Saved fields added after TOOLS2 (POL1a: FL3 and standing policies), left out of the comparison.
+const ADDED_CITY_FIELDS: Array[String] = ["newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled"]
+
 static func fingerprint(city: City) -> String:
-	return var_to_str(GameState.capture_city(city)).md5_text()
+	var data: Dictionary = GameState.capture_city(city)
+	for key: String in ADDED_CITY_FIELDS:
+		(data["fields"] as Dictionary).erase(key)
+	return var_to_str(data).md5_text()
 
 func test_off_is_unchanged() -> void:
 	var off: City = make_reference()

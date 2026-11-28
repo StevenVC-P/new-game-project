@@ -53,6 +53,11 @@ extends SceneTree
 #   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom),
 #   led_wise (led, answering as wise). Every other player leaves petitions to lapse. To take the
 #   wise player's choices apart: --meta=wise_refuses_callings, --meta=wise_keeps_release.
+#   Standing policies (POL1a, TownPolicies; set --meta=pol1a_policies), weekly: policy (at each
+#   unlock sets the wise player's rules, answers what they pass up as wise does, and tightens a rule
+#   a step when a misfire brings it up), policy_only (the same rules, answering nothing passed up),
+#   careless_policy (welcomes and gives at 0 days, answering nothing else). With --attention-log each
+#   month's line carries the rules' tallies so far ("policy_counts": "newcomer:welcome:policy" ...).
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -414,6 +419,11 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			var acts: int = int(state.get("player_acts", 0))
 			var line: Dictionary = attention.end_month(town, playing_label, day / Calendar.DAYS_PER_MONTH, acts - int(state.get("acts_counted", 0)))
 			line["acts_by_kind"] = (state.get("acts_by_kind_month", {}) as Dictionary).duplicate()
+			var rule_counts: Dictionary = {}
+			for key: String in town.petition_counts.keys():
+				if key.ends_with(":policy"):
+					rule_counts[key] = town.petition_counts[key]
+			line["policy_counts"] = rule_counts
 			state["acts_by_kind_month"] = {}
 			state["acts_counted"] = acts
 			AttentionObserver.append(attention_log.path_join(playing_label + ".jsonl"), line)
@@ -512,6 +522,15 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
+		"policy", "policy_only", "careless_policy":
+			if day % 7 != 0:
+				return
+			set_policies(city, state, policy)
+			if policy == "policy":
+				for kind: String in TownPolicies.get_kinds():
+					if str(city.policies.get(kind, {}).get("review", "")) != "" and TownPolicies.change(city, {"kind": kind, "change": "step", "steps": 1}):
+						note_act(state, "policy_tightened")
+				answer_petitions(city, state, "wise")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -563,6 +582,20 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 				break
 	TownPetitions.close_council(city)
 	note_act(state, "council")
+
+# The policy stand-ins' rules (POL1a), set once each kind unlocks: the wise player's (its newcomer,
+# homes and relief days, the rules' starting days), or the careless one's, welcome and give at 0 days.
+static func set_policies(city: City, state: Dictionary, policy: String) -> void:
+	for kind: String in TownPolicies.get_kinds():
+		if TownPolicies.get_state(city, kind) != TownPolicies.OFF:
+			continue
+		if policy == "careless_policy" and kind == TownPetitions.SETTLER:
+			continue
+		if not TownPolicies.change(city, {"kind": kind, "change": "set"}):
+			continue
+		note_act(state, "policy_set")
+		if policy == "careless_policy":
+			TownPolicies.change(city, {"kind": kind, "change": "step", "steps": -EconomyBalance.POLICY_DAY_STEPS.size()})
 
 static func choose_wisely(city: City, record: Dictionary) -> String:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))

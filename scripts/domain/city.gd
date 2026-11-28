@@ -126,6 +126,21 @@ var petition_recent: Dictionary = {}
 var council_season: int = -1
 var council_day: int = -1
 var decisions_opened: int = 0
+# FL3 and standing policies (TownPetitions, TownPolicies; docs/sprint/briefs/POL1_standing_policies.md):
+# newcomers waiting for the next council ({"household", "day"}); the player's standing rules, kind ->
+# {"answer", "conditions": {"days"}, "otherwise", "set_day", "suspended", "review", "reviewing"}; the
+# day each tier's rules unlocked ("hamlet" -> day); what the rules did over two seasons (records:
+# day, kind, household, name, answer, by "rule" or "passed", reading, text, checked, misfire); and the
+# values the founders held (value id -> true), for the founders'-values reading. policies_enabled is
+# the town's choice to use standing policies at all (off by default, so a save from before them
+# loads with them off; the meta "pol1a_policies" sets it for comparison runs); switched off, the
+# rules and log are kept.
+var policies_enabled: bool = false
+var newcomers_waiting: Array = []
+var policies: Dictionary = {}
+var policy_unlocked: Dictionary = {}
+var policy_log: Array = []
+var founders_values: Dictionary = {}
 # Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
 # sites; what it has paid, and the days worked for it.
 var commons_relief: bool = false

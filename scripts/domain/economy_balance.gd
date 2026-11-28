@@ -571,6 +571,24 @@ const COUNCIL_DAYS: int = 10
 # brought to a council together, the season's spike of decisions ("two to four" with the council).
 const PETITION_COUNCIL_MAX: int = 3
 
+# --- Policies (TownPolicies, POL1a; docs/sprint/briefs/POL1_standing_policies.md) ---
+# A standing policy answers one kind of petition while its condition holds: days of food (the
+# store's, counting everyone, for newcomers and settlers' homes; the community's after giving, for
+# relief). Its days are set in POLICY_DAY_STEPS, a game convention around the wise stand-in's
+# measured rules (30 and 45 days; tests/sim/divergence_check.gd, choose_wisely), and a new rule
+# starts at POLICY_DEFAULT_DAYS. POLICY_REVIEW_DAYS after each answer by rule the outcome is watched
+# for a misfire; at most POLICY_REVIEWS_MAX rules come up for review at one council. The log keeps
+# POLICY_LOG_DAYS (two seasons), at most POLICY_LOG_MAX entries. A rule's answers show as a notice
+# for POLICY_NOTICE_DAYS, the latest POLICY_NOTICES_SHOWN of them.
+const POLICY_DAY_STEPS: Array[int] = [0, 15, 30, 45, 60, 90]
+const POLICY_DEFAULT_DAYS: Dictionary = {"newcomer": 30, "settler": 45, "relief": 30}
+const POLICY_REVIEW_DAYS: int = 60
+const POLICY_REVIEWS_MAX: int = 2
+const POLICY_LOG_DAYS: int = 180
+const POLICY_LOG_MAX: int = 60
+const POLICY_NOTICE_DAYS: int = 10
+const POLICY_NOTICES_SHOWN: int = 3
+
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
 # toward a town with BANDIT_MONTHLY_CHANCE by how traders reach it, times the town's temptation

@@ -1348,6 +1348,12 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownPetitions.answer(city, int(option_data["id"]), str(option_data["answer"]))
 	elif action == "council_done":
 		TownPetitions.close_council(city)
+	elif action == "policy":
+		TownPolicies.change(city, option_data)
+	elif action == "show_policies":
+		# A view switch: the sidebar's click handler marks the click handled after this returns.
+		SidebarCommunityPage.open_policies(town_sidebar, city, option_data)
+		sync_town_sidebar()
 	elif action == "set_priority":
 		city.influence.set_priority(str(option_data["priority"]))
 	elif action == "make_appeal":
