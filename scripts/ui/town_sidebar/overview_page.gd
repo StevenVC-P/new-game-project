@@ -248,7 +248,10 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var pressure: Dictionary = city.get_pressure_summary()
 	var families_lead: bool = city.influence.enabled
 
-	if resources["food_shortage"] == true:
+	var holders: Dictionary = get_food_holders_card(city) if resources["food_shortage"] == true and city.has_meta(FOOD_CARD_SHOWS_HOLDERS) else {}
+	if not holders.is_empty():
+		cards.append(holders)
+	elif resources["food_shortage"] == true:
 		var lines: Array = ["Families are going hungry. Hardship builds and newcomers stay away."]
 		var buttons: Array = [FARM_BUTTON]
 		if families_lead:
@@ -659,6 +662,53 @@ static func get_food_causes(city: City) -> Array:
 	if hungry > 0:
 		causes.append("%d famil%s already going hungry." % [hungry, "y is" if hungry == 1 else "ies are"])
 	return causes
+
+# The common table bare while families hold food of their own (FOOD2, meta "food_card_shows_holders";
+# FOOD1 fix 1): under a compact the food stays with the families who grew it. The card says who holds
+# the town's food and offers the levers that bring it to the table, the compact's food rate and the
+# release; it says "Food has run out" only while families actually go short. Empty when families
+# hold no food of their own (the card is then the usual one). Off by default.
+const FOOD_CARD_SHOWS_HOLDERS: String = "food_card_shows_holders"
+
+static func get_food_holders_card(city: City) -> Dictionary:
+	var own: float = 0.0
+	var food_workers_own: float = 0.0
+	var hungry: int = 0
+	for household: Household in city.households:
+		var held: float = HouseholdEconomy.get_own_food(household)
+		own += held
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_FOOD:
+			food_workers_own += held
+		hungry += 1 if household.short_days_this_month > 0 else 0
+	if own < 1.0:
+		return {}
+	var community: float = float(TownLedger.get_community(city, "food"))
+	var total: float = own + community
+	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	var lines: Array = []
+	if hungry > 0:
+		lines.append("%d famil%s going hungry, though families hold food of their own. Hardship builds and newcomers stay away." % [hungry, "y is" if hungry == 1 else "ies are"])
+	else:
+		lines.append("The community's table is bare, but no family is going hungry: families eat what they hold of their own.")
+	if food_workers_own >= own * 0.5:
+		lines.append("The families who bring in the food hold %d%% of the town's food; the community holds %d%%." % [roundi(100.0 * food_workers_own / total), roundi(100.0 * community / total)])
+	else:
+		lines.append("Families hold %d%% of the town's food as their own; the community holds %d%%." % [roundi(100.0 * own / total), roundi(100.0 * community / total)])
+	lines.append("What families hold would feed the whole town about %d days." % int(floor(own / eats)))
+	var buttons: Array = []
+	if TownCompact.is_set(city) and TownCompact.get_category_rate(city, TownCompact.FOOD) < 1.0:
+		lines.append("The compact gives the community %d%% of the food families bring in. A larger share fills the common table, and families keep less of their own." % roundi(100.0 * TownCompact.get_category_rate(city, TownCompact.FOOD)))
+		buttons.append({"text": "More food to the community", "action": {"action": "change_compact_rate", "category": TownCompact.FOOD, "steps": 1}})
+	if TownRelease.is_on(city) and TownRelease.get_release(city) < 1.0:
+		lines.append("The community opens %d%% of what it holds to families, and keeps %d food back for families in danger; releasing more opens it to all." % [roundi(100.0 * TownRelease.get_release(city)), TownRelease.get_held_back(city, "food")])
+		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
+	if hungry > 0 and city.influence.enabled:
+		lines.append_array(get_food_causes(city))
+		buttons.append_array(get_food_responses(city, lines))
+	if hungry > 0:
+		return make_card(100, SP.TONE_ALERT, "Food has run out", lines, buttons)
+	return make_card(78, SP.TONE_CAUTION, "The common table is empty", lines, buttons)
 
 # A focused appeal for a good, with who would likely answer, and its button while none stands (or,
 # under the gathering's view, a button asking for one family more than the standing ask).

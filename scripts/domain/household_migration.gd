@@ -72,6 +72,10 @@ static func advance_month(city, city_index: int = 0) -> void:
 	HouseholdEffort.advance_month(city)
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
+	# Under "arrivals_read_hunger", the month's hungry families, kept for the arrival gate: their
+	# short days are cleared below, before newcomers are weighed.
+	if reads_hunger(city):
+		city.resources[FAMILIES_SHORT_KEY] = count_short_families(city)
 	update_hardship(city)
 	# Sustained, severe hunger or cold can kill (sprint S3b).
 	HouseholdMortality.advance_month(city, city_index)
@@ -199,12 +203,61 @@ static func get_arrival_blocker(city, family_size: int = 2) -> String:
 		return BLOCKER_POOL_EMPTY
 	if city.get_empty_house_building_ids().is_empty():
 		return BLOCKER_NO_HOUSE
+	if reads_hunger(city):
+		return get_hunger_blocker(city, family_size)
 	if city.resources["food_shortage"] == true:
 		return BLOCKER_FOOD_SHORTAGE
 	var consumption_after: int = city.get_food_consumption_for_population(city.get_total_population() + family_size)
 	if estimate_daily_food_production(city) < float(consumption_after):
 		return BLOCKER_FOOD_NOT_SUSTAINABLE
 	return ""
+
+# --- Arrivals read hunger (FOOD2, meta "arrivals_read_hunger"; docs/sprint/briefs/FOOD1_food_limit.md) ---
+# Off by default: the gates read the commons table's flag and production alone, as before.
+const ARRIVALS_READ_HUNGER: String = "arrivals_read_hunger"
+# The month's hungry families, kept in city.resources only while the meta is on.
+const FAMILIES_SHORT_KEY: String = "families_short_month"
+
+static func reads_hunger(city) -> bool:
+	return city.has_meta(ARRIVALS_READ_HUNGER)
+
+static func count_short_families(city) -> int:
+	var count: int = 0
+	for household: Household in city.households:
+		count += 1 if get_short_days(city, household) > 0 else 0
+	return count
+
+# The food gates on a newcomer as families live them: blocked while families went short this month
+# (the month just closed, or so far this month), not while the open table is bare and families eat
+# their own; and the production test counts the newcomer's hands, and passes anyway while what the
+# town holds carries its shortfall and the newcomer to its first harvest.
+static func get_hunger_blocker(city, family_size: int) -> String:
+	if maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city)) > 0:
+		return BLOCKER_FOOD_SHORTAGE
+	var people: int = city.get_total_population()
+	var eats_now: int = city.get_food_consumption_for_population(people)
+	var eats_after: int = city.get_food_consumption_for_population(people + family_size)
+	var made: float = estimate_daily_food_production(city)
+	if made + get_newcomer_hands(city, made) >= float(eats_after):
+		return ""
+	var shortfall: float = maxf(0.0, float(eats_now) - made)
+	if get_food_held(city) >= float(EconomyBalance.ARRIVAL_STORES_COVER_DAYS) * (shortfall + float(eats_after - eats_now)):
+		return ""
+	return BLOCKER_FOOD_NOT_SUSTAINABLE
+
+# What an arriving family's hands would add, at the town's food work per working adult today.
+static func get_newcomer_hands(city, made: float) -> float:
+	var adults: int = 0
+	for household: Household in city.households:
+		adults += household.working_adults
+	return made * float(EconomyBalance.ARRIVAL_WORKING_ADULTS) / float(adults) if adults > 0 else 0.0
+
+# All the food the town holds: the store (the community's and families' shares in it) and larders.
+static func get_food_held(city) -> float:
+	var held: float = float(int(city.resources["food"]))
+	for household: Household in city.households:
+		held += household.larder
+	return held
 
 static func get_attractiveness(city) -> int:
 	var score: int = BASE_ATTRACTION

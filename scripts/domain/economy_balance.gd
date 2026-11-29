@@ -533,6 +533,20 @@ const UPKEEP_REACH_UPKEEPS: int = 2
 # inputs at its base pace, about a month: one market day to the next (TOOLS1's wood probe).
 const WORKSHOP_INPUT_MARKET_DAYS: int = 30
 
+# --- The food limit's real causes (FOOD2, behind metas; docs/sprint/briefs/FOOD1_food_limit.md) ---
+# "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
+# as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
+# sets them, each making the town's food work per working adult), and passes anyway while all the
+# food the town holds (the store with families' shares, and larders) covers the town's own daily
+# shortfall plus the newcomer's eating for ARRIVAL_STORES_COVER_DAYS: a game convention, about its
+# first harvest (FOOD1, fix 2b).
+const ARRIVAL_WORKING_ADULTS: int = 2
+const ARRIVAL_STORES_COVER_DAYS: int = 120
+# "land_failing_review": a family on woods, water or pasture work whose land yields this share of the
+# best it has yielded, or less, for a season (OccupationReview.STRAIN_MONTHS) looks at its work again:
+# the failing-livelihood card's 0.67 (FOOD1, fix 3).
+const LAND_FAILING_SHARE: float = 0.67
+
 # --- Working to need (HouseholdEffort; owner, 2026-11-19: docs/WORK_TO_NEED.md) ---
 # Under a compact, each family's output follows its effort: dedicated, eager, satisfied, lazy.
 # It wants EFFORT_ENOUGH_DAYS of food and winter fuel (EFFORT_ENOUGH_PER_THRIFT more a point of
