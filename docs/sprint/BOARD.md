@@ -24,28 +24,25 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Backlog
 | id | opportunity | value | cost | risk | depends on | status |
 |---|---|---|---|---|---|---|
-| FL2 | (done, measured) Calling's cost on its card (9b), non-urgent petitions held for the council (10), pause only for councils and urgent petitions; then FL2's measure (12) | H - the owner's open first group; fixes the trap and adds spikes | M | main.gd pause, petitions saves | base gate | next |
-| IND1 | Industries wave 1 (brief `docs/sprint/briefs/IND1_industries.md`): IND1a cloth + honest soft needs; IND1b pottery, jars, spoilage; later leather, smoking, flax, milling | H - mission priority 1 | L | economy numbers, city.gd | brief done | IND1a active |
-| GEO1 | Geography the player reads: overlays (soil, water, deposits, woods, pasture) and site comparison | H - mission priority 2; the owner's "site vs play" test needs a readable site | M | town map view | TOWN_MAP.md | idea |
-| SCALE1 | What breaks as a town grows: run towns to 100 / 500 / 2,000 people, measure food per worker, travel share, wood radius, labour, cost per day | H - mission priority 3, evidence before mechanics | M | none (harness) | none | idea |
-| WATER1 | Water and wells as a common work: fetching distance limits density; wells, then sanitation and disease from density | H - first emergent urban problem | M | errands, city.gd | SCALE1 | idea |
-| STORE1 | Storage and spoilage: granary, pots, preservation make surplus keep | M - links pottery and preservation to winter | M | town_food | IND1 | idea |
-| IRON1 | S15 iron and S16 tool tiers (Phase 3 Track D, authorized) | M | L | tools economy | IND1 charcoal | idea |
-| FIRE1 | Fire in dense timber towns; stone and spacing as answers | M - urban hazard from building materials | M | city.gd | SCALE1 | idea |
-| POL1 | Standing policies unlocked by settlement tier that answer petitions automatically, growing more complex (owner direction 2026-11-28); brief first | H - scales the player's role without micromanagement | M | petitions, settlement stage | FL3 | next (brief) |
-| FL3 | Newcomers brought to the council too (meta, default off): councils become the spike, newcomer pauses go; measure as FL2M | H - FL2M: pauses still every 2.5-2.8 min, from newcomers; spikes weak | S | petitions saves | FL2 | next |
-| PERF2 | Occupation review's site search (choose_site ring search per family per trade): the next scale cost; identity-proved fix | M - blocks studies at 100+ people | M | family_initiative.gd | PERF1 | next |
-| FOOD1 | Why grown towns sit at about half the food they eat (stand-in never tills? labour share? yields?); investigation then switches | H - the wall after tools; blocks every scale study | M | farmland, family_initiative | TM1 | active |
-| URB1a2 | Wells built by the families who'll use them (no claimant wait); the founding assessment flags no drinking water near the heart; then URB1a's matched measure | H - dry sites collapse with water on | S | town_construction, site_survey | URB1a merge | next |
-| TOOL0 | run_divergence.ps1: report failed runs instead of a false `finished`; import a fresh worktree before running | M - false results are costly | S | none | none | next |
-| DIST1 | Neighbourhoods and districts that form from where trades and families settle | M | L | home_sites | SCALE1 | idea |
+| TM2 | Matched growth: BASE / FIX (tools + food metas) / FIX + cloth, boom and natural, 60 runs | H - decides the defaults for TOOLS2, FOOD2 and IND1a | M | none | HARN1 | active |
+| POL1b | Village policies, the meeting hall, unlock by new problems, misfire logging, open/closed stand-ins | H - owner direction | M | policies, main.gd actions | POL1a | active |
+| POLM2 | Measure POL1b: rhythm by town size, policy vs wise, open vs closed (growth vs founders' values) | H | M | none | POL1b | next |
+| URBM | URB1a matched measure: water on vs off, wells dug vs not, river vs dry sites | H - first urban problem's evidence | M | none | URB1a | next |
+| IND1b | Pottery: firing pit and potter's kiln on clay, jars that keep food, household goods | M - second chain; needs TM2's cloth verdict first | M | economy numbers | TM2 | next |
+| TOOLR | Open decision 3 (a tool reserve for workshops) behind a switch: FOOD1 and TM1 both point at the winter tool wall | H - the remaining growth wall | S | city.gd upkeep | TM2 | next |
+| URB1b | Fouled water and sickness (wells near middens; HouseholdMortality cause) | M | M | mortality | URBM | idea |
+| URB1c | Fire in close timber towns; stone, spacing, wells and the watch as answers | M | M | city.gd | URBM | idea |
+| POL1c | Early Town policies: delegation to the Speaker, a shared stores budget, culture-reading rules | M | M | policies | POLM2 | idea |
+| IRON1 | S15 iron, S16 tool tiers (Phase 3 Track D), charcoal as the bridge | M | L | tools economy | IND1b | idea |
+| DIST1 | Neighbourhoods and districts from where trades and families settle | M | L | home_sites | growth to 300+ | idea |
+| TOOL0 | run_divergence.ps1 reports failed runs instead of a false `finished`; one shared list of fields added by experiments for every pinned-md5 reference test | M | S | none | none | next |
+| done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, PERF1, PERF2, POL1a, POLM, URB1a(+a2), FOOD1, FOOD2, HARN1, fast logs | | | | | done |
 
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
-| IND1a | godot-engineer | sprint/2026-11-27/ind1a | ngg-s-ind1a | economy_balance.gd (own section), building_tiers, family_initiative, household_economy, home_ladder, city.gd (need readers), goods_need_bucket_helper, culture_effects, building registries, tests/ind1_cloth_validation.gd, docs/INDUSTRIES.md | 2026-11-27 |
-| FL2 | godot-engineer | sprint/2026-11-27/fl2 | ngg-s-fl2 | town_petitions.gd, economy_balance.gd (petition constants), sidebar petition cards, tests/town_petitions*, divergence_check.gd choose_wisely, attention_observer.gd, FAMILIES_LEAD_PLAY/ARCHITECTURE/TESTING | 2026-11-27 |
-| SCALE1 | godot-engineer | sprint/2026-11-27/scale1 | ngg-s-scale1 | tests/sim/growth_pressure_check.gd (new), TESTING.md line | 2026-11-27 |
+| POL1b | godot-engineer | sprint/2026-11-27/pol1b | ngg-s-pol1b | town_policies, town_petitions readings, community/overview pages, main.gd actions, divergence_check, meeting-hall registries | 2026-11-29 |
+| TM2 | sim-scientist | (detached 5e56f48) | ngg-s-runs | test-logs/tm2 | 2026-11-29 |
 
 ## Done
 - FL2: calling cost on its card, wise stand-in reads it (with FL1's 30-day store check kept); work/land/calling/settler petitions brought to the season's council (up to 3); FL1 restored by metas `fl1_petition_pacing`, `no_calling_cost`. Merge 5ee2778 (task 2a2b85b + review fix cdb0076). Gate 72/72 on the task branch; review bug fixed (the family's construction share was left out of the cost); save audit clean. Not yet measured.
@@ -100,4 +97,25 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - (none open: the owner answered all twelve on 2026-11-28; see Decisions)
 
 ## Sprint report
-(Written at close, for the owner: what changed, evidence, costs, decisions made, decisions waiting, what to playtest.)
+Interim, 2026-11-29 (the sprint continues; nothing is merged into develop).
+
+**What changed in the game** (all on `sprint/2026-11-27/base`):
+1. Families-lead play: a calling's card shows what the town would lose (FL2); work, land, calling, settler and newcomer petitions wait for the season's council (FL2, FL3). A pause now comes about every 3 minutes, not 1.5-2.5.
+2. Standing policies (POL1a, switch off by default): at Hamlet the player sets rules that answer newcomers, settlers' homes and relief by conditions; a misfiring rule comes up at the council. Village policies and the meeting hall are being built (POL1b).
+3. Map lenses (Z key): soil, water, woods, stone & clay, pasture, each with a one-line summary (GEO1a). The founding window says what the land means and compares it with the last site looked at (GEO1b).
+4. Cloth (IND1a, off): wool must be spun and woven; a weaver's trade; winter spinning at home; needs counted per person.
+5. Tools reach work (TOOLS2, off): a holding's family pays upkeep from its own tools; families buy upkeep tools at market; an empty toolmaker no longer counts as a producer.
+6. Food limit fixes (FOOD2, off): the food card names who holds the food; arrivals block on real hunger; families on spent land reconsider; fields yield by their fertile share.
+7. Water and wells (URB1a, off): fetching water costs time; the player places wells and the families who'll use them dig them.
+8. Faster: a month's turn at 200 people 49 s → about 3 s (PERF1, PERF2, the household log muted in dev runs, test logs on the SSD).
+9. Bugs fixed in the base game: side work stopped the day's loop for families without a holding; in builder towns no hungry family could sell for food.
+
+**Evidence:** FL2M and POLM (15 towns a player, 5 years): FL3 meets the pause target; policy players do best (8 of 15 ok, 651 people against 7 and 545 with no player), not yet significant. TM1 (60 growth runs): the tools fix rescues collapsing boom towns (peak 81.5 → 101, p = 0.07). FOOD1: grown towns do feed themselves over a year; the real limits are the winter tool wall and arrival gates that misread the town.
+
+**Costs and risks:** most new mechanics are behind switches and unmeasured together; TM2 decides which defaults to recommend. Towns still top out in the low hundreds; the 500 and 2,000-person studies wait on the winter tool wall. The project lives on a spinning disk (D:); moving it to the SSD would speed every import and gate.
+
+**Decisions I made:** listed under Decisions above, each with how to reverse it.
+
+**Waiting on you:** none open. Coming once measured: which of TOOLS2, FOOD2, IND1a and URB1a become defaults.
+
+**To try:** check out `sprint/2026-11-27/base` (worktree `ngg-sprint`), start a families-lead town (the default) and press Z on the town map; at founding, pick two sites in turn to see the comparison. Policies need `policies_enabled` (no in-game switch yet).
