@@ -73,3 +73,33 @@ The cards don't point to them where it matters:
 
 ## Risks and the cheapest check
 Riskiest assumption: that winter tools, not food work, are the main late domino in most of the 12 TM towns. Three seeds were traced; the collapsed TM towns (balanced_2, fertile_valley_3, forested_1/3) were not. Cheapest check: rerun the TM batch with fix 0's whole-year ratio and a by-hand count in each season, then read whether winter by-hand comes before each collapse.
+
+## FOOD2 built (2026-11-28, `sprint/2026-11-27/food2`)
+Fixes 1-4, each behind its own city meta, off by default. With all four off, a 240-day reference town (`tests/food_limit_reference_town.gd`) matches the sprint base (e8c9838) field for field. Rules: `tests/food_limit_validation.gd`. Numbers: `economy_balance.gd`, "The food limit's real causes".
+- **`food_card_shows_holders`** (`SidebarOverviewPage.get_food_holders_card`). While the table is bare and families hold food of their own, the card says who holds it ("The families who bring in the food hold 97% of the town's food; the community holds 3%") and how many days it would feed the town. It offers the compact's food rate (`change_compact_rate`, food +1) and the release (`change_release` +1), both through `main.gd`'s existing actions. It's titled "The common table is empty" until a family actually goes short, then "Food has run out", with the usual causes and responses. If no family holds food, the usual card shows.
+- **`arrivals_read_hunger`** (`HouseholdMigration.get_hunger_blocker`).
+  - The shortage gate reads the families short in the month just closed (`FAMILIES_SHORT_KEY`, counted before the month clears their days) or so far this month. The table's flag no longer counts.
+  - The production test adds the newcomer's two working adults at the town's food per working adult (`ARRIVAL_WORKING_ADULTS`).
+  - It also passes while all food held (the store with families' shares, plus larders) covers 120 days (`ARRIVAL_STORES_COVER_DAYS`) of the town's own shortfall plus the newcomer's eating.
+- **`land_failing_review`**.
+  - Woods, water or pasture work at or below 0.67 of its best (`LAND_FAILING_SHARE`) for a season starts an urgent review (`OccupationReview.LAND_FAILING`), as timber's does.
+  - `FamilyInitiative.get_improve_desire` weighs the land under the hand work it would improve, with `get_work_desire`'s land term (`LAND_WEIGHT`). A snare line with no game in reach loses about 3 points toward a lodge.
+  - Stone and clay are left out: a worked-out pit already lets its family go.
+- **`field_fertile_share`** (`TownLand.get_fertility_at`). A field's tiles that aren't farmland yield nothing. A field on 1 fertile tile in 9 yields a ninth, and ten years' cropping takes its yield to 0.64 of fresh (the soil's steady level is 0.63), where the old reading stays at 0.96. This is a large balance shift, and it reads into site choice too (`FamilyInitiative` scores field sites by it). **A director call on S12, to be measured later** (with fix 0's till step, which isn't built). `building_placement.gd`'s one-fertile-tile rule is unchanged.
+
+**Smoke** (one seed, not a measure): balanced_3 (2289068894; `--starts=1 --from=3 --years=3 --arrivals=4 --yearly`, TOOLS2's two metas in both arms), metas 2+3 on against off.
+
+| | Off | On |
+|---|---|---|
+| People, year 1 / 2 / 3 | 54 / 132 / 73 | 54 / 140 / 75 |
+| Arrivals that came (boom) | 31 | 32 |
+| Turned away: production / shortage | 20 / 48 | 12 / 52 |
+| Food at the end: days stored, made/eaten | 0.2, 0.46 | 0.1, 0.26 |
+| `arrivals_food_shortage` binds | day 989 | day 959 |
+
+- This town falls at the winter tool wall (mechanism 2), so its shortage blocks are mostly real hunger, and fix 2 changes little here.
+- The production gate turned away 8 fewer families.
+- The town grew a little larger and fell a little harder in year 3, the fragility the brief predicted.
+- forested_2's stalled years 1-3 are the case fix 2 is for. They aren't measured yet: the matched batch is the next step.
+
+Logs: `test-logs/run/20261128-210212-growth_pressure_check` (off) and `20261128-210216` (on).

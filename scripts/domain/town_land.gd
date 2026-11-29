@@ -75,16 +75,23 @@ func advance_day() -> void:
 static func get_tile_fertility(tile: Dictionary) -> float:
 	return float(tile.get("fertility", 1.0))
 
-# The mean fertility under a footprint: what a field there yields by.
+# The mean fertility under a footprint: what a field there yields by. Tiles that aren't farmland count
+# as new land's 1 and never tire, so a field on one fertile tile of nine yields in full; under the meta
+# "field_fertile_share" (FOOD2; FOOD1 fix 4, a director call on S12, off by default) they yield
+# nothing, so a field yields by its fertile share and all of what it yields tires.
+const FIELD_FERTILE_SHARE: String = "field_fertile_share"
+
 func get_fertility_at(origin: Vector2i, size: Vector2i) -> float:
 	if not has_map():
 		return 1.0
+	var fertile_share: bool = city.has_meta(FIELD_FERTILE_SHARE)
 	var total: float = 0.0
 	var tiles: int = 0
 	for y in range(origin.y, origin.y + size.y):
 		for x in range(origin.x, origin.x + size.x):
 			if y >= 0 and y < city.local_map.size() and x >= 0 and x < (city.local_map[y] as Array).size():
-				total += get_tile_fertility(city.local_map[y][x])
+				var tile: Dictionary = city.local_map[y][x]
+				total += 0.0 if fertile_share and tile.get("is_fertile", false) != true else get_tile_fertility(tile)
 				tiles += 1
 	return total / tiles if tiles > 0 else 1.0
 

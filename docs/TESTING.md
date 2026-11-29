@@ -88,6 +88,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=4 --arrivals=4 --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer > grow_tools2.log
 
+# The food limit's real causes (FOOD2, docs/sprint/briefs/FOOD1_food_limit.md): the rules per meta and "all off plays as
+# before" (a 240-day reference town, tests/food_limit_reference_town.gd), then a FOOD1 seed with metas 2 and 3 against without
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/food_limit_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --from=3 --years=3 --arrivals=4 --yearly --targets=20,100,500 --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > grow_food2.log
+
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_initiative_validation.gd

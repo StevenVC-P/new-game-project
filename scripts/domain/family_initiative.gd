@@ -759,7 +759,7 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 	if city.construction.get_upgrade_project(holding.id) != null:
 		return null
 	var proper: String = BuildingTiers.get_upgrade_type(holding.type)
-	var desire: Dictionary = get_improve_desire(city, household, proper)
+	var desire: Dictionary = get_improve_desire(city, household, proper, holding)
 	var name: String = describe_type(holding.type, false)
 	var score: float = float(desire["score"]) + get_noise(city, household, "improve")
 	var hard_times: bool = GuidingWisdom.asks_to_hold_off(city, proper)
@@ -802,10 +802,19 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 # family improves first when waiting is the greater danger. Tradition resists what is new but
 # backs what is already the established way; an aspiring family may hold off for work of its
 # calling.
-static func get_improve_desire(city: City, household: Household, proper_type: String) -> Dictionary:
+#
+# Under the meta "land_failing_review" (FOOD2; FOOD1 fix 3) it weighs the land under the hand work it
+# would improve (`holding`), as taking up work does (get_work_desire): three times what thin woods or
+# water give is still little.
+static func get_improve_desire(city: City, household: Household, proper_type: String, holding: Building = null) -> Dictionary:
 	var terms: Array = []
 	var risk_tolerance: int = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)
 	add(terms, 1.0, "proper work yields three times as much")
+	if holding != null and city.has_meta(OccupationReview.LAND_FAILING_REVIEW) and TownLand.get_reach_kind(holding.type) != "" and not city.local_map.is_empty():
+		var reach: float = city.land.get_reach_factor(holding)
+		var land: float = LAND_WEIGHT * (reach - 1.0)
+		if land <= -0.2:
+			add(terms, land, LAND_REASONS[TownLand.get_reach_kind(holding.type)])
 	var waiting: float = get_waiting_risk(city, get_activity(proper_type))
 	if waiting > 0.0:
 		add(terms, 1.5 * waiting, {TownInfluence.ACTIVITY_FOOD: "more food for the winter", TownInfluence.ACTIVITY_WOOD: "the town needs wood", TownInfluence.ACTIVITY_TOOLS: "the town needs tools"}[get_activity(proper_type)])
@@ -916,7 +925,7 @@ static func predict_improvement(city: City, household: Household, encouraged: bo
 		return {"outlook": "", "reasons": []}
 	var was: bool = city.influence.is_encouraged(TownInfluence.ACTIVITY_IMPROVE)
 	city.influence.set_encouraged(TownInfluence.ACTIVITY_IMPROVE, encouraged)
-	var desire: Dictionary = get_improve_desire(city, household, BuildingTiers.get_upgrade_type(holding.type))
+	var desire: Dictionary = get_improve_desire(city, household, BuildingTiers.get_upgrade_type(holding.type), holding)
 	city.influence.set_encouraged(TownInfluence.ACTIVITY_IMPROVE, was)
 	var margin: float = float(desire["score"]) - IMPROVE_THRESHOLD
 	var outlook: String = OUTLOOK_UNCERTAIN
