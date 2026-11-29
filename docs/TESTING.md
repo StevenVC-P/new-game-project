@@ -93,6 +93,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/food_limit_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --from=3 --years=3 --arrivals=4 --yearly --targets=20,100,500 --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > grow_food2.log
 
+# Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
+# IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
+# its step-0 estimate reads the kept errand routes, "game" what the game charged)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_water_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --starts=1 --years=3 --arrivals=4 --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,urb1_water --wells=dig > grow_water.log
+
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_initiative_validation.gd

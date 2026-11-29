@@ -199,7 +199,9 @@ const BUILD_COSTS: Dictionary = {
 	"hunter": {"wood": 5, "tools": 1},
 	"watch_post": {"wood": 6, "tools": 1},
 	"herder": {"wood": 6, "tools": 0},
-	"weaver": {"wood": 6, "tools": 1}
+	"weaver": {"wood": 6, "tools": 1},
+	# URB1a: a timber-lined well (stone-lined under the player's stone material).
+	"well": {"wood": 4, "tools": 0}
 }
 
 # --- Construction (docs/TOWN_BUILDING_MODEL.md) ---
@@ -225,7 +227,8 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"fisher": 4.0,
 	"hunter": 5.0,
 	"watch_post": 5.0,
-	"herder": 5.0
+	"herder": 5.0,
+	"well": 4.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -639,6 +642,30 @@ const ERRAND_ROUND_TRIPS_PER_DAY: Dictionary = {
 	"firewood": 0.25,
 	"kin": 1.0 / 7.0,
 }
+
+# --- Water (URB1a, behind the city meta "urb1_water"; TownWater; docs/sprint/briefs/URB1_urban_pressures.md) ---
+# Water costs a family's day. Each person needs WATER_LITRES_PER_PERSON a day (Sphere's minimum for
+# drinking, cooking and hygiene) and a trip carries WATER_CARRY_LITRES, so a family of five makes 2.5
+# round trips to its nearest drinking water (a river or lake bank, or a finished well; never the
+# sea). The walk there and back over today's ground, as a share of DAY_EFFORT_TILES, comes out of
+# the family's day before side work and its holding, at most WATER_TIME_CAP (about 2.5 hours, from
+# reading DAY_EFFORT_TILES as a ten-hour day; the brief's calibration). Past it, or with no drinking
+# water at all, the family carries less and the day is a short-water day. A well serves WELL_PEOPLE
+# comfortably (Sphere 2018: 250 people per well); past that each trip waits WELL_QUEUE_TILES of
+# effort for each further WELL_PEOPLE drawing on it. A bank has no queue: it is many tiles. A well is
+# a common work the player places (owner D6; brief: player only), of timber or stone like any
+# communal building, and on a hill the dig takes WELL_HILL_WORK_FACTOR times the work. Path wear
+# keeps today's one water trip a day (ERRAND_ROUND_TRIPS_PER_DAY), so URB1a moves one variable.
+const WATER_LITRES_PER_PERSON: float = 15.0
+const WATER_CARRY_LITRES: float = 30.0
+const WATER_TIME_CAP: float = 0.25
+const WELL_PEOPLE: int = 250
+const WELL_QUEUE_TILES: float = 10.0
+const WELL_HILL_WORK_FACTOR: float = 2.0
+# A family choosing a home site (HomeSites, "Water at hand") weighs each tile of straight distance to
+# drinking water by this much per daily trip: half the walk to work's weight, since it is a short
+# errand a child can share; a family of five then weighs water a little above its work.
+const WATER_SITE_WEIGHT: float = 0.5
 
 # --- Fields (docs/TOWN_BUILDING_MODEL.md, Fields and fences) ---
 # People who walk through a field (not along its edge) trample it: each daily trip across a field

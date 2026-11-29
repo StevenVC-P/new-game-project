@@ -115,11 +115,12 @@ func request_building(building_type: String, origin: Vector2i, requested_by: Str
 	project.tile = origin
 	project.size = get_size(building_type)
 	project.claimant_household_id = claimant_household_id
-	if claimant_household_id < 0 and not project.is_home():
+	# A well (URB1a) is nobody's workplace, so no family waits for it.
+	if claimant_household_id < 0 and not project.is_home() and not TownWater.is_well_type(building_type):
 		project.claimant_household_id = find_family_for_workplace(project)
 	project.material = resolve_material(building_type, requested_by, material)
 	project.materials_needed = EconomyBalance.get_build_cost(building_type, project.material)
-	project.work_required = EconomyBalance.get_build_work_days(building_type, project.material)
+	project.work_required = EconomyBalance.get_build_work_days(building_type, project.material) * TownWater.get_dig_factor(city, building_type, origin)
 	var plot: Variant = get_open_plot_at(origin) if project.is_home() else null
 	if plot != null:
 		plot["project_id"] = project.id
@@ -375,6 +376,8 @@ func assign_claimants() -> void:
 		if project.is_home():
 			if claimant == null:
 				project.claimant_household_id = find_family_needing_home(project)
+		elif TownWater.is_well_type(project.building_type):
+			continue
 		# A family changing its work keeps the site it opened while it still works its old one.
 		elif claimant == null or (claimant.assigned_workers > 0 and claimant.work_change_from < 0):
 			project.claimant_household_id = find_family_for_workplace(project)
@@ -546,13 +549,17 @@ func project_add_spare(project: ConstructionProject, household: Household) -> vo
 # A family at work on a holding gives spare time to its own project first (its home, or its
 # workplace's upgrade), else to the first site in the queue whose crew has room.
 # With the household social model on, helping is a choice (TownSocial.choose_help): a family gives
-# spare time only to its own project or to the one it chose to help this week.
+# spare time only to its own project or to the one it chose to help this week. A well (URB1a) is
+# the own project of the families who will draw from it (TownWater.will_draw_from): they dig it as
+# they build their homes.
 func get_spare_time_project(household: Household, workable: Array[ConstructionProject]) -> ConstructionProject:
 	var fallback: ConstructionProject = null
 	for project: ConstructionProject in workable:
 		if project.crew_household_ids.size() >= project.get_max_crew() or not can_progress(project):
 			continue
 		if project.claimant_household_id == household.id:
+			return project
+		if TownWater.is_well_type(project.building_type) and TownWater.will_draw_from(city, household, project.tile):
 			return project
 		if city.social.enabled and project.id != household.helping_project_id:
 			continue

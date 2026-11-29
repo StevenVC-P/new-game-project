@@ -10,6 +10,9 @@ extends RefCounted
 # later (docs/CULTURE_AND_VALUES_MODEL.md): kin-minded families visiting more, town-loving ones
 # going to the store more. Today every family keeps the same rates.
 # Design: docs/TOWN_BUILDING_MODEL.md (Errands). A town without a town map runs no errands.
+#
+# Under the meta "urb1_water" (URB1a, TownWater) water comes only from drinking water: banks beside a
+# river or lake, not the sea, and finished wells; and the walk costs the family's day (TownWater).
 
 const STORE: String = "store"
 const WATER: String = "water"
@@ -31,7 +34,20 @@ var _errands: Dictionary = {}
 var _banks: Array[Vector2i] = []
 var _woods: Array[Vector2i] = []
 var _version: int = -1
+# Whether the banks were found as drinking water (urb1_water), so a switch finds them again. Under it
+# the version kept with each errand is offset by DRINKING_EPOCH, so switching water on (or off) makes
+# every kept errand look for its destination again at once (no family keeps a sea bank). Off, the
+# version is the layout's own, as before URB1a.
+var _drinking_only: bool = false
+const DRINKING_EPOCH: int = 1 << 30
+# Distance in tiles from every tile to the nearest water source (TownWater: banks and wells), for
+# HomeSites' "water at hand"; found once per layout (get_water_distance).
+var _water_distances: Array = []
+var _water_distances_version: int = -1
 const ROUTE_DAYS: int = 30
+# Today's water share by household id (TownWater.get_share_of), a cache of Household.water_share.
+var water_shares: Dictionary = {}
+var water_shares_day: int = -1
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -44,6 +60,72 @@ func get_saved() -> Dictionary:
 
 func restore_saved(saved: Dictionary) -> void:
 	_errands = saved.duplicate(true)
+
+# The kept routes themselves, to read without copying (TownWater's readings). Never change them.
+func get_kept() -> Dictionary:
+	return _errands
+
+# Where families fetch water: banks, and under urb1_water finished wells.
+func get_water_sources() -> Array[Vector2i]:
+	refresh()
+	return _banks
+
+# The straight distance in tiles from `tile` to the nearest water source (INF with none): a two-pass
+# distance transform over the map from get_water_sources, steps of 1 and the diagonal, found once
+# per layout so a family weighing many home sites reads a table.
+func get_water_distance(tile: Vector2i) -> float:
+	refresh()
+	if _water_distances_version != _version:
+		_water_distances_version = _version
+		_water_distances = build_distances(_banks, city.logistics.map_size())
+	if _water_distances.is_empty() or tile.y < 0 or tile.y >= _water_distances.size():
+		return INF
+	var row: PackedFloat32Array = _water_distances[tile.y]
+	return float(row[tile.x]) if tile.x >= 0 and tile.x < row.size() else INF
+
+static func build_distances(sources: Array[Vector2i], size: Vector2i) -> Array:
+	var distance: Array = []
+	for y in range(size.y):
+		var row: PackedFloat32Array = PackedFloat32Array()
+		row.resize(size.x)
+		row.fill(INF)
+		distance.append(row)
+	for source: Vector2i in sources:
+		var row: PackedFloat32Array = distance[source.y]
+		row[source.x] = 0.0
+		distance[source.y] = row
+	var diagonal: float = sqrt(2.0)
+	for y in range(size.y):
+		var row: PackedFloat32Array = distance[y]
+		var above: PackedFloat32Array = distance[y - 1] if y > 0 else PackedFloat32Array()
+		for x in range(size.x):
+			var best: float = row[x]
+			if x > 0:
+				best = minf(best, row[x - 1] + 1.0)
+			if y > 0:
+				best = minf(best, above[x] + 1.0)
+				if x > 0:
+					best = minf(best, above[x - 1] + diagonal)
+				if x + 1 < size.x:
+					best = minf(best, above[x + 1] + diagonal)
+			row[x] = best
+		distance[y] = row
+	for y in range(size.y - 1, -1, -1):
+		var row: PackedFloat32Array = distance[y]
+		var below: PackedFloat32Array = distance[y + 1] if y + 1 < size.y else PackedFloat32Array()
+		for x in range(size.x - 1, -1, -1):
+			var best: float = row[x]
+			if x + 1 < size.x:
+				best = minf(best, row[x + 1] + 1.0)
+			if y + 1 < size.y:
+				best = minf(best, below[x] + 1.0)
+				if x + 1 < size.x:
+					best = minf(best, below[x + 1] + diagonal)
+				if x > 0:
+					best = minf(best, below[x - 1] + diagonal)
+			row[x] = best
+		distance[y] = row
+	return distance
 
 func has_map() -> bool:
 	return not city.local_map.is_empty()
@@ -88,9 +170,12 @@ func get_errand(household: Household, kind: String) -> Dictionary:
 	return errand
 
 func refresh() -> void:
-	if _version == city.logistics.layout_version:
+	var drinking_only: bool = TownWater.is_on(city)
+	var version: int = city.logistics.layout_version + (DRINKING_EPOCH if drinking_only else 0)
+	if _version == version:
 		return
-	_version = city.logistics.layout_version
+	_version = version
+	_drinking_only = drinking_only
 	_banks.clear()
 	_woods.clear()
 	var size: Vector2i = city.logistics.map_size()
@@ -99,14 +184,20 @@ func refresh() -> void:
 			var tile: Dictionary = city.local_map[y][x]
 			if tile["has_trees"] == true:
 				_woods.append(Vector2i(x, y))
-			elif tile["type"] == "ground" and tile["occupied"] != true and is_beside_water(Vector2i(x, y), size):
+			elif tile["type"] == "ground" and tile["occupied"] != true and is_beside_water(Vector2i(x, y), size, drinking_only):
 				_banks.append(Vector2i(x, y))
+	if drinking_only:
+		for well: Building in TownWater.get_wells(city):
+			_banks.append(well.tile)
 
-func is_beside_water(tile: Vector2i, size: Vector2i) -> bool:
+# Beside water; with `fresh_only`, beside river or lake water (TownWater.is_fresh).
+func is_beside_water(tile: Vector2i, size: Vector2i, fresh_only: bool = false) -> bool:
 	for side: Vector2i in TownWoodland.SIDES:
 		var next: Vector2i = tile + side
-		if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y and (city.local_map[next.y][next.x] as Dictionary)["type"] == "water":
-			return true
+		if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y:
+			var data: Dictionary = city.local_map[next.y][next.x]
+			if data["type"] == "water" and (not fresh_only or TownWater.is_fresh(data)):
+				return true
 	return false
 
 func find_destination(household: Household, kind: String, home: Vector2i) -> Vector2i:

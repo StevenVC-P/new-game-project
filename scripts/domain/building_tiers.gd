@@ -43,7 +43,8 @@ const DISPLAY_NAMES: Dictionary = {
 	"watch_post": "Watch Post",
 	"herder": "Herder's Fold",
 	"hand_loom": "Hand Loom",
-	"weaver": "Weaver's Shed"
+	"weaver": "Weaver's Shed",
+	"well": "Well"
 }
 
 static func is_tier0(building_type: String) -> bool:

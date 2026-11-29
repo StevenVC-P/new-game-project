@@ -136,6 +136,10 @@ var gathered_wood: float = 0.0
 var mending: float = 0.0
 # Spinning and weaving at home toward the next garment (IND1a, meta "ind1_cloth"; HouseholdEconomy).
 var spun_cloth: float = 0.0
+# Water (URB1a, meta "urb1_water"; TownWater): the share of today's day spent fetching water, and the
+# days the family carried less than it needs (past the cap, or with no drinking water in reach).
+var water_share: float = 0.0
+var water_short_days: int = 0
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
 var stores_share: Dictionary = {}
