@@ -36,6 +36,8 @@ extends SceneTree
 #   --repeat             play each town twice and compare its SNAP, LIMIT and END lines (cost aside)
 #   --yearly             also a YEAR line at each year's end: people, food, tools by owner, workplaces
 #                        by hand and toolmakers (TOOLS2's comparison)
+#   --wells=dig          under --meta=urb1_water, the stand-in also digs wells (dig_wells); default
+#                        none, the no-wells stand-in
 # Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
 # binding limit detected (see check_limits), when it binds; "[GROW] END" at the run's end or when
 # the town empties, with every limit's first day; "[GROW] REPEAT" with --repeat. Readings under
@@ -67,6 +69,14 @@ const BOOM_SLOTS: int = 100
 const STOCK_DEPLETED: float = 0.2
 const MAP_FULL_OPEN_SHARE: float = 0.05
 const BLOCKER_MONTHS: int = 6
+# GEO1a's water lens marks homes farther than this from water (the water reading, URB1).
+const WATER_FAR_TILES: float = 10.0
+# --wells=dig (URB1a's well-digging stand-in): monthly, under urb1_water, a well where a block of
+# homes (WELL_BLOCK tiles square) has the highest median water share above WELL_DIG_SHARE, nearest
+# the block's middle, one well building at a time (brief URB1, the decision-matters measure).
+const WELL_BLOCK: int = 7
+const WELL_DIG_SHARE: float = 0.12
+const WELL_SEARCH_TILES: int = 6
 
 var environments: Array[String] = ["balanced"]
 var starts: int = 1
@@ -81,6 +91,8 @@ var repeat: bool = false
 var yearly: bool = false
 # "growth" (the stand-in alone) or "led" (it also leads; see the options).
 var player: String = "growth"
+# "none" or "dig" (URB1a's well-digging stand-in).
+var wells: String = "none"
 
 func _init() -> void:
 	call_deferred("run")
@@ -114,6 +126,8 @@ func run() -> void:
 			repeat = true
 		elif argument == "--yearly":
 			yearly = true
+		elif argument.begins_with("--wells="):
+			wells = argument.trim_prefix("--wells=")
 	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
 	var failed: bool = false
 	for environment: String in environments:
@@ -184,6 +198,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 	if month_index != int(state["month_seen"]):
 		state["month_seen"] = month_index
 		boom(town, month_index, state)
+		if wells == "dig":
+			dig_wells(town, state)
 		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
 		check_limits(town, day, state)
 	if day % 7 == 0:
@@ -316,6 +332,48 @@ func grow_stand_in(town: City, day: int, state: Dictionary) -> void:
 		marks += 1
 		room = HomeSites.count_room(town)
 
+# URB1a's well-digging stand-in (--wells=dig), monthly under urb1_water: while no well is building,
+# a well for the block of homes whose median water share is highest and above WELL_DIG_SHARE, on the
+# open tile nearest the block's middle that takes one. Only the player's own control (a planned
+# common work).
+func dig_wells(town: City, state: Dictionary) -> void:
+	if not TownWater.is_on(town) or town.local_map.is_empty():
+		return
+	for project: ConstructionProject in town.construction.projects:
+		if TownWater.is_well_type(project.building_type):
+			return
+	var blocks: Dictionary = {}
+	for household: Household in town.households:
+		if household.residence_building_id < 0:
+			continue
+		var block: Vector2i = town.logistics.get_home_tile(household) / WELL_BLOCK
+		if not blocks.has(block):
+			blocks[block] = []
+		(blocks[block] as Array).append(household.water_share)
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_share: float = WELL_DIG_SHARE
+	var keys: Array = blocks.keys()
+	keys.sort()
+	for block: Vector2i in keys:
+		var share: float = median(blocks[block])
+		if share > best_share:
+			best = block
+			best_share = share
+	if best.x < 0:
+		return
+	var middle: Vector2i = best * WELL_BLOCK + Vector2i(WELL_BLOCK / 2, WELL_BLOCK / 2)
+	var spot: Vector2i = Vector2i(-1, -1)
+	var spot_distance: int = 1 << 30
+	for y in range(middle.y - WELL_SEARCH_TILES, middle.y + WELL_SEARCH_TILES + 1):
+		for x in range(middle.x - WELL_SEARCH_TILES, middle.x + WELL_SEARCH_TILES + 1):
+			var tile: Vector2i = Vector2i(x, y)
+			var distance: int = (tile - middle).length_squared()
+			if distance < spot_distance and town.construction.is_inside(tile) and town.construction.validate(Building.BUILDING_WELL, tile)["is_valid"] == true:
+				spot = tile
+				spot_distance = distance
+	if spot.x >= 0 and town.construction.request_building(Building.BUILDING_WELL, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+		Divergence.note_act(state, "dig_well")
+
 # Empty homes, and homes the player commissioned that are still building.
 static func count_homes_ahead(town: City) -> int:
 	var count: int = town.get_empty_house_building_ids().size()
@@ -422,6 +480,7 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	m["pasture"] = measure_pasture(town)
 	m["farmland"] = measure_farmland(town)
 	m["ground"] = measure_ground(town)
+	m["water"] = measure_water(town)
 	m["waiting_for_home"] = count_waiting(town)
 	m["tools"] = {"stock": int(town.resources.get("tools", 0)), "per_working_adult": snappedf(float(town.resources.get("tools", 0)) / maxf(1.0, adults), 0.01)}
 	m.merge(measure_work(town))
@@ -652,6 +711,105 @@ static func measure_ground(town: City) -> Dictionary:
 			open += 1 if LocalCityMapGenerator.is_buildable(tile) and tile["occupied"] != true else 0
 	return {"ground": ground, "used": used, "open": open, "share_used": snappedf(float(used) / maxf(1.0, ground), 0.001),
 		"home_land_tiles": HomeSites.count_land(town), "home_spots_free": HomeSites.count_room(town)}
+
+# Water as URB1a costs it (URB1 step 0, read-only): each family's daily round trips (people x
+# WATER_LITRES_PER_PERSON / WATER_CARRY_LITRES) times the effort of its kept water errand's route,
+# there and back, as a share of DAY_EFFORT_TILES (TownWater.get_raw_share); uncapped, with the
+# families at WATER_TIME_CAP counted, and no queue. Under urb1_water finished wells are drinking water
+# too, and "game" holds what the game itself charged today (Household.water_share, capped and with
+# the wells' queues), the families short of water and the wells' loads. Drinking water is a bank beside river or lake water, not sea. The routes are the ones the
+# game keeps (TownErrands.get_saved), never asked for (get_errand would keep a new one, TOOLS1's
+# observer effect); a family whose kept bank is salt is routed to the nearest drinking bank instead
+# (find_route keeps nothing). Distance is the straight line from home to the nearest drinking bank.
+# A family that came after today's errands (a month's arrivals) has none yet: counted, not read.
+static func measure_water(town: City) -> Dictionary:
+	var drinking: Array[Vector2i] = []
+	var drinking_set: Dictionary = {}
+	var salt_only: int = 0
+	var water_tiles: Dictionary = {}
+	var size: Vector2i = town.logistics.map_size()
+	for y in range(size.y):
+		for x in range(size.x):
+			var tile: Dictionary = town.local_map[y][x]
+			if tile["type"] == "water":
+				var kind: String = str(tile.get("water_kind", ""))
+				water_tiles[kind] = int(water_tiles.get(kind, 0)) + 1
+			if tile["has_trees"] == true or tile["type"] != "ground" or tile["occupied"] == true:
+				continue
+			var kinds: Array = []
+			for side: Vector2i in TownWoodland.SIDES:
+				var next: Vector2i = Vector2i(x, y) + side
+				if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y and (town.local_map[next.y][next.x] as Dictionary)["type"] == "water":
+					kinds.append(str((town.local_map[next.y][next.x] as Dictionary).get("water_kind", "")))
+			if kinds.is_empty():
+				continue
+			if kinds.any(func(kind: String) -> bool: return kind != "sea"):
+				drinking.append(Vector2i(x, y))
+				drinking_set[Vector2i(x, y)] = true
+			else:
+				salt_only += 1
+	if TownWater.is_on(town):
+		for well: Building in TownWater.get_wells(town):
+			drinking.append(well.tile)
+			drinking_set[well.tile] = true
+	var saved: Dictionary = town.errands.get_saved()
+	var shares: Array = []
+	var distances: Array = []
+	var at_cap: int = 0
+	var kept_salt: int = 0
+	var no_water: int = 0
+	var no_errand: int = 0
+	var far: int = 0
+	for household: Household in town.households:
+		var errand: Dictionary = saved.get([household.id, TownErrands.WATER], {})
+		if errand.is_empty() or (errand["home"] as Vector2i).x < 0:
+			no_errand += 1
+			continue
+		var home: Vector2i = errand["home"]
+		var route: Array = errand["route"]
+		var target: Vector2i = errand["tile"]
+		if not drinking_set.has(target):
+			kept_salt += 1 if target.x >= 0 else 0
+			target = TownErrands.nearest_of(drinking, home)
+			route = town.logistics.find_route(home, target) if target.x >= 0 and target != home else []
+		if target.x < 0 or (route.is_empty() and target != home):
+			no_water += 1
+			continue
+		var share: float = TownWater.get_raw_share(household.total_population, town.logistics.route_effort(route))
+		shares.append(share)
+		at_cap += 1 if share >= EconomyBalance.WATER_TIME_CAP else 0
+		var distance: float = Vector2(home).distance_to(Vector2(TownErrands.nearest_of(drinking, home)))
+		distances.append(distance)
+		far += 1 if distance > WATER_FAR_TILES else 0
+	shares.sort()
+	distances.sort()
+	var game: Dictionary = {}
+	if TownWater.is_on(town):
+		var charged: Array = []
+		var short_now: int = 0
+		var short_days: int = 0
+		for household: Household in town.households:
+			charged.append(household.water_share)
+			short_now += 1 if household.water_share >= EconomyBalance.WATER_TIME_CAP else 0
+			short_days += household.water_short_days
+		charged.sort()
+		var loads: Array = []
+		for well: Dictionary in TownWater.get_well_loads(town):
+			loads.append(int(well["load"]))
+		game = {"median": snappedf(median(charged), 0.001), "p90": snappedf(percentile(charged, 0.9), 0.001), "at_cap": short_now,
+			"at_cap_share": snappedf(float(short_now) / maxf(1.0, charged.size()), 0.001), "short_days_all": short_days, "wells": loads.size(), "well_loads": loads}
+	return {"game": game, "water_tiles": water_tiles, "drinking_banks": drinking.size(), "salt_only_banks": salt_only, "families_read": shares.size(), "no_errand_yet": no_errand,
+		"kept_salt_bank": kept_salt, "no_drinking_water": no_water,
+		"share": {"median": snappedf(median(shares), 0.001), "p90": snappedf(percentile(shares, 0.9), 0.001), "worst": snappedf(float(shares[-1]) if not shares.is_empty() else 0.0, 0.001)},
+		"at_cap": at_cap, "at_cap_share": snappedf(float(at_cap) / maxf(1.0, shares.size()), 0.001),
+		"distance_tiles": {"median": snappedf(median(distances), 0.1), "p90": snappedf(percentile(distances, 0.9), 0.1), "worst": snappedf(float(distances[-1]) if not distances.is_empty() else 0.0, 0.1)},
+		"farther_than_10": far}
+
+# The value at this share of a sorted list (the lower one between two).
+static func percentile(sorted: Array, share: float) -> float:
+	if sorted.is_empty():
+		return 0.0
+	return float(sorted[int(floor(share * (sorted.size() - 1)))])
 
 # Who does what: households by occupation (TownDemographics), and specialization: the share of
 # households working a holding that isn't a food trade (farm, fisher, hunter), and households with

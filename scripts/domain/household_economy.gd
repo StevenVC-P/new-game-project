@@ -167,6 +167,8 @@ static func learn(household: Household, practice: Dictionary) -> void:
 # at most what is left after travel and building; the holding gets the rest.
 static func plan_day(city: City) -> void:
 	city.influence._secondary_today.clear()
+	# Water first (URB1a, meta "urb1_water"): its time comes out of the day before side work.
+	TownWater.plan_day(city)
 	if not is_on(city):
 		return
 	if city.influence.economy_started_day < 0:
@@ -179,7 +181,7 @@ static func plan_day(city: City) -> void:
 		if holding == null or not holding.can_produce() or city.skips_work_today(household.id) or city.defense.is_called_up(household.id):
 			continue
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
-		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare
+		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
 		if share > 0.0:
 			city.influence._secondary_today[household.id] = share

@@ -10,6 +10,9 @@ extends RefCounted
 # later (docs/CULTURE_AND_VALUES_MODEL.md): kin-minded families visiting more, town-loving ones
 # going to the store more. Today every family keeps the same rates.
 # Design: docs/TOWN_BUILDING_MODEL.md (Errands). A town without a town map runs no errands.
+#
+# Under the meta "urb1_water" (URB1a, TownWater) water comes only from drinking water: banks beside a
+# river or lake, not the sea, and finished wells; and the walk costs the family's day (TownWater).
 
 const STORE: String = "store"
 const WATER: String = "water"
@@ -31,7 +34,12 @@ var _errands: Dictionary = {}
 var _banks: Array[Vector2i] = []
 var _woods: Array[Vector2i] = []
 var _version: int = -1
+# Whether the banks were found as drinking water (urb1_water), so a switch finds them again.
+var _drinking_only: bool = false
 const ROUTE_DAYS: int = 30
+# Today's water share by household id (TownWater.get_share_of), a cache of Household.water_share.
+var water_shares: Dictionary = {}
+var water_shares_day: int = -1
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -44,6 +52,15 @@ func get_saved() -> Dictionary:
 
 func restore_saved(saved: Dictionary) -> void:
 	_errands = saved.duplicate(true)
+
+# The kept routes themselves, to read without copying (TownWater's readings). Never change them.
+func get_kept() -> Dictionary:
+	return _errands
+
+# Where families fetch water: banks, and under urb1_water finished wells.
+func get_water_sources() -> Array[Vector2i]:
+	refresh()
+	return _banks
 
 func has_map() -> bool:
 	return not city.local_map.is_empty()
@@ -88,9 +105,11 @@ func get_errand(household: Household, kind: String) -> Dictionary:
 	return errand
 
 func refresh() -> void:
-	if _version == city.logistics.layout_version:
+	var drinking_only: bool = TownWater.is_on(city)
+	if _version == city.logistics.layout_version and _drinking_only == drinking_only:
 		return
 	_version = city.logistics.layout_version
+	_drinking_only = drinking_only
 	_banks.clear()
 	_woods.clear()
 	var size: Vector2i = city.logistics.map_size()
@@ -99,14 +118,20 @@ func refresh() -> void:
 			var tile: Dictionary = city.local_map[y][x]
 			if tile["has_trees"] == true:
 				_woods.append(Vector2i(x, y))
-			elif tile["type"] == "ground" and tile["occupied"] != true and is_beside_water(Vector2i(x, y), size):
+			elif tile["type"] == "ground" and tile["occupied"] != true and is_beside_water(Vector2i(x, y), size, drinking_only):
 				_banks.append(Vector2i(x, y))
+	if drinking_only:
+		for well: Building in TownWater.get_wells(city):
+			_banks.append(well.tile)
 
-func is_beside_water(tile: Vector2i, size: Vector2i) -> bool:
+# Beside water; with `fresh_only`, beside river or lake water (TownWater.is_fresh).
+func is_beside_water(tile: Vector2i, size: Vector2i, fresh_only: bool = false) -> bool:
 	for side: Vector2i in TownWoodland.SIDES:
 		var next: Vector2i = tile + side
-		if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y and (city.local_map[next.y][next.x] as Dictionary)["type"] == "water":
-			return true
+		if next.x >= 0 and next.y >= 0 and next.x < size.x and next.y < size.y:
+			var data: Dictionary = city.local_map[next.y][next.x]
+			if data["type"] == "water" and (not fresh_only or TownWater.is_fresh(data)):
+				return true
 	return false
 
 func find_destination(household: Household, kind: String, home: Vector2i) -> Vector2i:

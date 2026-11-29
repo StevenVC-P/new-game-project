@@ -7,7 +7,8 @@ extends RefCounted
 # no cache of the simulation is filled or changed, so a lens never alters how the town plays.
 #
 #   Soil          farmland open to a field and each field tile's soil (S12), where to till, what to rest
-#   Water         water by kind, fishers' water, and how far open land lies from water (errands)
+#   Water         water by kind, fishers' water, and how far open land lies from water (errands);
+#                 under urb1_water (URB1a, TownWater) from drinking water only, with wells and their load
 #   Woods         standing timber, woods kept and marked for clearing, where woodcutters fell
 #   Stone & clay  deposits by kind with what is left in them (TownDeposits)
 #   Pasture       open pasture, the pasture folds graze, and flocks against what it carries (S14)
@@ -31,7 +32,7 @@ const DIAGONAL: float = 1.41421356
 # What each lens's kinds are called, in legend order.
 const LEGENDS: Dictionary = {
 	SOIL: [["fertile", "Farmland open"], ["field", "Field soil"], ["tired", "Tired soil"]],
-	WATER: [["river", "River"], ["lake", "Lake"], ["sea", "Sea"], ["fished", "Fishers' water"], ["dry", "Far from water"]],
+	WATER: [["river", "River"], ["lake", "Lake"], ["sea", "Sea"], ["fished", "Fishers' water"], ["well", "Well (red: crowded)"], ["dry", "Far from water"]],
 	WOODS: [["woods", "Timber"], ["kept", "Kept"], ["clearing", "Marked to clear"], ["felling", "Being felled"]],
 	DEPOSITS: [["stone", "Stone"], ["limestone", "Limestone"], ["clay", "Clay"]],
 	PASTURE: [["pasture", "Open pasture"], ["grazed", "Grazed by a fold"]],
@@ -162,17 +163,26 @@ static func get_soil_summary(city: City) -> String:
 
 # Straight-line distance, in tiles, from every tile to the nearest water (INF without water): a
 # two-pass distance transform, steps of 1 and the diagonal, close to the straight distance the
-# errand to the nearest bank goes by (TownErrands.nearest_of).
+# errand to the nearest bank goes by (TownErrands.nearest_of). Under urb1_water, from drinking water:
+# river and lake water and finished wells, not the sea.
 static func get_water_distances(city: City) -> Array:
 	var height: int = city.local_map.size()
 	var width: int = (city.local_map[0] as Array).size()
+	var drinking_only: bool = TownWater.is_on(city)
 	var distance: Array = []
 	for y in range(height):
 		var row: PackedFloat32Array = PackedFloat32Array()
 		row.resize(width)
 		for x in range(width):
-			row[x] = 0.0 if (city.local_map[y][x] as Dictionary)["type"] == "water" else INF
+			var tile: Dictionary = city.local_map[y][x]
+			var source: bool = TownWater.is_fresh(tile) if drinking_only else tile["type"] == "water"
+			row[x] = 0.0 if source else INF
 		distance.append(row)
+	if drinking_only:
+		for well: Building in TownWater.get_wells(city):
+			var well_row: PackedFloat32Array = distance[well.tile.y]
+			well_row[well.tile.x] = 0.0
+			distance[well.tile.y] = well_row
 	for y in range(height):
 		var row: PackedFloat32Array = distance[y]
 		for x in range(width):
@@ -237,6 +247,10 @@ static func get_water_tiles(city: City) -> Dictionary:
 				var distance: float = get_water_distance_at(distances, at)
 				if not is_inf(distance):
 					tiles[at] = entry("dry", distance / WATER_GRADIENT_TILES)
+	# Wells (urb1_water): red as the people drawing on one pass twice what it serves comfortably.
+	if TownWater.is_on(city):
+		for well: Dictionary in TownWater.get_well_loads(city):
+			tiles[(well["building"] as Building).tile] = entry("well", float(well["load"]) / (2.0 * EconomyBalance.WELL_PEOPLE))
 	return tiles
 
 static func get_water_summary(city: City) -> String:
@@ -262,7 +276,31 @@ static func get_water_summary(city: City) -> String:
 			if get_water_distance_at(distances, TownLogistics.center_tile(building.tile, building.size)) > HOME_FAR_FROM_WATER:
 				far += 1
 	if homes > 0:
-		text += "; %d of %d home%s more than %d tiles from water" % [far, homes, "" if homes == 1 else "s", int(HOME_FAR_FROM_WATER)]
+		text += "; %d of %d home%s more than %d tiles from %swater" % [far, homes, "" if homes == 1 else "s", int(HOME_FAR_FROM_WATER), "drinking " if TownWater.is_on(city) else ""]
+	if TownWater.is_on(city):
+		text += get_wells_summary(city)
+	return text
+
+# Under urb1_water: the wells and the people drawing on each against what it serves; the families'
+# water time (median of today's shares) and how many are short of water.
+static func get_wells_summary(city: City) -> String:
+	var text: String = ""
+	var wells: Array[Dictionary] = TownWater.get_well_loads(city)
+	if wells.is_empty():
+		text += "; no wells"
+	else:
+		var loads: Array[String] = []
+		for well: Dictionary in wells:
+			loads.append("%d" % int(well["load"]))
+		text += "; %d well%s drawing %s of %d people each" % [wells.size(), "" if wells.size() == 1 else "s", ", ".join(loads), EconomyBalance.WELL_PEOPLE]
+	var shares: Array[float] = []
+	var short: int = 0
+	for household: Household in city.households:
+		shares.append(household.water_share)
+		short += 1 if household.water_share >= EconomyBalance.WATER_TIME_CAP else 0
+	if not shares.is_empty():
+		shares.sort()
+		text += "; families spend %d%% of the day on water (middle family), %d at the limit" % [percent(shares[shares.size() / 2]), short]
 	return text
 
 # --- Woods -------------------------------------------------------------------------------------

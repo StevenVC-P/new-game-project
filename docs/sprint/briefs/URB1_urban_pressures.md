@@ -1,5 +1,5 @@
 # What emerges as a hamlet becomes a town: water, waste and sickness, fire, congestion (brief URB1, 2026-11-27)
-Status: proposed
+Status: URB1a built behind `urb1_water` (off), 2026-11-28; step 0 result below
 
 This is the mission's priority 5 ("a city should not simply be a village with larger numbers"). It covers four candidate pressures. Each grows from a relationship the simulation already has: where homes stand relative to what families walk to, and what they share. Each gives the player something to build, or a place to choose. None reads the population count. **URB1a** is water as a real cost of a family's day, with wells as a common work, behind the meta `urb1_water`. URB1b to URB1d follow, ranked.
 
@@ -71,6 +71,13 @@ Points 1-7 above, behind the city meta `urb1_water`, default off. Off, the town 
 | Towns with no drinking bank | reported, expected only on coastal sites | | |
 
 If step 0 shows the 100-person median under 0.05, water distance doesn't create a decision on this map. Then drop URB1a, take URB1c (fire) or URB1d first, and record the negative result.
+
+**Step 0 result (2026-11-28, base 828fd5d, read-only `water` block in SNAP; TOOLS2's three metas, `--arrivals=4`).** The kill rule does not fire, but the map says something the brief did not expect: **most sites have no surface water at all.**
+- *Water on the town map* (the divergence pool, five environments, starts 0-3, 20 sites): river 3 (fertile_valley 0 and 1, rocky_highland 1), sea only 2 (balanced 3, forested 1), **none 15**. Today those 17 towns fetch no water, or fetch it from the sea.
+- *River towns* (estimate from the kept routes, no queue, uncapped): fertile_valley_1 at 22 people median 0.055, p90 0.083, worst 0.103, homes a median 17.7 tiles from the bank; at 57 people (2 years) median 0.108, p90 0.137; at 64 people (4 years) median 0.095, p90 0.126, worst 0.129, 0 families at the cap, all 21 homes more than 10 tiles from the bank. fertile_valley_0 stays at 20-26 people beside its river: median 0.022-0.026 (homes 6 tiles out). rocky_highland_1 empties before 20. No river town reaches 100 people on this base (POL1a and PERF2 have changed growth since TOOLS2's runs).
+- *The towns that reach 100* (forested_0 day 839, balanced_1 day 719, balanced_3 day 599, forested_1 day 1349) are all dry or coastal: under URB1a every family there has no drinking water and pays the cap (0.25) until a well is dug.
+- *Against the targets:* hamlets on a river 0.022-0.055 (≤ 0.06, met); at 57-64 people the median 0.095-0.108 is inside 0.08-0.15, but p90 0.126-0.137 is under 0.18 and no family reaches the cap (target ≥ 10%). So on a river the cost is real and moderate, not a crisis; on dry and coastal sites (85% of the pool) it is the cap from the first day.
+- *Decision:* step 0 passes (100-person median ≥ 0.05 everywhere it can be read), and URB1a is built. The second risk is the live one: with `urb1_water` on, most towns need a well in their first season. That is the brief's intended answer, so it stays a well, not a lower cap, but the owner should know the meta on would make "dig a well" the first decision in 17 of 20 pool towns.
 
 **URB1a measures (switch on against off, the same seeds, `--repeat` for determinism):**
 - People at years 2 and 4. On river sites at 20-40 people they should be within ±10% of off. Dry and coastal sites are expected to be lower without a well: hardship stays real.

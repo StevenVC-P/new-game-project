@@ -25,6 +25,8 @@ const BUILDING_PAVER_YARD: String = "paver_yard"
 # IND1a (meta "ind1_cloth"; Industries).
 const BUILDING_WEAVER: String = "weaver"
 const BUILDING_STOREHOUSE: String = "storehouse"
+# URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
+const BUILDING_WELL: String = "well"
 const WORK_PREF_NEUTRAL: String = "neutral"
 const ASSIGNMENT_NONE: String = "none"
 const ASSIGNMENT_AUTO: String = "auto"
@@ -90,8 +92,12 @@ func is_house() -> bool:
 func is_store() -> bool:
 	return type == BUILDING_STOREHOUSE
 
+# A well is drinking water for the families around it (TownWater): nobody works it.
+func is_well() -> bool:
+	return type == BUILDING_WELL
+
 func is_production_building() -> bool:
-	return not is_house() and not is_store()
+	return not is_house() and not is_store() and not is_well()
 
 func is_tier0() -> bool:
 	return BuildingTiersScript.is_tier0(type)

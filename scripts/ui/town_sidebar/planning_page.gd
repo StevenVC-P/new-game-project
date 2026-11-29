@@ -54,6 +54,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "heading", "text": "Shared works", "note": "paid from the stores"})
 		blocks.append({"kind": "text", "text": "Roads, stores and the watch serve everyone. Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return SHARED_WORKS.has(id), false))
+		blocks.append_array(get_well_blocks(city, tool, placing))
 		blocks.append({"kind": "text", "text": "A storehouse shortens the carrying of workplaces near it, and keeps up to %d food dry: food under its roof spoils at %d%% of the open rate (%d%% of the store is covered now)." % [roundi(EconomyBalance.STOREHOUSE_FOOD_KEPT), roundi(EconomyBalance.STOREHOUSE_SPOIL_FACTOR * 100.0), roundi((1.0 - TownFood.get_kept_factor(city)) / (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR) * 100.0)], "muted": true})
 		var private: Array = [{"kind": "text", "text": "Families build their own homes and choose their own work. Commissioning places a building for them, paid from the stores, for when one is wanted just there.", "muted": true}]
 		private.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return not SHARED_WORKS.has(id), true))
@@ -63,6 +64,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "heading", "text": "Commission", "note": "paid from the stores"})
 		blocks.append({"kind": "text", "text": "Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(_id: String) -> bool: return true, true))
+		blocks.append_array(get_well_blocks(city, tool, placing))
 	blocks.append({"kind": "text", "text": "A dot: the stores can supply it now. A triangle: it waits for materials.", "muted": true})
 
 	if city.influence.enabled:
@@ -129,13 +131,26 @@ static func get_catalog_rows(city: City, tool: String, placing: bool, include: C
 			current_category = category
 			blocks.append({"kind": "gap", "size": 4.0})
 			blocks.append({"kind": "text", "text": category, "muted": true})
-		var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
-		var ready: bool = city.construction.can_supply(cost)
-		var row: Dictionary = {"kind": "row", "label": str(entry["display_name"]), "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
-		if TOOL_KEYS.has(id):
-			row["key"] = TOOL_KEYS[id]
-		blocks.append(row)
+		blocks.append(get_tool_row(city, id, str(entry["display_name"]), tool, placing))
 	return blocks
+
+# One building's row: its cost under the player's material, whether the stores can supply it, its key.
+static func get_tool_row(city: City, id: String, display_name: String, tool: String, placing: bool) -> Dictionary:
+	var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
+	var ready: bool = city.construction.can_supply(cost)
+	var row: Dictionary = {"kind": "row", "label": display_name, "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
+	if TOOL_KEYS.has(id):
+		row["key"] = TOOL_KEYS[id]
+	return row
+
+# Under urb1_water (URB1a, TownWater): the well, a common work only the player places.
+static func get_well_blocks(city: City, tool: String, placing: bool) -> Array:
+	if not TownWater.is_on(city):
+		return []
+	return [
+		get_tool_row(city, Building.BUILDING_WELL, BuildingTiers.get_display_name(Building.BUILDING_WELL), tool, placing),
+		{"kind": "text", "text": "A well is drinking water for the homes around it: each family walks to its nearest water every day, and the walk comes out of its working day. One well serves %d people before they queue; a hill takes twice the digging." % EconomyBalance.WELL_PEOPLE, "muted": true},
+	]
 
 static func get_designation_card(city: City, designation: String, selected: bool) -> Dictionary:
 	var title: String = ""
