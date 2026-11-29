@@ -1018,7 +1018,8 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 # side work), wool used, weavers (holdings of the trade, hand loom and shed) and families spinning
 # at home, own cloth worn, the share of the trailing window met for clothing and household goods
 # (honest counting), homes clothed and furnished today, and homes on each rung.
-# The policies' record (POL1b): the tiers unlocked (day, and the Village's signal), whether a meeting
+# The policies' record (POL1b): the stage, the signal read now and the largest travel share (the
+# stand-in's reading), the tiers unlocked (day, and the Village's signal), whether a meeting
 # hall stands, each rule set and its state, misfires and reviews by kind (from the tallies, so the
 # whole run, not only the log's two seasons), the latest misfires' reasons, and the open-or-closed
 # readings (heed and the founders'-values share, TownPolicies.get_heed).
@@ -1039,7 +1040,12 @@ func measure_policies(city: City, m: Dictionary) -> void:
 		if str(entry["misfire"]) != "":
 			reasons.append("%s: %s" % [entry["kind"], entry["misfire"]])
 	var heed: Dictionary = TownPolicies.get_heed(city)
-	m["policies"] = {"stage": city.settlement.stage, "signal_now": TownPolicies.get_signal(city), "unlocked": city.policy_unlocked.duplicate(), "hall": TownPolicies.has_meeting_hall(city), "rules": rules, "misfires": misfires, "reviews": reviews, "misfire_reasons": reasons.slice(maxi(0, reasons.size() - 5)), "heed": snappedf(float(heed["heed"]), 0.01), "founders_share": snappedf(float(heed["founders_share"]), 0.001)}
+	var travel_max: float = 0.0
+	for building: Building in city.buildings:
+		if building.is_production_building() and building.assigned_household_id >= 0:
+			travel_max = maxf(travel_max, city.logistics.get_travel_share(building))
+	# The stand-in signals' readings now (POL1b), to see how near a town is to the Village unlock.
+	m["policies"] = {"stage": city.settlement.stage, "signal_now": TownPolicies.get_signal(city), "travel_max": snappedf(travel_max, 0.001), "unlocked": city.policy_unlocked.duplicate(), "hall": TownPolicies.has_meeting_hall(city), "rules": rules, "misfires": misfires, "reviews": reviews, "misfire_reasons": reasons.slice(maxi(0, reasons.size() - 5)), "heed": snappedf(float(heed["heed"]), 0.01), "founders_share": snappedf(float(heed["founders_share"]), 0.001)}
 
 func measure_cloth(city: City, m: Dictionary) -> void:
 	var made: int = 0

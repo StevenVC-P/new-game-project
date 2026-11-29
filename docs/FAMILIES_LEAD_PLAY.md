@@ -134,6 +134,7 @@ The village's by-laws and the meeting hall, on `sprint/2026-11-27/pol1b`, under 
 - **The player's switch:** the Policies section now shows whenever petitions are on, and its first card is "Standing policies: On / Off", setting the saved `City.policies_enabled` (off by default; main.gd's `set_policies`). Off, the section holds only that card, and the rules are kept.
 - The heed and founders'-values readings were POL1a's and are unchanged. Not built: the culture model's Policy Reactions (owner call 1), the Early Town tier (POL1c).
 - Tests: `tests/village_policies_validation.gd`.
+- **Smoke (2026-11-29; `policy`, `--meta=pol1a_policies --compact=shared`, balanced and fertile_valley, 2 starts, 5 years):** 3 of 4 towns held the Village title by year 5, but the by-laws unlocked in only 2, late (days 1602 and 1722), both by the succession stand-in: a workplace left vacant when its family ended or left. The travel stand-in never fired (the largest travel share was 0.13 against 0.25), and water and IND1a's input are off by default. In the balanced town the stand-in built a meeting hall and the callings by-law answered (one built, one passed up); misfires were tallied (relief 2: a family left anyway after relief). So in default play the Village tier comes late, if at all: the unlock waits on the signals more than the title.
 
 ## Results (2026-11-21)
 
