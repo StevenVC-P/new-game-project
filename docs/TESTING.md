@@ -105,6 +105,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tool_reserve_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/tool_drain_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,vacant_not_producer,tool_reserve > toolr.log
 
+# HARN2: add --seasonal for a SEASON line a season (farms and workplaces by hand, firewood, cold family-days, food stores, clothing); a --yearly YEAR line also carries departures and deaths by cause, shelter and clothing, and LIMIT detects a "collapse" (a third of the people gone in a year)
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)
