@@ -54,7 +54,8 @@ extends RefCounted
 # (bring), a rule for its kind may answer it through apply_answer, the player's own answer, without a
 # pause or a place in the governor's gap or caps; a petition it passes up opens as before, its card
 # saying why the rule didn't decide it. Each kind's reading (get_reading) is the numbers its card
-# shows and its rule tests.
+# shows and its rule tests. Village by-laws (POL1b) answer work and calling petitions too, and may
+# give the "no"; a work petition a by-law answered at a council isn't brought for another family.
 # Numbers in EconomyBalance (Petitions and councils).
 
 const RELIEF: String = "relief"
@@ -148,7 +149,7 @@ static func advance_day(city: City) -> void:
 	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY and not gathers_at_council(city):
 		var work: Dictionary = find_work(city, today)
 		if not work.is_empty():
-			open(city, work, today)
+			bring(city, work, today)
 			return
 		var land: Dictionary = find_land(city, today)
 		if not land.is_empty():
@@ -156,7 +157,7 @@ static func advance_day(city: City) -> void:
 			return
 		var calling: Dictionary = find_calling(city, today)
 		if not calling.is_empty():
-			open(city, calling, today)
+			bring(city, calling, today)
 
 # A family has just arrived (HouseholdMigration.resolve_arrival): it asks to stay. With FL3 it waits
 # for the next council, unless a welcome rule takes it in now.
@@ -242,6 +243,8 @@ static func bring(city: City, record: Dictionary, today: int, at_council: bool =
 static func gather_for_council(city: City, today: int) -> void:
 	var settler_waiting: bool = city.petition_recent.has(SETTLER_BLOCKED_KEY) and city.get_empty_house_building_ids().is_empty()
 	var settler_reached: bool = false
+	# Work a by-law has answered at this council, yes or no (POL1b): another family isn't asked for it.
+	var ruled_work: Array[String] = []
 	var brought: int = 0
 	var found_any: bool = true
 	while found_any and brought < EconomyBalance.PETITION_COUNCIL_MAX:
@@ -254,7 +257,7 @@ static func gather_for_council(city: City, today: int) -> void:
 				NEWCOMER:
 					record = find_newcomer(city)
 				WORK:
-					record = find_work(city, today)
+					record = find_work(city, today, ruled_work)
 				LAND:
 					record = find_land(city, today)
 				CALLING:
@@ -267,6 +270,8 @@ static func gather_for_council(city: City, today: int) -> void:
 			found_any = true
 			if bring(city, record, today, true):
 				brought += 1
+			elif kind == WORK:
+				ruled_work.append(str(record["activity"]))
 	# The settler's wait ends once the council reaches it (brought, answered by rule, or no longer
 	# needed). With FL3 newcomers lead each turn, so the places can fill first: then it waits for the
 	# next council. FL2's council (fl1_newcomers_on_arrival) let it go, and still does.
@@ -350,8 +355,10 @@ static func get_relief_amount(city: City, household: Household) -> int:
 
 # The town makes none of something essential and will run short of it within the season: the family
 # best suited, whose leaving its own work wouldn't leave the town without something else essential.
-static func find_work(city: City, today: int) -> Dictionary:
+static func find_work(city: City, today: int, skip: Array[String] = []) -> Dictionary:
 	for activity: String in [TownInfluence.ACTIVITY_TOOLS, TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD]:
+		if skip.has(activity):
+			continue
 		if FamilyInitiative.count_producers(city, activity) > 0 or FamilyInitiative.get_shortage(city, activity) < EconomyBalance.WORK_PETITION_SHORTAGE:
 			continue
 		if city.households.any(func(h: Household) -> bool: return h.backed_activity == activity) or has_open(city, WORK, "activity", activity):
@@ -518,8 +525,10 @@ static func shows_calling_cost(city: City) -> bool:
 #   of leaving), "empty_houses", "days_here", "work" (its holding's type, "" none), "values"};
 # - settler: {"food_days", "timber" (wood in store), "home_cost" (a home's wood), "leaving"};
 # - relief: {"after_days" (the community's food after giving, in days of the town's eating),
-#   "community", "amount"};
-# - calling: get_calling_cost. Other kinds: {}.
+#   "community", "amount", "grants" (relief the family has had before)};
+# - work (POL1b): {"activity", "shortage" (FamilyInitiative.get_shortage), "own" (what the backer
+#   makes now, "" nothing counted), "essential" (whether that is food, wood or tools)};
+# - calling: get_calling_cost, with "food_days". Land: {}.
 static func get_reading(city: City, record: Dictionary) -> Dictionary:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
 	var food_days: float = float(int(city.resources.get("food", 0))) / eating
@@ -537,9 +546,17 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 			return {"food_days": food_days, "timber": int(city.resources.get("wood", 0)), "home_cost": int(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE).get("wood", 0)), "leaving": leaving}
 		RELIEF:
 			var community: int = TownLedger.get_community(city, "food")
-			return {"after_days": float(community - int(record.get("amount", 0))) / eating, "community": community, "amount": int(record.get("amount", 0))}
+			var family: Household = city.get_household_by_id(int(record["household"]))
+			return {"after_days": float(community - int(record.get("amount", 0))) / eating, "community": community, "amount": int(record.get("amount", 0)), "grants": family.grants_received if family != null else 0}
+		WORK:
+			var backer: Household = city.get_household_by_id(int(record["household"]))
+			var own_holding: Building = FamilyInitiative.get_holding(city, backer) if backer != null else null
+			var own: String = FamilyInitiative.get_activity(own_holding.type) if own_holding != null else ""
+			return {"activity": str(record["activity"]), "shortage": FamilyInitiative.get_shortage(city, str(record["activity"])), "own": own, "essential": [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS].has(own)}
 		CALLING:
-			return get_calling_cost(city, record)
+			var cost: Dictionary = get_calling_cost(city, record)
+			cost["food_days"] = food_days
+			return cost
 	return {}
 
 static func plural(count: int, one: String, many: String) -> String:
@@ -749,8 +766,10 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"Setting a block aside lets families build there; it is land no field or workplace can use."], "answers": ["Set a block aside", "Not now"]}
 		WORK:
 			var activity: String = str(record["activity"])
+			var work: Dictionary = get_reading(city, record)
 			return {"title": "%s would take up %s, if the town backs it" % [name, WORK_NAMES[activity]], "lines": [
-				"No family makes %s, and the town will run short within the season." % WORK_NAMES[activity],
+				"No family makes %s, and the town will run short within the season, by about %d%% of what it uses." % [WORK_NAMES[activity], roundi(100.0 * float(work["shortage"]))],
+				"It makes %s now." % (WORK_NAMES.get(str(work["own"]), str(work["own"])) if str(work["own"]) != "" else "nothing the town counts"),
 				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."], "answers": ["Back it", "Decline"]}
 		NEWCOMER:
 			var reading: Dictionary = get_reading(city, record)

@@ -34,7 +34,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Town rules (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
-	if TownPolicies.is_on(city):
+	if TownPetitions.is_on(city):
 		blocks.append(get_policies(city))
 	if city.social.enabled:
 		blocks.append_array(get_wisdom(city))
@@ -58,13 +58,23 @@ const STATE_TAGS: Dictionary = {TownPolicies.ACTIVE: "active", TownPolicies.OFF:
 # Standing rules, settings the player comes back to when a council or a misfire says one may be
 # wrong, so the whole section is one collapsed line until opened. Rows by tier: each rule's line, its
 # state and last season's tally; its detail (steppers, suspend, its recent answers) under its own
-# expander. Rules up for review come first. Locked tiers show the road ahead without asking anything.
+# expander. Rules up for review come first. Locked tiers show the road ahead without asking anything;
+# the Village by-laws, once unlocked, say whether the town has the meeting hall that keeps them.
 static func get_policies(city: City) -> Dictionary:
+	# The town's own saved choice (City.policies_enabled), off by default: the one control shown
+	# while it is off.
+	var on: bool = TownPolicies.is_on(city)
+	var switch: Dictionary = {"kind": "card", "title": "Standing policies", "tag": "on" if on else "off", "lines": ["Settle kinds of petition by standing rules you set." if on else "Off: every petition comes to you. Turned on, you can settle kinds of petition by standing rules."], "columns": 2, "buttons": [
+		{"text": "On", "toggle": true, "active": on, "action": {"action": "set_policies", "on": true}},
+		{"text": "Off", "toggle": true, "active": not on, "action": {"action": "set_policies", "on": false}},
+	]}
+	if not on:
+		return {"kind": "expander", "id": POLICIES_ID, "title": "Policies (off)", "blocks": [switch]}
 	var active: int = 0
 	for kind: String in TownPolicies.get_kinds():
 		active += 1 if TownPolicies.get_state(city, kind) == TownPolicies.ACTIVE else 0
 	var reviewing: Array[String] = TownPolicies.get_reviewing(city)
-	var inner: Array = [{"kind": "text", "text": "A standing answer to one kind of petition. It answers only while its condition holds and brings you the rest, saying why. Families take its answers as yours.", "muted": true}]
+	var inner: Array = [switch, {"kind": "text", "text": "A standing answer to one kind of petition. It answers only while its conditions hold and brings you the rest, saying why. Families take its answers as yours.", "muted": true}]
 	if not reviewing.is_empty():
 		var names: Array[String] = []
 		for kind: String in reviewing:
@@ -72,15 +82,22 @@ static func get_policies(city: City) -> Dictionary:
 		inner.append({"kind": "text", "text": "Up for review at this council: %s. Keep it, change it a step, or suspend it." % ", ".join(names), "tone": SP.TONE_CAUTION})
 	var heed: Dictionary = TownPolicies.get_heed(city)
 	inner.append({"kind": "text", "text": "Heed: families take the community's asks at %.1f times their pull, on average. Of the values they hold, %d%% are ones the founders held." % [float(heed["heed"]), roundi(100.0 * float(heed["founders_share"]))], "muted": true})
-	for tier: String in TownPolicies.KINDS.keys():
+	for tier: String in TownPolicies.TIERS:
+		if tier != TownPolicies.HAMLET and (not TownPolicies.KINDS.has(tier) or not TownPolicies.is_unlocked(city, tier)):
+			var road: Array = TownPolicies.LOCKED_TIERS[tier]
+			inner.append({"kind": "card", "title": TownPolicies.TIER_NAMES[tier], "tag": "locked", "lines": [road[0]], "muted": [road[1]]})
+			continue
 		inner.append({"kind": "text", "text": TownPolicies.TIER_NAMES[tier], "tone": SP.TONE_INFO})
+		if tier == TownPolicies.VILLAGE:
+			var hall: bool = TownPolicies.has_meeting_hall(city)
+			var hall_line: Dictionary = {"kind": "text", "text": "By-laws are kept in the meeting hall: %s. They also let the Hamlet rules above take more conditions, a quota or a budget, and an answer when they don't hold." % ("the town has one" if hall else "the town has none yet, so by-laws pause; build one on the Planning page"), "muted": hall}
+			if not hall:
+				hall_line["tone"] = SP.TONE_CAUTION
+			inner.append(hall_line)
 		var kinds: Array = (TownPolicies.KINDS[tier] as Array).duplicate()
 		kinds.sort_custom(func(a: String, b: String) -> bool: return reviewing.has(a) and not reviewing.has(b))
 		for kind: String in kinds:
 			inner.append_array(get_policy_row(city, kind))
-	for tier: String in TownPolicies.LOCKED_TIERS.keys():
-		var road: Array = TownPolicies.LOCKED_TIERS[tier]
-		inner.append({"kind": "card", "title": TownPolicies.TIER_NAMES[tier], "tag": "locked", "lines": [road[0]], "muted": [road[1]]})
 	var title: String = "Policies (%d active%s)" % [active, ", %d to review" % reviewing.size() if not reviewing.is_empty() else ""]
 	if not TownPolicies.is_unlocked(city, TownPolicies.HAMLET):
 		title = "Policies (from Hamlet)"
@@ -102,28 +119,66 @@ static func get_policy_row(city: City, kind: String) -> Array:
 	if review != "":
 		muted.append("Misfire: %s." % review)
 	var tag: String = "to review" if bool(rule.get("reviewing", false)) else str(STATE_TAGS[state])
-	var tone: String = SP.TONE_CAUTION if review != "" else (SP.TONE_GOOD if state == TownPolicies.ACTIVE else "")
+	if state != TownPolicies.OFF and TownPolicies.get_tier(kind) == TownPolicies.HAMLET and TownPolicies.is_bylaw(city, kind):
+		tag += ", by-law"
+	var tone: String = SP.TONE_CAUTION if review != "" or state == TownPolicies.PAUSED else (SP.TONE_GOOD if state == TownPolicies.ACTIVE else "")
 	var row: Dictionary = {"kind": "card", "title": TownPolicies.KIND_NAMES[kind], "tag": tag, "lines": lines, "muted": muted}
 	if tone != "":
 		row["tone"] = tone
 	return [row, {"kind": "expander", "id": POLICY_DETAIL_PREFIX + kind, "title": "Change the %s" % TownPolicies.RULE_NAMES[kind] if not rule.is_empty() else "Set a %s" % TownPolicies.RULE_NAMES[kind], "blocks": get_policy_detail(city, kind)}]
 
+# A rule's detail: each condition with its steppers (and, from Village, dropping it), the quota or
+# budget, what it does when they don't hold, adding conditions, suspend and remove; then its answers.
 static func get_policy_detail(city: City, kind: String) -> Array:
 	var rule: Dictionary = city.policies.get(kind, {})
+	var village: bool = TownPolicies.is_unlocked(city, TownPolicies.VILLAGE)
 	if rule.is_empty():
-		return [{"kind": "card", "title": "A %s" % TownPolicies.RULE_NAMES[kind], "lines": ["It would start as: " + TownPolicies.describe_rule(city, kind) + "."], "muted": ["A Hamlet rule only says yes; what it doesn't decide comes to you."], "buttons": [{"text": "Set this rule", "action": policy_action(kind, "set")}]}]
-	var days: int = TownPolicies.get_days(city, kind)
-	var steps: Array[int] = EconomyBalance.POLICY_DAY_STEPS
-	var buttons: Array = [
-		{"text": "Fewer days", "action": policy_action(kind, "step", -1), "enabled": days > steps[0]},
-		{"text": "More days", "action": policy_action(kind, "step", 1), "enabled": days < steps[steps.size() - 1]},
-		{"text": "Resume" if bool(rule.get("suspended", false)) else "Suspend", "action": policy_action(kind, "resume" if bool(rule.get("suspended", false)) else "suspend")},
-		{"text": "Remove the rule", "action": policy_action(kind, "remove")},
-	]
+		var note: String = "A by-law, kept in the meeting hall; what it doesn't decide comes to you." if TownPolicies.get_tier(kind) == TownPolicies.VILLAGE else "A Hamlet rule only says yes; what it doesn't decide comes to you."
+		return [{"kind": "card", "title": "A %s" % TownPolicies.RULE_NAMES[kind], "lines": ["It would start as: " + TownPolicies.describe_rule(city, kind) + "."], "muted": [note], "buttons": [{"text": "Set this rule", "action": policy_action(kind, "set")}]}]
+	var conditions: Dictionary = rule.get("conditions", {})
+	var first: String = TownPolicies.get_readings(kind)[0]
+	var lines: Array = []
+	var buttons: Array = []
 	if str(rule.get("review", "")) != "":
-		buttons.push_front({"text": "Keep it as it is", "action": policy_action(kind, "keep")})
-	var lines: Array = ["%d days (now %d)." % [days, floori(TownPolicies.get_reading_now(city, kind))], "When it doesn't hold: bring it to me."]
+		buttons.append({"text": "Keep it as it is", "action": policy_action(kind, "keep")})
+	for reading: String in TownPolicies.get_readings(kind):
+		if not conditions.has(reading):
+			continue
+		var value: int = int(conditions[reading])
+		var text: String = TownPolicies.describe_condition(kind, reading, value)
+		lines.append(text.left(1).to_upper() + text.substr(1) + (" (now %d)." % floori(TownPolicies.get_reading_now(city, kind)) if reading == "days" and kind != TownPetitions.CALLING else "."))
+		buttons.append_array(get_steppers(kind, reading, value, TownPolicies.get_steps(reading)))
+		if village and reading != first:
+			buttons.append({"text": "Drop: %s" % TownPolicies.READING_NAMES[reading], "action": policy_action(kind, "drop", 0, reading)})
+	for extra: String in TownPolicies.get_extras(kind):
+		var value: int = TownPolicies.get_setting(city, kind, extra)
+		if value < 0:
+			continue
+		if extra == TownPolicies.QUOTA:
+			lines.append("Quota: %d a year; welcomed by rule this year %d." % [value, TownPolicies.get_quota_taken(city, rule)])
+		else:
+			lines.append("Budget: %d days of the town's eating a season (%d food); given this season %d." % [value, TownPolicies.get_budget_food(city, rule), TownPolicies.get_budget_spent(city, rule)])
+		buttons.append_array(get_steppers(kind, extra, value, TownPolicies.get_steps(extra)))
+		buttons.append({"text": "Drop the %s" % TownPolicies.READING_NAMES[extra], "action": policy_action(kind, "drop", 0, extra)})
+	var otherwise: String = str(rule.get("otherwise", TownPolicies.ASK))
+	lines.append("When it doesn't hold: %s." % ("bring it to me" if otherwise == TownPolicies.ASK else TownPolicies.OTHERWISE_NAMES[kind]))
 	var muted: Array = ["Changes take effect at once."]
+	if village:
+		for reading: String in TownPolicies.get_readings(kind):
+			if not conditions.has(reading):
+				buttons.append({"text": "Add: %s" % TownPolicies.READING_NAMES[reading], "action": policy_action(kind, "add", 0, reading)})
+		for extra: String in TownPolicies.get_extras(kind):
+			if TownPolicies.get_setting(city, kind, extra) < 0:
+				buttons.append({"text": "Add a %s" % TownPolicies.READING_NAMES[extra], "action": policy_action(kind, "add", 0, extra)})
+		var other: String = TownPetitions.ANSWERS[kind][1]
+		buttons.append({"text": "Else ask me", "toggle": true, "active": otherwise == TownPolicies.ASK, "action": {"action": "policy", "kind": kind, "change": "otherwise", "to": TownPolicies.ASK}})
+		buttons.append({"text": "Else %s" % TownPolicies.OTHERWISE_NAMES[kind], "toggle": true, "active": otherwise == other, "action": {"action": "policy", "kind": kind, "change": "otherwise", "to": other}})
+		if TownPolicies.is_bylaw(city, kind):
+			muted.append("A by-law: it pauses while the town has no meeting hall%s." % (", and its budget needs a storehouse" if TownPolicies.get_setting(city, kind, TownPolicies.BUDGET) >= 0 else ""))
+	else:
+		muted.append("From Village with a meeting hall: more conditions and an answer when they don't hold%s." % (", and a quota" if kind == TownPetitions.NEWCOMER else (", and a budget" if kind == TownPetitions.RELIEF else "")))
+	buttons.append({"text": "Resume" if bool(rule.get("suspended", false)) else "Suspend", "action": policy_action(kind, "resume" if bool(rule.get("suspended", false)) else "suspend")})
+	buttons.append({"text": "Remove the rule", "action": policy_action(kind, "remove")})
 	var history: Array[String] = TownPolicies.get_history_lines(city, kind)
 	var blocks: Array = [{"kind": "card", "title": TownPolicies.describe_rule(city, kind), "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}]
 	if history.is_empty():
@@ -132,8 +187,23 @@ static func get_policy_detail(city: City, kind: String) -> Array:
 		blocks.append({"kind": "text", "text": line, "muted": true})
 	return blocks
 
-static func policy_action(kind: String, change: String, steps: int = 0) -> Dictionary:
-	return {"action": "policy", "kind": kind, "change": change, "steps": steps}
+# Fewer and more for a reading with steps; nothing for a yes-or-no one (a single step).
+static func get_steppers(kind: String, reading: String, value: int, steps: Array) -> Array:
+	if steps.size() <= 1:
+		return []
+	var name: String = str(TownPolicies.READING_NAMES[reading])
+	var fewer: String = "Fewer days" if reading == "days" else "%s -" % (name.left(1).to_upper() + name.substr(1))
+	var more: String = "More days" if reading == "days" else "%s +" % (name.left(1).to_upper() + name.substr(1))
+	return [
+		{"text": fewer, "action": policy_action(kind, "step", -1, reading), "enabled": value > int(steps[0])},
+		{"text": more, "action": policy_action(kind, "step", 1, reading), "enabled": value < int(steps[steps.size() - 1])},
+	]
+
+static func policy_action(kind: String, change: String, steps: int = 0, reading: String = "") -> Dictionary:
+	var action: Dictionary = {"action": "policy", "kind": kind, "change": change, "steps": steps}
+	if reading != "":
+		action["reading"] = reading
+	return action
 
 # main.gd's "show_policies" (from the council card, a passed-up petition or a misfire notice): the
 # Community page with the Policies section open at the rule asked for, or at the rules up for review.

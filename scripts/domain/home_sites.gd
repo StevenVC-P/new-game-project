@@ -44,7 +44,7 @@ const TOOL_NAMES: Dictionary = {TOOL_LAND: "Residential land", TOOL_PREFERRED: "
 # What may be planned on residential land (owner, 2026-10-31): homes and huts, plots, roads, and
 # communal infrastructure (COMPATIBLE); never a private workplace. A shared work takes the room a
 # home would have had, as it would anywhere: setting it among homes is a planning trade-off.
-const COMPATIBLE: Array[String] = [Building.BUILDING_STOREHOUSE, Building.BUILDING_WELL]
+const COMPATIBLE: Array[String] = [Building.BUILDING_STOREHOUSE, Building.BUILDING_WELL, Building.BUILDING_MEETING_HALL]
 
 static func is_compatible(building_type: String) -> bool:
 	if building_type == TownConstruction.PLOT or building_type == TownConstruction.ROAD:

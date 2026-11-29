@@ -261,8 +261,8 @@ func test_a_misfire_brings_the_rule_up() -> void:
 	_check(bool(fine.policy_log[0]["checked"]) and str(fine.policy_log[0]["misfire"]) == "" and str(fine.policies[TownPetitions.NEWCOMER]["review"]) == "", "an answer that holds up for %d days is settled" % EconomyBalance.POLICY_REVIEW_DAYS)
 
 func test_reviews_are_capped() -> void:
-	var city: City = hamlet(TownPolicies.get_kinds())
-	for kind: String in TownPolicies.get_kinds():
+	var city: City = hamlet(TownPolicies.KINDS[TownPolicies.HAMLET])
+	for kind: String in TownPolicies.KINDS[TownPolicies.HAMLET]:
 		city.policies[kind]["review"] = "a test misfire"
 	day(city, SUMMER_COUNCIL_DAY)
 	_check(TownPolicies.get_reviewing(city).size() == EconomyBalance.POLICY_REVIEWS_MAX, "at most %d come up a council: %s" % [EconomyBalance.POLICY_REVIEWS_MAX, str(TownPolicies.get_reviewing(city))])
@@ -399,7 +399,8 @@ func test_the_policies_section_lists_the_rules() -> void:
 	var detail: Dictionary = find_block(section["blocks"], SidebarCommunityPage.POLICY_DETAIL_PREFIX + TownPetitions.NEWCOMER)
 	_check(not detail.is_empty() and find_action(detail["blocks"], func(a: Dictionary) -> bool: return str(a.get("action", "")) == "policy" and str(a.get("change", "")) == "step"), "a rule's detail offers its steppers")
 	var off: City = town(false)
-	_check(find_block(SidebarCommunityPage.build({"city": off}), SidebarCommunityPage.POLICIES_ID).is_empty(), "without pol1a_policies the page has no Policies")
+	var off_section: Dictionary = find_block(SidebarCommunityPage.build({"city": off}), SidebarCommunityPage.POLICIES_ID)
+	_check(str(off_section.get("title", "")) == "Policies (off)" and (off_section["blocks"] as Array).size() == 1 and find_action(off_section["blocks"], func(a: Dictionary) -> bool: return str(a.get("action", "")) == "set_policies" and bool(a.get("on", false))), "policies off (the default), the section holds only the switch: %s" % str(off_section))
 
 func find_block(blocks: Array, id: String) -> Dictionary:
 	for block: Dictionary in blocks:
@@ -452,6 +453,17 @@ func test_the_council_card_opens_the_rules() -> void:
 	_check(city.policies == before, "and the click went no further than the switch")
 	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "policy" and a.get("change") == "step" and int(a.get("steps", 0)) == 1), "the rule's detail offers More days")
 	_check(TownPolicies.get_days(city, TownPetitions.NEWCOMER) == 45 and str(city.policies[TownPetitions.NEWCOMER]["review"]) == "", "and clicking it changes the rule a step, settling its review: %s" % str(city.policies))
+	# The player's own switch: off by default in a town without the comparison meta, and clicked on and
+	# off again through main.gd, it sets the saved choice and keeps the rules.
+	city.remove_meta("pol1a_policies")
+	city.policies_enabled = false
+	_check(not TownPolicies.is_on(city), "without the meta, policies are off")
+	main.show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
+	sidebar.expanded[SidebarCommunityPage.POLICIES_ID] = true
+	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "set_policies" and bool(a.get("on", false))), "the Policies section offers On")
+	_check(city.policies_enabled and TownPolicies.is_on(city) and city.policies.has(TownPetitions.NEWCOMER), "clicking it turns standing policies on, the rule kept")
+	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "set_policies" and not bool(a.get("on", true))), "and offers Off")
+	_check(not city.policies_enabled and not TownPolicies.is_on(city) and city.policies.has(TownPetitions.NEWCOMER), "which turns them off again")
 	main.regional_terrain.wait_for_tasks()
 	main.queue_free()
 	await _settle()

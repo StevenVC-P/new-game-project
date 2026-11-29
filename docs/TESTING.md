@@ -66,7 +66,13 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # without policies, a mid-season save playing on, the Policies section, and (in the real game, about 60 s) the
 # council card's Review policies opening it through main.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_policies_validation.gd
-# Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, with --meta=pol1a_policies
+# POL1b village by-laws: the unlock (title plus a signal, never before Village or with policies off), the meeting
+# hall pausing by-laws when lost, conditions on up to three readings, the no fallback, the quota, the relief budget
+# (drawn down, refusing once spent, new each season), backing, callings by the cost card, misfire and review tallies,
+# a save with a budget part spent playing on, the Policies section's by-laws, and the hall in the build menu
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/village_policies_validation.gd
+# Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, policy_open, policy_closed, with
+# --meta=pol1a_policies (5 years to reach Village; TOWN lines then carry a "policies" block)
 .\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=fertile_valley,forested --starts=1 --years=2 --policies=policy --meta=pol1a_policies --compact=shared --attention-log=test-logs/pol1a" -Filter '^\[DIV\] (TOWN|SUM|INV)'
 # How often a player decides and how much play matters: matched batches with attention logs, players none, careless,
 # led, and the petition players generous, strict, wise, led_wise (divergence_check.gd options); then the tables

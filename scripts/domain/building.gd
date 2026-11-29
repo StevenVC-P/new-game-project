@@ -27,6 +27,9 @@ const BUILDING_WEAVER: String = "weaver"
 const BUILDING_STOREHOUSE: String = "storehouse"
 # URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
 const BUILDING_WELL: String = "well"
+# POL1b (TownPolicies): the meeting hall, the commons where the village's by-laws are kept. Nobody
+# works it; it holds no goods and has no effect on families of its own.
+const BUILDING_MEETING_HALL: String = "meeting_hall"
 const WORK_PREF_NEUTRAL: String = "neutral"
 const ASSIGNMENT_NONE: String = "none"
 const ASSIGNMENT_AUTO: String = "auto"
@@ -82,7 +85,7 @@ func _init(building_id: int = -1, building_type: String = BUILDING_HOUSE, tile_p
 	type = building_type
 	tile = tile_pos
 	size = footprint_size
-	if is_house() or is_store() or is_well():
+	if is_house() or is_store() or is_well() or is_meeting_hall():
 		required_workers = 0
 
 func is_house() -> bool:
@@ -96,8 +99,15 @@ func is_store() -> bool:
 func is_well() -> bool:
 	return type == BUILDING_WELL
 
+func is_meeting_hall() -> bool:
+	return type == BUILDING_MEETING_HALL
+
+# A common work nobody works or waits for (a well, the meeting hall): no family claims its site.
+static func is_unclaimed_type(building_type: String) -> bool:
+	return building_type == BUILDING_WELL or building_type == BUILDING_MEETING_HALL
+
 func is_production_building() -> bool:
-	return not is_house() and not is_store() and not is_well()
+	return not is_house() and not is_store() and not is_well() and not is_meeting_hall()
 
 func is_tier0() -> bool:
 	return BuildingTiersScript.is_tier0(type)
