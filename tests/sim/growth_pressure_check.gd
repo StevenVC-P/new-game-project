@@ -334,8 +334,8 @@ func grow_stand_in(town: City, day: int, state: Dictionary) -> void:
 
 # URB1a's well-digging stand-in (--wells=dig), monthly under urb1_water: while no well is building,
 # a well for the block of homes whose median water share is highest and above WELL_DIG_SHARE, on the
-# open tile nearest the block's middle that takes one. Only the player's own control (a planned
-# common work).
+# open tile nearest the block's middle that takes one, put first in the building queue. Only the
+# player's own controls (a planned common work and the queue).
 func dig_wells(town: City, state: Dictionary) -> void:
 	if not TownWater.is_on(town) or town.local_map.is_empty():
 		return
@@ -343,9 +343,8 @@ func dig_wells(town: City, state: Dictionary) -> void:
 		if TownWater.is_well_type(project.building_type):
 			return
 	var blocks: Dictionary = {}
+	# A family without a home yet fetches from the stockpile (TownLogistics.get_home_tile), so it counts there.
 	for household: Household in town.households:
-		if household.residence_building_id < 0:
-			continue
 		var block: Vector2i = town.logistics.get_home_tile(household) / WELL_BLOCK
 		if not blocks.has(block):
 			blocks[block] = []
@@ -371,7 +370,12 @@ func dig_wells(town: City, state: Dictionary) -> void:
 			if distance < spot_distance and town.construction.is_inside(tile) and town.construction.validate(Building.BUILDING_WELL, tile)["is_valid"] == true:
 				spot = tile
 				spot_distance = distance
-	if spot.x >= 0 and town.construction.request_building(Building.BUILDING_WELL, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+	if spot.x < 0:
+		return
+	var project: ConstructionProject = town.construction.request_building(Building.BUILDING_WELL, spot, ConstructionProject.REQUESTED_BY_PLAYER)
+	if project != null:
+		# As a player would: the well first in the queue (TownConstruction.prioritize).
+		town.construction.prioritize(project.id)
 		Divergence.note_act(state, "dig_well")
 
 # Empty homes, and homes the player commissioned that are still building.
