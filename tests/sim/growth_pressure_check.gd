@@ -200,6 +200,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		boom(town, month_index, state)
 		if wells == "dig":
 			dig_wells(town, state)
+	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
+		state["first_well_day"] = day
 		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
 		check_limits(town, day, state)
 	if day % 7 == 0:
@@ -485,6 +487,7 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	m["farmland"] = measure_farmland(town)
 	m["ground"] = measure_ground(town)
 	m["water"] = measure_water(town)
+	(m["water"] as Dictionary)["first_well_day"] = int(state.get("first_well_day", -1))
 	m["waiting_for_home"] = count_waiting(town)
 	m["tools"] = {"stock": int(town.resources.get("tools", 0)), "per_working_adult": snappedf(float(town.resources.get("tools", 0)) / maxf(1.0, adults), 0.01)}
 	m.merge(measure_work(town))

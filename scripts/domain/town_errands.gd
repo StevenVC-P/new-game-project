@@ -34,8 +34,16 @@ var _errands: Dictionary = {}
 var _banks: Array[Vector2i] = []
 var _woods: Array[Vector2i] = []
 var _version: int = -1
-# Whether the banks were found as drinking water (urb1_water), so a switch finds them again.
+# Whether the banks were found as drinking water (urb1_water), so a switch finds them again. Under it
+# the version kept with each errand is offset by DRINKING_EPOCH, so switching water on (or off) makes
+# every kept errand look for its destination again at once (no family keeps a sea bank). Off, the
+# version is the layout's own, as before URB1a.
 var _drinking_only: bool = false
+const DRINKING_EPOCH: int = 1 << 30
+# Distance in tiles from every tile to the nearest water source (TownWater: banks and wells), for
+# HomeSites' "water at hand"; found once per layout (get_water_distance).
+var _water_distances: Array = []
+var _water_distances_version: int = -1
 const ROUTE_DAYS: int = 30
 # Today's water share by household id (TownWater.get_share_of), a cache of Household.water_share.
 var water_shares: Dictionary = {}
@@ -61,6 +69,63 @@ func get_kept() -> Dictionary:
 func get_water_sources() -> Array[Vector2i]:
 	refresh()
 	return _banks
+
+# The straight distance in tiles from `tile` to the nearest water source (INF with none): a two-pass
+# distance transform over the map from get_water_sources, steps of 1 and the diagonal, found once
+# per layout so a family weighing many home sites reads a table.
+func get_water_distance(tile: Vector2i) -> float:
+	refresh()
+	if _water_distances_version != _version:
+		_water_distances_version = _version
+		_water_distances = build_distances(_banks, city.logistics.map_size())
+	if _water_distances.is_empty() or tile.y < 0 or tile.y >= _water_distances.size():
+		return INF
+	var row: PackedFloat32Array = _water_distances[tile.y]
+	return float(row[tile.x]) if tile.x >= 0 and tile.x < row.size() else INF
+
+static func build_distances(sources: Array[Vector2i], size: Vector2i) -> Array:
+	var distance: Array = []
+	for y in range(size.y):
+		var row: PackedFloat32Array = PackedFloat32Array()
+		row.resize(size.x)
+		row.fill(INF)
+		distance.append(row)
+	for source: Vector2i in sources:
+		var row: PackedFloat32Array = distance[source.y]
+		row[source.x] = 0.0
+		distance[source.y] = row
+	var diagonal: float = sqrt(2.0)
+	for y in range(size.y):
+		var row: PackedFloat32Array = distance[y]
+		var above: PackedFloat32Array = distance[y - 1] if y > 0 else PackedFloat32Array()
+		for x in range(size.x):
+			var best: float = row[x]
+			if x > 0:
+				best = minf(best, row[x - 1] + 1.0)
+			if y > 0:
+				best = minf(best, above[x] + 1.0)
+				if x > 0:
+					best = minf(best, above[x - 1] + diagonal)
+				if x + 1 < size.x:
+					best = minf(best, above[x + 1] + diagonal)
+			row[x] = best
+		distance[y] = row
+	for y in range(size.y - 1, -1, -1):
+		var row: PackedFloat32Array = distance[y]
+		var below: PackedFloat32Array = distance[y + 1] if y + 1 < size.y else PackedFloat32Array()
+		for x in range(size.x - 1, -1, -1):
+			var best: float = row[x]
+			if x + 1 < size.x:
+				best = minf(best, row[x + 1] + 1.0)
+			if y + 1 < size.y:
+				best = minf(best, below[x] + 1.0)
+				if x + 1 < size.x:
+					best = minf(best, below[x + 1] + diagonal)
+				if x > 0:
+					best = minf(best, below[x - 1] + diagonal)
+			row[x] = best
+		distance[y] = row
+	return distance
 
 func has_map() -> bool:
 	return not city.local_map.is_empty()
@@ -106,9 +171,10 @@ func get_errand(household: Household, kind: String) -> Dictionary:
 
 func refresh() -> void:
 	var drinking_only: bool = TownWater.is_on(city)
-	if _version == city.logistics.layout_version and _drinking_only == drinking_only:
+	var version: int = city.logistics.layout_version + (DRINKING_EPOCH if drinking_only else 0)
+	if _version == version:
 		return
-	_version = city.logistics.layout_version
+	_version = version
 	_drinking_only = drinking_only
 	_banks.clear()
 	_woods.clear()

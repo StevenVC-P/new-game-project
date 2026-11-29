@@ -82,7 +82,7 @@ func _init(building_id: int = -1, building_type: String = BUILDING_HOUSE, tile_p
 	type = building_type
 	tile = tile_pos
 	size = footprint_size
-	if is_house() or is_store():
+	if is_house() or is_store() or is_well():
 		required_workers = 0
 
 func is_house() -> bool:

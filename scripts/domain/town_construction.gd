@@ -549,13 +549,17 @@ func project_add_spare(project: ConstructionProject, household: Household) -> vo
 # A family at work on a holding gives spare time to its own project first (its home, or its
 # workplace's upgrade), else to the first site in the queue whose crew has room.
 # With the household social model on, helping is a choice (TownSocial.choose_help): a family gives
-# spare time only to its own project or to the one it chose to help this week.
+# spare time only to its own project or to the one it chose to help this week. A well (URB1a) is
+# the own project of the families who will draw from it (TownWater.will_draw_from): they dig it as
+# they build their homes.
 func get_spare_time_project(household: Household, workable: Array[ConstructionProject]) -> ConstructionProject:
 	var fallback: ConstructionProject = null
 	for project: ConstructionProject in workable:
 		if project.crew_household_ids.size() >= project.get_max_crew() or not can_progress(project):
 			continue
 		if project.claimant_household_id == household.id:
+			return project
+		if TownWater.is_well_type(project.building_type) and TownWater.will_draw_from(city, household, project.tile):
 			return project
 		if city.social.enabled and project.id != household.helping_project_id:
 			continue

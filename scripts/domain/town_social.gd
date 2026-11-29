@@ -563,13 +563,13 @@ func ensure_project_index() -> void:
 			_projects_by_owner[owner_id] = []
 		(_projects_by_owner[owner_id] as Array).append(project)
 
-# Roads, stores, the watch, and homes built ahead for families still to come (no family claims
-# them yet) are the community's, whoever builds them; anything else is the project of the family it
-# is built for.
+# Roads, stores, the watch, wells (URB1a), and homes built ahead for families still to come (no
+# family claims them yet) are the community's, whoever builds them; anything else is the project of
+# the family it is built for.
 static func is_communal(project: ConstructionProject) -> bool:
 	if project.is_home() and project.claimant_household_id < 0:
 		return true
-	return project.kind == ConstructionProject.KIND_ROAD or project.building_type in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]
+	return project.kind == ConstructionProject.KIND_ROAD or project.building_type in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST, Building.BUILDING_WELL]
 
 func get_project_owner(project: ConstructionProject) -> Household:
 	return null if is_communal(project) else find(project.claimant_household_id)

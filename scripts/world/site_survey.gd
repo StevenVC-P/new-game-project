@@ -136,6 +136,8 @@ static func get_assessment(local_map: Array, profile: SettlementSiteProfile, cli
 	var farmland_near: int = 0
 	var water_near: int = 0
 	var pasture_near: int = 0
+	# Fresh water (river, lake or stream, not sea) near the heart: drinking water (TownWater, URB1a).
+	var drinking_near: int = 0
 	var stone_tiles: int = 0
 	var limestone_tiles: int = 0
 	var clay_tiles: int = 0
@@ -162,6 +164,7 @@ static func get_assessment(local_map: Array, profile: SettlementSiteProfile, cli
 			woods_near += TownLand.get_tile_worth(tile, "woods")
 			water_near += TownLand.get_tile_worth(tile, "water")
 			pasture_near += TownLand.get_tile_worth(tile, "pasture")
+			drinking_near += 1 if TownWater.is_fresh(tile) else 0
 			if TownLenses.is_open_farmland(tile):
 				farmland_near += 1
 
@@ -191,6 +194,7 @@ static func get_assessment(local_map: Array, profile: SettlementSiteProfile, cli
 		"farms_needed": farms_needed,
 		"field_families": EconomyBalance.FARM_FOOD_PER_DAY * fed / family_size,
 		"water_near": water_near,
+		"drinking_near": drinking_near,
 		"fishers": fishers,
 		"fisher_families": EconomyBalance.FISHER_FOOD_PER_DAY * fed / family_size,
 		"woods_near": woods_near,
@@ -268,6 +272,9 @@ static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {
 		lacks.push_front("No clay: no bricks")
 	if not invites.is_empty():
 		entries.append({"text": "The land invites " + "; ".join(invites) + ".", "rank": RANK_INVITES})
+	# URB1a2: where families fetch their water (TownWater; under urb1_water the walk costs their day).
+	if int(assessment.get("drinking_near", 1)) == 0:
+		lacks.append("No drinking water near the heart: the founders' first work would be a well")
 	if not lacks.is_empty():
 		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})
 	entries.append({"text": _hardship_text(assessment), "rank": RANK_HARDSHIP})

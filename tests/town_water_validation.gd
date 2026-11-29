@@ -29,6 +29,10 @@ func run_all() -> void:
 	test_the_lens_shows_wells()
 	test_inert_without_a_map()
 	test_save_round_trip()
+	test_an_old_save_has_no_water_yet()
+	test_switching_water_on_drops_sea_errands()
+	test_the_families_it_serves_dig_the_well()
+	test_the_site_survey_names_a_dry_heart()
 	if failure_count > 0:
 		push_error("Town water validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -296,6 +300,79 @@ func test_save_round_trip() -> void:
 		short += household.water_short_days
 	_check(short > 0, "the far family has counted short-water days")
 	_check(GameState.capture_city(loaded) == GameState.capture_city(city), "the loaded town plays on exactly as the original")
+
+# A save from before URB1a has no water fields: its families restore with none paid and no short day.
+func test_an_old_save_has_no_water_yet() -> void:
+	var household: Household = town().households[0]
+	household.water_share = 0.2
+	household.water_short_days = 9
+	var data: Dictionary = SaveCodec.capture(household)
+	data.erase("water_share")
+	data.erase("water_short_days")
+	var copy: Household = Household.new(household.id, -1)
+	SaveCodec.restore(copy, data)
+	_check(copy.water_share == 0.0 and copy.water_short_days == 0, "an old save's family restores with water_share 0.0 and no short days")
+	var city: City = town()
+	var saved: Dictionary = GameState.capture_city(city)
+	for family: Dictionary in saved["households"]:
+		family.erase("water_share")
+		family.erase("water_short_days")
+	var loaded: City = GameState.restore_city(saved)
+	_check(loaded.households.size() == city.households.size() and loaded.households.all(func(h: Household) -> bool: return h.water_share == 0.0 and h.water_short_days == 0), "an old save's town loads with no water paid yet")
+
+# Switched on mid-game, water stops coming from the sea at once: kept errands look again.
+func test_switching_water_on_drops_sea_errands() -> void:
+	var city: City = town("sea", false)
+	var family: Household = city.households[0]
+	home(city, family, Vector2i(RIVER_X + 5, 20))
+	_check(errand_tile(city, family) == Vector2i(RIVER_X + 1, 20), "off, the family fetches from the shore")
+	city.set_meta(TownWater.META, true)
+	_check(errand_tile(city, family).x < 0, "switched on the same day, the sea shore is no longer its water")
+	city.remove_meta(TownWater.META)
+	_check(errand_tile(city, family) == Vector2i(RIVER_X + 1, 20), "switched off again, the shore is its water again")
+
+# Where families lead and help is a choice (TownSocial on), with every family at a holding: the
+# families a well will serve dig it in their spare time, as they build their homes, and it is a
+# communal work.
+func test_the_families_it_serves_dig_the_well() -> void:
+	var city: City = town("")
+	city.influence.enabled = true
+	city.social.enabled = true
+	for index in range(city.households.size()):
+		var household: Household = city.households[index]
+		home(city, household, Vector2i(30 + 2 * index, 20))
+		var farm: Building = Building.new(-1, Building.BUILDING_FARM, Vector2i(4 + 4 * index, 1), city.construction.get_size(Building.BUILDING_FARM))
+		city.add_building(farm, household)
+	var holding: bool = city.households.all(func(h: Household) -> bool: return h.assigned_workers > 0)
+	_check(holding, "every family works a holding")
+	var project: ConstructionProject = city.construction.request_building(Building.BUILDING_WELL, Vector2i(34, 22))
+	_check(project != null and TownSocial.is_communal(project), "a well is a communal work")
+	if project == null:
+		return
+	TownWater.plan_day(city)
+	_check(TownWater.will_draw_from(city, city.households[0], project.tile), "a family with no water will draw from the well")
+	var day: int = ConstructionTest.run_until_built(city, project, 200)
+	_check(day > 0, "the families it will serve dig the well in their spare time (built on day %d)" % day)
+	var well: Building = null
+	for building: Building in city.buildings:
+		if building.is_well():
+			well = building
+	_check(well != null and well.required_workers == 0 and well.assigned_workers == 0, "a well needs and gets no worker")
+	var near: City = town()
+	home(near, near.households[0], Vector2i(RIVER_X + 2, 20))
+	TownWater.plan_day(near)
+	_check(not TownWater.will_draw_from(near, near.households[0], Vector2i(RIVER_X + 12, 20)), "a family by the river would not draw from a well farther off")
+
+# URB1a2 (director: no springs on the maps): the founding survey says when the heart has no
+# drinking water near it, and the sea does not count.
+func test_the_site_survey_names_a_dry_heart() -> void:
+	var line: String = "No drinking water near the heart: the founders' first work would be a well."
+	var river: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("river"), null)))
+	var sea: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("sea"), null)))
+	var dry_lines: Array[String] = SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null))
+	_check(not river.contains(line), "a river by the heart is drinking water")
+	_check(sea.contains(line), "a sea by the heart is not: " + sea)
+	_check("\n".join(dry_lines).contains(line) and not dry_lines[-1].contains(line) and (dry_lines[-1].begins_with("Likely first hardship") or dry_lines[-1].begins_with("No early hardship")), "a dry heart is named among what the land lacks, before the hardship line")
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

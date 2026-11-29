@@ -300,8 +300,9 @@ static func get_context(city: City, household: Household) -> Dictionary:
 		"caution": maxi(0, -HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)),
 		"receptive": float(FamilyInitiative.get_receptiveness(household, city)["factor"]),
 		"stores": logistics.get_store_tiles(),
-		# Drinking water and the family's trips to it a day, under urb1_water only (TownWater).
-		"water": city.errands.get_water_sources() if TownWater.is_on(city) else [],
+		# Under urb1_water only (TownWater): whether the town has any drinking water to weigh, and the
+		# family's trips to it a day; the distance is TownErrands.get_water_distance, a table per layout.
+		"water": TownWater.is_on(city) and not city.errands.get_water_sources().is_empty(),
 		"water_trips": TownWater.get_trips(household.total_population),
 	}
 
@@ -322,8 +323,8 @@ static func get_rough_score(city: City, tile: Vector2i, context: Dictionary) -> 
 		score += -float(context["heart_pull"]) * here.distance_to(Vector2(city.logistics.map_size()) * 0.5)
 	if not (context["stores"] as Array).is_empty():
 		score += -0.2 * nearest(here, context["stores"])
-	if not (context["water"] as Array).is_empty():
-		score += -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * nearest(here, context["water"])
+	if bool(context["water"]):
+		score += -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * city.errands.get_water_distance(tile)
 	if get_land(city, tile) == LAND_PREFERRED:
 		score += FamilyInitiative.ENCOURAGE_WEIGHT * float(context["receptive"])
 	return score
@@ -374,9 +375,8 @@ static func get_terms(city: City, household: Household, tile: Vector2i, context:
 	var stores: Array = context["stores"]
 	if not stores.is_empty():
 		add(terms, "stores", -0.2 * nearest(here, stores), "near the stores", "farther from the stores")
-	var water: Array = context["water"]
-	if not water.is_empty():
-		add(terms, "water", -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * nearest(here, water), "with water at hand", "far from water")
+	if bool(context["water"]):
+		add(terms, "water", -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * city.errands.get_water_distance(tile), "with water at hand", "far from water")
 	if near_kind(city, tile, DOOR_ROAD, "road"):
 		add(terms, "road", 1.0, "on a road", "off the roads")
 	var caution: int = context["caution"]

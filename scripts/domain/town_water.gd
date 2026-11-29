@@ -73,6 +73,19 @@ static func get_dig_factor(city: City, building_type: String, origin: Vector2i) 
 	var tile: Dictionary = city.local_map[origin.y][origin.x]
 	return EconomyBalance.WELL_HILL_WORK_FACTOR if tile.get("is_hill", false) == true else 1.0
 
+# Whether a family would fetch from a well at `tile` once it is dug: it lies nearer its home than the
+# water it fetches now (straight line), or the family has none. The families a well will serve are
+# the ones who dig it (TownConstruction.get_spare_time_project; director, URB1a2).
+static func will_draw_from(city: City, household: Household, tile: Vector2i) -> bool:
+	if not is_on(city):
+		return false
+	var home: Vector2i = city.logistics.get_home_tile(household)
+	var kept: Dictionary = city.errands.get_kept().get([household.id, TownErrands.WATER], {})
+	var now: Vector2i = kept.get("tile", Vector2i(-1, -1))
+	if now.x < 0:
+		return true
+	return (tile - home).length_squared() < (now - home).length_squared()
+
 # --- The day ---------------------------------------------------------------------------------------
 
 # Each family's water share for today (Household.water_share) and its short-water days. Called at the
