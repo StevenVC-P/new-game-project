@@ -99,6 +99,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/food_limit_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --from=3 --years=3 --arrivals=4 --yearly --targets=20,100,500 --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > grow_food2.log
 
+# A tool reserve for upkeep (TOOLR, meta tool_reserve; docs/sprint/briefs/TOOLR_tool_reserve.md): the rules and "off plays as
+# before" (a 240-day reference town, tests/tool_reserve_reference_town.gd), then the drain probe (a season line "[TOOLR] S":
+# tools by sink, upkeeps paid and missed, toolmakers' days short of wood, community and families' tools and wood) without and with
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tool_reserve_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/tool_drain_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,vacant_not_producer,tool_reserve > toolr.log
+
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)

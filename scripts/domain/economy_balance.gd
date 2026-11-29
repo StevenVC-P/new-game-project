@@ -540,6 +540,14 @@ const UPKEEP_REACH_UPKEEPS: int = 2
 # inputs at its base pace, about a month: one market day to the next (TOOLS1's wood probe).
 const WORKSHOP_INPUT_MARKET_DAYS: int = 30
 
+# --- A tool reserve for upkeep (TOOLR, behind the city meta "tool_reserve"; docs/sprint/briefs/TOOLR_tool_reserve.md) ---
+# Carvers and sculptors use only the community's tools beyond this many days of the upkeep every kept-up
+# workplace draws (City.get_tool_reserve), as workshops leave FUEL_RESERVE_DAYS of the hearths' wood. A
+# season: through the winter the toolmakers stand idle for wood (the hearths' reserve takes the
+# community's wood) while upkeep goes on, so the year's spare tools must carry it (TOOLR's trace, open
+# owner decision 3 in docs/BUILDER_DIRECTION.md).
+const TOOL_RESERVE_DAYS: float = 90.0
+
 # --- The food limit's real causes (FOOD2, behind metas; docs/sprint/briefs/FOOD1_food_limit.md) ---
 # "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
 # as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
