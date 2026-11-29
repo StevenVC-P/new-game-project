@@ -44,6 +44,7 @@ Where things live and the rules that keep them working, moved from `CLAUDE.md`.
   - `TownDeposits` (static): stone, clay and limestone deposits that quarries, pits and brickworks must stand on and work out, tile by tile (`deposit_left` on the tile).
   - `TownWoodland`: finite, regrowing woods that a woodcutter's timber comes out of.
   - `TownFuel` (static): winter firewood from the common store, by season, site and shelter.
+  - Tool reserve (TOOLR, meta `tool_reserve`, off by default): carvers and sculptors use only the community's tools beyond `TOOL_RESERVE_DAYS` of every kept-up workplace's upkeep (`City.get_tool_reserve`, read in `City.apply_input_output_production`), as workshops leave the hearths' wood; upkeep and building sites draw all of it.
   - `HouseholdMortality` (static): sustained severe hunger or cold can kill, with seeded rolls.
   - `MaterialChoice` (static): a family's choice of timber or stone for its own buildings.
 - `TownDefense` (`city.defense`) is bandits on the roads (monthly roll by link and the stores' temptation, a warning, a raid), the watch posts, and the militia call-up; a called-up family's workplace makes nothing (`City.apply_building_output_modifiers`).

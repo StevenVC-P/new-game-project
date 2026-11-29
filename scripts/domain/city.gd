@@ -1540,6 +1540,10 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		# The hearths' wood comes first in the cold seasons (TownFuel.get_reserve): workshops use only
 		# what lies beyond it of the community's goods.
 		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
+		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
+		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
+		if input_key == "tools" and has_meta(TOOL_RESERVE):
+			usable = maxi(0, TownLedger.get_community(self, "tools") - get_tool_reserve())
 		if worker != null:
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
@@ -1979,6 +1983,21 @@ func update_building_maintenance(building: Building):
 		building.maintenance_level = min(100, building.maintenance_level + 25)
 	else:
 		building.maintenance_level = max(0, building.maintenance_level - 25)
+
+# Tools kept back for upkeep (TOOLR, city meta "tool_reserve"; docs/sprint/briefs/TOOLR_tool_reserve.md):
+# the community's tools that carvers and sculptors leave in store, TOOL_RESERVE_DAYS of the upkeep
+# every workplace kept up will draw, so the craft uses only what lies beyond it. Upkeep and building
+# sites draw on all of it. 0 with the meta off.
+const TOOL_RESERVE: String = "tool_reserve"
+
+func get_tool_reserve() -> int:
+	if not has_meta(TOOL_RESERVE):
+		return 0
+	var per_day: float = 0.0
+	for building: Building in buildings:
+		if building.needs_maintenance() and building.receives_maintenance:
+			per_day += float(building.get_maintenance_tool_cost()) / float(building.get_maintenance_interval())
+	return int(ceil(per_day * EconomyBalanceScript.TOOL_RESERVE_DAYS))
 
 # Who keeps a workplace up: the family working it when it paid for most of it (its holding,
 # PROPERTY_AND_COMMUNAL_RESOURCES.md §4.2), from its own tools first; otherwise the community.
