@@ -99,6 +99,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/food_limit_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --from=3 --years=3 --arrivals=4 --yearly --targets=20,100,500 --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > grow_food2.log
 
+# HARN2: add --seasonal for a SEASON line a season (farms and workplaces by hand, firewood, cold family-days, food stores, clothing); a --yearly YEAR line also carries departures and deaths by cause, shelter and clothing, and LIMIT detects a "collapse" (a third of the people gone in a year)
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)

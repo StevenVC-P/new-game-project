@@ -48,6 +48,16 @@ extends SceneTree
 #                        land and none does not
 #   --wells=dig          under --meta=urb1_water, the stand-in also digs wells (dig_wells); default
 #                        none, the no-wells stand-in
+#   --seasonal           also a SEASON line at each season's end (HARN2): farms and proper workplaces
+#                        worked by hand, tools (community, families), firewood and cold family-days,
+#                        food stores (families' own, the community's), hungry family-days, clothing side
+#                        work. A YEAR line carries the year's four of them under "seasons".
+# YEAR lines (HARN2) also say who left and died in the year by cause ("departures", "deaths": people
+# and families by cause; a departing family's cause is its dominant hardship reason, last seen: hunger,
+# cold, rough_housing, unsheltered, crowding, overwork; "no_hardship" when none was seen, as with a
+# newcomer turned away, who is counted among the departures), families in temporary shelter, homes free,
+# and the clothing readings (see measure_cloth, IND1M). LIMIT also detects "collapse" (people down by
+# a third or more from the year's peak) with the dominant cause and the stores at that moment.
 # Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
 # binding limit detected (see check_limits), when it binds; "[GROW] END" at the run's end or when
 # the town empties, with every limit's first day; "[GROW] REPEAT" with --repeat. Readings under
@@ -89,6 +99,14 @@ const WATER_FAR_TILES: float = 10.0
 const WELL_BLOCK: int = 7
 const WELL_DIG_SHARE: float = 0.12
 const WELL_SEARCH_TILES: int = 6
+# Collapse (HARN2): people at or below this share of the peak in the last year (monthly readings), the
+# peak being at least COLLAPSE_MIN_PEOPLE, is a boom town that busted. TM2 found the limit detector
+# said "none" in every run because check_limits was never reached monthly (URB1a's well block swallowed
+# its call); it is monthly again.
+const COLLAPSE_SHARE: float = 2.0 / 3.0
+const COLLAPSE_MIN_PEOPLE: int = 10
+const SEASON_DAYS: int = 90
+const NO_REASON: String = "no_hardship"
 
 var environments: Array[String] = ["balanced"]
 var starts: int = 1
@@ -101,6 +119,7 @@ var metas: Array[String] = []
 var compact: String = EconomyBalance.DEFAULT_COMPACT_PRESET
 var repeat: bool = false
 var yearly: bool = false
+var seasonal: bool = false
 # "growth" (the stand-in alone) or "led" (it also leads; see the options).
 var player: String = "growth"
 # "none" or "dig" (URB1a's well-digging stand-in).
@@ -140,6 +159,8 @@ func run() -> void:
 			repeat = true
 		elif argument == "--yearly":
 			yearly = true
+		elif argument == "--seasonal":
+			seasonal = true
 		elif argument == "--prove-till":
 			prove_till = true
 		elif argument.begins_with("--till="):
@@ -219,6 +240,8 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"fuel_samples": [], "month_seen": 0, "no_home_block_day": -1,
 		"boom": {"came": 0, "blocked": {}}, "player_acts": 0,
 		"day_ms": [], "last_usec": Time.get_ticks_usec(),
+		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
+		"season_acc": new_season_acc(), "seasons_year": [],
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
@@ -247,12 +270,18 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		boom(town, month_index, state)
 		if wells == "dig":
 			dig_wells(town, state)
-	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
-		state["first_well_day"] = day
 		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
 		check_limits(town, day, state)
+	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
+		state["first_well_day"] = day
 	if day % 7 == 0:
 		grow_stand_in(town, day, state)
+	if day % SEASON_DAYS == SEASON_DAYS - 1 and (yearly or seasonal):
+		var season: Dictionary = measure_season(town, day, state)
+		(state["seasons_year"] as Array).append(season)
+		state["season_acc"] = new_season_acc()
+		if seasonal:
+			report_line(state, "SEASON", season)
 	if yearly and day % YEAR_DAYS == YEAR_DAYS - 1:
 		report_line(state, "YEAR", measure_year(town, day, state))
 	var people: int = town.get_total_population()
@@ -262,6 +291,7 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 			report_line(state, "SNAP", measure(town, day, state, str(target)))
 	if town.households.is_empty():
 		state["ended"] = true
+		check_limits(town, day, state)
 		report_line(state, "END", measure(town, day, state, "emptied"))
 	state["last_usec"] = Time.get_ticks_usec()
 
@@ -279,11 +309,30 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 	push_window(state["made_year"], float(made_total - int(state.get("made_total_prev", 0))), FOOD_YEAR_WINDOW_DAYS)
 	state["made_total_prev"] = made_total
 	push_window(state["need_year"], eaten, FOOD_YEAR_WINDOW_DAYS)
+	var acc: Dictionary = state["season_acc"]
+	var snap: Dictionary = state["snap"]
 	for household: Household in town.households:
 		if household.short_today:
 			state["last_short"][household.id] = day
+			acc["short_family_days"] = int(acc["short_family_days"]) + 1
 		if household.cold_today:
 			state["last_cold"][household.id] = day
+			acc["cold_family_days"] = int(acc["cold_family_days"]) + 1
+		if household.secondary_activity == "clothing":
+			acc["cloth_side_family_days"] = int(acc["cloth_side_family_days"]) + 1
+		# HARN2: the hardship reason a family carries, kept while its points last, for the cause of a
+		# departure (the family is gone when its departure is seen).
+		var reason: String = get_hardship_reason(town, household)
+		if reason != "":
+			snap[household.id] = {"reason": reason, "contentment": household.contentment, "endurance": HomeLadder.get_endurance(household),
+				"strain": FamilyAmbitions.get_waiting_strain(household) + TownRelease.get_strain(household), "rung": household.ladder_rung}
+		elif household.hardship_points <= 0:
+			snap.erase(household.id)
+	if Industries.is_cloth_on(town):
+		for building: Building in town.buildings:
+			if BuildingTiers.get_base_type(building.type) == Building.BUILDING_WEAVER and building.has_worker():
+				var key: String = "hand_loom_days" if building.is_tier0() else "weaver_workshop_days"
+				acc[key] = int(acc[key]) + 1
 	# Families gone since yesterday: the first of them (by id) as many as departed or were turned
 	# away, then as many as hardship ended (their deaths are counted below), the rest old couples at
 	# the end of their lives (their people count as deaths).
@@ -305,18 +354,32 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 	var leaving: int = departed - int(counters["departed"])
 	var hardship_ended: int = ended - int(counters["ended"])
 	var events: Array = state["events"]
+	var cause_events: Array = state["cause_events"]
 	for i in range(gone.size()):
 		var people: int = int(state["pops"][gone[i]])
 		if i < leaving:
 			events.append([day, "departures", people])
+			var seen: Dictionary = (state["snap"] as Dictionary).get(gone[i], {})
+			cause_events.append([day, "departures", str(seen.get("reason", NO_REASON)), people, seen])
 		elif i >= leaving + hardship_ended:
 			events.append([day, "deaths", people])
+			cause_events.append([day, "deaths", "old_age", people, {}])
 	if deaths > int(counters["deaths"]):
 		events.append([day, "deaths", deaths - int(counters["deaths"])])
+	var cause_counters: Dictionary = state["cause_counters"]
+	for cause: String in town.hardship_deaths:
+		var more: int = int(town.hardship_deaths[cause]) - int(cause_counters.get(cause, 0))
+		if more > 0:
+			cause_events.append([day, "deaths", cause, more, {}])
+		cause_counters[cause] = int(town.hardship_deaths[cause])
+	for gone_id: int in gone:
+		(state["snap"] as Dictionary).erase(gone_id)
 	if arrived > int(counters["arrived"]):
 		events.append([day, "arrivals", arrived - int(counters["arrived"])])
 	while not events.is_empty() and int(events[0][0]) <= day - YEAR_DAYS:
 		events.pop_front()
+	while not cause_events.is_empty() and int(cause_events[0][0]) <= day - YEAR_DAYS:
+		cause_events.pop_front()
 	state["pops"] = now
 	state["counters"] = {"departed": departed, "ended": ended, "deaths": deaths, "arrived": arrived}
 
@@ -474,10 +537,15 @@ static func count_waiting(town: City) -> Dictionary:
 #   the same BLOCKER_MONTHS months running (no empty house, food production too low, a shortage,
 #   no families left in the region).
 func check_limits(town: City, day: int, state: Dictionary) -> void:
-	if town.households.is_empty():
-		return
 	var saved: Dictionary = take_caches(town)
 	var found: Dictionary = {}
+	var collapse: Dictionary = detect_collapse(town, state)
+	if not collapse.is_empty():
+		found["collapse"] = collapse
+	if town.households.is_empty():
+		merge_limits(town, day, state, found)
+		give_back_caches(town, saved)
+		return
 	if int(state["no_home_block_day"]) >= 0 and HomeSites.count_room(town) == 0:
 		found["home_land"] = {"no_block_since": int(state["no_home_block_day"])}
 	var land: Dictionary = measure_farmland(town)
@@ -502,17 +570,56 @@ func check_limits(town: City, day: int, state: Dictionary) -> void:
 	streak["reason"] = blocker
 	if int(streak["months"]) >= BLOCKER_MONTHS:
 		found["arrivals_" + blocker] = {"months": int(streak["months"])}
+	merge_limits(town, day, state, found)
+	give_back_caches(town, saved)
+
+# Notes each limit found on the first day it holds; the first of all is printed as LIMIT.
+func merge_limits(town: City, day: int, state: Dictionary, found: Dictionary) -> void:
 	var limits: Dictionary = state["limits"]
 	var first: bool = limits.is_empty()
+	var collapsed_now: bool = false
 	for limit: String in found.keys():
 		if not limits.has(limit):
 			limits[limit] = day
 			state["limit_detail"][limit] = found[limit]
-	if first and not limits.is_empty():
-		var limit_name: String = limits.keys()[0]
+			collapsed_now = collapsed_now or limit == "collapse"
+	if (first and not limits.is_empty()) or collapsed_now:
+		# The first limit, and a collapse whenever it first comes (HARN2), each printed once.
+		var limit_name: String = limits.keys()[0] if first else "collapse"
 		report_line(state, "LIMIT", {"town": state["label"], "seed": state["seed"], "limit": limit_name, "day": day, "year": snappedf(float(day) / YEAR_DAYS, 0.01),
 			"people": town.get_total_population(), "households": town.households.size(), "detail": found[limit_name], "also_now": found.keys()})
-	give_back_caches(town, saved)
+
+# HARN2: a collapse is people down to COLLAPSE_SHARE of the peak of the last year's monthly readings
+# or less, from a peak of at least COLLAPSE_MIN_PEOPLE. Records the year's departures and deaths by
+# cause, the dominant one, and the stores and shelter at that moment. Called monthly by check_limits,
+# so it also notes this month's people.
+func detect_collapse(town: City, state: Dictionary) -> Dictionary:
+	var people: int = town.get_total_population()
+	var months: Array = state["people_months"]
+	months.append(people)
+	if months.size() > 13:
+		months.pop_front()
+	var peak: int = 0
+	var months_ago: int = 0
+	for i in range(months.size()):
+		if int(months[i]) >= peak:
+			peak = int(months[i])
+			months_ago = months.size() - 1 - i
+	if peak < COLLAPSE_MIN_PEOPLE or float(people) > COLLAPSE_SHARE * float(peak):
+		return {}
+	var left: Dictionary = tally_causes(state, "departures")
+	var died: Dictionary = tally_causes(state, "deaths")
+	var dominant: String = ""
+	var dominant_people: int = 0
+	for entry: Array in [["departure", left], ["death", died]]:
+		var by_cause: Dictionary = (entry[1] as Dictionary)["by_cause"]
+		for cause: String in by_cause.keys():
+			var count: int = int((by_cause[cause] as Dictionary)["people"])
+			if count > dominant_people:
+				dominant_people = count
+				dominant = "%s:%s" % [entry[0], cause]
+	return {"peak": peak, "people": people, "peak_months_ago": months_ago, "dominant_cause": dominant, "departures_last_year": left, "deaths_last_year": died,
+		"stores": measure_stores(town), "shelter": measure_shelter(town)}
 
 # --- Readings ------------------------------------------------------------------------------------
 
@@ -559,6 +666,7 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	m["petitions"] = town.petition_counts.duplicate()
 	m["player_acts"] = int(state.get("player_acts", 0))
 	m["limits"] = (state["limits"] as Dictionary).duplicate()
+	m["cloth"] = measure_cloth(town, state)
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	m["cost_ms"] = {"day_mean_30": snappedf(sum(times) / maxf(1.0, times.size()), 0.01), "day_max_30": snappedf(float(times[-1]) if not times.is_empty() else 0.0, 0.01)}
@@ -634,8 +742,171 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
 		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
 		"market_traded": town.market_traded.duplicate()}
+	# HARN2: who left and died by cause in the year, shelter and homes free, stores, clothing, seasons.
+	m["departures"] = tally_causes(state, "departures")
+	m["deaths"] = tally_causes(state, "deaths")
+	m["shelter"] = measure_shelter(town)
+	m["stores"] = measure_stores(town)
+	m["cloth"] = measure_cloth(town, state)
+	m["seasons"] = state["seasons_year"]
+	state["seasons_year"] = []
 	give_back_caches(town, saved)
 	return m
+
+# --- HARN2 readings (pure: they read, never change, the town) -------------------------------------
+
+static func new_season_acc() -> Dictionary:
+	return {"short_family_days": 0, "cold_family_days": 0, "cloth_side_family_days": 0, "hand_loom_days": 0, "weaver_workshop_days": 0}
+
+# The hardship a family carries now, as HouseholdMigration.get_monthly_hardship_points counts it: the
+# source worth the most points ("" when none), first of hunger, cold, unsheltered, rough_housing,
+# crowding, overwork on a tie. Read from the family's public state.
+static func get_hardship_reason(town: City, household: Household) -> String:
+	var points: Dictionary = {}
+	if HouseholdMigration.get_short_days(town, household) >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS:
+		points["hunger"] = maxi(0, HouseholdMigration.HARDSHIP_SHORTAGE_POINTS + household.shortage_hardship_adjust)
+	if household.cold_days_this_month >= EconomyBalance.HARDSHIP_COLD_DAYS:
+		points["cold"] = EconomyBalance.COLD_HARDSHIP_POINTS
+	if household.housing_status == Household.RESIDENCE_UNSHELTERED:
+		points["unsheltered"] = HouseholdMigration.HARDSHIP_UNSHELTERED_POINTS
+	if household.rough_housing_months > EconomyBalance.ROUGH_HOUSING_GRACE_MONTHS:
+		points["rough_housing"] = CultureEffects.get_crowding_hardship_points(household.values)
+	if household.housing_status == Household.RESIDENCE_HOUSED and household.total_population > HouseholdMigration.CROWDED_ABOVE_POPULATION:
+		points["crowding"] = CultureEffects.get_crowding_hardship_points(household.values)
+	if household.long_weeks_this_month >= EconomyBalance.OVERWORK_WEEKS:
+		points["overwork"] = EconomyBalance.OVERWORK_HARDSHIP_POINTS
+	var best: String = ""
+	var best_points: int = 0
+	for reason: String in ["hunger", "cold", "unsheltered", "rough_housing", "crowding", "overwork"]:
+		if int(points.get(reason, 0)) > best_points:
+			best = reason
+			best_points = int(points[reason])
+	return best
+
+# The last year's departures or deaths by cause: {"people", "families", "by_cause": {cause: {"people",
+# "families"}}} and, for departures, the family's mean contentment, home-ladder endurance and waiting
+# strain (what moved its threshold) and the departures by rung.
+static func tally_causes(state: Dictionary, kind: String) -> Dictionary:
+	var by_cause: Dictionary = {}
+	var by_rung: Dictionary = {}
+	var people: int = 0
+	var families: int = 0
+	var shifts: Dictionary = {"contentment": 0.0, "endurance": 0.0, "strain": 0.0, "seen": 0}
+	for event: Array in state["cause_events"]:
+		if str(event[1]) != kind:
+			continue
+		var entry: Dictionary = by_cause.get(str(event[2]), {"people": 0, "families": 0})
+		entry["people"] = int(entry["people"]) + int(event[3])
+		entry["families"] = int(entry["families"]) + 1
+		by_cause[str(event[2])] = entry
+		people += int(event[3])
+		families += 1
+		var seen: Dictionary = event[4]
+		if not seen.is_empty():
+			shifts["contentment"] = float(shifts["contentment"]) + float(seen["contentment"])
+			shifts["endurance"] = float(shifts["endurance"]) + float(seen["endurance"])
+			shifts["strain"] = float(shifts["strain"]) + float(seen["strain"])
+			shifts["seen"] = int(shifts["seen"]) + 1
+			by_rung[str(seen["rung"])] = int(by_rung.get(str(seen["rung"]), 0)) + 1
+	var sorted: Dictionary = {}
+	var keys: Array = by_cause.keys()
+	keys.sort()
+	for key: String in keys:
+		sorted[key] = by_cause[key]
+	var result: Dictionary = {"people": people, "families": families, "by_cause": sorted}
+	if kind == "departures":
+		var seen_count: float = maxf(1.0, float(shifts["seen"]))
+		result["mean_contentment"] = snappedf(float(shifts["contentment"]) / seen_count, 0.01)
+		result["mean_endurance"] = snappedf(float(shifts["endurance"]) / seen_count, 0.01)
+		result["mean_waiting_strain"] = snappedf(float(shifts["strain"]) / seen_count, 0.01)
+		result["by_rung"] = by_rung
+	return result
+
+# Families in temporary shelter or none, in rough housing, and homes free (empty houses; spots to build).
+static func measure_shelter(town: City) -> Dictionary:
+	var temporary: int = 0
+	var unsheltered: int = 0
+	var rough: int = 0
+	for household: Household in town.households:
+		temporary += 1 if household.housing_status == Household.RESIDENCE_TEMPORARY else 0
+		unsheltered += 1 if household.housing_status == Household.RESIDENCE_UNSHELTERED else 0
+		rough += 1 if town.is_household_in_rough_housing(household) else 0
+	return {"temporary": temporary, "unsheltered": unsheltered, "rough_housing": rough,
+		"empty_houses": town.get_empty_house_building_ids().size(), "home_spots_free": HomeSites.count_room(town)}
+
+# What the town holds: food (families' own shares, the community's, and larders), firewood and the
+# days it lasts at today's need (-1: nothing burns now), tools.
+static func measure_stores(town: City) -> Dictionary:
+	var larders: float = 0.0
+	for household: Household in town.households:
+		larders += household.larder
+	var fuel_days: float = TownFuel.get_fuel_days(town)
+	return {"food": int(town.resources.get("food", 0)), "food_families": TownLedger.get_shares_total(town, "food"), "food_community": TownLedger.get_community(town, "food"),
+		"larders": snappedf(larders, 0.1), "wood": int(town.resources.get("wood", 0)), "fuel_days": snappedf(fuel_days, 0.1) if fuel_days != INF else -1.0,
+		"tools_community": TownLedger.get_community(town, "tools"), "tools_families": TownLedger.get_shares_total(town, "tools")}
+
+# A season's end (--seasonal, and a YEAR line's "seasons"): the winter tool wall and the winter
+# shortfalls made visible. Farms (fields) and proper workplaces worked, how many by hand (the tools
+# worn out or none: Building.is_working_by_hand), stores, and the season's family-days cold, short of
+# food, and on clothing side work, with the days weavers' workplaces were worked.
+func measure_season(town: City, day: int, state: Dictionary) -> Dictionary:
+	var saved: Dictionary = take_caches(town)
+	var farms: int = 0
+	var farms_by_hand: int = 0
+	var proper: int = 0
+	var by_hand: int = 0
+	for building: Building in town.buildings:
+		if not building.has_worker():
+			continue
+		if TownLogistics.is_field(building):
+			farms += 1
+			farms_by_hand += 1 if building.is_working_by_hand() else 0
+		if building.needs_maintenance():
+			proper += 1
+			by_hand += 1 if building.is_working_by_hand() else 0
+	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "day": day, "year": roundi(float(day + 1) / YEAR_DAYS), "season": town.get_season_index(),
+		"people": town.get_total_population(), "households": town.households.size(),
+		"farms_worked": farms, "farms_by_hand": farms_by_hand, "proper_workplaces_worked": proper, "by_hand": by_hand,
+		"stores": measure_stores(town), "shelter": measure_shelter(town)}
+	m.merge(state["season_acc"])
+	m["cloth"] = measure_cloth(town, state)
+	give_back_caches(town, saved)
+	return m
+
+# IND1M: clothing made by source ("weaver" workshops, "hand_loom", "side_work": City.cloth_made), wool
+# used and held, clothed homes (supplied in the last LADDER_SOFT_GOODS_KEEP_DAYS, or wearing their own
+# cloth: HomeLadder.wears_own_still) as a share of homes and of people, garments worn from a family's
+# own cloth, weaver workshops and hand looms built and worked, weaver families, and the families'
+# own clothing in the store.
+static func measure_cloth(town: City, _state: Dictionary) -> Dictionary:
+	var wool_flows: Dictionary = town._flows.get("wool", {})
+	var clothed: int = 0
+	var clothed_people: int = 0
+	var weaver_families: int = 0
+	for household: Household in town.households:
+		var supplied: bool = HomeLadder.wears_own_still(town, household) or (household.ladder_supplied.has(HomeLadder.CLOTHING) and town.construction.day - int(household.ladder_supplied[HomeLadder.CLOTHING]) <= EconomyBalance.LADDER_SOFT_GOODS_KEEP_DAYS)
+		if supplied:
+			clothed += 1
+			clothed_people += household.total_population
+		weaver_families += 1 if TownDemographics.occupation_of(town, household) == "weaver" else 0
+	var sheds: int = 0
+	var sheds_worked: int = 0
+	var looms: int = 0
+	var looms_worked: int = 0
+	for building: Building in town.buildings:
+		if BuildingTiers.get_base_type(building.type) != Building.BUILDING_WEAVER:
+			continue
+		if building.is_tier0():
+			looms += 1
+			looms_worked += 1 if building.has_worker() else 0
+		else:
+			sheds += 1
+			sheds_worked += 1 if building.has_worker() else 0
+	return {"on": Industries.is_cloth_on(town), "made": town.cloth_made.duplicate(), "wool_used": absi(int(wool_flows.get("used", 0))), "wool_made": int(wool_flows.get("made", 0)),
+		"wool_held": int(town.resources.get("wool", 0)), "clothing_held": int(town.resources.get("clothing", 0)), "clothing_families": TownLedger.get_shares_total(town, "clothing"),
+		"own_clothing_worn": town.own_clothing_worn, "clothed_homes": clothed, "clothed_homes_share": snappedf(float(clothed) / maxf(1.0, town.households.size()), 0.001),
+		"clothed_people_share": snappedf(float(clothed_people) / maxf(1.0, town.get_total_population()), 0.001),
+		"weaver_workshops": sheds, "weaver_workshops_worked": sheds_worked, "hand_looms": looms, "hand_looms_worked": looms_worked, "weaver_families": weaver_families}
 
 static func sum(values: Array) -> float:
 	var total: float = 0.0
