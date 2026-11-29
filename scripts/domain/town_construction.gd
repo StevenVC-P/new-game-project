@@ -115,8 +115,8 @@ func request_building(building_type: String, origin: Vector2i, requested_by: Str
 	project.tile = origin
 	project.size = get_size(building_type)
 	project.claimant_household_id = claimant_household_id
-	# A well (URB1a) is nobody's workplace, so no family waits for it.
-	if claimant_household_id < 0 and not project.is_home() and not TownWater.is_well_type(building_type):
+	# A well (URB1a) or the meeting hall (POL1b) is nobody's workplace, so no family waits for it.
+	if claimant_household_id < 0 and not project.is_home() and not Building.is_unclaimed_type(building_type):
 		project.claimant_household_id = find_family_for_workplace(project)
 	project.material = resolve_material(building_type, requested_by, material)
 	project.materials_needed = EconomyBalance.get_build_cost(building_type, project.material)
@@ -376,7 +376,7 @@ func assign_claimants() -> void:
 		if project.is_home():
 			if claimant == null:
 				project.claimant_household_id = find_family_needing_home(project)
-		elif TownWater.is_well_type(project.building_type):
+		elif Building.is_unclaimed_type(project.building_type):
 			continue
 		# A family changing its work keeps the site it opened while it still works its old one.
 		elif claimant == null or (claimant.assigned_workers > 0 and claimant.work_change_from < 0):

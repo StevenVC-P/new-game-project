@@ -55,6 +55,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "text", "text": "Roads, stores and the watch serve everyone. Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return SHARED_WORKS.has(id), false))
 		blocks.append_array(get_well_blocks(city, tool, placing))
+		blocks.append_array(get_meeting_hall_blocks(city, tool, placing))
 		blocks.append({"kind": "text", "text": "A storehouse shortens the carrying of workplaces near it, and keeps up to %d food dry: food under its roof spoils at %d%% of the open rate (%d%% of the store is covered now)." % [roundi(EconomyBalance.STOREHOUSE_FOOD_KEPT), roundi(EconomyBalance.STOREHOUSE_SPOIL_FACTOR * 100.0), roundi((1.0 - TownFood.get_kept_factor(city)) / (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR) * 100.0)], "muted": true})
 		var private: Array = [{"kind": "text", "text": "Families build their own homes and choose their own work. Commissioning places a building for them, paid from the stores, for when one is wanted just there.", "muted": true}]
 		private.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return not SHARED_WORKS.has(id), true))
@@ -133,6 +134,17 @@ static func get_catalog_rows(city: City, tool: String, placing: bool, include: C
 			blocks.append({"kind": "text", "text": category, "muted": true})
 		blocks.append(get_tool_row(city, id, str(entry["display_name"]), tool, placing))
 	return blocks
+
+# With standing policies on (POL1b, TownPolicies): the meeting hall, the commons the village's by-laws
+# need, which only the player places. Without policies there are no by-laws to keep, so it isn't offered.
+static func get_meeting_hall_blocks(city: City, tool: String, placing: bool) -> Array:
+	if not TownPolicies.is_on(city):
+		return []
+	var standing: bool = TownPolicies.has_meeting_hall(city)
+	return [
+		get_tool_row(city, Building.BUILDING_MEETING_HALL, BuildingTiers.get_display_name(Building.BUILDING_MEETING_HALL), tool, placing),
+		{"kind": "text", "text": "The meeting hall is where the village keeps its by-laws (Community page, Policies): from Village, rules with several conditions, an answer when they don't hold, a newcomer quota, backing work and callings. Without one they pause. %s" % ("The town has one." if standing else "The town has none yet."), "muted": true},
+	]
 
 # One building's row: its cost under the player's material, whether the stores can supply it, its key.
 static func get_tool_row(city: City, id: String, display_name: String, tool: String, placing: bool) -> Dictionary:

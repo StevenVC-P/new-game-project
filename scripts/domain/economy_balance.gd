@@ -201,7 +201,10 @@ const BUILD_COSTS: Dictionary = {
 	"herder": {"wood": 6, "tools": 0},
 	"weaver": {"wood": 6, "tools": 1},
 	# URB1a: a timber-lined well (stone-lined under the player's stone material).
-	"well": {"wood": 4, "tools": 0}
+	"well": {"wood": 4, "tools": 0},
+	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
+	# timber hall half again a storehouse's timber, and a tool for its door and benches.
+	"meeting_hall": {"wood": 12, "tools": 1}
 }
 
 # --- Construction (docs/TOWN_BUILDING_MODEL.md) ---
@@ -228,7 +231,8 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"hunter": 5.0,
 	"watch_post": 5.0,
 	"herder": 5.0,
-	"well": 4.0
+	"well": 4.0,
+	"meeting_hall": 12.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -598,13 +602,58 @@ const PETITION_COUNCIL_MAX: int = 3
 # POLICY_LOG_DAYS (two seasons), at most POLICY_LOG_MAX entries. A rule's answers show as a notice
 # for POLICY_NOTICE_DAYS, the latest POLICY_NOTICES_SHOWN of them.
 const POLICY_DAY_STEPS: Array[int] = [0, 15, 30, 45, 60, 90]
-const POLICY_DEFAULT_DAYS: Dictionary = {"newcomer": 30, "settler": 45, "relief": 30}
+const POLICY_DEFAULT_DAYS: Dictionary = {"newcomer": 30, "settler": 45, "relief": 30, "calling": 30}
 const POLICY_REVIEW_DAYS: int = 60
 const POLICY_REVIEWS_MAX: int = 2
 const POLICY_LOG_DAYS: int = 180
 const POLICY_LOG_MAX: int = 60
 const POLICY_NOTICE_DAYS: int = 10
 const POLICY_NOTICES_SHOWN: int = 3
+# Village by-laws (POL1b). A rule may test up to three of its kind's readings (POLICY_READINGS,
+# the first the one a Hamlet rule tests; each the number its card shows, TownPetitions.get_reading),
+# each set in its steps (POLICY_READING_STEPS) and added at POLICY_READING_DEFAULTS:
+# - days: food days (the store's, or the community's after giving for relief) at least this;
+# - leaving: no more than this many families thinking of leaving;
+# - work: the newcomer has taken up work here (1: required);
+# - grants: the family has had relief no more than this many times before;
+# - shortage: the town would run short by at least this percent of its use (FamilyInitiative.get_shortage);
+# - essential: the backer's own work isn't food, wood or tools (1: required);
+# - after: a food producer leaving for its calling still leaves the town making this percent of what
+#   it eats (the wise stand-in's 110);
+# - covered: a maker of anything else leaving, the good still covers the season (1: required).
+# A newcomer quota welcomes at most N a year by rule (POLICY_QUOTA_STEPS; 0 closes the town, as the
+# Settlement Act's removal did); relief's budget gives at most B days of the town's eating a season
+# (POLICY_BUDGET_STEPS), the Poor Relief Act's yearly rate made seasonal. Both are game conventions
+# in steps around the wise stand-in's measured rules, not calibrated.
+const POLICY_READINGS: Dictionary = {
+	"newcomer": ["days", "leaving", "work"],
+	"settler": ["days", "leaving"],
+	"relief": ["days", "grants"],
+	"work": ["shortage", "essential"],
+	"calling": ["days", "after", "covered"],
+}
+const POLICY_READING_STEPS: Dictionary = {
+	"days": [0, 15, 30, 45, 60, 90],
+	"leaving": [0, 1, 2, 3],
+	"work": [1],
+	"grants": [0, 1, 2, 3],
+	"shortage": [30, 50, 70, 90],
+	"essential": [1],
+	"after": [90, 100, 110, 125, 150],
+	"covered": [1],
+}
+const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30}
+const POLICY_QUOTA_STEPS: Array[int] = [0, 1, 2, 3, 4, 6, 8]
+const POLICY_DEFAULT_QUOTA: int = 3
+const POLICY_BUDGET_STEPS: Array[int] = [2, 5, 10, 15, 20, 30]
+const POLICY_DEFAULT_BUDGET: int = 10
+# The Village tier's new-problem signals (read monthly, once the town is a Village): a family whose
+# water takes at least POLICY_SIGNAL_WATER_SHARE of its day (half of WATER_TIME_CAP; URB1a, under
+# urb1_water), a weaver with no wool in store (IND1a, under ind1_cloth), and the stand-ins that exist
+# without either: a workplace whose carrying and walking take POLICY_SIGNAL_TRAVEL_SHARE of its day
+# (TownLogistics.get_travel_share), or a workplace waiting for its successor after its family ended.
+const POLICY_SIGNAL_WATER_SHARE: float = 0.125
+const POLICY_SIGNAL_TRAVEL_SHARE: float = 0.25
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road

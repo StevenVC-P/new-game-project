@@ -44,6 +44,8 @@ const PROFILES: Dictionary = {
 	"weaver": {"drawing": "carver", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 	# URB1a: a timber-lined well with its windlass roof (stone-lined walls under stone).
 	"well": {"drawing": "well", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
+	# POL1b: a long timber hall; the storehouse's drawing until the hall has one of its own.
+	"meeting_hall": {"drawing": "storehouse", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 }
 
 const TIER0_DRAWINGS: Dictionary = {

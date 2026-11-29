@@ -1350,6 +1350,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownPetitions.close_council(city)
 	elif action == "policy":
 		TownPolicies.change(city, option_data)
+	elif action == "set_policies":
+		TownPolicies.set_enabled(city, bool(option_data["on"]))
 	elif action == "show_policies":
 		# A view switch: the sidebar's click handler marks the click handled after this returns.
 		SidebarCommunityPage.open_policies(town_sidebar, city, option_data)

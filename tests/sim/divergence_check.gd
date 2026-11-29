@@ -56,8 +56,17 @@ extends SceneTree
 #   Standing policies (POL1a, TownPolicies; set --meta=pol1a_policies), weekly: policy (at each
 #   unlock sets the wise player's rules, answers what they pass up as wise does, and tightens a rule
 #   a step when a misfire brings it up), policy_only (the same rules, answering nothing passed up),
-#   careless_policy (welcomes and gives at 0 days, answering nothing else). With --attention-log each
-#   month's line carries the rules' tallies so far ("policy_counts": "newcomer:welcome:policy" ...).
+#   careless_policy (welcomes and gives at 0 days, answering nothing else), and for open against
+#   closed (POL1b): policy_open (welcomes at 0 days, homes at 30, otherwise as policy) and
+#   policy_closed (turns every newcomer away and builds no home for settlers, by hand at Hamlet and,
+#   from Village, the newcomers by by-law: a quota of none, else turn them away). From Village every
+#   policy player but careless_policy builds a meeting hall, and policy, policy_only and policy_open
+#   set the wise player's by-laws (back work the town lacks; callings while food holds 30 days and
+#   the cost card allows; newcomers and homes only while no family thinks of leaving). With
+#   --attention-log each month's line carries the rules' tallies so far ("policy_counts":
+#   "newcomer:welcome:policy", misfires "newcomer:misfire:policy", reviews "newcomer:review:policy"
+#   ...); with policies on each TOWN line has a "policies" block (unlocks, the hall, each rule and its
+#   state, misfires and reviews by kind, the latest misfires' reasons, heed and the founders' share).
 # Lines: "[DIV] TOWN ..." one per town and snapshot (JSON), "[DIV] SUM ..." per group, "[DIV] INV ..."
 # for invariant violations, "[DIV] REPEAT ..." for determinism.
 
@@ -522,7 +531,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed":
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
@@ -530,7 +539,10 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				for kind: String in TownPolicies.get_kinds():
 					if str(city.policies.get(kind, {}).get("review", "")) != "" and TownPolicies.change(city, {"kind": kind, "change": "step", "steps": 1}):
 						note_act(state, "policy_tightened")
+			if policy == "policy" or policy == "policy_open":
 				answer_petitions(city, state, "wise")
+			elif policy == "policy_closed":
+				answer_petitions(city, state, "closed")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -563,11 +575,15 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 		var choice: String = answers[0] if how == "generous" else answers[1]
 		if how == "wise":
 			choice = choose_wisely(city, record)
+		elif how == "closed":
+			# The closed town (POL1b's policy_closed): no newcomer stays and no home is built for settlers;
+			# everything else as the wise player answers.
+			choice = answers[1] if kind == TownPetitions.NEWCOMER or kind == TownPetitions.SETTLER else choose_wisely(city, record)
 		if TownPetitions.answer(city, int(record["id"]), choice):
 			note_act(state, "petition_%s_%s" % [kind, choice])
 	if not TownPetitions.is_council_open(city):
 		return
-	if how == "wise":
+	if how == "wise" or how == "closed":
 		# Stores held back for winter at the autumn council, released at the spring one (comparison:
 		# --meta=wise_keeps_release leaves the release alone).
 		if TownCompact.is_set(city) and not city.has_meta("wise_keeps_release"):
@@ -584,18 +600,55 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 	note_act(state, "council")
 
 # The policy stand-ins' rules (POL1a), set once each kind unlocks: the wise player's (its newcomer,
-# homes and relief days, the rules' starting days), or the careless one's, welcome and give at 0 days.
+# homes and relief days, the rules' starting days), the careless one's (welcome and give at 0 days),
+# the open one's (welcome at 0 days, homes at 30) or the closed one's (relief only; it answers
+# newcomers and settlers by hand). From Village (POL1b), once: a meeting hall, and the by-laws.
 static func set_policies(city: City, state: Dictionary, policy: String) -> void:
-	for kind: String in TownPolicies.get_kinds():
+	for kind: String in TownPolicies.KINDS[TownPolicies.HAMLET]:
 		if TownPolicies.get_state(city, kind) != TownPolicies.OFF:
 			continue
 		if policy == "careless_policy" and kind == TownPetitions.SETTLER:
 			continue
+		if policy == "policy_closed" and kind != TownPetitions.RELIEF:
+			continue
 		if not TownPolicies.change(city, {"kind": kind, "change": "set"}):
 			continue
 		note_act(state, "policy_set")
-		if policy == "careless_policy":
+		if policy == "careless_policy" or (policy == "policy_open" and kind == TownPetitions.NEWCOMER):
 			TownPolicies.change(city, {"kind": kind, "change": "step", "steps": -EconomyBalance.POLICY_DAY_STEPS.size()})
+		elif policy == "policy_open" and kind == TownPetitions.SETTLER:
+			TownPolicies.change(city, {"kind": kind, "change": "step", "steps": -1})
+	if policy == "careless_policy" or not TownPolicies.is_unlocked(city, TownPolicies.VILLAGE):
+		return
+	build_meeting_hall(city, state)
+	if bool(state.get("village_rules", false)):
+		return
+	state["village_rules"] = true
+	if policy == "policy_closed":
+		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "set"})
+		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "add", "reading": TownPolicies.QUOTA})
+		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "step", "reading": TownPolicies.QUOTA, "steps": -EconomyBalance.POLICY_QUOTA_STEPS.size()})
+		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "otherwise", "to": TownPetitions.TURN_AWAY})
+		note_act(state, "bylaw_set")
+		return
+	for kind: String in [TownPetitions.WORK, TownPetitions.CALLING]:
+		if TownPolicies.change(city, {"kind": kind, "change": "set"}):
+			note_act(state, "bylaw_set")
+	for reading: String in ["after", "covered"]:
+		TownPolicies.change(city, {"kind": TownPetitions.CALLING, "change": "add", "reading": reading})
+	if policy != "policy_open":
+		for kind: String in [TownPetitions.NEWCOMER, TownPetitions.SETTLER]:
+			if TownPolicies.change(city, {"kind": kind, "change": "add", "reading": "leaving"}):
+				note_act(state, "bylaw_set")
+
+# A meeting hall (POL1b) once the village's by-laws unlock, where one can stand, if the town has none
+# and none is being built.
+static func build_meeting_hall(city: City, state: Dictionary) -> void:
+	if TownPolicies.has_meeting_hall(city) or city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == Building.BUILDING_MEETING_HALL):
+		return
+	var spot: Vector2i = choose_commission_site(city, Building.BUILDING_MEETING_HALL)
+	if spot.x >= 0 and city.construction.request_building(Building.BUILDING_MEETING_HALL, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
+		note_act(state, "meeting_hall")
 
 static func choose_wisely(city: City, record: Dictionary) -> String:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
@@ -965,6 +1018,35 @@ func measure_compact(city: City, state: Dictionary, m: Dictionary) -> void:
 # side work), wool used, weavers (holdings of the trade, hand loom and shed) and families spinning
 # at home, own cloth worn, the share of the trailing window met for clothing and household goods
 # (honest counting), homes clothed and furnished today, and homes on each rung.
+# The policies' record (POL1b): the stage, the signal read now and the largest travel share (the
+# stand-in's reading), the tiers unlocked (day, and the Village's signal), whether a meeting
+# hall stands, each rule set and its state, misfires and reviews by kind (from the tallies, so the
+# whole run, not only the log's two seasons), the latest misfires' reasons, and the open-or-closed
+# readings (heed and the founders'-values share, TownPolicies.get_heed).
+func measure_policies(city: City, m: Dictionary) -> void:
+	var misfires: Dictionary = {}
+	var reviews: Dictionary = {}
+	for key: String in city.petition_counts.keys():
+		var parts: PackedStringArray = key.split(":")
+		if parts.size() == 3 and parts[2] == "policy" and parts[1] == "misfire":
+			misfires[parts[0]] = int(city.petition_counts[key])
+		elif parts.size() == 3 and parts[2] == "policy" and parts[1] == "review":
+			reviews[parts[0]] = int(city.petition_counts[key])
+	var rules: Dictionary = {}
+	for kind: String in city.policies.keys():
+		rules[kind] = {"rule": TownPolicies.describe_rule(city, kind), "state": TownPolicies.get_state(city, kind)}
+	var reasons: Array = []
+	for entry: Dictionary in city.policy_log:
+		if str(entry["misfire"]) != "":
+			reasons.append("%s: %s" % [entry["kind"], entry["misfire"]])
+	var heed: Dictionary = TownPolicies.get_heed(city)
+	var travel_max: float = 0.0
+	for building: Building in city.buildings:
+		if building.is_production_building() and building.assigned_household_id >= 0:
+			travel_max = maxf(travel_max, city.logistics.get_travel_share(building))
+	# The stand-in signals' readings now (POL1b), to see how near a town is to the Village unlock.
+	m["policies"] = {"stage": city.settlement.stage, "signal_now": TownPolicies.get_signal(city), "travel_max": snappedf(travel_max, 0.001), "unlocked": city.policy_unlocked.duplicate(), "hall": TownPolicies.has_meeting_hall(city), "rules": rules, "misfires": misfires, "reviews": reviews, "misfire_reasons": reasons.slice(maxi(0, reasons.size() - 5)), "heed": snappedf(float(heed["heed"]), 0.01), "founders_share": snappedf(float(heed["founders_share"]), 0.001)}
+
 func measure_cloth(city: City, m: Dictionary) -> void:
 	var made: int = 0
 	for source: String in city.cloth_made.keys():
@@ -1099,6 +1181,9 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["value_changes"] = city.social.value_changes
 	if TownCompact.is_set(city):
 		measure_compact(city, state, m)
+	# Standing policies (POL1a, POL1b; only with them on, so the default line is unchanged).
+	if TownPolicies.is_on(city):
+		measure_policies(city, m)
 	# Industries wave 1 (IND1a; only under its metas, so the default line is unchanged).
 	if Industries.is_cloth_on(city) or Industries.is_needs_on(city):
 		measure_cloth(city, m)
