@@ -168,10 +168,11 @@ static func on_arrival(city: City, household: Household) -> void:
 	var record: Dictionary = {"kind": NEWCOMER, "household": household.id}
 	if newcomers_wait(city):
 		record["arrived"] = today
-		if not TownPolicies.decide(city, record, today):
+		# On arrival a rule may only welcome; its "no" waits for the council (find_newcomer, bring).
+		if not TownPolicies.decide(city, record, today, false):
 			city.newcomers_waiting.append({"household": household.id, "day": today})
 		return
-	if TownPolicies.decide(city, record, today) or not can_open(city, today):
+	if TownPolicies.decide(city, record, today, false) or not can_open(city, today):
 		return
 	open(city, record, today)
 

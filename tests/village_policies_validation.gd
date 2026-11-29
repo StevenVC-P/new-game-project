@@ -27,6 +27,7 @@ func run_all() -> void:
 	test_the_newcomer_quota()
 	test_the_relief_budget()
 	test_backing_work()
+	test_hall_less_bylaws_at_a_council()
 	test_callings_by_the_cost_card()
 	test_misfires_and_reviews_are_tallied()
 	test_a_save_with_a_budget_part_spent()
@@ -182,19 +183,30 @@ func test_conditions_on_up_to_three_readings() -> void:
 	change(hamlet, TownPetitions.NEWCOMER, "set")
 	_check(not change(hamlet, TownPetitions.NEWCOMER, "add", {"reading": "leaving"}) and not change(hamlet, TownPetitions.NEWCOMER, "otherwise", {"to": TownPetitions.TURN_AWAY}), "a Hamlet rule takes one reading and only says yes")
 
+# FL3: on arrival a rule may only welcome. A newcomer it doesn't welcome waits for the council, where
+# the by-law decides by its conditions then: a family that has taken up work meanwhile is welcomed,
+# one that hasn't is turned away.
 func test_the_no_fallback() -> void:
 	var city: City = village([TownPetitions.NEWCOMER])
 	_check(change(city, TownPetitions.NEWCOMER, "otherwise", {"to": TownPetitions.TURN_AWAY}) and not change(city, TownPetitions.NEWCOMER, "otherwise", {"to": TownPetitions.BUILD_HOME}), "the fallback is ask or the kind's other answer")
-	city.resources["food"] = ceili(eating(city) * 20.0)
-	var guest: Household = city.households.back()
+	change(city, TownPetitions.NEWCOMER, "add", {"reading": "work"})
+	var worker: Household = city.households[5]
+	var idle: Household = city.households[4]
 	var opened: int = city.decisions_opened
 	var people: int = city.households.size()
-	arrive(city, guest, 40)
-	_check(city.households.size() == people - 1 and city.newcomers_waiting.is_empty() and city.petitions.is_empty(), "short of food, the by-law turns the newcomer away")
-	_check(city.decisions_opened == opened and int(city.petition_counts.get("newcomer:turn_away:policy", 0)) == 1, "without a pause, tallied as the rule's: %s" % str(city.petition_counts))
+	arrive(city, worker, 40)
+	arrive(city, idle, 41)
+	_check(city.households.size() == people and city.newcomers_waiting.size() == 2 and city.policy_log.is_empty(), "on arrival, without work yet, neither is turned away: both wait for the council: %s" % str(city.newcomers_waiting))
+	raise(city, "farm")
+	city.buildings.back().assign_household(worker, Building.ASSIGNMENT_AUTO)
+	day(city, SUMMER_COUNCIL_DAY)
+	_check(city.get_household_by_id(worker.id) != null and int(city.petition_counts.get("newcomer:welcome:policy", 0)) == 1, "at the council the family that took up work is welcomed by the rule: %s" % str(city.petition_counts))
+	_check(city.get_household_by_id(idle.id) == null and int(city.petition_counts.get("newcomer:turn_away:policy", 0)) == 1, "and the one without work turned away")
+	_check(not city.petitions.any(func(r: Dictionary) -> bool: return str(r["kind"]) == TownPetitions.NEWCOMER) and city.decisions_opened == opened + 1 + city.petitions.size(), "neither comes to the player; the council's one pause only")
 	var entry: Dictionary = city.policy_log.back()
-	_check(str(entry["answer"]) == TownPetitions.TURN_AWAY and str(entry["note"]).begins_with("food would hold 20 days") and str(entry["text"]).begins_with("The welcome rule turned "), "logged with why: %s" % str(entry))
+	_check(str(entry["answer"]) == TownPetitions.TURN_AWAY and str(entry["note"]) == "they have taken up no work here yet" and str(entry["text"]).begins_with("The welcome rule turned "), "logged with why: %s" % str(entry))
 	_check(TownPolicies.get_tally(city, TownPetitions.NEWCOMER)["no"] == 1, "a no in the tally")
+	_check(TownPolicies.get_council_lines(city).has("Rules answered 2 last season: 1 yes, 1 no."), "and the council card says what rules answered in the player's name: %s" % str(TownPolicies.get_council_lines(city)))
 
 func test_the_newcomer_quota() -> void:
 	var city: City = village([TownPetitions.NEWCOMER])
@@ -206,7 +218,9 @@ func test_the_newcomer_quota() -> void:
 	arrive(city, first, 40)
 	_check(city.get_household_by_id(first.id) != null and int(city.petition_counts.get("newcomer:welcome:policy", 0)) == 1, "the first this year is welcomed")
 	arrive(city, second, 60)
-	_check(city.get_household_by_id(second.id) == null and str(city.policy_log.back()["note"]) == "the rule has welcomed 1 this year, its quota", "the next is turned away: %s" % str(city.policy_log.back()))
+	_check(city.get_household_by_id(second.id) != null and city.newcomers_waiting.size() == 1, "the next, past the quota, waits for the council")
+	day(city, SUMMER_COUNCIL_DAY)
+	_check(city.get_household_by_id(second.id) == null and str(city.policy_log.back()["note"]) == "the rule has welcomed 1 this year, its quota", "where the by-law turns it away: %s" % str(city.policy_log.back()))
 	arrive(city, city.households[3], 40 + Calendar.DAYS_PER_YEAR)
 	_check(int(city.petition_counts.get("newcomer:welcome:policy", 0)) == 2, "a new year, a new quota")
 	var closed: City = village([TownPetitions.NEWCOMER])
@@ -237,6 +251,35 @@ func test_the_relief_budget() -> void:
 	_check(TownPolicies.get_budget_spent(city, rule) == 0, "a new season, a new budget")
 	var third: Dictionary = {"kind": TownPetitions.RELIEF, "household": b.id, "amount": TownPetitions.get_relief_amount(city, b)}
 	_check(TownPolicies.decide(city, third, SUMMER_COUNCIL_DAY) and str(city.policy_log.back()["answer"]) == TownPetitions.GIVE, "and it gives again")
+	# The councils' calendar, not days since founding: a town whose year is offset from its day count
+	# (City.day_of_year) gets a new budget on the day the season turns.
+	var offset: City = village([TownPetitions.RELIEF])
+	raise(offset, Building.BUILDING_STOREHOUSE)
+	change(offset, TownPetitions.RELIEF, "add", {"reading": TownPolicies.BUDGET})
+	var family: Household = offset.households[0]
+	offset.construction.day = 10
+	offset.day_of_year = 88
+	TownPolicies.decide(offset, {"kind": TownPetitions.RELIEF, "household": family.id, "amount": TownPetitions.get_relief_amount(offset, family)}, 10)
+	var offset_rule: Dictionary = offset.policies[TownPetitions.RELIEF]
+	_check(TownPolicies.get_budget_spent(offset, offset_rule) > 0, "spent late in spring by the calendar")
+	offset.construction.day = 13
+	offset.day_of_year = 91
+	_check(offset.get_season_index() == 1 and TownPolicies.get_budget_spent(offset, offset_rule) == 0, "summer three days on, by the calendar: a new budget")
+	offset.day_of_year = 90
+	_check(TownPolicies.get_budget_spent(offset, offset_rule) > 0, "still spring, still spent")
+
+# Without the hall, the backing and callings by-laws pause at a council: their petitions come to the
+# player, and the council says why.
+func test_hall_less_bylaws_at_a_council() -> void:
+	var city: City = village([TownPetitions.WORK, TownPetitions.CALLING], false)
+	city.resources["food"] = int(eating(city) * 0.5 * float(FamilyInitiative.SHORTAGE_HORIZON_DAYS))
+	day(city, SUMMER_COUNCIL_DAY)
+	var work: Array = city.petitions.filter(func(r: Dictionary) -> bool: return str(r["kind"]) == TownPetitions.WORK)
+	_check(work.size() == 1 and not (work[0] as Dictionary).has("policy_note") and int(city.petition_counts.get("work:back:policy", 0)) == 0, "the work petition comes to the player as without a rule: %s" % str(city.petitions))
+	var calling: Dictionary = {"kind": TownPetitions.CALLING, "household": city.households[3].id, "building": "carver"}
+	_check(not TownPolicies.decide(city, calling, SUMMER_COUNCIL_DAY) and not calling.has("policy_note") and city.policy_log.is_empty(), "nor does the callings by-law decide one")
+	var lines: Array = TownPolicies.get_council_lines(city)
+	_check(lines.has("The backing by-law is paused: it needs a meeting hall, so its petitions come to you.") and lines.has("The callings by-law is paused: it needs a meeting hall, so its petitions come to you."), "the council says why: %s" % str(lines))
 
 func test_backing_work() -> void:
 	var city: City = village([TownPetitions.WORK])

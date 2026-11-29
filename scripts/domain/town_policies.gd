@@ -299,7 +299,9 @@ static func describe_condition(kind: String, reading: String, value: int) -> Str
 # conditions hold, and returns true; a by-law whose conditions fail gives its fallback answer, if
 # it has one, and returns true too. Otherwise the record is marked with why the rule didn't decide
 # it ("policy_note", shown on its card) and false is returned; a record with no rule is untouched.
-static func decide(city: City, record: Dictionary, today: int) -> bool:
+# A newcomer on arrival (allow_fallback false) is only ever welcomed by rule: the "no" waits for the
+# council, when the family has had its chance at work and days here.
+static func decide(city: City, record: Dictionary, today: int, allow_fallback: bool = true) -> bool:
 	var kind: String = str(record["kind"])
 	if not answers(city, kind):
 		return false
@@ -309,7 +311,7 @@ static func decide(city: City, record: Dictionary, today: int) -> bool:
 	var choice: String = str(rule.get("answer", TownPetitions.ANSWERS[kind][0]))
 	if why_not != "":
 		var otherwise: String = str(rule.get("otherwise", ASK))
-		if otherwise == ASK:
+		if otherwise == ASK or not allow_fallback:
 			record["policy_note"] = why_not
 			return false
 		choice = otherwise
@@ -320,10 +322,12 @@ static func decide(city: City, record: Dictionary, today: int) -> bool:
 	city.petition_recent["%s:%d" % [kind, int(record["household"])]] = today
 	if choice == TownPetitions.GIVE and int(rule.get(BUDGET, -1)) >= 0:
 		rule["budget_spent"] = get_budget_spent(city, rule) + given
-		rule["budget_season"] = get_season_number(city)
+		rule["budget_season"] = city.get_season_index()
+		rule["budget_day"] = city.construction.day
 	if choice == TownPetitions.WELCOME and int(rule.get(QUOTA, -1)) >= 0:
 		rule["quota_taken"] = get_quota_taken(city, rule) + 1
-		rule["quota_year"] = get_year_number(city)
+		rule["quota_day_of_year"] = city.get_day_of_year()
+		rule["quota_day"] = city.construction.day
 	add_log(city, {"day": today, "season": city.get_season_index(), "kind": kind, "household": int(record["household"]), "name": name, "answer": choice, "by": BY_RULE, "days": get_days(city, kind), "reading": reading, "text": describe_answer(kind, name, record, reading, choice, why_not), "checked": false, "misfire": "", "misfire_day": -1, "note": why_not, "detail": str(record.get("activity", record.get("building", "")))})
 	return true
 
@@ -381,18 +385,19 @@ static func test_condition(kind: String, id: String, value: int, reading: Dictio
 				return "the town would run short of %s within the season" % str(TownPetitions.WORK_NAMES.get(str(reading["good"]), reading["good"]))
 	return ""
 
-# Seasons and years counted from the founding, for the budget and the quota.
-static func get_season_number(city: City) -> int:
-	return maxi(0, city.construction.day - 1) / (Calendar.DAYS_PER_MONTH * 3)
-
-static func get_year_number(city: City) -> int:
-	return maxi(0, city.construction.day - 1) / Calendar.DAYS_PER_YEAR
-
+# The budget's season and the quota's year are the calendar's, the one the councils keep
+# (City.get_season_index, get_day_of_year), so a budget is new on the council's day. What was spent
+# counts while the season is the same and less than a season has passed since; what was welcomed,
+# while less than a year has passed and the year hasn't turned (the day of the year hasn't gone back).
 static func get_quota_taken(city: City, rule: Dictionary) -> int:
-	return int(rule.get("quota_taken", 0)) if int(rule.get("quota_year", -1)) == get_year_number(city) else 0
+	if not rule.has("quota_day") or city.construction.day - int(rule["quota_day"]) >= Calendar.DAYS_PER_YEAR or city.get_day_of_year() < int(rule.get("quota_day_of_year", 0)):
+		return 0
+	return int(rule.get("quota_taken", 0))
 
 static func get_budget_spent(city: City, rule: Dictionary) -> int:
-	return int(rule.get("budget_spent", 0)) if int(rule.get("budget_season", -1)) == get_season_number(city) else 0
+	if not rule.has("budget_day") or int(rule.get("budget_season", -1)) != city.get_season_index() or city.construction.day - int(rule["budget_day"]) >= Calendar.DAYS_PER_MONTH * 3:
+		return 0
+	return int(rule.get("budget_spent", 0))
 
 # The season's budget in food: its days of the town's eating as the town eats now.
 static func get_budget_food(city: City, rule: Dictionary) -> int:
@@ -598,6 +603,15 @@ static func get_council_lines(city: City) -> Array:
 	var reviewing: int = get_reviewing(city).size()
 	if active > 0 or reviewing > 0:
 		lines.append("Policies: %d active%s." % [active, ", %d to review" % reviewing if reviewing > 0 else ""])
+	# What rules answered in the player's name last season, refusals included.
+	var yes: int = 0
+	var no: int = 0
+	for kind: String in get_kinds():
+		var tally: Dictionary = get_tally(city, kind)
+		yes += int(tally["yes"])
+		no += int(tally["no"])
+	if yes + no > 0:
+		lines.append("Rules answered %d last season: %d yes, %d no." % [yes + no, yes, no])
 	for kind: String in get_kinds():
 		if get_state(city, kind) == PAUSED:
 			lines.append("The %s is paused: it needs %s, so its petitions come to you." % [RULE_NAMES[kind], get_missing_institution(city, kind)])
