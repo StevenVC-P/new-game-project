@@ -367,12 +367,17 @@ func test_the_families_it_serves_dig_the_well() -> void:
 # drinking water near it, and the sea does not count.
 func test_the_site_survey_names_a_dry_heart() -> void:
 	var line: String = "No drinking water near the heart: the founders' first work would be a well."
+	var off: String = "
+".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null)))
+	_check(not off.contains(line), "with water time off (the default) the survey makes no claim about wells")
+	SiteSurvey.water_time_on = true
 	var river: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("river"), null)))
 	var sea: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("sea"), null)))
 	var dry_lines: Array[String] = SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null))
 	_check(not river.contains(line), "a river by the heart is drinking water")
 	_check(sea.contains(line), "a sea by the heart is not: " + sea)
 	_check("\n".join(dry_lines).contains(line) and not dry_lines[-1].contains(line) and (dry_lines[-1].begins_with("Likely first hardship") or dry_lines[-1].begins_with("No early hardship")), "a dry heart is named among what the land lacks, before the hardship line")
+	SiteSurvey.water_time_on = false
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

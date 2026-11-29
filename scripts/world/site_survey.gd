@@ -99,6 +99,10 @@ static func _level(value: int, high: int, middle: int, high_word: String, middle
 # felling reach (WOODCUTTER_FULL_DISTANCE): a woodcutter standing just beyond the heart's clearing
 # fells its full rate out to about here. Woods, farmland, water and pasture are all judged in it.
 const NEAR_HEART_TILES: float = 2.0 * EconomyBalance.WOODCUTTER_FULL_DISTANCE
+# Whether fetching water costs families time in the game being founded (TownWater, meta urb1_water,
+# off by default). The dry-heart line is true only then, so it shows only then; whoever turns water
+# time on for a game sets this (tests and the harness do).
+static var water_time_on: bool = false
 # The likely first hardship is the tighter of fuel and food: fuel when the woods near the heart hold
 # fewer than FUEL_SHORT_YEARS of the founders' hearth wood, food when the land near the heart feeds
 # fewer than FOOD_TIGHT_RATIO times the founders, at a new field's or full catch's yield. Survey
@@ -273,7 +277,7 @@ static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {
 	if not invites.is_empty():
 		entries.append({"text": "The land invites " + "; ".join(invites) + ".", "rank": RANK_INVITES})
 	# URB1a2: where families fetch their water (TownWater; under urb1_water the walk costs their day).
-	if int(assessment.get("drinking_near", 1)) == 0:
+	if water_time_on and int(assessment.get("drinking_near", 1)) == 0:
 		lacks.append("No drinking water near the heart: the founders' first work would be a well")
 	if not lacks.is_empty():
 		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})

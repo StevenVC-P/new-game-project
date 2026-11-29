@@ -14,6 +14,8 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 
 const REFERENCE_MD5: String = "1dc5b0e5ff4f8d958ced4b1bd210fe3d"
 const DAYS: int = 240
+# Saved Household fields added after the reference build (URB1a's water): not in its saves.
+const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["water_share", "water_short_days"]
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
@@ -34,4 +36,8 @@ static func play(city: City, days: int = DAYS) -> void:
 			city.advance_household_lifecycle_month()
 
 static func fingerprint(city: City) -> String:
-	return var_to_str(GameState.capture_city(city)).md5_text()
+	var data: Dictionary = GameState.capture_city(city)
+	for household: Dictionary in data.get("households", []):
+		for key: String in ADDED_HOUSEHOLD_FIELDS:
+			household.erase(key)
+	return var_to_str(data).md5_text()
