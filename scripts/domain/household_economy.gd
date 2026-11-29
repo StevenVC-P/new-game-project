@@ -216,8 +216,10 @@ static func work_day(city: City) -> void:
 			practice[trade] = float(practice.get(trade, 0.0)) + share
 			influence.secondary_share_days[activity] = float(influence.secondary_share_days.get(activity, 0.0)) + share
 			produce_secondary(city, household, activity, share)
-			# What its holding would have made in that time, before land and season: the cost.
-			var output: String = str((EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {}) as Dictionary).get("output", ""))
+			# What its holding would have made in that time, before land and season: the cost. A family
+			# without a holding gives up no work for it. (Before this guard such a family stopped the
+			# day's loop with an error, so later families skipped their side work and learning.)
+			var output: String = "" if holding == null else str((EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {}) as Dictionary).get("output", ""))
 			if output != "":
 				var lost: float = city.get_base_building_output_amount(holding.type) * city.get_family_labor_factor(household) * get_output_factor(city, household, holding.type) * share
 				influence.lost_primary_output[output] = float(influence.lost_primary_output.get(output, 0.0)) + lost
