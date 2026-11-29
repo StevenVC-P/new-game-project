@@ -36,6 +36,16 @@ extends SceneTree
 #   --repeat             play each town twice and compare its SNAP, LIMIT and END lines (cost aside)
 #   --yearly             also a YEAR line at each year's end: people, food, tools by owner, workplaces
 #                        by hand and toolmakers (TOOLS2's comparison)
+#   --till=steward      the growth stand-in also marks land to till (the steward's step,
+#                        Divergence.steward_till: the Till tool's block marking) when families who
+#                        want fields find no farmland. Default steward; none never tills (the runs
+#                        before HARN1)
+#   --prove-till         instead of growing towns: a constructed case for the till step. A founded
+#                        town's family is noted as blocked for a field (FamilyInitiative.note_blocked,
+#                        as the game does when it finds no land), played 120 days with the stand-in,
+#                        once with --till=steward and once with none; prints one "[GROW] TILLPROOF"
+#                        line (land marked and tilled in each) and fails unless steward marks and tills
+#                        land and none does not
 #   --wells=dig          under --meta=urb1_water, the stand-in also digs wells (dig_wells); default
 #                        none, the no-wells stand-in
 # Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
@@ -53,6 +63,8 @@ const Layouts = preload("res://tests/sim/residential_layouts.gd")
 const REACH_TILES: float = 25.0
 # Windows of the rolling readings, in days.
 const FOOD_WINDOW_DAYS: int = 90
+# The whole-year window of food made against eaten (HARN1: the 90-day window always ended in winter).
+const FOOD_YEAR_WINDOW_DAYS: int = 365
 const YEAR_DAYS: int = 360
 const MONTH_DAYS: int = 30
 # The growth stand-in keeps this many spots for a home free beyond the families waiting for one
@@ -93,6 +105,8 @@ var yearly: bool = false
 var player: String = "growth"
 # "none" or "dig" (URB1a's well-digging stand-in).
 var wells: String = "none"
+var till: String = "steward"
+var prove_till: bool = false
 
 func _init() -> void:
 	call_deferred("run")
@@ -126,10 +140,17 @@ func run() -> void:
 			repeat = true
 		elif argument == "--yearly":
 			yearly = true
+		elif argument == "--prove-till":
+			prove_till = true
+		elif argument.begins_with("--till="):
+			till = argument.trim_prefix("--till=")
 		elif argument.begins_with("--wells="):
 			wells = argument.trim_prefix("--wells=")
 	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
 	var failed: bool = false
+	if prove_till:
+		quit(0 if prove_till_step((groups[environments[0]] as Array)[from]) else 1)
+		return
 	for environment: String in environments:
 		if not groups.has(environment):
 			push_error("unknown environment " + environment)
@@ -151,6 +172,32 @@ func run() -> void:
 				print("[GROW] REPEAT " + JSON.stringify({"town": label, "seed": int(site["seed"]), "lines": lines.size(), "identical": same}))
 	quit(1 if failed else 0)
 
+# --- The till step, proved on a constructed case ---------------------------------------------------
+
+# A founded town whose family wanted a field and found no land (FamilyInitiative.note_blocked, the call
+# the game makes), played 120 days. With the steward the block is marked and families till it; without it
+# nothing is. Returns whether both held.
+func prove_till_step(site: Dictionary) -> bool:
+	var result: Dictionary = {}
+	for mode: String in ["steward", "none"]:
+		till = mode
+		var city: City = Divergence.found(site, from)
+		Divergence.prepare_founders(city, "wise", from + int(site["seed"]))
+		var state: Dictionary = {"player_acts": 0, "no_home_block_day": -1, "boom": {"came": 0, "blocked": {}}}
+		state["marked_max"] = 0
+		var scenario: Dictionary = Divergence.BASE.duplicate(true)
+		scenario["each_day"] = func(town: City, day: int, _player) -> void:
+			if day == 0:
+				FamilyInitiative.note_blocked(town, town.households[0], Building.BUILDING_FARM)
+			if day % 7 == 0:
+				till_land(town, state)
+			state["marked_max"] = maxi(int(state["marked_max"]), town.farmland.marked.size())
+		StandInPlayerScript.new().play(city, scenario, 120)
+		result[mode] = {"tiles_marked_at_most": int(state["marked_max"]), "tiles_tilled": city.farmland.tilled_count, "player_acts": int(state["player_acts"])}
+	var ok: bool = int(result["steward"]["tiles_marked_at_most"]) > 0 and int(result["steward"]["tiles_tilled"]) > 0 		and int(result["none"]["tiles_marked_at_most"]) == 0 and int(result["none"]["tiles_tilled"]) == 0
+	print("[GROW] TILLPROOF " + JSON.stringify({"seed": int(site["seed"]), "steward": result["steward"], "none": result["none"], "pass": ok}))
+	return ok
+
 # --- Playing a town ------------------------------------------------------------------------------
 
 # One town for `years`, printing its lines as they happen. Returns the lines without their cost
@@ -166,7 +213,7 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 	var state: Dictionary = {
 		"label": label, "seed": int(site["seed"]), "lines": [], "reached": {}, "ended": false,
 		"limits": {}, "limit_detail": {}, "blocker_streak": {"reason": "", "months": 0},
-		"made_window": [], "need_window": [], "made_total": 0,
+		"made_window": [], "need_window": [], "made_year": [], "need_year": [], "made_total": 0,
 		"last_short": {}, "last_cold": {}, "events": [], "pops": {},
 		"counters": {"departed": 0, "turned_away": 0, "ended": 0, "deaths": 0, "arrived": 0},
 		"fuel_samples": [], "month_seen": 0, "no_home_block_day": -1,
@@ -227,7 +274,11 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 	var made_total: int = int((town._flows.get("food", {}) as Dictionary).get("made", 0))
 	push_window(state["made_window"], float(made_total - int(state["made_total"])), FOOD_WINDOW_DAYS)
 	state["made_total"] = made_total
-	push_window(state["need_window"], float(town.get_food_consumption_for_population(town.get_total_population())), FOOD_WINDOW_DAYS)
+	var eaten: float = float(town.get_food_consumption_for_population(town.get_total_population()))
+	push_window(state["need_window"], eaten, FOOD_WINDOW_DAYS)
+	push_window(state["made_year"], float(made_total - int(state.get("made_total_prev", 0))), FOOD_YEAR_WINDOW_DAYS)
+	state["made_total_prev"] = made_total
+	push_window(state["need_year"], eaten, FOOD_YEAR_WINDOW_DAYS)
 	for household: Household in town.households:
 		if household.short_today:
 			state["last_short"][household.id] = day
@@ -317,6 +368,7 @@ func grow_stand_in(town: City, day: int, state: Dictionary) -> void:
 		var spot: Vector2i = TownPetitions.find_home_site(town)
 		if spot.x >= 0 and town.construction.request_building(Building.BUILDING_HOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
 			Divergence.note_act(state, "commission_home")
+	till_land(town, state)
 	# Residential land ahead of demand: room for every family waiting and a margin.
 	var waiting: Dictionary = count_waiting(town)
 	var wanted: int = LAND_MARGIN + 2 * arrivals + int(waiting["unhoused"]) + int(waiting["without_site"]) + int(waiting["grown_children_waiting"])
@@ -333,6 +385,13 @@ func grow_stand_in(town: City, day: int, state: Dictionary) -> void:
 		Divergence.note_act(state, "home_land")
 		marks += 1
 		room = HomeSites.count_room(town)
+
+# HARN1: the stand-in tills as the steward does, by the divergence check's own rule and step (families
+# who want fields and find no farmland: mark the most tillable block near the stockpile). A player
+# act, never a reading, so it may use the town's caches.
+func till_land(town: City, state: Dictionary) -> void:
+	if till == "steward":
+		Divergence.steward_till(town, state)
 
 # URB1a's well-digging stand-in (--wells=dig), monthly under urb1_water: while no well is building,
 # a well for the block of homes whose median water share is highest and above WELL_DIG_SHARE, on the
@@ -468,8 +527,12 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	# Food over the last FOOD_WINDOW_DAYS: made a day, needed a day, their ratio, made per working adult.
 	var made: float = sum(state["made_window"]) / maxf(1.0, (state["made_window"] as Array).size())
 	var need: float = sum(state["need_window"]) / maxf(1.0, (state["need_window"] as Array).size())
-	m["food"] = {"made_per_day": snappedf(made, 0.01), "needed_per_day": snappedf(need, 0.01), "ratio": snappedf(made / maxf(0.01, need), 0.001),
-		"per_working_adult": snappedf(made / maxf(1.0, adults), 0.001), "food_days": snappedf(FamilyInitiative.get_food_days(town), 0.1)}
+	# The 90-day window usually falls in winter at a year's end (FOOD1); ratio_365d is the whole year.
+	var made_year: float = sum(state["made_year"]) / maxf(1.0, (state["made_year"] as Array).size())
+	var need_year: float = sum(state["need_year"]) / maxf(1.0, (state["need_year"] as Array).size())
+	m["food"] = {"made_per_day_90d": snappedf(made, 0.01), "needed_per_day_90d": snappedf(need, 0.01), "ratio_90d": snappedf(made / maxf(0.01, need), 0.001),
+		"made_per_day_365d": snappedf(made_year, 0.01), "needed_per_day_365d": snappedf(need_year, 0.01), "ratio_365d": snappedf(made_year / maxf(0.01, need_year), 0.001),
+		"per_working_adult_90d": snappedf(made / maxf(1.0, adults), 0.001), "food_days": snappedf(FamilyInitiative.get_food_days(town), 0.1)}
 	# Families short of food or cold on at least one day of the last month.
 	m["hungry_families_30d"] = count_recent(town, state["last_short"], day)
 	m["cold_families_30d"] = count_recent(town, state["last_cold"], day)
@@ -566,7 +629,8 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 			tools_by_work[work] = int(tools_by_work.get(work, 0)) + held
 	var m: Dictionary = {"town": state["label"], "seed": state["seed"], "day": day, "year": roundi(float(day + 1) / YEAR_DAYS),
 		"people": town.get_total_population(), "households": town.households.size(), "working_adults": adults,
-		"food_ratio": snappedf(made / maxf(0.01, need), 0.001), "food_per_working_adult": snappedf(made / maxf(1.0, adults), 0.001),
+		"food_ratio_90d": snappedf(made / maxf(0.01, need), 0.001), "food_ratio_365d": snappedf(sum(state["made_year"]) / maxf(0.01, sum(state["need_year"])), 0.001),
+		"food_per_working_adult_90d": snappedf(made / maxf(1.0, adults), 0.001),
 		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
 		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
 		"market_traded": town.market_traded.duplicate()}

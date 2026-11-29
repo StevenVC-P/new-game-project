@@ -215,7 +215,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Multi-year settlement run, yearly report (filter output for [SIM])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/settlement_growth_run.gd
 
-# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header). Readings give back the game's caches they fill (TOOLS2), so --targets never changes a town's END line
+# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header). Readings give back the game's caches they fill. YEAR/SNAP report food made against eaten over 90 days (_90d, always winter at a year's end) and over 365 days (_365d); the growth stand-in tills as the steward does unless "--till=none" (TOOLS2), so --targets never changes a town's END line
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=8 --arrivals=4 > grow.log
 
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)
