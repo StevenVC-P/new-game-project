@@ -333,7 +333,12 @@ static func sell_for_food(city: City, household: Household, wanted: float) -> fl
 	var offers: Dictionary = get_offers(city, household)
 	if offers.is_empty():
 		return 0.0
-	var kin: Array[Household] = city.social.get_kin(household) if city.social.enabled else []
+	# A typed empty array: a bare [] here was an untyped Array, and assigning it raised an error
+	# that stopped the sale, so with social life off (the builder's towns) no hungry family could
+	# sell for food.
+	var kin: Array[Household] = []
+	if city.social.enabled:
+		kin = city.social.get_kin(household)
 	var buyers: Array[Household] = city.households.filter(func(other: Household) -> bool: return other != household and get_food_budget(city, other) >= 1.0 and (HouseholdCharacter.get_strength(other, "insular") < 2 or kin.has(other)))
 	buyers.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	var got: float = 0.0
