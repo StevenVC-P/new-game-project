@@ -40,6 +40,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | POL1b | Village policies, the meeting hall, unlock by new problems, misfire logging, open/closed stand-ins | H - owner direction | M | policies, main.gd actions | POL1a | active |
 | POLM2 | Measure POL1b: rhythm by town size, policy vs wise, open vs closed (growth vs founders' values) | H | M | none | POL1b | next |
 | URBM | (done) URB1a matched measure: water on vs off, wells dug vs not, river vs dry sites | H - first urban problem's evidence | M | none | URB1a | done |
+| WIN1 | (owner 2026-12-03) W1, W2, W4 as player options: where they live (policies menu or the fuel card), what unlocks them (a winter-wood problem signal), saved fields, what the player sees of each one's cost | H - owner direction | M | town_fuel, town_market, policies, pages | TM3 | next |
 | URBM2 | Does the well's place and dig day matter? Arms digging on day 40 / 120 / 240 and two siting rules, dry and coastal sites; and why rivers cost 0.07-0.11 of the day against the 0.06 target | M - decides whether water is a decision or a tax | S | harness stand-in | URBM | next |
 | IND1b | Pottery: firing pit and potter's kiln on clay, jars that keep food, household goods | M - second chain; needs TM2's cloth verdict first | M | economy numbers | TM2 | next |
 | TOOLR | Open decision 3 (a tool reserve for workshops) behind a switch: FOOD1 and TM1 both point at the winter tool wall | H - the remaining growth wall | S | city.gd upkeep | TM2 | next |
@@ -120,11 +121,9 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
 ## Waiting on the owner
-Asked 2026-12-02 (evidence: `docs/sprint/results/TM3_measure.md`; together the four cut cold family-days significantly, p = 0.039, with nothing worse beyond noise; they don't lift growth). Meanwhile all four stay off by default.
-- W1 (open builder decision 3): a tool reserve: carvers and sculptors leave a season of upkeep tools. Cost: carving stops in growing towns. Recommended: yes.
-- W2 (touches decision 5, tax stances): when families' market can't move wood (no one has food to pay), the commons buys spare wood for the hearths and the toolmaker with its food. Cost: paid woodcutters may work less. Recommended: yes.
-- W3 (changes S3's all-or-nothing hearth rule): on a short day the wood warms the hearths it can, rotating to whoever has been coldest. Trades cold deaths for wider, lighter cold hardship. Recommended: yes.
-- W4: from autumn, workshops leave the coming winter's hearth wood in store. Cost: toolmakers make few tools in winter. Recommended: yes.
+Asked 2026-12-02 (evidence: `docs/sprint/results/TM3_measure.md`; together the four cut cold family-days significantly, p = 0.039, with nothing worse beyond noise; they don't lift growth).
+- **Answered 2026-12-03: W1 (tool reserve), W2 (commons buys wood), W4 (fuel reserve ahead) become player options**, not fixed defaults. Off (today's play) until built as settings: WIN1 (brief first, systems-designer). Each must become a saved City field before it is a player setting.
+- W3 (open; explained 2026-12-03): today, the homes that need wood from the store all go cold on a short day, even when the store had enough for some; W3 warms as many as it can, rotating to the coldest. The owner had assumed homes were already warmed one by one; awaiting a yes/no. Recommended: yes.
 
 ## Sprint report
 Interim, 2026-11-29 (the sprint continues; nothing is merged into develop).
