@@ -5,10 +5,10 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** base gate after DEF2 (1c827e4). Next up: POLM2 (POL1b measure) and MKT1 (compact presets), sim-scientist on sonnet.
-- **Next:** IND1M2 (pottery readings in the harness; natural WINTER and FULL-without-pottery arms); URBM (water measure); SOC1; DIST1a; PERF3. Agents: name the model on every spawn (sonnet default; opus only for high-risk or cross-system work: memory subagent-model-policy).
-- **Waiting on the owner:** see the section; plus an empty untracked `scripts/domain/town_petitions.gd` an engineer created by mistake in the owner's main folder (new-game-godot) - safe to delete.
-- **Running:** IND1a code-reviewer; TOOLS1 designer; base gate.
+- **Now:** URBM recorded (water: a dry site without a well dies; a well fixes it). POLM2 still running in ngg-s-runs2; IND1M2 launched in ngg-s-runs (sim-scientist, sonnet).
+- **Next:** URBM2 (dig day and well siting arms); SOC1; DIST1a; PERF3; TOOL0; POL1c after POLM2. Agents: name the model on every spawn (sonnet default; opus only for high-risk or cross-system work: memory subagent-model-policy).
+- **Waiting on the owner:** W1-W4 (four winter defaults), see the section.
+- **Running:** POLM2 (ngg-s-runs2, label POL1b, results → `docs/sprint/results/POL1b_measure.md`); IND1M2 (ngg-s-runs, results → `docs/sprint/results/IND1M2_measure.md`).
 - **Session note:** this director session runs from the main folder (VS Code), so the project's agent types and skills aren't registered here: agents are spawned as general-purpose with their role file (`.claude/agents/<role>.md`) to read first, and the guard hook isn't loaded in this session. The git hooks (no push; no develop/main/master ref change while the lock exists) are live. Task worktrees are made by hand from the base (`git worktree add`), since `isolation: "worktree"` would branch from the main folder's HEAD. Commit with Bash heredocs (PowerShell 5.1 writes a BOM). The gate runs its tests in parallel and can hold all four Godot slots for a few minutes. **Agents' PowerShell resets to the main folder, so a relative-path write lands in the owner's playtest folder:** three empty stray files appeared there this sprint (deleted 2026-11-28); every assignment says to use absolute paths. **New worktrees: run `scripts/dev/fast_logs.ps1 -Worktree <path>` before any run** (D: is a spinning disk; Godot syncs each print: 55 ms → 2 ms a print with test-logs on the SSD). **A fresh worktree needs `godot --headless --path . --import` before any sim runs** (the gate's validate step does it; a bare run worktree doesn't), or every run dies with class-not-found errors.
 
 ## Mission
@@ -34,12 +34,13 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | SOC1 | Who hears of a deed (grants and honours judged by every household: O(events x H), breaks past ~150 households), behind a meta (SCALE2 #4) | M | S-M | town_social | none | idea |
 | DIST1a | Districts as a read-only reading, with a kill rule (SCALE2 #5) | M | S | none | none | idea |
 | MAP-W | A 128x88 town window for sims only (SCALE2 #7; near Phase 5's sectors: sim-only) | M | L | map | DIST1 | idea |
-| IND1M | (folded into HARN2) Clothing fields in the harness (made by source, clothed share, family-days, wool), then FIXCLOTH vs FIX on pasture sites | M - scores IND1a | S | harness | TM2 | next |
+| IND1M2 | (active) Natural growth: WINTER / WINTER+needs+cloth / FULL (with pottery), on the TM3 sites plus clay sites, with HARN3's pottery readings: splits winter from cloth, first pottery evidence | M - decides ind1_cloth and ind1_pottery | S | none | HARN3 | active |
 | DEF2 | (active) Sprint defaults from evidence: upkeep_tools_reach and vacant_not_producer (owner-approved after measurement), arrivals_read_hunger and land_failing_review on by default, with metas to turn them off | H - playtest build plays the measured fixes | M | tests' references | TM2 | next |
 | TM2 | (done) Matched growth: BASE / FIX (tools + food metas) / FIX + cloth, boom and natural, 60 runs | H - decides the defaults for TOOLS2, FOOD2 and IND1a | M | none | HARN1 | active |
 | POL1b | Village policies, the meeting hall, unlock by new problems, misfire logging, open/closed stand-ins | H - owner direction | M | policies, main.gd actions | POL1a | active |
 | POLM2 | Measure POL1b: rhythm by town size, policy vs wise, open vs closed (growth vs founders' values) | H | M | none | POL1b | next |
-| URBM | URB1a matched measure: water on vs off, wells dug vs not, river vs dry sites | H - first urban problem's evidence | M | none | URB1a | next |
+| URBM | (done) URB1a matched measure: water on vs off, wells dug vs not, river vs dry sites | H - first urban problem's evidence | M | none | URB1a | done |
+| URBM2 | Does the well's place and dig day matter? Arms digging on day 40 / 120 / 240 and two siting rules, dry and coastal sites; and why rivers cost 0.07-0.11 of the day against the 0.06 target | M - decides whether water is a decision or a tax | S | harness stand-in | URBM | next |
 | IND1b | Pottery: firing pit and potter's kiln on clay, jars that keep food, household goods | M - second chain; needs TM2's cloth verdict first | M | economy numbers | TM2 | next |
 | TOOLR | Open decision 3 (a tool reserve for workshops) behind a switch: FOOD1 and TM1 both point at the winter tool wall | H - the remaining growth wall | S | city.gd upkeep | TM2 | next |
 | URB1b | Fouled water and sickness (wells near middens; HouseholdMortality cause) | M | M | mortality | URBM | idea |
@@ -48,13 +49,13 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | IRON1 | S15 iron, S16 tool tiers (Phase 3 Track D), charcoal as the bridge | M | L | tools economy | IND1b | idea |
 | DIST1 | Neighbourhoods and districts from where trades and families settle | M | L | home_sites | growth to 300+ | idea |
 | TOOL0 | run_divergence.ps1 reports failed runs instead of a false `finished`; one shared list of fields added by experiments for every pinned-md5 reference test | M | S | none | none | next |
-| done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, PERF1, PERF2, POL1a, POLM, URB1a(+a2), FOOD1, FOOD2, HARN1, fast logs | | | | | done |
+| done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, TM2, TM3, PERF1, PERF2, POL1a, POL1b, POLM, URB1a(+a2), URBM, FOOD1, FOOD2, HARN1-3, MKT1, MKT2, DEF2, FUEL1, WOOD1, IND1b, fast logs | | | | | done |
 
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
-| POL1b | godot-engineer | sprint/2026-11-27/pol1b | ngg-s-pol1b | town_policies, town_petitions readings, community/overview pages, main.gd actions, divergence_check, meeting-hall registries | 2026-11-29 |
-| TM2 | sim-scientist | (detached 5e56f48) | ngg-s-runs | test-logs/tm2 | 2026-11-29 |
+| POLM2 | sim-scientist | (detached) | ngg-s-runs2 | test-logs/pol1b, docs/sprint/results/POL1b_measure.md | 2026-12-03 |
+| IND1M2 | sim-scientist | (detached 65740e3) | ngg-s-runs | test-logs/ind1m2, docs/sprint/results/IND1M2_measure.md | 2026-12-03 |
 
 ## Done
 - FL2: calling cost on its card, wise stand-in reads it (with FL1's 30-day store check kept); work/land/calling/settler petitions brought to the season's council (up to 3); FL1 restored by metas `fl1_petition_pacing`, `no_calling_cost`. Merge 5ee2778 (task 2a2b85b + review fix cdb0076). Gate 72/72 on the task branch; review bug fixed (the family's construction share was left out of the cost); save audit clean. Not yet measured.
@@ -84,6 +85,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - 2026-11-27 start: the owner hadn't run `sprint.ps1 start`; the director ran it (dry run first, clean), from chore/autonomous-studio + feature/families-lead-play, so the lock and hooks were in place before any work - it only adds safeguards; reversible by the owner's `sprint.ps1 end`.
 
 ## Findings
+- URBM (`docs/sprint/results/URBM_measure.md`; 54 runs at 65740e3, OFF / WATER / WELLS, 9 sites, 5 years, natural and arrivals 2): **a dry or coastal site without a well is a death sentence, not a hardship; a well answers it.** WATER without wells: 0 of 4 coastal and 3 of 8 dry towns survive (median emptied day 599; 93-100% of families at the 0.25 cap at 20 people); peak people vs OFF p = 0.001. WELLS vs WATER p = 0.001 (8 of 8 dry, 3 of 4 coastal survive); WELLS vs OFF is noise. On rivers water costs 0.07 (20 people) to 0.11 (40) of the day, **missing URB1's 0.06 target**; at 100 people with wells 0.029 (target met, n = 4). Costs: WELLS has more cold family-days than WATER (p = 0.021) because it keeps a bigger town. Not determined: food per adult with vs without wells (survivor bias), per-day cost (wells 111 vs off 93 ms at one site), and whether a well's place or dig day matters (one stand-in rule: URBM2). `urb1_water` stays off.
 - SCALE1: **no balanced town grows past 25-39 people under today's rules**, even with 4 extra arriving families a month (starts 0-2, growth and led stand-ins). The first binding limit is arrivals blocked by food shortage (day 449-509). By year 8: no toolmaker, 0 tools, farms at about the hand-work third (5 farms making 7.4 food a day against 4.0 each nominal), fields on 13 tiles with soil 0.69, departures 162 per 100 a year. Land, woods and travel aren't binding (2-7% of ground used). 40-70 ms a day at 15-30 people. (`test-logs/b_balanced_y8_arrivals4_growth.txt`; TOOLS1 traces the cause.)
 - TOOLS1: **the growth wall is stranded goods, not scarcity.** Under the shared compact the toolmaker idles for wood every winter (it may use only community wood above the hearths' reserve; woodcutters' 500-1,000 private wood can't be bought: the market has no want for a workshop's inputs); community-funded holdings draw upkeep only from community tools while the toolmaker's 35-40% share finds no buyer; an empty toolmaker still counts as a producer, so no one takes the trade up. Led run, seed 169371232: 116 tools in toolmakers' shares, community 0, 15 of 18 workplaces by hand, people 58 → 22. A free monthly probe moving stranded tools: year-4 people 29 → 69. Tools fail before food; soil isn't the first cause.
 - TOOLS1: harness observer effect suspected: a run's outcome changed with `--targets` (TOOLS2 fixes it).
