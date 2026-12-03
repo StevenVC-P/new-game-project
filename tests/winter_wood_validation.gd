@@ -352,6 +352,8 @@ func test_save_round_trip() -> void:
 	var loaded: City = GameState.restore_city(GameState.capture_city(original))
 	for meta: String in [IN_PART, AHEAD, CARD]:
 		loaded.set_meta(meta, true)
+	# And the reference town's off switches for the sprint defaults (Reference.make sets them).
+	SprintDefaults.turn_all_off(loaded)
 	Reference.play(original, 90)
 	Reference.play(loaded, 90)
 	_check(Reference.fingerprint(loaded) == Reference.fingerprint(original), "a loaded town plays on as the original")

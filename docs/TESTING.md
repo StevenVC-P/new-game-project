@@ -97,6 +97,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --list-clay --environments=balanced --starts=4 > clay.log
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --environments=balanced --starts=1 --years=3 --arrivals=4 --yearly --meta=ind1_needs,ind1_cloth,ind1_pottery,upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > pots.log
 
+# Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
+# arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd
+
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd

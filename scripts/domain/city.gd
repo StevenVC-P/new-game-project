@@ -1995,7 +1995,7 @@ func update_building_maintenance(building: Building):
 		remove_resource("tools", cost, "upkeep")
 		TownLedger.charge(get_upkeep_payer(building), "tools", cost)
 		building.maintenance_level = min(100, building.maintenance_level + 25)
-	elif building.receives_maintenance and has_meta(TownMarket.UPKEEP_TOOLS_REACH) and get_upkeep_payer(building) == null and get_household_by_id(building.assigned_household_id) != null and TownLedger.get_available(self, get_household_by_id(building.assigned_household_id), "tools") >= cost:
+	elif building.receives_maintenance and SprintDefaults.is_on(self, TownMarket.UPKEEP_TOOLS_REACH) and get_upkeep_payer(building) == null and get_household_by_id(building.assigned_household_id) != null and TownLedger.get_available(self, get_household_by_id(building.assigned_household_id), "tools") >= cost:
 		# TOOLS2: the community can't keep up the workplace it paid for, so the family working it pays
 		# what the community lacks from its own tools; the community gives what it has first.
 		var own_part: int = cost - TownLedger.get_community(self, "tools")
