@@ -113,7 +113,11 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
 ## Waiting on the owner
-- (none open: the owner answered all twelve on 2026-11-28; see Decisions)
+Asked 2026-12-02 (evidence: `docs/sprint/results/TM3_measure.md`; together the four cut cold family-days significantly, p = 0.039, with nothing worse beyond noise; they don't lift growth). Meanwhile all four stay off by default.
+- W1 (open builder decision 3): a tool reserve: carvers and sculptors leave a season of upkeep tools. Cost: carving stops in growing towns. Recommended: yes.
+- W2 (touches decision 5, tax stances): when families' market can't move wood (no one has food to pay), the commons buys spare wood for the hearths and the toolmaker with its food. Cost: paid woodcutters may work less. Recommended: yes.
+- W3 (changes S3's all-or-nothing hearth rule): on a short day the wood warms the hearths it can, rotating to whoever has been coldest. Trades cold deaths for wider, lighter cold hardship. Recommended: yes.
+- W4: from autumn, workshops leave the coming winter's hearth wood in store. Cost: toolmakers make few tools in winter. Recommended: yes.
 
 ## Sprint report
 Interim, 2026-11-29 (the sprint continues; nothing is merged into develop).
