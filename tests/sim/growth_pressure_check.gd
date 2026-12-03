@@ -58,6 +58,10 @@ extends SceneTree
 # newcomer turned away, who is counted among the departures), families in temporary shelter, homes free,
 # and the clothing readings (see measure_cloth, IND1M). LIMIT also detects "collapse" (people down by
 # a third or more from the year's peak) with the dominant cause and the stores at that moment.
+# FUEL1 (BOOM1 fix 0): stores give the wood by owner (the community's, families', and the woodcutters'
+# families' part of it) and fuel days by owner; a SEASON line also gives the tools made in the season;
+# LIMIT also detects "cold_hearths" (hearths short on COLD_HEARTHS_SHORT_DAYS or more days of a month
+# while families' own wood exceeds the community's: BOOM1's wood wall, before a collapse).
 # Lines (JSON): "[GROW] SNAP" the first time a town reaches each target; "[GROW] LIMIT" the first
 # binding limit detected (see check_limits), when it binds; "[GROW] END" at the run's end or when
 # the town empties, with every limit's first day; "[GROW] REPEAT" with --repeat. Readings under
@@ -106,6 +110,8 @@ const WELL_SEARCH_TILES: int = 6
 const COLLAPSE_SHARE: float = 2.0 / 3.0
 const COLLAPSE_MIN_PEOPLE: int = 10
 const SEASON_DAYS: int = 90
+# FUEL1: the cold_hearths limit (BOOM1 fix 0's threshold): short days in a month, at or above.
+const COLD_HEARTHS_SHORT_DAYS: int = 20
 const NO_REASON: String = "no_hardship"
 
 var environments: Array[String] = ["balanced"]
@@ -241,7 +247,8 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"boom": {"came": 0, "blocked": {}}, "player_acts": 0,
 		"day_ms": [], "last_usec": Time.get_ticks_usec(),
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
-		"season_acc": new_season_acc(), "seasons_year": [],
+		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0,
+		"month_cold_family_days": 0, "month_family_days": 0,
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
@@ -311,6 +318,7 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 	push_window(state["need_year"], eaten, FOOD_YEAR_WINDOW_DAYS)
 	var acc: Dictionary = state["season_acc"]
 	var snap: Dictionary = state["snap"]
+	state["month_family_days"] = int(state["month_family_days"]) + town.households.size()
 	for household: Household in town.households:
 		if household.short_today:
 			state["last_short"][household.id] = day
@@ -318,6 +326,7 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 		if household.cold_today:
 			state["last_cold"][household.id] = day
 			acc["cold_family_days"] = int(acc["cold_family_days"]) + 1
+			state["month_cold_family_days"] = int(state["month_cold_family_days"]) + 1
 		if household.secondary_activity == "clothing":
 			acc["cloth_side_family_days"] = int(acc["cloth_side_family_days"]) + 1
 		# HARN2: the hardship reason a family carries, kept while its points last, for the cause of a
@@ -564,6 +573,9 @@ func check_limits(town: City, day: int, state: Dictionary) -> void:
 	var ground: Dictionary = measure_ground(town)
 	if float(ground["open"]) < MAP_FULL_OPEN_SHARE * float(ground["ground"]):
 		found["map_full"] = ground
+	var cold_hearths: Dictionary = detect_cold_hearths(town, state)
+	if not cold_hearths.is_empty():
+		found["cold_hearths"] = cold_hearths
 	var blocker: String = HouseholdMigration.get_arrival_blocker(town)
 	var streak: Dictionary = state["blocker_streak"]
 	streak["months"] = int(streak["months"]) + 1 if blocker != "" and blocker == str(streak["reason"]) else (1 if blocker != "" else 0)
@@ -572,6 +584,24 @@ func check_limits(town: City, day: int, state: Dictionary) -> void:
 		found["arrivals_" + blocker] = {"months": int(streak["months"])}
 	merge_limits(town, day, state, found)
 	give_back_caches(town, saved)
+
+# FUEL1 (BOOM1 fix 0): the wood wall. Hearths short on COLD_HEARTHS_SHORT_DAYS or more days of the
+# month just ended (the monthly fuel samples) while families' own wood exceeds the community's, with
+# the month's cold family-days and their share of its family-days. Clears the month's tallies.
+static func detect_cold_hearths(town: City, state: Dictionary) -> Dictionary:
+	var cold_days: int = int(state["month_cold_family_days"])
+	var family_days: int = int(state["month_family_days"])
+	state["month_cold_family_days"] = 0
+	state["month_family_days"] = 0
+	var samples: Array = state["fuel_samples"]
+	var short: int = town.fuel_short_days - (int(samples[samples.size() - 2][1]) if samples.size() > 1 else 0)
+	var community: int = TownLedger.get_community(town, "wood")
+	var families: int = TownLedger.get_shares_total(town, "wood")
+	if short < COLD_HEARTHS_SHORT_DAYS or families <= community:
+		return {}
+	var stores: Dictionary = measure_stores(town)
+	return {"short_days_month": short, "cold_family_days_month": cold_days, "cold_share_month": snappedf(float(cold_days) / maxf(1.0, float(family_days)), 0.001),
+		"wood_community": community, "wood_families": families, "wood_woodcutters": stores["wood_woodcutters"], "fuel_days_community": stores["fuel_days_community"]}
 
 # Notes each limit found on the first day it holds; the first of all is printed as LIMIT.
 func merge_limits(town: City, day: int, state: Dictionary, found: Dictionary) -> void:
@@ -841,8 +871,23 @@ static func measure_stores(town: City) -> Dictionary:
 	for household: Household in town.households:
 		larders += household.larder
 	var fuel_days: float = TownFuel.get_fuel_days(town)
+	# FUEL1: the wood by owner. "fuel_days" stays the whole store's (comparable with HARN2's logs); under
+	# a compact only the community's wood warms hearths beyond a family's own, so the days by owner tell
+	# BOOM1's wood wall (wood in woodcutters' hands, hearths cold) from a bare store.
+	var wood_community: int = TownLedger.get_community(town, "wood")
+	var wood_families: int = TownLedger.get_shares_total(town, "wood")
+	var wood_woodcutters: int = 0
+	for household: Household in town.households:
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_WOOD:
+			wood_woodcutters += TownLedger.get_share(household, "wood")
+	var need: float = TownFuel.get_daily_need(town)
 	return {"food": int(town.resources.get("food", 0)), "food_families": TownLedger.get_shares_total(town, "food"), "food_community": TownLedger.get_community(town, "food"),
 		"larders": snappedf(larders, 0.1), "wood": int(town.resources.get("wood", 0)), "fuel_days": snappedf(fuel_days, 0.1) if fuel_days != INF else -1.0,
+		"wood_community": wood_community, "wood_families": wood_families, "wood_woodcutters": wood_woodcutters,
+		"fuel_days_community": snappedf(float(wood_community) / need, 0.1) if need > 0.0 else -1.0,
+		"fuel_days_families": snappedf(float(wood_families) / need, 0.1) if need > 0.0 else -1.0,
+		"fuel_reserve": TownFuel.get_reserve(town, "wood"),
 		"tools_community": TownLedger.get_community(town, "tools"), "tools_families": TownLedger.get_shares_total(town, "tools")}
 
 # A season's end (--seasonal, and a YEAR line's "seasons"): the winter tool wall and the winter
@@ -869,6 +914,10 @@ func measure_season(town: City, day: int, state: Dictionary) -> Dictionary:
 		"farms_worked": farms, "farms_by_hand": farms_by_hand, "proper_workplaces_worked": proper, "by_hand": by_hand,
 		"stores": measure_stores(town), "shelter": measure_shelter(town)}
 	m.merge(state["season_acc"])
+	# FUEL1: tools made in the season (the toolmakers' winter output).
+	var tools_made: int = int((town._flows.get("tools", {}) as Dictionary).get("made", 0))
+	m["tools_made"] = tools_made - int(state["tools_made_seen"])
+	state["tools_made_seen"] = tools_made
 	m["cloth"] = measure_cloth(town, state)
 	give_back_caches(town, saved)
 	return m

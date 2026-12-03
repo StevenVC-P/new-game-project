@@ -112,6 +112,13 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_wood_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/wood_market_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,tool_reserve,community_buys_wood > wood1.log
 
+# Winter wood (FUEL1, metas fuel_card_shows_holders, hearths_warm_in_part, fuel_reserve_ahead; BOOM1 fixes 0, 1, 3, 4 in
+# docs/sprint/briefs/BOOM1_boom_bust.md): the rules, the harness readings, and "off plays as before" (an autumn-and-winter
+# reference town, tests/winter_wood_reference_town.gd, and TOOLR's); then the boom smoke, FIX arm without and with the metas.
+# growth_pressure_check's stores now give wood and fuel days by owner, SEASON lines the tools made, and LIMIT "cold_hearths"
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_wood_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --from=1 --starts=1 --years=6 --arrivals=4 --yearly --seasonal --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review,fuel_card_shows_holders,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood > grow_fuel1.log
+
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)

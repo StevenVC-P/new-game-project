@@ -554,6 +554,13 @@ const TOOL_RESERVE_DAYS: float = 90.0
 # WORKSHOP_INPUT_MARKET_DAYS (WOOD1's trace: families hold 1-5% of the food a market buyer must keep).
 const COMMUNITY_WOOD_DAYS: int = 30
 
+# --- Winter wood (FUEL1, behind city metas; docs/sprint/briefs/BOOM1_boom_bust.md, fixes 1, 3, 4) ---
+# "fuel_reserve_ahead" (TownFuel.get_reserve_ahead): from autumn the hearths' reserve that workshops
+# leave in store is the coming winter's expected shortfall, at most this many days of the hearths'
+# winter need: one cold season, the 90 days a family keeps for its own hearth (GIVE_KEEPS_FUEL_DAYS,
+# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
+const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
+
 # --- The food limit's real causes (FOOD2, behind metas; docs/sprint/briefs/FOOD1_food_limit.md) ---
 # "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
 # as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
