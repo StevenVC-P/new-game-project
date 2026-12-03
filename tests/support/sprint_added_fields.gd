@@ -8,7 +8,7 @@ const CITY: Array[String] = [
 	"newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled",
 	"pottery",
 ]
-const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days"]
+const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason"]
 
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:

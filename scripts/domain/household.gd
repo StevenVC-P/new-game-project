@@ -140,6 +140,12 @@ var spun_cloth: float = 0.0
 # days the family carried less than it needs (past the cap, or with no drinking water in reach).
 var water_share: float = 0.0
 var water_short_days: int = 0
+# A family's own wood plan (WOOD2, meta "wood_reckoning"; FamilyWood), written monthly only with the
+# meta on: "" (not reckoned), "have", "make", "buy" or "draw"; the wood it is short to winter's end;
+# and the reason it gives.
+var wood_plan: String = ""
+var wood_gap: int = 0
+var wood_plan_reason: String = ""
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
 var stores_share: Dictionary = {}

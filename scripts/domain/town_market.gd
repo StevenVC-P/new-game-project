@@ -29,6 +29,10 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 	var keep: float = 0.0
 	if good == "food":
 		keep += HouseholdEconomy.get_daily_need(household) * float(EconomyBalance.MARKET_KEEPS_FOOD_DAYS)
+	elif good == "wood" and FamilyWood.is_on(city):
+		# WOOD2: its hearth's need to winter's end (padded as a thrifty family plans), not a winter's
+		# days at the winter's pace.
+		keep += FamilyWood.get_keep(city, household)
 	elif good == "wood" and TownFuel.is_on(city):
 		keep += TownFuel.get_household_need(city, household, 3) * float(EconomyBalance.MARKET_WANTS_FUEL_DAYS)
 	keep += float(get_project_need(city, household, good))
@@ -147,6 +151,10 @@ static func get_want(city: City, household: Household, good: String) -> int:
 	if good == "food":
 		return 0
 	var want: int = get_keep(city, household, good) - TownLedger.get_share(household, good)
+	# WOOD2: what it wants of wood is what its plan says it will buy (a family not yet reckoned keeps
+	# the old want), not its whole winter beyond what it holds.
+	if good == "wood" and FamilyWood.is_on(city) and household.wood_plan != "":
+		want = FamilyWood.get_buy_want(city, household)
 	# A family keeping its own holding up wants two upkeeps of tools, short or not (as before TOOLS2;
 	# under "upkeep_tools_reach" while the community is short, get_keep already counts them).
 	if good == "tools":
@@ -231,6 +239,14 @@ static func hold(city: City) -> void:
 		if supply <= 0 or demand <= 0:
 			continue
 		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
+		if good == "wood" and FamilyWood.is_on(city):
+			# Owner, 2026-12-03: no price caps or floors in bartering. Wood's price is what demand against
+			# supply makes it, so families read how scarce it is. With no supply or no demand nothing
+			# trades and the last price stands (the `continue` above: base worth before there was one),
+			# and demand and supply here are whole units above zero, so the price is finite. Only the
+			# division by a price is guarded (WOOD_PRICE_EPSILON). Wood only for now; the rule is for all
+			# bartering, in a later slice.
+			price = maxf(snappedf(get_base_price(good) * sqrt(float(demand) / float(supply)), 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
 		city.market_prices[good] = snappedf(price, 0.01)
 		var effective: Dictionary = {}
 		var wanted: int = 0
@@ -294,9 +310,15 @@ static func get_community_wood_want(city: City) -> int:
 	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
 	var season: int = city.get_season_index()
 	var hearths: float = 0.0
-	for household: Household in city.households:
-		var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)
-		hearths += maxf(0.0, TownFuel.get_household_need(city, household, season) * days - own)
+	if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
+		# WOOD2: the community buys for the families who will draw (their planned gaps), in place of a
+		# month of every hearth it warms.
+		for household: Household in city.households:
+			hearths += float(household.wood_gap) if household.wood_plan == FamilyWood.DRAW else 0.0
+	else:
+		for household: Household in city.households:
+			var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)
+			hearths += maxf(0.0, TownFuel.get_household_need(city, household, season) * days - own)
 	var workshops: float = 0.0
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
