@@ -1098,7 +1098,8 @@ func grant_first_claim(household: Household, days: int) -> void:
 # moved by others' need see it as right.
 # Given by the Speaker (`by`), families also judge the Speaker for it: answering hardship is
 # welcomed by those moved by need; favouring its own breeds resentment of the Speaker too.
-func judge_distribution(target: Household, text: String, by: Household = null) -> void:
+func judge_distribution(target: Household, text: String, by: Household = null) -> Dictionary:
+	var verdict: Dictionary = {"approved": 0, "resented": 0}
 	var contributions: Array[int] = []
 	for household: Household in city.households:
 		contributions.append(household.help_given)
@@ -1116,6 +1117,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		if observer == by:
 			continue
 		if deserved:
+			verdict["approved"] = int(verdict["approved"]) + 1
 			if moved_by_need:
 				adjust_trust(observer, 0.25, "hardship answered")
 				if by != null:
@@ -1126,6 +1128,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		var said: String = text
 		if observer.grants_received > 0:
 			said = "It accepted the gathering's help, but %s got more" % city.get_household_label(target.id)
+		verdict["resented"] = int(verdict["resented"]) + 1
 		if resentment >= 1.5:
 			adjust_trust(observer, -1.0, "favouritism")
 			HouseholdMemory.touch_tie(city, observer, target, -1, "was favoured over us")
@@ -1136,6 +1139,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		else:
 			adjust_trust(observer, -0.25, "favouritism")
 		HouseholdMemory.experience(city, observer, "share_unfair", said, target, {"fair": -1, "overlooked": maxf(0.0, float(overlooked))})
+	return verdict
 
 # The stores rule held back a household's own project (TownInfluence). Once a month at most, a
 # household that is not secure takes it as the stores being closed to families like it.

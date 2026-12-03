@@ -835,7 +835,7 @@ static func get_fuel_holders_card(city: City, horizon: int, need: float, cold: i
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
 	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
 	var reserve: int = TownFuel.get_reserve(city, "wood")
-	if city.has_meta(TownFuel.FUEL_RESERVE_AHEAD) and season >= TownFuel.AHEAD_FROM_SEASON and reserve > 0:
+	if WinterOptions.is_on(city, WinterOptions.W4) and season >= TownFuel.AHEAD_FROM_SEASON and reserve > 0:
 		lines.append("Workshops leave %d of the community's wood for the winter's hearths, so toolmaking waits on it." % reserve)
 	var buttons: Array = []
 	if rate < 1.0:

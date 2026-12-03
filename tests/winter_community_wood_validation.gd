@@ -25,6 +25,7 @@ func run_all() -> void:
 	test_same_state_same_trades()
 	test_signals()
 	test_donate()
+	test_review_fixes()
 	if failure_count > 0:
 		push_error("Winter community wood validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -42,6 +43,7 @@ func town(wood: int, food: int = 3000) -> City:
 	city.resources["food"] = 100000
 	TownCompact.set_preset(city, "shared")
 	city.release = 1.0
+	city.winter_short_mark = 0
 	for household: Household in city.households:
 		household.larder = 0.0
 		household.values = {}
@@ -293,6 +295,30 @@ func test_donate() -> void:
 	var warm_target: Household = summer.households[0]
 	if TownFuel.get_household_need(summer, warm_target, summer.get_season_index()) <= 0.0:
 		_check(not bool(WinterOptions.donate(summer, warm_target)["ok"]), "no gift where no hearth burns")
+
+func test_review_fixes() -> void:
+	# Wood a family bought on market day is not wanted again by the community's sale.
+	var city: City = town(5000)
+	var ordered: Array[Household] = sorted(city)
+	var before: Dictionary = TownMarket.get_wood_wants(city, ordered)
+	var first: int = ordered[0].id
+	TownMarket._wood_bought_today[city.get_instance_id()] = {first: int(before.get(first, 0))}
+	var after: Dictionary = TownMarket.get_wood_wants(city, ordered)
+	_check(int(before.get(first, 0)) > 0 and not after.has(first), "a family's wood bought today comes off what it still wants")
+	# W2 on and still wanting wood: neither sells nor trades, though it bought nothing.
+	var wants: City = town(TownMarket.get_wood_keep(town(0)) + 50)
+	place(wants, Building.BUILDING_TOOLMAKER, Vector2i(12, 12), wants.households[0])
+	wants.set_meta(WinterOptions.W2, true)
+	wants.set_meta(WinterOptions.SELL, true)
+	wants.wood_barter_for = "tools"
+	var community_wood: int = TownLedger.get_community(wants, "wood")
+	_check(TownMarket.get_community_wood_want(wants) > 0, "the test community still wants wood")
+	TownMarket.hold(wants)
+	_check(WinterOptions.get_count(wants, "wood_sold") == 0 and WinterOptions.get_count(wants, "wood_bartered") == 0 and TownLedger.get_community(wants, "wood") == community_wood, "buying wins the month even when it bought nothing: no sale, no trade")
+	# The sell price reads back from the season's tally.
+	var sold: City = town(5000)
+	TownMarket.community_sells_wood(sold, sorted(sold))
+	_check(WinterOptions.get_count(sold, "sell_price") > 0 and WinterOptions.get_cost_line(sold, WinterOptions.SELL).find("at 0.00") < 0, "the price of the season's sales shows in the cost line")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

@@ -114,7 +114,7 @@ var winter_bank_wood: bool = false
 var winter_sells_wood: bool = false
 var wood_barter_for: String = ""
 var winter_unlocked: Dictionary = {}
-var winter_short_mark: int = 0
+var winter_short_mark: int = -1
 var winter_tally: Dictionary = {}
 # Deaths from sustained hunger or cold, by cause (HouseholdMortality), and families ended by them.
 var hardship_deaths: Dictionary = {}

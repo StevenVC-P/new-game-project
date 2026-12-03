@@ -92,15 +92,23 @@ static func set_option(city: City, id: String, value: Variant) -> bool:
 	var on: bool = bool(value)
 	if bool(city.get(FIELDS[id])) == on:
 		return false
+	var before: bool = is_on(city, id)
 	city.set(FIELDS[id], on)
-	return true
+	# What changed is the effective state: a meta that keeps it on leaves a switch-off with no effect.
+	return is_on(city, id) != before
 
 # --- The tallies --------------------------------------------------------------------------------
 
 # This season's tally, made on first use. Counted from the readers (note), rolled at the month step.
 static func get_tally(city: City) -> Dictionary:
+	var season: int = city.get_season_index()
 	if city.winter_tally.is_empty():
-		city.winter_tally = {"season": city.get_season_index(), "this": {}, "last": {}, "homes": {}}
+		city.winter_tally = {"season": season, "this": {}, "last": {}, "homes": {}}
+	elif int(city.winter_tally["season"]) != season:
+		# A new season's first count rolls the tally, whichever reader makes it.
+		city.winter_tally["last"] = city.winter_tally["this"]
+		city.winter_tally["this"] = {}
+		city.winter_tally["season"] = season
 	return city.winter_tally
 
 static func note(city: City, key: String, amount: int = 1) -> void:
@@ -132,16 +140,17 @@ static func advance_month(city: City) -> void:
 	for id: String in [W1, W2, W4, SELL]:
 		if city.has_meta(id) and not bool(city.get(FIELDS[id])):
 			city.set(FIELDS[id], true)
-			unlock(city, id, "meta", {})
+			if not is_unlocked(city, id):
+				unlock(city, id, "meta", {})
 	if city.wood_barter_for == "" and city.has_meta(BARTER):
 		city.wood_barter_for = str(city.get_meta(BARTER))
-		unlock(city, BARTER, "meta", {})
-	var tally: Dictionary = get_tally(city)
+		if not is_unlocked(city, BARTER):
+			unlock(city, BARTER, "meta", {})
 	var season: int = city.get_season_index()
-	if int(tally["season"]) != season:
-		tally["last"] = tally["this"]
-		tally["this"] = {}
-		tally["season"] = season
+	get_tally(city)
+	# A save from before the options has no mark: its first month counts none of its history as cold.
+	if city.winter_short_mark < 0:
+		city.winter_short_mark = city.fuel_short_days
 	var short_days: int = maxi(0, city.fuel_short_days - city.winter_short_mark)
 	city.winter_short_mark = city.fuel_short_days
 	read_warmth(city)
@@ -311,19 +320,10 @@ static func donate(city: City, household: Household) -> Dictionary:
 	household.grants_received += 1
 	note(city, "gifts")
 	note(city, "gift_wood", amount)
-	var before: Dictionary = {}
-	for other: Household in city.households:
-		before[other.id] = float(other.trust) + other.trust_progress
 	if city.social.enabled:
-		city.social.judge_distribution(household, "The community gave %s %d firewood" % [city.get_household_label(household.id), amount])
-		for other: Household in city.households:
-			var change: float = float(other.trust) + other.trust_progress - float(before[other.id])
-			if other == household:
-				continue
-			if change > 0.0:
-				result["approved"] = int(result["approved"]) + 1
-			elif change < 0.0:
-				result["resented"] = int(result["resented"]) + 1
+		var verdict: Dictionary = city.social.judge_distribution(household, "The community gave %s %d firewood" % [city.get_household_label(household.id), amount])
+		result["approved"] = int(verdict["approved"])
+		result["resented"] = int(verdict["resented"])
 		note(city, "gifts_approved", int(result["approved"]))
 		note(city, "gifts_resented", int(result["resented"]))
 	result["ok"] = true

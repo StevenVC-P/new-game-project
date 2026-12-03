@@ -28,6 +28,8 @@ func run_all() -> void:
 	test_wait_counters()
 	test_save_mid_autumn()
 	test_old_save_loads_locked()
+	test_review_fixes()
+	test_save_with_market_tally()
 	if failure_count > 0:
 		push_error("Winter options validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -43,6 +45,7 @@ func town() -> City:
 	city.resources["tools"] = 0
 	TownCompact.set_preset(city, "shared")
 	city.release = 1.0
+	city.winter_short_mark = 0
 	for household: Household in city.households:
 		household.larder = 0.0
 		household.values = {}
@@ -269,8 +272,47 @@ func test_old_save_loads_locked() -> void:
 	var loaded: City = GameState.restore_city(old)
 	for id: String in WinterOptions.IDS:
 		_check(WinterOptions.get_state(loaded, id) == WinterOptions.LOCKED and not WinterOptions.is_on(loaded, id), "%s loads locked and off from an old save" % id)
-	FuelReference.play(loaded, 10)
-	_check(loaded.get_day_of_year() > 0, "and the old town plays on")
+	# Its history of short days is not a cold month: the first month step sets the mark.
+	loaded.fuel_short_days = 200
+	FuelReference.play(loaded, 40)
+	_check(loaded.winter_short_mark >= 200, "an old save's first month step takes its short-day history as the mark (%d)" % loaded.winter_short_mark)
+	if loaded.fuel_short_days - 200 < EconomyBalance.WINTER_COLD_MONTH_DAYS:
+		_check(not WinterOptions.is_unlocked(loaded, WinterOptions.W2) and not WinterOptions.is_unlocked(loaded, WinterOptions.W4), "and the history unlocks nothing with a false notice")
+
+# Review fixes: the tally rolls with the season, the sell price reads back, set_option reports the effective
+# state, a meta never overwrites a real unlock's signal.
+func test_review_fixes() -> void:
+	var city: City = town()
+	WinterOptions.note(city, "wood_sold", 5)
+	city.day_of_year = 100
+	WinterOptions.note(city, "wood_sold", 2)
+	_check(WinterOptions.get_count(city, "wood_sold") == 2 and WinterOptions.get_count(city, "wood_sold", true) == 5, "a new season's first count rolls the tally: this %d, last %d" % [WinterOptions.get_count(city, "wood_sold"), WinterOptions.get_count(city, "wood_sold", true)])
+	var meta: City = town()
+	WinterOptions.unlock(meta, WinterOptions.W4, "real_signal", {})
+	meta.set_meta(WinterOptions.W4, true)
+	WinterOptions.advance_month(meta)
+	_check(str((meta.winter_unlocked[WinterOptions.W4] as Dictionary)["signal"]) == "real_signal", "copying a meta keeps an existing unlock's signal")
+	_check(not WinterOptions.set_option(meta, WinterOptions.W4, false) and WinterOptions.is_on(meta, WinterOptions.W4), "switching off an option a meta keeps on changes nothing, and says so")
+	var plain: City = town()
+	WinterOptions.unlock(plain, WinterOptions.W1, "t", {})
+	_check(WinterOptions.set_option(plain, WinterOptions.W1, true) and WinterOptions.set_option(plain, WinterOptions.W1, false), "without a meta the switch reports its change")
+
+# A save in mid-season with selling on and the tally populated plays on as the original.
+func test_save_with_market_tally() -> void:
+	var original: City = FuelReference.make()
+	original.winter_sells_wood = true
+	WinterOptions.unlock(original, WinterOptions.SELL, "test", {})
+	original.wood_barter_for = "tools"
+	WinterOptions.unlock(original, WinterOptions.BARTER, "test", {})
+	FuelReference.play(original, 50)
+	WinterOptions.note(original, "wood_sold", 7)
+	(WinterOptions.get_tally(original)["this"] as Dictionary)["sell_price"] = 150
+	var loaded: City = GameState.restore_city(GameState.capture_city(original))
+	SprintDefaults.turn_all_off(loaded)
+	_check(var_to_str(loaded.winter_tally) == var_to_str(original.winter_tally) and loaded.wood_barter_for == "tools" and loaded.winter_sells_wood, "sell, barter and the populated tally are saved")
+	FuelReference.play(original, 60)
+	FuelReference.play(loaded, 60)
+	_check(FuelReference.fingerprint(loaded) == FuelReference.fingerprint(original) and var_to_str(loaded.winter_tally) == var_to_str(original.winter_tally), "and the loaded town plays on as the original, tally included")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:
