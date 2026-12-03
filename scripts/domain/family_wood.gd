@@ -138,6 +138,14 @@ static func get_gap(city: City, household: Household) -> int:
 # Only a family with a holding gives side time at all.
 # The cost is the food its own work would have made in that time at its kept share, as
 # HouseholdEconomy.work_day counts the work given up, over what the time gathers (produce_secondary).
+# Why gathering costs a family nothing: a compact that pools all of a holding's output means its time costs
+# nothing of its own; "free" only where the family has no work that time would have gone to.
+static func get_free_reason(city: City, household: Household) -> String:
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding != null and HouseholdEconomy.get_holding_output(holding) != "":
+		return "its work goes to the community, so gathering costs it nothing of its own"
+	return "its time is free for gathering"
+
 static func get_make(city: City, household: Household) -> Dictionary:
 	var result: Dictionary = {"possible": false, "per_wood": 0.0, "per_day": 0.0, "out": ""}
 	var land: float = HouseholdEconomy.get_woods_land(city, household)
@@ -240,7 +248,7 @@ static func reckon(city: City, household: Household, draw_total: int = -1, conte
 	var make_terms: Array = []
 	if bool(make["possible"]):
 		var per_wood: float = float(make["per_wood"])
-		FamilyInitiative.add(make_terms, -EconomyBalance.WOOD_COST_WEIGHT * per_wood / base, "gathering costs it %s food of its own work a unit" % format_food(per_wood) if per_wood > 0.0 else "its time is free for gathering")
+		FamilyInitiative.add(make_terms, -EconomyBalance.WOOD_COST_WEIGHT * per_wood / base, "gathering costs it %s food of its own work a unit" % format_food(per_wood) if per_wood > 0.0 else get_free_reason(city, household))
 		add_value(make_terms, household, "hands_on", EconomyBalance.WOOD_HANDS_ON_WEIGHT, "it would rather cut its own")
 	ways[MAKE] = way(city, household, MAKE, make_terms, bool(make["possible"]), str(make["out"]))
 	# Buy.

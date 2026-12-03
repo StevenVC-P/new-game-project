@@ -23,6 +23,7 @@ func run_all() -> void:
 	test_family_lines()
 	test_wood_reckoning_lines()
 	test_page_changes_nothing()
+	test_pages_leave_saved_state()
 	if failure_count > 0:
 		push_error("Winter stores sidebar validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -181,7 +182,7 @@ func test_wood_reckoning_lines() -> void:
 	var household: Household = city.households[0]
 	household.wood_plan = FamilyWood.MAKE
 	household.wood_gap = 40
-	household.wood_plan_reason = "Short 40 wood for the next 3 months; gathering (its time is free for gathering)."
+	household.wood_plan_reason = "Short 40 wood for the next 3 months; gathering (its work goes to the community, so gathering costs it nothing of its own)."
 	_check(FamilyWood.get_plan_line(city) == "" and FamilyWood.get_family_line(city, household) == "", "with wood_reckoning off the plan lines stay silent")
 	_check(not "Short 40" in text_of(SidebarFamiliesPage.get_card(city, household, false)), "and the Families page shows no plan")
 	city.set_meta(FamilyWood.META, true)
@@ -212,6 +213,46 @@ func test_page_changes_nothing() -> void:
 			SidebarFamiliesPage.get_card(city, household, true)
 	var after: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.wood_plan, h.warmth_own_month])])
 	_check(before == after, "building the pages changes nothing in the town")
+
+func test_pages_leave_saved_state() -> void:
+	# Opening the sidebar must not change what a save holds: no tally made, no season rolled.
+	for options_on: bool in [false, true]:
+		var city: City = town(true)
+		city.set_meta(FamilyWood.META, true)
+		if options_on:
+			for id: String in [WinterOptions.W1, WinterOptions.W2, WinterOptions.W4, WinterOptions.SELL]:
+				WinterOptions.unlock(city, id, "cold_while_families_hold", {"days": 12, "own": 300, "community": 20, "household": 0, "spare": 50, "want": 20})
+			city.winter_buys_wood = true
+			city.winter_bank_wood = true
+			city.winter_sells_wood = true
+			WinterOptions.set_option(city, WinterOptions.W1, true)
+			city.households[0].cold_today = true
+		# A tally from an earlier season, so a rolling reader would show.
+		city.winter_tally = {"season": (city.get_season_index() + 1) % 4, "this": {"wood_sold": 5}, "last": {}, "homes": {}} if options_on else {}
+		var steps: Array[Callable] = [
+			func() -> void: SidebarCommunityPage.build({"city": city}),
+			func() -> void: SidebarOverviewPage.get_fuel_card(city),
+			func() -> void: SidebarWinterStores.get_notice_cards(city),
+			func() -> void: WinterOptions.get_pointer(city),
+			func() -> void:
+				for household: Household in city.households:
+					SidebarFamiliesPage.get_card(city, household, true),
+		]
+		# The town's logistics layout is made on first use by any reader (the stockpile marks map tiles
+		# occupied: the fuel card's existing readers do it), so one pass runs first. The tally is
+		# what this change must leave alone: it is checked on its own below.
+		var tally_before: String = JSON.stringify(city.winter_tally)
+		for step: Callable in steps:
+			step.call()
+		_check(JSON.stringify(city.winter_tally) == tally_before, "reading the cards neither makes nor rolls the tally (options %s)" % ("on" if options_on else "off"))
+		var before: String = JSON.stringify(GameState.capture_city(city))
+		var culprit: String = ""
+		for index in range(steps.size()):
+			steps[index].call()
+			if culprit == "" and JSON.stringify(GameState.capture_city(city)) != before:
+				culprit = "step %d" % index
+		var after: String = JSON.stringify(GameState.capture_city(city))
+		_check(before == after, "building every page leaves the saved town identical (options %s; changed by %s)" % ["on" if options_on else "off", culprit if culprit != "" else "nothing"])
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

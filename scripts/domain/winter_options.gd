@@ -117,7 +117,16 @@ static func note(city: City, key: String, amount: int = 1) -> void:
 
 # This season's count, plus last season's (`last`).
 static func get_count(city: City, key: String, last: bool = false) -> int:
-	return int((get_tally(city)["last" if last else "this"] as Dictionary).get(key, 0))
+	return int((peek_tally(city)["last" if last else "this"] as Dictionary).get(key, 0))
+
+# The tally as get_tally would show it, without making or rolling it: the readers (cards, sidebar rebuilds)
+# use this so that looking changes no saved state; only note and the month step write.
+static func peek_tally(city: City) -> Dictionary:
+	if city.winter_tally.is_empty():
+		return {"season": city.get_season_index(), "this": {}, "last": {}, "homes": {}}
+	if int(city.winter_tally["season"]) != city.get_season_index():
+		return {"season": city.get_season_index(), "this": {}, "last": city.winter_tally["this"], "homes": city.winter_tally["homes"]}
+	return city.winter_tally
 
 # A workplace that waited (City.apply_input_output_production made nothing): carvers and sculptors for
 # upkeep tools under W1, a toolmaker for wood under W4. Count-only.
@@ -342,8 +351,8 @@ static func get_warmth_line(city: City) -> String:
 	var own: float = 0.0
 	var store: float = 0.0
 	var reasons: Dictionary = {}
-	for key: String in (get_tally(city)["homes"] as Dictionary).keys():
-		var home: Array = get_tally(city)["homes"][key]
+	for key: String in (peek_tally(city)["homes"] as Dictionary).keys():
+		var home: Array = peek_tally(city)["homes"][key]
 		own += float(home[0])
 		store += float(home[1])
 		if str(home[2]) != "":
@@ -409,16 +418,21 @@ static func get_now_line(city: City, id: String) -> String:
 			return "%s about %d wood from the workshops; toolmaking waits on it. Workplaces by hand now: %d." % ["Keeps" if on else "Would keep", banked, count_by_hand(city)]
 		SELL:
 			var price: float = TownMarket.get_price(city, "wood")
-			return "%s about %d wood at %s food each (last price); the community keeps %d of the %d it holds." % ["Sells" if on else "Would sell", TownMarket.get_spare_wood(city), format_number(price), TownMarket.get_wood_keep(city), TownLedger.get_community(city, "wood")]
+			var ordered: Array[Household] = city.households.duplicate()
+			ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+			var wanted: int = 0
+			for units: int in TownMarket.get_wood_wants(city, ordered).values():
+				wanted += units
+			return "%s up to %d wood (families want %d now) at %s food each (last price); the community keeps %d of the %d it holds." % ["Sells" if on else "Would sell", TownMarket.get_spare_wood(city), wanted, format_number(price), TownMarket.get_wood_keep(city), TownLedger.get_community(city, "wood")]
 		BARTER:
 			var spare: int = TownMarket.get_spare_wood(city)
 			var good: String = get_barter_good(city)
 			if good == "":
 				var data: Dictionary = city.winter_unlocked.get(BARTER, {})
 				if data.has("good"):
-					return "Would trade about %d spare wood for %s (families hold %d)." % [spare, get_good_name(str(data["good"])), int(data.get("held", 0))]
+					return "Would trade up to %d spare wood for %s (families hold %d)." % [spare, get_good_name(str(data["good"])), int(data.get("held", 0))]
 				return "The community holds %d spare wood." % spare
-			return "Trading about %d spare wood for %s; the community keeps %d." % [spare, get_good_name(good), TownMarket.get_wood_keep(city)]
+			return "Trading up to %d spare wood for %s; the community keeps %d." % [spare, get_good_name(good), TownMarket.get_wood_keep(city)]
 	return ""
 
 static func format_number(value: float) -> String:
@@ -503,7 +517,7 @@ static func get_warmth_summary(city: City) -> Dictionary:
 	var own: float = 0.0
 	var store: float = 0.0
 	var reasons: Dictionary = {}
-	var homes: Dictionary = get_tally(city)["homes"]
+	var homes: Dictionary = peek_tally(city)["homes"]
 	for key: String in homes.keys():
 		var home: Array = homes[key]
 		own += float(home[0])
@@ -523,7 +537,7 @@ const COLD_ANSWERS: Dictionary = {
 # "Last month homes burned ... Cold homes: ..." as one line, and a single cold home named with its reason.
 static func get_town_warmth_lines(city: City) -> Array[String]:
 	var lines: Array[String] = []
-	if (get_tally(city)["homes"] as Dictionary).is_empty():
+	if (peek_tally(city)["homes"] as Dictionary).is_empty():
 		return lines
 	lines.append(get_warmth_line(city))
 	var summary: Dictionary = get_warmth_summary(city)
@@ -556,7 +570,7 @@ static func get_home_lines(city: City, household: Household) -> Array[String]:
 	var woods: float = HouseholdEconomy.get_woods_land(city, household)
 	var near: String = "none" if woods <= 0.0 else ("few" if woods < 0.5 else "plenty")
 	var side: String = str(HouseholdEconomy.SECONDARY_NAMES.get(household.secondary_activity, "none")) if household.secondary_share > 0.0 else "none"
-	var home: Array = (get_tally(city)["homes"] as Dictionary).get(str(household.id), [])
+	var home: Array = (peek_tally(city)["homes"] as Dictionary).get(str(household.id), [])
 	var burned: String = ""
 	if not home.is_empty() and float(home[0]) + float(home[1]) > 0.0:
 		burned = "Warmth last month: %d%% from its own wood. " % roundi(100.0 * float(home[0]) / (float(home[0]) + float(home[1])))

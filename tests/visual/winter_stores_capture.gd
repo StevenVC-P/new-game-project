@@ -45,26 +45,34 @@ func run() -> void:
 	StandInPlayerScript.new().play(city, {}, 360)
 	print("[CAPTURE] town: compact %s, fuel %s, %d families" % [TownCompact.is_set(city), TownFuel.is_on(city), city.households.size()])
 	TownCompact.set_preset(city, "shared")
-	# Options opened by their signals; the player has chosen two, and one of them is costing.
-	WinterOptions.unlock(city, WinterOptions.W2, "cold_while_families_hold", {"days": 14, "own": 260, "community": 30})
-	WinterOptions.unlock(city, WinterOptions.W4, "cold_while_toolmaker", {"days": 12})
-	WinterOptions.unlock(city, WinterOptions.SELL, "spare_while_families_want", {"spare": 120, "want": 40, "price": 200})
+	# Options opened as their signals would open them, from the town's live readings (WinterOptions'
+	# own notice text reads these); the player has chosen two, and one is costing.
+	var short_days: int = 13
+	var ordered: Array[Household] = city.households.duplicate()
+	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	var wanted: int = 0
+	for units: int in TownMarket.get_wood_wants(city, ordered).values():
+		wanted += units
+	WinterOptions.unlock(city, WinterOptions.W2, "cold_while_families_hold", {"days": short_days, "own": TownLedger.get_shares_total(city, "wood"), "community": TownLedger.get_community(city, "wood")})
+	WinterOptions.unlock(city, WinterOptions.W4, "cold_while_toolmaker", {"days": short_days})
+	WinterOptions.unlock(city, WinterOptions.SELL, "spare_while_families_want", {"spare": TownMarket.get_spare_wood(city), "want": wanted, "price": int(round(TownMarket.get_price(city, "wood") * 100.0))})
 	city.winter_buys_wood = true
 	city.winter_bank_wood = true
 	WinterOptions.note(city, "wood_bought", 36)
 	WinterOptions.note(city, "food_for_bought", 80)
 	WinterOptions.note(city, "toolmaker_waited", 9)
-	city.fuel_short_days = 13
+	city.fuel_short_days = short_days
 	for index in range(mini(3, city.households.size())):
 		city.households[index].cold_today = true
 		city.households[index].cold_days_this_month = 4
 	city.set_meta(FamilyWood.META, true)
 	WinterOptions.advance_month(city)
-	for index in range(city.households.size()):
-		var household: Household = city.households[index]
-		household.wood_plan = [FamilyWood.HAVE, FamilyWood.MAKE, FamilyWood.BUY, FamilyWood.DRAW][index % 4]
-		household.wood_gap = 0 if household.wood_plan == FamilyWood.HAVE else 24 + index * 6
-		household.wood_plan_reason = "Has the wood it plans for." if household.wood_plan == FamilyWood.HAVE else "Short %d wood for the next 3 months; %s (its time is free for gathering)." % [household.wood_gap, FamilyWood.WAY_PHRASES[household.wood_plan]]
+	# Wood plans as the families reckon them (FamilyWood), reasons and all.
+	FamilyWood.advance_month(city)
+	var kinds: Dictionary = {}
+	for household: Household in city.households:
+		kinds[household.wood_plan] = int(kinds.get(household.wood_plan, 0)) + 1
+	print("[CAPTURE] wood plans: ", kinds)
 	for size: Vector2i in SIZES:
 		set_size(size)
 		await _settle()
