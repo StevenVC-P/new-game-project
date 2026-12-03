@@ -59,7 +59,9 @@ extends SceneTree
 #   careless_policy (welcomes and gives at 0 days, answering nothing else), and for open against
 #   closed (POL1b): policy_open (welcomes at 0 days, homes at 30, otherwise as policy) and
 #   policy_closed (turns every newcomer away and builds no home for settlers, by hand at Hamlet and,
-#   from Village, the newcomers by by-law: a quota of none, else turn them away). From Village every
+#   from Village, the newcomers by by-law: a quota of none, else turn them away) and policy_selective
+#   (POL1d: as policy_closed, but by hand at every size it welcomes a newcomer holding at least two of the
+#   town's three commonest values while the community's food holds 30 days). From Village every
 #   policy player but careless_policy builds a meeting hall, and policy, policy_only and policy_open
 #   set the wise player's by-laws (back work the town lacks; callings while food holds 30 days and
 #   the cost card allows; newcomers and homes only while no family thinks of leaving). With
@@ -535,7 +537,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective":
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
@@ -547,6 +549,8 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				answer_petitions(city, state, "wise")
 			elif policy == "policy_closed":
 				answer_petitions(city, state, "closed")
+			elif policy == "policy_selective":
+				answer_petitions(city, state, "selective")
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -587,7 +591,7 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			note_act(state, "petition_%s_%s" % [kind, choice])
 	if not TownPetitions.is_council_open(city):
 		return
-	if how == "wise" or how == "closed":
+	if how == "wise" or how == "closed" or how == "selective":
 		# Stores held back for winter at the autumn council, released at the spring one (comparison:
 		# --meta=wise_keeps_release leaves the release alone).
 		if TownCompact.is_set(city) and not city.has_meta("wise_keeps_release"):
@@ -613,7 +617,7 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 			continue
 		if policy == "careless_policy" and kind == TownPetitions.SETTLER:
 			continue
-		if policy == "policy_closed" and kind != TownPetitions.RELIEF:
+		if (policy == "policy_closed" or policy == "policy_selective") and kind != TownPetitions.RELIEF:
 			continue
 		if not TownPolicies.change(city, {"kind": kind, "change": "set"}):
 			continue
@@ -628,6 +632,8 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 	if bool(state.get("village_rules", false)):
 		return
 	state["village_rules"] = true
+	if policy == "policy_selective":
+		return  # newcomers stay by hand at every size (no by-law)
 	if policy == "policy_closed":
 		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "set"})
 		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "add", "reading": TownPolicies.QUOTA})
@@ -653,6 +659,31 @@ static func build_meeting_hall(city: City, state: Dictionary) -> void:
 	var spot: Vector2i = choose_commission_site(city, Building.BUILDING_MEETING_HALL)
 	if spot.x >= 0 and city.construction.request_building(Building.BUILDING_MEETING_HALL, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
 		note_act(state, "meeting_hall")
+
+# POL1d: a newcomer shares the town's ways when it holds at least two of the town's three most common
+# values among the households already here (CultureValues.count_values over the others, ties by id), and the
+# community's food holds 30 days (the wise player's reading of the same store).
+static func newcomer_shares_ways(city: City, record: Dictionary) -> bool:
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	if household == null or not household.has_values():
+		return false
+	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	if float(TownLedger.get_community(city, "food")) / eating < 30.0:
+		return false
+	var profiles: Array = []
+	for other: Household in city.households:
+		if other.id != household.id and other.has_values():
+			profiles.append(other.values)
+	if profiles.is_empty():
+		return true
+	var counts: Dictionary = CultureValues.count_values(profiles)
+	var ids: Array = counts.keys()
+	ids.sort_custom(func(a, b) -> bool: return int(counts[a]) > int(counts[b]) or (int(counts[a]) == int(counts[b]) and str(a) < str(b)))
+	var held: int = 0
+	for i: int in range(mini(3, ids.size())):
+		if CultureValues.has_value(household.values, str(ids[i])):
+			held += 1
+	return held >= 2
 
 static func choose_wisely(city: City, record: Dictionary) -> String:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
