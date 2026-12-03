@@ -353,6 +353,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			var plenty: float = get_wood_plenty(city, household)
 			if plenty > 0.0:
 				add(terms, -WOOD_PLENTY_WEIGHT * plenty, WOOD_PLENTY_REASON)
+			# WOOD2: a family short of its own winter wood has its own reason to cut.
+			if FamilyWood.is_on(city):
+				FamilyWood.add_own_cut_term(city, household, terms)
 		TownInfluence.ACTIVITY_TOOLS:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
 			if producers == 0 and not reads_town:
@@ -908,6 +911,10 @@ static func get_waiting_risk(city: City, activity: String) -> float:
 				risk += 0.5
 			return risk
 		TownInfluence.ACTIVITY_WOOD:
+			# WOOD2 (meta "wood_reckoning"): the families' own gaps no plan closes, not the whole store,
+			# which read no risk while woodcutters held the wood and the hearths went cold.
+			if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
+				return FamilyWood.get_waiting_risk(city)
 			# Little wood in store, or less than the hearths will burn this coming season (TownFuel).
 			var wood: float = float(int(city.resources["wood"]))
 			return 0.75 if wood < 20.0 or wood < TownFuel.get_need_over(city, FUEL_RISK_DAYS) else 0.0

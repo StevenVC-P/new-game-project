@@ -560,6 +560,38 @@ const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
+# --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---
+# Each way to close a family's wood gap is a scored term list in the range of the side-work weights
+# (0.5 to 1.5). The cost of a way is in food, as a multiple of wood's base price (so a way that costs a
+# unit of wood's worth scores -WOOD_COST_WEIGHT); gathering at its side-work cost is the old flat
+# SECONDARY_COST at that same ratio (WOOD_MAKE_COST_WEIGHT). Culture terms are per point of strength.
+const WOOD_COST_WEIGHT: float = 1.0
+const WOOD_MAKE_COST_WEIGHT: float = 1.5
+# A draw on the community's store may not cover the gap: at worst this much against it.
+const WOOD_DRAW_SHORT_WEIGHT: float = 1.5
+const WOOD_HANDS_ON_WEIGHT: float = 0.5
+const WOOD_COMMON_STORES_WEIGHT: float = 0.5
+const WOOD_COIN_MINDED_WEIGHT: float = 0.5
+const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
+const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
+# A thrifty family plans for this much more than its need, a point of strength.
+const WOOD_THRIFTY_PAD: float = 0.15
+# Side work: a family whose plan is to gather gives it up to this much extra pull, by the share of
+# its need the gap is. Taking up woodcutting (get_work_desire): "it is short wood and could cut its own".
+const WOOD_PLAN_MAKE_WEIGHT: float = 2.0
+const WOOD_OWN_CUT_WEIGHT: float = 2.0
+# The town's honest reading of wood (FamilyInitiative.get_waiting_risk under the meta): families'
+# gaps no plan closes, as a share of the town's need to winter's end. Under WOOD_UNCLOSED_MIN_SHARE
+# the town reads no risk; from WOOD_UNCLOSED_FULL_SHARE up, WOOD_UNCLOSED_RISK (the top of
+# get_waiting_risk's range); between, in proportion.
+const WOOD_UNCLOSED_MIN_SHARE: float = 0.05
+const WOOD_UNCLOSED_FULL_SHARE: float = 0.5
+const WOOD_UNCLOSED_RISK: float = 1.5
+# The market's price for wood under the meta is the base price times sqrt(demand / supply) with no
+# floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price the market will
+# write, so a buyer's food budget never divides by zero.
+const WOOD_PRICE_EPSILON: float = 0.01
+
 # --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
 # "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
 # and wants this many upkeeps of tools for its holding, as a family keeping its own holding up does.

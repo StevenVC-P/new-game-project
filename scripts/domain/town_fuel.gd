@@ -249,13 +249,11 @@ static func note_reserve_ahead(city: City) -> void:
 static func get_reserve_ahead(city: City) -> int:
 	var day_of_year: int = city.get_day_of_year()
 	var days: int = Calendar.DAYS_PER_YEAR - (day_of_year - 1)
-	# Days left in each season to winter's end, and felling's yield over them.
+	# Days left in each season to winter's end.
 	var season_days: Array[int] = [0, 0, 0, 0]
-	var felling: float = 0.0
 	for i in range(days):
 		var season: int = clampi((day_of_year - 1 + i) / Calendar.DAYS_PER_MONTH / 3, 0, 3)
 		season_days[season] += 1
-		felling += EconomyBalance.WOOD_SEASON_YIELD[season]
 	var hearths: float = 0.0
 	var winter_need: float = 0.0
 	for household: Household in city.households:
@@ -266,9 +264,18 @@ static func get_reserve_ahead(city: City) -> int:
 		var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed) if TownCompact.is_set(city) else 0.0
 		hearths += maxf(0.0, need - own)
 		winter_need += get_household_need(city, household, 3)
-	var coming: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * felling * TownCompact.get_rate(city, "wood")
+	var coming: float = get_coming_wood(city)
 	var cap: float = winter_need * EconomyBalance.FUEL_RESERVE_AHEAD_CAP_DAYS
 	return int(ceil(clampf(hearths - coming, 0.0, cap)))
+
+# What the town's wood work is expected to bring the community to winter's end: today's pace through
+# felling's seasons, at the compact's wood rate (also read by FamilyWood for the draw's cover).
+static func get_coming_wood(city: City) -> float:
+	var day_of_year: int = city.get_day_of_year()
+	var felling: float = 0.0
+	for i in range(Calendar.DAYS_PER_YEAR - (day_of_year - 1)):
+		felling += EconomyBalance.WOOD_SEASON_YIELD[clampi((day_of_year - 1 + i) / Calendar.DAYS_PER_MONTH / 3, 0, 3)]
+	return FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * felling * TownCompact.get_rate(city, "wood")
 
 # Days of fuel the store holds at today's need (INF when nothing burns now).
 static func get_fuel_days(city: City) -> float:

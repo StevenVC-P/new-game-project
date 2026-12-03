@@ -402,6 +402,8 @@ static func eat_own_share(city: City, household: Household, wanted: float) -> fl
 static func advance_month(city: City) -> void:
 	if not is_on(city):
 		return
+	# WOOD2 (meta "wood_reckoning"): each family's wood plan first, which its side-work choice reads.
+	FamilyWood.advance_month(city)
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
@@ -557,7 +559,13 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 		return result
 	result["possible"] = true
 	var terms: Array = []
-	FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
+	# WOOD2: under the meta, gathering costs what its own work would have made in that time (FamilyWood),
+	# not the flat cost every family paid alike.
+	var reckoning: bool = activity == "wood" and FamilyWood.is_on(city)
+	if reckoning:
+		FamilyWood.add_make_cost_term(city, household, terms)
+	else:
+		FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
 	# Clothing is short when the town's homes go without it (the need's status), not by a store level.
 	var town_short: bool = FamilyInitiative.get_unmet_need(city, activity) != "" if activity == "clothing" else GuidingWisdom.is_short_of(city, activity)
 	# What a home only goes without (clothing) yields to the dangers of hunger and cold, as its trade's
@@ -590,6 +598,8 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 				FamilyInitiative.add(terms, -WOOD_PLENTY_SIDE_WEIGHT * plenty, FamilyInitiative.WOOD_PLENTY_REASON)
 			if land < 1.0:
 				FamilyInitiative.add(terms, -(1.0 - land), "few trees near its home")
+			if reckoning:
+				FamilyWood.add_make_term(city, household, terms)
 		"tools":
 			if holding.maintenance_level < 100:
 				own_need = true

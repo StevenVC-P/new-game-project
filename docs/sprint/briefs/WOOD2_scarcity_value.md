@@ -48,7 +48,7 @@ Every weight is a constant in `economy_balance.gd`, in the range of the existing
 - Families who plan to buy all want at once in autumn, and the existing `TownMarket.hold` price, base × sqrt(demand/supply), rises from that demand.
 - The price is set whenever there are offers and wants, even when no one can pay. So families read a real price even in a dead market, and gathering becomes cheaper than buying exactly when wood is short.
 - The earlier draft's town "worth" multiplier is **dropped**: the family path carries it.
-- **The 2× cap stays for V1.** The measure counts the months wood's price sits at the cap. If that is often, it's an owner question.
+- **Owner, 2026-12-03 (overrides the cap line this replaces): no price caps or floors in bartering.** Slices 1-2 apply it to wood only, under the meta: `TownMarket.hold` writes wood's price as base x sqrt(demand / supply) with no `MARKET_PRICE_MIN`/`MAX`. With no supply or no demand nothing trades and the last price (the base before there was one) stands, so there is never a division by zero or an infinite price; `WOOD_PRICE_EPSILON` only guards a buyer's division. **The owner's rule is for all bartering; extending it to the other goods is a later slice.** The measure reports months wood's price sits above twice its base, in place of "months at the cap".
 - The town-wide reading survives only as the honest "families' unclosed gaps" sum (above). W2's community buying uses it as its want, in place of today's hearth sum.
 
 ## What the player sees (Families page and fuel card)
