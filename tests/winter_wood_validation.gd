@@ -36,6 +36,8 @@ func run_all() -> void:
 	test_harness_reads_wood_by_owner()
 	test_card_names_holders()
 	test_warm_in_part()
+	test_warm_in_part_rotates()
+	test_cold_hearth_first_in_line()
 	test_warm_in_part_without_compact()
 	test_reserve_ahead()
 	test_reserve_ahead_with_tool_reserve()
@@ -163,7 +165,7 @@ func test_warm_in_part() -> void:
 	var on_r: Dictionary = results[true]
 	_check(int(off_r["cold"]) == probe.households.size() and int(off_r["short"]) == 1, "off: every hearth goes cold on a short day (%d of %d)" % [int(off_r["cold"]), probe.households.size()])
 	_check(int(on_r["cold"]) > 0 and int(on_r["cold"]) < int(off_r["cold"]) and int(on_r["short"]) == 1, "on: the wood warms some hearths, the rest go cold (%d cold)" % int(on_r["cold"]))
-	_check(int(on_r["wood"]) == int(off_r["wood"]), "the same wood is burned either way")
+	_check(int(on_r["wood"]) >= int(off_r["wood"]) and int(on_r["wood"]) - int(off_r["wood"]) <= 1, "no more wood is burned, and what warmed no one stays in store (%d against %d)" % [int(on_r["wood"]), int(off_r["wood"])])
 	_check(not bool(on_r["danger_cold"]), "a hearth in danger is warmed first")
 	# The cold days fall on the families left unwarmed.
 	var city: City = town(half)
@@ -191,6 +193,64 @@ func test_warm_in_part() -> void:
 	own.set_meta(IN_PART, true)
 	TownFuel.burn(own)
 	_check(not own.households[1].cold_today, "a family burning its own wood stays warm")
+
+# Twenty short days at half the wood: the cold rotates among the families (most cold days first), so no
+# family is cold every day, the large one included.
+func test_warm_in_part_rotates() -> void:
+	var city: City = town(0)
+	city.set_meta(IN_PART, true)
+	var large: Household = city.households[0]
+	large.total_population = 8
+	var half: int = int(floor(TownFuel.get_daily_need(city) * 0.5))
+	for day in range(20):
+		city.resources["wood"] = half
+		TownFuel.burn(city)
+	var most: int = 0
+	var least: int = 1000
+	for household: Household in city.households:
+		most = maxi(most, household.cold_days_this_month)
+		least = mini(least, household.cold_days_this_month)
+	_check(city.fuel_short_days == 20, "twenty short days (%d)" % city.fuel_short_days)
+	_check(most - least <= 3, "the cold rotates: cold days run from %d to %d across families" % [least, most])
+	_check(large.cold_days_this_month < 20 and large.cold_days_this_month > 0, "the large family is cold on some days, not every day (%d)" % large.cold_days_this_month)
+	var off: City = town(0)
+	off.households[0].total_population = 8
+	for day in range(20):
+		off.resources["wood"] = half
+		TownFuel.burn(off)
+	_check(off.households.all(func(h: Household) -> bool: return h.cold_days_this_month == 20), "off: every family is cold all twenty days")
+
+# A hearth cold more than HARDSHIP_COLD_DAYS this month that the wood can't cover stops the warming:
+# no smaller hearth after it is warmed, and the wood stays for it.
+func test_cold_hearth_first_in_line() -> void:
+	var city: City = town(0)
+	var big: Household = city.households[0]
+	var small_a: Household = city.households[1]
+	var small_b: Household = city.households[2]
+	var needy: Array[Household] = [big, small_a, small_b]
+	var needs: Array[float] = [5.0, 1.0, 1.0]
+	var none: Array[Household] = []
+	# 3 of the 7 needed: the big hearth doesn't fit.
+	var fed: float = 3.0 / 7.0
+	var fresh: Dictionary = TownFuel.warm_in_part(needy, needs, none, fed)
+	_check((fresh["cold"] as Array).size() == 1 and (fresh["cold"] as Array)[0] == big and is_equal_approx(float(fresh["left"]), 1.0), "a big hearth not long cold is passed over for the small ones")
+	big.cold_days_this_month = EconomyBalance.HARDSHIP_COLD_DAYS + 1
+	var long_cold: Dictionary = TownFuel.warm_in_part(needy, needs, none, fed)
+	_check((long_cold["cold"] as Array).size() == 3 and is_equal_approx(float(long_cold["left"]), 3.0), "one cold more than %d days stops the warming, and the wood stays for it" % EconomyBalance.HARDSHIP_COLD_DAYS)
+	# In burn: the wood stays in store, so tomorrow it covers the long-cold hearth.
+	var town_city: City = town(0)
+	town_city.set_meta(IN_PART, true)
+	var first: Household = town_city.households[0]
+	first.total_population = 40
+	first.cold_days_this_month = EconomyBalance.HARDSHIP_COLD_DAYS + 1
+	var need_first: float = TownFuel.get_household_need(town_city, first, town_city.get_season_index())
+	town_city.resources["wood"] = int(floor(need_first)) - 1
+	TownFuel.burn(town_city)
+	_check(first.cold_today and int(town_city.resources["wood"]) > 0, "a day short for the long-cold hearth: it stays cold and the wood stays in store (%d)" % int(town_city.resources["wood"]))
+	town_city.resources["wood"] = int(ceil(need_first)) + 1
+	_check(float(town_city.resources["wood"]) < TownFuel.get_daily_need(town_city), "the next day is short too")
+	TownFuel.burn(town_city)
+	_check(not first.cold_today and town_city.fuel_short_days == 2, "the next short day it is warmed first")
 
 func test_warm_in_part_without_compact() -> void:
 	var probe: City = ConstructionTest.make_city()
