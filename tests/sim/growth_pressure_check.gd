@@ -247,7 +247,7 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"boom": {"came": 0, "blocked": {}}, "player_acts": 0,
 		"day_ms": [], "last_usec": Time.get_ticks_usec(),
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
-		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0,
+		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0, "spoiled_seen_year": 0, "spoiled_seen_season": 0,
 		"month_cold_family_days": 0, "month_family_days": 0,
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
@@ -697,6 +697,7 @@ func measure(town: City, day: int, state: Dictionary, at: String) -> Dictionary:
 	m["player_acts"] = int(state.get("player_acts", 0))
 	m["limits"] = (state["limits"] as Dictionary).duplicate()
 	m["cloth"] = measure_cloth(town, state)
+	m["pottery"] = measure_pottery(town, state)
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	m["cost_ms"] = {"day_mean_30": snappedf(sum(times) / maxf(1.0, times.size()), 0.01), "day_max_30": snappedf(float(times[-1]) if not times.is_empty() else 0.0, 0.01)}
@@ -778,6 +779,10 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 	m["shelter"] = measure_shelter(town)
 	m["stores"] = measure_stores(town)
 	m["cloth"] = measure_cloth(town, state)
+	m["pottery"] = measure_pottery(town, state)
+	var year_pottery: Dictionary = m["pottery"]
+	year_pottery["food_spoiled"] = town.food_spoiled - int(state["spoiled_seen_year"])
+	state["spoiled_seen_year"] = town.food_spoiled
 	m["seasons"] = state["seasons_year"]
 	state["seasons_year"] = []
 	give_back_caches(town, saved)
@@ -919,6 +924,10 @@ func measure_season(town: City, day: int, state: Dictionary) -> Dictionary:
 	m["tools_made"] = tools_made - int(state["tools_made_seen"])
 	state["tools_made_seen"] = tools_made
 	m["cloth"] = measure_cloth(town, state)
+	m["pottery"] = measure_pottery(town, state)
+	var season_pottery: Dictionary = m["pottery"]
+	season_pottery["food_spoiled"] = town.food_spoiled - int(state["spoiled_seen_season"])
+	state["spoiled_seen_season"] = town.food_spoiled
 	give_back_caches(town, saved)
 	return m
 
@@ -956,6 +965,44 @@ static func measure_cloth(town: City, _state: Dictionary) -> Dictionary:
 		"own_clothing_worn": town.own_clothing_worn, "clothed_homes": clothed, "clothed_homes_share": snappedf(float(clothed) / maxf(1.0, town.households.size()), 0.001),
 		"clothed_people_share": snappedf(float(clothed_people) / maxf(1.0, town.get_total_population()), 0.001),
 		"weaver_workshops": sheds, "weaver_workshops_worked": sheds_worked, "hand_looms": looms, "hand_looms_worked": looms_worked, "weaver_families": weaver_families}
+
+# HARN3 (IND1b): pots made by source ("potter" kilns, "firing_pit": City.pottery), the wood burned
+# and clay used (a unit each per pot: POTTER_WOOD_PER_POT, TownDeposits), pots held, jars in use and
+# jars broken (TownFood), furnished homes (household goods supplied today, as HomeLadder.record_day
+# reads it) as a share of homes and of people, kilns and pits built and worked, potter families, and
+# food spoiled so far ("food_spoiled_total"; YEAR and SEASON lines add "food_spoiled" for the period).
+static func measure_pottery(town: City, _state: Dictionary) -> Dictionary:
+	var made: Dictionary = (town.pottery.get("made", {}) as Dictionary).duplicate()
+	var pots_made: int = 0
+	for source: String in made:
+		pots_made += int(made[source])
+	var furnished: Dictionary = HomeLadder.get_supplied(town, GoodsNeedBucketHelper.BUCKET_HOUSEHOLD_GOODS)
+	var furnished_people: int = 0
+	var potter_families: int = 0
+	for household: Household in town.households:
+		furnished_people += household.total_population if furnished.has(household.id) else 0
+		potter_families += 1 if TownDemographics.occupation_of(town, household) == "potter" else 0
+	var kilns: int = 0
+	var kilns_worked: int = 0
+	var pits: int = 0
+	var pits_worked: int = 0
+	for building: Building in town.buildings:
+		if BuildingTiers.get_base_type(building.type) != Building.BUILDING_POTTER:
+			continue
+		if building.is_tier0():
+			pits += 1
+			pits_worked += 1 if building.has_worker() else 0
+		else:
+			kilns += 1
+			kilns_worked += 1 if building.has_worker() else 0
+	return {"on": Industries.is_pottery_on(town), "made": made,
+		"wood_burned": pots_made * EconomyBalance.POTTER_WOOD_PER_POT, "wood_burned_kilns": int(made.get("potter", 0)) * EconomyBalance.POTTER_WOOD_PER_POT,
+		"clay_used": pots_made, "pots_held": int(town.resources.get(Industries.POTTERY, 0)), "pot_families": TownLedger.get_shares_total(town, Industries.POTTERY),
+		"jars_in_use": TownFood.get_jars_in_use(town), "jars_wanted": TownFood.get_jars_wanted(town), "jars_broken": int(town.pottery.get("broken", 0)),
+		"furnished_homes": furnished.size(), "furnished_homes_share": snappedf(float(furnished.size()) / maxf(1.0, town.households.size()), 0.001),
+		"furnished_people_share": snappedf(float(furnished_people) / maxf(1.0, town.get_total_population()), 0.001),
+		"kilns": kilns, "kilns_worked": kilns_worked, "firing_pits": pits, "firing_pits_worked": pits_worked, "potter_families": potter_families,
+		"food_spoiled_total": town.food_spoiled}
 
 static func sum(values: Array) -> float:
 	var total: float = 0.0
