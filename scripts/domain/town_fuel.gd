@@ -87,11 +87,18 @@ static func burn(city: City) -> void:
 				from_store[household.id] = hearth
 			else:
 				from_store[household.id] = burn_own_share(city, household, hearth)
+				household.warmth_own_month += hearth - float(from_store[household.id])
+			# Count-only (WinterOptions): the warmth read as from the store; short days take back the part
+			# that did not warm (below).
+			household.warmth_store_month += float(from_store[household.id])
 			store_need += float(from_store[household.id])
 			if TownCommons.is_in_danger(household):
 				danger_need += float(from_store[household.id])
 			if stance == TownRelease.PROUD and float(from_store[household.id]) > 0.0 and TownLedger.get_community(city, "wood") > 0:
 				TownRelease.note_taken(household)
+	else:
+		for household: Household in city.households:
+			household.warmth_store_month += get_household_need(city, household, season)
 	var need: float = store_need + city.fuel_carry
 	var whole: int = int(floor(need))
 	city.fuel_carry = need - float(whole)
@@ -109,7 +116,10 @@ static func burn(city: City) -> void:
 	# Short of the community's wood: hoarders burn their own for what it didn't warm.
 	var fed: float = float(burned) / float(whole)
 	for household: Household in hoarders:
-		from_store[household.id] = burn_own_share(city, household, float(from_store[household.id]) * (1.0 - fed))
+		var unfed: float = float(from_store[household.id]) * (1.0 - fed)
+		from_store[household.id] = burn_own_share(city, household, unfed)
+		household.warmth_store_month -= unfed
+		household.warmth_own_month += unfed - float(from_store[household.id])
 	# Short: the warmth missed today is gone, not owed, so nothing is carried; every hearth that needs
 	# fuel from the store goes cold today (S3), or, under "hearths_warm_in_part", only those the burned
 	# wood couldn't warm.
@@ -122,8 +132,8 @@ static func burn(city: City) -> void:
 		if hearth > 0.0:
 			cold.append(household)
 			cold_need.append(hearth)
-	if city.has_meta(HEARTHS_WARM_IN_PART):
-		var warmth: Dictionary = warm_in_part(cold, cold_need, hoarders, fed)
+	if city.has_meta(HEARTHS_WARM_IN_PART) or city.has_meta(WARM_BY_STANCE):
+		var warmth: Dictionary = warm_in_part(cold, cold_need, hoarders, fed, city)
 		cold = warmth["cold"]
 		# What it warmed no one with stays in the store for tomorrow (the fuel bucket is wood alone).
 		var back: int = mini(int(floor(float(warmth["left"]) + 0.000001)), burned)
@@ -134,6 +144,12 @@ static func burn(city: City) -> void:
 	for household: Household in cold:
 		household.cold_today = true
 		household.cold_days_this_month += 1
+		# What the store would have warmed it with did not (count-only). A hoarder's unfed share was
+		# taken back above; its hearth's rest, still short, was never warmed by the store.
+		var unmet: float = 0.0
+		if not hoarders.has(household):
+			unmet = float(from_store[household.id]) if TownCompact.is_set(city) else get_household_need(city, household, season)
+		household.warmth_store_month = maxf(0.0, household.warmth_store_month - unmet)
 
 # FUEL1 (fix 3 of docs/sprint/briefs/BOOM1_boom_bust.md; director's call, behind the city meta
 # "hearths_warm_in_part", off by default): on a short day the wood the store gave warms the hearths it
@@ -148,7 +164,15 @@ static func burn(city: City) -> void:
 # Returns {"cold": the hearths that stay cold, in town order, "left": the wood that warmed no one}.
 const HEARTHS_WARM_IN_PART: String = "hearths_warm_in_part"
 
-static func warm_in_part(needy: Array[Household], needs: Array[float], hoarders: Array[Household], fed: float) -> Dictionary:
+# WIN1 (meta "hearths_warm_by_stance", which also turns warming in part on): the wood that is open to
+# everyone is taken as families' natures lead (TownRelease.get_stance): those who take first, then the
+# ordinary, the proud last; the danger first order and FUEL1's rotation hold within a stance. The wood
+# the release holds back for hearths in danger is already theirs (burn's `available`).
+const WARM_BY_STANCE: String = "hearths_warm_by_stance"
+const STANCE_RANK: Dictionary = {TownRelease.HOARDS: 0, TownRelease.ORDINARY: 1, TownRelease.PROUD: 2}
+
+static func warm_in_part(needy: Array[Household], needs: Array[float], hoarders: Array[Household], fed: float, city: City = null) -> Dictionary:
+	var by_stance: bool = city != null and city.has_meta(WARM_BY_STANCE)
 	var order: Array = []
 	var others: float = 0.0
 	for i in range(needy.size()):
@@ -162,6 +186,11 @@ static func warm_in_part(needy: Array[Household], needs: Array[float], hoarders:
 		var danger_b: bool = TownCommons.is_in_danger(b[0])
 		if danger_a != danger_b:
 			return danger_a
+		if by_stance:
+			var rank_a: int = int(STANCE_RANK[TownRelease.get_stance(city, a[0])])
+			var rank_b: int = int(STANCE_RANK[TownRelease.get_stance(city, b[0])])
+			if rank_a != rank_b:
+				return rank_a < rank_b
 		var cold_a: int = (a[0] as Household).cold_days_this_month
 		var cold_b: int = (b[0] as Household).cold_days_this_month
 		if cold_a != cold_b:
@@ -218,7 +247,7 @@ static func get_reserve(city: City, good: String) -> int:
 	if good != "wood" or not is_on(city):
 		return 0
 	var days_reserve: int = int(ceil(get_daily_need(city) * EconomyBalance.FUEL_RESERVE_DAYS))
-	if not city.has_meta(FUEL_RESERVE_AHEAD) or city.get_season_index() < AHEAD_FROM_SEASON:
+	if not WinterOptions.is_on(city, WinterOptions.W4) or city.get_season_index() < AHEAD_FROM_SEASON:
 		return days_reserve
 	var noted: Array = _ahead.get(city.get_instance_id(), [])
 	var ahead: int = int(noted[1]) if not noted.is_empty() and int(noted[0]) == city.construction.day else get_reserve_ahead(city)
@@ -241,7 +270,7 @@ const AHEAD_FROM_SEASON: int = 2
 static var _ahead: Dictionary = {}
 
 static func note_reserve_ahead(city: City) -> void:
-	if city.has_meta(FUEL_RESERVE_AHEAD) and city.get_season_index() >= AHEAD_FROM_SEASON:
+	if WinterOptions.is_on(city, WinterOptions.W4) and city.get_season_index() >= AHEAD_FROM_SEASON:
 		_ahead[city.get_instance_id()] = [city.construction.day, get_reserve_ahead(city)]
 	else:
 		_ahead.erase(city.get_instance_id())

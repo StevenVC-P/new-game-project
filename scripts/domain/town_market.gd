@@ -312,8 +312,9 @@ static func hold(city: City) -> void:
 			household.market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
-	if city.has_meta(COMMUNITY_BUYS_WOOD):
-		community_buys_wood(city, ordered)
+	var bought: int = 0
+	if WinterOptions.is_on(city, WinterOptions.W2):
+		bought = community_buys_wood(city, ordered)
 
 # --- The community buys wood (WOOD1, city meta "community_buys_wood"; docs/sprint/briefs/TOOLR_tool_reserve.md) ---
 # Under a compact the families who could pay at market hold almost no food of their own (it is the
@@ -352,13 +353,14 @@ static func get_community_wood_want(city: City) -> int:
 	var target: int = TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
 	return maxi(0, target - TownLedger.get_community(city, "wood"))
 
-static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
+# Returns the wood bought (0 when nothing was).
+static func community_buys_wood(city: City, ordered: Array[Household]) -> int:
 	var want: int = get_community_wood_want(city)
 	var price: float = get_price(city, "wood")
 	var spare_food: int = TownLedger.get_community(city, "food") - TownCommons.get_reserve(city)
 	var can: int = mini(want, int(floor(float(spare_food) / price)))
 	if can <= 0:
-		return
+		return 0
 	var offered: Dictionary = {}
 	var supply: int = 0
 	for household: Household in ordered:
@@ -368,7 +370,7 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 			supply += units
 	var traded: int = mini(can, supply)
 	if traded <= 0:
-		return
+		return 0
 	var sold: Dictionary = allocate(offered, supply, traded, ordered)
 	var weights: Dictionary = {}
 	for household: Household in ordered:
@@ -377,7 +379,7 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 	# A purchase whose price rounds to nothing doesn't happen: no family hands over wood for no food.
 	var payment: int = mini(spare_food, int(round(float(traded) * price)))
 	if payment <= 0:
-		return
+		return 0
 	var earned: Dictionary = split(payment, weights, ordered)
 	# Goods stay in the store: the sellers' wood becomes the community's, and the community's food theirs.
 	for household: Household in ordered:
@@ -388,6 +390,9 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 		TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + int(earned.get(household.id, 0)))
 		household.market_sales += units
 	city.market_traded["wood"] = int(city.market_traded.get("wood", 0)) + traded
+	WinterOptions.note(city, "wood_bought", traded)
+	WinterOptions.note(city, "food_for_bought", payment)
+	return traded
 
 static func scale(amounts: Dictionary, share: float) -> Dictionary:
 	var scaled: Dictionary = {}

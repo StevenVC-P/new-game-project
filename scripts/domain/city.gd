@@ -103,6 +103,19 @@ var _flows: Dictionary = {}
 var fuel_carry: float = 0.0
 var fuel_burned: int = 0
 var fuel_short_days: int = 0
+# Winter options (WinterOptions, WIN1; docs/sprint/briefs/WIN1_winter_options.md): the player's choices on
+# the community's goods (the first four on or off, the barter good "" for off), what each unlocked and
+# when ({id: {"day", "signal", ...numbers}}), the short-day count at the last month's step, and the
+# season's tallies ({"season", "this", "last", "homes"}). Plain values, so saves carry them; the metas
+# of the same names set them for comparison runs. An old save loads with all off and nothing unlocked.
+var winter_tool_reserve: bool = false
+var winter_buys_wood: bool = false
+var winter_bank_wood: bool = false
+var winter_sells_wood: bool = false
+var wood_barter_for: String = ""
+var winter_unlocked: Dictionary = {}
+var winter_short_mark: int = 0
+var winter_tally: Dictionary = {}
 # Deaths from sustained hunger or cold, by cause (HouseholdMortality), and families ended by them.
 var hardship_deaths: Dictionary = {}
 var households_ended_by_hardship: int = 0
@@ -1561,13 +1574,15 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
 		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
 		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
-		if input_key == "tools" and has_meta(TOOL_RESERVE):
+		if input_key == "tools" and WinterOptions.is_on(self, WinterOptions.W1):
 			usable = maxi(0, TownLedger.get_community(self, "tools") - TownFuel.get_reserve(self, "tools") - get_tool_reserve())
 		if worker != null:
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
 
 	if capped_output <= 0:
+		if output_amount > 0:
+			WinterOptions.note_wait(self, output_key, input_costs, building)
 		return 0
 
 	var paid: Dictionary = {}
@@ -2012,8 +2027,12 @@ func update_building_maintenance(building: Building):
 const TOOL_RESERVE: String = "tool_reserve"
 
 func get_tool_reserve() -> int:
-	if not has_meta(TOOL_RESERVE):
+	if not WinterOptions.is_on(self, WinterOptions.W1):
 		return 0
+	return get_upkeep_tool_reserve()
+
+# The reserve's size, on or off (what WinterOptions shows an option would keep).
+func get_upkeep_tool_reserve() -> int:
 	var per_day: float = 0.0
 	for building: Building in buildings:
 		if building.needs_maintenance() and building.receives_maintenance:

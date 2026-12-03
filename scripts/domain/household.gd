@@ -164,6 +164,10 @@ var short_days_this_month: int = 0
 # days this month.
 var cold_today: bool = false
 var cold_days_this_month: int = 0
+# Where the month's warmth came from, in wood (WinterOptions; count-only, read by the cards): burned from
+# the family's own wood and from the community's store.
+var warmth_own_month: float = 0.0
+var warmth_store_month: float = 0.0
 # Fatal hardship (HouseholdMortality, sprint S3b): severe months running of hunger and of cold, the
 # family's deaths from them, and the cause of the last.
 var severe_hunger_months: int = 0

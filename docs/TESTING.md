@@ -140,6 +140,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_wood_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --from=1 --starts=1 --years=6 --arrivals=4 --yearly --seasonal --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review,fuel_card_shows_holders,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood > grow_fuel1.log
 
+# Winter options (WIN1a, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md): W1, W2 and W4 as saved fields (the metas of the same names still turn them on), their unlock signals, locked/off/on/paused states, partial warming by stance (meta hearths_warm_by_stance), warmth counters and cold reasons, the saves, and "off plays as before" (FUEL1's and TOOLR's reference towns)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_options_validation.gd
+
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)
