@@ -168,3 +168,5 @@ Two more readings:
 2. **May the first hard winter unlock W2 and W4 in the same month** if both signals read? That gives a menu of two at once instead of staggered unlocks. *Recommended: yes.* Both are the same winter's honest problems, and staggering them artificially would hold back an answer the town needs.
 
 Dependency note: none of the three needs W3. But TM3's cold gains were measured with W3 on, and the all-or-nothing hearth wastes part of any wood W2 or W4 banks. If the owner says yes to W3, WIN1M's base changes, so run it after that call or in both states.
+
+Wood's worth (`WOOD2_scarcity_value.md`): under `wood_scarcity_value`, scarce wood pays more at market, which W2 then pays, and it draws families to gather and cut ahead of the cold, which may make W4 less needed. WIN1M should be read after WOOD2M, or run with it in both states.
