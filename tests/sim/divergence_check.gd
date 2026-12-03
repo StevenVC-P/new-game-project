@@ -356,7 +356,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	var checker = Invariants.new()
 	checker.watch(city)
 	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
-		"departed": 0, "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
+		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
 	scenario["each_day"] = func(town: City, day: int, player) -> void:
@@ -404,13 +404,17 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 					var by_trade: Dictionary = state.get("short_by_trade", {})
 					by_trade[trade] = int(by_trade.get(trade, 0)) + 1
 					state["short_by_trade"] = by_trade
-		# Households gone without departing came to the end of their lives (old couples).
+		# Households gone without departing came to the end of their lives (old couples). Newcomers
+		# turned away (TownPetitions.turn_away) leave no departure either, so they are left out
+		# (POL1d: they had been counted as deaths, 171 of the closed player's 184).
 		var ids: Array = town.households.map(func(h: Household) -> int: return h.id)
 		var departed: int = int(town.resources.get("departed_households", 0))
+		var turned_away: int = int(town.resources.get("turned_away_households", 0))
 		var gone: int = (state["ids"] as Array).filter(func(id: int) -> bool: return not ids.has(id)).size()
-		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])))
+		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])) - (turned_away - int(state["turned_away"])))
 		state["ids"] = ids
 		state["departed"] = departed
+		state["turned_away"] = turned_away
 		# Player activity (Player Agency A): what the player is shown today, before the stand-in acts.
 		if attention != null:
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
