@@ -11,8 +11,10 @@ extends RefCounted
 # the build before that change (or accept the change) and say why in the commit.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
-const REFERENCE_MD5: String = "0d33334da5a92727aa0da61f577c50f6"
+# Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 0d33334da5a92727aa0da61f577c50f6 passed at 34462da; stripping a superset of fields changes the hash, not the town.
+const REFERENCE_MD5: String = "cc0a4e1e26d5b75857d31e49a60d1f3c"
 const DAYS: int = 240
 
 # with_carver false leaves the carver out: a town where the reserve meets no craft (its "inert" case).
@@ -45,11 +47,6 @@ static func play(city: City, days: int = DAYS) -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 
-# Saved City fields added after the reference build (IND1b's pottery: empty with its meta off).
-const ADDED_CITY_FIELDS: Array[String] = ["pottery"]
 
 static func fingerprint(city: City) -> String:
-	var data: Dictionary = GameState.capture_city(city)
-	for key: String in ADDED_CITY_FIELDS:
-		(data["fields"] as Dictionary).erase(key)
-	return var_to_str(data).md5_text()
+	return var_to_str(SprintAddedFields.strip(GameState.capture_city(city))).md5_text()

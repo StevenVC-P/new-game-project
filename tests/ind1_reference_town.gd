@@ -11,15 +11,11 @@ extends RefCounted
 # fingerprint() there and put the printed md5 in REFERENCE_MD5, saying why in the commit.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
+# TOOL0b (34462da): the pin passed there and is unchanged; its list equalled the shared one.
 const REFERENCE_MD5: String = "dd9a7e83573cc452e31271d7150e0284"
 const DAYS: int = 240
-# Saved fields IND1a added (City, Household): not in the reference build's saves.
-# And POL1a's (FL3 and standing policies; with them left out the town is unchanged, checked on its build).
-# And IND1b's pottery (meta "ind1_pottery": with it off it stays empty and the town is unchanged).
-const ADDED_CITY_FIELDS: Array[String] = ["soft_need_carry", "soft_need_window", "soft_need_share", "cloth_made", "own_clothing_worn", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled", "pottery"]
-# And URB1a's water fields (meta "urb1_water": with it off they stay 0 and the town is unchanged).
-const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["spun_cloth", "water_share", "water_short_days"]
 
 static func profile(calling: String) -> Dictionary:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -48,15 +44,9 @@ static func play(city: City, days: int = DAYS) -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 
-# The town's saved state less IND1a's added fields.
+# The town's saved state less the sprint's added fields.
 static func strip(data: Dictionary) -> Dictionary:
-	var stripped: Dictionary = data.duplicate(true)
-	for key: String in ADDED_CITY_FIELDS:
-		(stripped["fields"] as Dictionary).erase(key)
-	for household: Dictionary in stripped["households"]:
-		for key: String in ADDED_HOUSEHOLD_FIELDS:
-			household.erase(key)
-	return stripped
+	return SprintAddedFields.strip(data)
 
 static func fingerprint(city: City) -> String:
 	return var_to_str(strip(GameState.capture_city(city))).md5_text()

@@ -11,13 +11,11 @@ extends RefCounted
 # the build before that change (or accept the change) and say why in the commit.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
-const REFERENCE_MD5: String = "1dc5b0e5ff4f8d958ced4b1bd210fe3d"
+# Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 1dc5b0e5ff4f8d958ced4b1bd210fe3d passed at 34462da; stripping a superset of fields changes the hash, not the town.
+const REFERENCE_MD5: String = "78da0e69acd105c90c04a436a9f9f4e8"
 const DAYS: int = 240
-# Saved Household fields added after the reference build (URB1a's water): not in its saves.
-const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["water_share", "water_short_days"]
-# Saved City fields added after it (IND1b's pottery: empty with its meta off).
-const ADDED_CITY_FIELDS: Array[String] = ["pottery"]
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
@@ -40,10 +38,4 @@ static func play(city: City, days: int = DAYS) -> void:
 			city.advance_household_lifecycle_month()
 
 static func fingerprint(city: City) -> String:
-	var data: Dictionary = GameState.capture_city(city)
-	for key: String in ADDED_CITY_FIELDS:
-		(data["fields"] as Dictionary).erase(key)
-	for household: Dictionary in data.get("households", []):
-		for key: String in ADDED_HOUSEHOLD_FIELDS:
-			household.erase(key)
-	return var_to_str(data).md5_text()
+	return var_to_str(SprintAddedFields.strip(GameState.capture_city(city))).md5_text()

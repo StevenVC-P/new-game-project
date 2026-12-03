@@ -13,12 +13,14 @@ extends SceneTree
 # With all three off, a 240-day reference town plays exactly as before TOOLS2 (field for field).
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
 const ALL_METAS: Array[String] = ["upkeep_tools_reach", "workshop_inputs_at_market", "vacant_not_producer"]
 # The reference town's saved state after 240 days, from this file's make_reference() and play() on
 # the pre-TOOLS2 build (d56c26e). A deliberate change to the default game changes it too: regenerate
 # it on the build before that change and say why in the commit.
-const REFERENCE_MD5: String = "2ed2f6aad58672c4c770fee02ea22634"
+# Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 2ed2f6aad58672c4c770fee02ea22634 passed at 34462da; stripping a superset of fields changes the hash, not the town.
+const REFERENCE_MD5: String = "c7d029704798b86b4d66d9f7e9213372"
 const REFERENCE_DAYS: int = 240
 
 var failure_count: int = 0
@@ -246,18 +248,8 @@ static func play(city: City, days: int) -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 
-# Saved fields added after TOOLS2 (POL1a: FL3 and standing policies; URB1a: water; IND1b: pottery), left out of the comparison.
-const ADDED_CITY_FIELDS: Array[String] = ["newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled", "pottery"]
-const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["water_share", "water_short_days"]
-
 static func fingerprint(city: City) -> String:
-	var data: Dictionary = GameState.capture_city(city)
-	for key: String in ADDED_CITY_FIELDS:
-		(data["fields"] as Dictionary).erase(key)
-	for household: Dictionary in data["households"]:
-		for key: String in ADDED_HOUSEHOLD_FIELDS:
-			household.erase(key)
-	return var_to_str(data).md5_text()
+	return var_to_str(SprintAddedFields.strip(GameState.capture_city(city))).md5_text()
 
 func test_off_is_unchanged() -> void:
 	var off: City = make_reference()

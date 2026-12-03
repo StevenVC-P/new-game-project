@@ -93,6 +93,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_cloth_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --meta=ind1_needs,ind1_cloth > div.log
 
+# Pinned-md5 reference tests: a new saved field an experiment adds goes in the one list, tests/support/sprint_added_fields.gd (stripped from every reference capture), not in each test.
 # Pottery (IND1b, docs/INDUSTRIES.md): the rules and "off plays as before" (a 240-day reference town on clay,
 # tests/ind1_pottery_reference_town.gd), then the pottery probe (the growth check plus a yearly "[IND1b] Y" line:
 # pots by source, potters, jars, goods share, food spoiled, kiln wood, bricks) on a clay site with and without
