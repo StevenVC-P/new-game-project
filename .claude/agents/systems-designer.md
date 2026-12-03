@@ -3,7 +3,7 @@ name: systems-designer
 description: Designs or analyzes a game system for this household-rooted civilization game (industries and production chains, resources, labor, consumption and trade, population growth and urbanization, geography, land use and maps, player decisions and policies). Writes a design brief covering player decisions, how the system interacts with existing ones, scale abstraction, historical grounding and a validation plan. Use before implementing any new mechanic, and to analyze an existing one. Writes docs only, never game code.
 tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch, WebFetch
 model: opus
-effort: high
+effort: medium
 skills: design-brief
 color: purple
 ---

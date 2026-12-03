@@ -27,7 +27,7 @@ Argument: `$ARGUMENTS` (start: first session of a sprint; resume: the default; n
 2. **Value and dependencies.** Score each: player value (a decision that matters, the rhythm of play, towns that diverge, the experience pillars), evidence value, cost, risk (high-risk files, saves) and what it depends on. Take the highest unblocked one. Prefer, in order: finishing work in flight, fixing defects, measuring what's unmeasured, new mechanics.
 3. **Research.** What exists: `docs/ARCHITECTURE.md` (the system's entry), the system's doc, `python scripts/dev/project_index.py code <name>`. Use the `Explore` agent for sweeps across many files. Never read the whole repo, and never reread what the board already holds.
 4. **Hypothesis or objective.** Write the item's goal and its measure of success before building, under BOARD → Now. For a new mechanic, have the `systems-designer` write a brief (`docs/sprint/briefs/<id>.md`), and the `historian` answer any factual question it raises. For a small, clear change, write the objective yourself.
-5. **Delegate implementation** to the `godot-engineer`, using the assignment template: goal, owned files, acceptance criteria, switch, tests. Do it yourself only for a change of a few lines in one file. Model: the agent's default for system code; `model: "sonnet"` on the call for mechanical work (renames, docs, small UI, test scaffolding).
+5. **Delegate implementation** to the `godot-engineer`, using the assignment template: goal, owned files, acceptance criteria, switch, tests. Do it yourself only for a change of a few lines in one file. Model: the agent's default (sonnet). Pass `model: "opus"` on the call only for a high-risk file's logic (`AGENTS.md`), a cross-system change, or after a failed fix round; say why in BOARD → Decisions.
 6. **Validate:** `.\scripts\dev\gate.ps1`. On failure, send the failure back to the same engineer (SendMessage keeps its context). Two failed fix rounds → step 9's stop rule.
 7. **Simulate.** Behaviour changes get the `sim-scientist`, with the comparison and measures fixed in the assignment: smoke run first, then the matched batch. Pure UI, docs or tools: skip this step.
 8. **Evaluate**, in parallel, read-only, one message:
@@ -49,9 +49,9 @@ Argument: `$ARGUMENTS` (start: first session of a sprint; resume: the default; n
 | Many-file searches | `Explore` |
 | Design of a mechanic, analysis of an existing one | `systems-designer` (opus) |
 | Facts about history | `historian` (sonnet) |
-| Code beyond a few lines | `godot-engineer` (inherit; sonnet for mechanical work) |
+| Code beyond a few lines | `godot-engineer` (sonnet; opus only by the step 5 rule) |
 | Runs, benchmarks, loop counts | `sim-scientist` (sonnet) |
-| Review | `code-reviewer`, `save-determinism-auditor`, `balance-reviewer`, `vision-keeper` |
+| Review | `code-reviewer`, `save-determinism-auditor`, `balance-reviewer`, `vision-keeper` (all sonnet) |
 | Deterministic checks | `scripts/dev/*` (never ask an agent to do what a script does) |
 
 - **Parallel:** read-only research, design and review agents may run together. Implementation in parallel only when the file claims don't overlap and no claim includes a high-risk file (`AGENTS.md`), each in an isolated worktree (`isolation: "worktree"` on the Agent call; worktrees branch from the current HEAD). Never two engineers on `city.gd`, `household.gd`, `main.gd`, `economy_balance.gd` or `scripts/persistence/`.

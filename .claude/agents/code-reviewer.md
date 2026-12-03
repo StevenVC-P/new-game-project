@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Independent read-only review of a branch or diff in this Godot project for correctness bugs, regressions, architecture consistency (domain logic outside main.gd, economy numbers in economy_balance.gd, TownLedger, scale guardrails, household loops), test coverage and performance risks. Saves and determinism are the save-determinism-auditor's job. Use on a task branch before it merges into the sprint base, and on each milestone diff.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 effort: high
 color: red
 ---

@@ -16,14 +16,14 @@ A **mission prompt** from the owner (scope, authority, budget) runs in one Claud
 | Agent | Does | Model |
 |---|---|---|
 | director (the session) | chooses, assigns, integrates, keeps the board | the session's |
-| `systems-designer` | design briefs: decisions, systems, scale, grounding, measures | opus |
+| `systems-designer` | design briefs: decisions, systems, scale, grounding, measures | opus (medium effort) |
 | `historian` | sourced historical facts and plausible ranges | sonnet |
-| `godot-engineer` | implements one assignment, with a test and a switch | the session's (sonnet for mechanical work) |
+| `godot-engineer` | implements one assignment, with a test and a switch | sonnet (opus only for high-risk or cross-system work, or after a failed fix round) |
 | `sim-scientist` | smoke and matched runs, benchmarks, digests | sonnet |
-| `code-reviewer` | correctness, regressions, architecture | opus |
-| `save-determinism-auditor` | saves and determinism | the session's |
-| `balance-reviewer` | second reading of results | the session's |
-| `vision-keeper` | design consistency, docs cleanup | the session's |
+| `code-reviewer` | correctness, regressions, architecture | sonnet |
+| `save-determinism-auditor` | saves and determinism | sonnet |
+| `balance-reviewer` | second reading of results | sonnet |
+| `vision-keeper` | design consistency, docs cleanup | sonnet |
 
 Scripts do the repetitive work (`scripts/dev/README.md`): the gate in one call, log and sim digests, indexes of the docs and code, the guard's self-test.
 

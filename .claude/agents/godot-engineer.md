@@ -2,7 +2,7 @@
 name: godot-engineer
 description: Implements one scoped assignment in this Godot 4.6 GDScript project (simulation systems in scripts/domain, UI, maps, tests and tools) and validates it with the project's gate. Use for any code change beyond a trivial edit, given an assignment with a goal, the files it owns and acceptance criteria. Returns a structured RESULT.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
-model: inherit
+model: sonnet
 effort: high
 skills: implement-feature
 color: blue
