@@ -11,23 +11,32 @@ extends RefCounted
 # - "ind1_needs" (IND1a): clothing and household goods are counted honestly: a fractional daily
 #   draw with the remainder carried, and homes reached by the share of the last
 #   LADDER_SOFT_GOODS_KEEP_DAYS of draw that was met (City.resolve_soft_needs).
+# - "ind1_pottery" (IND1b; meant to run with "ind1_needs"): the firing pit and potter's kiln make
+#   pots from the clay underfoot (TownDeposits) and wood. Pots are household goods; pots in the
+#   store are jars that keep food (TownFood), break, and are kept back from homes while the store's
+#   food needs them (TownFood.get_jars_wanted). Off, pottery meets no need.
 #
 # The switches are comparison metas, as every comparison switch is: they are set on a town before
 # play and are not saved.
 
 const META_CLOTH: String = "ind1_cloth"
 const META_NEEDS: String = "ind1_needs"
+const META_POTTERY: String = "ind1_pottery"
+const POTTERY: String = "pottery"
 # The trades that exist only under a meta, and the meta each needs.
-const TRADE_META: Dictionary = {"weaver": META_CLOTH}
+const TRADE_META: Dictionary = {"weaver": META_CLOTH, "potter": META_POTTERY}
 # The good each such trade works, and the home ladder need its own home would meet.
-const TRADE_INPUT: Dictionary = {"weaver": "wool"}
-const TRADE_OWN_NEED: Dictionary = {"weaver": "clothing"}
+const TRADE_INPUT: Dictionary = {"weaver": "wool", "potter": "wood"}
+const TRADE_OWN_NEED: Dictionary = {"weaver": "clothing", "potter": "goods"}
 
 static func is_cloth_on(city: City) -> bool:
 	return city.has_meta(META_CLOTH)
 
 static func is_needs_on(city: City) -> bool:
 	return city.has_meta(META_NEEDS)
+
+static func is_pottery_on(city: City) -> bool:
+	return city.has_meta(META_POTTERY)
 
 # Whether a trade (a tier 1 type, or its hand work) is open in this town: every trade but the
 # wave's own, and those only under their meta.

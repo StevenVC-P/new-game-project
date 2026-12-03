@@ -25,7 +25,10 @@ const TIER0_TO_TIER1: Dictionary = {
 	"clay_pit": "brickworks",
 	# IND1a (meta "ind1_cloth"; Industries): spinning and weaving by the home before a weaver's shed.
 	# Families are offered it only under the meta (FamilyInitiative.get_occupations).
-	"hand_loom": "weaver"
+	"hand_loom": "weaver",
+	# IND1b (meta "ind1_pottery"; Industries): coiled pots fired in an open pit on the clay, before a
+	# potter's kiln. Families are offered it only under the meta (FamilyInitiative.get_occupations).
+	"firing_pit": "potter"
 }
 
 const DISPLAY_NAMES: Dictionary = {
@@ -44,6 +47,8 @@ const DISPLAY_NAMES: Dictionary = {
 	"herder": "Herder's Fold",
 	"hand_loom": "Hand Loom",
 	"weaver": "Weaver's Shed",
+	"firing_pit": "Firing Pit",
+	"potter": "Potter's Kiln",
 	"well": "Well",
 	"meeting_hall": "Meeting Hall"
 }

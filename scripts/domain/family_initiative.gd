@@ -692,7 +692,7 @@ static func get_wood_plenty(city: City, household: Household) -> float:
 	var need: float = get_wood_need(city)
 	return clampf((float(get_reachable_wood(city, household)) - need - get_wood_margin(need)) / maxf(need, WOOD_PLENTY_FLOOR), 0.0, 1.0)
 
-const INPUT_SHORT_REASONS: Dictionary = {"wool": "there is no wool to weave"}
+const INPUT_SHORT_REASONS: Dictionary = {"wool": "there is no wool to weave", "wood": "there is no wood to fire pots"}
 
 # The industries' trades (Industries.TRADE_INPUT; IND1a, under the trade's meta only):
 # - the input in reach against what the town's workshops and this one would use over the coming
@@ -702,6 +702,10 @@ const INPUT_SHORT_REASONS: Dictionary = {"wool": "there is no wool to weave"}
 #   to hunger and cold as the branch's other comfort terms do (`comfort`, 1 − the greater danger).
 # Demand for the input follows through the herder's own terms: a weaver at work makes the clothing
 # need the wool serves, and wool is never an essential shortage (get_shortage).
+# The potter (IND1b) works wood. Its use counts the hearths' wood over the horizon first
+# (TownFuel.get_need_over, in get_use), so a kiln is weighed against what the winter leaves, as its
+# firings take only the wood beyond the hearths' reserve (City.apply_input_output_production); the
+# wood in reach is what the family would count for anything else (get_reachable_wood).
 static func add_industry_terms(city: City, household: Household, occupation: String, own: Building, terms: Array, comfort: float = 1.0) -> void:
 	if not Industries.TRADE_INPUT.has(occupation) or not Industries.is_offered(city, occupation):
 		return
@@ -711,7 +715,8 @@ static func add_industry_terms(city: City, household: Household, occupation: Str
 	var mine: float = city.get_base_building_output_amount(works) * float(inputs.get(input, 0)) * SHORTAGE_HORIZON_DAYS
 	var use: float = get_use(city, input, SHORTAGE_HORIZON_DAYS) + (0.0 if own != null and own.can_produce() else mine)
 	var coming: float = get_working_output(city, input) * SHORTAGE_HORIZON_DAYS
-	var coverage: float = 1.0 if use <= 0.0 else clampf((float(get_reachable(city, household, input)) + coming) / use, 0.0, 1.0)
+	var reachable: int = get_reachable_wood(city, household) if input == TownInfluence.ACTIVITY_WOOD else get_reachable(city, household, input)
+	var coverage: float = 1.0 if use <= 0.0 else clampf((float(reachable) + coming) / use, 0.0, 1.0)
 	if coverage < 1.0:
 		add(terms, -EconomyBalance.INPUT_SHORT_WEIGHT * (1.0 - coverage), str(INPUT_SHORT_REASONS.get(input, "there is no %s to work" % input)))
 	var need: String = str(Industries.TRADE_OWN_NEED.get(occupation, ""))

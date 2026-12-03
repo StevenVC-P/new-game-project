@@ -37,12 +37,15 @@ const RELATED: Dictionary = {
 	"quarry": ["stonecutter"],
 	"stonecutter": ["quarry", "mason_yard"],
 	"mason_yard": ["stonecutter"],
-	"brickworks": ["tileworks"],
+	"brickworks": ["tileworks", "potter"],
 	"tileworks": ["brickworks"],
+	# IND1b: only where the meta "ind1_pottery" offers the potter (learn).
+	"potter": ["brickworks"],
 }
 # Work a family can know (watch posts are not a trade).
-# The weaver (IND1a) is known only where the meta "ind1_cloth" offers it (Industries.is_offered).
-const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver"]
+# The weaver (IND1a) and potter (IND1b) are known only where their metas offer them
+# (Industries.is_offered).
+const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter"]
 
 # --- Secondary work ---
 const SECONDARY_STEPS: Array[float] = [0.0, 0.1, 0.2, 0.3]
@@ -139,7 +142,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 
 # A day's practice: {trade: share of the day}. Practice teaches the trade and a little of related
 # ones; a trade not practised at all fades.
-static func learn(household: Household, practice: Dictionary) -> void:
+static func learn(household: Household, practice: Dictionary, city: City = null) -> void:
 	var gained: Dictionary = {}
 	for trade: String in practice.keys():
 		var share: float = float(practice[trade])
@@ -147,6 +150,9 @@ static func learn(household: Household, practice: Dictionary) -> void:
 			continue
 		gained[trade] = float(gained.get(trade, 0.0)) + share
 		for related: String in RELATED.get(trade, []):
+			# A trade the town doesn't offer (the potter off its meta) is learnt of no other.
+			if not Industries.is_offered(city, related):
+				continue
 			gained[related] = float(gained.get(related, 0.0)) + share * TRANSFER_SHARE
 	for trade: String in gained.keys():
 		var level: float = float(household.proficiency.get(trade, 0.0))
@@ -225,7 +231,7 @@ static func work_day(city: City) -> void:
 			if output != "":
 				var lost: float = city.get_base_building_output_amount(holding.type) * city.get_family_labor_factor(household) * get_output_factor(city, household, holding.type) * share
 				influence.lost_primary_output[output] = float(influence.lost_primary_output.get(output, 0.0)) + lost
-		learn(household, practice)
+		learn(household, practice, city)
 
 static func produce_secondary(city: City, household: Household, activity: String, share: float) -> void:
 	var trade: String = str(SECONDARY_WORK[activity])

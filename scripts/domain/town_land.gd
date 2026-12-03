@@ -305,7 +305,8 @@ func get_land_factor(building: Building) -> float:
 const TIMBER: String = "timber"
 # And "stone": the deposit under a quarry or stone pit (TownDeposits, sprint S4c), not shared either.
 const STONE: String = "stone"
-# And "clay": the clay under a brickworks or clay pit (sprint S5).
+# And "clay": the clay under a brickworks or clay pit (sprint S5), or a potter's kiln or firing pit
+# (IND1b).
 const CLAY: String = "clay"
 
 static func get_reach_kind(building_type: String) -> String:
@@ -320,7 +321,7 @@ static func get_reach_kind(building_type: String) -> String:
 			return TIMBER
 		Building.BUILDING_QUARRY:
 			return STONE
-		Building.BUILDING_BRICKWORKS:
+		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
 			return CLAY
 	return ""
 

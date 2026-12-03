@@ -56,6 +56,8 @@ const ANSWERS: Dictionary = {
 }
 # Where wool must be worked before it is worn (Industries, meta "ind1_cloth").
 const CLOTH_ANSWER: String = "Cloth: a hand loom or weaver's shed, with wool from a fold or a trader."
+# Where pots are made (Industries, meta "ind1_pottery"): the store keeps the jars its food fills first.
+const GOODS_POTTERY_ANSWER: String = "Household goods: a carver (a tool and a wood for every item, so add a toolmaker first), or a potter on clay. The store keeps the jars its food needs before homes get pots."
 # The day a home last put on cloth of its own (Household.ladder_supplied, under ind1_cloth).
 const OWN_CLOTHING: String = "own_clothing"
 # A month counts a need as had when the home had it on this share of its days.
@@ -149,10 +151,13 @@ static func get_supplied(city: City, bucket: String) -> Dictionary:
 		supplied[homes[i].id] = true
 	return supplied
 
-# What answers a need, in the player's terms (ANSWERS; the cloth answer where wool is worked first).
+# What answers a need, in the player's terms (ANSWERS; the cloth answer where wool is worked first,
+# and the potter where pots are made).
 static func get_answer(city: City, need: String) -> String:
 	if need == CLOTHING and Industries.is_cloth_on(city):
 		return CLOTH_ANSWER
+	if need == GOODS and Industries.is_pottery_on(city):
+		return GOODS_POTTERY_ANSWER
 	return str(ANSWERS[need])
 
 # Works a proper workplace (not hand work) that is kept up.

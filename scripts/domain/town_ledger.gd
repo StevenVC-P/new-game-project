@@ -15,7 +15,8 @@ extends RefCounted
 
 const COMMUNITY: int = -1
 # The goods the treasury card shows, in this order, when the store holds any.
-const SHOWN_GOODS: Array[String] = ["food", "wood", "tools", "stone_blocks", "cut_stone", "bricks", "lime", "masonry", "clothing"]
+# Pottery (IND1b) is made only under the meta "ind1_pottery"; elsewhere it is never held.
+const SHOWN_GOODS: Array[String] = ["food", "wood", "tools", "stone_blocks", "cut_stone", "bricks", "lime", "masonry", "clothing", "pottery"]
 
 static func get_share(household: Household, good: String) -> int:
 	return int(household.stores_share.get(good, 0))

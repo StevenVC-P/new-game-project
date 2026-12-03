@@ -104,7 +104,7 @@ static func works_its_calling(city: City, household: Household) -> bool:
 static func get_calling_work(household: Household, city: City) -> Array[String]:
 	var types: Array[String] = []
 	for building_type: String in CultureEffects.BUILDING_CALLINGS.keys():
-		if building_type != "construction" and land_allows(city, building_type) and Industries.is_offered(city, building_type) and household.get_match_quality(building_type) == CultureEffects.MATCH_GOOD:
+		if building_type != "construction" and Industries.is_offered(city, building_type) and land_allows(city, building_type) and household.get_match_quality(building_type) == CultureEffects.MATCH_GOOD:
 			types.append(building_type)
 	return types
 
@@ -115,11 +115,14 @@ static func land_allows(city: City, building_type: String) -> bool:
 			kind = "water"
 		Building.BUILDING_HUNTER, "woodcutter":
 			kind = "woods"
+		# IND1b (meta "ind1_pottery"): a potter needs clay to stand on.
+		Building.BUILDING_POTTER:
+			kind = TownDeposits.CLAY
 	if kind == "" or city.local_map.is_empty():
 		return true
 	for row: Array in city.local_map:
 		for tile: Dictionary in row:
-			if (kind == "water" and tile["type"] == "water") or (kind == "woods" and tile["has_trees"] == true):
+			if (kind == "water" and tile["type"] == "water") or (kind == "woods" and tile["has_trees"] == true) or (kind == TownDeposits.CLAY and TownDeposits.is_deposit(tile, kind)):
 				return true
 	return false
 

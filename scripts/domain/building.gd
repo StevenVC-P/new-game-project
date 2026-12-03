@@ -24,6 +24,8 @@ const BUILDING_TILEWORKS: String = "tileworks"
 const BUILDING_PAVER_YARD: String = "paver_yard"
 # IND1a (meta "ind1_cloth"; Industries).
 const BUILDING_WEAVER: String = "weaver"
+# IND1b (meta "ind1_pottery"; Industries).
+const BUILDING_POTTER: String = "potter"
 const BUILDING_STOREHOUSE: String = "storehouse"
 # URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
 const BUILDING_WELL: String = "well"

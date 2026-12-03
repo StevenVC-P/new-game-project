@@ -16,6 +16,8 @@ const REFERENCE_MD5: String = "1dc5b0e5ff4f8d958ced4b1bd210fe3d"
 const DAYS: int = 240
 # Saved Household fields added after the reference build (URB1a's water): not in its saves.
 const ADDED_HOUSEHOLD_FIELDS: Array[String] = ["water_share", "water_short_days"]
+# Saved City fields added after it (IND1b's pottery: empty with its meta off).
+const ADDED_CITY_FIELDS: Array[String] = ["pottery"]
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
@@ -37,6 +39,8 @@ static func play(city: City, days: int = DAYS) -> void:
 
 static func fingerprint(city: City) -> String:
 	var data: Dictionary = GameState.capture_city(city)
+	for key: String in ADDED_CITY_FIELDS:
+		(data["fields"] as Dictionary).erase(key)
 	for household: Dictionary in data.get("households", []):
 		for key: String in ADDED_HOUSEHOLD_FIELDS:
 			household.erase(key)
