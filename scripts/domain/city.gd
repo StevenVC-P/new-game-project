@@ -88,6 +88,10 @@ var soft_need_share: Dictionary = {}
 # families put on of their own (HomeLadder.wear_own). Reports only; nothing decides by them.
 var cloth_made: Dictionary = {}
 var own_clothing_worn: int = 0
+# Pottery (meta "ind1_pottery"; Industries, IND1b): "made", pots by source ("potter", "firing_pit");
+# "broken", jars broken in the store; "break_owed", the fraction of a jar's breaking carried to
+# tomorrow (TownFood.break_jars, as food_spoil_owed carries spoiling). Empty while nothing is made.
+var pottery: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
 # Goods into (+) and out of (-) the store, by good and cause, so a check can hold the store to what
@@ -1337,8 +1341,14 @@ func get_available_need_bucket_amount(bucket_id: String) -> int:
 # What of a good in store may meet a town need. Under ind1_cloth (Industries, IND1a) raw wool meets
 # none (it must be worked first, EconomyBalance.WORKED_BEFORE_USE), and where homes wear their own
 # (HomeLadder.wears_own_cloth) the cloth families own is theirs: the town shares out only the
-# community's. Off: the store.
+# community's. Off: the store. Pottery (IND1b) meets a need only under ind1_pottery, and then only
+# the pots beyond the jars the store's food needs (TownFood.get_jars_wanted): the store keeps its
+# jars before homes get pots.
 func get_need_good_amount(good_id: String) -> int:
+	if good_id == Industries.POTTERY:
+		if not Industries.is_pottery_on(self):
+			return 0
+		return maxi(0, int(resources.get(good_id, 0)) - TownFood.get_jars_wanted(self))
 	if not Industries.is_cloth_on(self):
 		return max(0, int(resources.get(good_id, 0)))
 	if Industries.is_worked_before_use(self, good_id):
@@ -1503,6 +1513,11 @@ func apply_building_production(building: Building):
 	# what it cuts from the trees (TownWoodland.take_timber).
 	if output_amount > 0 and TownDeposits.draws_on_deposit(building) and not local_map.is_empty():
 		output_amount = mini(output_amount, TownDeposits.get_left_under(self, building))
+	# A potter (kiln or firing pit; IND1b, under ind1_pottery) fires only while the town holds less
+	# than FamilyInitiative.NO_USE_STOCK pots beyond the jars its food needs, so it burns no wood on a
+	# glut, and fires again as homes draw the pots down (director's call, IND1b review).
+	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_POTTER:
+		output_amount = mini(output_amount, maxi(0, FamilyInitiative.NO_USE_STOCK - get_need_good_amount(Industries.POTTERY)))
 	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
 		output_amount = woodland.take_timber(building, output_amount)
 	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
@@ -1522,6 +1537,10 @@ func apply_building_production(building: Building):
 			TownFood.note_made(self, building, made)
 		elif str(chain["output"]) == "clothing" and made > 0:
 			cloth_made[building.type] = int(cloth_made.get(building.type, 0)) + made
+		elif str(chain["output"]) == Industries.POTTERY and made > 0:
+			var by_source: Dictionary = pottery.get("made", {})
+			by_source[building.type] = int(by_source.get(building.type, 0)) + made
+			pottery["made"] = by_source
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):
@@ -1603,6 +1622,8 @@ func get_base_building_output_amount(building_type: String) -> float:
 		return EconomyBalanceScript.HERDER_WOOL_PER_DAY
 	if building_type == Building.BUILDING_WEAVER:
 		return EconomyBalanceScript.WEAVER_CLOTHING_PER_DAY
+	if building_type == Building.BUILDING_POTTER:
+		return EconomyBalanceScript.POTTER_POTTERY_PER_DAY
 	if building_type == BUILDING_TOOLMAKER:
 		return EconomyBalanceScript.TOOLMAKER_TOOLS_PER_DAY
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:
@@ -2353,8 +2374,10 @@ func remove_resource(resource_name: String, amount: int, cause: String = "transf
 	resources[resource_name] = int(resources[resource_name]) - amount
 	record_flow(resource_name, cause, -amount)
 
+# A good the town has never held (pottery, IND1b: not among the starting goods, so a town that never
+# makes it saves as before) starts from none.
 func add_resource(resource_name: String, amount: int, cause: String = "transfer"):
-	resources[resource_name] = int(resources[resource_name]) + amount
+	resources[resource_name] = int(resources.get(resource_name, 0)) + amount
 	record_flow(resource_name, cause, amount)
 
 func record_flow(good: String, cause: String, amount: int) -> void:

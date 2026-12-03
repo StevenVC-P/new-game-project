@@ -43,5 +43,11 @@ static func play(city: City, days: int = DAYS) -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 
+# Saved City fields added after the reference build (IND1b's pottery: empty with its meta off).
+const ADDED_CITY_FIELDS: Array[String] = ["pottery"]
+
 static func fingerprint(city: City) -> String:
-	return var_to_str(GameState.capture_city(city)).md5_text()
+	var data: Dictionary = GameState.capture_city(city)
+	for key: String in ADDED_CITY_FIELDS:
+		(data["fields"] as Dictionary).erase(key)
+	return var_to_str(data).md5_text()

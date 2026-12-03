@@ -42,6 +42,8 @@ const PROFILES: Dictionary = {
 	"herder": {"drawing": "fold", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 	# IND1a: a timber workshop under thatch; the carver's drawing until the shed has one of its own.
 	"weaver": {"drawing": "carver", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
+	# IND1b: a kiln on the clay; the brick clamp's drawing until the kiln has one of its own.
+	"potter": {"drawing": "brick_clamp", "roof": ROOF_TILE, "wall": WALL_TIMBER},
 	# URB1a: a timber-lined well with its windlass roof (stone-lined walls under stone).
 	"well": {"drawing": "well", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	# POL1b: a long timber hall; the storehouse's drawing until the hall has one of its own.

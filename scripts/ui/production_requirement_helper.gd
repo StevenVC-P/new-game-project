@@ -36,7 +36,7 @@ static func get_requirement_lines(city, building) -> Array[String]:
 			required_inputs = ["wood"]
 		"stonecutter":
 			required_inputs = ["stone_blocks"]
-		"brickworks":
+		"brickworks", "potter":
 			required_inputs = ["wood"]
 		"lime_kiln":
 			required_inputs = ["stone_blocks", "wood"]

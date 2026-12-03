@@ -89,6 +89,14 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_cloth_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --meta=ind1_needs,ind1_cloth > div.log
 
+# Pottery (IND1b, docs/INDUSTRIES.md): the rules and "off plays as before" (a 240-day reference town on clay,
+# tests/ind1_pottery_reference_town.gd), then the pottery probe (the growth check plus a yearly "[IND1b] Y" line:
+# pots by source, potters, jars, goods share, food spoiled, kiln wood, bricks) on a clay site with and without
+# the meta; --list-clay prints each start's clay tiles to find one
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_pottery_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --list-clay --environments=balanced --starts=4 > clay.log
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --environments=balanced --starts=1 --years=3 --arrivals=4 --yearly --meta=ind1_needs,ind1_cloth,ind1_pottery,upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > pots.log
+
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd

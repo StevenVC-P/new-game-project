@@ -130,7 +130,10 @@ const PRODUCTION: Dictionary = {
 	"hunter": {"output": "food", "inputs": {}},
 	"herder": {"output": "wool", "inputs": {}},
 	# IND1a (meta "ind1_cloth"; Industries): spinning folded into the weaver's rate.
-	"weaver": {"output": "clothing", "inputs": {"wool": WEAVER_WOOL_PER_CLOTHING}}
+	"weaver": {"output": "clothing", "inputs": {"wool": WEAVER_WOOL_PER_CLOTHING}},
+	# IND1b (meta "ind1_pottery"; Industries): clay from the deposit underfoot (TownDeposits) and a
+	# wood for each firing.
+	"potter": {"output": "pottery", "inputs": {"wood": POTTER_WOOD_PER_POT}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -180,6 +183,7 @@ const BUILD_COSTS: Dictionary = {
 	"snare_line": {},
 	"grazing_pen": {},
 	"hand_loom": {},
+	"firing_pit": {},
 	"house": {"wood": 6, "tools": 0},
 	"farm": {"wood": 4, "tools": 1},
 	"woodcutter": {"wood": 6, "tools": 1},
@@ -200,6 +204,8 @@ const BUILD_COSTS: Dictionary = {
 	"watch_post": {"wood": 6, "tools": 1},
 	"herder": {"wood": 6, "tools": 0},
 	"weaver": {"wood": 6, "tools": 1},
+	# IND1b: a wheel and an updraft kiln.
+	"potter": {"wood": 8, "tools": 1},
 	# URB1a: a timber-lined well (stone-lined under the player's stone material).
 	"well": {"wood": 4, "tools": 0},
 	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
@@ -222,6 +228,7 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"snare_line": 2.0,
 	"grazing_pen": 3.0,
 	"hand_loom": 2.0,
+	"firing_pit": 3.0,
 	"house": 8.0,
 	"farm": 6.0,
 	"woodcutter": 6.0,
@@ -384,6 +391,25 @@ const INPUT_SHORT_WEIGHT: float = 2.0
 const SPINNING_WINTER_WEIGHT: float = 1.0
 const SPINNING_HARVEST_WEIGHT: float = 0.5
 
+# --- Industries wave 1: pottery (IND1b; Industries, docs/INDUSTRIES.md) ---
+# Brief: docs/sprint/briefs/IND1_industries.md. Only under the meta "ind1_pottery". A potter's kiln
+# (a wheel and an updraft kiln) makes POTTER_POTTERY_PER_DAY pots, the workshop convention
+# (EXPANDED_GOODS_PER_DAY), each from a unit of the clay underfoot (TownDeposits, shared with the
+# brickworks) and POTTER_WOOD_PER_POT wood (as for a brick; inputs are whole units). Its firing pit
+# (coiled pots fired in an open pit) makes a third of that (TIER0_OUTPUT_FRACTION), with no tools;
+# wheel and kiln raise output several-fold over coiling and pit firing.
+const POTTER_POTTERY_PER_DAY: float = 2.0
+const POTTER_WOOD_PER_POT: int = 1
+# Pots in the store are jars: each keeps JAR_FOOD_KEPT food, which spoils at JAR_SPOIL_FACTOR of the
+# open rate. Food under storehouse roofs counts first (STOREHOUSE_SPOIL_FACTOR), jars cover what is
+# left; they don't stack. 0.5 sits between open storage and the storehouse's 0.4 (judged, before any
+# comparison): sealed jars keep damp and vermin out, a raised, roofed store does more. A jar in use
+# breaks at JAR_BREAK_PER_YEAR, so lasts about four years (storage jars last years in use: Longacre
+# 1985 and the Kalinga project; Shott).
+const JAR_FOOD_KEPT: float = 15.0
+const JAR_SPOIL_FACTOR: float = 0.5
+const JAR_BREAK_PER_YEAR: float = 0.25
+
 # --- Ambitions (docs/FIRST_STAGE_LOOP.md, milestone 3; FamilyAmbitions) ---
 # A fulfilled ambition adds FULFILLED_CONTENTMENT to a family's contentment (at most
 # MAX_CONTENTMENT), which fades by one every CONTENTMENT_FADE_MONTHS. Each point of contentment
@@ -482,6 +508,8 @@ const WORKED_VALUE_IN_GRAIN: Dictionary = {
 	"paving_stones": 4.0,
 	# IND1a: wool 3 plus the spinning and weaving.
 	"clothing": 5.0,
+	# IND1b: the firing's wood 1.5 plus the work.
+	"pottery": 3.0,
 }
 # Giving more than the compact asks (monthly): a family whose values and trust lean toward the
 # community gives GIVE_SHARE_PER_POINT of what it holds beyond its own needs per point of lean, at

@@ -26,6 +26,9 @@ const CURRENT_GOOD_IDS: Array[String] = [
 	"paving_stones",
 	"clothing",
 	"wool",
+	# IND1b: made only under the meta "ind1_pottery", and only then meets a need
+	# (City.get_need_good_amount); a home is furnished by pots or carvings alike, carvings first.
+	"pottery",
 ]
 
 const GOOD_TO_NEED_BUCKETS: Dictionary = {
@@ -44,6 +47,7 @@ const GOOD_TO_NEED_BUCKETS: Dictionary = {
 	"statues": [BUCKET_HOUSEHOLD_GOODS, BUCKET_CIVIC_GOODS],
 	"clothing": [BUCKET_CLOTHING],
 	"wool": [BUCKET_CLOTHING],
+	"pottery": [BUCKET_HOUSEHOLD_GOODS],
 }
 
 const BUCKET_DISPLAY_NAMES: Dictionary = {
@@ -73,10 +77,11 @@ const GOOD_DISPLAY_NAMES: Dictionary = {
 	"paving_stones": "Paving Stones",
 	"clothing": "Clothing",
 	"wool": "Wool",
+	"pottery": "Pottery",
 }
 
 # Future goods planned in the demand model include wheat, bread, fish, planks,
-# clay, pottery, wool, and wooden_tools. They are intentionally not
+# clay, and wooden_tools. They are intentionally not
 # mapped until they exist in the current city resource dictionary.
 
 static func get_need_buckets_for_good(good_id: String) -> Array[String]:
