@@ -143,6 +143,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Winter options (WIN1a, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md): W1, W2 and W4 as saved fields (the metas of the same names still turn them on), their unlock signals, locked/off/on/paused states, partial warming by stance (meta hearths_warm_by_stance), warmth counters and cold reasons, the saves, and "off plays as before" (FUEL1's and TOOLR's reference towns)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_options_validation.gd
 
+# The community's wood (WIN1b, WinterOptions and TownMarket; the same brief): the keep, selling beyond it for food (never below it, goods stay in the store, buying wins the month), bartering for a chosen good at the market's relative prices (goods conserved, no food moves), the sell and barter signals, and donating a month of a hearth's wood (judged only with social life on)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_community_wood_validation.gd
+
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)

@@ -179,9 +179,35 @@ static func get_food_by_hand(city: City) -> Building:
 			return building
 	return null
 
-# The sell and barter signals; WIN1b.
-static func read_market_signals(_city: City, _season: int) -> void:
-	pass
+# The market's signals (WIN1b), read on market day under a compact.
+# SELL: the community holds more wood beyond its keep than a season of the hearths it warms, while
+# families want wood. BARTER: a workplace or site waits for a good that families offer, while the
+# community has spare wood.
+static func read_market_signals(city: City, _season: int) -> void:
+	if not TownCompact.is_set(city) or (is_unlocked(city, SELL) and is_unlocked(city, BARTER)):
+		return
+	var spare: int = TownMarket.get_spare_wood(city)
+	if spare <= 0:
+		return
+	var ordered: Array[Household] = city.households.duplicate()
+	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	if not is_unlocked(city, SELL) and float(spare) > TownFuel.get_daily_need(city) * float(EconomyBalance.WINTER_SPARE_SEASON_DAYS):
+		var wanted: int = 0
+		for units: int in TownMarket.get_wood_wants(city, ordered).values():
+			wanted += units
+		if wanted > 0:
+			unlock(city, SELL, "spare_while_families_want", {"spare": spare, "want": wanted, "price": int(round(TownMarket.get_price(city, "wood") * 100.0))})
+	if not is_unlocked(city, BARTER):
+		for good: String in BARTER_GOODS:
+			var need: int = TownMarket.get_barter_need(city, good)
+			if need <= 0:
+				continue
+			var held: int = 0
+			for units: int in TownMarket.get_barter_offers(city, good, ordered).values():
+				held += units
+			if held > 0:
+				unlock(city, BARTER, "waits_for_good_families_offer", {"good": good, "held": held, "need": need, "spare": spare})
+				break
 
 # --- Where a home's warmth came from ---------------------------------------------------------------
 
@@ -230,8 +256,16 @@ static func get_notice(city: City, id: String) -> String:
 			text = get_market_notice(city, id)
 	return text + " Community, Winter stores" if text != "" else ""
 
-static func get_market_notice(_city: City, _id: String) -> String:
+static func get_market_notice(city: City, id: String) -> String:
+	var data: Dictionary = city.winter_unlocked[id]
+	if id == SELL:
+		return "The community holds %d wood beyond the hearths' needs while families want %d at market. It could sell its spare wood for food." % [int(data.get("spare", 0)), int(data.get("want", 0))]
+	if id == BARTER:
+		return "The community waits for %s that families hold (%d) while it holds %d spare wood. It could trade wood for it." % [get_good_name(str(data.get("good", ""))), int(data.get("held", 0)), int(data.get("spare", 0))]
 	return ""
+
+static func get_good_name(good: String) -> String:
+	return good.replace("_", " ")
 
 # What an option would do now, and what it has cost (the row's "would" and cost lines).
 static func get_cost_line(city: City, id: String) -> String:
@@ -244,8 +278,57 @@ static func get_cost_line(city: City, id: String) -> String:
 			return "Banked: %d wood. Toolmaker waited for wood %d days; by hand %d." % [TownFuel.get_reserve(city, "wood"), get_count(city, "toolmaker_waited"), count_by_hand(city)]
 	return get_market_cost_line(city, id)
 
-static func get_market_cost_line(_city: City, _id: String) -> String:
+static func get_market_cost_line(city: City, id: String) -> String:
+	var kept: int = TownMarket.get_wood_keep(city)
+	if id == SELL:
+		var price: int = get_count(city, "sell_price")
+		return "Sold %d wood for %d food at %.2f this season. Kept: %d." % [get_count(city, "wood_sold"), get_count(city, "food_for_sold"), float(price) / 100.0, kept]
+	if id == BARTER:
+		return "Traded %d wood for %d %s this season. Kept: %d." % [get_count(city, "wood_bartered"), get_count(city, "good_bartered"), get_good_name(get_barter_good(city)), kept]
 	return ""
+
+# --- Donating (WIN1b) -----------------------------------------------------------------------------
+
+# Gives a family a month of its hearth's wood from the community's store (the player's action; "Give
+# firewood"). It moves the wood from the community's share to the family's own, counts as a grant, and
+# where social life is on every other household judges it (TownSocial.judge_distribution): families moved
+# by need welcome a gift to a family in need; egalitarian and ambitious ones, and those who gave more help,
+# resent a gift to one already favoured. Returns {"ok", "amount", "reason", "approved", "resented"}.
+static func donate(city: City, household: Household) -> Dictionary:
+	var result: Dictionary = {"ok": false, "amount": 0, "reason": "", "approved": 0, "resented": 0}
+	if household == null or not city.households.has(household) or not TownCompact.is_set(city):
+		result["reason"] = "no_compact"
+		return result
+	var amount: int = int(ceil(TownFuel.get_household_need(city, household, city.get_season_index()) * float(EconomyBalance.WINTER_GIFT_DAYS)))
+	if amount <= 0:
+		result["reason"] = "no_need"
+		return result
+	amount = mini(amount, TownLedger.get_community(city, "wood"))
+	if amount <= 0:
+		result["reason"] = "store_empty"
+		return result
+	TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") + amount)
+	household.grants_received += 1
+	note(city, "gifts")
+	note(city, "gift_wood", amount)
+	var before: Dictionary = {}
+	for other: Household in city.households:
+		before[other.id] = float(other.trust) + other.trust_progress
+	if city.social.enabled:
+		city.social.judge_distribution(household, "The community gave %s %d firewood" % [city.get_household_label(household.id), amount])
+		for other: Household in city.households:
+			var change: float = float(other.trust) + other.trust_progress - float(before[other.id])
+			if other == household:
+				continue
+			if change > 0.0:
+				result["approved"] = int(result["approved"]) + 1
+			elif change < 0.0:
+				result["resented"] = int(result["resented"]) + 1
+		note(city, "gifts_approved", int(result["approved"]))
+		note(city, "gifts_resented", int(result["resented"]))
+	result["ok"] = true
+	result["amount"] = amount
+	return result
 
 static func count_by_hand(city: City) -> int:
 	var count: int = 0
