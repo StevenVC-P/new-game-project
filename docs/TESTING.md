@@ -37,7 +37,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/mkt2_food_probe.gd -- --environment=balanced --start=0 --compact=private --days=720 > probe.log
 # Divergence check: the same founder sets on five kinds of land, daily invariants (filter for [DIV]; "-- --survey" lists
 # the site pool). Batches and tables: run_divergence.ps1 -Label X [-Extra "--commission=quarry@360"], then
-# compare_divergence.ps1 -Base X -New Y. Run batches from a fixed-commit worktree.
+# compare_divergence.ps1 -Base X -New Y. Run batches from a fixed-commit worktree. run.txt's last line says
+# "finished N runs" or "failed K of N runs" (non-zero exit or scripts that didn't load), plus any runs with runtime
+# script errors; the runner exits 1 when a run failed.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --environments=forested --starts=2 --years=1 > div.log
 .\scripts\run_divergence.ps1 -Label B0 -ProjectRoot ..\ngg-ef-runs
 

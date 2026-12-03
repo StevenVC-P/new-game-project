@@ -13,7 +13,7 @@ Argument: `$ARGUMENTS` (start: first session of a sprint; resume: the default; n
 ## 0. Recover (every session start, and after compaction)
 1. The SessionStart hook has printed `[ngg]` status lines: mode, branch, uncommitted files, Godot in use, last gate and the board's Now/Next lines. If it hasn't, run `.\scripts\dev\status.ps1`.
 2. Read only `docs/sprint/BOARD.md` → Resume here, the Mission, and the backlog rows marked active. Don't reread design docs you summarized on the board.
-3. Check the worktree matches the board: `git status --short`, `git log --oneline -5`. A background batch the board says is running: check its `test-logs/div/<label>/run.txt` for `finished`.
+3. Check the worktree matches the board: `git status --short`, `git log --oneline -5`. A background batch the board says is running: check the last line of its `test-logs/div/<label>/run.txt`: `finished`, or `failed` with the runs named (and any runs with script errors).
 4. **start** only: write the mission prompt into BOARD → Mission (verbatim, or its scope and authority lines). Then seed the backlog (step 1). If the mission names branches to include and `sprint.ps1 start` didn't merge them, merge them now (`git merge --no-ff <branch>`) and run the gate.
 
 ## Authority (what you may decide)

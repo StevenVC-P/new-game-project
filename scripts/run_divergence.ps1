@@ -47,7 +47,13 @@ foreach ($Condition in $Conditions) { foreach ($Policy in $Policies) { foreach (
 
 function Get-FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) }
 
+$Total = $Jobs.Count
 $Running = @()
+# A run that exits non-zero or can't load its scripts (a fresh worktree run before its import pass
+# dies this way, yet used to be reported as finished) counts as failed. A runtime script error
+# doesn't stop the run, but it aborts that day's loop, so it is named as a warning.
+$Failed = @()
+$Erred = @()
 $Timer = [System.Diagnostics.Stopwatch]::StartNew()
 while ($Jobs.Count -gt 0 -or $Running.Count -gt 0) {
 	while ($Jobs.Count -gt 0 -and $Running.Count -lt $Parallel -and (Get-FreeMB) -ge $MinFreeMB -and (Get-GodotCount) -lt $Limit) {
@@ -64,8 +70,19 @@ while ($Jobs.Count -gt 0 -or $Running.Count -gt 0) {
 	foreach ($Run in $Running) {
 		if (-not $Run.process.HasExited) { $Still += $Run; continue }
 		Write-Host ("done   {0} exit {1} in {2:n0} s" -f $Run.job.name, $Run.process.ExitCode, ((Get-Date) - $Run.started).TotalSeconds)
+		$ErrLog = Join-Path $OutDir "$($Run.job.name).log.err"
+		$HasErr = Test-Path -LiteralPath $ErrLog
+		if ($Run.process.ExitCode -ne 0 -or ($HasErr -and (Select-String -LiteralPath $ErrLog -Pattern "Parse Error|Could not find type|Failed to load script" -Quiet))) { $Failed += $Run.job.name }
+		elseif ($HasErr -and (Select-String -LiteralPath $ErrLog -Pattern "SCRIPT ERROR" -Quiet)) { $Erred += $Run.job.name }
 	}
 	$Running = $Still
 }
-Add-Content -LiteralPath (Join-Path $OutDir "run.txt") -Value ("finished $(Get-Date -Format s) after {0:n0} s" -f $Timer.Elapsed.TotalSeconds)
-Write-Host ("All runs finished in {0:n0} s: {1}" -f $Timer.Elapsed.TotalSeconds, $OutDir)
+if ($Failed.Count -gt 0) {
+	$Summary = "failed {0} of {1} runs $(Get-Date -Format s) after {2:n0} s: {3}" -f $Failed.Count, $Total, $Timer.Elapsed.TotalSeconds, ($Failed -join ", ")
+} else {
+	$Summary = "finished {0} runs $(Get-Date -Format s) after {1:n0} s" -f $Total, $Timer.Elapsed.TotalSeconds
+}
+if ($Erred.Count -gt 0) { $Summary += "; script errors (see .log.err) in {0}: {1}" -f $Erred.Count, ($Erred -join ", ") }
+Add-Content -LiteralPath (Join-Path $OutDir "run.txt") -Value $Summary
+Write-Host ("{0}: {1}" -f $Summary, $OutDir)
+if ($Failed.Count -gt 0) { exit 1 }
