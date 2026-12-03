@@ -325,7 +325,11 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 	for household: Household in ordered:
 		if int(sold.get(household.id, 0)) > 0:
 			weights[household.id] = float(sold[household.id]) * get_haggle_weight(household)
-	var earned: Dictionary = split(mini(spare_food, int(round(float(traded) * price))), weights, ordered)
+	# A purchase whose price rounds to nothing doesn't happen: no family hands over wood for no food.
+	var payment: int = mini(spare_food, int(round(float(traded) * price)))
+	if payment <= 0:
+		return
+	var earned: Dictionary = split(payment, weights, ordered)
 	# Goods stay in the store: the sellers' wood becomes the community's, and the community's food theirs.
 	for household: Household in ordered:
 		var units: int = int(sold.get(household.id, 0))
