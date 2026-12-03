@@ -13,12 +13,12 @@ extends RefCounted
 # the build before that change (or accept the change) and say why in the commit.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
+const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 const HuntingTest = preload("res://tests/hunting_grounds_validation.gd")
 
-const REFERENCE_MD5: String = "29b6fe3c15bf5cfd507448ed13746607"
+# Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 29b6fe3c15bf5cfd507448ed13746607 passed at 34462da; stripping a superset of fields changes the hash, not the town.
+const REFERENCE_MD5: String = "ce8ad0750a75ebadb67aff0ee53fb0c7"
 const DAYS: int = 240
-# Saved City fields IND1b added: not in the reference build's saves.
-const ADDED_CITY_FIELDS: Array[String] = ["pottery"]
 
 static func profile(calling: String) -> Dictionary:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -73,11 +73,5 @@ static func play(city: City, days: int = DAYS) -> void:
 			city.advance_household_lifecycle_month()
 
 # The town's saved state less IND1b's added fields.
-static func strip(data: Dictionary) -> Dictionary:
-	var stripped: Dictionary = data.duplicate(true)
-	for key: String in ADDED_CITY_FIELDS:
-		(stripped["fields"] as Dictionary).erase(key)
-	return stripped
-
 static func fingerprint(city: City) -> String:
-	return var_to_str(strip(GameState.capture_city(city))).md5_text()
+	return var_to_str(SprintAddedFields.strip(GameState.capture_city(city))).md5_text()
