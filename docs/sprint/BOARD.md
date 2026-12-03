@@ -59,6 +59,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| POL1dM | sim-scientist (sonnet) | sprint/2026-11-27/pol1d | ngg-s-pol1d | tests/sim/divergence_check.gd (policy_selective stand-in), test-logs/div/POL1dM, docs/sprint/results/POL1dM_measure.md | 2026-12-03 |
 | WOOD2 (slices 1-2) | godot-engineer (sonnet; opus review: cross-system scoring) | sprint/2026-11-27/wood2 | ngg-s-wood2 | family_wood.gd (new), household_economy, family_initiative, town_market, household.gd fields, economy_balance (new constants), tests/wood_reckoning_validation.gd, sprint_added_fields, TESTING, ARCHITECTURE | 2026-12-03 |
 
 ## Done
@@ -128,6 +129,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - IND1: raw wool meets the clothing need directly; clay serves only bricks; nothing preserves food (fish, game, meat lose half in about 115 days); callings such as "Of the Loom" and "Of the Deep Earth" have little or no work to draw to.
 
 ## Waiting on the owner
+- POL1d (2026-12-03, brief `docs/sprint/briefs/POL1d_closed_towns.md`; asked after POL1dM reports): closing a town means total refusal, or selective (welcome families who share the town's values while food holds)? Value screening and a yearly quota from Hamlet (changes the approved tier table)? Heed rising with shared values (new cross-system effect)?
 Asked 2026-12-02 (evidence: `docs/sprint/results/TM3_measure.md`; together the four cut cold family-days significantly, p = 0.039, with nothing worse beyond noise; they don't lift growth).
 - **Answered 2026-12-03: W1 (tool reserve), W2 (commons buys wood), W4 (fuel reserve ahead) become player options**, not fixed defaults. Off (today's play) until built as settings: WIN1 (brief first, systems-designer). Each must become a saved City field before it is a player setting.
 - W3 (open; explained 2026-12-03): today, the homes that need wood from the store all go cold on a short day, even when the store had enough for some; W3 warms as many as it can, rotating to the coldest. The owner had assumed homes were already warmed one by one; awaiting a yes/no. Recommended: yes.
