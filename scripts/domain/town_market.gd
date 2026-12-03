@@ -335,11 +335,12 @@ static func get_community_wood_want(city: City) -> int:
 	if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
 		# WOOD2: the community buys for the families who will draw (their planned gaps), in place of a
 		# month of every hearth it warms.
-		# A month of each drawer's gap, not the whole of it: its gap is the need to winter's end, and
-		# spring's market would otherwise spend the community's spare food on all of it at once.
-		var share: float = minf(1.0, days / float(FamilyWood.get_days_left(city)))
+		# A month of each drawer's gap, not the whole of it: its gap is the need over its planning
+		# horizon, and a long-horizon family's market would otherwise spend the community's spare food on
+		# all of it at once.
 		for household: Household in city.households:
-			hearths += float(household.wood_gap) * share if household.wood_plan == FamilyWood.DRAW else 0.0
+			if household.wood_plan == FamilyWood.DRAW:
+				hearths += float(household.wood_gap) * minf(1.0, days / float(FamilyWood.get_horizon_days(household)))
 	else:
 		for household: Household in city.households:
 			var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)

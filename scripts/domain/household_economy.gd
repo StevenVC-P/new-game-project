@@ -404,6 +404,8 @@ static func advance_month(city: City) -> void:
 		return
 	# WOOD2 (meta "wood_reckoning"): each family's wood plan first, which its side-work choice reads.
 	FamilyWood.advance_month(city)
+	# WOOD2c: then, once a month, what families hold beyond their plans is shared or given.
+	FamilyWood.share_surplus(city)
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)

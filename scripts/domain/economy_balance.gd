@@ -574,8 +574,28 @@ const WOOD_COMMON_STORES_WEIGHT: float = 0.5
 const WOOD_COIN_MINDED_WEIGHT: float = 0.5
 const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
 const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
-# A thrifty family plans for this much more than its need, a point of strength.
-const WOOD_THRIFTY_PAD: float = 0.15
+# Planning horizon (WOOD2c, owner 2026-12-03): a family plans its wood over 1, 3, 6 or 12 months, by its
+# values (FamilyWood.get_horizon_months). The horizon replaces the old need-to-winter's-end and the thrifty
+# pad on it. Each strength point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one
+# in WOOD_HORIZON_SHORT pulls it shorter; the net picks the step, so a family with neither plans a season.
+const WOOD_HORIZON_MONTHS: Array[int] = [1, 3, 6, 12]
+const WOOD_HORIZON_NEUTRAL_STEP: int = 1
+const WOOD_HORIZON_LONG: Dictionary = {
+	"thrifty": "it puts by for the long run",
+	"cautious": "it plans for the worst",
+	"fatalistic": "it expects hard times",
+	"rooted": "it means to be here for years",
+}
+const WOOD_HORIZON_SHORT: Dictionary = {
+	"lavish": "it spends what it has",
+	"daring": "it trusts the next season to provide",
+	"hopeful": "it expects things to turn out",
+	"wanderlust": "it may not stay",
+}
+# Surplus beyond its planned need (WOOD2c): each month a sharing family gives this share of the surplus,
+# a point of strength, to kin and neighbours whose hearths are short; a common-stores family gives the same
+# share to the community's store. Acquisitive families only sell (get_offers).
+const WOOD_SHARE_SURPLUS_PER_STRENGTH: float = 0.1
 # Side work: a family whose plan is to gather gives it up to this much extra pull, by the share of
 # its need the gap is. Taking up woodcutting (get_work_desire): "it is short wood and could cut its own".
 const WOOD_PLAN_MAKE_WEIGHT: float = 2.0
