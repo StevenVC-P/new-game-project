@@ -548,6 +548,12 @@ const WORKSHOP_INPUT_MARKET_DAYS: int = 30
 # owner decision 3 in docs/BUILDER_DIRECTION.md).
 const TOOL_RESERVE_DAYS: float = 90.0
 
+# --- The community buys wood (WOOD1, behind the city meta "community_buys_wood"; TownMarket.community_buys_wood) ---
+# On market day the community buys from families' spare wood the hearths' reserve plus this many days of
+# the hearths it warms and of its working toolmakers' wood: a month, one market day to the next, as
+# WORKSHOP_INPUT_MARKET_DAYS (WOOD1's trace: families hold 1-5% of the food a market buyer must keep).
+const COMMUNITY_WOOD_DAYS: int = 30
+
 # --- The food limit's real causes (FOOD2, behind metas; docs/sprint/briefs/FOOD1_food_limit.md) ---
 # "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
 # as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
