@@ -58,3 +58,58 @@ Logs: `test-logs/run/*-smoke_b1_on`, `*-smoke_b3_on`.
 1. **Decision 3, the tool reserve:** the evidence supports it. It moves the year's spare tools from carving to the winter's upkeep, and the hardship stays. *Recommended:* yes, behind the meta, until a matched batch measures it.
 2. **The deeper drain is wood ownership in the cold seasons.** Woodcutters' shares hold over 90% of the town's wood while the toolmakers stand idle. TOOLS2's `workshop_inputs_at_market` should let a toolmaker buy that wood, but TM1 found it adds nothing. Why it doesn't buy in winter isn't traced yet: it's the next question, before a decision on whether toolmakers may draw on the hearths' reserve for upkeep tools (survival first, S3 review).
 3. **Carving goes quiet under the reserve** in towns that don't bank a season's upkeep. That is what the decision asks for, but the household-goods need will show it.
+
+## WOOD1: why the toolmaker can't buy wood, and the community buying it (2026-11-29)
+Status: built behind the city meta `community_buys_wood` (off by default; default play unchanged).
+
+**Trace.**
+- Probe: `tests/sim/wood_market_probe.gd`, which adds a monthly `[WOOD1] M` line to the drain probe's season lines. Each line shows, before the market day:
+  - each toolmaker's wood, keep (by part), want and food budget;
+  - each group's wood share, keep and offers;
+  - every family's food budget.
+  After the market it shows what cleared, and over the month the toolmakers' days by what limited their wood.
+- Runs: both seeds with `upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,tool_reserve`. Logs: `test-logs/run/*-wood_b1_base` and `*-wood2_b3_base`.
+
+What the trace shows:
+- **The want is there.** In winter the toolmakers want 80-138 wood each: their own hearth's 90 days (20-78) plus `workshop_inputs_at_market`'s month of inputs (60).
+- **Supply isn't the problem.** Woodcutters' keeps are only their own hearths' 90 days (78-255 wood in total), and families offer 700-1,760 wood beyond their keeps.
+- **Nobody can pay.** The toolmakers' food budget is 0 every month in both towns, because they hold no food at all.
+  - balanced_3: no family in town has any budget in any month of 3 years. Families hold 9-213 food against market keeps (60 days) of 600-4,110, while the community holds up to 5,787. So the market never trades anything (`market_traded` is empty for the whole run).
+  - balanced_1: wood trades 11-80 units a month, all bought by families other than the toolmakers.
+- **The hearths' reserve applied to private shares is minor.**
+  - Days when a toolmaker's own wood was cancelled by the hearths' shortfall (`community − reserve + own < 2`): 0-57 of 90 toolmaker-days a month, because toolmakers rarely hold wood.
+  - The reserve counts every hearth, including those that burn their own wood (balanced_1, winter 4: 137 against 99-103 for the hearths the community actually warms). That doesn't bind either: the community held 6-69 wood.
+- **Timing isn't the cause.** The market is monthly, and the input want is already a month.
+
+**Cause:** the market's medium is food, and under the shared compact the food is the community's. Families never hold food beyond a 60-day keep, so the wood that families own can't reach the workshop whose output the community relies on.
+
+**Fix (`community_buys_wood`, `TownMarket.community_buys_wood`).**
+- After the families' market, the community buys from families' remaining offers (beyond their own keeps): the hearths' reserve, plus a month (`COMMUNITY_WOOD_DAYS` 30) of the hearths it warms and of its working toolmakers' wood, less the wood it holds.
+- It pays at the market's wood price from its food beyond the table's reserve (`TownCommons.get_reserve`). Sellers share the food by units sold (Hagglers weigh more). Goods stay in the store.
+- Survival first holds: the bought wood fills the hearths' reserve before a toolmaker draws. Buying for the toolmaker alone would be burned first, so the community buys for both.
+- Rules: `tests/community_wood_validation.gd`. With the meta off, TOOLR's reference town matches field for field.
+- Also, the reviewer's change: City's reserve line subtracts `TownFuel.get_reserve(self, "tools")` as well.
+
+**Smoke** (one seed each, direction only; both arms with the four metas above; on adds `community_buys_wood`):
+
+| | balanced_1 base | balanced_1 on | balanced_3 base | balanced_3 on |
+|---|---|---|---|---|
+| People, years 1/2/3/4 | 41/100/203/326 | 41/100/208/311 | 54/137/119 | 54/152/**224** |
+| Tools made, winter of year 2 / 3 / 4 | 181/54/0 | 181/**143**/0 | 0/0 | **124**/0 |
+| Toolmaker-days short of wood, winter of year 3 (b1) or 2 (b3) | 231 of 270 | 165 | 270 of 270 | 150 |
+| Workplaces by hand, mean over the last winter (food) | 0.0 (0.0) | **16.8 (12.5)** | 20.5 (15.5) | **0.5 (0.4)** |
+| By hand at the end | 0 of 84 | 44 of 71 | 26 of 31 | 14 of 68 |
+| Wood bought, families and community, by year | 60/147/257/548 | 60/147/860/1,655 | 0/0/0 | 380/2,421/3,849 |
+| Food made/eaten, last 365 days | 1.16 | 1.09 | 0.62 | 1.10 |
+
+- **balanced_3 (no market at all before):** the toolmakers work through winter 2, the town nearly doubles by year 3, and its last winter has almost no hand work. Its year-3 winter still made 0 tools.
+- **balanced_1 (a little market before): the cost shows.** By year 4 the community has bought every family's spare wood: offers fall to 0 from spring of year 4. The woodcutters cut 45% less (606/478/616/945 a season against 1,089/871/913/1,721). In winter 4 the community holds 11,000-15,000 food but only 6-69 wood against a hearths' reserve of 132-137, so the toolmakers are short of wood all 270 days. Hand work and missed upkeep are worse than base (210 missed against 98), and the town ends 15 people smaller.
+  - The likely cause is working to need (`HouseholdEffort`): paid in food, the woodcutters need to work less. Not traced.
+  - Toolmakers also made fewer tools in summer and autumn of year 4 (180-188 against 295-313) with few short days. Not traced either.
+
+**For the owner.**
+1. **The market can't serve a shared town.** Its buyers must hold food beyond 60 days of their own, and under the shared compact they never do. That stalls every exchange TOOLS2 relies on (tools as well as wood).
+2. **`community_buys_wood` is a measured option, not a recommendation.** It rescues a town where nothing trades (balanced_3), and costs one where the community's buying meets working to need (balanced_1). *Recommended next:*
+   - trace the woodcutters' effort under the meta;
+   - consider the community buying no more than one market day's worth, or only for the toolmakers' month beyond the hearths' reserve;
+   - then run a matched batch before any default.

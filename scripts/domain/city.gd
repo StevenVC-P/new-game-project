@@ -1543,7 +1543,7 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
 		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
 		if input_key == "tools" and has_meta(TOOL_RESERVE):
-			usable = maxi(0, TownLedger.get_community(self, "tools") - get_tool_reserve())
+			usable = maxi(0, TownLedger.get_community(self, "tools") - TownFuel.get_reserve(self, "tools") - get_tool_reserve())
 		if worker != null:
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))

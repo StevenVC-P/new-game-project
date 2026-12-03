@@ -273,6 +273,68 @@ static func hold(city: City) -> void:
 			household.market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
+	if city.has_meta(COMMUNITY_BUYS_WOOD):
+		community_buys_wood(city, ordered)
+
+# --- The community buys wood (WOOD1, city meta "community_buys_wood"; docs/sprint/briefs/TOOLR_tool_reserve.md) ---
+# Under a compact the families who could pay at market hold almost no food of their own (it is the
+# community's), so the woodcutters' spare wood never sells, while the community's own wood goes to the
+# hearths and its toolmakers stand idle. Under the meta, after the families' market, the community buys
+# from what families still offer: enough for the hearths' reserve, a month of the hearths it warms, and
+# a month of its working toolmakers' wood, less what it holds. It pays at the market's wood price from
+# its food beyond the table's reserve (TownCommons.get_reserve); sellers share the food by what each
+# sold. Survival first still holds: the hearths' reserve fills before a toolmaker draws.
+const COMMUNITY_BUYS_WOOD: String = "community_buys_wood"
+
+# The wood the community would buy today (0 or more).
+static func get_community_wood_want(city: City) -> int:
+	if not TownFuel.is_on(city):
+		return 0
+	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
+	var season: int = city.get_season_index()
+	var hearths: float = 0.0
+	for household: Household in city.households:
+		var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)
+		hearths += maxf(0.0, TownFuel.get_household_need(city, household, season) * days - own)
+	var workshops: float = 0.0
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
+			workshops += city.get_base_building_output_amount(building.type) * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * days
+	var target: int = TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
+	return maxi(0, target - TownLedger.get_community(city, "wood"))
+
+static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
+	var want: int = get_community_wood_want(city)
+	var price: float = get_price(city, "wood")
+	var spare_food: int = TownLedger.get_community(city, "food") - TownCommons.get_reserve(city)
+	var can: int = mini(want, int(floor(float(spare_food) / price)))
+	if can <= 0:
+		return
+	var offered: Dictionary = {}
+	var supply: int = 0
+	for household: Household in ordered:
+		var units: int = int(floor(float(maxi(0, int(get_offers(city, household).get("wood", 0)))) * get_market_share(household)))
+		if units > 0:
+			offered[household.id] = units
+			supply += units
+	var traded: int = mini(can, supply)
+	if traded <= 0:
+		return
+	var sold: Dictionary = allocate(offered, supply, traded, ordered)
+	var weights: Dictionary = {}
+	for household: Household in ordered:
+		if int(sold.get(household.id, 0)) > 0:
+			weights[household.id] = float(sold[household.id]) * get_haggle_weight(household)
+	var earned: Dictionary = split(mini(spare_food, int(round(float(traded) * price))), weights, ordered)
+	# Goods stay in the store: the sellers' wood becomes the community's, and the community's food theirs.
+	for household: Household in ordered:
+		var units: int = int(sold.get(household.id, 0))
+		if units <= 0:
+			continue
+		TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") - units)
+		TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + int(earned.get(household.id, 0)))
+		household.market_sales += units
+	city.market_traded["wood"] = int(city.market_traded.get("wood", 0)) + traded
 
 static func scale(amounts: Dictionary, share: float) -> Dictionary:
 	var scaled: Dictionary = {}
