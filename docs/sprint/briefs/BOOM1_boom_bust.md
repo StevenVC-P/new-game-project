@@ -166,3 +166,28 @@ Fixes 2-4 come after, each measured on its own against that baseline.
 - **What it rests on:** three towns traced, two `no_winter_fuel` counterfactuals and one Communal run, each a single run whose arms diverge from year 1.
 - **Cheapest check:** fix 0 on HARN2's harness, then rerun TM2's FIX boom arm (12 towns). Count the towns whose `cold_hearths` limit comes before `collapse`, and the winters where hearths go cold with families' wood above the community's.
 - **Coordination:** another engineer's run of `tests/sim/wood_market_probe.gd` (in `ngg-s-toolr`) seems to be tracing the same market gap (TOOLR's open question 2), so compare notes before building fix 2.
+
+## FUEL1 built (2026-12-02): fixes 0, 1, 3 and 4
+Status: built on `sprint/2026-11-27/fuel1`, each behind its own city meta, off by default; default play unchanged (FUEL1's autumn-and-winter reference town, `tests/winter_wood_reference_town.gd`, and TOOLR's match field for field). Fix 2 was already built as WOOD1's `community_buys_wood`.
+
+- **Fix 0, harness** (`tests/sim/growth_pressure_check.gd`, test only, readings pure): stores give `wood_community`, `wood_families`, `wood_woodcutters`, `fuel_days_community`, `fuel_days_families` and `fuel_reserve` (`fuel_days` stays the whole store's, comparable with HARN2's logs); SEASON lines give `tools_made`; LIMIT detects `cold_hearths`: hearths short on 20 or more days of a month while families' own wood exceeds the community's, with the month's cold family-days and their share.
+- **Fix 1, `fuel_card_shows_holders`** (`SidebarOverviewPage.get_fuel_holders_card`, under a compact): the card weighs the wood that can warm the hearths (the community's, and what each family holds up to its own hearth's need) and the community's part of the coming wood against the coming need; names who holds the town's wood; offers "More wood to the community" (`change_compact_rate`, wood) and "Release more", and the reserve ahead when it holds wood back.
+- **Fix 3, `hearths_warm_in_part`** (`TownFuel.burn`, `warm_in_part`). **This changes S3's stated rule** ("every hearth goes short alike"); the director took that call, behind the meta. On a short day the wood that reached non-hoarding hearths warms them one by one: in danger first, then the largest needs, then family id (a fixed order, no noise); a hearth the wood left can't cover is passed over for smaller ones. The warmth readers read each family's `cold_today` and `cold_days_this_month`, unchanged.
+- **Fix 4, `fuel_reserve_ahead`** (`TownFuel.get_reserve_ahead`): from autumn the reserve is at least the hearths' need from the community to winter's end (each family's own wood off its own hearth), less the wood work's expected output to the community (today's pace, `WOOD_SEASON_YIELD`, the compact's wood rate), capped at `FUEL_RESERVE_AHEAD_CAP_DAYS` (90, the families' own 90-day hearth keep) of the hearths' winter need. Its readers follow: workshops, `TownMarket`'s workshop draw, and `community_buys_wood`'s want (it buys toward the shortfall). Builders and upkeep are not held back.
+- Rules: `tests/winter_wood_validation.gd`.
+
+**Smoke** (one run each, direction only; TM2's FIX arm, `--arrivals=4 --years=6`; "on" adds `fuel_card_shows_holders,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood`; the arms diverge from year 1). Logs: `test-logs/run/20261202-1847*-smoke-*`.
+
+| | forested_1 FIX | forested_1 on | balanced_3 FIX | balanced_3 on |
+|---|---|---|---|---|
+| People, years 1-6 | 28/88/45/15/8/2 | 25/90/55/55/42/**37** | 54/140/75/39/13/4 | 42/137/**202**/69/44/29 |
+| Cold family-days, winters 2/3/4 | 1,720/143/321 | **93**/93/603 | 2,414/1,985/427 | **0**/3,219/3,409 |
+| Tools made, winters 2/3/4 | 0/43/5 | 12/0/0 | 0/0/38 | **150**/0/0 |
+| Farms by hand, winter 2 (3) | 7 of 13 (2 of 10) | 3 of 12 (0 of 10) | 4 of 13 (4 of 12) | 0 of 12 (16 of 25) |
+| Hunger and cold deaths, years 3-6 (cold) | 20 (0) | 36 (3) | 59 (5) | 141 (48) |
+| `cold_hearths` first day | d659 | d1439 | d659 | d1049 |
+
+- **The first boom winter is answered.** In both towns its cold falls to almost nothing and the toolmakers work, and neither town collapses in year 3. balanced_3 grows to 202.
+- **The bust is delayed and smaller in forested_1 (37 at year 6 against 2), delayed and bigger in balanced_3.** balanced_3's year-3 winter meets the wood wall again at 202 people: the community holds 29 wood, families 549 (woodcutters 440), cold 3,219 family-days, no tools made, 16 of 25 farms by hand. It falls to 69 with 76 hunger and 21 cold deaths in year 4.
+- **The costs:** from year 3 the toolmakers make almost nothing in autumn or winter in both "on" towns (the reserve ahead takes the community's wood first, as the brief warned), so hand work stays high. With hearths warmed in part, cold falls on the same families day after day, and cold deaths rise (balanced_3: 48 against 5 over years 3-6). Not traced: whether the fixed order concentrates cold into severe months, or the town is simply larger.
+- **Not measured:** each meta alone. The card's lever (the compact's wood rate) needs the steward arm from "First milestone".

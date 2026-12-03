@@ -774,6 +774,8 @@ static func get_fuel_card(city: City) -> Dictionary:
 	var cold: int = city.households.filter(func(h: Household) -> bool: return h.cold_today).size()
 	var wood: int = int(city.resources.get("wood", 0))
 	var coming: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * horizon
+	if city.has_meta(FUEL_CARD_SHOWS_HOLDERS) and TownCompact.is_set(city):
+		return get_fuel_holders_card(city, horizon, need, cold, coming)
 	if cold == 0 and float(wood) + coming >= need:
 		return {}
 	var lines: Array = []
@@ -783,6 +785,65 @@ static func get_fuel_card(city: City) -> Dictionary:
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
 	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
 	var buttons: Array = []
+	if city.influence.enabled:
+		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
+	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)
+
+# The hearths' wood, honestly (FUEL1, fix 1 of docs/sprint/briefs/BOOM1_boom_bust.md; meta
+# "fuel_card_shows_holders", off by default; FOOD2's food card is the pattern). Under a compact a
+# family's own wood warms only its own hearth (TownFuel.burn), so the wood that can warm the hearths is
+# the community's and what each family holds for its own hearth, not woodcutters' stock beyond it. The
+# card weighs that, and the community's part of the wood work's coming output, against the hearths'
+# coming need; says who holds the town's wood; and offers the compact's wood rate and the release.
+const FUEL_CARD_SHOWS_HOLDERS: String = "fuel_card_shows_holders"
+
+static func get_fuel_holders_card(city: City, horizon: int, need: float, cold: int, coming: float) -> Dictionary:
+	var season: int = city.get_season_index()
+	# Days of each season in the horizon, as TownFuel.get_need_over counts them.
+	var season_days: Array[int] = [0, 0, 0, 0]
+	for i in range(horizon):
+		season_days[clampi(posmod(city.get_day_of_year() - 1 + i, Calendar.DAYS_PER_YEAR) / Calendar.DAYS_PER_MONTH / 3, 0, 3)] += 1
+	var community: int = TownLedger.get_community(city, "wood")
+	var for_own: float = 0.0
+	var families: int = 0
+	var cutters: int = 0
+	for household: Household in city.households:
+		var own: int = TownLedger.get_share(household, "wood")
+		families += own
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_WOOD:
+			cutters += own
+		var hearth: float = 0.0
+		for s in range(4):
+			if season_days[s] > 0:
+				hearth += TownFuel.get_household_need(city, household, s) * float(season_days[s])
+		for_own += minf(maxf(0.0, float(own) - household.share_fuel_owed), hearth)
+	var rate: float = TownCompact.get_category_rate(city, TownCompact.WOOD)
+	var hearths_wood: float = float(community) + for_own
+	if cold == 0 and hearths_wood + coming * rate >= need:
+		return {}
+	var lines: Array = []
+	if cold > 0:
+		lines.append("%d famil%s no firewood. A cold hearth costs working days, and hardship builds." % [cold, "y has" if cold == 1 else "ies have"])
+	lines.append("The hearths will burn about %d wood in the coming season. What can warm them is %d: the community's %d, and %d families hold for their own hearths." % [roundi(need), roundi(hearths_wood), community, roundi(for_own)])
+	var total: int = community + families
+	if total > 0 and families > community:
+		if cutters >= families / 2:
+			lines.append("The woodcutters' families hold %d of the town's %d wood; the community holds %d. Under the compact a family's own wood warms only its own hearth." % [cutters, total, community])
+		else:
+			lines.append("Families hold %d of the town's %d wood as their own; the community holds %d. Under the compact a family's own wood warms only its own hearth." % [families, total, community])
+	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
+	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
+	var reserve: int = TownFuel.get_reserve(city, "wood")
+	if city.has_meta(TownFuel.FUEL_RESERVE_AHEAD) and season >= TownFuel.AHEAD_FROM_SEASON and reserve > 0:
+		lines.append("Workshops leave %d of the community's wood for the winter's hearths, so toolmaking waits on it." % reserve)
+	var buttons: Array = []
+	if rate < 1.0:
+		lines.append("The compact gives the community %d%% of the wood families cut. A larger share warms more hearths, and the woodcutters keep less of their own." % roundi(100.0 * rate))
+		buttons.append({"text": "More wood to the community", "action": {"action": "change_compact_rate", "category": TownCompact.WOOD, "steps": 1}})
+	if TownRelease.is_on(city) and TownRelease.get_release(city) < 1.0:
+		lines.append("The community opens %d%% of what it holds to families, and keeps %d wood back for families in danger; releasing more opens it to all." % [roundi(100.0 * TownRelease.get_release(city)), TownRelease.get_held_back(city, "wood")])
+		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
 	if city.influence.enabled:
 		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
 	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)

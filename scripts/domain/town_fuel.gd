@@ -5,9 +5,10 @@ extends RefCounted
 # seasons every household's hearth burns wood from the common store, more the colder the season at
 # the town's site, the more people it keeps warm, and the rougher its shelter (EconomyBalance, Winter
 # fuel). So winter fuel competes with building and toolmaking for the town's wood, and a timber-poor
-# cold site pays for it. When the store can't cover the day's need, every hearth goes short alike:
-# the families lose some working days and, after enough cold days in a month, hardship builds as it
-# does in hunger (HouseholdMigration). Families answer it through their own reasoning: the town's
+# cold site pays for it. When the store can't cover the day's need, every hearth goes short alike
+# (under the meta "hearths_warm_in_part", FUEL1, the wood burned warms the hearths it covers and only
+# the rest go short): the families lose some working days and, after enough cold days in a month,
+# hardship builds as it does in hunger (HouseholdMigration). Families answer it through their own reasoning: the town's
 # coming fuel need counts in the wood they judge it will use (FamilyInitiative.get_use), and a
 # family whose hearth went cold gives time to gathering wood (HouseholdEconomy).
 #
@@ -109,14 +110,60 @@ static func burn(city: City) -> void:
 	for household: Household in hoarders:
 		from_store[household.id] = burn_own_share(city, household, float(from_store[household.id]) * (1.0 - fed))
 	# Short: the warmth missed today is gone, not owed, so nothing is carried; every hearth that needs
-	# fuel from the store goes cold today.
+	# fuel from the store goes cold today (S3), or, under "hearths_warm_in_part", only those the burned
+	# wood couldn't warm.
 	city.fuel_carry = 0.0
 	city.fuel_short_days += 1
+	var cold: Array[Household] = []
+	var cold_need: Array[float] = []
 	for household: Household in city.households:
-		var needs_store: bool = float(from_store[household.id]) > 0.0 if TownCompact.is_set(city) else get_household_need(city, household, season) > 0.0
-		if needs_store:
-			household.cold_today = true
-			household.cold_days_this_month += 1
+		var hearth: float = float(from_store[household.id]) if TownCompact.is_set(city) else get_household_need(city, household, season)
+		if hearth > 0.0:
+			cold.append(household)
+			cold_need.append(hearth)
+	if city.has_meta(HEARTHS_WARM_IN_PART):
+		cold = warm_in_part(cold, cold_need, hoarders, fed)
+	for household: Household in cold:
+		household.cold_today = true
+		household.cold_days_this_month += 1
+
+# FUEL1 (fix 3 of docs/sprint/briefs/BOOM1_boom_bust.md; director's call, behind the city meta
+# "hearths_warm_in_part", off by default): on a short day the wood the store gave warms the hearths it
+# covers, one by one, instead of none. Hoarders already made up their own (above), so the wood that
+# reached the others is their share `fed` of what they needed. Hearths in danger (TownCommons.is_in_danger)
+# come first, then the largest needs, then by family id: a fixed order, so the same state warms the same
+# hearths. A hearth the wood left can't cover is passed over for smaller ones after it. Returns the
+# hearths that stay cold, in town order.
+const HEARTHS_WARM_IN_PART: String = "hearths_warm_in_part"
+
+static func warm_in_part(needy: Array[Household], needs: Array[float], hoarders: Array[Household], fed: float) -> Array[Household]:
+	var order: Array = []
+	var others: float = 0.0
+	for i in range(needy.size()):
+		if hoarders.has(needy[i]):
+			continue
+		order.append([needy[i], needs[i]])
+		others += needs[i]
+	var left: float = others * fed
+	order.sort_custom(func(a: Array, b: Array) -> bool:
+		var danger_a: bool = TownCommons.is_in_danger(a[0])
+		var danger_b: bool = TownCommons.is_in_danger(b[0])
+		if danger_a != danger_b:
+			return danger_a
+		if float(a[1]) != float(b[1]):
+			return float(a[1]) > float(b[1])
+		return (a[0] as Household).id < (b[0] as Household).id)
+	var warmed: Dictionary = {}
+	for entry: Array in order:
+		# The small epsilon keeps a hearth whose need the wood exactly covers from going cold by rounding.
+		if float(entry[1]) <= left + 0.000001:
+			left -= float(entry[1])
+			warmed[(entry[0] as Household).id] = true
+	var cold: Array[Household] = []
+	for household: Household in needy:
+		if not warmed.has(household.id):
+			cold.append(household)
+	return cold
 
 # Burns what it can of a family's own wood (TownLedger) for its hearth's need today; returns what
 # it still needs from the store. Whole units leave the store as the fractions add up.
@@ -146,11 +193,51 @@ static func skips_work(city: City, household: Household) -> bool:
 # take only what lies beyond FUEL_RESERVE_DAYS of the hearths' need, so the day's wood warms families
 # before it becomes tools. Survival first, as the protected reserve keeps tools for upkeep. Builders
 # are not held back: a better woodcutter or a proper home is how a cold town gets warm. Nothing kept
-# of other goods, or when nothing burns.
+# of other goods, or when nothing burns. Under "fuel_reserve_ahead" (below) it is at least the coming
+# winter's shortfall from autumn on. Readers: City.apply_input_output_production (workshops),
+# TownMarket (what the community can sell a workshop, and what it buys under "community_buys_wood").
 static func get_reserve(city: City, good: String) -> int:
 	if good != "wood" or not is_on(city):
 		return 0
-	return int(ceil(get_daily_need(city) * EconomyBalance.FUEL_RESERVE_DAYS))
+	var days_reserve: int = int(ceil(get_daily_need(city) * EconomyBalance.FUEL_RESERVE_DAYS))
+	if not city.has_meta(FUEL_RESERVE_AHEAD) or city.get_season_index() < AHEAD_FROM_SEASON:
+		return days_reserve
+	return maxi(days_reserve, get_reserve_ahead(city))
+
+# FUEL1 (fix 4 of docs/sprint/briefs/BOOM1_boom_bust.md; behind the city meta "fuel_reserve_ahead",
+# off by default): from autumn the hearths' reserve grows to the coming winter's expected shortfall, so
+# workshops leave a winter's wood in store as it comes in (BOOM1: nothing banked wood for the winter,
+# under either compact). The shortfall: what the hearths will need from the community to winter's end
+# (each family's own wood warms its own hearth first, as TownFuel.burn burns it), less what the town's
+# wood work is expected to bring the community meanwhile (today's pace, felling's seasons, the compact's
+# wood rate), capped at FUEL_RESERVE_AHEAD_CAP_DAYS of the hearths' winter need. Builders and upkeep
+# are still not held back.
+const FUEL_RESERVE_AHEAD: String = "fuel_reserve_ahead"
+const AHEAD_FROM_SEASON: int = 2
+
+static func get_reserve_ahead(city: City) -> int:
+	var day_of_year: int = city.get_day_of_year()
+	var days: int = Calendar.DAYS_PER_YEAR - (day_of_year - 1)
+	# Days left in each season to winter's end, and felling's yield over them.
+	var season_days: Array[int] = [0, 0, 0, 0]
+	var felling: float = 0.0
+	for i in range(days):
+		var season: int = clampi((day_of_year - 1 + i) / Calendar.DAYS_PER_MONTH / 3, 0, 3)
+		season_days[season] += 1
+		felling += EconomyBalance.WOOD_SEASON_YIELD[season]
+	var hearths: float = 0.0
+	var winter_need: float = 0.0
+	for household: Household in city.households:
+		var need: float = 0.0
+		for season in range(4):
+			if season_days[season] > 0:
+				need += get_household_need(city, household, season) * float(season_days[season])
+		var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed) if TownCompact.is_set(city) else 0.0
+		hearths += maxf(0.0, need - own)
+		winter_need += get_household_need(city, household, 3)
+	var coming: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * felling * TownCompact.get_rate(city, "wood")
+	var cap: float = winter_need * EconomyBalance.FUEL_RESERVE_AHEAD_CAP_DAYS
+	return int(ceil(clampf(hearths - coming, 0.0, cap)))
 
 # Days of fuel the store holds at today's need (INF when nothing burns now).
 static func get_fuel_days(city: City) -> float:
