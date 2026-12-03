@@ -190,7 +190,7 @@ static func get_buy(city: City, household: Household, gap: int, context: Diction
 	result["possible"] = true
 	return result
 
-# What the community can give from now over the planning horizon (the store now, the intake coming): the store's wood the release makes available,
+# What the community can give (the store now, and the intake coming to winter's end, whatever the family's horizon): the store's wood the release makes available,
 # and what the compact's share of the woodcutters' felling is expected to bring in
 # (TownFuel.get_coming_wood, as the fuel reserve reads it).
 static func get_supply(city: City) -> float:
@@ -388,7 +388,7 @@ static func share_surplus(city: City) -> void:
 			continue
 		var sharing: int = HouseholdCharacter.get_strength(household, "sharing")
 		if sharing > 0 and city.social != null:
-			var budget: int = int(floor(float(surplus) * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH * float(sharing)))
+			var budget: int = mini(surplus, int(floor(float(surplus) * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH * float(sharing))))
 			var neighbours: Array[Household] = city.social.get_kin(household)
 			for other: Household in city.social.get_neighbours(household):
 				if not neighbours.has(other):
