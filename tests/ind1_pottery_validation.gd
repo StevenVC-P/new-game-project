@@ -26,6 +26,7 @@ func run_all() -> void:
 	test_the_kiln_and_the_pit()
 	test_each_pot_takes_clay_and_wood()
 	test_a_worked_out_kiln_frees_its_family()
+	test_a_glut_stops_the_kiln()
 	test_kiln_wood_after_the_hearths()
 	test_pots_furnish_homes()
 	test_the_store_keeps_its_jars()
@@ -128,10 +129,14 @@ func make_over(type: String, days: int, wood: int) -> Dictionary:
 	city.buildings.append(building)
 	building.assign_household(family, Building.ASSIGNMENT_PLAYER)
 	city.update_household_assignments()
+	# Homes take the pots as they come, so no glut stops the kiln (test_a_glut_stops_the_kiln).
+	var pots: int = 0
 	for day in range(days):
 		city.resources["production_tick_count"] = day
 		city.apply_building_production(building)
-	return {"pottery": int(city.resources.get("pottery", 0)), "wood_used": wood - int(city.resources["wood"]), "building": building, "made": city.pottery.get("made", {})}
+		pots += int(city.resources.get("pottery", 0))
+		city.resources["pottery"] = 0
+	return {"pottery": pots, "wood_used": wood - int(city.resources["wood"]), "building": building, "made": city.pottery.get("made", {})}
 
 func test_the_kiln_and_the_pit() -> void:
 	var kiln: Dictionary = make_over(Building.BUILDING_POTTER, 300, 5000)
@@ -168,6 +173,25 @@ func test_a_worked_out_kiln_frees_its_family() -> void:
 	for _day in range(30):
 		city.apply_building_production(kiln)
 	_check(TownDeposits.is_worked_out(city, kiln) and kiln.assigned_household_id < 0, "a kiln with its clay worked out lets its family go")
+
+# A kiln fires only while the town holds less than NO_USE_STOCK pots beyond its jars (director's
+# call, IND1b review): no wood burnt on a glut; it fires again as homes draw the pots down.
+func test_a_glut_stops_the_kiln() -> void:
+	var city: City = town([Industries.META_POTTERY])
+	city.resources["food"] = 600
+	TownFood.reconcile(city)
+	var jars: int = TownFood.get_jars_wanted(city)
+	var kiln: Building = give(city, city.households[0], Building.BUILDING_POTTER, KILN_SITE)
+	city.resources["pottery"] = jars + FamilyInitiative.NO_USE_STOCK
+	var wood: int = int(city.resources["wood"])
+	for _day in range(10):
+		city.apply_building_production(kiln)
+	_check(int(city.resources["pottery"]) == jars + FamilyInitiative.NO_USE_STOCK and int(city.resources["wood"]) == wood, "%d pots beyond the jars: the kiln fires none and burns no wood" % FamilyInitiative.NO_USE_STOCK)
+	city.resources["pottery"] = jars + 20
+	for _day in range(20):
+		city.apply_building_production(kiln)
+	var held: int = int(city.resources["pottery"])
+	_check(held > jars + 20 and held <= jars + FamilyInitiative.NO_USE_STOCK, "drawn down, it fires again, up to the stock: %d beyond the jars" % (held - jars))
 
 # In the cold, the hearths' wood comes first (TownFuel.get_reserve): a kiln fires only with wood beyond it.
 func test_kiln_wood_after_the_hearths() -> void:

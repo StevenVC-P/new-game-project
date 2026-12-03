@@ -1513,6 +1513,11 @@ func apply_building_production(building: Building):
 	# what it cuts from the trees (TownWoodland.take_timber).
 	if output_amount > 0 and TownDeposits.draws_on_deposit(building) and not local_map.is_empty():
 		output_amount = mini(output_amount, TownDeposits.get_left_under(self, building))
+	# A potter (kiln or firing pit; IND1b, under ind1_pottery) fires only while the town holds less
+	# than FamilyInitiative.NO_USE_STOCK pots beyond the jars its food needs, so it burns no wood on a
+	# glut, and fires again as homes draw the pots down (director's call, IND1b review).
+	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_POTTER:
+		output_amount = mini(output_amount, maxi(0, FamilyInitiative.NO_USE_STOCK - get_need_good_amount(Industries.POTTERY)))
 	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
 		output_amount = woodland.take_timber(building, output_amount)
 	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
