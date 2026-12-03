@@ -44,6 +44,12 @@ Values are `HouseholdCharacter.get_strength(household, id)`; axes are `Household
 
 Every weight is a constant in `economy_balance.gd`, in the range of the existing side-work weights (0.5-1.5). No flat modifier on output.
 
+## Owner 2026-12-03: planning horizon (WOOD2c, built)
+Owner: "families should be capable of planning needs for 1 month, 3 month, 6 months, or a year depending on values. If families stockpile above their planned needs, they should be able to trade, sell, or share."
+- **Horizon:** `FamilyWood.get_horizon_months` is 1, 3, 6 or 12 from the net strength of long values (thrifty, cautious, fatalistic, rooted) less short ones (lavish, daring, hopeful, wanderlust); none held plans 3. Table and one-line whys: `EconomyBalance.WOOD_HORIZON_*`.
+- **Need, has and keep** all use the horizon: the hearth's need season by season over the horizon's days (the year wraps), less own cutting over the same days. It replaces "to winter's end" and `WOOD_THRIFTY_PAD` (removed: a thrifty family's long horizon is the margin). The community's monthly buy scales a drawer's gap by that family's own horizon.
+- **Surplus:** beyond `TownMarket.get_keep` it is offered at market as before. Monthly (`FamilyWood.share_surplus`) a "sharing" family gives 10% of the surplus a point of strength to short kin then neighbours (up to their gap); a "common_stores" family gives the same share to the community's store; "acquisitive" only sells. Recorded in both plan reasons.
+
 ## Price: emergent, no town-wide worth
 - Families who plan to buy all want at once in autumn, and the existing `TownMarket.hold` price, base × sqrt(demand/supply), rises from that demand.
 - The price is set whenever there are offers and wants, even when no one can pay. So families read a real price even in a dead market, and gathering becomes cheaper than buying exactly when wood is short.

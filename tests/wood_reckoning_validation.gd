@@ -23,6 +23,8 @@ func _init() -> void:
 
 func run_all() -> void:
 	test_the_gap()
+	test_the_horizon_follows_values()
+	test_surplus_is_shared()
 	test_a_farmer_far_from_woods_buys_or_draws()
 	test_a_self_reliant_family_near_woods_gathers()
 	test_a_proud_family_avoids_drawing()
@@ -95,22 +97,19 @@ func test_the_gap() -> void:
 	var city: City = town()
 	var family: Household = city.households[0]
 	var need: float = FamilyWood.get_need(city, family)
-	_check(need > 10.0, "an autumn family's winter need is real wood: %.1f" % need)
+	_check(need > 3.0, "an autumn family's winter need is real wood: %.1f" % need)
 	_check(FamilyWood.get_gap(city, family) == int(ceil(need)), "with no wood of its own the gap is its need")
 	give(city, family, "wood", int(ceil(need)) + 5)
 	_check(FamilyWood.get_gap(city, family) == 0 and FamilyWood.get_plan(city, family)["plan"] == FamilyWood.HAVE, "a family with its winter's wood has no gap and reckons no further")
 	var own: Household = city.households[1]
 	var before: int = FamilyWood.get_gap(city, own)
 	work(city, own, Building.BUILDING_WOODCUTTER, NEAR)
-	_check(FamilyWood.get_expected_cutting(city, own) > 0.0 and FamilyWood.get_gap(city, own) < before, "a woodcutter's own cutting to winter's end counts in what it has (%d, was %d)" % [FamilyWood.get_gap(city, own), before])
-	var thrifty: City = town()
-	var bare: float = FamilyWood.get_need(thrifty, thrifty.households[0])
-	thrifty.households[0].value_strengths["thrifty"] = 2
-	_check(FamilyWood.get_need(thrifty, thrifty.households[0]) > bare * 1.2, "a thrifty family plans for more")
-	# In winter's last days the need to winter's end is small.
+	_check(FamilyWood.get_expected_cutting(city, own) > 0.0 and FamilyWood.get_gap(city, own) < before, "a woodcutter's own cutting over its horizon counts in what it has (%d, was %d)" % [FamilyWood.get_gap(city, own), before])
+	# In winter's last days a neutral family's three months reach into spring, so its need is small beside
+	# the autumn one (and still not the winter's pace over three months).
 	var late: City = town()
 	late.day_of_year = 355
-	_check(FamilyWood.get_need(late, late.households[0]) < need * 0.1, "the need to winter's end shrinks as winter passes")
+	_check(FamilyWood.get_need(late, late.households[0]) < need * 0.5, "the need over the horizon shrinks as winter passes")
 
 func test_a_farmer_far_from_woods_buys_or_draws() -> void:
 	var city: City = town()
@@ -327,7 +326,7 @@ func test_market_wants() -> void:
 	var drawing: int = 0
 	for household: Household in city.households:
 		drawing += household.wood_gap if household.wood_plan == FamilyWood.DRAW else 0
-	var month: float = minf(1.0, float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_days_left(city)))
+	var month: float = minf(1.0, float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_horizon_days(city.households[0])))
 	_check(TownMarket.get_community_wood_want(city) >= int(floor(float(drawing) * month)), "the community's want covers a month of what the families who will draw lack (%d, a month %.2f)" % [drawing, month])
 
 func test_price_has_no_clamp() -> void:
@@ -461,14 +460,14 @@ func test_a_woodcutter_offers_beyond_its_own_cutting() -> void:
 	work(city, cutter, Building.BUILDING_WOODCUTTER, NEAR)
 	var need: float = FamilyWood.get_need(city, cutter)
 	var cutting: float = FamilyWood.get_expected_cutting(city, cutter)
-	_check(cutting > 0.0, "a spring woodcutter will cut wood to winter's end (%.1f against a need of %.1f)" % [cutting, need])
+	_check(cutting > 0.0, "a spring woodcutter will cut wood over its horizon (%.1f against a need of %.1f)" % [cutting, need])
 	_check(is_equal_approx(FamilyWood.get_keep(city, cutter), maxf(0.0, need - cutting)), "it keeps its need less its own cutting")
-	give(city, cutter, "wood", int(ceil(need)))
+	give(city, cutter, "wood", int(ceil(need)) + 50)
 	var offer: int = int(TownMarket.get_offers(city, cutter).get("wood", 0))
-	_check(offer == TownLedger.get_share(cutter, "wood") - int(ceil(FamilyWood.get_keep(city, cutter))) and offer > int(ceil(need)) - int(ceil(need)), "it offers its wood beyond that: %d of %d" % [offer, TownLedger.get_share(cutter, "wood")])
+	_check(offer == TownLedger.get_share(cutter, "wood") - int(ceil(FamilyWood.get_keep(city, cutter))) and offer > 0, "it offers its wood beyond that: %d of %d" % [offer, TownLedger.get_share(cutter, "wood")])
 	# A woodcutter of less cutting than its need keeps the difference.
 	cutter.value_strengths["thrifty"] = 3
-	_check(FamilyWood.get_keep(city, cutter) == maxf(0.0, FamilyWood.get_need(city, cutter) - cutting), "a thrifty padding of its need still counts against its cutting")
+	_check(FamilyWood.get_keep(city, cutter) == maxf(0.0, FamilyWood.get_need(city, cutter) - cutting), "a longer horizon still counts its need against its cutting")
 	var farmer: Household = city.households[1]
 	house(city, farmer, NEAR)
 	work(city, farmer, Building.BUILDING_FARM, Vector2i(28, 4))
@@ -487,11 +486,13 @@ func test_the_community_buys_a_month_at_a_time() -> void:
 		total += 300
 	var reserve: int = TownFuel.get_reserve(city, "wood")
 	var want: int = TownMarket.get_community_wood_want(city) - reserve + TownLedger.get_community(city, "wood")
-	var month: float = float(total) * float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_days_left(city))
-	_check(want <= int(ceil(month)) + 1 and want < total / 4, "in spring it buys about a month of what the drawers lack (%d, a month is %.0f of %d)" % [want, month, total])
-	city.day_of_year = 340
+	var month: float = float(total) * float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_horizon_days(city.households[0]))
+	_check(want <= int(ceil(month)) + 1 and want < total / 2, "in spring it buys about a month of what the drawers lack (%d, a month is %.0f of %d)" % [want, month, total])
+	# A one-month planner's whole gap is a month's.
+	for i in range(4):
+		blank(city.households[i], {"lavish": 1})
 	var late: int = TownMarket.get_community_wood_want(city) - TownFuel.get_reserve(city, "wood") + TownLedger.get_community(city, "wood")
-	_check(late == total, "a month from winter's end it buys the whole gap (%d of %d)" % [late, total])
+	_check(late == total, "for one-month planners it buys the whole gap (%d of %d)" % [late, total])
 
 func test_the_communitys_intake_counts() -> void:
 	var city: City = town()
@@ -536,6 +537,98 @@ func test_a_played_town() -> void:
 	for household: Household in city.households:
 		planned += 1 if household.wood_plan != "" else 0
 	_check(planned == city.households.size(), "every family of a played town has reckoned its wood: %d of %d" % [planned, city.households.size()])
+
+func test_the_horizon_follows_values() -> void:
+	var city: City = town()
+	var family: Household = city.households[0]
+	_check(FamilyWood.get_horizon_months(family) == 3, "a family with none of the values plans a season")
+	blank(family, {"thrifty": 1, "cautious": 1})
+	_check(FamilyWood.get_horizon_months(family) == 12, "a thrifty cautious family plans a year")
+	blank(family, {"thrifty": 1})
+	_check(FamilyWood.get_horizon_months(family) == 6, "a thrifty family alone plans half a year")
+	blank(family, {"lavish": 1, "daring": 1})
+	_check(FamilyWood.get_horizon_months(family) == 1, "a lavish daring family plans a month")
+	blank(family, {"thrifty": 2, "lavish": 2})
+	_check(FamilyWood.get_horizon_months(family) == 3, "opposed values cancel")
+	_check(FamilyWood.describe_horizon(family) != "", "the values that set the horizon are told")
+	# The need follows the horizon: a month in autumn is little, a year banks the winter.
+	var short: Household = city.households[1]
+	var long: Household = city.households[2]
+	blank(short, {"lavish": 1, "daring": 1})
+	blank(long, {"thrifty": 1, "cautious": 1})
+	var autumn_short: float = FamilyWood.get_need(city, short)
+	var autumn_long: float = FamilyWood.get_need(city, long)
+	_check(autumn_short < autumn_long * 0.3, "in autumn a one-month planner plans little beside a year's (%.1f against %.1f)" % [autumn_short, autumn_long])
+	city.day_of_year = 60
+	_check(FamilyWood.get_need(city, short) < FamilyWood.get_need(city, long) * 0.2, "in spring the gap between them is wider still")
+	_check(FamilyWood.get_need(city, short) <= autumn_short, "the same family plans no more in spring than in autumn")
+	city.day_of_year = 265
+	_check(FamilyWood.get_need(city, short) > autumn_short, "a one-month planner plans more as winter comes within its month")
+	city.day_of_year = 60
+	_check(FamilyWood.get_need(city, long) > autumn_long * 0.9, "a year's plan is a whole winter either way")
+	# The keep (what market day holds back) is the horizon's need.
+	_check(is_equal_approx(FamilyWood.get_keep(city, long), FamilyWood.get_need(city, long)), "keep follows the horizon")
+	_check(TownMarket.get_keep(city, long, "wood") == int(ceil(FamilyWood.get_keep(city, long))), "market keeps what the horizon needs")
+	# The year wraps: a year from late winter counts every season once.
+	var days: Array[int] = FamilyWood.get_season_days(city, 360)
+	_check(days == [90, 90, 90, 90], "twelve months count every season whole: %s" % [days])
+
+func test_surplus_is_shared() -> void:
+	# A sharing family with a surplus warms a short neighbour; kin come first.
+	var city: City = town()
+	var giver: Household = city.households[0]
+	var needy: Household = city.households[1]
+	blank(giver, {"sharing": 2})
+	var keep: int = int(ceil(FamilyWood.get_keep(city, giver)))
+	give(city, giver, "wood", keep + 100)
+	giver.parent_household_id = -1
+	needy.parent_household_id = giver.id
+	var before: int = TownLedger.get_share(needy, "wood")
+	var gap: int = FamilyWood.get_gap(city, needy)
+	FamilyWood.share_surplus(city)
+	var given: int = TownLedger.get_share(needy, "wood") - before
+	_check(given > 0 and given <= int(floor(100.0 * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH * 2.0)) and given <= gap, "a sharing family gives a fifth of its surplus to a short kin (%d)" % given)
+	var all_gains: int = 0
+	for household: Household in city.households:
+		if household != giver:
+			all_gains += TownLedger.get_share(household, "wood")
+	_check(all_gains <= 20 and TownLedger.get_share(giver, "wood") == keep + 100 - all_gains, "what it gave left its own share, a fifth at most (%d)" % all_gains)
+	_check(giver.wood_plan_reason.contains("Shared") and needy.wood_plan_reason.contains("Was given"), "both plan reasons say so")
+	_check(int(city.resources["wood"]) == keep + 100, "the store itself is the same wood")
+	# A family with no surplus gives nothing.
+	var poor: City = town()
+	blank(poor.households[0], {"sharing": 3})
+	var share_before: int = TownLedger.get_share(poor.households[0], "wood")
+	FamilyWood.share_surplus(poor)
+	_check(TownLedger.get_share(poor.households[0], "wood") == share_before, "with no surplus nothing is shared")
+	# Common stores give to the community.
+	var common: City = town()
+	var commoner: Household = common.households[0]
+	blank(commoner, {"common_stores": 1})
+	var holds: int = int(ceil(FamilyWood.get_keep(common, commoner))) + 100
+	give(common, commoner, "wood", holds)
+	var community_before: int = TownLedger.get_community(common, "wood")
+	FamilyWood.share_surplus(common)
+	var gift: int = TownLedger.get_community(common, "wood") - community_before
+	_check(gift == int(floor(100.0 * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH)) and TownLedger.get_share(commoner, "wood") == holds - gift, "a common-stores family adds a tenth of its surplus to the community (%d)" % gift)
+	_check(commoner.wood_plan_reason.contains("community"), "and says so")
+	# An acquisitive family only offers.
+	var greedy: City = town()
+	var seller: Household = greedy.households[0]
+	blank(seller, {"acquisitive": 2})
+	var seller_holds: int = int(ceil(FamilyWood.get_keep(greedy, seller))) + 100
+	give(greedy, seller, "wood", seller_holds)
+	var offered: int = int(TownMarket.get_offers(greedy, seller).get("wood", 0))
+	var greedy_community: int = TownLedger.get_community(greedy, "wood")
+	FamilyWood.share_surplus(greedy)
+	_check(TownLedger.get_share(seller, "wood") == seller_holds and TownLedger.get_community(greedy, "wood") == greedy_community, "an acquisitive family gives nothing away")
+	_check(offered > 0 and offered == seller_holds - TownMarket.get_keep(greedy, seller, "wood"), "its surplus is on offer at market (%d)" % offered)
+	# Off: nothing moves.
+	var off: City = town(false)
+	blank(off.households[0], {"sharing": 3, "common_stores": 3})
+	give(off, off.households[0], "wood", 500)
+	FamilyWood.share_surplus(off)
+	_check(TownLedger.get_share(off.households[0], "wood") == 500, "with the meta off nothing is shared")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

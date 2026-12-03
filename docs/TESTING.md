@@ -130,7 +130,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_wood_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/wood_market_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,tool_reserve,community_buys_wood > wood1.log
 
-# A family's own wood (WOOD2 slices 1-2, meta wood_reckoning; docs/sprint/briefs/WOOD2_scarcity_value.md): the gap, make/buy/draw costs and culture terms, saved plans, the side-work, waiting-risk and market wiring, and wood's price with no clamp
+# A family's own wood (WOOD2 slices 1-2 and 2c, meta wood_reckoning; docs/sprint/briefs/WOOD2_scarcity_value.md): the gap, make/buy/draw costs and culture terms, saved plans, the side-work, waiting-risk and market wiring, wood's price with no clamp, planning horizons by values, and surplus shared or given
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/wood_reckoning_validation.gd
 
 # Winter wood (FUEL1, metas fuel_card_shows_holders, hearths_warm_in_part, fuel_reserve_ahead; BOOM1 fixes 0, 1, 3, 4 in

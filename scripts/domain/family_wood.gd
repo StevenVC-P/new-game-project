@@ -7,9 +7,13 @@ extends RefCounted
 # produce against what they would have to buy or trade for.
 #
 # Monthly (HouseholdEconomy.advance_month, before the market day) each family reckons:
-# - its need: its hearth from today to winter's end (TownFuel.get_household_need by season), padded by
-#   a thrifty family's margin;
-# - what it has: its own wood in the store, and, for a woodcutter, its own cutting to winter's end;
+# - its need: its hearth over its planning horizon, 1, 3, 6 or 12 months from today by its values
+#   (get_horizon_months; owner 2026-12-03: "families should be capable of planning needs for 1 month,
+#   3 month, 6 months, or a year depending on values"), season by season (TownFuel.get_household_need),
+#   so a one-month planner in autumn plans little and a twelve-month planner banks the winter. The horizon
+#   replaces the earlier need-to-winter's-end and the thrifty pad (a thrifty family's long horizon is the
+#   margin);
+# - what it has: its own wood in the store, and, for a woodcutter, its own cutting over the same horizon;
 # - its gap: need less has. No gap, nothing more to reckon ("have").
 # Three ways to close a gap, each priced in food, each a scored term list with reasons (cheaper scores
 # higher) and seeded noise (FamilyInitiative.get_noise), as every family decision is:
@@ -19,10 +23,14 @@ extends RefCounted
 # - buy: the market's wood price, as far as its food budget and what others offer allow;
 # - draw: from the community's store, free in food but uncertain: its share of what the commons can give.
 # Culture adds terms from existing values (hands-on make; common stores draw; coin-minded buy; insular
-# pay more, hagglers less; thrifty plan earlier; a cautious family discounts the draw). Values the draw
+# pay more, hagglers less; a cautious family discounts the draw). Values the draw
 # stance already reads (TownRelease: proud, self-reliant, private holdings, acquisitive...) are not added
 # again here: a hoarding or proud stance is the one place they pull on drawing. The best way is the plan:
 # Household.wood_plan, wood_gap and wood_plan_reason, written only with the meta on.
+#
+# Wood held beyond the planned need is surplus: it is on offer at market (get_offers reads get_keep), and a
+# family that holds "sharing" gives part to kin and neighbours with short hearths, one that holds
+# "common_stores" to the community's store, each month (share_surplus); "acquisitive" only sells.
 #
 # Plans are made twice a month: before the occupation review (HouseholdMigration.advance_month, so the
 # review reads this month's plans, new arrivals' included) and again in HouseholdEconomy.advance_month
@@ -57,45 +65,65 @@ static func has_plans(city: City) -> bool:
 
 # --- Need and supply ---------------------------------------------------------------------------
 
-# The days left in each season to the year's end (winter's end), today included.
-static func get_season_days(city: City) -> Array[int]:
+# Months a family plans its wood over: 1, 3, 6 or 12, from its values (EconomyBalance.WOOD_HORIZON_LONG
+# and _SHORT, a one-line why for each). Net strength of the long values less the short ones moves it from
+# the neutral step; nothing random, so the same values always plan the same horizon.
+static func get_horizon_months(household: Household) -> int:
+	var net: int = 0
+	for value_id: String in EconomyBalance.WOOD_HORIZON_LONG.keys():
+		net += HouseholdCharacter.get_strength(household, value_id)
+	for value_id: String in EconomyBalance.WOOD_HORIZON_SHORT.keys():
+		net -= HouseholdCharacter.get_strength(household, value_id)
+	var last: int = EconomyBalance.WOOD_HORIZON_MONTHS.size() - 1
+	return EconomyBalance.WOOD_HORIZON_MONTHS[clampi(EconomyBalance.WOOD_HORIZON_NEUTRAL_STEP + net, 0, last)]
+
+static func get_horizon_days(household: Household) -> int:
+	return get_horizon_months(household) * Calendar.DAYS_PER_MONTH
+
+# Why the horizon is what it is: the values that moved it, "" for a family with none of them.
+static func describe_horizon(household: Household) -> String:
+	var reasons: Array[String] = []
+	for table: Dictionary in [EconomyBalance.WOOD_HORIZON_LONG, EconomyBalance.WOOD_HORIZON_SHORT]:
+		for value_id: String in table.keys():
+			if HouseholdCharacter.get_strength(household, value_id) > 0:
+				reasons.append(str(table[value_id]))
+	return "; ".join(reasons)
+
+# The days of each season (spring..winter) within the next `days` days, today included. The year wraps:
+# a 12-month planner counts the coming winter and the seasons after it.
+static func get_season_days(city: City, days: int) -> Array[int]:
 	var today: int = city.get_day_of_year() - 1
 	var length: int = 3 * Calendar.DAYS_PER_MONTH
-	var days: Array[int] = []
+	var counted: Array[int] = []
 	for season in range(4):
-		var start: int = season * length
-		var end: int = Calendar.DAYS_PER_YEAR if season == 3 else start + length
-		days.append(maxi(0, end - maxi(start, today)))
-	return days
+		var total: int = 0
+		for lap in range(2):
+			var start: int = season * length + lap * Calendar.DAYS_PER_YEAR
+			var end: int = start + length
+			total += maxi(0, mini(end, today + days) - maxi(start, today))
+		counted.append(total)
+	return counted
 
-# The days from today to winter's end, today included.
-static func get_days_left(city: City) -> int:
-	return Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1)
-
-# Its hearth's wood from today to winter's end, before any thrifty margin.
-static func get_bare_need(city: City, household: Household) -> float:
-	var days: Array[int] = get_season_days(city)
+# Its hearth's wood over its planning horizon, season by season at each season's pace.
+static func get_need(city: City, household: Household) -> float:
+	var days: Array[int] = get_season_days(city, get_horizon_days(household))
 	var need: float = 0.0
 	for season in range(4):
 		if days[season] > 0:
 			need += TownFuel.get_household_need(city, household, season) * float(days[season])
 	return need
 
-# What it plans for: the bare need, and a thrifty family's margin on top.
-static func get_need(city: City, household: Household) -> float:
-	return get_bare_need(city, household) * (1.0 + EconomyBalance.WOOD_THRIFTY_PAD * float(HouseholdCharacter.get_strength(household, "thrifty")))
-
 # Its own wood the hearth can burn: its share in the store, less what it has burned but not yet taken.
 static func get_own_stock(household: Household) -> float:
 	return maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)
 
-# What its own cutting brings it to winter's end: its kept share of a woodcutter's work, through
+# What its own cutting brings it over its planning horizon: its kept share of a woodcutter's work, through
 # felling's seasons. Nothing for a family whose holding makes something else.
 static func get_expected_cutting(city: City, household: Household) -> float:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or not holding.can_produce() or HouseholdEconomy.get_holding_output(holding) != TownInfluence.ACTIVITY_WOOD:
 		return 0.0
-	var days: Array[int] = get_season_days(city)
+	var days: Array[int] = get_season_days(city, get_horizon_days(household))
 	var felling: float = 0.0
 	for season in range(4):
 		felling += float(days[season]) * EconomyBalance.WOOD_SEASON_YIELD[season]
@@ -162,7 +190,7 @@ static func get_buy(city: City, household: Household, gap: int, context: Diction
 	result["possible"] = true
 	return result
 
-# What the community can give from now to winter's end: the store's wood the release makes available,
+# What the community can give from now over the planning horizon (the store now, the intake coming): the store's wood the release makes available,
 # and what the compact's share of the woodcutters' felling is expected to bring in
 # (TownFuel.get_coming_wood, as the fuel reserve reads it).
 static func get_supply(city: City) -> float:
@@ -198,7 +226,7 @@ static func get_draw_cover(city: City, household: Household, gap: int, draw_tota
 static func reckon(city: City, household: Household, draw_total: int = -1, context: Dictionary = {}) -> Dictionary:
 	var gap: int = get_gap(city, household)
 	if gap <= 0:
-		return {"plan": HAVE, "gap": 0, "reason": "Has its winter's wood.", "ways": {}}
+		return {"plan": HAVE, "gap": 0, "reason": "Has the wood it plans for.", "ways": {}}
 	if context.is_empty():
 		context = get_context(city)
 	if draw_total < 0:
@@ -249,7 +277,7 @@ static func reckon(city: City, household: Household, draw_total: int = -1, conte
 		if bool(entry["possible"]) and float(entry["score"]) > best:
 			best = float(entry["score"])
 			plan = kind
-	return {"plan": plan, "gap": gap, "reason": describe(plan, gap, ways), "ways": ways}
+	return {"plan": plan, "gap": gap, "reason": describe(plan, gap, ways, get_horizon_months(household)), "ways": ways}
 
 # A way's entry: its terms, the unknown on top, and why it is out when it is.
 static func way(city: City, household: Household, kind: String, terms: Array, possible: bool, out: String) -> Dictionary:
@@ -269,8 +297,8 @@ const WAY_PHRASES: Dictionary = {MAKE: "gathering", BUY: "buying", DRAW: "counti
 
 # What the family says of its plan, one line: the gap, the way, its strongest reasons; and what the
 # ways it could not take are out for.
-static func describe(plan: String, gap: int, ways: Dictionary) -> String:
-	var text: String = "Short %d wood for winter; %s" % [gap, str(WAY_PHRASES[plan])]
+static func describe(plan: String, gap: int, ways: Dictionary, months: int) -> String:
+	var text: String = "Short %d wood for the next %d months; %s" % [gap, months, str(WAY_PHRASES[plan])]
 	var reasons: Array[String] = FamilyInitiative.get_reasons((ways[plan] as Dictionary)["terms"], true)
 	if reasons.is_empty():
 		reasons = FamilyInitiative.get_reasons((ways[plan] as Dictionary)["terms"], false, 1)
@@ -332,6 +360,64 @@ static func advance_month(city: City) -> void:
 		household.wood_gap = int(plan["gap"])
 		household.wood_plan_reason = str(plan["reason"])
 
+# --- Surplus: sell, share, or give to the community (WOOD2c) ----------------------------------------
+
+# Wood a family holds beyond what it plans to keep (what market day would offer, TownMarket.get_keep).
+static func get_surplus(city: City, household: Household) -> int:
+	return maxi(0, int(floor(get_own_stock(household))) - TownMarket.get_keep(city, household, "wood"))
+
+# Monthly, once (HouseholdEconomy.advance_month, after the plans): a family with surplus gives away a
+# share of it by its values, a point of strength each month (WOOD_SHARE_SURPLUS_PER_STRENGTH of what it
+# holds beyond its plan):
+# - "sharing": to kin first, then neighbours, whose hearths are short (their gap), as much as the gap;
+# - "common_stores": to the community's store (its share in the town's store becomes the community's);
+# - "acquisitive" gives nothing away: its surplus is only what it offers at market (get_offers).
+# What is left is on offer at market as before. Families go in id order, so the same state gives the same.
+# Written into the plan reasons of both sides. Kin and neighbours come from TownSocial's grid; without it
+# (no town map) sharing with people is skipped and the community's share still stands.
+static func share_surplus(city: City) -> void:
+	if not is_on(city):
+		return
+	var ordered: Array[Household] = city.households.duplicate()
+	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	for household: Household in ordered:
+		if HouseholdCharacter.get_strength(household, "acquisitive") > 0:
+			continue
+		var surplus: int = get_surplus(city, household)
+		if surplus <= 0:
+			continue
+		var sharing: int = HouseholdCharacter.get_strength(household, "sharing")
+		if sharing > 0 and city.social != null:
+			var budget: int = int(floor(float(surplus) * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH * float(sharing)))
+			var neighbours: Array[Household] = city.social.get_kin(household)
+			for other: Household in city.social.get_neighbours(household):
+				if not neighbours.has(other):
+					neighbours.append(other)
+			for other: Household in neighbours:
+				if budget <= 0:
+					break
+				var gift: int = mini(budget, get_gap(city, other))
+				if gift <= 0:
+					continue
+				TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") - gift)
+				TownLedger.set_share(other, "wood", TownLedger.get_share(other, "wood") + gift)
+				budget -= gift
+				surplus -= gift
+				add_note(household, "Shared %d of its spare wood with %s, whose hearth is short." % [gift, city.get_household_label(other.id)])
+				add_note(other, "Was given %d wood by %s." % [gift, city.get_household_label(household.id)])
+				other.wood_gap = maxi(0, other.wood_gap - gift)
+		var common: int = HouseholdCharacter.get_strength(household, "common_stores")
+		if common > 0 and surplus > 0:
+			var gift: int = int(floor(float(surplus) * EconomyBalance.WOOD_SHARE_SURPLUS_PER_STRENGTH * float(common)))
+			if gift > 0:
+				TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") - gift)
+				add_note(household, "Gave %d of its spare wood to the community's store." % gift)
+
+static func add_note(household: Household, note: String) -> void:
+	if household.wood_plan_reason != "":
+		household.wood_plan_reason += " "
+	household.wood_plan_reason += note
+
 # A plan for one family from the state as it stands (tests, readers): the commons shared by every
 # family with a gap, as advance_month's first pass.
 static func get_plan(city: City, household: Household) -> Dictionary:
@@ -339,8 +425,8 @@ static func get_plan(city: City, household: Household) -> Dictionary:
 
 # --- What other systems read -------------------------------------------------------------------
 
-# The wood its hearth is kept for at market (TownMarket.get_keep): its need to winter's end less what its
-# own cutting will bring, as get_gap counts it (a woodcutter offers what it holds beyond that).
+# The wood its hearth is kept for at market (TownMarket.get_keep): its need over its planning horizon less
+# what its own cutting will bring, as get_gap counts it (a woodcutter offers what it holds beyond that).
 static func get_keep(city: City, household: Household) -> float:
 	return maxf(0.0, get_need(city, household) - get_expected_cutting(city, household))
 
