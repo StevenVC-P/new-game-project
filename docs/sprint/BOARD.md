@@ -48,7 +48,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | POL1c | Early Town policies: delegation to the Speaker, a shared stores budget, culture-reading rules | M | M | policies | POLM2 | idea |
 | IRON1 | S15 iron, S16 tool tiers (Phase 3 Track D), charcoal as the bridge | M | L | tools economy | IND1b | idea |
 | DIST1 | Neighbourhoods and districts from where trades and families settle | M | L | home_sites | growth to 300+ | idea |
-| TOOL0 | run_divergence.ps1 reports failed runs instead of a false `finished`; one shared list of fields added by experiments for every pinned-md5 reference test | M | S | none | none | next |
+| TOOL0 | (runner done 34462da; shared list active) run_divergence.ps1 reports failed runs instead of a false `finished`; one shared list of fields added by experiments for every pinned-md5 reference test | M | S | none | none | next |
 | done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, TM2, TM3, PERF1, PERF2, POL1a, POL1b, POLM, URB1a(+a2), URBM, FOOD1, FOOD2, HARN1-3, MKT1, MKT2, DEF2, FUEL1, WOOD1, IND1b, fast logs | | | | | done |
 
 ## Active work
@@ -56,6 +56,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 |---|---|---|---|---|---|
 | POLM2 | sim-scientist | (detached) | ngg-s-runs2 | test-logs/pol1b, docs/sprint/results/POL1b_measure.md | 2026-12-03 |
 | IND1M2 | sim-scientist | (detached 65740e3) | ngg-s-runs | test-logs/ind1m2, docs/sprint/results/IND1M2_measure.md | 2026-12-03 |
+| TOOL0b | godot-engineer (sonnet) | sprint/2026-11-27/tool0 | ngg-s-tool0 | tests/ (reference tests, one shared added-fields list), docs/TESTING.md | 2026-12-03 |
 
 ## Done
 - FL2: calling cost on its card, wise stand-in reads it (with FL1's 30-day store check kept); work/land/calling/settler petitions brought to the season's council (up to 3); FL1 restored by metas `fl1_petition_pacing`, `no_calling_cost`. Merge 5ee2778 (task 2a2b85b + review fix cdb0076). Gate 72/72 on the task branch; review bug fixed (the family's construction share was left out of the cost); save audit clean. Not yet measured.
