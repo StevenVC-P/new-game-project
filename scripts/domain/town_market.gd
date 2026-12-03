@@ -224,6 +224,7 @@ static func hold(city: City) -> void:
 		wants[household.id] = scale(get_wants(city, household), share)
 		budget[household.id] = get_food_budget(city, household)
 	city.market_last = {}
+	_wood_bought_today.erase(city.get_instance_id())
 	var goods: Array = []
 	for household: Household in ordered:
 		for good: String in (offers[household.id] as Dictionary).keys():
@@ -281,6 +282,8 @@ static func hold(city: City) -> void:
 				bought = allocate(effective, wanted, traded, ordered) if traded > 0 else {}
 			if traded <= 0:
 				continue
+		if good == "wood":
+			_wood_bought_today[city.get_instance_id()] = bought.duplicate()
 		var sold_from: Dictionary = {}
 		for household: Household in ordered:
 			var offered: int = int((offers[household.id] as Dictionary).get(good, 0))
@@ -312,8 +315,16 @@ static func hold(city: City) -> void:
 			household.market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
-	if city.has_meta(COMMUNITY_BUYS_WOOD):
+	# Buying wins the month: while W2 is on and the community still wants wood (before today's purchase),
+	# it neither sells nor trades its own.
+	var buying: bool = WinterOptions.is_on(city, WinterOptions.W2) and get_community_wood_want(city) > 0
+	if WinterOptions.is_on(city, WinterOptions.W2):
 		community_buys_wood(city, ordered)
+	# WIN1b: the community's own wood, after the families' market and its purchase.
+	if not buying and WinterOptions.is_on(city, WinterOptions.SELL):
+		community_sells_wood(city, ordered)
+	if not buying and WinterOptions.get_barter_good(city) != "":
+		community_barters_wood(city, ordered)
 
 # --- The community buys wood (WOOD1, city meta "community_buys_wood"; docs/sprint/briefs/TOOLR_tool_reserve.md) ---
 # Under a compact the families who could pay at market hold almost no food of their own (it is the
@@ -330,6 +341,21 @@ static func get_community_wood_want(city: City) -> int:
 	if not TownFuel.is_on(city):
 		return 0
 	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
+	var hearths: float = get_hearths_wood_month(city)
+	var workshops: float = 0.0
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
+			workshops += city.get_base_building_output_amount(building.type) * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * days
+	var target: int = TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
+	return maxi(0, target - TownLedger.get_community(city, "wood"))
+
+# A month of the hearths the community warms, in wood: the families who will draw (WOOD2's planned gaps),
+# else each hearth's need over the month less its family's own wood (also what the community keeps
+# when it sells, WIN1b).
+static func get_hearths_wood_month(city: City) -> float:
+	if not TownFuel.is_on(city):
+		return 0.0
+	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
 	var season: int = city.get_season_index()
 	var hearths: float = 0.0
 	if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
@@ -345,20 +371,16 @@ static func get_community_wood_want(city: City) -> int:
 		for household: Household in city.households:
 			var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)
 			hearths += maxf(0.0, TownFuel.get_household_need(city, household, season) * days - own)
-	var workshops: float = 0.0
-	for building: Building in city.buildings:
-		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
-			workshops += city.get_base_building_output_amount(building.type) * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * days
-	var target: int = TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
-	return maxi(0, target - TownLedger.get_community(city, "wood"))
+	return hearths
 
-static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
+# Returns the wood bought (0 when nothing was).
+static func community_buys_wood(city: City, ordered: Array[Household]) -> int:
 	var want: int = get_community_wood_want(city)
 	var price: float = get_price(city, "wood")
 	var spare_food: int = TownLedger.get_community(city, "food") - TownCommons.get_reserve(city)
 	var can: int = mini(want, int(floor(float(spare_food) / price)))
 	if can <= 0:
-		return
+		return 0
 	var offered: Dictionary = {}
 	var supply: int = 0
 	for household: Household in ordered:
@@ -368,7 +390,7 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 			supply += units
 	var traded: int = mini(can, supply)
 	if traded <= 0:
-		return
+		return 0
 	var sold: Dictionary = allocate(offered, supply, traded, ordered)
 	var weights: Dictionary = {}
 	for household: Household in ordered:
@@ -377,7 +399,7 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 	# A purchase whose price rounds to nothing doesn't happen: no family hands over wood for no food.
 	var payment: int = mini(spare_food, int(round(float(traded) * price)))
 	if payment <= 0:
-		return
+		return 0
 	var earned: Dictionary = split(payment, weights, ordered)
 	# Goods stay in the store: the sellers' wood becomes the community's, and the community's food theirs.
 	for household: Household in ordered:
@@ -388,6 +410,186 @@ static func community_buys_wood(city: City, ordered: Array[Household]) -> void:
 		TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + int(earned.get(household.id, 0)))
 		household.market_sales += units
 	city.market_traded["wood"] = int(city.market_traded.get("wood", 0)) + traded
+	WinterOptions.note(city, "wood_bought", traded)
+	WinterOptions.note(city, "food_for_bought", payment)
+	return traded
+
+# --- The community sells and barters its wood (WIN1b, WinterOptions SELL and BARTER; docs/sprint/briefs/WIN1_winter_options.md) ---
+# The community's wood is the player's: after the families' market (and its purchase, if W2 bought) it
+# sells the wood it can spare for food, or trades it for the good the player chose. Every price is the
+# market's, with no cap or floor under WOOD2's wood_reckoning (owner, 2026-12-03). No trade for a payment
+# that rounds to nothing. Goods stay in the one store: only whose they are changes.
+
+# The wood the community keeps: the hearths' reserve (with W4's ahead), a month of the hearths it warms,
+# what its open sites still wait for, and what the release holds back for hearths in danger.
+static func get_wood_keep(city: City) -> int:
+	var keep: int = TownFuel.get_reserve(city, "wood") + int(ceil(get_hearths_wood_month(city))) + TownRelease.get_held_back(city, "wood")
+	for project: ConstructionProject in city.construction.projects:
+		keep += int(project.get_remaining_materials().get("wood", 0))
+	return keep
+
+# The wood the community could sell or trade: what it holds beyond its keep (0 or more).
+static func get_spare_wood(city: City) -> int:
+	return maxi(0, TownLedger.get_community(city, "wood") - get_wood_keep(city))
+
+# What the families would buy of the community's wood now: each want as the market day limits it
+# (scaled by its share), by household id.
+# Wood a family already bought on this market day is not wanted again (under wood_reckoning a buying
+# family's want is its whole planned gap, which hold() does not lower). Not saved: set by hold each month.
+static var _wood_bought_today: Dictionary = {}
+
+static func get_wood_wants(city: City, ordered: Array[Household]) -> Dictionary:
+	var wants: Dictionary = {}
+	var already: Dictionary = _wood_bought_today.get(city.get_instance_id(), {})
+	for household: Household in ordered:
+		var units: int = int(floor(float(maxi(0, get_want(city, household, "wood"))) * get_market_share(household))) - int(already.get(household.id, 0))
+		if units > 0:
+			wants[household.id] = units
+	return wants
+
+# The price the community sells its wood at: the market's (this month's clearing, else the last price),
+# and under wood_reckoning, when the families' market cleared no wood this month, what its supply
+# against the families' demand makes it, uncapped.
+static func get_sell_price(city: City, demand: int, supply: int) -> float:
+	var price: float = get_price(city, "wood")
+	if FamilyWood.is_on(city):
+		if not city.market_last.has("wood") and demand > 0 and supply > 0:
+			price = snappedf(get_base_price("wood") * sqrt(float(demand) / float(supply)), 0.01)
+		price = maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)
+	return price
+
+# Sells the spare wood to the families that want it, for food from their own. Returns the wood sold.
+static func community_sells_wood(city: City, ordered: Array[Household]) -> int:
+	var spare: int = get_spare_wood(city)
+	if spare <= 0:
+		return 0
+	var wants: Dictionary = get_wood_wants(city, ordered)
+	var demand: int = 0
+	for units: int in wants.values():
+		demand += units
+	if demand <= 0:
+		return 0
+	var price: float = get_sell_price(city, demand, spare)
+	var effective: Dictionary = {}
+	var wanted: int = 0
+	for household: Household in ordered:
+		var can: int = mini(int(wants.get(household.id, 0)), int(floor(get_food_budget(city, household) / price)))
+		if can > 0:
+			effective[household.id] = can
+			wanted += can
+	var traded: int = mini(spare, wanted)
+	var bought: Dictionary = allocate(effective, wanted, traded, ordered) if traded > 0 else {}
+	# No trade for nothing: a buyer whose units would be paid with nothing does not buy, and the rest are
+	# shared out again among those who do pay.
+	while traded > 0:
+		var free: Array = []
+		for household: Household in ordered:
+			var units: int = int(bought.get(household.id, 0))
+			if units > 0 and int(round(float(units) * price)) <= 0:
+				free.append(household.id)
+		if free.is_empty():
+			break
+		for id: int in free:
+			effective.erase(id)
+		wanted = 0
+		for units: int in effective.values():
+			wanted += units
+		traded = mini(spare, wanted)
+		bought = allocate(effective, wanted, traded, ordered) if traded > 0 else {}
+	if traded <= 0:
+		return 0
+	var paid_total: int = 0
+	for household: Household in ordered:
+		var units: int = int(bought.get(household.id, 0))
+		if units <= 0:
+			continue
+		var paid: int = mini(int(round(float(units) * price)), TownLedger.get_share(household, "food"))
+		TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") - paid)
+		TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") + units)
+		paid_total += paid
+	city.market_traded["wood"] = int(city.market_traded.get("wood", 0)) + traded
+	WinterOptions.note(city, "wood_sold", traded)
+	WinterOptions.note(city, "food_for_sold", paid_total)
+	(WinterOptions.get_tally(city)["this"] as Dictionary)["sell_price"] = int(round(price * 100.0))
+	return traded
+
+# What the community would use of a good beyond what it holds: its building sites' remaining materials,
+# a month of its workshops' inputs, and for tools the upkeep it can't pay (not the carvers').
+static func get_barter_need(city: City, good: String) -> int:
+	var need: int = 0
+	for project: ConstructionProject in city.construction.projects:
+		need += int(project.get_remaining_materials().get(good, 0))
+	if good == "tools":
+		if is_short_of_upkeep_tools(city):
+			need += int(city.influence.get_protected_reserve().get("tools", 0))
+	elif is_workshop_input(good):
+		for building: Building in city.buildings:
+			if not building.can_produce():
+				continue
+			var chain: Dictionary = EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(building.type), {})
+			var per_unit: int = int((chain.get("inputs", {}) as Dictionary).get(good, 0))
+			if per_unit > 0:
+				need += int(ceil(city.get_base_building_output_amount(building.type) * float(per_unit * EconomyBalance.WINTER_BARTER_USE_DAYS)))
+	return maxi(0, need - TownLedger.get_community(city, good))
+
+# What a family would trade of the chosen good at market (its offers as the market day limits them).
+static func get_barter_offers(city: City, good: String, ordered: Array[Household]) -> Dictionary:
+	var offers: Dictionary = {}
+	for household: Household in ordered:
+		var units: int = int(floor(float(maxi(0, int(get_offers(city, household).get(good, 0)))) * get_market_share(household)))
+		if units > 0:
+			offers[household.id] = units
+	return offers
+
+# Trades the spare wood for the chosen good with the families that want wood and offer it, at the
+# market's relative prices (a unit of wood is worth price(wood) / price(good) of the good). Units go both
+# ways, capped by both sides and by the community's use of the good; no food moves. Returns the wood given.
+static func community_barters_wood(city: City, ordered: Array[Household]) -> int:
+	var good: String = WinterOptions.get_barter_good(city)
+	if good == "" or good == "wood" or good == "food":
+		return 0
+	var spare: int = get_spare_wood(city)
+	var need: int = get_barter_need(city, good)
+	if spare <= 0 or need <= 0:
+		return 0
+	var ratio: float = get_price(city, "wood") / maxf(get_price(city, good), EconomyBalance.WOOD_PRICE_EPSILON)
+	if ratio <= 0.0:
+		return 0
+	var wants: Dictionary = get_wood_wants(city, ordered)
+	var offers: Dictionary = get_barter_offers(city, good, ordered)
+	var claims: Dictionary = {}
+	var claimed: int = 0
+	for household: Household in ordered:
+		if wants.has(household.id) and offers.has(household.id):
+			var units: int = mini(int(wants[household.id]), int(floor(float(offers[household.id]) / ratio)))
+			if units > 0:
+				claims[household.id] = units
+				claimed += units
+	var total: int = mini(mini(spare, int(floor(float(need) / ratio))), claimed)
+	if total <= 0:
+		return 0
+	var given: Dictionary = allocate(claims, claimed, total, ordered)
+	var wood_total: int = 0
+	var good_total: int = 0
+	for household: Household in ordered:
+		var units: int = int(given.get(household.id, 0))
+		if units <= 0:
+			continue
+		# What the family hands over is the wood's worth in its good, whole units; a trade that rounds to
+		# nothing does not happen.
+		var back: int = mini(int(round(float(units) * ratio)), int(offers[household.id]))
+		if back <= 0:
+			continue
+		TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") + units)
+		TownLedger.set_share(household, good, TownLedger.get_share(household, good) - back)
+		wood_total += units
+		good_total += back
+	if wood_total <= 0:
+		return 0
+	city.market_traded["wood"] = int(city.market_traded.get("wood", 0)) + wood_total
+	WinterOptions.note(city, "wood_bartered", wood_total)
+	WinterOptions.note(city, "good_bartered", good_total)
+	return wood_total
 
 static func scale(amounts: Dictionary, share: float) -> Dictionary:
 	var scaled: Dictionary = {}

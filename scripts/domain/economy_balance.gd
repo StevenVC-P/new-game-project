@@ -641,6 +641,18 @@ const COMMUNITY_WOOD_DAYS: int = 30
 # MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
 const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
 
+# --- Winter options (WIN1, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md) ---
+# A cold month: this many short hearth days (City.fuel_short_days) in the month opens the options a cold
+# winter answers (TM3's boom logs: the 20-day "cold_hearths" limit fired late, the 10-day signal earlier).
+const WINTER_COLD_MONTH_DAYS: int = 10
+# The community keeps a season of the hearths it warms before it sells or trades wood (SELL's signal and
+# keep), and a donation gives a family a month of its hearth's wood.
+const WINTER_SPARE_SEASON_DAYS: int = 90
+const WINTER_GIFT_DAYS: int = 30
+# Barter: a month of a workshop's inputs is what the community's use of a good counts (as
+# WORKSHOP_INPUT_MARKET_DAYS counts a family's).
+const WINTER_BARTER_USE_DAYS: int = 30
+
 # --- The food limit's real causes (FOOD2, behind metas, these two on by default: SprintDefaults; docs/sprint/briefs/FOOD1_food_limit.md) ---
 # "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
 # as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival

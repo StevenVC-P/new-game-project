@@ -6,9 +6,10 @@ extends RefCounted
 const CITY: Array[String] = [
 	"soft_need_carry", "soft_need_window", "soft_need_share", "cloth_made", "own_clothing_worn",
 	"newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled",
-	"pottery",
+	"pottery", "winter_tool_reserve", "winter_buys_wood", "winter_bank_wood", "winter_sells_wood", "wood_barter_for",
+	"winter_unlocked", "winter_short_mark", "winter_tally",
 ]
-const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason"]
+const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "warmth_own_month", "warmth_store_month"]
 
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:

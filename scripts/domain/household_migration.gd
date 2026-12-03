@@ -83,6 +83,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	# Sustained, severe hunger or cold can kill (sprint S3b).
 	HouseholdMortality.advance_month(city, city_index)
 	city.social.review_month()
+	# The winter options read the month's cold and warmth before the counters below clear (WinterOptions).
+	WinterOptions.advance_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0
