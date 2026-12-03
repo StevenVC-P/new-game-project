@@ -42,6 +42,8 @@ static func land() -> Array:
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build had none of the sprint defaults: off, so REFERENCE_MD5 still pins it.
+	SprintDefaults.turn_all_off(city)
 	city.local_map = land()
 	city.logistics.mark_layout_changed()
 	city.influence.enabled = true

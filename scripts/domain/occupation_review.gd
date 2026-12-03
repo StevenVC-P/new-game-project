@@ -92,7 +92,8 @@ const WOOD_PLENTY_TRIGGER: float = 0.5
 const TIMBER_FAILING_SHARE: float = 0.5
 # Woods, water or pasture work whose land has gone (FOOD2, meta "land_failing_review"; FOOD1 fix 3):
 # at or below EconomyBalance.LAND_FAILING_SHARE of its best for a season, as timber's. Like timber's,
-# it doesn't wait for the family's tenure or year. Off by default: only wood work reads its land.
+# it doesn't wait for the family's tenure or year. On by default (SprintDefaults); with
+# "no_land_failing_review" only wood work reads its land.
 const LAND_FAILING: String = "land_failing"
 const LAND_FAILING_REVIEW: String = "land_failing_review"
 const LAND_FAILING_KINDS: Array[String] = ["woods", "water", "pasture"]
@@ -210,7 +211,7 @@ static func update_strain(city: City, household: Household, holding: Building) -
 		TIMBER: is_timber_failing(city, holding),
 		COLD: household.cold_days_this_month >= HUNGRY_DAYS_IN_MONTH and not city.has_meta("no_survival_awareness"),
 	}
-	if city.has_meta(LAND_FAILING_REVIEW):
+	if SprintDefaults.is_on(city, LAND_FAILING_REVIEW):
 		holds[LAND_FAILING] = is_land_failing(city, holding)
 	for reason: String in holds.keys():
 		household.work_strain[reason] = int(household.work_strain.get(reason, 0)) + 1 if bool(holds[reason]) else 0
@@ -225,7 +226,7 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 			triggers.append(reason)
 	if TownLand.get_reach_kind(holding.type) == TownLand.TIMBER and not triggers.has(TIMBER) and not city.local_map.is_empty() and city.land.get_reach_factor(holding) <= 0.0:
 		triggers.append(TIMBER)
-	if city.has_meta(LAND_FAILING_REVIEW) and int(household.work_strain.get(LAND_FAILING, 0)) >= STRAIN_MONTHS:
+	if SprintDefaults.is_on(city, LAND_FAILING_REVIEW) and int(household.work_strain.get(LAND_FAILING, 0)) >= STRAIN_MONTHS:
 		triggers.append(LAND_FAILING)
 	if get_danger(city, FamilyInitiative.get_activity(holding.type)) >= SHORTAGE_TRIGGER:
 		triggers.append(SHORTAGE)

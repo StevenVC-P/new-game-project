@@ -22,6 +22,8 @@ const START_DAY: int = 180
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build had none of the sprint defaults: off, so REFERENCE_MD5 still pins it.
+	SprintDefaults.turn_all_off(city)
 	city.construction.day = START_DAY
 	city.influence.enabled = true
 	city.resources["food"] = 12000

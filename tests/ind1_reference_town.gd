@@ -28,6 +28,8 @@ static func profile(calling: String) -> Dictionary:
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build had none of the sprint defaults: off, so REFERENCE_MD5 still pins it.
+	SprintDefaults.turn_all_off(city)
 	city.influence.enabled = true
 	city.resources["food"] = 3000
 	city.resources["wood"] = 300

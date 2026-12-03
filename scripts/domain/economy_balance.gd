@@ -560,7 +560,7 @@ const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
-# --- Goods reach the work that needs them (TOOLS2, behind metas; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
+# --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
 # "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
 # and wants this many upkeeps of tools for its holding, as a family keeping its own holding up does.
 const UPKEEP_REACH_UPKEEPS: int = 2
@@ -589,7 +589,7 @@ const COMMUNITY_WOOD_DAYS: int = 30
 # MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
 const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
 
-# --- The food limit's real causes (FOOD2, behind metas; docs/sprint/briefs/FOOD1_food_limit.md) ---
+# --- The food limit's real causes (FOOD2, behind metas, these two on by default: SprintDefaults; docs/sprint/briefs/FOOD1_food_limit.md) ---
 # "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
 # as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
 # sets them, each making the town's food work per working adult), and passes anyway while all the

@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Goods reach the work that needs them (TOOLS2; docs/sprint/briefs/TOOLS1_tool_collapse.md), three
-# fixes each behind its own city meta, off by default:
+# fixes each behind its own city meta, off by default but for the first and third (sprint defaults,
+# SprintDefaults: the tests turn those off with "no_<meta>" where they mean off):
 # - "upkeep_tools_reach": a community-funded holding the community's tools can't keep up is kept up
 #   from its working family's own tools, and while the community is short a family keeps and buys
 #   tools for its holding's upkeep at market (a family with no food to spare stays short);
@@ -53,6 +54,8 @@ func town(metas: Array = []) -> City:
 		household.mending = 0.0
 		household.values = {}
 		household.value_strengths = {}
+	# The sprint defaults (two are this test's) off but for those named: on against off, as before.
+	SprintDefaults.turn_all_off(city, metas)
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return city
@@ -222,6 +225,8 @@ func test_vacant_toolmaker_is_no_producer() -> void:
 # producers).
 static func make_reference() -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build had none of the sprint defaults: off, so REFERENCE_MD5 still pins it.
+	SprintDefaults.turn_all_off(city)
 	city.influence.enabled = true
 	city.resources["food"] = 3000
 	city.resources["wood"] = 30
@@ -260,6 +265,7 @@ func test_off_is_unchanged() -> void:
 	var md5: String = fingerprint(off)
 	_check(md5 == REFERENCE_MD5, "with all three metas off the reference town plays exactly as before TOOLS2: %s, expected %s" % [md5, REFERENCE_MD5])
 	var on: City = make_reference()
+	SprintDefaults.turn_all_off(on, ALL_METAS)
 	for meta: String in ALL_METAS:
 		on.set_meta(meta, true)
 	play(on, REFERENCE_DAYS)

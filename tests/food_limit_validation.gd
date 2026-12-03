@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The food limit's real causes (FOOD2; docs/sprint/briefs/FOOD1_food_limit.md), four fixes each behind
-# its own city meta, off by default:
+# its own city meta, off by default but for the second and third (sprint defaults, SprintDefaults:
+# the tests turn those off with "no_<meta>" where they mean off):
 # - "food_card_shows_holders": while the common table is bare and families hold food of their own,
 #   the Overview's food card says who holds it and offers the compact's food rate and the release;
 #   it says "Food has run out" only while families go short;
@@ -63,6 +64,7 @@ func bare_table(metas: Array = [SidebarOverviewPage.FOOD_CARD_SHOWS_HOLDERS]) ->
 	TownLedger.set_share(city.households[0], "food", 300)
 	city.resources["food"] = 310
 	city.resources["food_shortage"] = true
+	SprintDefaults.turn_all_off(city, metas)
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return city
@@ -140,6 +142,7 @@ func fed_town(families: int, farms: int, metas: Array = []) -> City:
 	city.update_shelter_counts()
 	city.auto_assign_workers()
 	add_house(city)
+	SprintDefaults.turn_all_off(city, metas)
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return city
@@ -178,6 +181,7 @@ func test_month_keeps_the_hungry_count() -> void:
 	_check(int(restored.resources.get(HouseholdMigration.FAMILIES_SHORT_KEY, -1)) == 2 and HouseholdMigration.get_arrival_blocker(restored) == HouseholdMigration.get_arrival_blocker(city), "the count survives a save")
 	var plain: City = ConstructionTest.make_city()
 	plain.influence.enabled = true
+	SprintDefaults.turn_all_off(plain)
 	HouseholdMigration.advance_month(plain)
 	_check(not plain.resources.has(HouseholdMigration.FAMILIES_SHORT_KEY), "off: nothing is kept")
 
@@ -221,6 +225,7 @@ func review_town(metas: Array = []) -> City:
 	city.resources["food"] = 5000
 	city.resources["wood"] = 500
 	city.resources["tools"] = 200
+	SprintDefaults.turn_all_off(city, metas)
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return city
@@ -289,6 +294,7 @@ func one_in_nine(metas: Array = []) -> Array:
 	for y in range(FIELD.y, FIELD.y + 3):
 		for x in range(FIELD.x, FIELD.x + 3):
 			city.local_map[y][x]["is_fertile"] = x == FIELD.x and y == FIELD.y
+	SprintDefaults.turn_all_off(city, metas)
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return [city, farm]
@@ -330,6 +336,7 @@ func test_off_is_unchanged() -> void:
 	print("[FOOD2] reference off md5 " + md5)
 	_check(md5 == Reference.REFERENCE_MD5, "with all four metas off the reference town plays exactly as before FOOD2: %s, expected %s" % [md5, Reference.REFERENCE_MD5])
 	var on: City = Reference.make()
+	SprintDefaults.turn_all_off(on, ALL_METAS)
 	for meta: String in ALL_METAS:
 		on.set_meta(meta, true)
 	Reference.play(on)

@@ -213,13 +213,14 @@ static func get_arrival_blocker(city, family_size: int = 2) -> String:
 	return ""
 
 # --- Arrivals read hunger (FOOD2, meta "arrivals_read_hunger"; docs/sprint/briefs/FOOD1_food_limit.md) ---
-# Off by default: the gates read the commons table's flag and production alone, as before.
+# On by default (SprintDefaults); with "no_arrivals_read_hunger" the gates read the commons table's
+# flag and production alone, as before.
 const ARRIVALS_READ_HUNGER: String = "arrivals_read_hunger"
-# The month's hungry families, kept in city.resources only while the meta is on.
+# The month's hungry families, kept in city.resources only while the fix is on.
 const FAMILIES_SHORT_KEY: String = "families_short_month"
 
 static func reads_hunger(city) -> bool:
-	return city.has_meta(ARRIVALS_READ_HUNGER)
+	return SprintDefaults.is_on(city, ARRIVALS_READ_HUNGER)
 
 static func count_short_families(city) -> int:
 	var count: int = 0

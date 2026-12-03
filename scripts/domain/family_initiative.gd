@@ -808,14 +808,14 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 # backs what is already the established way; an aspiring family may hold off for work of its
 # calling.
 #
-# Under the meta "land_failing_review" (FOOD2; FOOD1 fix 3) it weighs the land under the hand work it
-# would improve (`holding`), as taking up work does (get_work_desire): three times what thin woods or
-# water give is still little.
+# Under "land_failing_review" (FOOD2; FOOD1 fix 3; on by default, SprintDefaults) it weighs the land
+# under the hand work it would improve (`holding`), as taking up work does (get_work_desire): three
+# times what thin woods or water give is still little.
 static func get_improve_desire(city: City, household: Household, proper_type: String, holding: Building = null) -> Dictionary:
 	var terms: Array = []
 	var risk_tolerance: int = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)
 	add(terms, 1.0, "proper work yields three times as much")
-	if holding != null and city.has_meta(OccupationReview.LAND_FAILING_REVIEW) and TownLand.get_reach_kind(holding.type) != "" and not city.local_map.is_empty():
+	if holding != null and SprintDefaults.is_on(city, OccupationReview.LAND_FAILING_REVIEW) and TownLand.get_reach_kind(holding.type) != "" and not city.local_map.is_empty():
 		var reach: float = city.land.get_reach_factor(holding)
 		var land: float = LAND_WEIGHT * (reach - 1.0)
 		if land <= -0.2:
@@ -1110,14 +1110,14 @@ static func get_expected_output(city: City, activity: String) -> float:
 			total += city.get_base_building_output_amount(project.building_type) * (1.0 - EconomyBalance.TIER0_OUTPUT_FRACTION) * city.land.get_reach_factor_at(project.building_type, project.tile, project.size)
 	return total
 
-# Workplaces and projects making a good. Under the meta "vacant_not_producer" (TOOLS2) a toolmaker
-# nobody works doesn't count, so a town whose toolmaker left sees that no one makes tools (the tool
-# gap); food and wood count every workplace, worked or not, as before.
+# Workplaces and projects making a good. Under "vacant_not_producer" (TOOLS2; on by default,
+# SprintDefaults) a toolmaker nobody works doesn't count, so a town whose toolmaker left sees that no
+# one makes tools (the tool gap); food and wood count every workplace, worked or not, as before.
 const VACANT_NOT_PRODUCER: String = "vacant_not_producer"
 
 static func count_producers(city: City, activity: String) -> int:
 	var count: int = 0
-	var worked_only: bool = activity == TownInfluence.ACTIVITY_TOOLS and city.has_meta(VACANT_NOT_PRODUCER)
+	var worked_only: bool = activity == TownInfluence.ACTIVITY_TOOLS and SprintDefaults.is_on(city, VACANT_NOT_PRODUCER)
 	for building: Building in city.buildings:
 		if worked_only and not building.has_worker():
 			continue

@@ -18,6 +18,8 @@ const DAYS: int = 240
 # with_carver false leaves the carver out: a town where the reserve meets no craft (its "inert" case).
 static func make(with_carver: bool = true) -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build had none of the sprint defaults: off, so REFERENCE_MD5 still pins it.
+	SprintDefaults.turn_all_off(city)
 	city.influence.enabled = true
 	city.resources["food"] = 3000
 	city.resources["wood"] = 80

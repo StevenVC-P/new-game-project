@@ -41,7 +41,8 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 	return int(ceil(keep))
 
 # --- Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
-# Each fix behind its own city meta, off by default.
+# Each fix behind its own city meta; "upkeep_tools_reach" is on by default (SprintDefaults, off with
+# "no_upkeep_tools_reach"), "workshop_inputs_at_market" off.
 const UPKEEP_TOOLS_REACH: String = "upkeep_tools_reach"
 const WORKSHOP_INPUTS_AT_MARKET: String = "workshop_inputs_at_market"
 
@@ -54,7 +55,7 @@ static func wants_upkeep_tools(city: City, household: Household, holding: Buildi
 		return false
 	if city.get_upkeep_payer(holding) == household:
 		return true
-	return city.has_meta(UPKEEP_TOOLS_REACH) and holding.needs_maintenance() and holding.receives_maintenance and is_short_of_upkeep_tools(city)
+	return SprintDefaults.is_on(city, UPKEEP_TOOLS_REACH) and holding.needs_maintenance() and holding.receives_maintenance and is_short_of_upkeep_tools(city)
 
 static func is_short_of_upkeep_tools(city: City) -> bool:
 	return TownLedger.get_community(city, "tools") < int(city.influence.get_protected_reserve().get("tools", 0))
@@ -62,7 +63,7 @@ static func is_short_of_upkeep_tools(city: City) -> bool:
 # The tools a family keeps for its holding's coming upkeep under "upkeep_tools_reach": only while
 # the community's tools are below the protected reserve (TOOLS1's rule), whoever paid for it.
 static func get_upkeep_tools_keep(city: City, household: Household) -> int:
-	if not city.has_meta(UPKEEP_TOOLS_REACH):
+	if not SprintDefaults.is_on(city, UPKEEP_TOOLS_REACH):
 		return 0
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or not holding.needs_maintenance() or not holding.receives_maintenance or not is_short_of_upkeep_tools(city):

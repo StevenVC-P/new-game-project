@@ -1,0 +1,32 @@
+class_name SprintDefaults
+extends RefCounted
+
+# Fixes the 2026-11-27 sprint measured and plays by default (docs/ARCHITECTURE.md, Sprint defaults).
+# Each was a city meta that turned it on; now it is on unless the city has the meta "no_<name>". The
+# old meta still reads as on, so harness command lines that name it keep working. Every other
+# experimental switch stays off by default. Evidence: docs/sprint/results/TM2_measure.md, TM3_measure.md.
+const ALL: Array[String] = [
+	# A holding the community's tools can't keep up is kept up from its family's own (TOOLS2).
+	TownMarket.UPKEEP_TOOLS_REACH,
+	# A toolmaker nobody works doesn't count as making tools, so the tool gap shows (TOOLS2).
+	FamilyInitiative.VACANT_NOT_PRODUCER,
+	# Newcomers are held back by families actually going hungry, not the commons table (FOOD2).
+	HouseholdMigration.ARRIVALS_READ_HUNGER,
+	# Woods, water or pasture work whose land has given out is reviewed, as timber's is (FOOD2).
+	OccupationReview.LAND_FAILING_REVIEW,
+]
+
+static func is_on(city: Object, name: String) -> bool:
+	return not city.has_meta(get_off_meta(name))
+
+static func get_off_meta(name: String) -> String:
+	return "no_" + name
+
+# Plays a town as before these defaults, but for those named in `except` (turned back on): the pinned
+# reference towns, and tests comparing a fix on against off.
+static func turn_all_off(city: Object, except: Array = []) -> void:
+	for name: String in ALL:
+		if except.has(name):
+			city.remove_meta(get_off_meta(name))
+		else:
+			city.set_meta(get_off_meta(name), true)
