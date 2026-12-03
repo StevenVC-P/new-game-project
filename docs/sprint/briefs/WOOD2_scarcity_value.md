@@ -1,97 +1,103 @@
-# Wood's worth rises when it runs short (brief WOOD2, 2026-12-03)
-Status: design only, behind the city meta `wood_scarcity_value` (default off). Owner direction 2026-12-03: "when wood is running short, its internal value should jump up." Related: WIN1 (`WIN1_winter_options.md`), WOOD1 (in `TOOLR_tool_reserve.md`), BOOM1.
+# A family's own wood: make, buy or draw (brief WOOD2, 2026-12-03, rewritten on the owner's redirect)
+Status: design only, behind the city meta `wood_reckoning` (default off). Owner, 2026-12-03: "families should be looking at their own supply and needs. then, determine how best they meet their own needs, culture plays a role into it, as does the value of what they can produce compared to what they need to buy/trade for/from others." Related: WIN1 (`WIN1_winter_options.md`), WOOD1 (in `TOOLR_tool_reserve.md`), BOOM1.
 
-## What exists (verified)
-- **Market price:** `TownMarket.hold` sets the price monthly as base × clamp(sqrt(demand/supply), `MARKET_PRICE_MIN` 0.5, `MARKET_PRICE_MAX` 2.0).
-  - It sets one only when there are both offers and wants. Otherwise `get_price` returns the last price, else the base.
-  - Under the shared compact the market is often dead: buyers hold no food beyond their 60-day keep (WOOD1).
-- **Worth:** `TownCompact.get_value` / `WORKED_VALUE_IN_GRAIN` is fixed. It only divides a chain's output between its input owners and the rate.
-- **Families' wood decisions read two different things:**
-  - The **cold term** (`FamilyInitiative.get_cold_hardship`) already looks ahead, but over 120 days and only at wood the family can reach. It drives side work (gathering) through `COLD_SURVIVAL_WEIGHT`.
-  - **`get_waiting_risk(wood)`** is a flat 0 or 0.75. It reads the whole store, `city.resources["wood"]`, including woodcutters' own shares, against `get_need_over(90)`.
-  - `get_waiting_risk` feeds taking up a trade (`get_work_desire`, family_initiative.gd ~823), side work's "town is short" term (`GuidingWisdom.is_short_of`), occupation review, and social standing.
-  - **This is the calling trap again:** a town with 700 wood in woodcutters' hands and cold hearths reads "no risk". So no one is drawn to woodcutting, and no one gathers because "the town is short".
+## The defect this starts from
+`FamilyInitiative.get_waiting_risk(wood)` (family_initiative.gd ~911) is a flat 0 or 0.75. It reads the whole store, `city.resources["wood"]`, woodcutters' own shares included, against `TownFuel.get_need_over(90)`.
+- It feeds taking up a trade (`get_work_desire` ~823), side work's "the town is short of wood" (`GuidingWisdom.is_short_of`), occupation review and social standing.
+- So a town with cold hearths and 700 wood in woodcutters' hands reads "no risk", and nobody moves. It is the calling trap again: a number that hides who holds the goods.
+- Today a family's wood choices see only two things:
+  - its own cold, after the fact (`get_cold_hardship`, `COLD_SURVIVAL_WEIGHT` 4.0);
+  - a flat cost for side work, `SECONDARY_COST` 1.5, "it would take time from its own work", the same for a skilled farmer as for an idle hand.
 
-## The design: one honest reading, read by three decisions
-**The reading.** `WoodScarcity.get_scarcity(city)`, 0 to 1, in a new `scripts/domain/wood_scarcity.gd`, memoised per day like `get_reachable_wood`.
-- **What can warm the hearths:** the community's wood plus each family's own wood up to its own hearth's need. This is the fuel holders card's sum (`get_fuel_holders_card`); move it to the domain so both read one function.
-- **Coming wood:** the community's part of the wood work's output over the horizon (`get_working_output` × the compact's wood rate). Families' own cutting warms only their own hearths, so it's already in the first figure as they hold it.
-- **The need:** `TownFuel.get_need_over(city, FUEL_RISK_DAYS)` (90 days).
-- **Scarcity** = clamp(1 − (warm + coming) / need, 0, 1). It is 0 when nothing burns and in pooled towns with plenty. Under pooled, "warm" is the whole store, since all of it can warm.
-- It is a pure function of the day's state, with no noise and no saved field.
+## The family's reckoning (monthly, at the side-work choice, `HouseholdEconomy`)
+**1. Its gap.**
+- Need: its hearth to the end of the coming cold season, from `TownFuel.get_household_need` by season, as `get_reserve_ahead` sums it per family.
+- Has: its own wood (`TownLedger.get_share` − `share_fuel_owed`), plus its own cutting meanwhile if its holding is a woodcutter (`get_building_output` × days × (1 − the compact's wood rate)).
+- Gap = need − has. A family with no gap reckons no further, and its surplus is what it offers at market, as now (`get_offers`).
 
-**Wood's worth.** worth = base × (1 + `WOOD_SCARCITY_WORTH` × scarcity), with `WOOD_SCARCITY_WORTH` = 2.0 in `economy_balance.gd`. So it reaches 3 × base at no wood for the coming season. Historically, firewood prices in hard winters roughly doubled or trebled; the historian can ground this before the measure.
-- No flat modifier anywhere: the worth only changes what families weigh and what the market pays.
+**2. Three ways to close it, each priced in food** (the market's currency):
+- **Make: gather as side work.**
+  - Cost: what that share of its day would have made in its own work, at its kept share and that good's market price: `get_building_output(holding)` × share × (1 − rate) × `TownMarket.get_price(its good)`.
+  - Yield: share × the gathering rate × `get_woods_land`. Zero where no woods are within `WOODS_REACH` (it can't).
+  - Cost per wood = the first over the second. A family with no holding has a cost of 0: idle time is free. This **replaces** the flat `SECONDARY_COST` for wood only.
+- **Buy at market.**
+  - Cost per wood: `get_price(wood)`.
+  - Possible only up to its food budget (`get_food_budget`) and what others offer (`get_obtainable`). Otherwise it is scored out, with the reason "it has no food to spare to buy wood". This is WOOD1's dead market, made visible per family.
+- **Draw from the community's store.**
+  - Cost: 0 in food, but uncertain. Expected cover = its share of what the commons can give: community wood beyond the hearths' reserve and the release's hold, over the families who will draw.
+  - What isn't covered stays in the gap.
 
-**Readers (the smallest set that moves the town ahead of the cold):**
-1. **Taking up and keeping work.** `get_waiting_risk(wood)` under the meta returns 0.75 × scarcity / 0.5, capped at 0.75, so half-short is full risk, instead of the whole-store 0/0.75. The same value reaches:
-   - the woodcutter trade's waiting term;
-   - side work's "town is short of wood" (`is_short_of`), so families gather before their own hearth is cold;
-   - occupation review: a family may leave a trade the town no longer needs as much as wood.
-   The decisions keep their scored terms, reasons and seeded noise (`FamilyInitiative.get_noise`). Only the input is honest. Reason text: "firewood is scarce in town (worth %.1f food)".
-2. **Market price.** Under the meta, wood's price is worth × clamp(sqrt(demand/supply), MIN, MAX). The cap then scales with worth (owner question 2). With no trade, `get_price` returns the worth, not the last price. That price is what `community_buys_wood` (W2) pays and what `get_obtainable` counts.
-3. **Nothing else for V1.** These stay out:
-   - the families' keeps: precautionary hoarding would strand more wood (owner question 1);
-   - the compact's division (owner question 3);
-   - the hearth itself.
+**3. Choice.** Each way is a scored term with its reason, cheaper scoring higher. Culture adds terms (below), and seeded noise comes from `FamilyInitiative.get_noise`. The best way is the family's **plan**, and the rest of its gap goes to the next way.
+- **Make:** the gather term in `get_secondary_desire` gets "gathering is cheaper than buying", weighted by the gap.
+- **Buy:** its market want for wood becomes the planned units, not today's `get_keep` − share.
+- **Draw:** nothing changes; today's draw rules in `TownFuel.burn` and `TownRelease` apply.
+- **Taking up woodcutting** (`get_work_desire`) gets the family's own term: "it is short %d wood and could cut its own". It also gets the honest town reading that replaces the defect: the sum of families' gaps no plan closes, against the need. This replaces `get_waiting_risk(wood)`'s whole-store branch under the meta, so every reader of it is fixed.
 
-**Why this and not more:** reader 1 makes the town respond ahead of the cold through choices families already make (gathering and woodcutting). Reader 2 makes the worth real where goods change hands. Hardship stays: scarcity doesn't add wood, it only redirects effort. A town can still misread a winter, because gathering takes woods near home (`WOODS_REACH`).
+## Culture (existing values and character, as scored terms)
+Values are `HouseholdCharacter.get_strength(household, id)`; axes are `HouseholdCharacter.get_axis`.
+- `self_reliant` +, `hands_on` +: make. Reason: "it would rather cut its own".
+- `common_stores` +: draw. `private_holdings` −: draw. Reason: "the community's stores are for everyone" / "it keeps to its own".
+- `TownRelease.get_stance`: a hoarder draws first (+); a proud family takes a draw penalty, and is humbled when it draws anyway (as now).
+- `insular`: buying costs more, because it brings less to market (`get_market_share`). `hagglers`: buying costs less (`get_haggle_weight`). `coin_minded` +: buy.
+- `thrifty`: the need is padded by a margin (`get_wood_margin`), so it plans earlier.
+- `RISK` axis: a cautious family discounts the draw's expected cover, as `get_cold_hardship`'s temperament does.
 
-## What the player sees (on the fuel card; both variants)
-- One line, shown when scarcity > 0: "Firewood is scarce: worth %.1f food a unit (usually %.1f). The hearths need about %d this season; %d can warm them and %d more is coming."
-- One line on how the town is answering: "%d families gather wood this month; %d cut it as their trade (%+d since last season)."
-- The Market day card's wood price line already shows the price. It adds "(scarce)" when the worth is above base.
-- WIN1's cold-home reasons (no woods within reach, other side work, store short) stay as written, and this line sits beside them.
-- **Why a line fails:** if worth is high but gathering families stay few, the cold-home reasons say why (no woods near, or other work pulled harder).
+Every weight is a constant in `economy_balance.gd`, in the range of the existing side-work weights (0.5-1.5). No flat modifier on output.
+
+## Price: emergent, no town-wide worth
+- Families who plan to buy all want at once in autumn, and the existing `TownMarket.hold` price, base × sqrt(demand/supply), rises from that demand.
+- The price is set whenever there are offers and wants, even when no one can pay. So families read a real price even in a dead market, and gathering becomes cheaper than buying exactly when wood is short.
+- The earlier draft's town "worth" multiplier is **dropped**: the family path carries it.
+- **The 2× cap stays for V1.** The measure counts the months wood's price sits at the cap. If that is often, it's an owner question.
+- The town-wide reading survives only as the honest "families' unclosed gaps" sum (above). W2's community buying uses it as its want, in place of today's hearth sum.
+
+## What the player sees (Families page and fuel card)
+- **Families page**, each family's detail, one line from its saved plan, for example:
+  - "Short 40 wood for winter; gathering, since its farm's time is worth less than wood costs at market (2 food a unit)."
+  - "Short 40; would buy, but has no food to spare; counts on the community's store."
+  - "Has its winter's wood."
+- **Fuel card**, one line: "For winter: %d families have their wood, %d gather, %d buy, %d count on the store (short %d in all)." Shown with WIN1's cold-home reasons and the holders line.
+- **Market day card:** the wood price line already exists. It adds "(%d families want wood)".
+
+## Saves and determinism
+- New `Household` fields (household.gd, **high-risk**; plain values, saved automatically, cleared monthly): `wood_plan: String` ("", "have", "make", "buy", "draw"), `wood_gap: int`, `wood_plan_reason: String`.
+- Monthly at a fixed step with seeded noise, so a loaded game plans as the original would have.
+- The meta is off by default, and off means no field is written.
 
 ## Interaction with W2 and W4
-- **W2 (community buys wood):**
-  - Pro: a higher price draws more of families' spare wood into the store.
-  - Con: the community spends food faster.
-  - Risk: woodcutters paid more food may work less (`HouseholdEffort`, working to need; WOOD1's balanced_1).
-  - The measure must read woodcutters' cut with W2 on, under both worths.
-- **W4 (bank wood for winter):** this reading may make it less needed, because families gather and take up woodcutting in autumn instead of the workshops going without. It doesn't replace W4: W4 holds the community's own wood back from workshops, and scarcity doesn't.
-- **W1:** no interaction.
+- **W2** buys from what families offer. Families short of wood now offer less and want more, so W2 buys less at a higher price. Its want becomes the unclosed gaps, so it buys for the families who will draw.
+- **W4** holds the community's own wood from workshops. Families gathering ahead lower the draw on the store, so W4 likely binds less. It doesn't replace W4.
 
 ## Measurement (WOOD2M; fixed before running)
-- **Arms:** TM3's sites and starts, 6 years, boom and natural, FIX base, W3 at its owner state.
-  - Off vs on (W-options off), 48 runs.
-  - With W2 + W4 on: off vs on, boom only, 24 runs.
+- **Arms:** TM3's sites and starts, 6 years, boom and natural, FIX base, W3 at the owner's state.
+  - Off vs on, 48 runs.
+  - With W2 + W4 on: off vs on, boom, 24 runs.
   - Paired sign tests.
-- **Readings:**
-  - scarcity and worth by month;
-  - families gathering, and woodcutter families, in autumn;
-  - first cold month (WIN1's signal day);
-  - cold family-days;
-  - market wood traded and price;
-  - community food at winter's end;
-  - woodcutters' cut a season;
-  - winter tools made;
-  - people at years 2, 4 and 6.
-- **Targets:**
-  - The first cold month comes later, or not at all, in at least 7 of 12 boom towns.
-  - Cold family-days are lower, at p < 0.1.
-  - People at year 6 are no worse than −5% (sum and median).
-- **W2/W4 question:** does on vs off shrink the gain W2 + W4 give? Compare (on+W − on) with (off+W − off).
-- **The risk to read:** in market-dead towns, wood traded should stay about 0 under the meta. If so, report that the price reader does nothing there and that reader 1 does all the work.
+- **Readings:** plans by kind each autumn month, families gathering, woodcutter families before the first winter; first cold month, cold family-days; wood price, months at the cap, wood traded; woodcutters' cut, winter tools made; food at winter's end; people at years 2, 4 and 6.
+- **Targets:** the first cold month comes later, or never, in at least 7 of 12 boom towns; cold family-days lower at p < 0.1; people at year 6 no worse than −5%.
+- **Culture check:** self-reliant families make more often, and common-stores families draw more often.
+- **Risks to read:** gathering pulls time from food work (watch food at winter's end). In dead markets "buy" stays scored out: report the share of buy plans that couldn't pay.
 
 ## Slices (sonnet engineer)
-1. **WOOD2a, domain:**
-   - `wood_scarcity.gd` (the reading, worth, memo); the holders sum moved out of `overview_page.gd` into it;
-   - `family_initiative.gd` `get_waiting_risk` wood branch, under the meta;
-   - `town_market.gd` price and `get_price` for wood, under the meta;
-   - constants in `economy_balance.gd`.
-   - Tests in `tests/wood_scarcity_validation.gd`:
-     - meta off: TOOLR's and FUEL1's reference towns match field for field;
-     - scarcity is 0 with a full store and rises as the coming need passes what can warm;
-     - woodcutters' private stock doesn't lower scarcity;
-     - the same seed gives identical runs.
-2. **WOOD2b, UI:** the fuel card lines and the "(scarce)" market tag. No `main.gd` change: no new action.
-3. **WOOD2c, harness and measure:** the readings above in `growth_pressure_check.gd`, then the runs (results in `docs/sprint/results/WOOD2_measure.md`).
+1. **WOOD2a, the reckoning.**
+   - New `scripts/domain/family_wood.gd` (`FamilyWood`): gap, the three costs, culture terms, plan, reason, and the unclosed-gaps sum.
+   - Household fields.
+   - Constants in `economy_balance.gd`.
+   - Tests in `tests/family_wood_validation.gd`: with the meta off, TOOLR's and FUEL1's reference towns match field for field; gap and costs on built families; a skilled farmer buys while an idle family gathers; no woods near means no make; no food means no buy; same seed, same plans.
+2. **WOOD2b, wiring** (**cross-system, review required**; opus reviewer): `household_economy.gd` `get_secondary_desire` wood branch; `family_initiative.gd` `get_waiting_risk` wood branch and `get_work_desire`'s own-gap term; `town_market.gd` `get_want` for wood and `get_community_wood_want`. These are decision scoring read by many systems, so they change only under the meta.
+3. **WOOD2c, UI:** the Families page line, the fuel card line and the market tag. No `main.gd` change.
+4. **WOOD2d, harness and measure:** results to `docs/sprint/results/WOOD2_measure.md`.
 
-**Scale:** one O(households) pass a day, memoised, and nothing per family is saved.
+**Scale:** one O(households) pass a month, per family by nature. In a later grouped town, a group reckons as one family with summed need and its members' mix of values.
+
+## The same shape for other goods (later; not designed here)
+Food, tools and clothing already have side work (garden, mending, spinning and weaving), a market price and a community store. Each can take the same reckoning:
+- a family's own coming need against its own stock and own output;
+- make (side work or a trade, costed by what its own work would have made), buy (price against food budget), or draw (the commons' expected cover);
+- culture terms from the same values.
+Food is the hardest, because food is also the currency: its "buy" is trading its own goods for food. Wood goes first because its need is seasonal, its make path is simple, and its gap is measured in one good.
 
 ## Owner questions (yes/no, with recommendation)
-1. **Should families keep more of their own wood when it is scarce** (precautionary hoarding)? *Recommended: no for V1.* It is plausible, but it strands more wood exactly when hearths need it. Measure V1 first, then consider it as a culture-driven stance (`TownRelease`).
-2. **May the scarce price rise above today's 2× cap**, up to worth × 2, so up to 6× base? *Recommended: yes.* A cap that doesn't move with scarcity flattens the very jump asked for, and it only bites where buyers can pay.
-3. **Should scarcity change the compact's division** (wood's worth in a toolmaker's output)? *Recommended: no.* It shifts who owns tools rather than how much wood is found, and it touches every chain.
+1. **Should a family's make cost be the value of its own work at market price** (opportunity cost), replacing the flat side-work cost for wood? *Recommended: yes.* It is what the redirect asks for, and it makes a skilled family's time dear and an idle family's cheap.
+2. **Keep the 2× price cap for V1**, and revisit only if the measure shows wood sitting at the cap? *Recommended: yes.*
+3. **Should families keep a larger margin of their own wood when the town is short** (precautionary keeping)? *Recommended: no for V1.* Only through `thrifty`'s margin above. More keeping strands wood when the hearths need it.
