@@ -259,6 +259,28 @@ static func hold(city: City) -> void:
 		if traded <= 0:
 			continue
 		var bought: Dictionary = allocate(effective, wanted, traded, ordered)
+		if good == "wood" and FamilyWood.is_on(city):
+			# No trade for nothing (not a price floor: wood still sells at whatever demand and supply make
+			# it): a buyer whose units would be paid for with nothing, the payment rounding to 0 food, does
+			# not trade, as the community's purchase refuses the same (community_buys_wood). The rest are
+			# shared out again among the buyers who do pay.
+			while traded > 0:
+				var free: Array = []
+				for household: Household in ordered:
+					var units: int = int(bought.get(household.id, 0))
+					if units > 0 and int(round(float(units) * price)) <= 0:
+						free.append(household.id)
+				if free.is_empty():
+					break
+				for id: int in free:
+					effective.erase(id)
+				wanted = 0
+				for units: int in effective.values():
+					wanted += units
+				traded = mini(supply, wanted)
+				bought = allocate(effective, wanted, traded, ordered) if traded > 0 else {}
+			if traded <= 0:
+				continue
 		var sold_from: Dictionary = {}
 		for household: Household in ordered:
 			var offered: int = int((offers[household.id] as Dictionary).get(good, 0))
@@ -313,8 +335,11 @@ static func get_community_wood_want(city: City) -> int:
 	if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
 		# WOOD2: the community buys for the families who will draw (their planned gaps), in place of a
 		# month of every hearth it warms.
+		# A month of each drawer's gap, not the whole of it: its gap is the need to winter's end, and
+		# spring's market would otherwise spend the community's spare food on all of it at once.
+		var share: float = minf(1.0, days / float(FamilyWood.get_days_left(city)))
 		for household: Household in city.households:
-			hearths += float(household.wood_gap) if household.wood_plan == FamilyWood.DRAW else 0.0
+			hearths += float(household.wood_gap) * share if household.wood_plan == FamilyWood.DRAW else 0.0
 	else:
 		for household: Household in city.households:
 			var own: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - household.share_fuel_owed)

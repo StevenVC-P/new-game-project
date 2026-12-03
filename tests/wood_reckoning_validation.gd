@@ -35,6 +35,13 @@ func run_all() -> void:
 	test_the_towns_reading()
 	test_market_wants()
 	test_price_has_no_clamp()
+	test_nothing_trades_for_nothing()
+	test_a_make_plan_nobody_can_carry_out()
+	test_buyers_close_only_what_they_can_pay()
+	test_a_woodcutter_offers_beyond_its_own_cutting()
+	test_the_community_buys_a_month_at_a_time()
+	test_the_communitys_intake_counts()
+	test_the_drawers_are_stable()
 	test_a_played_town()
 	if failure_count > 0:
 		push_error("Wood reckoning validation failed: " + str(failure_count) + " failure(s)")
@@ -126,7 +133,7 @@ func test_a_farmer_far_from_woods_buys_or_draws() -> void:
 	_check(bool(gather["possible"]) and float(gather["per_wood"]) > 0.0, "a farmer's time has a price: gathering costs %.2f food a wood against %.2f at market" % [float(gather["per_wood"]), TownMarket.get_price(near, "wood")])
 	var idle: Household = near.households[1]
 	house(near, idle, NEAR)
-	_check(float(FamilyWood.get_make(near, idle)["per_wood"]) == 0.0, "a family with no holding gives up nothing to gather")
+	_check(not bool(FamilyWood.get_make(near, idle)["possible"]), "a family with no holding has no side time to gather in")
 	# A holding whose goods are worth more makes its family's time dearer.
 	var smith: Household = near.households[2]
 	house(near, smith, NEAR)
@@ -137,17 +144,18 @@ func test_a_self_reliant_family_near_woods_gathers() -> void:
 	var city: City = town()
 	var family: Household = city.households[0]
 	house(city, family, NEAR)
-	blank(family, {"self_reliant": 2})
+	work(city, family, Building.BUILDING_FARM, Vector2i(28, 4))
+	blank(family, {"hands_on": 3})
 	give(city, city.households[1], "wood", 400)
 	give(city, family, "food", 600)
 	var plan: Dictionary = FamilyWood.get_plan(city, family)
-	_check(plan["plan"] == FamilyWood.MAKE, "a self-reliant family with time on its hands and woods near gathers, though it could buy: %s" % plan["plan"])
+	_check(plan["plan"] == FamilyWood.MAKE, "a hands-on family with a holding to take side time from and woods near gathers, though it could buy: %s" % plan["plan"])
 	_check(str(plan["reason"]).contains("it would rather cut its own"), "and says why: %s" % plan["reason"])
 	_check(terms(plan, FamilyWood.MAKE) > terms(plan, FamilyWood.BUY) + 2.0 * FamilyInitiative.NOISE, "by more than the unknown could turn")
-	# The same family without the value: idle time is free, so gathering still beats a price in food.
-	blank(family)
-	var plain: Dictionary = FamilyWood.get_plan(city, family)
-	_check(terms(plain, FamilyWood.MAKE) > terms(plain, FamilyWood.BUY), "idle time costs nothing, so gathering beats buying even without the value")
+	# Self-reliance is not counted here again: the draw stance (TownRelease) already reads it.
+	var plain_terms: float = terms(plan, FamilyWood.MAKE)
+	blank(family, {"self_reliant": 2})
+	_check(terms(FamilyWood.get_plan(city, family), FamilyWood.MAKE) == terms(plan, FamilyWood.MAKE) - 3.0 * EconomyBalance.WOOD_HANDS_ON_WEIGHT, "self-reliant adds no term to gathering of its own (%.2f)" % plain_terms)
 
 func test_a_proud_family_avoids_drawing() -> void:
 	var city: City = town()
@@ -188,14 +196,14 @@ func test_culture_terms() -> void:
 	give(city, family, "food", 600)
 	give(city, city.households[1], "wood", 400)
 	house(city, family, NEAR)
+	work(city, family, Building.BUILDING_FARM, Vector2i(28, 4))
 	blank(family)
 	var base: Dictionary = FamilyWood.get_plan(city, family)
 	blank(family, {"hands_on": 2})
 	_check(terms(FamilyWood.get_plan(city, family), FamilyWood.MAKE) - terms(base, FamilyWood.MAKE) == 2.0 * EconomyBalance.WOOD_HANDS_ON_WEIGHT, "hands-on pulls toward gathering")
-	# (At strength 2 private holdings also make a hoarder, TownRelease's stance, which draws first: a
-	# strength of 1 shows the term alone.)
+	# Private holdings are read by TownRelease's stance, not added to the draw again here.
 	blank(family, {"private_holdings": 1})
-	_check(is_equal_approx(terms(FamilyWood.get_plan(city, family), FamilyWood.DRAW) - terms(base, FamilyWood.DRAW), -EconomyBalance.WOOD_PRIVATE_HOLDINGS_WEIGHT), "private holdings pull away from drawing")
+	_check(is_equal_approx(terms(FamilyWood.get_plan(city, family), FamilyWood.DRAW), terms(base, FamilyWood.DRAW)), "private holdings add no draw term of their own")
 	blank(family, {"coin_minded": 2})
 	_check(terms(FamilyWood.get_plan(city, family), FamilyWood.BUY) - terms(base, FamilyWood.BUY) == 2.0 * EconomyBalance.WOOD_COIN_MINDED_WEIGHT, "coin-minded pulls toward buying")
 	blank(family, {"insular": 2})
@@ -319,7 +327,8 @@ func test_market_wants() -> void:
 	var drawing: int = 0
 	for household: Household in city.households:
 		drawing += household.wood_gap if household.wood_plan == FamilyWood.DRAW else 0
-	_check(TownMarket.get_community_wood_want(city) >= drawing, "the community's want covers the families who will draw (%d)" % drawing)
+	var month: float = minf(1.0, float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_days_left(city)))
+	_check(TownMarket.get_community_wood_want(city) >= int(floor(float(drawing) * month)), "the community's want covers a month of what the families who will draw lack (%d, a month %.2f)" % [drawing, month])
 
 func test_price_has_no_clamp() -> void:
 	var city: City = town()
@@ -366,6 +375,157 @@ func test_price_has_no_clamp() -> void:
 	give(capped, capped.households[5], "wood", int(ceil(TownFuel.get_household_need(capped, capped.households[5], 3) * float(EconomyBalance.MARKET_WANTS_FUEL_DAYS))) + 1)
 	TownMarket.hold(capped)
 	_check(TownMarket.get_price(capped, "wood") <= 2.0 * base + 0.01, "with the meta off wood's price keeps its ceiling")
+
+# Families all settled (have), but the ones a case sets plans for.
+func settle(city: City) -> void:
+	for household: Household in city.households:
+		household.wood_plan = FamilyWood.HAVE
+		household.wood_gap = 0
+
+func test_nothing_trades_for_nothing() -> void:
+	# One buyer's single unit is paid for with nothing (the price is a fraction of a food): it does not
+	# trade. This is no trade for nothing, not a price floor: the price stays whatever demand and supply make it.
+	var city: City = town()
+	var wanter: Household = city.households[0]
+	var seller: Household = city.households[5]
+	settle(city)
+	wanter.wood_plan = FamilyWood.BUY
+	wanter.wood_gap = 1
+	give(city, wanter, "food", 3000)
+	give(city, seller, "wood", int(ceil(FamilyWood.get_keep(city, seller))) + 2000)
+	var food_before: int = TownLedger.get_share(wanter, "food")
+	TownMarket.hold(city)
+	var price: float = TownMarket.get_price(city, "wood")
+	_check(price < 0.5, "the price is a fraction of a food: %.2f" % price)
+	_check(not city.market_traded.has("wood") and TownLedger.get_share(wanter, "wood") == 0 and TownLedger.get_share(wanter, "food") == food_before, "a unit whose payment rounds to nothing does not trade")
+	# A second buyer who pays something does trade, and the first still goes without.
+	var other: Household = city.households[1]
+	other.wood_plan = FamilyWood.BUY
+	other.wood_gap = 20
+	give(city, other, "food", 3000)
+	TownMarket.hold(city)
+	_check(int(city.market_traded.get("wood", 0)) > 0 and TownLedger.get_share(other, "wood") > 0, "a buyer who pays does trade")
+	_check(TownLedger.get_share(wanter, "wood") == 0, "and the one whose unit would cost nothing still does not")
+
+func test_a_make_plan_nobody_can_carry_out() -> void:
+	var city: City = town()
+	var idle: Household = city.households[0]
+	house(city, idle, NEAR)
+	blank(idle, {"hands_on": 3})
+	var make: Dictionary = FamilyWood.get_make(city, idle)
+	_check(not bool(make["possible"]) and str(make["out"]).contains("no work of its own"), "an unemployed family near woods has no side time to gather in: %s" % make["out"])
+	_check(FamilyWood.get_plan(city, idle)["plan"] != FamilyWood.MAKE, "so it does not plan to gather")
+	var worker: Household = city.households[1]
+	house(city, worker, NEAR)
+	work(city, worker, Building.BUILDING_FARM, Vector2i(28, 4))
+	_check(bool(FamilyWood.get_make(city, worker)["possible"]), "a family with a holding can")
+	worker.labor_capacity = 0
+	_check(not bool(FamilyWood.get_make(city, worker)["possible"]), "unless it has no hands")
+	worker.labor_capacity = 2
+	city.set_meta("economy_no_secondary", true)
+	_check(not bool(FamilyWood.get_make(city, worker)["possible"]), "or the town runs without side work")
+	city.remove_meta("economy_no_secondary")
+	# A plan to gather that nobody carries out is a gap no plan closes.
+	settle(city)
+	idle.wood_plan = FamilyWood.MAKE
+	idle.wood_gap = 40
+	_check(FamilyWood.count_unclosed(city) == 40, "the unemployed family's plan to gather leaves its gap unclosed (%d)" % FamilyWood.count_unclosed(city))
+	idle.secondary_activity = "wood"
+	_check(FamilyWood.count_unclosed(city) == 0, "and closed once it gathers (%d)" % FamilyWood.count_unclosed(city))
+	# A family with no plan yet (an arrival) is its gap, unclosed.
+	worker.wood_plan = ""
+	_check(FamilyWood.count_unclosed(city) == FamilyWood.get_gap(city, worker), "a family with no plan yet counts by its gap (%d)" % FamilyWood.count_unclosed(city))
+
+func test_buyers_close_only_what_they_can_pay() -> void:
+	var city: City = town()
+	settle(city)
+	give(city, city.households[1], "wood", 2000)
+	var buyer: Household = city.households[0]
+	blank(buyer, {"proud": 3})
+	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	var keep: float = float(TownMarket.get_keep(city, buyer, "food"))
+	give(city, buyer, "food", int(keep) + int(ceil(5.0 * price)))
+	var afford: int = int(floor(TownMarket.get_food_budget(city, buyer) / price))
+	_check(afford == 5, "the buyer's food pays for five units (%d)" % afford)
+	buyer.wood_plan = FamilyWood.BUY
+	buyer.wood_gap = 50
+	_check(FamilyWood.count_unclosed(city) == 45, "a buyer with food for 5 and a gap of 50 leaves 45 unclosed (%d)" % FamilyWood.count_unclosed(city))
+	give(city, buyer, "food", 5000)
+	_check(FamilyWood.count_unclosed(city) == 0, "with the food it is closed (%d)" % FamilyWood.count_unclosed(city))
+
+func test_a_woodcutter_offers_beyond_its_own_cutting() -> void:
+	var city: City = town()
+	city.day_of_year = 40
+	var cutter: Household = city.households[0]
+	house(city, cutter, NEAR)
+	work(city, cutter, Building.BUILDING_WOODCUTTER, NEAR)
+	var need: float = FamilyWood.get_need(city, cutter)
+	var cutting: float = FamilyWood.get_expected_cutting(city, cutter)
+	_check(cutting > 0.0, "a spring woodcutter will cut wood to winter's end (%.1f against a need of %.1f)" % [cutting, need])
+	_check(is_equal_approx(FamilyWood.get_keep(city, cutter), maxf(0.0, need - cutting)), "it keeps its need less its own cutting")
+	give(city, cutter, "wood", int(ceil(need)))
+	var offer: int = int(TownMarket.get_offers(city, cutter).get("wood", 0))
+	_check(offer == TownLedger.get_share(cutter, "wood") - int(ceil(FamilyWood.get_keep(city, cutter))) and offer > int(ceil(need)) - int(ceil(need)), "it offers its wood beyond that: %d of %d" % [offer, TownLedger.get_share(cutter, "wood")])
+	# A woodcutter of less cutting than its need keeps the difference.
+	cutter.value_strengths["thrifty"] = 3
+	_check(FamilyWood.get_keep(city, cutter) == maxf(0.0, FamilyWood.get_need(city, cutter) - cutting), "a thrifty padding of its need still counts against its cutting")
+	var farmer: Household = city.households[1]
+	house(city, farmer, NEAR)
+	work(city, farmer, Building.BUILDING_FARM, Vector2i(28, 4))
+	give(city, farmer, "wood", int(ceil(FamilyWood.get_need(city, farmer))))
+	_check(int(TownMarket.get_offers(city, farmer).get("wood", 0)) == 0, "a family that cuts none keeps its whole need")
+
+func test_the_community_buys_a_month_at_a_time() -> void:
+	var city: City = town()
+	city.day_of_year = 40
+	city.set_meta(TownMarket.COMMUNITY_BUYS_WOOD, true)
+	settle(city)
+	var total: int = 0
+	for i in range(4):
+		city.households[i].wood_plan = FamilyWood.DRAW
+		city.households[i].wood_gap = 300
+		total += 300
+	var reserve: int = TownFuel.get_reserve(city, "wood")
+	var want: int = TownMarket.get_community_wood_want(city) - reserve + TownLedger.get_community(city, "wood")
+	var month: float = float(total) * float(EconomyBalance.COMMUNITY_WOOD_DAYS) / float(FamilyWood.get_days_left(city))
+	_check(want <= int(ceil(month)) + 1 and want < total / 4, "in spring it buys about a month of what the drawers lack (%d, a month is %.0f of %d)" % [want, month, total])
+	city.day_of_year = 340
+	var late: int = TownMarket.get_community_wood_want(city) - TownFuel.get_reserve(city, "wood") + TownLedger.get_community(city, "wood")
+	_check(late == total, "a month from winter's end it buys the whole gap (%d of %d)" % [late, total])
+
+func test_the_communitys_intake_counts() -> void:
+	var city: City = town()
+	city.day_of_year = 40
+	var store: float = maxf(0.0, float(TownLedger.get_community(city, "wood") - TownRelease.get_held_back(city, "wood")))
+	_check(is_equal_approx(FamilyWood.get_supply(city), store), "with no woodcutters the community's supply is its store")
+	work(city, city.households[0], Building.BUILDING_WOODCUTTER, NEAR)
+	_check(FamilyWood.get_supply(city) > store, "a woodcutter's compact share is expected too (%.1f against a store of %.1f)" % [FamilyWood.get_supply(city), store])
+	# Drawers' gaps are covered by it in the unclosed count.
+	settle(city)
+	city.households[1].wood_plan = FamilyWood.DRAW
+	city.households[1].wood_gap = int(floor(FamilyWood.get_supply(city)))
+	_check(FamilyWood.count_unclosed(city) == 0, "a gap the store and the expected intake cover is closed (%d)" % FamilyWood.count_unclosed(city))
+	city.households[1].wood_gap += 7
+	_check(FamilyWood.count_unclosed(city) >= 7, "and what is beyond them is not")
+
+func test_the_drawers_are_stable() -> void:
+	var city: City = town()
+	city.resources["wood"] = 120
+	for household: Household in city.households:
+		blank(household, {"common_stores": 3})
+	give(city, city.households[1], "wood", 60)
+	HouseholdEconomy.advance_month(city)
+	var drawing: int = 0
+	var drawers: int = 0
+	for household: Household in city.households:
+		if household.wood_plan == FamilyWood.DRAW:
+			drawing += household.wood_gap
+			drawers += 1
+	_check(drawers >= 2, "several families draw (%d)" % drawers)
+	for household: Household in city.households:
+		var own: int = household.wood_gap if household.wood_plan == FamilyWood.DRAW else 0
+		var again: Dictionary = FamilyWood.reckon(city, household, drawing - own + household.wood_gap)
+		_check(again["plan"] == household.wood_plan, "family %d plans the same sharing the commons with the families that drew (%s, was %s)" % [household.id, again["plan"], household.wood_plan])
 
 # A reference town played a season through with the meta on plans every month and trades without error.
 func test_a_played_town() -> void:

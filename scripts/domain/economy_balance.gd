@@ -569,10 +569,8 @@ const WOOD_COST_WEIGHT: float = 1.0
 const WOOD_MAKE_COST_WEIGHT: float = 1.5
 # A draw on the community's store may not cover the gap: at worst this much against it.
 const WOOD_DRAW_SHORT_WEIGHT: float = 1.5
-const WOOD_SELF_RELIANT_WEIGHT: float = 0.75
 const WOOD_HANDS_ON_WEIGHT: float = 0.5
 const WOOD_COMMON_STORES_WEIGHT: float = 0.5
-const WOOD_PRIVATE_HOLDINGS_WEIGHT: float = 0.5
 const WOOD_COIN_MINDED_WEIGHT: float = 0.5
 const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
 const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
