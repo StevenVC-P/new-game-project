@@ -33,6 +33,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/household_effort_validation.gd
 # Diagnostic: one divergence town under a compact, a line for each family short a day (filter for [CT])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/compact_trace.gd -- --environment=forested --start=0 --compact=private > trace.log
+# Diagnostic (MKT2): per month, each family's food share, food keep, food budget, offers and wants, and the food paid as price (filter for [MKT2])
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/mkt2_food_probe.gd -- --environment=balanced --start=0 --compact=private --days=720 > probe.log
 # Divergence check: the same founder sets on five kinds of land, daily invariants (filter for [DIV]; "-- --survey" lists
 # the site pool). Batches and tables: run_divergence.ps1 -Label X [-Extra "--commission=quarry@360"], then
 # compare_divergence.ps1 -Base X -New Y. Run batches from a fixed-commit worktree.
