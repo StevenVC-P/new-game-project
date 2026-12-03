@@ -528,3 +528,30 @@ static func add_make_cost_term(city: City, household: Household, terms: Array) -
 		return
 	var base: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	FamilyInitiative.add(terms,-EconomyBalance.WOOD_MAKE_COST_WEIGHT * per_wood / base, "it would take time from its own work (worth %s food a wood)" % format_food(per_wood))
+
+# --- Readings for the cards (WOOD2 slice 3; read-only, saved plans as they stand) -----------------------
+
+# The fuel card's line: how families plan to close their wood gaps, and what no plan closes. "" when the
+# reckoning is off or has not run yet.
+static func get_plan_line(city: City) -> String:
+	if not is_on(city) or not has_plans(city):
+		return ""
+	var counts: Dictionary = {HAVE: 0, MAKE: 0, BUY: 0, DRAW: 0}
+	for household: Household in city.households:
+		if counts.has(household.wood_plan):
+			counts[household.wood_plan] = int(counts[household.wood_plan]) + 1
+	return "For winter: %d families have their wood, %d gather, %d buy, %d count on the store (short %d in all)." % [counts[HAVE], counts[MAKE], counts[BUY], counts[DRAW], get_unclosed(city)]
+
+# Families that want wood at market now (the market card's tag).
+static func count_wanting(city: City) -> int:
+	var wanting: int = 0
+	for household: Household in city.households:
+		if TownMarket.get_want(city, household, "wood") > 0:
+			wanting += 1
+	return wanting
+
+# One family's line for its card ("" when the reckoning is off or has no plan for it yet).
+static func get_family_line(city: City, household: Household) -> String:
+	if not is_on(city) or household.wood_plan == "":
+		return ""
+	return household.wood_plan_reason

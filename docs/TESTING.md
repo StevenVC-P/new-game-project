@@ -146,6 +146,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # The community's wood (WIN1b, WinterOptions and TownMarket; the same brief): the keep, selling beyond it for food (never below it, goods stay in the store, buying wins the month), bartering for a chosen good at the market's relative prices (goods conserved, no food moves), the sell and barter signals, and donating a month of a hearth's wood (judged only with social life on)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_community_wood_validation.gd
 
+# Winter stores card (WIN1c and WOOD2 slice 3, SidebarWinterStores): each option's row state (locked, off, on, paused), what it does and costs now and whether it is working or misfiring, the switches and the actions they send, the unlock notice and fuel card pointer, a family's warmth and cold-home reason, the wood plan lines (only with wood_reckoning on), Give firewood, and that building the pages changes nothing
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_stores_sidebar_validation.gd
+
+# Winter stores screenshots at 1920x1080 and 1366x768: the Overview notice, the Community page's options, a family's page (needs a window; use scripts/dev/godot_run.ps1 -Windowed)
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/winter_stores_capture.gd -- <output_dir>
+
 # Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
 # IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
 # its step-0 estimate reads the kept errand routes, "game" what the game charged)

@@ -27,7 +27,9 @@ static func build(context: Dictionary) -> Array:
 	if not city.influence.enabled and not city.social.enabled and TownCompact.is_set(city):
 		# A town the player builds: only the tax and what the community gives back (owner, 2026-11-19).
 		blocks.append({"kind": "heading", "text": "Shared resources"})
-		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city), get_treasury_card(city)])
+		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city)])
+		blocks.append_array(SidebarWinterStores.get_blocks(city))
+		blocks.append(get_treasury_card(city))
 		return blocks
 	if not city.influence.enabled and not city.social.enabled:
 		blocks.append({"kind": "heading", "text": "Community"})
@@ -345,7 +347,7 @@ static func get_stores(city: City) -> Array:
 	return [
 		{"kind": "heading", "text": "Shared resources"},
 		get_compact_card(city),
-	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + [
+	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
 		get_treasury_card(city),
 		{"kind": "card", "title": "Common stores", "tag": "priorities first" if priorities else "open", "lines": lines, "muted": muted, "columns": 2, "buttons": [
 			{"text": "Open", "toggle": true, "active": not priorities, "action": {"action": "set_store_rule", "rule": TownInfluence.RULE_OPEN}},
@@ -394,7 +396,12 @@ static func get_market_card(city: City) -> Dictionary:
 	goods.sort()
 	for good: String in goods:
 		var deal: Dictionary = city.market_last[good]
-		lines.append("%s (%d traded)" % [describe_rate(float(deal["price"]), GoodsNeedBucketHelper.get_good_display_name(good).to_lower()), int(deal["units"])])
+		var line: String = "%s (%d traded)" % [describe_rate(float(deal["price"]), GoodsNeedBucketHelper.get_good_display_name(good).to_lower()), int(deal["units"])]
+		if good == "wood" and FamilyWood.is_on(city):
+			line += " (%d families want wood)" % FamilyWood.count_wanting(city)
+		lines.append(line)
+	if FamilyWood.is_on(city) and not city.market_last.has("wood") and FamilyWood.count_wanting(city) > 0:
+		lines.append("%d families want wood." % FamilyWood.count_wanting(city))
 	if lines.is_empty():
 		lines.append("Nothing changed hands at the last market day.")
 	var muted: Array = ["Families trade what they hold beyond their own needs, paying in food; prices follow what the town wants and has.", "Sold for food on hungry days: %d goods." % city.market_emergency_sales]
