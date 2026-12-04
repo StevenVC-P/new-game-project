@@ -83,6 +83,21 @@ const CONTEST_COMMUNAL: String = "the town's use"
 const CONTEST_NEARER_TILES: float = 4.0
 const LONG_DAYS_THRESHOLD: float = 1.0
 
+# POL1f: how far a household shares the town's ways (the fit CultureValues.get_fit reads, as the
+# newcomer card does). Belonging runs from -1 (a stranger here) to 1 (of the town's ways); a fit of
+# FIT_PIVOT is neutral and FIT_SPAN above or below it is the full reading. Provisional, set from the
+# measured fits (docs/sprint/results/POL1f_S0_check.md).
+const FIT_PIVOT: float = 0.30
+const FIT_SPAN: float = 0.20
+const CLASH_STEP: float = 0.1
+const CLASH_CAP: float = 0.3
+# Below this many other households there is no "town's ways" yet: belonging is 0.
+const WAYS_MIN_OTHERS: int = 5
+const WAYS_BAND_AT: float = 0.33
+const WAYS_OF_TOWN: String = "of the town's ways"
+const WAYS_BETWEEN: String = "between ways"
+const WAYS_STRANGER: String = "a stranger here"
+
 var _city_ref: WeakRef = null
 var city: City:
 	get:
@@ -1329,3 +1344,22 @@ func get_sidebar_lines() -> Array[String]:
 	if open > 0:
 		lines.append("Unsettled disputes: %d%s" % [open, " (families look for agreed rules)" if dispute_pressure >= 2 else ""])
 	return lines
+
+# --- Ways (POL1f S0: read-only) ------------------------------------------------------------------
+
+# Fit, belonging and band of one household against the town's other households. Pure: it reads
+# values and strengths and keeps nothing (no cache; a fresh count is cheap at town sizes).
+# Held and widely held are TownPetitions.get_value_fit's, so the card and this agree.
+static func get_ways(city_ref: City, household: Household) -> Dictionary:
+	var reading: Dictionary = TownPetitions.get_value_fit(city_ref, household)
+	var others: int = city_ref.households.size() - (1 if city_ref.households.has(household) else 0)
+	var belonging: float = 0.0
+	if others >= WAYS_MIN_OTHERS:
+		var clashes: int = (reading["clashing"] as Array).size()
+		belonging = clampf(clampf((float(reading["fit"]) - FIT_PIVOT) / FIT_SPAN, -1.0, 1.0) - minf(CLASH_CAP, CLASH_STEP * float(clashes)), -1.0, 1.0)
+	var band: String = WAYS_BETWEEN
+	if belonging >= WAYS_BAND_AT:
+		band = WAYS_OF_TOWN
+	elif belonging <= -WAYS_BAND_AT:
+		band = WAYS_STRANGER
+	return {"fit": reading["fit"], "shared": reading["shared"], "clashing": reading["clashing"], "town_values": reading["town_values"], "belonging": belonging, "band": band}
