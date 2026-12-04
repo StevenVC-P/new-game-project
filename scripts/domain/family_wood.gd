@@ -106,7 +106,10 @@ static func get_season_days(city: City, days: int) -> Array[int]:
 
 # Its hearth's wood over its planning horizon, season by season at each season's pace.
 static func get_need(city: City, household: Household) -> float:
-	var days: Array[int] = get_season_days(city, get_horizon_days(household))
+	return get_need_over(city, household, get_horizon_days(household))
+
+static func get_need_over(city: City, household: Household, horizon: int) -> float:
+	var days: Array[int] = get_season_days(city, horizon)
 	var need: float = 0.0
 	for season in range(4):
 		if days[season] > 0:
@@ -120,17 +123,24 @@ static func get_own_stock(household: Household) -> float:
 # What its own cutting brings it over its planning horizon: its kept share of a woodcutter's work, through
 # felling's seasons. Nothing for a family whose holding makes something else.
 static func get_expected_cutting(city: City, household: Household) -> float:
+	return get_cutting_over(city, household, get_horizon_days(household))
+
+static func get_cutting_over(city: City, household: Household, horizon: int) -> float:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or not holding.can_produce() or HouseholdEconomy.get_holding_output(holding) != TownInfluence.ACTIVITY_WOOD:
 		return 0.0
-	var days: Array[int] = get_season_days(city, get_horizon_days(household))
+	var days: Array[int] = get_season_days(city, horizon)
 	var felling: float = 0.0
 	for season in range(4):
 		felling += float(days[season]) * EconomyBalance.WOOD_SEASON_YIELD[season]
 	return FamilyInitiative.get_building_output(city, holding) * felling * (1.0 - TownCompact.get_rate(city, "wood"))
 
 static func get_gap(city: City, household: Household) -> int:
-	return maxi(0, int(ceil(get_need(city, household) - get_own_stock(household) - get_expected_cutting(city, household))))
+	return maxi(0, int(ceil(get_gap_over(city, household, get_horizon_days(household)))))
+
+# Its hearth's wood short over `horizon` days, from the community.
+static func get_gap_over(city: City, household: Household, horizon: int) -> float:
+	return maxf(0.0, get_need_over(city, household, horizon) - get_own_stock(household) - get_cutting_over(city, household, horizon))
 
 # --- The three ways ----------------------------------------------------------------------------
 
@@ -198,15 +208,32 @@ static func get_buy(city: City, household: Household, gap: int, context: Diction
 	result["possible"] = true
 	return result
 
-# What the community can give (the store now, and the intake coming to winter's end, whatever the family's horizon): the store's wood the release makes available,
-# and what the compact's share of the woodcutters' felling is expected to bring in
-# (TownFuel.get_coming_wood, as the fuel reserve reads it).
-static func get_supply(city: City) -> float:
+# What the community can give over `horizon` days (WOOD3: a flow over the family's own planning
+# horizon, not the store plus the rest of the calendar year): the store's wood the release makes
+# available now, and what the compact's share of the woodcutters' felling brings in over those days
+# (today's working output through felling's seasons, as TownFuel.get_coming_wood reads the year).
+# What the drawing hearths burn of it over the same days is the pool's need (get_pool_need), which the
+# supply is shared against. What tools and builders take from the store is not counted: the trace
+# found it in spring (126-134 a month), when the fuel reserve holds workshops back only in the
+# hearths' months, and a month's flow of it is not known to the family.
+static func get_supply_over(city: City, horizon: int) -> float:
 	var store: float = maxf(0.0, float(TownLedger.get_community(city, "wood") - TownRelease.get_held_back(city, "wood")))
-	return store + TownFuel.get_coming_wood(city)
+	var days: Array[int] = get_season_days(city, horizon)
+	var felling: float = 0.0
+	for season in range(4):
+		felling += float(days[season]) * EconomyBalance.WOOD_SEASON_YIELD[season]
+	return store + FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * felling * TownCompact.get_rate(city, "wood")
+
+# The supply over a horizon, worked out once per horizon for a pass (it does not change within one).
+static func get_supply_in(city: City, context: Dictionary, horizon: int) -> float:
+	var table: Dictionary = context["supply"]
+	if not table.has(horizon):
+		table[horizon] = get_supply_over(city, horizon)
+	return float(table[horizon])
 
 # What the town offers and can give, worked out once for a pass (advance_month, a count) instead of per
-# family: {"supply" (get_supply), "offers" (id -> units on offer at market), "offered" (their sum)}.
+# family: {"supply" (horizon days -> get_supply_over, filled as asked), "offers" (id -> units on offer at
+# market), "offered" (their sum)}.
 static func get_context(city: City) -> Dictionary:
 	var offers: Dictionary = {}
 	var offered: int = 0
@@ -214,33 +241,68 @@ static func get_context(city: City) -> Dictionary:
 		var units: int = int(floor(float(maxi(0, int(TownMarket.get_offers(city, household).get("wood", 0)))) * TownMarket.get_market_share(household)))
 		offers[household.id] = units
 		offered += units
-	return {"supply": get_supply(city), "offers": offers, "offered": offered}
+	return {"supply": {}, "offers": offers, "offered": offered}
 
-# Drawing: the community's wood (get_supply) shared by the gaps of the families who will draw
-# (`draw_total`, this family's own included). Returns the units it can expect.
-static func get_draw_cover(city: City, household: Household, gap: int, draw_total: int, supply: float = -1.0) -> float:
-	var available: float = supply if supply >= 0.0 else get_supply(city)
-	var cover: float = float(gap) * minf(1.0, available / maxf(1.0, float(maxi(draw_total, gap))))
+# The families whose hearths draw on the store, as a pool: {"ids" (id -> true), "all" (every family
+# with a gap), "need" (horizon days -> their need of the store over it, filled as asked)}.
+static func make_pool(ids: Dictionary = {}, all: bool = false) -> Dictionary:
+	return {"ids": ids, "all": all, "need": {}}
+
+static func is_pooled(pool: Dictionary, household: Household) -> bool:
+	return bool(pool["all"]) or (pool["ids"] as Dictionary).has(household.id)
+
+# What the pool's hearths burn of the community's wood over `horizon` days: each one's need less its
+# own wood and cutting.
+static func get_pool_need(city: City, pool: Dictionary, horizon: int) -> float:
+	var table: Dictionary = pool["need"]
+	if not table.has(horizon):
+		var total: float = 0.0
+		for household: Household in city.households:
+			if is_pooled(pool, household):
+				total += get_gap_over(city, household, horizon)
+		table[horizon] = total
+	return float(table[horizon])
+
+# The share of a pooled family's gap the community can cover over `horizon` days: the supply against
+# the pool's hearths' burn over the same days (the family's own counted once), 0 to 1. The one figure
+# the draw's cover and the unclosed count both read.
+static func get_cover_share(city: City, household: Household, pool: Dictionary, context: Dictionary, horizon: int) -> float:
+	var burn: float = get_pool_need(city, pool, horizon)
+	if not is_pooled(pool, household):
+		burn += get_gap_over(city, household, horizon)
+	return clampf(get_supply_in(city, context, horizon) / maxf(1.0, burn), 0.0, 1.0)
+
+# Drawing: the units a family can expect of the community's wood, its gap by the share of the pool's
+# burn the supply covers (get_cover_share, passed as `share`), doubted by a cautious family.
+static func get_draw_cover(household: Household, gap: int, share: float) -> float:
+	var cover: float = float(gap) * share
 	# A cautious family doubts it, as it weighs the town's cold (FamilyInitiative.get_cold_hardship).
 	var risk: int = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)
 	var temperament: float = 1.0 + 0.25 * maxi(0, -risk) - 0.1 * maxi(0, risk)
 	return minf(float(gap), cover / temperament)
 
+# The pool of the plans as saved: families who plan to draw (a family with no plan yet is counted as
+# a drawer, as the first pass of the month counts every gap).
+static func get_saved_pool(city: City) -> Dictionary:
+	var ids: Dictionary = {}
+	for household: Household in city.households:
+		if household.wood_plan == DRAW:
+			ids[household.id] = true
+	return make_pool(ids)
+
 # --- The reckoning -----------------------------------------------------------------------------
 
 # One family's reckoning: {"plan", "gap", "reason", "ways": way -> {"possible", "score", "terms", "out"}}.
-# `draw_total` is the gap of all the families who will draw, this one's included (-1: every family with
-# a gap, the most the commons are asked for).
-static func reckon(city: City, household: Household, draw_total: int = -1, context: Dictionary = {}) -> Dictionary:
+# `pool` is the families who will draw, this one's included or not (empty: every family with a gap, the
+# most the commons are asked for).
+static func reckon(city: City, household: Household, pool: Dictionary = {}, context: Dictionary = {}) -> Dictionary:
 	var gap: int = get_gap(city, household)
 	if gap <= 0:
 		return {"plan": HAVE, "gap": 0, "reason": "Has the wood it plans for.", "ways": {}}
 	if context.is_empty():
 		context = get_context(city)
-	if draw_total < 0:
-		draw_total = 0
-		for other: Household in city.households:
-			draw_total += get_gap(city, other)
+	if pool.is_empty():
+		pool = make_pool({}, true)
 	var base: float = maxf(TownMarket.get_base_price("wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	var ways: Dictionary = {}
 	# Make.
@@ -262,8 +324,8 @@ static func reckon(city: City, household: Household, draw_total: int = -1, conte
 			# What the market can't give leaves part of the gap to the next way.
 			FamilyInitiative.add(buy_terms, -EconomyBalance.WOOD_DRAW_SHORT_WEIGHT * float(short) / float(gap), "the market can't give it all")
 	ways[BUY] = way(city, household, BUY, buy_terms, bool(buy["possible"]), str(buy["out"]))
-	# Draw: always open to it; what it is worth is what the store can cover.
-	var cover: float = get_draw_cover(city, household, gap, draw_total, float(context["supply"]))
+	# Draw: always open to it; what it is worth is what the store can cover over its horizon.
+	var cover: float = get_draw_cover(household, gap, get_cover_share(city, household, pool, context, get_horizon_days(household)))
 	var draw_terms: Array = []
 	var uncovered: float = 1.0 - cover / float(gap)
 	if uncovered > 0.0:
@@ -323,7 +385,7 @@ static func describe(plan: String, gap: int, ways: Dictionary, months: int) -> S
 
 # --- The month ----------------------------------------------------------------------------------
 
-# Monthly (see the header): every family's gap, then plans in passes: the first as if every family with
+# Monthly (see the header): plans in passes: the first as if every family with
 # a gap drew (the commons asked for the most), each next with the commons shared among the families the
 # pass before sent to draw, until the drawers are the same two passes running, at most MAX_PASSES passes
 # (a few families can keep swapping; the last pass stands). Every pass is in id order from the same
@@ -336,30 +398,21 @@ static func advance_month(city: City) -> void:
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	var context: Dictionary = get_context(city)
-	var gaps: Dictionary = {}
-	var all_gaps: int = 0
-	for household: Household in ordered:
-		gaps[household.id] = get_gap(city, household)
-		all_gaps += int(gaps[household.id])
-	var drawing_total: int = all_gaps
+	var pool: Dictionary = make_pool({}, true)
 	var drawers: Dictionary = {}
 	var plans: Dictionary = {}
 	for pass_index in range(MAX_PASSES):
 		var next: Dictionary = {}
-		var next_total: int = 0
 		for household: Household in ordered:
-			var gap: int = int(gaps[household.id])
-			# The commons shared by the gaps of the families drawing (this one's own counted once): the
-			# first pass asks every gap of them.
-			var others: int = drawing_total - (gap if pass_index == 0 or drawers.has(household.id) else 0)
-			var plan: Dictionary = reckon(city, household, others + gap, context)
+			# The commons shared by the hearths of the families drawing (this one's own counted once): the
+			# first pass asks every family with a gap.
+			var plan: Dictionary = reckon(city, household, pool, context)
 			plans[household.id] = plan
 			if plan["plan"] == DRAW:
 				next[household.id] = true
-				next_total += gap
 		var stable: bool = pass_index > 0 and next.keys() == drawers.keys()
 		drawers = next
-		drawing_total = next_total
+		pool = make_pool(drawers)
 		if stable:
 			break
 	for household: Household in ordered:
@@ -448,7 +501,8 @@ static func get_buy_want(city: City, household: Household) -> int:
 	return planned + maxi(0, int(ceil(float(other_keep) - spare)))
 
 # Families' gaps that no plan closes (the town's honest reading of wood): what families who plan to
-# draw are short beyond what the community can give (store and expected intake), what families who plan to
+# draw are short beyond what the community can give over their horizons (store and expected intake, shared
+# against the drawers' burn), what families who plan to
 # buy are short beyond what their food pays for or the market offers, a plan to gather in a family that
 # does not gather, and the gap of a family with no plan yet (an arrival).
 # Memoized in the occupation review's pass (FamilyInitiative has_memo), where it is read for every family
@@ -474,22 +528,26 @@ static func count_unclosed(city: City, context: Dictionary = {}) -> int:
 	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	var buying: int = 0
 	var payable: int = 0
-	var drawing: int = 0
+	var uncovered: float = 0.0
 	var uncarried: int = 0
+	var pool: Dictionary = get_saved_pool(city)
 	for household: Household in city.households:
 		if household.wood_plan == BUY:
 			buying += household.wood_gap
 			# A buyer's gap is covered only as far as its food buys at the price.
 			payable += mini(household.wood_gap, int(floor(TownMarket.get_food_budget(city, household) / price)))
 		elif household.wood_plan == DRAW:
-			drawing += household.wood_gap
+			# The share of its gap the community cannot cover over its own horizon (the figure its cover
+			# reads): a drawer is short what the store and the intake do not reach, not what a calendar
+			# year's wood adds up to.
+			uncovered += float(household.wood_gap) * (1.0 - get_cover_share(city, household, pool, context, get_horizon_days(household)))
 		elif household.wood_plan == MAKE:
 			uncarried += 0 if is_making(city, household) else household.wood_gap
 		elif household.wood_plan == "":
 			uncarried += get_gap(city, household)
 	# Wood on offer is only for families who can pay (the buyers), the store's only for those who draw: a
 	# woodcutter's pile does not warm a hearth that has no food to buy it with.
-	return maxi(0, drawing - int(floor(float(context["supply"])))) + (buying - mini(payable, int(context["offered"]))) + uncarried
+	return int(round(uncovered)) + (buying - mini(payable, int(context["offered"]))) + uncarried
 
 # The town's need to winter's end (memoized with the unclosed count in the review's pass).
 static func get_town_need(city: City) -> float:
