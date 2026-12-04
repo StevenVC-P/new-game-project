@@ -360,7 +360,7 @@ static func find_work(city: City, today: int, skip: Array[String] = []) -> Dicti
 	for activity: String in [TownInfluence.ACTIVITY_TOOLS, TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD]:
 		if skip.has(activity):
 			continue
-		if FamilyInitiative.count_producers(city, activity) > 0 or FamilyInitiative.get_shortage(city, activity) < EconomyBalance.WORK_PETITION_SHORTAGE:
+		if not is_work_wanted(city, activity):
 			continue
 		if city.households.any(func(h: Household) -> bool: return h.backed_activity == activity) or has_open(city, WORK, "activity", activity):
 			continue
@@ -368,6 +368,15 @@ static func find_work(city: City, today: int, skip: Array[String] = []) -> Dicti
 		if backer != null:
 			return {"kind": WORK, "household": backer.id, "activity": activity}
 	return {}
+
+# Whether the town lacks this good enough to ask a family to take it up. Nothing made and a shortage
+# the season would feel (get_shortage, unchanged: the owner's narrow rule). With `tools_deficit_work`
+# (TOOLW), tools too while some families make them but the workplaces use more than are made and the
+# store lasts under TOOL_WORK_PETITION_MONTHS.
+static func is_work_wanted(city: City, activity: String) -> bool:
+	if FamilyInitiative.count_producers(city, activity) > 0:
+		return activity == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city) and ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS)
+	return FamilyInitiative.get_shortage(city, activity) >= EconomyBalance.WORK_PETITION_SHORTAGE
 
 static func choose_backer(city: City, activity: String, today: int) -> Household:
 	var occupation: String = WORK_OCCUPATIONS[activity]
@@ -563,7 +572,16 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 			var backer: Household = city.get_household_by_id(int(record["household"]))
 			var own_holding: Building = FamilyInitiative.get_holding(city, backer) if backer != null else null
 			var own: String = FamilyInitiative.get_activity(own_holding.type) if own_holding != null else ""
-			return {"activity": str(record["activity"]), "shortage": FamilyInitiative.get_shortage(city, str(record["activity"])), "own": own, "essential": [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS].has(own)}
+			var work: Dictionary = {"activity": str(record["activity"]), "shortage": FamilyInitiative.get_shortage(city, str(record["activity"])), "own": own, "essential": [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS].has(own)}
+			# Tools while some families make them (tools_deficit_work): the shortage is the share of
+			# the workplaces' use the makers fall short by, and the card says why it was brought.
+			var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS)
+			if str(record["activity"]) == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city) and makers > 0:
+				var outlook: Dictionary = ToolOutlook.read(city)
+				var use: float = float(outlook["use"])
+				var share: float = clampf(-float(outlook["balance"]) / use, 0.0, 1.0) if use > 0.0 and float(outlook["balance"]) < 0.0 else 0.0
+				work.merge({"shortage": share, "deficit": true, "makers": makers, "use": use, "making": float(outlook["making"]), "cover_months": minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP)}, true)
+			return work
 		CALLING:
 			var cost: Dictionary = get_calling_cost(city, record)
 			cost["food_days"] = food_days
@@ -825,8 +843,11 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 		WORK:
 			var activity: String = str(record["activity"])
 			var work: Dictionary = get_reading(city, record)
+			var why: String = "No family makes %s, and the town will run short within the season, by about %d%% of what it uses." % [WORK_NAMES[activity], roundi(100.0 * float(work["shortage"]))]
+			if bool(work.get("deficit", false)):
+				why = "%s tools, but the workplaces use about %d a month against %d made; the store lasts about %d months." % [("One family makes" if int(work["makers"]) == 1 else "%d families make" % int(work["makers"])), roundi(float(work["use"])), roundi(float(work["making"])), floori(float(work["cover_months"]))]
 			return {"title": "%s would take up %s, if the town backs it" % [name, WORK_NAMES[activity]], "lines": [
-				"No family makes %s, and the town will run short within the season, by about %d%% of what it uses." % [WORK_NAMES[activity], roundi(100.0 * float(work["shortage"]))],
+				why,
 				"It makes %s now." % (WORK_NAMES.get(str(work["own"]), str(work["own"])) if str(work["own"]) != "" else "nothing the town counts"),
 				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."], "answers": ["Back it", "Decline"]}
 		NEWCOMER:
