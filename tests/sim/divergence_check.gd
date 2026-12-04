@@ -43,6 +43,12 @@ extends SceneTree
 #   --seed=N                 only the town on the site with this seed
 #   --value-log=DIR          E13 V0: each town's monthly value inputs to DIR (tests/sim/value_observer.gd)
 #   --every-year             a TOWN line at every year's end (X1's long runs), not only years 3 and last
+#   --tools-gate             TOOLW (docs/sprint/briefs/TOOLW_tools_wall.md): policy_open and policy hold welcomes and
+#                            home-building while the tools cover is under 18 months with a negative balance, and
+#                            back the tools work petition (choose_wisely already backs work). Other stand-ins and
+#                            runs without the flag play byte-identically. The TOWN line then carries tools_cover_months,
+#                            tools_balance, toolmakers and tools_petitions (brought, backed, taken up).
+#   --tools-line             the same TOWN-line figures without the gate (the OFF arm of a matched run)
 #   --open1-trace=DIR        OPEN1: one town's monthly workplaces, tools, wood and who stays (tests/sim/open1_trace.gd)
 #   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
 #                            (tests/sim/attention_observer.gd)
@@ -114,6 +120,9 @@ var value_log: String = ""
 var playing_label: String = ""
 # X1 (master roadmap Phase 1): a snapshot at every year's end, for long runs.
 var every_year: bool = false
+# TOOLW: static so the stand-ins (static functions) can read it.
+static var tools_gate: bool = false
+var tools_line: bool = false
 # Player activity (Player Agency A): where each town's monthly attention lines go ("" off), and the
 # town being played's label.
 var attention_log: String = ""
@@ -167,6 +176,10 @@ func run() -> void:
 			only_seed = int(argument.trim_prefix("--seed="))
 		elif argument == "--every-year":
 			every_year = true
+		elif argument == "--tools-gate":
+			tools_gate = true
+		elif argument == "--tools-line":
+			tools_line = true
 		elif argument.begins_with("--value-log="):
 			value_log = argument.trim_prefix("--value-log=")
 			DirAccess.make_dir_recursive_absolute(value_log)
@@ -425,6 +438,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		state["departed"] = departed
 		state["turned_away"] = turned_away
 		# Player activity (Player Agency A): what the player is shown today, before the stand-in acts.
+		if tools_gate or tools_line:
+			observe_tools_petitions(town, state)
 		if attention != null:
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		act_as_player(town, day, policy, state)
@@ -550,6 +565,9 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
+			if tools_gate and (policy == "policy" or policy == "policy_open"):
+				state["tools_gate"] = true
+				apply_tools_gate(city, state)
 			if policy == "policy":
 				for kind: String in TownPolicies.get_kinds():
 					if str(city.policies.get(kind, {}).get("review", "")) != "" and TownPolicies.change(city, {"kind": kind, "change": "step", "steps": 1}):
@@ -591,7 +609,7 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 		var answers: Array = TownPetitions.ANSWERS[kind]
 		var choice: String = answers[0] if how == "generous" else answers[1]
 		if how == "wise":
-			choice = choose_wisely(city, record)
+			choice = choose_wisely(city, record, bool(state.get("tools_gate", false)))
 		elif how == "closed":
 			# The closed town (POL1b's policy_closed): no newcomer stays and no home is built for settlers;
 			# everything else as the wise player answers.
@@ -660,6 +678,70 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 			if TownPolicies.change(city, {"kind": kind, "change": "add", "reading": "leaving"}):
 				note_act(state, "bylaw_set")
 
+# TOOLW's stand-in (--tools-gate): weekly, the growth rules wait while the tools cover is short, through
+# the game's own controls. Hamlet (or no tools_outlook meta): the newcomer and settler rules are
+# suspended below TOOLS_GATE_HOLD_MONTHS of cover with a negative balance and resumed at
+# TOOLS_GATE_RESUME_MONTHS or more (or a balance that keeps up). Village with tools_outlook: the "tools"
+# reading is added to those by-laws instead, at the nearest step to the hold line (24; the reading's
+# steps are 6/12/24/36). By hand, choose_wisely holds them under the same cover. Work petitions for tools
+# are backed through answer_petitions. Not called for any other stand-in.
+const TOOLS_GATE_HOLD_MONTHS: float = 18.0
+const TOOLS_GATE_RESUME_MONTHS: float = 24.0
+
+static func is_tools_cover_short(city: City, months: float) -> bool:
+	return ToolOutlook.is_short(ToolOutlook.read(city), months)
+
+static func apply_tools_gate(city: City, state: Dictionary) -> void:
+	var kinds: Array[String] = [TownPetitions.NEWCOMER, TownPetitions.SETTLER]
+	if ToolOutlook.is_on(city) and TownPolicies.is_unlocked(city, TownPolicies.VILLAGE) and TownPolicies.has_meeting_hall(city):
+		if not bool(state.get("tools_reading", false)):
+			state["tools_reading"] = true
+			for kind: String in kinds:
+				if TownPolicies.change(city, {"kind": kind, "change": "add", "reading": "tools"}):
+					TownPolicies.change(city, {"kind": kind, "change": "step", "reading": "tools", "steps": 1})
+					note_act(state, "tools_reading")
+		# Rules the Hamlet phase suspended go back to work, now that the reading holds them.
+		if bool(state.get("tools_held", false)):
+			state["tools_held"] = false
+			for kind: String in kinds:
+				if city.policies.has(kind) and bool(city.policies[kind].get("suspended", false)) and TownPolicies.change(city, {"kind": kind, "change": "resume"}):
+					note_act(state, "tools_resume")
+		return
+	var held: bool = bool(state.get("tools_held", false))
+	if not held and is_tools_cover_short(city, TOOLS_GATE_HOLD_MONTHS):
+		state["tools_held"] = true
+		for kind: String in kinds:
+			if city.policies.has(kind) and TownPolicies.change(city, {"kind": kind, "change": "suspend"}):
+				note_act(state, "tools_hold")
+	elif held and not is_tools_cover_short(city, TOOLS_GATE_RESUME_MONTHS):
+		state["tools_held"] = false
+		for kind: String in kinds:
+			if city.policies.has(kind) and TownPolicies.change(city, {"kind": kind, "change": "resume"}):
+				note_act(state, "tools_resume")
+
+# What the tools work petitions did (TOOLW), counted from the town as it plays: brought (a tools work
+# petition opened), backed (a family now backed in tools), taken up (that family now works tools).
+static func observe_tools_petitions(city: City, state: Dictionary) -> void:
+	var seen: Dictionary = state.get("tools_petitions_seen", {})
+	var counts: Dictionary = state.get("tools_petitions", {"brought": 0, "backed": 0, "taken_up": 0})
+	for record: Dictionary in city.petitions:
+		if str(record["kind"]) == TownPetitions.WORK and str(record.get("activity", "")) == TownInfluence.ACTIVITY_TOOLS and not seen.has("p%d" % int(record["id"])):
+			seen["p%d" % int(record["id"])] = true
+			counts["brought"] = int(counts["brought"]) + 1
+	for household: Household in city.households:
+		if household.backed_activity != TownInfluence.ACTIVITY_TOOLS:
+			continue
+		var key: String = "b%d:%d" % [household.id, household.backed_until]
+		if not seen.has(key):
+			seen[key] = true
+			counts["backed"] = int(counts["backed"]) + 1
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_TOOLS and not seen.has("t" + key):
+			seen["t" + key] = true
+			counts["taken_up"] = int(counts["taken_up"]) + 1
+	state["tools_petitions_seen"] = seen
+	state["tools_petitions"] = counts
+
 # A meeting hall (POL1b) once the village's by-laws unlock, where one can stand, if the town has none
 # and none is being built.
 static func build_meeting_hall(city: City, state: Dictionary) -> void:
@@ -694,8 +776,11 @@ static func newcomer_shares_ways(city: City, record: Dictionary) -> bool:
 			held += 1
 	return held >= 2
 
-static func choose_wisely(city: City, record: Dictionary) -> String:
+static func choose_wisely(city: City, record: Dictionary, tools_gate_on: bool = false) -> String:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	# TOOLW (--tools-gate): growth waits while the tools cover is short; the tools work petition is backed as any work is.
+	if tools_gate_on and (str(record["kind"]) == TownPetitions.NEWCOMER or str(record["kind"]) == TownPetitions.SETTLER) and is_tools_cover_short(city, TOOLS_GATE_HOLD_MONTHS):
+		return TownPetitions.ANSWERS[str(record["kind"])][1]
 	match str(record["kind"]):
 		TownPetitions.RELIEF:
 			var after: float = float(TownLedger.get_community(city, "food") - int(record["amount"]))
@@ -1130,6 +1215,12 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["off_the_ground"] = off_the_ground
 	# Petitions and councils (TownPetitions): how each kind was answered, and newcomers turned away.
 	m["petitions"] = city.petition_counts.duplicate()
+	if tools_gate or tools_line:
+		var outlook: Dictionary = ToolOutlook.read(city)
+		m["tools_cover_months"] = snappedf(minf(float(outlook["cover_months"]), 999.0), 0.1)
+		m["tools_balance"] = snappedf(float(outlook["balance"]), 0.1)
+		m["toolmakers"] = int(outlook["makers"])
+		m["tools_petitions"] = (state.get("tools_petitions", {"brought": 0, "backed": 0, "taken_up": 0}) as Dictionary).duplicate()
 	m["turned_away"] = int(city.resources.get("turned_away_households", 0))
 	# The test plan's success (section 10b), measured the same at any snapshot: alive, its founding
 	# families' number kept, everyone housed, and fed this past month.
