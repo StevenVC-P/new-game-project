@@ -68,9 +68,9 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| TOOLW review | code-reviewer (opus) | sprint/2026-11-27/toolw2 (built: 91bb22b, 27b16ae, 5e16965, b5ee4b7; branch gate 92/92) | ngg-s-toolw | review only | 2026-12-04 |
 | WOOD3 fix | godot-engineer (sonnet) | sprint/2026-11-27/wood3-fix | ngg-s-woodm | family_wood draw supply as a flow; matched re-run (24 runs); docs/sprint/results/WOOD3_measure.md | 2026-12-04 |
 | POL1f S1 | godot-engineer (sonnet), then opus review | sprint/2026-11-27/pol1f-s1 | ngg-s-pol1f | social_decisions, family_initiative (get_receptiveness), town_social terms under pol1f_cohesion | 2026-12-04 |
-| TOOLW s2-3,5 | godot-engineer (sonnet) | sprint/2026-11-27/toolw2 | ngg-s-toolw | tools_outlook surfaces, tools_deficit_work petition, --tools-gate stand-ins | 2026-12-04 |
 | WOODM | sim-scientist (sonnet) | sprint/2026-11-27/woodm | ngg-s-woodm | tests/sim/growth_pressure_check.gd readings, docs/sprint/results/WOOD2_measure.md; 3 Godot slots | 2026-12-03 |
 
 ## Done
