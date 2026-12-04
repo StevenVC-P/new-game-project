@@ -1013,9 +1013,9 @@ static func get_receptiveness(household: Household, city: City = null, kind: Str
 	if SocialDecisions.ways_apply(city):
 		var belonging: float = float(TownSocial.get_ways(city, household)["belonging"])
 		factor += SocialDecisions.HEED_WEIGHT * belonging
-		if belonging >= TownSocial.WAYS_BAND_AT:
+		if belonging >= SocialDecisions.WAYS_BAND_AT:
 			note_text += ", and it shares the town's ways"
-		elif belonging <= -TownSocial.WAYS_BAND_AT:
+		elif belonging <= -SocialDecisions.WAYS_BAND_AT:
 			note_text += ", though its ways are strange to the town"
 	return {"factor": maxf(0.2, factor), "note": note_text}
 

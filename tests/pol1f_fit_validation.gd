@@ -63,6 +63,7 @@ func test_strength_zero_and_migrated_values() -> void:
 	_check((before["clashing"] as Array).has("lavish"), "lavish clashes while held")
 	# A value at strength 0 is not held, so it neither counts nor clashes.
 	household.value_strengths = {"lavish": 0}
+	TownSocial.clear_ways_cache(city)
 	var after: Dictionary = TownSocial.get_ways(city, household)
 	_check(not (after["clashing"] as Array).has("lavish") and not (after["shared"] as Array).has("lavish"), "strength 0 is not held: %s" % str(after))
 	_check(float(after["fit"]) > float(before["fit"]), "dropping the clashing value raises fit: %s -> %s" % [before["fit"], after["fit"]])
@@ -79,6 +80,7 @@ func test_small_town_rule() -> void:
 	_check(TownSocial.get_ways(city, stranger)["band"] == TownSocial.WAYS_STRANGER, "with five others, a family at odds is a stranger: %s" % str(TownSocial.get_ways(city, stranger)))
 	# Four others: no town's ways yet; belonging 0 whatever the fit.
 	city.households.remove_at(0)
+	TownSocial.clear_ways_cache(city)
 	var small: Dictionary = TownSocial.get_ways(city, stranger)
 	_check(float(small["belonging"]) == 0.0 and small["band"] == TownSocial.WAYS_BETWEEN, "below five others belonging is 0: %s" % str(small))
 	_check(not (small["clashing"] as Array).is_empty(), "the fit itself is still read (clashes listed) for the card: %s" % str(small["clashing"]))

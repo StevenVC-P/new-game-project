@@ -86,9 +86,6 @@ const LONG_DAYS_THRESHOLD: float = 1.0
 # POL1f: how far a household shares the town's ways (the fit CultureValues.get_fit reads, as the
 # newcomer card does). Belonging runs from -1 (a stranger here) to 1 (of the town's ways); the fit
 # constants (pivot, span, clash penalty) are the POL1f block at the top of SocialDecisions.
-# Below this many other households there is no "town's ways" yet: belonging is 0.
-const WAYS_MIN_OTHERS: int = 5
-const WAYS_BAND_AT: float = 0.33
 const WAYS_OF_TOWN: String = "of the town's ways"
 const WAYS_BETWEEN: String = "between ways"
 const WAYS_STRANGER: String = "a stranger here"
@@ -111,6 +108,11 @@ var incentive: bool = false
 var disputes: Array = []
 var dispute_pressure: int = 0
 var value_changes: int = 0
+# POL1f: per-day readings of held values and ways, by household id. Derived, never saved (the "_"
+# prefix keeps them out of SaveCodec); _ways_key says which state they were read from.
+var _ways_cache: Dictionary = {}
+var _held_cache: Dictionary = {}
+var _ways_key: Array = []
 # Measures for the social check.
 var help_weeks: int = 0
 var help_opportunities: int = 0
@@ -229,6 +231,9 @@ func set_enabled(on: bool) -> void:
 # --- The week ------------------------------------------------------------------------------------
 
 func advance_day() -> void:
+	_ways_cache.clear()
+	_held_cache.clear()
+	_ways_key = []
 	if not enabled:
 		return
 	if city.construction.day % FamilyInitiative.INTERVAL_DAYS == WEEK_OFFSET:
@@ -1343,18 +1348,42 @@ func get_sidebar_lines() -> Array[String]:
 # --- Ways (POL1f S0: read-only) ------------------------------------------------------------------
 
 # Fit, belonging and band of one household against the town's other households. Pure: it reads
-# values and strengths and keeps nothing (no cache; a fresh count is cheap at town sizes).
-# Held and widely held are TownPetitions.get_value_fit's, so the card and this agree.
+# values and strengths and saves nothing. Held and widely held are TownPetitions.get_value_fit's, so
+# the card and this agree. Read from a per-day cache (_ways_cache) keyed by day, household count,
+# next household id and value changes, so a read is what a fresh computation would give; a test that
+# edits values in place calls clear_ways_cache. Works under either POL1f meta (reading only).
 static func get_ways(city_ref: City, household: Household) -> Dictionary:
+	var social: TownSocial = city_ref.social
+	sync_ways_cache(city_ref)
+	var cached: bool = city_ref.households.has(household)
+	if cached and social._ways_cache.has(household.id):
+		return social._ways_cache[household.id]
 	var reading: Dictionary = TownPetitions.get_value_fit(city_ref, household)
-	var others: int = city_ref.households.size() - (1 if city_ref.households.has(household) else 0)
+	var others: int = city_ref.households.size() - (1 if cached else 0)
 	var belonging: float = 0.0
-	if others >= WAYS_MIN_OTHERS:
+	if others >= SocialDecisions.WAYS_MIN_OTHERS:
 		var clashes: int = (reading["clashing"] as Array).size()
 		belonging = clampf(clampf((float(reading["fit"]) - SocialDecisions.FIT_PIVOT) / SocialDecisions.FIT_SPAN, -1.0, 1.0) - minf(SocialDecisions.CLASH_CAP, SocialDecisions.CLASH_STEP * float(clashes)), -1.0, 1.0)
 	var band: String = WAYS_BETWEEN
-	if belonging >= WAYS_BAND_AT:
+	if belonging >= SocialDecisions.WAYS_BAND_AT:
 		band = WAYS_OF_TOWN
-	elif belonging <= -WAYS_BAND_AT:
+	elif belonging <= -SocialDecisions.WAYS_BAND_AT:
 		band = WAYS_STRANGER
-	return {"fit": reading["fit"], "shared": reading["shared"], "clashing": reading["clashing"], "town_values": reading["town_values"], "belonging": belonging, "band": band}
+	var result: Dictionary = {"fit": reading["fit"], "shared": reading["shared"], "clashing": reading["clashing"], "town_values": reading["town_values"], "belonging": belonging, "band": band}
+	if cached:
+		social._ways_cache[household.id] = result
+	return result
+
+# Drops the readings when the state they were read from has changed.
+static func sync_ways_cache(city_ref: City) -> void:
+	var social: TownSocial = city_ref.social
+	var key: Array = [city_ref.construction.day, city_ref.households.size(), city_ref.get_next_household_id(), social.value_changes]
+	if social._ways_key != key:
+		social._ways_cache.clear()
+		social._held_cache.clear()
+		social._ways_key = key
+
+static func clear_ways_cache(city_ref: City) -> void:
+	city_ref.social._ways_cache.clear()
+	city_ref.social._held_cache.clear()
+	city_ref.social._ways_key = []

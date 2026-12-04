@@ -424,7 +424,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		var turned_away: int = int(town.resources.get("turned_away_households", 0))
 		var gone: int = (state["ids"] as Array).filter(func(id: int) -> bool: return not ids.has(id)).size()
 		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])) - (turned_away - int(state["turned_away"])))
-		if town.has_meta("pol1f_cohesion"):
+		if (town.has_meta("pol1f_cohesion") or town.has_meta("pol1f_read")):
 			note_arrivals(town, state, ids)
 		state["ids"] = ids
 		state["departed"] = departed
@@ -1126,7 +1126,7 @@ static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
 		if brings and clashes >= 1:
 			tally["collide"] = int(tally["collide"]) + 1
 			row["collide"] = int(row["collide"]) + 1
-		if brings and (float(ways["belonging"]) <= -TownSocial.WAYS_BAND_AT or clashes >= 2):
+		if brings and (float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT or clashes >= 2):
 			tally["collide_strict"] = int(tally["collide_strict"]) + 1
 			row["collide_strict"] = int(row["collide_strict"]) + 1
 		by_year[year] = row
@@ -1299,7 +1299,7 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	if TownPolicies.is_on(city):
 		measure_policies(city, m)
 	# Cohesion (POL1f; only under its meta, so the default line is unchanged).
-	if city.has_meta("pol1f_cohesion"):
+	if city.has_meta("pol1f_cohesion") or city.has_meta("pol1f_read"):
 		measure_cohesion(city, state, m)
 	# Industries wave 1 (IND1a; only under its metas, so the default line is unchanged).
 	if Industries.is_cloth_on(city) or Industries.is_needs_on(city):
