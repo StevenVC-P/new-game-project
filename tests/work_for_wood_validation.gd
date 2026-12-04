@@ -34,6 +34,7 @@ func run_all() -> void:
 	test_two_hands_a_camp()
 	test_the_haul_is_split_and_conserved()
 	test_the_same_state_plans_the_same()
+	test_work_demand_raises_the_price()
 	test_off_changes_nothing()
 	test_a_loaded_winter_goes_on_the_same()
 	if failure_count > 0:

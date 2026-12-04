@@ -896,6 +896,7 @@ static func get_keep(city: City, household: Household) -> float:
 # get_workshop_input_need, which the old keep counted with the fuel). Plans are read as saved.
 static func get_buy_want(city: City, household: Household) -> int:
 	var planned: int = household.wood_gap if household.wood_plan == BUY else 0
+	planned += get_work_want(city, household)
 	var other_keep: int = TownMarket.get_project_need(city, household, "wood") + TownMarket.get_workshop_input_need(city, household, "wood")
 	var spare: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - get_keep(city, household))
 	return planned + maxi(0, int(ceil(float(other_keep) - spare)))
