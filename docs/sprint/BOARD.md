@@ -66,6 +66,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| TOOLW s1 | godot-engineer (sonnet) | sprint/2026-11-27/toolw | ngg-s-toolw | tool_outlook.gd (new), economy_balance.gd (new section), tests/tool_outlook_validation.gd, open1_trace.gd readings; replay gate | 2026-12-03 |
 | POL1e | godot-engineer (sonnet) | sprint/2026-11-27/pol1e | ngg-s-pol1e | town_petitions.gd newcomer reading and card, petition tests | 2026-12-03 |
 | WOODM | sim-scientist (sonnet) | sprint/2026-11-27/woodm | ngg-s-woodm | tests/sim/growth_pressure_check.gd readings, docs/sprint/results/WOOD2_measure.md; 3 Godot slots | 2026-12-03 |
 
