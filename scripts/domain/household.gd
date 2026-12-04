@@ -150,6 +150,8 @@ var wood_plan_reason: String = ""
 # the plan "work" cuts at, and the share of each haul that is its own. Written monthly with the plans.
 var wood_work_camp: int = -1
 var wood_work_share: float = 0.0
+# The cutter who held the camp when the contract was struck: a camp in other hands lapses it.
+var wood_work_cutter: int = -1
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
 var stores_share: Dictionary = {}

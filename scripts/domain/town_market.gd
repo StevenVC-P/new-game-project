@@ -197,11 +197,6 @@ static func get_obtainable(city: City, household: Household, good: String) -> in
 			offered += int(floor(float(maxi(0, TownLedger.get_share(other, good) - get_keep(city, other, good))) * get_market_share(other)))
 	return mini(mini(want, offered), int(floor(get_food_budget(city, household) / get_price(city, good))))
 
-# WOOD4 S3: the units of a family's market want it pays for in work (FamilyWood.get_work_want, scaled as the
-# want is), 0 with work_for_wood off.
-static func get_work_units(city: City, household: Household) -> int:
-	return int(floor(float(FamilyWood.get_work_want(city, household)) * get_market_share(household)))
-
 # How much of what it would deal an Insular family brings to market.
 static func get_market_share(household: Household) -> float:
 	return maxf(EconomyBalance.MARKET_SHARE_MIN, 1.0 - EconomyBalance.INSULAR_MARKET_SHARE * float(HouseholdCharacter.get_strength(household, "insular")))
@@ -260,8 +255,8 @@ static func hold(city: City) -> void:
 		for household: Household in ordered:
 			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
 			# WOOD4 S3: wood a family pays for in work counts in the demand above, not in what it buys.
-			if good == "wood":
-				wanted_units = maxi(0, wanted_units - get_work_units(city, household))
+			if good == "wood" and FamilyWood.is_work_on(city):
+				wanted_units = int(floor(float(maxi(0, get_want(city, household, good) - FamilyWood.get_work_want(city, household))) * get_market_share(household)))
 			var can: int = mini(wanted_units, int(floor(float(budget[household.id]) / price)))
 			if can > 0:
 				effective[household.id] = can

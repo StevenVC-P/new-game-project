@@ -625,11 +625,9 @@ const WOOD_WORK_SELF_RELIANT_WEIGHT: float = 0.5
 const WOOD_WORK_PROUD_WEIGHT: float = 0.75
 # The side-work pull of a plan to cut on shares (as WOOD_PLAN_MAKE_WEIGHT for gathering).
 const WOOD_PLAN_WORK_WEIGHT: float = 2.0
-# The share of its day a family counts on giving to its side work when it reckons what cutting covers: the top
-# of HouseholdEconomy.SECONDARY_STEPS (3 days in 10).
-const WOOD_WORK_SIDE_SHARE: float = 0.3
 # A cutter's own reckoning of a helper (a score at or above WOOD_HANDS_ACCEPT_AT takes the hands): the rent its
-# part brings per wood (after the compact's rate, at the price over base), per point of strength for values.
+# part of the hand's day brings (after the compact's rate, at the price over base) against the cutter's own
+# day's output, per point of strength for values.
 const WOOD_HANDS_ACCEPT_AT: float = 0.0
 const WOOD_HANDS_RENT_WEIGHT: float = 1.0
 const WOOD_HANDS_ACQUISITIVE_WEIGHT: float = 0.5

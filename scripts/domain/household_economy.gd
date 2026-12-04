@@ -247,6 +247,7 @@ static func produce_secondary(city: City, household: Household, activity: String
 				# WOOD4 (meta "work_for_wood"): cutting on shares at a camp, the haul split as it is cut.
 				amount = FamilyWood.cut_on_shares(city, household, share)
 			else:
+				FamilyWood.lapse_contract(city, household)
 				amount *= household.woods_land
 				household.gathered_wood += amount
 				while household.gathered_wood >= 1.0:
@@ -556,13 +557,16 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 		return result
 	var land: float = 1.0
 	var working_on_shares: bool = activity == "wood" and FamilyWood.get_contract_camp(city, household) != null
+	# WOOD4: a family that plans to cut but holds no place yet (still on other side work) is drawn toward wood,
+	# so its other side work winds down and it can ask for a place next month.
+	var waiting_for_a_place: bool = activity == "wood" and not working_on_shares and FamilyWood.is_waiting(city, household)
 	match activity:
 		"food":
 			land = get_garden_land(city, household, claimed, false)
 		"wood":
 			land = get_woods_land(city, household)
 			# WOOD4: a family with a camp's contract cuts there, not from woods near home.
-			if working_on_shares:
+			if working_on_shares or waiting_for_a_place:
 				land = 1.0
 		"tools":
 			land = 1.0 if holding.needs_maintenance() else 0.0

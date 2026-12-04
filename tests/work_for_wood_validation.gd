@@ -15,6 +15,8 @@ const Reference = preload("res://tests/tool_reserve_reference_town.gd")
 const META: String = "wood_reckoning"
 const WORK_META: String = "work_for_wood"
 const FAR: Vector2i = Vector2i(10, 5)
+# The hands live a short walk from the camp with no trees within gathering reach of home.
+const HAND_HOME: Vector2i = Vector2i(40, 20)
 const CAMP_TILE: Vector2i = Vector2i(52, 20)
 # TOOLR's reference town played 150 days with wood_reckoning on, before WOOD4 (sprint base 940bf55; the work
 # fields are stripped with the other sprint-added ones).
@@ -33,6 +35,9 @@ func run_all() -> void:
 	test_values_and_grievances_count()
 	test_two_hands_a_camp()
 	test_the_haul_is_split_and_conserved()
+	test_a_changed_cutter_lapses_the_contract()
+	test_a_family_on_other_side_work_waits_for_a_place()
+	test_live_readings_use_the_real_share()
 	test_the_same_state_plans_the_same()
 	test_work_demand_raises_the_price()
 	test_off_changes_nothing()
@@ -87,12 +92,13 @@ func work(city: City, household: Household, type: String, tile: Vector2i) -> Bui
 # A camp: the household moves next to the trees and cuts for the town. Acquisitive, so it takes hands.
 func camp(city: City, cutter: Household, strengths: Dictionary = {"acquisitive": 3}) -> Building:
 	blank(cutter, strengths)
-	house(city, cutter, CAMP_TILE + Vector2i(-5, 0))
+	house(city, cutter, CAMP_TILE + Vector2i(0, 6))
 	return work(city, cutter, Building.BUILDING_WOODCUTTER, CAMP_TILE)
 
 # A family with a farm to give side time from, far from any trees, with the values that make it want to work.
 func hand(city: City, household: Household, farm_at: Vector2i, strengths: Dictionary = {"hands_on": 3, "self_reliant": 3}) -> Building:
 	blank(household, strengths)
+	house(city, household, HAND_HOME)
 	return work(city, household, Building.BUILDING_FARM, farm_at)
 
 func total_timber(city: City) -> int:
@@ -124,7 +130,7 @@ func test_the_bargain() -> void:
 	check_camp_works(city, cutter, camp_building)
 	var context: Dictionary = FamilyWood.get_context(city)
 	var entry: Dictionary = FamilyWood.get_asked_camps(city, family, context)[0]
-	var deal: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var deal: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	_check(bool(deal["ok"]), "a family far from the camp can still strike a bargain: %s" % [deal])
 	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	var haul: float = float(deal["haul"])
@@ -136,21 +142,21 @@ func test_the_bargain() -> void:
 	_check(float(deal["share"]) >= least and float(deal["share"]) <= 1.0, "it takes no less than its time earns")
 	# A haggling cutter keeps more; haggling hands keep more; dear wood raises the cutter's weight.
 	blank(cutter, {"acquisitive": 3, "hagglers": 3})
-	var hard: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var hard: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	_check(float(hard["share"]) < float(deal["share"]) and float(hard["share"]) >= least, "a cutter who haggles hard leaves the hand less (%.3f against %.3f)" % [float(hard["share"]), float(deal["share"])])
 	blank(cutter, {"acquisitive": 3})
 	city.market_prices["wood"] = TownMarket.get_base_price("wood") * 3.0
-	var dear: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var dear: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	_check(float(dear["share"]) < float(dear["least"]) + (1.0 - float(dear["least"])) * 0.5 + 0.0001 and float(dear["share"]) >= float(dear["least"]), "dear wood: the cutter's weight rises and the hand's share beyond its least falls")
 	var dear_excess: float = (float(dear["share"]) - float(dear["least"])) / (1.0 - float(dear["least"]))
 	_check(is_equal_approx(dear_excess, 1.0 / 4.0), "at three times the base the weights are 1 and 3, so the hand takes a quarter of what lies above its least (%.3f)" % dear_excess)
 	city.market_prices["wood"] = TownMarket.get_base_price("wood") * 0.8
-	var cheap: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var cheap: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	var cheap_excess: float = (float(cheap["share"]) - float(cheap["least"])) / (1.0 - float(cheap["least"]))
 	_check(is_equal_approx(cheap_excess, 0.5), "cheap wood does not raise the hand's weight beyond equal (the cutter's rises only above base)")
 	# Its own time worth more than the haul: no deal, and no price cap or floor on what it takes.
 	city.market_prices["wood"] = 0.02
-	var worthless: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var worthless: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	_check(not bool(worthless["ok"]) and str(worthless["why"]).contains("worth more"), "when its time is worth more at home there is no deal: %s" % worthless["why"])
 
 func test_a_broke_family_works_for_its_wood() -> void:
@@ -208,7 +214,7 @@ func test_an_insular_cutter_takes_kin_and_neighbours() -> void:
 	kin.parent_household_id = cutter.id
 	# The neighbour's home is a few tiles from the cutter's; the stranger's stays far away.
 	neighbour.residence_building_id = city.buildings.size()
-	house(city, neighbour, CAMP_TILE + Vector2i(5, 0))
+	house(city, neighbour, CAMP_TILE + Vector2i(4, 6))
 	var context: Dictionary = FamilyWood.get_context(city)
 	_check(FamilyWood.is_neighbour(city, cutter, neighbour, context) and not FamilyWood.is_neighbour(city, cutter, stranger, context), "the town's social grid reads one a neighbour and one a stranger")
 	var by_family: Dictionary = {}
@@ -229,7 +235,7 @@ func test_values_and_grievances_count() -> void:
 	camp(city, cutter, {"sharing": 1})
 	hand(city, family, Vector2i(28, 4))
 	var entry: Dictionary = FamilyWood.get_asked_camps(city, family, FamilyWood.get_context(city))[0]
-	var deal: Dictionary = FamilyWood.get_deal(city, family, entry)
+	var deal: Dictionary = FamilyWood.get_deal(city, family, entry, FamilyInitiative.get_holding(city, family))
 	var context: Dictionary = FamilyWood.get_context(city)
 	var plain: float = FamilyInitiative.sum(FamilyWood.get_hands_offer(city, cutter, family, deal, context)["terms"])
 	# Sharing helps kin: the hand is the cutter's child.
@@ -332,6 +338,78 @@ func test_the_haul_is_split_and_conserved() -> void:
 	run_days(city, 1)
 	_check(FamilyWood.get_contract_camp(city, family) == null, "a camp that no longer works holds no contract")
 
+func test_a_changed_cutter_lapses_the_contract() -> void:
+	var city: City = town()
+	var cutter: Household = city.households[0]
+	var family: Household = city.households[1]
+	var camp_building: Building = camp(city, cutter)
+	hand(city, family, Vector2i(28, 4))
+	HouseholdEconomy.advance_month(city)
+	_check(family.wood_plan == FamilyWood.WORK and family.wood_work_cutter == cutter.id, "the contract names the cutter it was struck with (%d)" % family.wood_work_cutter)
+	_check(FamilyWood.get_contract_camp(city, family) == camp_building, "and holds while that cutter holds the camp")
+	var saved: City = GameState.restore_city(GameState.capture_city(city))
+	_check(saved.households[1].wood_work_cutter == cutter.id and saved.households[1].wood_work_camp == camp_building.id, "the cutter field saves and loads (%d)" % saved.households[1].wood_work_cutter)
+	var heir: Household = city.households[2]
+	camp_building.assigned_household_id = heir.id
+	_check(FamilyWood.get_contract_camp(city, family) == null, "a camp in other hands holds no contract")
+	run_days(city, 1)
+	_check(family.wood_work_camp == -1 and family.wood_work_cutter == -1 and family.wood_work_share == 0.0, "and the contract lapses on the next day")
+
+func test_a_family_on_other_side_work_waits_for_a_place() -> void:
+	var city: City = town()
+	var cutter: Household = city.households[0]
+	var camp_building: Building = camp(city, cutter)
+	for i in range(1, 4):
+		hand(city, city.households[i], Vector2i(28, 4 + 6 * (i - 1)))
+	# Family 1 gives a fifth of its days to a garden.
+	var gardener: Household = city.households[1]
+	gardener.secondary_activity = "food"
+	gardener.secondary_share = 0.2
+	FamilyWood.advance_month(city)
+	_check(gardener.wood_plan == FamilyWood.WORK and gardener.wood_work_camp == -1, "a family on other side work still plans to cut, with no place yet (%s, camp %d)" % [gardener.wood_plan, gardener.wood_work_camp])
+	var holders: Array[Household] = contracts_at(city, camp_building)
+	_check(holders.size() == 2 and not holders.has(gardener), "the two places go to the families whose side time is free (%d)" % holders.size())
+	_check(FamilyWood.get_work_want(city, gardener) == 0, "it is no demand at market while its side time is not wood")
+	_check(FamilyWood.is_waiting(city, gardener), "it is waiting")
+	var gap: int = gardener.wood_gap
+	_check(FamilyWood.count_unclosed(city) >= gap, "its gap stays unclosed while it waits (%d)" % FamilyWood.count_unclosed(city))
+	# Its side work winds down under the pull toward wood, and it asks again.
+	var months: int = 0
+	while gardener.wood_work_camp < 0 and months < 5:
+		HouseholdEconomy.advance_month(city)
+		months += 1
+	_check(gardener.secondary_activity != "food" or gardener.wood_work_camp >= 0, "its garden time winds down within %d months (%s %.1f)" % [months, gardener.secondary_activity, gardener.secondary_share])
+
+func test_live_readings_use_the_real_share() -> void:
+	var city: City = town()
+	var cutter: Household = city.households[0]
+	var family: Household = city.households[1]
+	var camp_building: Building = camp(city, cutter)
+	hand(city, family, Vector2i(28, 4))
+	for household: Household in city.households:
+		household.wood_plan = FamilyWood.HAVE
+		household.wood_gap = 0
+	contract(family, cutter, camp_building)
+	family.wood_gap = 400
+	family.secondary_share = 0.3
+	var full: float = FamilyWood.get_contract_cover(city, family, 90)
+	family.secondary_share = 0.1
+	var third: float = FamilyWood.get_contract_cover(city, family, 90)
+	_check(full > third and third >= 0.0, "cover follows the share it really gives (%.1f at 0.3, %.1f at 0.1)" % [full, third])
+	family.secondary_activity = "food"
+	_check(FamilyWood.get_contract_cover(city, family, 90) == 0.0 and FamilyWood.get_work_want(city, family) == 0, "and is nothing while its side time is not wood")
+	# The walk comes out of the day: a share no larger than the walk cuts nothing.
+	var entry: Dictionary = FamilyWood.get_asked_camps(city, family, FamilyWood.get_context(city))[0]
+	var walk: float = FamilyWood.get_commute_share(city, family, camp_building)
+	var factor: float = float(entry["factor"])
+	_check(FamilyWood.get_work_haul(city, family, factor, walk, walk) == 0.0, "a day's share as short as the walk cuts nothing")
+	var rate: float = FamilyWood.get_work_rate(city, family, factor)
+	_check(is_equal_approx(FamilyWood.get_work_haul(city, family, factor, walk, 0.3), rate * (0.3 - walk) / 0.3) or walk >= 0.3, "haul = rate x (side - walk) / side")
+	# A month's worth, not a horizon's, is what the market is told.
+	family.secondary_activity = "wood"
+	family.secondary_share = 0.3
+	_check(FamilyWood.get_work_want(city, family) <= int(ceil(FamilyWood.get_contract_cover(city, family, 30))), "the work want is a month of its cover")
+
 func summary(city: City) -> Array:
 	var rows: Array = []
 	for household: Household in city.households:
@@ -380,9 +458,7 @@ func test_work_demand_raises_the_price() -> void:
 			if arm == 1:
 				family.wood_plan = FamilyWood.DRAW
 			else:
-				family.wood_plan = FamilyWood.WORK
-				family.wood_work_camp = camp_building.id
-				family.wood_work_share = 0.6
+				contract(family, cutter, camp_building)
 		wants.append(int(TownMarket.get_wants(city, city.households[1]).get("wood", 0)))
 		food_before.append(TownLedger.get_share(city.households[1], "food"))
 		TownMarket.hold(city)
@@ -402,17 +478,24 @@ func test_work_demand_raises_the_price() -> void:
 	for household: Household in tuned.households:
 		household.wood_plan = FamilyWood.HAVE
 		household.wood_gap = 0
-	for i in range(1, 3):
+	for i in range(1, 5):
 		var family: Household = tuned.households[i]
 		hand(tuned, family, Vector2i(28, 4 + 6 * (i - 1)))
-		family.wood_plan = FamilyWood.WORK
+		contract(family, hands_city, camp_two)
 		family.wood_gap = 100
-		family.wood_work_camp = camp_two.id
-		family.wood_work_share = 0.6
 		wanted_sum += FamilyWood.get_work_want(tuned, family)
 	TownMarket.hold(tuned)
 	var expected: float = snappedf(base * sqrt(float(wanted_sum) / 20.0), 0.01)
 	_check(wanted_sum > 20 and is_equal_approx(TownMarket.get_price(tuned, "wood"), expected), "the price is the base times sqrt(demand / supply) with their wants in the demand: %.2f (got %.2f)" % [expected, TownMarket.get_price(tuned, "wood")])
+
+# A family cutting at a camp on a contract it holds (as the month's reckoning writes it), side time on wood.
+func contract(family: Household, cutter: Household, camp_building: Building) -> void:
+	family.wood_plan = FamilyWood.WORK
+	family.wood_work_camp = camp_building.id
+	family.wood_work_cutter = cutter.id
+	family.wood_work_share = 0.6
+	family.secondary_activity = "wood"
+	family.secondary_share = 0.3
 
 func give(city: City, household: Household, good: String, amount: int) -> void:
 	TownLedger.credit(city, household, good, amount, "made")
@@ -462,11 +545,15 @@ func test_a_loaded_winter_goes_on_the_same() -> void:
 		var a: Household = original.households[i]
 		var b: Household = loaded.households[i]
 		_check(a.wood_work_camp == b.wood_work_camp and is_equal_approx(a.wood_work_share, b.wood_work_share) and is_equal_approx(a.gathered_wood, b.gathered_wood), "a loaded town keeps family %d's contract (%d, %.3f)" % [a.id, a.wood_work_camp, a.wood_work_share])
+	# Days 8 to 30 of the month, then the next month's reckoning and 30 days more.
+	for city: City in [original, loaded]:
+		run_days(city, 23)
+	_check(Reference.fingerprint(loaded) == Reference.fingerprint(original), "the rest of the month goes the same (days 8 to 30)")
 	for city: City in [original, loaded]:
 		HouseholdEconomy.advance_month(city)
 		run_days(city, 30)
 	_check(var_to_str(summary(loaded)) == var_to_str(summary(original)), "the plans and contracts of the next month are the same")
-	_check(Reference.fingerprint(loaded) == Reference.fingerprint(original), "and so is the whole town after 30 days")
+	_check(Reference.fingerprint(loaded) == Reference.fingerprint(original), "and so is the whole town after 30 days more")
 	var hands: int = 0
 	for household: Household in original.households:
 		hands += TownLedger.get_share(household, "wood")
