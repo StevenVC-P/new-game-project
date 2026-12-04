@@ -423,7 +423,13 @@ static func get_now_line(city: City, id: String) -> String:
 			var wanted: int = 0
 			for units: int in TownMarket.get_wood_wants(city, ordered).values():
 				wanted += units
-			return "%s up to %d wood (families want %d now) at %s food each (last price); the community keeps %d of the %d it holds." % ["Sells" if on else "Would sell", TownMarket.get_spare_wood(city), wanted, format_number(price), TownMarket.get_wood_keep(city), TownLedger.get_community(city, "wood")]
+			# What would change hands is the lesser of the spare wood and what families want: say so,
+			# rather than the spare alone, which overstates a sale nobody would buy.
+			var spare: int = TownMarket.get_spare_wood(city)
+			var keeps: String = "the community keeps %d of the %d it holds" % [TownMarket.get_wood_keep(city), TownLedger.get_community(city, "wood")]
+			if wanted <= 0:
+				return "No family wants wood at market now; %s, %d of it spare." % [keeps, spare]
+			return "%s about %d wood to families who want %d, at %s food each (last price); %s." % ["Sells" if on else "Would sell", mini(spare, wanted), wanted, format_number(price), keeps]
 		BARTER:
 			var spare: int = TownMarket.get_spare_wood(city)
 			var good: String = get_barter_good(city)
