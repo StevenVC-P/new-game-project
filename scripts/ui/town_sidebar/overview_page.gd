@@ -343,6 +343,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var fuel: Dictionary = get_fuel_card(city)
 	if not fuel.is_empty():
 		cards.append(fuel)
+	cards.append_array(SidebarWinterStores.get_notice_cards(city))
 
 	var upkeep: Dictionary = pressure["maintenance"]
 	if upkeep["severity"] == "danger":
@@ -785,9 +786,23 @@ static func get_fuel_card(city: City) -> Dictionary:
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
 	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
 	var buttons: Array = []
+	add_winter_lines(city, lines, buttons)
 	if city.influence.enabled:
 		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
 	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)
+
+# WIN1c and WOOD2 slice 3 on the fuel card: where homes' wood came from and why homes went cold, how
+# families plan to close their wood gaps (wood_reckoning only), and a pointer to the Winter stores options
+# when one is open while hearths are cold or one that is on is costing.
+static func add_winter_lines(city: City, lines: Array, buttons: Array) -> void:
+	lines.append_array(WinterOptions.get_town_warmth_lines(city))
+	var plans: String = FamilyWood.get_plan_line(city)
+	if plans != "":
+		lines.append(plans)
+	var pointer: Dictionary = WinterOptions.get_pointer(city)
+	if not pointer.is_empty():
+		lines.append(str(pointer["text"]))
+		buttons.append({"text": "Winter stores", "action": {"action": "show_winter_stores"}})
 
 # The hearths' wood, honestly (FUEL1, fix 1 of docs/sprint/briefs/BOOM1_boom_bust.md; meta
 # "fuel_card_shows_holders", off by default; FOOD2's food card is the pattern). Under a compact a
@@ -838,6 +853,7 @@ static func get_fuel_holders_card(city: City, horizon: int, need: float, cold: i
 	if WinterOptions.is_on(city, WinterOptions.W4) and season >= TownFuel.AHEAD_FROM_SEASON and reserve > 0:
 		lines.append("Workshops leave %d of the community's wood for the winter's hearths, so toolmaking waits on it." % reserve)
 	var buttons: Array = []
+	add_winter_lines(city, lines, buttons)
 	if rate < 1.0:
 		lines.append("The compact gives the community %d%% of the wood families cut. A larger share warms more hearths, and the woodcutters keep less of their own." % roundi(100.0 * rate))
 		buttons.append({"text": "More wood to the community", "action": {"action": "change_compact_rate", "category": TownCompact.WOOD, "steps": 1}})

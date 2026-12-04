@@ -117,7 +117,16 @@ static func note(city: City, key: String, amount: int = 1) -> void:
 
 # This season's count, plus last season's (`last`).
 static func get_count(city: City, key: String, last: bool = false) -> int:
-	return int((get_tally(city)["last" if last else "this"] as Dictionary).get(key, 0))
+	return int((peek_tally(city)["last" if last else "this"] as Dictionary).get(key, 0))
+
+# The tally as get_tally would show it, without making or rolling it: the readers (cards, sidebar rebuilds)
+# use this so that looking changes no saved state; only note and the month step write.
+static func peek_tally(city: City) -> Dictionary:
+	if city.winter_tally.is_empty():
+		return {"season": city.get_season_index(), "this": {}, "last": {}, "homes": {}}
+	if int(city.winter_tally["season"]) != city.get_season_index():
+		return {"season": city.get_season_index(), "this": {}, "last": city.winter_tally["this"], "homes": city.winter_tally["homes"]}
+	return city.winter_tally
 
 # A workplace that waited (City.apply_input_output_production made nothing): carvers and sculptors for
 # upkeep tools under W1, a toolmaker for wood under W4. Count-only.
@@ -308,7 +317,7 @@ static func donate(city: City, household: Household) -> Dictionary:
 	if household == null or not city.households.has(household) or not TownCompact.is_set(city):
 		result["reason"] = "no_compact"
 		return result
-	var amount: int = int(ceil(TownFuel.get_household_need(city, household, city.get_season_index()) * float(EconomyBalance.WINTER_GIFT_DAYS)))
+	var amount: int = get_gift_amount(city, household)
 	if amount <= 0:
 		result["reason"] = "no_need"
 		return result
@@ -342,10 +351,254 @@ static func get_warmth_line(city: City) -> String:
 	var own: float = 0.0
 	var store: float = 0.0
 	var reasons: Dictionary = {}
-	for key: String in (get_tally(city)["homes"] as Dictionary).keys():
-		var home: Array = get_tally(city)["homes"][key]
+	for key: String in (peek_tally(city)["homes"] as Dictionary).keys():
+		var home: Array = peek_tally(city)["homes"][key]
 		own += float(home[0])
 		store += float(home[1])
 		if str(home[2]) != "":
 			reasons[home[2]] = int(reasons.get(home[2], 0)) + 1
 	return "Last month homes burned %d wood of their own and %d from the store. Cold homes: %d no woods within reach of home, %d chose other side work, %d the community's wood ran short." % [int(round(own)), int(round(store)), int(reasons.get(NO_WOODS, 0)), int(reasons.get(OTHER_WORK, 0)), int(reasons.get(STORE_SHORT, 0))]
+
+# --- Readings for the cards (WIN1c; the sidebar's words, read-only) ---------------------------------
+
+# How long an unlock's notice stays on the Overview (days): it names the problem once, near when it opened.
+const NOTICE_DAYS: int = 60
+
+# What opens each option, for a locked row (the brief's signals in the player's words).
+const OPENS: Dictionary = {
+	W1: "Opens in autumn or winter when a food workplace works by hand for want of tools while carvers or sculptors still draw on the store.",
+	W2: "Opens after a month of 10 or more cold hearth days under a compact, while families hold more wood than the community.",
+	W4: "Opens after a cold winter month while a toolmaker is at work.",
+	SELL: "Opens on a market day when the community holds a season of wood beyond what it keeps while families want wood.",
+	BARTER: "Opens when a workplace or site waits for a good that families offer at market while the community has spare wood.",
+}
+
+# This season's count and last season's together (the tally rolls with the season).
+static func get_recent(city: City, key: String) -> int:
+	return get_count(city, key) + get_count(city, key, true)
+
+# A month of a family's hearth's wood, what a gift gives (donate).
+static func get_gift_amount(city: City, household: Household) -> int:
+	return int(ceil(TownFuel.get_household_need(city, household, city.get_season_index()) * float(EconomyBalance.WINTER_GIFT_DAYS)))
+
+static func count_cold_now(city: City) -> int:
+	return city.households.filter(func(h: Household) -> bool: return h.cold_today).size()
+
+# What the option does, in the player's words, with the numbers it works from now.
+static func get_does_line(city: City, id: String) -> String:
+	match id:
+		W1:
+			return "Carvers and sculptors use only the community's tools beyond a season of upkeep: %d tools now." % city.get_upkeep_tool_reserve()
+		W2:
+			return "On market day the community buys the wood families can spare, paying from its food beyond the table's reserve."
+		W4:
+			return "From autumn, workshops leave next winter's hearth wood in store: %d now." % TownFuel.get_reserve(city, "wood")
+		SELL:
+			return "On market day the community sells the wood beyond what it keeps (the hearths' reserve, a month of the hearths it warms, and any wood banked for winter) to families for food."
+		BARTER:
+			var good: String = get_barter_good(city)
+			return "On market day the community trades its spare wood for %s with families who want wood and offer it, at the market's prices; no food moves." % (get_good_name(good) if good != "" else "the good you choose")
+	return ""
+
+# What it costs now: what it would take if off, what it is holding back if on.
+static func get_now_line(city: City, id: String) -> String:
+	var on: bool = is_on(city, id)
+	match id:
+		W1:
+			var held: int = TownLedger.get_community(city, "tools")
+			var keep: int = city.get_upkeep_tool_reserve()
+			if on:
+				return "The store holds %d tools; carving waits until it holds more than %d. Workplaces by hand now: %d." % [held, keep, count_by_hand(city)]
+			return "Would keep %d tools; the store holds %d. Workplaces by hand now: %d." % [keep, held, count_by_hand(city)]
+		W2:
+			var spare_food: int = maxi(0, TownLedger.get_community(city, "food") - TownCommons.get_reserve(city))
+			return "%s up to %d of the community's spare food; woodcutters paid in food may cut less. Wanted now: %d wood." % ["Spends" if on else "Would spend", spare_food, TownMarket.get_community_wood_want(city)]
+		W4:
+			var banked: int = TownFuel.get_reserve(city, "wood") if on else TownFuel.get_reserve_ahead(city)
+			return "%s about %d wood from the workshops; toolmaking waits on it. Workplaces by hand now: %d." % ["Keeps" if on else "Would keep", banked, count_by_hand(city)]
+		SELL:
+			var price: float = TownMarket.get_price(city, "wood")
+			var ordered: Array[Household] = city.households.duplicate()
+			ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+			var wanted: int = 0
+			for units: int in TownMarket.get_wood_wants(city, ordered).values():
+				wanted += units
+			# What would change hands is the lesser of the spare wood and what families want: say so,
+			# rather than the spare alone, which overstates a sale nobody would buy.
+			var spare: int = TownMarket.get_spare_wood(city)
+			var keeps: String = "the community keeps %d of the %d it holds" % [TownMarket.get_wood_keep(city), TownLedger.get_community(city, "wood")]
+			if wanted <= 0:
+				return "No family wants wood at market now; %s, %d of it spare." % [keeps, spare]
+			return "%s about %d wood to families who want %d, at %s food each (last price); %s." % ["Sells" if on else "Would sell", mini(spare, wanted), wanted, format_number(price), keeps]
+		BARTER:
+			var spare: int = TownMarket.get_spare_wood(city)
+			var good: String = get_barter_good(city)
+			if good == "":
+				var data: Dictionary = city.winter_unlocked.get(BARTER, {})
+				if data.has("good"):
+					return "Would trade up to %d spare wood for %s (families hold %d)." % [spare, get_good_name(str(data["good"])), int(data.get("held", 0))]
+				return "The community holds %d spare wood." % spare
+			return "Trading up to %d spare wood for %s; the community keeps %d." % [spare, get_good_name(good), TownMarket.get_wood_keep(city)]
+	return ""
+
+static func format_number(value: float) -> String:
+	return ("%.1f" % value).trim_suffix(".0")
+
+# Whether an option that is on is working or misfiring, in words: {"kind": "working" | "misfiring" |
+# "quiet" | "paused" | "", "text"}. Reads the season's tally and the town as it stands; changes nothing.
+static func get_outcome(city: City, id: String) -> Dictionary:
+	var state: String = get_state(city, id)
+	if state == PAUSED:
+		return {"kind": "paused", "text": "Paused: it needs the compact's market, and does nothing until there is one."}
+	if state != ON:
+		return {"kind": "", "text": ""}
+	var cold: int = count_cold_now(city)
+	match id:
+		W1:
+			var waited: int = get_recent(city, "carving_waited")
+			if waited > 0:
+				return {"kind": "misfiring", "text": "Carving waited %d days since last season; workplaces by hand %d." % [waited, count_by_hand(city)]}
+			return {"kind": "working", "text": "Kept for upkeep: %d tools; by hand %d." % [city.get_upkeep_tool_reserve(), count_by_hand(city)]}
+		W2:
+			var bought: int = get_recent(city, "wood_bought")
+			if TownLedger.get_community(city, "food") <= TownCommons.get_reserve(city):
+				return {"kind": "misfiring", "text": "The commons holds no more than the reserve, so there is no spare food to buy with. Bought %d wood since last season." % bought}
+			if bought > 0:
+				return {"kind": "working", "text": "Bought %d wood for %d food since last season." % [bought, get_recent(city, "food_for_bought")]}
+			return {"kind": "quiet", "text": "Nothing bought since last season: families offered no spare wood, or the community wanted none."}
+		W4:
+			var waited_wood: int = get_recent(city, "toolmaker_waited")
+			if waited_wood > 0:
+				return {"kind": "misfiring", "text": "The toolmaker waited for wood %d days since last season; workplaces by hand %d." % [waited_wood, count_by_hand(city)]}
+			return {"kind": "working", "text": "Banked: %d wood (the hearths need about %d to winter's end)." % [TownFuel.get_reserve(city, "wood"), TownFuel.get_reserve_ahead(city)]}
+		SELL:
+			var sold: int = get_recent(city, "wood_sold")
+			if sold > 0 and cold > 0:
+				return {"kind": "misfiring", "text": "%d hearth%s cold now; the store sold %d wood since last season." % [cold, " is" if cold == 1 else "s are", sold]}
+			if sold > 0:
+				return {"kind": "working", "text": "Sold %d wood for %d food since last season." % [sold, get_recent(city, "food_for_sold")]}
+			return {"kind": "quiet", "text": "Nothing sold since last season: the store held no wood beyond its keep, or families wanted none."}
+		BARTER:
+			var traded: int = get_recent(city, "wood_bartered")
+			if traded > 0 and cold > 0:
+				return {"kind": "misfiring", "text": "%d hearth%s cold now; the store traded %d wood since last season." % [cold, " is" if cold == 1 else "s are", traded]}
+			if traded > 0:
+				return {"kind": "working", "text": "Traded %d wood for %d %s since last season." % [traded, get_recent(city, "good_bartered"), get_good_name(get_barter_good(city))]}
+			return {"kind": "quiet", "text": "Nothing traded since last season: no family offered %s for wood, or the store had no spare." % get_good_name(get_barter_good(city))}
+	return {"kind": "", "text": ""}
+
+# The unlock's notice while it is recent and the option is still off (the Overview shows it once, near
+# when it opened). Returns [id, text] pairs.
+static func get_open_notices(city: City) -> Array:
+	var notices: Array = []
+	for id: String in IDS:
+		if get_state(city, id) != OFF:
+			continue
+		var data: Dictionary = city.winter_unlocked[id]
+		if city.construction.day - int(data.get("day", 0)) > NOTICE_DAYS or str(data.get("signal", "")) == "meta":
+			continue
+		var text: String = get_notice(city, id)
+		if text != "":
+			notices.append([id, text])
+	return notices
+
+# One line and the option it points to for the fuel card: an option that is unlocked and off while hearths
+# are cold now, or one that is on and costing. {} when there is nothing to say.
+static func get_pointer(city: City) -> Dictionary:
+	for id: String in IDS:
+		var outcome: Dictionary = get_outcome(city, id)
+		if str(outcome["kind"]) == "misfiring":
+			return {"id": id, "text": "Winter stores: %s is costing something. %s" % [NAMES[id], outcome["text"]]}
+	var cold: int = count_cold_now(city)
+	if cold > 0:
+		for id: String in [W2, W4, SELL, W1, BARTER]:
+			if get_state(city, id) == OFF:
+				return {"id": id, "text": "Winter stores: %s is open to you while %d hearth%s cold." % [NAMES[id], cold, " is" if cold == 1 else "s are"]}
+	return {}
+
+# --- Where homes' wood came from, per town and per family ----------------------------------------------
+
+# Last month's burn by source and the cold homes by reason: {"own", "store", "reasons": {reason: [ids]}}.
+static func get_warmth_summary(city: City) -> Dictionary:
+	var own: float = 0.0
+	var store: float = 0.0
+	var reasons: Dictionary = {}
+	var homes: Dictionary = peek_tally(city)["homes"]
+	for key: String in homes.keys():
+		var home: Array = homes[key]
+		own += float(home[0])
+		store += float(home[1])
+		if str(home[2]) != "":
+			if not reasons.has(home[2]):
+				reasons[home[2]] = []
+			(reasons[home[2]] as Array).append(int(key))
+	return {"own": own, "store": store, "reasons": reasons}
+
+const COLD_ANSWERS: Dictionary = {
+	NO_WOODS: "no woods within reach of home (mark woods to fell, or homes nearer them)",
+	OTHER_WORK: "it chose other side work this month (an appeal for wood, or the priority, could draw it)",
+	STORE_SHORT: "the community's wood ran short (the wood rate or the release, a woodcutter, an option here, or a gift)",
+}
+
+# "Last month homes burned ... Cold homes: ..." as one line, and a single cold home named with its reason.
+static func get_town_warmth_lines(city: City) -> Array[String]:
+	var lines: Array[String] = []
+	if (peek_tally(city)["homes"] as Dictionary).is_empty():
+		return lines
+	lines.append(get_warmth_line(city))
+	var summary: Dictionary = get_warmth_summary(city)
+	var cold_ids: Array = []
+	for reason: String in (summary["reasons"] as Dictionary).keys():
+		cold_ids.append_array(summary["reasons"][reason])
+	if cold_ids.size() == 1:
+		var household: Household = city.get_household_by_id(int(cold_ids[0]))
+		for reason: String in (summary["reasons"] as Dictionary).keys():
+			if household != null:
+				lines.append("%s went cold: %s." % [city.get_household_label(household.id), COLD_ANSWERS[reason]])
+	return lines
+
+# "The community holds %d wood; families hold %d (woodcutters %d)." (a compact only).
+static func get_holders_line(city: City) -> String:
+	if not TownCompact.is_set(city):
+		return "The town pools its wood: every hearth burns from the one store (%d)." % TownLedger.get_community(city, "wood")
+	var cutters: int = 0
+	for household: Household in city.households:
+		if is_woodcutting_home(city, household):
+			cutters += TownLedger.get_share(household, "wood")
+	return "The community holds %d wood; families hold %d (woodcutters %d)." % [TownLedger.get_community(city, "wood"), TownLedger.get_shares_total(city, "wood"), cutters]
+
+# One family's warmth, for its card: the share of last month's wood that was its own, woods near home,
+# its side work, and, when it went cold, why and what answers it.
+static func get_home_lines(city: City, household: Household) -> Array[String]:
+	var lines: Array[String] = []
+	if not TownFuel.is_on(city):
+		return lines
+	var woods: float = HouseholdEconomy.get_woods_land(city, household)
+	var near: String = "none" if woods <= 0.0 else ("few" if woods < 0.5 else "plenty")
+	var side: String = str(HouseholdEconomy.SECONDARY_NAMES.get(household.secondary_activity, "none")) if household.secondary_share > 0.0 else "none"
+	var home: Array = (peek_tally(city)["homes"] as Dictionary).get(str(household.id), [])
+	var burned: String = ""
+	if not home.is_empty() and float(home[0]) + float(home[1]) > 0.0:
+		burned = "Warmth last month: %d%% from its own wood. " % roundi(100.0 * float(home[0]) / (float(home[0]) + float(home[1])))
+	lines.append("%sWoods near home: %s. Side work: %s." % [burned, near, side])
+	var reason: String = get_cold_reason(city, household) if household.cold_today else (str(home[2]) if not home.is_empty() else "")
+	if reason != "":
+		lines.append("%s: %s." % ["Cold now" if household.cold_today else "Went cold last month", COLD_ANSWERS[reason]])
+	return lines
+
+# The Give firewood row: what a gift is, what the store holds, and how the town took the gifts.
+static func get_gift_line(city: City, household: Household = null) -> String:
+	var need: int = int(ceil(TownFuel.get_daily_need(city) * float(EconomyBalance.WINTER_SPARE_SEASON_DAYS)))
+	var line: String = "The community holds %d wood; the hearths need about %d this season." % [TownLedger.get_community(city, "wood"), need]
+	if household != null:
+		line = "Gives %s a month of its hearth's wood (%d) from the community's store. %s" % [city.get_household_label(household.id), get_gift_amount(city, household), line]
+	return line
+
+static func get_gift_outcome(city: City) -> String:
+	var gifts: int = get_recent(city, "gifts")
+	if gifts <= 0:
+		return "No gifts since last season."
+	var text: String = "Given since last season: %d gift%s, %d wood." % [gifts, "" if gifts == 1 else "s", get_recent(city, "gift_wood")]
+	if city.social.enabled:
+		text += " %d thought it right, %d resented it." % [get_recent(city, "gifts_approved"), get_recent(city, "gifts_resented")]
+	return text

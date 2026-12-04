@@ -73,6 +73,8 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines.append("Content")
 	if household.humbled_months > 0:
 		lines.append("Humbled: it had to take from the common stores")
+	if household.wood_plan != "" and household.wood_plan != FamilyWood.HAVE:
+		lines.append(FamilyWood.get_family_line(city, household))
 	if HouseholdEffort.is_on(city) and household.effort_note != "":
 		lines.append(household.effort_note)
 	var muted: Array = []
@@ -165,6 +167,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
+	if household.wood_plan == FamilyWood.HAVE:
+		lines.append(FamilyWood.get_family_line(city, household))
+	lines.append_array(WinterOptions.get_home_lines(city, household))
 	if TownRelease.is_on(city):
 		var stance: String = TownRelease.get_stance(city, household)
 		lines.append("The common stores: %s%s." % [str(TownRelease.STANCE_NAMES[stance]).to_lower() if stance != TownRelease.ORDINARY else "uses its own first, the community's for the rest", "; has taken from them on %d days" % household.stores_taken_days if household.stores_taken_days > 0 else ""])
@@ -181,5 +186,8 @@ static func get_detail_buttons(city: City, household: Household) -> Array:
 		buttons.append({"text": "Show on map", "action": {"action": "select_household", "household": household.id, "focus_camera": true}})
 	if city.influence.enabled and FamilyInitiative.get_holding(city, household) != null:
 		buttons.append({"text": "Kept at its work: %s" % ("yes" if household.kept_at_work else "no"), "toggle": true, "active": household.kept_at_work, "action": {"action": "set_kept_at_work", "household": household.id, "on": not household.kept_at_work}})
+	if TownCompact.is_set(city) and TownFuel.is_on(city):
+		var gift: int = WinterOptions.get_gift_amount(city, household)
+		buttons.append({"text": "Give firewood (%d)" % gift, "enabled": gift > 0 and TownLedger.get_community(city, "wood") > 0, "action": {"action": "give_wood", "household": household.id}})
 	buttons.append({"text": "Close", "action": {"action": "focus_household", "household": household.id}})
 	return buttons

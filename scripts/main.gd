@@ -1382,6 +1382,18 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownCompact.set_preset(city, str(option_data["preset"]))
 	elif action == "change_compact_rate":
 		TownCompact.change_rate(city, str(option_data["category"]), int(option_data["steps"]))
+	elif action == "set_winter_option":
+		# Winter stores (WIN1c): a locked option is refused by WinterOptions; barter's value is a good.
+		WinterOptions.set_option(city, str(option_data["id"]), option_data["value"])
+	elif action == "give_wood":
+		var gifted: Household = city.get_household_by_id(int(option_data["household"]))
+		if gifted != null:
+			WinterOptions.donate(city, gifted)
+	elif action == "show_winter_stores":
+		# A view switch: the sidebar's click handler marks the click handled after this returns
+		# (get_viewport().set_input_as_handled()).
+		SidebarWinterStores.open(town_sidebar)
+		sync_town_sidebar()
 	elif action == "change_release":
 		TownRelease.change_release(city, int(option_data["steps"]))
 	elif action == "set_commons_reserve":
