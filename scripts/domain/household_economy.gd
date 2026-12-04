@@ -453,6 +453,10 @@ static func get_woods_land(city: City, household: Household) -> float:
 	if household.residence_building_id < 0:
 		return 0.0
 	var home: Vector2i = city.logistics.get_home_tile(household)
+	# WOOD4 (meta "wood_reckoning"): only trees a family may cut count. Kept woods stood in "woods near
+	# home" while take_timber_near skipped them, so a family beside them planned to gather and got nothing.
+	if FamilyWood.is_on(city):
+		return minf(1.0, float(city.woodland.count_fellable_near(home, WOODS_REACH)) / float(WOODS_FULL_TILES))
 	return minf(1.0, float(city.land.count_near(home, Vector2i.ONE, WOODS_REACH, "woods")) / float(WOODS_FULL_TILES))
 
 # What its holding makes, so it does not take up the same as secondary work.

@@ -158,15 +158,22 @@ static func get_free_reason(city: City, household: Household) -> String:
 
 static func get_make(city: City, household: Household) -> Dictionary:
 	var result: Dictionary = {"possible": false, "per_wood": 0.0, "per_day": 0.0, "out": ""}
-	var land: float = HouseholdEconomy.get_woods_land(city, household)
-	if land <= 0.0:
-		result["out"] = "there are no woods within reach to gather"
+	# WOOD4: each reason on its own line, in the order a family meets them: a home to gather from, side time
+	# to give, then woods. (Woods used to be checked first, so "no woods within reach" also meant "no home"
+	# and "no work to give side time from".) With no map there is no home to read.
+	if city.logistics.has_map() and household.residence_building_id < 0:
+		result["out"] = "it has no home to gather from"
 		return result
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	# Gathering is side work, and HouseholdEconomy.decide_time gives none to a family with no holding, no
 	# hands, or in a town run without side work: a plan nobody can carry out is no plan.
 	if holding == null or household.labor_capacity <= 0 or city.has_meta("economy_no_secondary"):
 		result["out"] = "it has no work of its own to give side time from"
+		return result
+	var land: float = HouseholdEconomy.get_woods_land(city, household)
+	if land <= 0.0:
+		var kept: bool = city.logistics.has_map() and city.land.count_near(city.logistics.get_home_tile(household), Vector2i.ONE, HouseholdEconomy.WOODS_REACH, "woods") > 0
+		result["out"] = "the woods within reach of home are kept, not for felling" if kept else "there are no woods within reach to gather"
 		return result
 	if HouseholdEconomy.get_holding_output(holding) == TownInfluence.ACTIVITY_WOOD:
 		result["out"] = "it already cuts wood, and that is counted in what it has"

@@ -267,7 +267,7 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
 		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0, "spoiled_seen_year": 0, "spoiled_seen_season": 0,
 		"month_cold_family_days": 0, "month_family_days": 0,
-		"wood": {"samples": [], "first_cold_day": -1, "culture": {}, "prev": {}, "recv": {}, "pend": {}, "acc": {"need": 0.0, "got": 0.0, "fd": 0}},
+		"wood": {"samples": [], "first_cold_day": -1, "culture": {}, "prev": {}, "recv": {}, "pend": {}, "coldm": {}, "acc": {"need": 0.0, "got": 0.0, "fd": 0}},
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
@@ -873,8 +873,60 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 		"gap": gap_total, "buy_plans": buy_plans, "buy_short": buy_short, "buy_broke": buy_broke,
 		"price": snappedf(price, 0.0001), "base_price": snappedf(TownMarket.get_base_price("wood"), 0.0001),
 		"wood_made": int((town._flows.get("wood", {}) as Dictionary).get("made", 0)), "wood_traded": int(town.market_traded.get("wood", 0)),
-		"people": town.get_total_population(), "households": town.households.size()})
+		"people": town.get_total_population(), "households": town.households.size(), "reach": read_wood_reach(town, wood)})
 	give_back_caches(town, saved)
+
+# WOOD4 S0: could cutting on shares at a woodcutter's camp help the families with a wood gap? Of the gap
+# families (and of the cold ones, 10+ cold days last month): who has no home, no holding or hands (no side
+# time to give), already cuts wood, or has side time; of those with side time, how many have woods near home
+# (gathering open) and how many have a producing camp within a commute of 10 / 20 tiles, or at a felling
+# factor of 0.5 or more. And the camps: how many produce, their felling factors, and their helper capacity
+# (WOOD_HANDS_PER_CAMP = 2 in the brief). Reads only; clears the month's cold-day counts.
+func read_wood_reach(town: City, wood: Dictionary) -> Dictionary:
+	var coldm: Dictionary = wood["coldm"]
+	var camps: Array = []
+	for building: Building in town.woodland.get_woodcutters():
+		var factor: float = town.woodland.get_felling_factor(building)
+		camps.append({"center": TownLogistics.center_tile(building.tile, building.size), "factor": factor})
+	var live: Array = camps.filter(func(c: Dictionary) -> bool: return float(c["factor"]) > 0.0)
+	var row: Dictionary = {"camps": camps.size(), "camps_live": live.size(), "camps_f50": camps.filter(func(c: Dictionary) -> bool: return float(c["factor"]) >= 0.5).size(),
+		"slots": live.size() * 2}
+	for group: String in ["gap", "cold"]:
+		var g: Dictionary = {"n": 0, "cutter": 0, "no_home": 0, "no_holding_or_hands": 0, "side": 0, "side_woods_near": 0, "side_camp10": 0, "side_camp20": 0, "side_camp_any": 0, "side_camp_f50": 0, "side_no_woods_camp10": 0}
+		row[group] = g
+	for household: Household in town.households:
+		if household.wood_gap <= 0:
+			continue
+		var groups: Array[String] = ["gap"]
+		if int(coldm.get(household.id, 0)) >= 10:
+			groups.append("cold")
+		for group: String in groups:
+			var g: Dictionary = row[group]
+			g["n"] = int(g["n"]) + 1
+			var holding: Building = FamilyInitiative.get_holding(town, household)
+			if household.residence_building_id < 0:
+				g["no_home"] = int(g["no_home"]) + 1
+			elif holding == null or household.labor_capacity <= 0:
+				g["no_holding_or_hands"] = int(g["no_holding_or_hands"]) + 1
+			elif HouseholdEconomy.get_holding_output(holding) == TownInfluence.ACTIVITY_WOOD:
+				g["cutter"] = int(g["cutter"]) + 1
+			else:
+				g["side"] = int(g["side"]) + 1
+				var woods_near: bool = HouseholdEconomy.get_woods_land(town, household) > 0.0
+				g["side_woods_near"] = int(g["side_woods_near"]) + (1 if woods_near else 0)
+				var home: Vector2i = town.logistics.get_home_tile(household)
+				var nearest: float = INF
+				var best_factor: float = 0.0
+				for camp: Dictionary in live:
+					nearest = minf(nearest, Vector2(camp["center"] - home).length())
+					best_factor = maxf(best_factor, float(camp["factor"]))
+				g["side_camp_any"] = int(g["side_camp_any"]) + (1 if not live.is_empty() else 0)
+				g["side_camp10"] = int(g["side_camp10"]) + (1 if nearest <= 10.0 else 0)
+				g["side_camp20"] = int(g["side_camp20"]) + (1 if nearest <= 20.0 else 0)
+				g["side_camp_f50"] = int(g["side_camp_f50"]) + (1 if best_factor >= 0.5 else 0)
+				g["side_no_woods_camp10"] = int(g["side_no_woods_camp10"]) + (1 if (not woods_near and nearest <= 10.0) else 0)
+	coldm.clear()
+	return row
 
 # WOOD3 fix readings. Each day: what the hearths needed of wood and what they burned (their own and the
 # store's, from the families' warmth counters, which the month's roll clears), and what each family
@@ -897,6 +949,9 @@ func read_wood_day(town: City, state: Dictionary) -> void:
 		acc["got"] = float(acc["got"]) + got
 		acc["fd"] = int(acc["fd"]) + 1
 		recv[household.id] = float(recv.get(household.id, 0.0)) + got
+		if household.cold_today:
+			var coldm: Dictionary = wood["coldm"]
+			coldm[household.id] = int(coldm.get(household.id, 0)) + 1
 
 # Monthly, with the sample: last month's promised cover against what the families received (resolved,
 # then the new month's promises written), and how many plans were real choices: families with a gap
