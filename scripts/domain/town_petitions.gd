@@ -539,10 +539,14 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 			var household: Household = city.get_household_by_id(int(record["household"]))
 			var holding: Building = FamilyInitiative.get_holding(city, household) if household != null else null
 			var values: Array[String] = []
+			var fit: Dictionary = {"shared": [] as Array[String], "clashing": [] as Array[String], "town_values": [] as Array[String]}
+			var brings: Dictionary = {}
 			if household != null:
 				var counts: Dictionary = CultureValues.count_values(city.households.map(func(h: Household) -> Dictionary: return h.values))
 				values = CultureValues.get_defining_values(household.values, counts, city.households.size(), 3)
-			return {"food_days": food_days, "leaving": leaving, "empty_houses": city.get_empty_house_building_ids().size(), "days_here": city.construction.day - int(record.get("arrived", city.construction.day)), "work": holding.type if holding != null else "", "values": values}
+				fit = get_value_fit(city, household)
+				brings = get_brings(city, household, holding)
+			return {"food_days": food_days, "leaving": leaving, "empty_houses": city.get_empty_house_building_ids().size(), "days_here": city.construction.day - int(record.get("arrived", city.construction.day)), "work": holding.type if holding != null else "", "values": values, "brings": brings, "shared": fit["shared"], "clashing": fit["clashing"], "town_values": fit["town_values"]}
 		SETTLER:
 			return {"food_days": food_days, "timber": int(city.resources.get("wood", 0)), "home_cost": int(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE).get("wood", 0)), "leaving": leaving}
 		RELIEF:
@@ -559,6 +563,50 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 			cost["food_days"] = food_days
 			return cost
 	return {}
+
+# POL1e: what a newcomer brings that the town lacks. Its work (the activity of its holding), or its
+# trade's good while it has no work yet, when 0 or 1 other households make that. {} when it brings
+# nothing the town lacks. {"activity", "how": "none" | "only one", "from": "work" | "trade"}.
+const TRADE_ACTIVITIES: Dictionary = {"farming": TownInfluence.ACTIVITY_FOOD, "woodcraft": TownInfluence.ACTIVITY_WOOD}
+
+static func get_brings(city: City, household: Household, holding: Building) -> Dictionary:
+	var activity: String = FamilyInitiative.get_activity(holding.type) if holding != null else ""
+	var source: String = "work"
+	if activity == "" and holding == null:
+		activity = str(TRADE_ACTIVITIES.get(household.family_trade, ""))
+		source = "trade"
+	if activity == "":
+		return {}
+	# Households, not workplaces: one family with two workplaces is one family.
+	var others: Dictionary = {}
+	for building: Building in city.buildings:
+		if building.is_production_building() and building.assigned_household_id != household.id and building.assigned_household_id >= 0 and FamilyInitiative.get_activity(building.type) == activity:
+			others[building.assigned_household_id] = true
+	if others.size() > 1:
+		return {}
+	return {"activity": activity, "how": "only one" if others.size() == 1 else "none", "from": source}
+
+# POL1e: how a newcomer's values fit the town's: CultureValues.get_fit over the OTHER households
+# (count_values, the POL1d stand-in's count), "against" naming the town's value each clash opposes.
+static func get_value_fit(city: City, household: Household) -> Dictionary:
+	var profiles: Array = []
+	for other: Household in city.households:
+		if other.id != household.id and other.has_values():
+			profiles.append(other.values)
+	var held: Dictionary = {}
+	for value_id: String in HouseholdCharacter.get_held_values(household):
+		if CultureValues.get_category_of(value_id) != "" and HouseholdCharacter.get_strength(household, value_id) > 0:
+			held[value_id] = HouseholdCharacter.get_strength(household, value_id)
+	var fit: Dictionary = CultureValues.get_fit(held, CultureValues.count_values(profiles), profiles.size())
+	return {"shared": fit["shared"], "clashing": fit["clashing"], "town_values": fit["against"], "fit": fit["fit"]}
+
+static func join_names(value_ids: Array) -> String:
+	var names: Array[String] = []
+	for value_id: String in value_ids:
+		names.append(CultureValues.get_display_name(value_id).to_lower())
+	if names.size() <= 1:
+		return "".join(names)
+	return "%s and %s" % [", ".join(names.slice(0, names.size() - 1)), names.back()]
 
 static func plural(count: int, one: String, many: String) -> String:
 	return "%d %s" % [count, one if count == 1 else many]
@@ -781,6 +829,20 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"%d people, %s." % [household.total_population, household.family_trade],
 				"They hold to %s." % (", ".join(defining) if not defining.is_empty() else "the ways of the region"),
 				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
+			# POL1e: where their work and their values meet the town's, after the line on their ways.
+			var brings: Dictionary = reading["brings"]
+			var at: int = 2
+			if not brings.is_empty():
+				var good: String = TownInfluence.get_activity_name(str(brings["activity"]))
+				lines.insert(at, "They %s %s; %s." % ["are used to making" if brings["from"] == "trade" else "make", good, "no other family does" if brings["how"] == "none" else "only one other family does"])
+				at += 1
+			var fit_parts: Array[String] = []
+			if not (reading["shared"] as Array).is_empty():
+				fit_parts.append("Like the town, they are %s" % join_names(reading["shared"]))
+			if not (reading["clashing"] as Array).is_empty():
+				fit_parts.append("Where the town is %s, they are %s" % [join_names(reading["town_values"]), join_names(reading["clashing"])])
+			if not fit_parts.is_empty():
+				lines.insert(at, ". ".join(fit_parts) + ".")
 			# FL3: brought to the council after living here a while, so turning it away costs more.
 			if record.has("arrived"):
 				var work: String = str(reading["work"])

@@ -21,6 +21,8 @@ func run_all() -> void:
 	test_the_pace_is_governed()
 	test_backing_pulls_a_family_to_the_work()
 	test_newcomers_ask_to_stay()
+	test_newcomer_card_shows_work_and_values()
+	test_get_fit()
 	test_settlers_ask_for_a_home()
 	test_a_calling_is_built_for_the_family()
 	test_a_council_sits_each_season()
@@ -174,6 +176,98 @@ func test_newcomers_ask_to_stay() -> void:
 	TownPetitions.on_arrival(welcomed, guest)
 	TownPetitions.answer(welcomed, int(welcomed.petitions[0]["id"]), TownPetitions.WELCOME)
 	_check(welcomed.households.has(guest) and guest.contentment == mini(EconomyBalance.MAX_CONTENTMENT, content + 1), "welcomed, it stays and is content")
+
+# CultureValues.get_fit: the one definition of shared and clashing (POL1e, POL1f).
+func test_get_fit() -> void:
+	var held: Dictionary = {"steady": 2, "lavish": 1, "devout": 3, "festive": 0}
+	# Ten others: widely held means 4 or more of them (a third) and at least 2.
+	var counts: Dictionary = {"steady": 6, "thrifty": 5, "devout": 3, "austere": 9, "sharing": 4}
+	var fit: Dictionary = CultureValues.get_fit(held, counts, 10)
+	_check(fit["shared"] == ["steady"], "shared are the held values widely held: %s" % str(fit["shared"]))
+	_check(fit["clashing"] == ["lavish"] and fit["against"] == ["thrifty"], "lavish clashes with the town's thrift: %s" % str(fit["clashing"]))
+	_check(not (fit["clashing"] as Array).has("festive"), "a value at strength 0 is not held, so it can't clash (austere is widely held)")
+	_check(absf(float(fit["fit"]) - 1.0 / 3.0) < 0.0001, "fit is shared over held (strength 0 left out): %s" % str(fit["fit"]))
+	_check(not (fit["shared"] as Array).has("devout") and not (fit["clashing"] as Array).has("devout"), "devout, held by 3 of 10, is neither shared nor clashing")
+	# The exclusive groups: three-way lineage rules and pairs alike.
+	var line: Dictionary = CultureValues.get_fit({"mothers_line": 1}, {"fathers_line": 5}, 6)
+	_check(line["clashing"] == ["mothers_line"], "a lineage rule clashes with another of its three-way group")
+	_check((CultureValues.get_fit({"steady": 1}, {"surging": 5}, 6)["clashing"] as Array) == ["steady"], "steady against surging")
+	# Small town: fewer than 2 others, nothing is widely held.
+	var one: Dictionary = CultureValues.get_fit({"steady": 1, "lavish": 1}, {"steady": 1, "thrifty": 1}, 1)
+	_check((one["shared"] as Array).is_empty() and (one["clashing"] as Array).is_empty() and float(one["fit"]) == 0.0, "one other household makes no town's ways")
+	var two: Dictionary = CultureValues.get_fit({"steady": 1, "lavish": 1}, {"steady": 2, "thrifty": 2}, 2)
+	_check(two["shared"] == ["steady"] and two["clashing"] == ["lavish"], "two others are enough")
+	# No held values.
+	var none: Dictionary = CultureValues.get_fit({}, counts, 10)
+	_check(float(none["fit"]) == 0.0 and (none["shared"] as Array).is_empty(), "nothing held, fit 0")
+
+# POL1e: the newcomer's card shows what the family brings that the town lacks and how its values
+# fit the town's, and reading it changes nothing a save holds.
+func workplace(city: City, type: String, household: Household) -> void:
+	var building: Building = Building.new(-1, type, Vector2i(2, 2), Vector2i(2, 2))
+	building.assigned_household_id = household.id
+	city.buildings.append(building)
+
+func values_of(ethic: String, risk: String, faith: String = "") -> Dictionary:
+	var profile: Dictionary = {CultureValues.CATEGORY_WORK_ETHIC: [ethic], CultureValues.CATEGORY_WEALTH: [risk]}
+	if faith != "":
+		profile[CultureValues.CATEGORY_FAITH] = [faith]
+	return profile
+
+func test_newcomer_card_shows_work_and_values() -> void:
+	var city: City = town()
+	var newcomer: Household = city.households.back()
+	var others: Array[Household] = city.households.filter(func(h: Household) -> bool: return h != newcomer)
+	for other: Household in others:
+		other.set_values(values_of("steady", "thrifty"))
+		workplace(city, "farm", other)
+	others[0].set_values(values_of("steady", "thrifty", "devout"))
+	newcomer.set_values(values_of("steady", "lavish", "devout"))
+	var record: Dictionary = {"kind": TownPetitions.NEWCOMER, "household": newcomer.id}
+	# A family of a trade nobody makes: toolmakers the town lacks.
+	workplace(city, "toolmaker", newcomer)
+	var reading: Dictionary = TownPetitions.get_reading(city, record)
+	_check(str((reading["brings"] as Dictionary).get("how", "")) == "none" and str(reading["brings"]["activity"]) == TownInfluence.ACTIVITY_TOOLS and str(reading["brings"]["from"]) == "work", "a newcomer of a missing trade brings it: %s" % str(reading["brings"]))
+	_check(reading["shared"] == ["steady"], "it shares the town's steadiness, not a faith one family holds: %s" % str(reading["shared"]))
+	_check(reading["clashing"] == ["lavish"] and reading["town_values"] == ["thrifty"], "its lavishness clashes with the town's thrift: %s / %s" % [str(reading["clashing"]), str(reading["town_values"])])
+	var text: String = "
+".join(TownPetitions.describe(city, record, newcomer)["lines"])
+	_check(text.contains("They make tools; no other family does.") and text.contains("Like the town, they are steady.") and text.contains("Where the town is thrifty, they are lavish."), "the card says so: " + text)
+	# One other toolmaker: still scarce. Two: not a lack, so it isn't listed.
+	workplace(city, "toolmaker", others[0])
+	_check(str(TownPetitions.get_reading(city, record)["brings"].get("how", "")) == "only one", "one other family at it reads 'only one'")
+	_check(TownPetitions.describe(city, record, newcomer)["lines"].any(func(l: String) -> bool: return l.contains("only one other family does")), "the card says only one")
+	workplace(city, "toolmaker", others[1])
+	_check((TownPetitions.get_reading(city, record)["brings"] as Dictionary).is_empty(), "a duplicate trade is not listed")
+	_check(not "
+".join(TownPetitions.describe(city, record, newcomer)["lines"]).contains("other family does"), "the card leaves it out")
+	# One family with two workplaces counts once.
+	var twice: City = town()
+	var guest: Household = twice.households.back()
+	workplace(twice, "toolmaker", guest)
+	workplace(twice, "toolmaker", twice.households[0])
+	workplace(twice, "toolmaker", twice.households[0])
+	_check(str(TownPetitions.get_reading(twice, {"kind": TownPetitions.NEWCOMER, "household": guest.id})["brings"].get("how", "")) == "only one", "a family with two workplaces is one family")
+	# No work yet: its trade stands in for it.
+	var idle: City = town()
+	var farmer: Household = idle.households.back()
+	farmer.family_trade = "farming"
+	var trade_reading: Dictionary = TownPetitions.get_reading(idle, {"kind": TownPetitions.NEWCOMER, "household": farmer.id})
+	_check(str(trade_reading["brings"].get("from", "")) == "trade" and str(trade_reading["brings"]["activity"]) == TownInfluence.ACTIVITY_FOOD and str(trade_reading["brings"]["how"]) == "none", "with no work, its trade is read: %s" % str(trade_reading["brings"]))
+	farmer.family_trade = "general"
+	_check((TownPetitions.get_reading(idle, {"kind": TownPetitions.NEWCOMER, "household": farmer.id})["brings"] as Dictionary).is_empty(), "a general trade brings nothing named")
+	# Reading the card changes nothing a save holds.
+	var live: City = town()
+	live.set_meta("fl1_newcomers_on_arrival", true)
+	var guest_two: Household = live.households.back()
+	workplace(live, "toolmaker", guest_two)
+	guest_two.set_values(values_of("steady", "lavish"))
+	TownPetitions.on_arrival(live, guest_two)
+	var before: String = JSON.stringify(GameState.capture_city(live))
+	TownPetitions.get_cards(live)
+	TownPetitions.get_reading(live, live.petitions[0])
+	TownPetitions.get_cards(live)
+	_check(JSON.stringify(GameState.capture_city(live)) == before, "reading the newcomer card leaves the saved town identical")
 
 # As they arise, FL1's pacing (with FL2's, a settler waits for the council: town_petitions_fl2_validation.gd).
 func test_settlers_ask_for_a_home() -> void:

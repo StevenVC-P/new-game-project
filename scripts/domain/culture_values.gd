@@ -190,6 +190,39 @@ static func count_values(profiles: Array) -> Dictionary:
 				counts[value_id] = int(counts.get(value_id, 0)) + 1
 	return counts
 
+# How a family's values fit a town's (POL1e's newcomer card, POL1f's belonging): one definition.
+# held: value id -> strength (a value at strength 0 isn't held); counts: how many OTHER households
+# hold each value (count_values over them); others: how many other households there are.
+# Widely held: by at least a third of the others and by at least 2 of them (so fewer than 2 others
+# means nothing is widely held). Shared: held and widely held. Clashing: held, not widely held,
+# while a value it is exclusive with (values_conflict) is. Fit: shared / held (0 when none held).
+# "against" lists, for each clashing value in order, the widely held value it opposes.
+static func get_fit(held: Dictionary, counts: Dictionary, others: int) -> Dictionary:
+	var widely: Array[String] = []
+	for value_id: Variant in counts.keys():
+		var count: int = int(counts[value_id])
+		if count >= 2 and count * 3 >= others:
+			widely.append(str(value_id))
+	widely.sort()
+	var shared: Array[String] = []
+	var clashing: Array[String] = []
+	var against: Array[String] = []
+	var held_count: int = 0
+	for category: String in CATEGORY_ORDER:
+		for value_id: String in CATEGORY_VALUES[category]:
+			if int(held.get(value_id, 0)) <= 0:
+				continue
+			held_count += 1
+			if widely.has(value_id):
+				shared.append(value_id)
+				continue
+			for opposite: String in widely:
+				if values_conflict(value_id, opposite):
+					clashing.append(value_id)
+					against.append(opposite)
+					break
+	return {"shared": shared, "clashing": clashing, "against": against, "fit": float(shared.size()) / float(held_count) if held_count > 0 else 0.0}
+
 # Defining values are the ones least shared with the rest of the settlement.
 static func get_defining_values(profile: Dictionary, settlement_counts: Dictionary, profile_count: int, limit: int = 3) -> Array[String]:
 	var scored: Array = []
