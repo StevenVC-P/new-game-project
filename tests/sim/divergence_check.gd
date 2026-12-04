@@ -22,6 +22,9 @@ extends SceneTree
 #                            investment_first (productive investment as the town's priority from
 #                            founding, never changed), overprotect (keeps every wood from the first week)
 #   --meta=a,b               comparison switches set on each town before its first day
+#                            --meta=pol1f_cohesion adds a "pol1f_cohesion" block to each TOWN line (POL1f S0: fit
+#                            and belonging by TownSocial.get_ways, natives against newcomers, the arrival tally);
+#                            read-only, no behaviour change.
 #   --town-view=view         direct (default) or gathering: how families learn what the town needs
 #                            (TownInfluence.town_view; docs/PLAYER_AUTHORITY_INVESTIGATION.md). Players
 #                            for it: leader (sized asks with foresight, home land), overask (the largest
@@ -421,6 +424,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		var turned_away: int = int(town.resources.get("turned_away_households", 0))
 		var gone: int = (state["ids"] as Array).filter(func(id: int) -> bool: return not ids.has(id)).size()
 		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])) - (turned_away - int(state["turned_away"])))
+		if town.has_meta("pol1f_cohesion"):
+			note_arrivals(town, state, ids)
 		state["ids"] = ids
 		state["departed"] = departed
 		state["turned_away"] = turned_away
@@ -1091,6 +1096,71 @@ func measure_policies(city: City, m: Dictionary) -> void:
 	# The stand-in signals' readings now (POL1b), to see how near a town is to the Village unlock.
 	m["policies"] = {"stage": city.settlement.stage, "signal_now": TownPolicies.get_signal(city), "travel_max": snappedf(travel_max, 0.001), "unlocked": city.policy_unlocked.duplicate(), "hall": TownPolicies.has_meeting_hall(city), "rules": rules, "misfires": misfires, "reviews": reviews, "misfire_reasons": reasons.slice(maxi(0, reasons.size() - 5)), "heed": snappedf(float(heed["heed"]), 0.01), "founders_share": snappedf(float(heed["founders_share"]), 0.001)}
 
+# POL1f S0: counted when the family is first seen in town (the day it arrives, after its arrival
+# roll; a family a welcome by-law or a turn-away removes the same day is not seen, so "seen" can be
+# below the arrived_households tally). Read-only: it changes nothing in the town. A newcomer is a
+# household that came in by arrival; founders and the town's own children are natives.
+# "Collides" = it brings a needed trade (TownPetitions.get_brings non-empty: none or one other holder)
+# and holds at least one clashing value; "strict" is the brief's reading, belonging <= -0.33 or 2+ clashes.
+static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
+	var arrived: int = int(city.resources.get("arrived_households", 0))
+	if arrived <= int(state.get("arrived_seen", 0)):
+		return
+	state["arrived_seen"] = arrived
+	var newcomers: Dictionary = state.get("newcomer_ids", {})
+	var tally: Dictionary = state.get("arrival_tally", {"seen": 0, "brings": 0, "clash_any": 0, "collide": 0, "collide_strict": 0, "by_year": {}})
+	for household: Household in city.households:
+		if (state["ids"] as Array).has(household.id) or newcomers.has(household.id) or household.parent_household_id >= 0 or household.generation > 0:
+			continue
+		newcomers[household.id] = true
+		var ways: Dictionary = TownSocial.get_ways(city, household)
+		var brings: bool = not TownPetitions.get_brings(city, household, FamilyInitiative.get_holding(city, household)).is_empty()
+		var clashes: int = (ways["clashing"] as Array).size()
+		var year: String = str(city.construction.day / Calendar.DAYS_PER_YEAR + 1)
+		var by_year: Dictionary = tally["by_year"]
+		var row: Dictionary = by_year.get(year, {"seen": 0, "collide": 0, "collide_strict": 0})
+		row["seen"] = int(row["seen"]) + 1
+		tally["seen"] = int(tally["seen"]) + 1
+		tally["brings"] = int(tally["brings"]) + (1 if brings else 0)
+		tally["clash_any"] = int(tally["clash_any"]) + (1 if clashes >= 1 else 0)
+		if brings and clashes >= 1:
+			tally["collide"] = int(tally["collide"]) + 1
+			row["collide"] = int(row["collide"]) + 1
+		if brings and (float(ways["belonging"]) <= -TownSocial.WAYS_BAND_AT or clashes >= 2):
+			tally["collide_strict"] = int(tally["collide_strict"]) + 1
+			row["collide_strict"] = int(row["collide_strict"]) + 1
+		by_year[year] = row
+	state["newcomer_ids"] = newcomers
+	state["arrival_tally"] = tally
+
+# POL1f S0: the fit distribution (TownSocial.get_ways), natives against newcomers, and the arrival tally.
+func measure_cohesion(city: City, state: Dictionary, m: Dictionary) -> void:
+	var newcomers: Dictionary = state.get("newcomer_ids", {})
+	var groups: Dictionary = {"all": [], "native": [], "newcomer": []}
+	var bands: Dictionary = {TownSocial.WAYS_OF_TOWN: 0, TownSocial.WAYS_BETWEEN: 0, TownSocial.WAYS_STRANGER: 0}
+	for household: Household in city.households:
+		var ways: Dictionary = TownSocial.get_ways(city, household)
+		var entry: Array = [float(ways["fit"]), float(ways["belonging"])]
+		groups["all"].append(entry)
+		groups["newcomer" if newcomers.has(household.id) else "native"].append(entry)
+		bands[str(ways["band"])] = int(bands[str(ways["band"])]) + 1
+	var block: Dictionary = {"bands": bands, "arrivals": state.get("arrival_tally", {})}
+	for key: String in groups.keys():
+		var fits: Array = (groups[key] as Array).map(func(e: Array) -> float: return e[0])
+		var belongings: Array = (groups[key] as Array).map(func(e: Array) -> float: return e[1])
+		fits.sort()
+		var total: float = 0.0
+		for f: float in fits:
+			total += f
+		var belonging_total: float = 0.0
+		for b: float in belongings:
+			belonging_total += b
+		var median: float = 0.0
+		if not fits.is_empty():
+			median = float(fits[fits.size() / 2]) if fits.size() % 2 == 1 else (float(fits[fits.size() / 2 - 1]) + float(fits[fits.size() / 2])) / 2.0
+		block[key] = {"n": fits.size(), "fit_mean": snappedf(total / maxf(1.0, fits.size()), 0.001), "fit_median": snappedf(median, 0.001), "belonging_mean": snappedf(belonging_total / maxf(1.0, fits.size()), 0.001)}
+	m["pol1f_cohesion"] = block
+
 func measure_cloth(city: City, m: Dictionary) -> void:
 	var made: int = 0
 	for source: String in city.cloth_made.keys():
@@ -1228,6 +1298,9 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	# Standing policies (POL1a, POL1b; only with them on, so the default line is unchanged).
 	if TownPolicies.is_on(city):
 		measure_policies(city, m)
+	# Cohesion (POL1f; only under its meta, so the default line is unchanged).
+	if city.has_meta("pol1f_cohesion"):
+		measure_cohesion(city, state, m)
 	# Industries wave 1 (IND1a; only under its metas, so the default line is unchanged).
 	if Industries.is_cloth_on(city) or Industries.is_needs_on(city):
 		measure_cloth(city, m)
