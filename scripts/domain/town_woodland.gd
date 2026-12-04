@@ -245,6 +245,16 @@ func take_timber_near(home: Vector2i, reach: int, amount: int) -> int:
 		taken += cut_from(best, amount - taken)
 	return taken
 
+# Trees a family may cut within `reach` tiles of `home` (the square take_timber_near searches): kept woods
+# are not counted, as they are not cut.
+func count_fellable_near(home: Vector2i, reach: int) -> int:
+	var count: int = 0
+	for y in range(home.y - reach, home.y + reach + 1):
+		for x in range(home.x - reach, home.x + reach + 1):
+			if is_fellable(Vector2i(x, y)):
+				count += 1
+	return count
+
 func cut_from(tile: Vector2i, amount: int) -> int:
 	var data: Dictionary = tile_data(tile)
 	var timber: int = get_timber(data)

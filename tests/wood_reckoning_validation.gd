@@ -47,6 +47,7 @@ func run_all() -> void:
 	test_the_cover_matches_what_the_hearths_draw()
 	test_the_same_seed_plans_the_same_with_the_flow()
 	test_the_drawers_are_stable()
+	test_the_reach_bugs()
 	test_a_played_town()
 	if failure_count > 0:
 		push_error("Wood reckoning validation failed: " + str(failure_count) + " failure(s)")
@@ -709,6 +710,60 @@ func test_surplus_is_shared() -> void:
 	give(off, off.households[0], "wood", 500)
 	FamilyWood.share_surplus(off)
 	_check(TownLedger.get_share(off.households[0], "wood") == 500, "with the meta off nothing is shared")
+
+# WOOD4 S1: kept woods are not "woods in reach"; "no woods", "no home" and "no side time" are three reasons;
+# the cold-home advice no longer says to mark woods to fell. All behind the meta (off: as before).
+func test_the_reach_bugs() -> void:
+	var city: City = town()
+	var family: Household = city.households[0]
+	house(city, family, NEAR)
+	work(city, family, Building.BUILDING_FARM, Vector2i(28, 4))
+	var home: Vector2i = city.logistics.get_home_tile(family)
+	var before: float = HouseholdEconomy.get_woods_land(city, family)
+	_check(before > 0.0 and bool(FamilyWood.get_make(city, family)["possible"]), "woods stand by NEAR and the family can gather (%.2f)" % before)
+	# Keep every tree within reach (several blocks, each within the mark limit).
+	var reach: int = HouseholdEconomy.WOODS_REACH
+	for y in range(home.y - reach, home.y + reach + 1, 3):
+		for x in range(home.x - reach, home.x + reach + 1, 3):
+			city.woodland.protect_block(Vector2i(x, y), Vector2i(x + 2, y + 2))
+	_check(city.land.count_near(home, Vector2i.ONE, reach, "woods") > 0 and city.woodland.count_fellable_near(home, reach) == 0, "every tree near the home is kept, and still stands")
+	_check(HouseholdEconomy.get_woods_land(city, family) == 0.0, "kept woods are not woods in reach for gathering (on)")
+	var kept: Dictionary = FamilyWood.get_make(city, family)
+	_check(not bool(kept["possible"]) and str(kept["out"]).contains("kept"), "and the reason says the woods are kept: %s" % kept["out"])
+	var off: City = town(false)
+	var off_family: Household = off.households[0]
+	house(off, off_family, NEAR)
+	var off_home: Vector2i = off.logistics.get_home_tile(off_family)
+	for y in range(off_home.y - reach, off_home.y + reach + 1, 3):
+		for x in range(off_home.x - reach, off_home.x + reach + 1, 3):
+			off.woodland.protect_block(Vector2i(x, y), Vector2i(x + 2, y + 2))
+	_check(HouseholdEconomy.get_woods_land(off, off_family) > 0.0, "with the meta off the count is as before (kept woods still count)")
+	# Three different reasons.
+	var open: City = town()
+	var homeless: Household = open.households[0]
+	house(open, homeless, NEAR)
+	work(open, homeless, Building.BUILDING_FARM, Vector2i(28, 4))
+	homeless.residence_building_id = -1
+	var idle: Household = open.households[1]
+	house(open, idle, NEAR)
+	var far: Household = open.households[2]
+	house(open, far, FAR)
+	work(open, far, Building.BUILDING_FARM, Vector2i(28, 4))
+	var no_home: String = str(FamilyWood.get_make(open, homeless)["out"])
+	var no_time: String = str(FamilyWood.get_make(open, idle)["out"])
+	var no_woods: String = str(FamilyWood.get_make(open, far)["out"])
+	_check(no_home.contains("no home") and no_time.contains("no work of its own") and no_woods.contains("no woods within reach"), "no home, no side time and no woods read apart: [%s] [%s] [%s]" % [no_home, no_time, no_woods])
+	# The cold reasons and the advice.
+	_check(WinterOptions.get_cold_reason(open, homeless) == WinterOptions.NO_HOME, "a cold family with no home reads no_home: %s" % WinterOptions.get_cold_reason(open, homeless))
+	_check(WinterOptions.get_cold_reason(open, idle) == WinterOptions.NO_SIDE_TIME, "one with no work reads no_side_time: %s" % WinterOptions.get_cold_reason(open, idle))
+	_check(WinterOptions.get_cold_reason(open, far) == WinterOptions.NO_WOODS, "one with work and no woods reads no_woods: %s" % WinterOptions.get_cold_reason(open, far))
+	var advice: String = WinterOptions.get_cold_answer(open, WinterOptions.NO_WOODS)
+	_check(not advice.contains("mark woods") and advice.contains("keep the woods") and advice.contains("woodcutter") and advice.contains("trade"), "the advice names what works, not marking woods to fell: %s" % advice)
+	var closed: City = town(false)
+	var closed_idle: Household = closed.households[0]
+	house(closed, closed_idle, NEAR)
+	_check(WinterOptions.get_cold_reason(closed, closed_idle) == WinterOptions.OTHER_WORK or WinterOptions.get_cold_reason(closed, closed_idle) == WinterOptions.NO_WOODS, "with the meta off the reasons are the old three: %s" % WinterOptions.get_cold_reason(closed, closed_idle))
+	_check(WinterOptions.get_cold_answer(closed, WinterOptions.NO_WOODS) == WinterOptions.COLD_ANSWERS[WinterOptions.NO_WOODS], "and the advice is unchanged")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:
