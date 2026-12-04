@@ -1,0 +1,70 @@
+runs: 12
+== all months
+gap: family-months 13105; cutter 37, no_home 2, no holding/hands 28, side time 13038 (99%)
+   of side time: woods near 16%, camp<=10t 79%, camp<=20t 85%, any live camp 85%, camp factor>=.5 70%, no woods & camp<=10t 64%
+cold: family-months 4685; cutter 19, no_home 1, no holding/hands 5, side time 4660 (99%)
+   of side time: woods near 12%, camp<=10t 73%, camp<=20t 81%, any live camp 81%, camp factor>=.5 68%, no woods & camp<=10t 64%
+camps: months 848; mean live camps 2.1; mean helper slots 4.3; mean f>=.5 camps 1.3; mean gap families with side time 15.4; cold with side time 5.5
+months where cold side-time families outnumber slots: 195 of 848 (23%)
+== year 0
+gap: family-months 637; cutter 1, no_home 2, no holding/hands 5, side time 629 (99%)
+   of side time: woods near 45%, camp<=10t 100%, camp<=20t 100%, any live camp 100%, camp factor>=.5 95%, no woods & camp<=10t 55%
+cold: family-months 36; cutter 0, no_home 1, no holding/hands 0, side time 35 (97%)
+   of side time: woods near 29%, camp<=10t 100%, camp<=20t 100%, any live camp 100%, camp factor>=.5 63%, no woods & camp<=10t 71%
+camps: months 144; mean live camps 1.8; mean helper slots 3.5; mean f>=.5 camps 1.7; mean gap families with side time 4.4; cold with side time 0.2
+months where cold side-time families outnumber slots: 6 of 144 (4%)
+== year 1
+gap: family-months 1612; cutter 4, no_home 0, no holding/hands 3, side time 1605 (100%)
+   of side time: woods near 35%, camp<=10t 98%, camp<=20t 100%, any live camp 100%, camp factor>=.5 86%, no woods & camp<=10t 65%
+cold: family-months 227; cutter 0, no_home 0, no holding/hands 0, side time 227 (100%)
+   of side time: woods near 45%, camp<=10t 96%, camp<=20t 100%, any live camp 100%, camp factor>=.5 93%, no woods & camp<=10t 55%
+camps: months 144; mean live camps 2.6; mean helper slots 5.1; mean f>=.5 camps 1.7; mean gap families with side time 11.1; cold with side time 1.6
+months where cold side-time families outnumber slots: 9 of 144 (6%)
+== year 2
+gap: family-months 2630; cutter 5, no_home 0, no holding/hands 11, side time 2614 (99%)
+   of side time: woods near 23%, camp<=10t 87%, camp<=20t 89%, any live camp 89%, camp factor>=.5 76%, no woods & camp<=10t 66%
+cold: family-months 789; cutter 3, no_home 0, no holding/hands 5, side time 781 (99%)
+   of side time: woods near 25%, camp<=10t 83%, camp<=20t 85%, any live camp 85%, camp factor>=.5 76%, no woods & camp<=10t 61%
+camps: months 144; mean live camps 2.6; mean helper slots 5.2; mean f>=.5 camps 1.5; mean gap families with side time 18.2; cold with side time 5.4
+months where cold side-time families outnumber slots: 37 of 144 (26%)
+== year 3
+gap: family-months 2758; cutter 6, no_home 0, no holding/hands 0, side time 2752 (100%)
+   of side time: woods near 14%, camp<=10t 73%, camp<=20t 80%, any live camp 80%, camp factor>=.5 71%, no woods & camp<=10t 62%
+cold: family-months 1004; cutter 2, no_home 0, no holding/hands 0, side time 1002 (100%)
+   of side time: woods near 8%, camp<=10t 75%, camp<=20t 82%, any live camp 82%, camp factor>=.5 74%, no woods & camp<=10t 68%
+camps: months 144; mean live camps 2.0; mean helper slots 4.1; mean f>=.5 camps 1.1; mean gap families with side time 19.1; cold with side time 7.0
+months where cold side-time families outnumber slots: 48 of 144 (33%)
+== year 4
+gap: family-months 2763; cutter 4, no_home 0, no holding/hands 6, side time 2753 (100%)
+   of side time: woods near 8%, camp<=10t 65%, camp<=20t 82%, any live camp 82%, camp factor>=.5 66%, no woods & camp<=10t 61%
+cold: family-months 1431; cutter 3, no_home 0, no holding/hands 0, side time 1428 (100%)
+   of side time: woods near 8%, camp<=10t 66%, camp<=20t 83%, any live camp 83%, camp factor>=.5 72%, no woods & camp<=10t 60%
+camps: months 140; mean live camps 1.9; mean helper slots 3.8; mean f>=.5 camps 0.9; mean gap families with side time 19.7; cold with side time 10.2
+months where cold side-time families outnumber slots: 55 of 140 (39%)
+== year 5
+gap: family-months 2705; cutter 17, no_home 0, no holding/hands 3, side time 2685 (99%)
+   of side time: woods near 3%, camp<=10t 72%, camp<=20t 75%, any live camp 75%, camp factor>=.5 53%, no woods & camp<=10t 71%
+cold: family-months 1198; cutter 11, no_home 0, no holding/hands 0, side time 1187 (99%)
+   of side time: woods near 2%, camp<=10t 68%, camp<=20t 71%, any live camp 71%, camp factor>=.5 48%, no woods & camp<=10t 67%
+camps: months 132; mean live camps 2.0; mean helper slots 4.0; mean f>=.5 camps 0.7; mean gap families with side time 20.3; cold with side time 9.0
+months where cold side-time families outnumber slots: 40 of 132 (30%)
+== winter-ish months years 2-5 (day%360 in 300..360 or <90)
+gap: family-months 5840; cutter 17, no_home 0, no holding/hands 11, side time 5812 (100%)
+   of side time: woods near 12%, camp<=10t 77%, camp<=20t 82%, any live camp 82%, camp factor>=.5 70%, no woods & camp<=10t 67%
+cold: family-months 3747; cutter 10, no_home 0, no holding/hands 3, side time 3734 (100%)
+   of side time: woods near 9%, camp<=10t 75%, camp<=20t 82%, any live camp 82%, camp factor>=.5 68%, no woods & camp<=10t 68%
+camps: months 279; mean live camps 2.3; mean helper slots 4.6; mean f>=.5 camps 1.2; mean gap families with side time 20.8; cold with side time 13.4
+months where cold side-time families outnumber slots: 142 of 279 (51%)
+== per run (all months): gap fm / side % / camp<=10t % / mean live camps / mean slots
+S0_on_a4_balanced_s0: gap 396 side 98% camp10 70% | cold 164 side 162 camp10 49% | camps 1.7 slots 3.3
+S0_on_a4_balanced_s1: gap 795 side 100% camp10 71% | cold 17 side 17 camp10 100% | camps 2.1 slots 4.2
+S0_on_a4_balanced_s2: gap 1362 side 99% camp10 73% | cold 680 side 672 camp10 72% | camps 2.6 slots 5.2
+S0_on_a4_balanced_s3: gap 1165 side 99% camp10 94% | cold 482 side 479 camp10 94% | camps 2.1 slots 4.1
+S0_on_a4_fertile_valley_s0: gap 396 side 100% camp10 94% | cold 108 side 108 camp10 100% | camps 1.1 slots 2.2
+S0_on_a4_fertile_valley_s1: gap 1682 side 100% camp10 55% | cold 600 side 600 camp10 32% | camps 2.1 slots 4.1
+S0_on_a4_fertile_valley_s2: gap 1045 side 99% camp10 99% | cold 370 side 369 camp10 98% | camps 3.1 slots 6.2
+S0_on_a4_fertile_valley_s3: gap 857 side 100% camp10 57% | cold 342 side 342 camp10 44% | camps 1.4 slots 2.8
+S0_on_a4_forested_s0: gap 1926 side 100% camp10 97% | cold 749 side 749 camp10 97% | camps 3.8 slots 7.7
+S0_on_a4_forested_s1: gap 936 side 99% camp10 53% | cold 375 side 369 camp10 44% | camps 1.1 slots 2.1
+S0_on_a4_forested_s2: gap 1030 side 100% camp10 64% | cold 287 side 287 camp10 57% | camps 1.4 slots 2.9
+S0_on_a4_forested_s3: gap 1515 side 99% camp10 100% | cold 511 side 506 camp10 100% | camps 3.3 slots 6.6
