@@ -63,6 +63,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| WOODM | sim-scientist (sonnet) | sprint/2026-11-27/woodm | ngg-s-woodm | tests/sim/growth_pressure_check.gd readings, docs/sprint/results/WOOD2_measure.md; 3 Godot slots | 2026-12-03 |
+| OPEN1 | sim-scientist (sonnet) | sprint/2026-11-27/open1 | ngg-s-open1 | docs/sprint/results/OPEN1_trace.md (POL1dM logs; 1 Godot slot if needed) | 2026-12-03 |
 
 ## Done
 - Winter UI (WIN1c + WOOD2 slice 3): the Winter stores card in the Community page (each option: what it does, its cost now, working or misfiring, why it opened, on/off), unlock notices on the Overview, the fuel card pointer, families' wood plan and cold-home reasons with what answers them, Give firewood. Readers never write saved state (`WinterOptions.peek_tally`; test compares GameState before and after building every page). Merge aaa606b (534e7d9, fixes 33c8e3e, sell wording e3bb619). Defect found: the fuel card's first read lazily builds the logistics layout and marks stockpile tiles occupied (pre-existing reader side effect; DEF-UI1).
