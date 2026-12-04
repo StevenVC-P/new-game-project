@@ -138,6 +138,14 @@ var prove_till: bool = false
 # WOOD2M: the family wood reckoning's readings (a "[GROW] WOOD" line at the end); --wood-readings=off
 # plays the same town without them, to prove they change nothing.
 var wood_readings: bool = true
+# WOOD3: --wood-trace=<file> writes one JSON line a month for the town and each family with a wood gap
+# (plan, gap, horizon, what it expected to draw, the supply by part), and then, a month later, what
+# that family burned and how many days it was cold. Reads only; give-back of caches as sample_wood does.
+var wood_trace_path: String = ""
+var trace_file: FileAccess = null
+var trace_pending: Array = []
+var trace_cold: Dictionary = {}
+var trace_prev: Dictionary = {}
 
 func _init() -> void:
 	call_deferred("run")
@@ -181,6 +189,8 @@ func run() -> void:
 			wells = argument.trim_prefix("--wells=")
 		elif argument == "--wood-readings=off":
 			wood_readings = false
+		elif argument.begins_with("--wood-trace="):
+			wood_trace_path = argument.trim_prefix("--wood-trace=")
 	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
 	var failed: bool = false
 	if prove_till:
@@ -291,6 +301,10 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		check_limits(town, day, state)
 		if wood_readings:
 			sample_wood(town, day, state)
+		if wood_trace_path != "":
+			trace_wood(town, day)
+	if wood_trace_path != "":
+		trace_day(town)
 	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
 		state["first_well_day"] = day
 	if day % 7 == 0:
@@ -851,6 +865,85 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 		"price": snappedf(price, 0.0001), "base_price": snappedf(TownMarket.get_base_price("wood"), 0.0001),
 		"wood_made": int((town._flows.get("wood", {}) as Dictionary).get("made", 0)), "wood_traded": int(town.market_traded.get("wood", 0)),
 		"people": town.get_total_population(), "households": town.households.size()})
+	give_back_caches(town, saved)
+
+# WOOD3 trace. Each day: the cold days and the warmth counters as the day ended (the month's counters
+# clear at the roll, so the roll day's sample reads them from the day before).
+func trace_day(town: City) -> void:
+	for household: Household in town.households:
+		if household.cold_today:
+			trace_cold[household.id] = int(trace_cold.get(household.id, 0)) + 1
+		trace_prev[household.id] = [household.warmth_own_month, household.warmth_store_month]
+
+func trace_out(row: Dictionary) -> void:
+	if trace_file == null:
+		trace_file = FileAccess.open(wood_trace_path, FileAccess.WRITE)
+	trace_file.store_line(JSON.stringify(row))
+
+# Monthly, after the month's plans: first the outcome of last month's rows, then this month's town row
+# and a row for each family with a gap.
+func trace_wood(town: City, day: int) -> void:
+	var saved: Dictionary = take_caches(town)
+	var month_of_year: int = (town.get_day_of_year() - 1) / MONTH_DAYS
+	for row: Dictionary in trace_pending:
+		var id: int = int(row["id"])
+		var warmth: Array = trace_prev.get(id, [0.0, 0.0])
+		row["out_cold_days"] = int(trace_cold.get(id, 0))
+		row["out_burned_own"] = snappedf(float(warmth[0]), 0.1)
+		row["out_from_store"] = snappedf(float(warmth[1]), 0.1)
+		var family: Household = town.get_household_by_id(id) if town.has_method("get_household_by_id") else null
+		row["out_alive"] = family != null
+		if family != null:
+			row["out_share_end"] = TownLedger.get_share(family, "wood")
+		trace_out(row)
+	trace_pending.clear()
+	trace_cold.clear()
+	var context: Dictionary = FamilyWood.get_context(town)
+	var drawing: int = 0
+	var gaps: int = 0
+	var gap_families: int = 0
+	var make_open: int = 0
+	var buy_open: int = 0
+	for household: Household in town.households:
+		if household.wood_plan == FamilyWood.DRAW:
+			drawing += household.wood_gap
+		gaps += household.wood_gap
+		gap_families += 1 if household.wood_gap > 0 else 0
+	var store: int = TownLedger.get_community(town, "wood")
+	var held_back: int = TownRelease.get_held_back(town, "wood")
+	trace_out({"kind": "town", "day": day, "month": month_of_year, "people": town.get_total_population(), "households": town.households.size(),
+		"community": store, "held_back": held_back, "release": snappedf(TownRelease.get_release(town), 0.01), "coming": snappedf(TownFuel.get_coming_wood(town), 0.1),
+		"supply": snappedf(float(context["supply"]), 0.1), "offered": int(context["offered"]), "gap_total": gaps, "gap_families": gap_families, "draw_gap": drawing,
+		"daily_need_now": snappedf(TownFuel.get_daily_need(town), 0.1), "daily_need_winter": snappedf(TownFuel.get_daily_need(town, 3), 0.1),
+		"reserve": TownFuel.get_reserve(town, "wood"), "fuel_short_days": town.fuel_short_days, "families_wood": TownLedger.get_shares_total(town, "wood"),
+		"flows": (town._flows.get("wood", {}) as Dictionary).duplicate(), "price": snappedf(TownMarket.get_price(town, "wood"), 0.001)})
+	for household: Household in town.households:
+		if household.wood_gap <= 0:
+			continue
+		var total: int = drawing + (0 if household.wood_plan == FamilyWood.DRAW else household.wood_gap)
+		var reckoning: Dictionary = FamilyWood.reckon(town, household, total, context)
+		var ways: Dictionary = reckoning["ways"]
+		if ways.is_empty():
+			# The live gap closed since the plan was made (the reckoning has nothing to weigh).
+			trace_pending.append({"kind": "family", "day": day, "month": month_of_year, "id": household.id, "plan": household.wood_plan, "gap": household.wood_gap, "live_gap": 0})
+			continue
+		var row: Dictionary = {"kind": "family", "day": day, "month": month_of_year, "id": household.id, "people": household.total_population,
+			"plan": household.wood_plan, "gap": household.wood_gap, "horizon": FamilyWood.get_horizon_months(household),
+			"need": snappedf(FamilyWood.get_need(town, household), 0.1), "own_stock": snappedf(FamilyWood.get_own_stock(household), 0.1),
+			"exp_cut": snappedf(FamilyWood.get_expected_cutting(town, household), 0.1),
+			"cover": snappedf(FamilyWood.get_draw_cover(town, household, household.wood_gap, total, float(context["supply"])), 0.1),
+			"draw_total": total, "stance": TownRelease.get_stance(town, household), "share": TownLedger.get_share(household, "wood"),
+			"risk": HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)}
+		for kind: String in FamilyWood.WAYS:
+			var entry: Dictionary = ways[kind]
+			row[kind + "_ok"] = bool(entry["possible"])
+			row[kind + "_score"] = snappedf(float(entry["score"]), 0.01) if bool(entry["possible"]) else null
+			row[kind + "_out"] = str(entry["out"])
+		make_open += 1 if bool(ways[FamilyWood.MAKE]["possible"]) else 0
+		buy_open += 1 if bool(ways[FamilyWood.BUY]["possible"]) else 0
+		trace_pending.append(row)
+	trace_out({"kind": "ways_open", "day": day, "month": month_of_year, "gap_families": gap_families, "make_open": make_open, "buy_open": buy_open})
+	trace_file.flush()
 	give_back_caches(town, saved)
 
 # The run's WOOD line: the monthly samples, the first cold day (-1: never), and the culture tallies.
