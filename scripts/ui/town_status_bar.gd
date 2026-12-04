@@ -44,6 +44,15 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var leaving: int = int(resources.get("households_considering_departure", 0))
 	if leaving > 0:
 		chips.append({"icon": "leaving", "text": "%d leaving?" % leaving, "color": COLOR_CAUTION, "tooltip": ["%d famil%s thinking of leaving" % [leaving, "y is" if leaving == 1 else "ies are"], "Ease food, housing, and crowding"]})
+	# TOOLW: the outlook's warning, with the same lines as the overview card (tools_outlook). Not while the
+	# danger card shows: the tools are already running out.
+	if ToolOutlook.is_on(city) and str(city.get_pressure_summary()["tools"]["severity"]) != "danger":
+		var outlook: Dictionary = ToolOutlook.read_cached(city)
+		if ToolOutlook.shows_card(city, outlook):
+			var tooltip: Array[String] = ["Tools will run short"]
+			for line in ToolOutlook.get_lines(outlook):
+				tooltip.append(str(line))
+			chips.append({"icon": "tools", "text": ("Tools %d mo" % floori(float(outlook["cover_months"])) if float(outlook["balance"]) < 0.0 else "Tools: winter"), "color": COLOR_CAUTION, "tooltip": tooltip})
 	if city.defense.is_band_coming():
 		var days: int = maxi(0, city.defense.raid_day - city.construction.day)
 		chips.append({"icon": "bandits", "text": "Bandits %dd" % days, "color": COLOR_ALERT, "tooltip": ["Bandits on the road: here in %d days" % days, "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})
@@ -131,6 +140,10 @@ static func draw_icon(c: CanvasItem, icon: String, r: Rect2, color: Color) -> vo
 			c.draw_line(p + Vector2(s * 0.88, s * 0.12), p + Vector2(s * 0.12, s * 0.88), color, s * 0.11)
 			c.draw_line(p + Vector2(s * 0.62, s * 0.78), p + Vector2(s * 0.78, s * 0.62), color, s * 0.16)
 			c.draw_line(p + Vector2(s * 0.22, s * 0.62), p + Vector2(s * 0.38, s * 0.78), color, s * 0.16)
+		"tools":
+			# A wrench: a handle and an open jaw.
+			c.draw_line(p + Vector2(s * 0.2, s * 0.88), p + Vector2(s * 0.62, s * 0.42), color, s * 0.15)
+			c.draw_arc(p + Vector2(s * 0.68, s * 0.32), s * 0.26, 0.6, PI * 2.0 - 0.2, 12, color, s * 0.13)
 		"trader":
 			# A tied sack.
 			c.draw_circle(p + Vector2(s * 0.5, s * 0.62), s * 0.34, color)

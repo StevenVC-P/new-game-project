@@ -270,6 +270,10 @@ static func is_against_calling(city: City, household: Household, holding: Buildi
 
 static func is_oversupplied(city: City, holding: Building) -> bool:
 	var activity: String = FamilyInitiative.get_activity(holding.type)
+	# TOOLW (tools_deficit_work): while the workplaces use more tools than are made, a toolmaker is not
+	# one too many, however many others make them (the player's backing is not undone by a review).
+	if activity == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city) and float(ToolOutlook.read(city)["balance"]) < 0.0:
+		return false
 	if activity == TownInfluence.ACTIVITY_FOOD:
 		return FamilyInitiative.get_food_ratio(city) > FOOD_PLENTY_RATIO
 	# A pile no one uses (sprint S4 review) is more than enough, however few make it.
