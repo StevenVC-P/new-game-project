@@ -267,7 +267,7 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
 		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0, "spoiled_seen_year": 0, "spoiled_seen_season": 0,
 		"month_cold_family_days": 0, "month_family_days": 0,
-		"wood": {"samples": [], "first_cold_day": -1, "culture": {}},
+		"wood": {"samples": [], "first_cold_day": -1, "culture": {}, "prev": {}, "recv": {}, "pend": {}, "acc": {"need": 0.0, "got": 0.0, "fd": 0}},
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
@@ -291,6 +291,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		state["last_usec"] = Time.get_ticks_usec()
 		return
 	track_day(town, day, state)
+	if wood_readings:
+		read_wood_day(town, state)
 	var month_index: int = int(town.resources.get("migration_month_index", 0))
 	if month_index != int(state["month_seen"]):
 		state["month_seen"] = month_index
@@ -860,12 +862,81 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 				var row: Dictionary = culture.get(key, {"make": 0, "buy": 0, "draw": 0})
 				row[household.wood_plan] = int(row[household.wood_plan]) + 1
 				culture[key] = row
-	(wood["samples"] as Array).append({"day": day, "month": month_of_year, "plans": plans, "gathering": gathering, "woodcutters": woodcutters,
+	var choice: Dictionary = read_wood_choices(town, wood)
+	var store_now: int = TownLedger.get_community(town, "wood")
+	var daily_need: float = TownFuel.get_daily_need(town)
+	var acc: Dictionary = wood["acc"]
+	var hearth: Dictionary = {"need": snappedf(float(acc["need"]), 0.1), "got": snappedf(float(acc["got"]), 0.1), "fd": int(acc["fd"])}
+	wood["acc"] = {"need": 0.0, "got": 0.0, "fd": 0}
+	(wood["samples"] as Array).append({"day": day, "month": month_of_year, "covers_day": day - 1, "covers_month": (month_of_year + 11) % 12, "hearth": hearth, "choice": choice,
+		"store": store_now, "daily_need": snappedf(daily_need, 0.01), "store_days": snappedf(float(store_now) / daily_need, 0.1) if daily_need > 0.0 else -1.0, "plans": plans, "gathering": gathering, "woodcutters": woodcutters,
 		"gap": gap_total, "buy_plans": buy_plans, "buy_short": buy_short, "buy_broke": buy_broke,
 		"price": snappedf(price, 0.0001), "base_price": snappedf(TownMarket.get_base_price("wood"), 0.0001),
 		"wood_made": int((town._flows.get("wood", {}) as Dictionary).get("made", 0)), "wood_traded": int(town.market_traded.get("wood", 0)),
 		"people": town.get_total_population(), "households": town.households.size()})
 	give_back_caches(town, saved)
+
+# WOOD3 fix readings. Each day: what the hearths needed of wood and what they burned (their own and the
+# store's, from the families' warmth counters, which the month's roll clears), and what each family
+# received, for the calibration of the month's covers.
+func read_wood_day(town: City, state: Dictionary) -> void:
+	var wood: Dictionary = state["wood"]
+	var prev: Dictionary = wood["prev"]
+	var recv: Dictionary = wood["recv"]
+	var acc: Dictionary = wood["acc"]
+	var season: int = town.get_season_index()
+	var on: bool = TownFuel.is_on(town)
+	for household: Household in town.households:
+		var total: float = household.warmth_own_month + household.warmth_store_month
+		var before: float = float(prev.get(household.id, 0.0))
+		var got: float = total - before if total >= before else total
+		prev[household.id] = total
+		var need: float = TownFuel.get_household_need(town, household, season) if on else 0.0
+		got = clampf(got, 0.0, need)
+		acc["need"] = float(acc["need"]) + need
+		acc["got"] = float(acc["got"]) + got
+		acc["fd"] = int(acc["fd"]) + 1
+		recv[household.id] = float(recv.get(household.id, 0.0)) + got
+
+# Monthly, with the sample: last month's promised cover against what the families received (resolved,
+# then the new month's promises written), and how many plans were real choices: families with a gap
+# who had more than one way open, and of those the plan was not draw. Only with the reckoning on.
+func read_wood_choices(town: City, wood: Dictionary) -> Dictionary:
+	var recv: Dictionary = wood["recv"]
+	var pend: Dictionary = wood["pend"]
+	var promised: float = 0.0
+	var received: float = 0.0
+	for id: int in pend.keys():
+		promised += float(pend[id])
+		received += float(recv.get(id, 0.0))
+	var row: Dictionary = {"cal_promised": snappedf(promised, 0.1), "cal_received": snappedf(received, 0.1), "cal_n": pend.size(),
+		"gap_fm": 0, "multi_open": 0, "real": 0, "draw": 0, "make": 0, "buy": 0}
+	recv.clear()
+	pend.clear()
+	if not FamilyWood.is_on(town):
+		return row
+	var context: Dictionary = FamilyWood.get_context(town)
+	var pool: Dictionary = FamilyWood.get_saved_pool(town)
+	for household: Household in town.households:
+		if household.wood_gap <= 0:
+			continue
+		var days: int = FamilyWood.get_horizon_days(household)
+		var cover: float = FamilyWood.get_draw_cover(household, household.wood_gap, FamilyWood.get_cover_share(town, household, pool, context, days))
+		pend[household.id] = cover / float(FamilyWood.get_horizon_months(household))
+		var ways: Dictionary = FamilyWood.reckon(town, household, pool, context)["ways"]
+		if ways.is_empty():
+			continue
+		var open: int = 0
+		for kind: String in FamilyWood.WAYS:
+			open += 1 if bool(ways[kind]["possible"]) else 0
+		row["gap_fm"] = int(row["gap_fm"]) + 1
+		if open > 1:
+			row["multi_open"] = int(row["multi_open"]) + 1
+			if household.wood_plan != FamilyWood.DRAW:
+				row["real"] = int(row["real"]) + 1
+		if row.has(household.wood_plan):
+			row[household.wood_plan] = int(row[household.wood_plan]) + 1
+	return row
 
 # WOOD3 trace. Each day: the cold days and the warmth counters as the day ended (the month's counters
 # clear at the roll, so the roll day's sample reads them from the day before).
@@ -913,15 +984,16 @@ func trace_wood(town: City, day: int) -> void:
 	var held_back: int = TownRelease.get_held_back(town, "wood")
 	trace_out({"kind": "town", "day": day, "month": month_of_year, "people": town.get_total_population(), "households": town.households.size(),
 		"community": store, "held_back": held_back, "release": snappedf(TownRelease.get_release(town), 0.01), "coming": snappedf(TownFuel.get_coming_wood(town), 0.1),
-		"supply": snappedf(float(context["supply"]), 0.1), "offered": int(context["offered"]), "gap_total": gaps, "gap_families": gap_families, "draw_gap": drawing,
+		"supply": snappedf(FamilyWood.get_supply_over(town, 360), 0.1), "offered": int(context["offered"]), "gap_total": gaps, "gap_families": gap_families, "draw_gap": drawing,
 		"daily_need_now": snappedf(TownFuel.get_daily_need(town), 0.1), "daily_need_winter": snappedf(TownFuel.get_daily_need(town, 3), 0.1),
 		"reserve": TownFuel.get_reserve(town, "wood"), "fuel_short_days": town.fuel_short_days, "families_wood": TownLedger.get_shares_total(town, "wood"),
 		"flows": (town._flows.get("wood", {}) as Dictionary).duplicate(), "price": snappedf(TownMarket.get_price(town, "wood"), 0.001)})
 	for household: Household in town.households:
 		if household.wood_gap <= 0:
 			continue
-		var total: int = drawing + (0 if household.wood_plan == FamilyWood.DRAW else household.wood_gap)
-		var reckoning: Dictionary = FamilyWood.reckon(town, household, total, context)
+		var pool: Dictionary = FamilyWood.get_saved_pool(town)
+		var total: int = int(round(FamilyWood.get_pool_need(town, pool, FamilyWood.get_horizon_days(household))))
+		var reckoning: Dictionary = FamilyWood.reckon(town, household, pool, context)
 		var ways: Dictionary = reckoning["ways"]
 		if ways.is_empty():
 			# The live gap closed since the plan was made (the reckoning has nothing to weigh).
@@ -931,7 +1003,7 @@ func trace_wood(town: City, day: int) -> void:
 			"plan": household.wood_plan, "gap": household.wood_gap, "horizon": FamilyWood.get_horizon_months(household),
 			"need": snappedf(FamilyWood.get_need(town, household), 0.1), "own_stock": snappedf(FamilyWood.get_own_stock(household), 0.1),
 			"exp_cut": snappedf(FamilyWood.get_expected_cutting(town, household), 0.1),
-			"cover": snappedf(FamilyWood.get_draw_cover(town, household, household.wood_gap, total, float(context["supply"])), 0.1),
+			"cover": snappedf(FamilyWood.get_draw_cover(household, household.wood_gap, FamilyWood.get_cover_share(town, household, pool, context, FamilyWood.get_horizon_days(household))), 0.1),
 			"draw_total": total, "stance": TownRelease.get_stance(town, household), "share": TownLedger.get_share(household, "wood"),
 			"risk": HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)}
 		for kind: String in FamilyWood.WAYS:

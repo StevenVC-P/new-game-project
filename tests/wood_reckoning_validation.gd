@@ -43,6 +43,9 @@ func run_all() -> void:
 	test_a_woodcutter_offers_beyond_its_own_cutting()
 	test_the_community_buys_a_month_at_a_time()
 	test_the_communitys_intake_counts()
+	test_the_horizon_changes_the_flow()
+	test_the_cover_matches_what_the_hearths_draw()
+	test_the_same_seed_plans_the_same_with_the_flow()
 	test_the_drawers_are_stable()
 	test_a_played_town()
 	if failure_count > 0:
@@ -212,9 +215,9 @@ func test_culture_terms() -> void:
 	_check(float(FamilyWood.get_buy(city, family, 50)["price"]) < TownMarket.get_price(city, "wood"), "a haggler pays less")
 	blank(family)
 	city.resources["wood"] = int(city.resources["wood"]) + 100
-	var plain_cover: float = FamilyWood.get_draw_cover(city, family, 40, 40)
+	var plain_cover: float = FamilyWood.get_draw_cover(family, 40, 1.0)
 	family.personality[HouseholdCharacter.RISK] = -2
-	_check(plain_cover == 40.0 and FamilyWood.get_draw_cover(city, family, 40, 40) < plain_cover, "a cautious family discounts what the store will cover")
+	_check(plain_cover == 40.0 and FamilyWood.get_draw_cover(family, 40, 1.0) < plain_cover, "a cautious family discounts what the store will cover")
 
 func test_the_same_state_plans_the_same() -> void:
 	var plans: Array = []
@@ -498,16 +501,96 @@ func test_the_communitys_intake_counts() -> void:
 	var city: City = town()
 	city.day_of_year = 40
 	var store: float = maxf(0.0, float(TownLedger.get_community(city, "wood") - TownRelease.get_held_back(city, "wood")))
-	_check(is_equal_approx(FamilyWood.get_supply(city), store), "with no woodcutters the community's supply is its store")
+	_check(is_equal_approx(FamilyWood.get_supply_over(city, 360), store), "with no woodcutters the community's supply is its store")
 	work(city, city.households[0], Building.BUILDING_WOODCUTTER, NEAR)
-	_check(FamilyWood.get_supply(city) > store, "a woodcutter's compact share is expected too (%.1f against a store of %.1f)" % [FamilyWood.get_supply(city), store])
-	# Drawers' gaps are covered by it in the unclosed count.
-	settle(city)
-	city.households[1].wood_plan = FamilyWood.DRAW
-	city.households[1].wood_gap = int(floor(FamilyWood.get_supply(city)))
-	_check(FamilyWood.count_unclosed(city) == 0, "a gap the store and the expected intake cover is closed (%d)" % FamilyWood.count_unclosed(city))
-	city.households[1].wood_gap += 7
-	_check(FamilyWood.count_unclosed(city) >= 7, "and what is beyond them is not")
+	_check(FamilyWood.get_supply_over(city, 360) > store, "a woodcutter's compact share is expected too (%.1f against a store of %.1f)" % [FamilyWood.get_supply_over(city, 360), store])
+	# Drawers' gaps are covered by it in the unclosed count: what the drawers burn over their horizons,
+	# less what the store and the intake give, is unclosed (a town without woodcutters, so only the store).
+	var bare: City = town()
+	bare.day_of_year = 200
+	settle(bare)
+	var drawing: int = 0
+	for household: Household in bare.households:
+		household.wood_plan = FamilyWood.DRAW
+		household.wood_gap = FamilyWood.get_gap(bare, household)
+		drawing += household.wood_gap
+	var burn: float = FamilyWood.get_pool_need(bare, FamilyWood.make_pool({}, true), FamilyWood.get_horizon_days(bare.households[0]))
+	_check(drawing > 20 and FamilyWood.count_unclosed(bare) == drawing, "with an empty store every drawer's gap is unclosed (%d of %d)" % [FamilyWood.count_unclosed(bare), drawing])
+	bare.resources["wood"] = int(ceil(burn)) + 5
+	_check(FamilyWood.count_unclosed(bare) == 0, "a gap the store covers is closed (%d)" % FamilyWood.count_unclosed(bare))
+	bare.resources["wood"] = int(burn / 2.0)
+	_check(absf(float(FamilyWood.count_unclosed(bare)) - float(drawing) / 2.0) <= 3.0, "half the burn in store leaves about half unclosed (%d of %d)" % [FamilyWood.count_unclosed(bare), drawing])
+
+func test_the_horizon_changes_the_flow() -> void:
+	# A longer horizon counts more of the intake and more of the burn: the same town reads a different
+	# cover for a one-month planner and a year's.
+	var city: City = town()
+	city.day_of_year = 120
+	work(city, city.households[0], Building.BUILDING_WOODCUTTER, NEAR)
+	var month: float = FamilyWood.get_supply_over(city, 30)
+	var season: float = FamilyWood.get_supply_over(city, 90)
+	var year: float = FamilyWood.get_supply_over(city, 360)
+	_check(month < season and season < year, "the flow grows with the horizon (%.1f, %.1f, %.1f)" % [month, season, year])
+	_check(is_equal_approx(year, FamilyWood.get_supply_over(city, 360)), "the same state reads the same")
+	var pool: Dictionary = FamilyWood.make_pool({}, true)
+	_check(FamilyWood.get_pool_need(city, pool, 30) < FamilyWood.get_pool_need(city, pool, 360), "so does the hearths' burn")
+	# The unwrapped calendar year's wood was what the old supply read, whatever the horizon: a month
+	# in spring is not the year's.
+	_check(month < year * 0.2, "a month's flow is a small part of the year's in spring (%.1f of %.1f)" % [month, year])
+
+# A town shaped like WOOD3's day 929 (autumn, year 3): a nearly empty store, most of the supply still to be
+# cut, every hearth about to burn it. What the families' covers add up to must come within 20% of what the
+# hearths draw from the store over the horizon when the days are played.
+func test_the_cover_matches_what_the_hearths_draw() -> void:
+	var city: City = Reference.make()
+	city.set_meta(META, true)
+	city.set_meta(TownFuel.HEARTHS_WARM_IN_PART, true)
+	# A cold site: autumn already burns wood, as WOOD3's did.
+	city.site_profile.climate = {"temperature": 0.25, "moisture": 0.6, "family": "temperate", "tree_temperature": 0.25}
+	city.day_of_year = 209
+	city.resources["wood"] = 50
+	for household: Household in city.households:
+		blank(household)
+	HouseholdEconomy.advance_month(city)
+	var horizon: int = 90
+	var pool: Dictionary = FamilyWood.get_saved_pool(city)
+	var context: Dictionary = FamilyWood.get_context(city)
+	var reckoned: float = 0.0
+	var gaps: float = 0.0
+	for household: Household in city.households:
+		household.warmth_store_month = 0.0
+		household.warmth_own_month = 0.0
+		if household.wood_plan != FamilyWood.DRAW:
+			continue
+		gaps += float(household.wood_gap)
+		reckoned += FamilyWood.get_draw_cover(household, household.wood_gap, FamilyWood.get_cover_share(city, household, pool, context, horizon))
+	var old_supply: float = float(city.resources["wood"]) + TownFuel.get_coming_wood(city)
+	for day in range(horizon):
+		city.day_of_year = 209 + day
+		city.tick()
+	# What the drawers' hearths took from the community's wood over the horizon.
+	var drawn: float = 0.0
+	for household: Household in city.households:
+		if household.wood_plan == FamilyWood.DRAW:
+			drawn += household.warmth_store_month
+	_check(gaps > drawn * 1.2, "the hearths are short of wood over the horizon: gaps %.0f, drawn %.0f" % [gaps, drawn])
+	_check(drawn > 100.0 and absf(reckoned - drawn) <= 0.2 * drawn, "the reckoned cover (%.0f) is within 20%% of what the hearths drew (%.0f)" % [reckoned, drawn])
+	var old_cover: float = minf(gaps, old_supply)
+	_check(old_cover > drawn * 1.2, "the old supply read (store and the year's coming wood) promised well beyond that (%.0f against %.0f)" % [old_cover, drawn])
+
+func test_the_same_seed_plans_the_same_with_the_flow() -> void:
+	var plans: Array = []
+	for _run in range(2):
+		var city: City = Reference.make()
+		city.set_meta(META, true)
+		city.day_of_year = 209
+		city.resources["wood"] = 50
+		HouseholdEconomy.advance_month(city)
+		var summary: Array = []
+		for household: Household in city.households:
+			summary.append([household.id, household.wood_plan, household.wood_gap, household.wood_plan_reason])
+		plans.append(summary)
+	_check(var_to_str(plans[0]) == var_to_str(plans[1]), "the same state plans the same under the flow")
 
 func test_the_drawers_are_stable() -> void:
 	var city: City = town()
@@ -516,16 +599,13 @@ func test_the_drawers_are_stable() -> void:
 		blank(household, {"common_stores": 3})
 	give(city, city.households[1], "wood", 60)
 	HouseholdEconomy.advance_month(city)
-	var drawing: int = 0
-	var drawers: int = 0
+	var drawers: Dictionary = {}
 	for household: Household in city.households:
 		if household.wood_plan == FamilyWood.DRAW:
-			drawing += household.wood_gap
-			drawers += 1
-	_check(drawers >= 2, "several families draw (%d)" % drawers)
+			drawers[household.id] = true
+	_check(drawers.size() >= 2, "several families draw (%d)" % drawers.size())
 	for household: Household in city.households:
-		var own: int = household.wood_gap if household.wood_plan == FamilyWood.DRAW else 0
-		var again: Dictionary = FamilyWood.reckon(city, household, drawing - own + household.wood_gap)
+		var again: Dictionary = FamilyWood.reckon(city, household, FamilyWood.make_pool(drawers))
 		_check(again["plan"] == household.wood_plan, "family %d plans the same sharing the commons with the families that drew (%s, was %s)" % [household.id, again["plan"], household.wood_plan])
 
 # A reference town played a season through with the meta on plans every month and trades without error.
