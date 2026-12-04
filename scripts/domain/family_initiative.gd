@@ -1009,6 +1009,14 @@ static func get_receptiveness(household: Household, city: City = null, kind: Str
 			var lead: Dictionary = TownRegard.get_lead_receptiveness(city, household)
 			factor += float(lead["factor"])
 			note_text += str(lead["note"])
+	# POL1f: families of the town's ways heed it more, strangers less.
+	if SocialDecisions.ways_apply(city):
+		var belonging: float = float(TownSocial.get_ways(city, household)["belonging"])
+		factor += SocialDecisions.HEED_WEIGHT * belonging
+		if belonging >= TownSocial.WAYS_BAND_AT:
+			note_text += ", and it shares the town's ways"
+		elif belonging <= -TownSocial.WAYS_BAND_AT:
+			note_text += ", though its ways are strange to the town"
 	return {"factor": maxf(0.2, factor), "note": note_text}
 
 # Proper workplaces worked by kin and near neighbours: how many pay (well kept) and how many stand
