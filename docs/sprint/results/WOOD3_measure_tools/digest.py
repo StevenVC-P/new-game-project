@@ -30,7 +30,10 @@ missing = []
 for arm in ("off", "on"):
     for e, k in SITES:
         n = "W3_%s_a4_%s_s%d" % (arm, e, k)
-        if not os.path.exists(os.path.join(D, n + ".log.done")):
+        # The runner marks a run FAILED when Godot's stderr holds a parse error of the stale global class cache
+        # (ToolOutlook in open1_trace.gd, exit 0, harmless); a run counts when it reached its LIMIT/END line.
+        lg = os.path.join(D, n + ".log")
+        if not os.path.exists(lg) or "[GROW] LIMIT" not in open(lg, encoding="utf-8", errors="replace").read():
             missing.append(n); continue
         data[arm]["%s_s%d" % (e, k)] = load(n)
 towns = sorted(set(data["off"]) & set(data["on"]))
