@@ -52,6 +52,9 @@ extends SceneTree
 #                        worked by hand, tools (community, families), firewood and cold family-days,
 #                        food stores (families' own, the community's), hungry family-days, clothing side
 #                        work. A YEAR line carries the year's four of them under "seasons".
+#   --wood-readings=off  without the "[GROW] WOOD" line's readings (WOOD2M: plans by kind each month,
+#                        families gathering, wood's price, culture tallies, the first cold day); on by
+#                        default; the readings change nothing in the town (checked by playing both)
 # YEAR lines (HARN2) also say who left and died in the year by cause ("departures", "deaths": people
 # and families by cause; a departing family's cause is its dominant hardship reason, last seen: hunger,
 # cold, rough_housing, unsheltered, crowding, overwork; "no_hardship" when none was seen, as with a
@@ -132,6 +135,9 @@ var player: String = "growth"
 var wells: String = "none"
 var till: String = "steward"
 var prove_till: bool = false
+# WOOD2M: the family wood reckoning's readings (a "[GROW] WOOD" line at the end); --wood-readings=off
+# plays the same town without them, to prove they change nothing.
+var wood_readings: bool = true
 
 func _init() -> void:
 	call_deferred("run")
@@ -173,6 +179,8 @@ func run() -> void:
 			till = argument.trim_prefix("--till=")
 		elif argument.begins_with("--wells="):
 			wells = argument.trim_prefix("--wells=")
+		elif argument == "--wood-readings=off":
+			wood_readings = false
 	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
 	var failed: bool = false
 	if prove_till:
@@ -249,12 +257,14 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
 		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0, "spoiled_seen_year": 0, "spoiled_seen_season": 0,
 		"month_cold_family_days": 0, "month_family_days": 0,
+		"wood": {"samples": [], "first_cold_day": -1, "culture": {}},
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
 		on_day(town, day, state)
 	StandInPlayerScript.new().play(city, scenario, years * YEAR_DAYS)
 	if not bool(state["ended"]):
+		report_wood(city, state)
 		report_line(state, "END", measure(city, years * YEAR_DAYS - 1, state, "end"))
 	if (state["limits"] as Dictionary).is_empty():
 		report_line(state, "LIMIT", {"town": label, "seed": state["seed"], "limit": "none"})
@@ -279,6 +289,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 			dig_wells(town, state)
 		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
 		check_limits(town, day, state)
+		if wood_readings:
+			sample_wood(town, day, state)
 	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
 		state["first_well_day"] = day
 	if day % 7 == 0:
@@ -299,6 +311,7 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 	if town.households.is_empty():
 		state["ended"] = true
 		check_limits(town, day, state)
+		report_wood(town, state)
 		report_line(state, "END", measure(town, day, state, "emptied"))
 	state["last_usec"] = Time.get_ticks_usec()
 
@@ -325,6 +338,8 @@ func track_day(town: City, day: int, state: Dictionary) -> void:
 			acc["short_family_days"] = int(acc["short_family_days"]) + 1
 		if household.cold_today:
 			state["last_cold"][household.id] = day
+			if int(state["wood"]["first_cold_day"]) < 0:
+				state["wood"]["first_cold_day"] = day
 			acc["cold_family_days"] = int(acc["cold_family_days"]) + 1
 			state["month_cold_family_days"] = int(state["month_cold_family_days"]) + 1
 		if household.secondary_activity == "clothing":
@@ -787,6 +802,63 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 	state["seasons_year"] = []
 	give_back_caches(town, saved)
 	return m
+
+# --- WOOD2M readings (read the town's saved plans and prices; give back any cache they fill) ---------
+
+# Values and stances the culture check splits the autumn's plans by (WOOD2's culture terms).
+const WOOD_CULTURE_VALUES: Array[String] = ["self_reliant", "hands_on", "common_stores"]
+
+# Monthly: the plans by kind, families gathering and woodcutter families, wood's price, the gaps and
+# the buy plans that could not pay their gap from the food they have to spare (the food budget at this
+# reading, after the month's market day), the wood made and traded so far; and in the autumn months
+# (the 7th to 9th of the year) the plan kind by value held and by draw stance, for families with a gap.
+func sample_wood(town: City, day: int, state: Dictionary) -> void:
+	var saved: Dictionary = take_caches(town)
+	var wood: Dictionary = state["wood"]
+	var month_of_year: int = (town.get_day_of_year() - 1) / MONTH_DAYS
+	var plans: Dictionary = {"none": 0, "have": 0, "make": 0, "buy": 0, "draw": 0}
+	var gathering: int = 0
+	var woodcutters: int = 0
+	var gap_total: int = 0
+	var buy_plans: int = 0
+	var buy_short: int = 0
+	var buy_broke: int = 0
+	var price: float = TownMarket.get_price(town, "wood")
+	var autumn: bool = month_of_year >= 6 and month_of_year <= 8
+	var culture: Dictionary = wood["culture"]
+	for household: Household in town.households:
+		var plan: String = household.wood_plan if household.wood_plan != "" else "none"
+		plans[plan] = int(plans[plan]) + 1
+		gathering += 1 if household.secondary_activity == TownInfluence.ACTIVITY_WOOD else 0
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		woodcutters += 1 if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_WOOD else 0
+		gap_total += household.wood_gap
+		if household.wood_plan == FamilyWood.BUY:
+			buy_plans += 1
+			var afford: int = int(floor(TownMarket.get_food_budget(town, household) / maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)))
+			buy_short += 1 if afford < household.wood_gap else 0
+			buy_broke += 1 if afford <= 0 else 0
+		if autumn and (household.wood_plan == FamilyWood.MAKE or household.wood_plan == FamilyWood.BUY or household.wood_plan == FamilyWood.DRAW):
+			var keys: Array[String] = ["stance:" + TownRelease.get_stance(town, household)]
+			for value_id: String in WOOD_CULTURE_VALUES:
+				keys.append("%s:%s" % [value_id, "held" if HouseholdCharacter.get_strength(household, value_id) > 0 else "not"])
+			for key: String in keys:
+				var row: Dictionary = culture.get(key, {"make": 0, "buy": 0, "draw": 0})
+				row[household.wood_plan] = int(row[household.wood_plan]) + 1
+				culture[key] = row
+	(wood["samples"] as Array).append({"day": day, "month": month_of_year, "plans": plans, "gathering": gathering, "woodcutters": woodcutters,
+		"gap": gap_total, "buy_plans": buy_plans, "buy_short": buy_short, "buy_broke": buy_broke,
+		"price": snappedf(price, 0.0001), "base_price": snappedf(TownMarket.get_base_price("wood"), 0.0001),
+		"wood_made": int((town._flows.get("wood", {}) as Dictionary).get("made", 0)), "wood_traded": int(town.market_traded.get("wood", 0)),
+		"people": town.get_total_population(), "households": town.households.size()})
+	give_back_caches(town, saved)
+
+# The run's WOOD line: the monthly samples, the first cold day (-1: never), and the culture tallies.
+func report_wood(_town: City, state: Dictionary) -> void:
+	if not wood_readings:
+		return
+	var wood: Dictionary = state["wood"]
+	print("[GROW] WOOD " + JSON.stringify({"town": state["label"], "seed": state["seed"], "first_cold_day": wood["first_cold_day"], "culture": wood["culture"], "samples": wood["samples"]}))
 
 # --- HARN2 readings (pure: they read, never change, the town) -------------------------------------
 
