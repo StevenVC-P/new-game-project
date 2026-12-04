@@ -243,16 +243,21 @@ static func produce_secondary(city: City, household: Household, activity: String
 			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land
 			household.larder += amount
 		"wood":
-			amount *= household.woods_land
-			household.gathered_wood += amount
-			while household.gathered_wood >= 1.0:
-				# Each unit is cut from the trees nearest the family's home (TownWoodland); with none
-				# left that it may cut, what it gathered comes to nothing.
-				if city.logistics.has_map() and city.woodland.take_timber_near(city.logistics.get_home_tile(household), WOODS_REACH, 1) < 1:
-					household.gathered_wood = 0.0
-					break
-				household.gathered_wood -= 1.0
-				deliver_wood(city, household)
+			if FamilyWood.get_contract_camp(city, household) != null:
+				# WOOD4 (meta "work_for_wood"): cutting on shares at a camp, the haul split as it is cut.
+				amount = FamilyWood.cut_on_shares(city, household, share)
+			else:
+				FamilyWood.lapse_contract(city, household)
+				amount *= household.woods_land
+				household.gathered_wood += amount
+				while household.gathered_wood >= 1.0:
+					# Each unit is cut from the trees nearest the family's home (TownWoodland); with none
+					# left that it may cut, what it gathered comes to nothing.
+					if city.logistics.has_map() and city.woodland.take_timber_near(city.logistics.get_home_tile(household), WOODS_REACH, 1) < 1:
+						household.gathered_wood = 0.0
+						break
+					household.gathered_wood -= 1.0
+					deliver_wood(city, household)
 		"tools":
 			household.mending = minf(MENDING_MAX, household.mending + amount)
 		"clothing":
@@ -551,11 +556,18 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 	if get_holding_output(holding) == activity:
 		return result
 	var land: float = 1.0
+	var working_on_shares: bool = activity == "wood" and FamilyWood.get_contract_camp(city, household) != null
+	# WOOD4: a family that plans to cut but holds no place yet (still on other side work) is drawn toward wood,
+	# so its other side work winds down and it can ask for a place next month.
+	var waiting_for_a_place: bool = activity == "wood" and not working_on_shares and FamilyWood.is_waiting(city, household)
 	match activity:
 		"food":
 			land = get_garden_land(city, household, claimed, false)
 		"wood":
 			land = get_woods_land(city, household)
+			# WOOD4: a family with a camp's contract cuts there, not from woods near home.
+			if working_on_shares or waiting_for_a_place:
+				land = 1.0
 		"tools":
 			land = 1.0 if holding.needs_maintenance() else 0.0
 		"clothing":
@@ -568,7 +580,9 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 	# WOOD2: under the meta, gathering costs what its own work would have made in that time (FamilyWood),
 	# not the flat cost every family paid alike.
 	var reckoning: bool = activity == "wood" and FamilyWood.is_on(city)
-	if reckoning:
+	if working_on_shares:
+		FamilyWood.add_work_cost_term(city, household, terms)
+	elif reckoning:
 		FamilyWood.add_make_cost_term(city, household, terms)
 	else:
 		FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
@@ -606,6 +620,7 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 				FamilyInitiative.add(terms, -(1.0 - land), "few trees near its home")
 			if reckoning:
 				FamilyWood.add_make_term(city, household, terms)
+				FamilyWood.add_work_term(city, household, terms)
 		"tools":
 			if holding.maintenance_level < 100:
 				own_need = true

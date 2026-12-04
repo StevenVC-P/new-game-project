@@ -146,6 +146,12 @@ var water_short_days: int = 0
 var wood_plan: String = ""
 var wood_gap: int = 0
 var wood_plan_reason: String = ""
+# Cutting on shares (WOOD4, meta "work_for_wood"; FamilyWood): the camp (building id, -1 none) a family with
+# the plan "work" cuts at, and the share of each haul that is its own. Written monthly with the plans.
+var wood_work_camp: int = -1
+var wood_work_share: float = 0.0
+# The cutter who held the camp when the contract was struck: a camp in other hands lapses it.
+var wood_work_cutter: int = -1
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
 var stores_share: Dictionary = {}

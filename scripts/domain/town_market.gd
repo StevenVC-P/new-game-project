@@ -187,7 +187,8 @@ static func get_obtainable(city: City, household: Household, good: String) -> in
 	# Only this good: its entry in get_wants and in each other family's get_offers, as scale() rounds them.
 	if not TownLedger.SHOWN_GOODS.has(good) and not get_workshop_inputs_beyond_shown(city, household).has(good):
 		return 0
-	var want: int = int(floor(float(maxi(0, get_want(city, household, good))) * get_market_share(household)))
+	var paid_in_work: int = FamilyWood.get_work_want(city, household) if good == "wood" else 0
+	var want: int = int(floor(float(maxi(0, get_want(city, household, good) - paid_in_work)) * get_market_share(household)))
 	if want <= 0 or good == "food":
 		return 0
 	var offered: int = 0
@@ -252,7 +253,11 @@ static func hold(city: City) -> void:
 		var effective: Dictionary = {}
 		var wanted: int = 0
 		for household: Household in ordered:
-			var can: int = mini(int((wants[household.id] as Dictionary).get(good, 0)), int(floor(float(budget[household.id]) / price)))
+			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
+			# WOOD4 S3: wood a family pays for in work counts in the demand above, not in what it buys.
+			if good == "wood" and FamilyWood.is_work_on(city):
+				wanted_units = int(floor(float(maxi(0, get_want(city, household, good) - FamilyWood.get_work_want(city, household))) * get_market_share(household)))
+			var can: int = mini(wanted_units, int(floor(float(budget[household.id]) / price)))
 			if can > 0:
 				effective[household.id] = can
 				wanted += can
@@ -442,7 +447,7 @@ static func get_wood_wants(city: City, ordered: Array[Household]) -> Dictionary:
 	var wants: Dictionary = {}
 	var already: Dictionary = _wood_bought_today.get(city.get_instance_id(), {})
 	for household: Household in ordered:
-		var units: int = int(floor(float(maxi(0, get_want(city, household, "wood"))) * get_market_share(household))) - int(already.get(household.id, 0))
+		var units: int = int(floor(float(maxi(0, get_want(city, household, "wood") - FamilyWood.get_work_want(city, household))) * get_market_share(household))) - int(already.get(household.id, 0))
 		if units > 0:
 			wants[household.id] = units
 	return wants

@@ -832,7 +832,7 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 	var saved: Dictionary = take_caches(town)
 	var wood: Dictionary = state["wood"]
 	var month_of_year: int = (town.get_day_of_year() - 1) / MONTH_DAYS
-	var plans: Dictionary = {"none": 0, "have": 0, "make": 0, "buy": 0, "draw": 0}
+	var plans: Dictionary = {"none": 0, "have": 0, "make": 0, "buy": 0, "work": 0, "draw": 0}
 	var gathering: int = 0
 	var woodcutters: int = 0
 	var gap_total: int = 0
@@ -854,12 +854,12 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 			var afford: int = int(floor(TownMarket.get_food_budget(town, household) / maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)))
 			buy_short += 1 if afford < household.wood_gap else 0
 			buy_broke += 1 if afford <= 0 else 0
-		if autumn and (household.wood_plan == FamilyWood.MAKE or household.wood_plan == FamilyWood.BUY or household.wood_plan == FamilyWood.DRAW):
+		if autumn and (household.wood_plan == FamilyWood.MAKE or household.wood_plan == FamilyWood.BUY or household.wood_plan == FamilyWood.WORK or household.wood_plan == FamilyWood.DRAW):
 			var keys: Array[String] = ["stance:" + TownRelease.get_stance(town, household)]
 			for value_id: String in WOOD_CULTURE_VALUES:
 				keys.append("%s:%s" % [value_id, "held" if HouseholdCharacter.get_strength(household, value_id) > 0 else "not"])
 			for key: String in keys:
-				var row: Dictionary = culture.get(key, {"make": 0, "buy": 0, "draw": 0})
+				var row: Dictionary = culture.get(key, {"make": 0, "buy": 0, "work": 0, "draw": 0})
 				row[household.wood_plan] = int(row[household.wood_plan]) + 1
 				culture[key] = row
 	var choice: Dictionary = read_wood_choices(town, wood)
@@ -965,7 +965,7 @@ func read_wood_choices(town: City, wood: Dictionary) -> Dictionary:
 		promised += float(pend[id])
 		received += float(recv.get(id, 0.0))
 	var row: Dictionary = {"cal_promised": snappedf(promised, 0.1), "cal_received": snappedf(received, 0.1), "cal_n": pend.size(),
-		"gap_fm": 0, "multi_open": 0, "real": 0, "draw": 0, "make": 0, "buy": 0}
+		"gap_fm": 0, "multi_open": 0, "real": 0, "draw": 0, "make": 0, "buy": 0, "work": 0}
 	recv.clear()
 	pend.clear()
 	if not FamilyWood.is_on(town):
@@ -982,7 +982,7 @@ func read_wood_choices(town: City, wood: Dictionary) -> Dictionary:
 		if ways.is_empty():
 			continue
 		var open: int = 0
-		for kind: String in FamilyWood.WAYS:
+		for kind: String in FamilyWood.get_ways(town):
 			open += 1 if bool(ways[kind]["possible"]) else 0
 		row["gap_fm"] = int(row["gap_fm"]) + 1
 		if open > 1:
@@ -1061,7 +1061,7 @@ func trace_wood(town: City, day: int) -> void:
 			"cover": snappedf(FamilyWood.get_draw_cover(household, household.wood_gap, FamilyWood.get_cover_share(town, household, pool, context, FamilyWood.get_horizon_days(household))), 0.1),
 			"draw_total": total, "stance": TownRelease.get_stance(town, household), "share": TownLedger.get_share(household, "wood"),
 			"risk": HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)}
-		for kind: String in FamilyWood.WAYS:
+		for kind: String in FamilyWood.get_ways(town):
 			var entry: Dictionary = ways[kind]
 			row[kind + "_ok"] = bool(entry["possible"])
 			row[kind + "_score"] = snappedf(float(entry["score"]), 0.01) if bool(entry["possible"]) else null
