@@ -56,9 +56,21 @@ func record(city: City, month: int, label: String) -> Dictionary:
 	var stock: Dictionary = {}
 	for good: String in ["food", "wood", "tools"]:
 		stock[good] = {"all": int(city.resources.get(good, 0)), "community": TownLedger.get_community(city, good)}
+	# TOOLW slice 1: the tools outlook (ToolOutlook, a pure reader), logged to replay it against the wall.
+	# cover_months is -1 when the town keeps up (no deficit); a negative balance is the deficit.
+	var outlook: Dictionary = ToolOutlook.read(city)
+	var cover: float = float(outlook["cover_months"])
+	var tools_outlook: Dictionary = {
+		"cover_months": snappedf(cover, 0.01) if not is_inf(cover) else -1.0,
+		"balance": snappedf(float(outlook["balance"]), 0.1), "per_maker": snappedf(float(outlook["per_maker"]), 0.01),
+		"use": snappedf(float(outlook["use"]), 0.1), "making": snappedf(float(outlook["making"]), 0.1),
+		"winter_share": snappedf(float(outlook["winter_share"]), 0.01), "makers": int(outlook["makers"]), "workplaces": int(outlook["workplaces"]),
+	}
 	return {
 		"label": label, "month": month, "people": city.get_total_population(), "households": city.households.size(),
 		"here_hh_people": here, "gone_hh_since_last_month": gone,
+		"cover_months": tools_outlook["cover_months"], "balance": tools_outlook["balance"], "per_maker": tools_outlook["per_maker"],
+		"tools_outlook": tools_outlook,
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),
 		"houses": city.buildings.filter(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == "house").size(),
