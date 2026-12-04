@@ -603,7 +603,10 @@ static func get_value_fit(city: City, household: Household) -> Dictionary:
 static func join_names(value_ids: Array) -> String:
 	var names: Array[String] = []
 	for value_id: String in value_ids:
-		names.append(CultureValues.get_display_name(value_id).to_lower())
+		# Two of a family's values may clash with the same town value; name it once.
+		var display: String = CultureValues.get_display_name(value_id).to_lower()
+		if not names.has(display):
+			names.append(display)
 	if names.size() <= 1:
 		return "".join(names)
 	return "%s and %s" % [", ".join(names.slice(0, names.size() - 1)), names.back()]
