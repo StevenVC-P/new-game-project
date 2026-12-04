@@ -546,9 +546,15 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 				values = CultureValues.get_defining_values(household.values, counts, city.households.size(), 3)
 				fit = get_value_fit(city, household)
 				brings = get_brings(city, household, holding)
-			return {"food_days": food_days, "leaving": leaving, "empty_houses": city.get_empty_house_building_ids().size(), "days_here": city.construction.day - int(record.get("arrived", city.construction.day)), "work": holding.type if holding != null else "", "values": values, "brings": brings, "shared": fit["shared"], "clashing": fit["clashing"], "town_values": fit["town_values"]}
+			var newcomer: Dictionary = {"food_days": food_days, "leaving": leaving, "empty_houses": city.get_empty_house_building_ids().size(), "days_here": city.construction.day - int(record.get("arrived", city.construction.day)), "work": holding.type if holding != null else "", "values": values, "brings": brings, "shared": fit["shared"], "clashing": fit["clashing"], "town_values": fit["town_values"]}
+			if ToolOutlook.is_on(city):
+				newcomer.merge(ToolOutlook.get_reading_fields(city))
+			return newcomer
 		SETTLER:
-			return {"food_days": food_days, "timber": int(city.resources.get("wood", 0)), "home_cost": int(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE).get("wood", 0)), "leaving": leaving}
+			var settler: Dictionary = {"food_days": food_days, "timber": int(city.resources.get("wood", 0)), "home_cost": int(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE).get("wood", 0)), "leaving": leaving}
+			if ToolOutlook.is_on(city):
+				settler.merge(ToolOutlook.get_reading_fields(city))
+			return settler
 		RELIEF:
 			var community: int = TownLedger.get_community(city, "food")
 			var family: Household = city.get_household_by_id(int(record["household"]))
@@ -793,7 +799,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "A family would settle here, if there were a home", "lines": [
 				"Families from the region are looking for a place, and no house stands empty.",
 				"A home costs timber and builders' days. A new family brings hands, mouths and its own values.",
-				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])]], "answers": ["Build a home for newcomers", "Not now"]}
+				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])]] + get_tools_lines(settler), "answers": ["Build a home for newcomers", "Not now"]}
 		CALLING:
 			var building_type: String = str(record["building"])
 			var holding: Building = FamilyInitiative.get_holding(city, household)
@@ -846,6 +852,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				fit_parts.append("Where the town is %s, they are %s" % [join_names(reading["town_values"]), join_names(reading["clashing"])])
 			if not fit_parts.is_empty():
 				lines.insert(at, ". ".join(fit_parts) + ".")
+			lines.append_array(get_tools_lines(reading))
 			# FL3: brought to the council after living here a while, so turning it away costs more.
 			if record.has("arrived"):
 				var work: String = str(reading["work"])
@@ -855,6 +862,13 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				lines.append("Turned away, they leave at once and the house stands empty.")
 			return {"title": "%s %s and asks to stay" % [name, "lives here" if record.has("arrived") else "has arrived"], "lines": lines, "answers": ["Welcome them", "Turn them away"]}
 	return {"title": name, "lines": [], "answers": ANSWERS[str(record["kind"])]}
+
+# The tools line an arrival's card adds under `tools_outlook`: [] when the reading has none.
+static func get_tools_lines(reading: Dictionary) -> Array:
+	if not reading.has("tools_months"):
+		return []
+	var line: String = ToolOutlook.describe_for_arrival(reading)
+	return [] if line == "" else [line]
 
 static func get_council_lines(city: City) -> Array:
 	var lines: Array = ["The season turns. Set the town's course: the tax, how much the community gives back, the priority and its guiding wisdom."]

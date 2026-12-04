@@ -75,7 +75,7 @@ const LOCKED_TIERS: Dictionary = {
 }
 # What the "no" a by-law can give instead of asking says, per kind.
 const OTHERWISE_NAMES: Dictionary = {TownPetitions.NEWCOMER: "turn them away", TownPetitions.SETTLER: "not now", TownPetitions.RELIEF: "refuse", TownPetitions.WORK: "decline", TownPetitions.CALLING: "not now"}
-const READING_NAMES: Dictionary = {"days": "days", "leaving": "families leaving", "work": "has work here", "grants": "relief before", "shortage": "shortage", "essential": "spares essential work", "after": "food made after", "covered": "good covered", QUOTA: "quota", BUDGET: "budget"}
+const READING_NAMES: Dictionary = {"days": "days", "leaving": "families leaving", "work": "has work here", "grants": "relief before", "shortage": "shortage", "essential": "spares essential work", "after": "food made after", "covered": "good covered", "tools": "tools cover", QUOTA: "quota", BUDGET: "budget"}
 const SIGNAL_NAMES: Dictionary = {"water": "a family walks far for its water", "input": "a workshop is short of its input", "travel": "work lies far from the stores", "succession": "a workplace waits for its successor"}
 const ESSENTIAL: Array[String] = [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS]
 
@@ -209,8 +209,13 @@ static func has_meeting_hall(city: City) -> bool:
 static func answers(city: City, kind: String) -> bool:
 	return is_on(city) and city.policies.has(kind) and get_state(city, kind) == ACTIVE
 
-static func get_readings(kind: String) -> Array:
-	return EconomyBalance.POLICY_READINGS.get(kind, [])
+# The readings a kind's rule may test. With `tools_outlook` the newcomer and settler rules also have
+# "tools" (the months the tools hold); without it, or with no city given, they don't.
+static func get_readings(kind: String, city: City = null) -> Array:
+	var readings: Array = EconomyBalance.POLICY_READINGS.get(kind, [])
+	if city != null and ToolOutlook.is_on(city) and (kind == TownPetitions.NEWCOMER or kind == TownPetitions.SETTLER):
+		return readings + ["tools"]
+	return readings
 
 # The settings a kind's rule has beyond its conditions (QUOTA, BUDGET).
 static func get_extras(kind: String) -> Array[String]:
@@ -253,9 +258,9 @@ static func get_setting(city: City, kind: String, setting: String) -> int:
 # The rule in one line: "Welcome while food holds 30 days counting them, else bring it to me".
 static func describe_rule(city: City, kind: String) -> String:
 	var rule: Dictionary = city.policies.get(kind, {})
-	var conditions: Dictionary = rule.get("conditions", {get_readings(kind)[0]: get_default(kind, get_readings(kind)[0])})
+	var conditions: Dictionary = rule.get("conditions", {get_readings(kind, city)[0]: get_default(kind, get_readings(kind, city)[0])})
 	var parts: Array[String] = []
-	for reading: String in get_readings(kind):
+	for reading: String in get_readings(kind, city):
 		if conditions.has(reading):
 			parts.append(describe_condition(kind, reading, int(conditions[reading])))
 			if kind == TownPetitions.SETTLER and reading == "days":
@@ -291,6 +296,8 @@ static func describe_condition(kind: String, reading: String, value: int) -> Str
 			return "a food producer leaving still leaves %d%% of what the town eats" % value
 		"covered":
 			return "another maker leaving, its good still covers the season"
+		"tools":
+			return "tools hold %d months or more" % value
 	return reading
 
 # --- Deciding ------------------------------------------------------------------------------------
@@ -336,7 +343,7 @@ static func decide(city: City, record: Dictionary, today: int, allow_fallback: b
 static func get_why_not(city: City, kind: String, reading: Dictionary) -> String:
 	var rule: Dictionary = city.policies.get(kind, {})
 	var conditions: Dictionary = rule.get("conditions", {})
-	for id: String in get_readings(kind):
+	for id: String in get_readings(kind, city):
 		if not conditions.has(id):
 			continue
 		var why: String = test_condition(kind, id, int(conditions[id]), reading)
@@ -380,6 +387,10 @@ static func test_condition(kind: String, id: String, value: int, reading: Dictio
 		"after":
 			if str(reading["good"]) == TownInfluence.ACTIVITY_FOOD and roundi(100.0 * float(reading["after"])) < value:
 				return "the town would make %d%% of what it eats; your rule asks for %d%%" % [roundi(100.0 * float(reading["after"])), value]
+		"tools":
+			# A reading without the field (the switch since turned off) holds.
+			if reading.has("tools_months") and not bool(reading["tools_keeps_up"]) and float(reading["tools_months"]) < float(value):
+				return "the tools would hold about %d months at this size; your rule asks for %d" % [floori(float(reading["tools_months"])), value]
 		"covered":
 			if str(reading["good"]) != "" and str(reading["good"]) != TownInfluence.ACTIVITY_FOOD and not bool(reading["covered"]):
 				return "the town would run short of %s within the season" % str(TownPetitions.WORK_NAMES.get(str(reading["good"]), reading["good"]))
@@ -519,7 +530,7 @@ static func change(city: City, data: Dictionary) -> bool:
 		"set":
 			if not rule.is_empty():
 				return false
-			var first: String = get_readings(kind)[0]
+			var first: String = get_readings(kind, city)[0]
 			city.policies[kind] = {"answer": TownPetitions.ANSWERS[kind][0], "conditions": {first: get_default(kind, first)}, "otherwise": ASK, "set_day": city.construction.day, "suspended": false, "review": "", "reviewing": false}
 			return true
 		"remove":
@@ -527,7 +538,7 @@ static func change(city: City, data: Dictionary) -> bool:
 	if rule.is_empty():
 		return false
 	var village: bool = is_unlocked(city, VILLAGE)
-	var reading: String = str(data.get("reading", get_readings(kind)[0]))
+	var reading: String = str(data.get("reading", get_readings(kind, city)[0]))
 	var conditions: Dictionary = rule["conditions"]
 	var extra: bool = get_extras(kind).has(reading)
 	match str(data.get("change", "")):
@@ -554,7 +565,7 @@ static func change(city: City, data: Dictionary) -> bool:
 					return false
 				rule[reading] = get_default(kind, reading)
 			else:
-				if not get_readings(kind).has(reading) or conditions.has(reading):
+				if not get_readings(kind, city).has(reading) or conditions.has(reading):
 					return false
 				conditions[reading] = get_default(kind, reading)
 		"drop":
@@ -563,7 +574,7 @@ static func change(city: City, data: Dictionary) -> bool:
 					return false
 				rule[reading] = -1
 			else:
-				if reading == get_readings(kind)[0] or not conditions.erase(reading):
+				if reading == get_readings(kind, city)[0] or not conditions.erase(reading):
 					return false
 		"otherwise":
 			var to: String = str(data.get("to", ""))

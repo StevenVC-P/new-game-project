@@ -733,7 +733,9 @@ const POLICY_NOTICES_SHOWN: int = 3
 # - essential: the backer's own work isn't food, wood or tools (1: required);
 # - after: a food producer leaving for its calling still leaves the town making this percent of what
 #   it eats (the wise stand-in's 110);
-# - covered: a maker of anything else leaving, the good still covers the season (1: required).
+# - covered: a maker of anything else leaving, the good still covers the season (1: required);
+# - tools (TOOLW, with `tools_outlook`; the newcomer and settler rules, a fourth for the newcomer):
+#   the tools in store hold at least this many months at today's size (ToolOutlook; a town that keeps up passes).
 # A newcomer quota welcomes at most N a year by rule (POLICY_QUOTA_STEPS; 0 closes the town, as the
 # Settlement Act's removal did); relief's budget gives at most B days of the town's eating a season
 # (POLICY_BUDGET_STEPS), the Poor Relief Act's yearly rate made seasonal. Both are game conventions
@@ -754,8 +756,9 @@ const POLICY_READING_STEPS: Dictionary = {
 	"essential": [1],
 	"after": [90, 100, 110, 125, 150],
 	"covered": [1],
+	"tools": TOOL_OUTLOOK_READING_STEPS,
 }
-const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30}
+const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30, "tools": TOOL_OUTLOOK_READING_DEFAULT}
 const POLICY_QUOTA_STEPS: Array[int] = [0, 1, 2, 3, 4, 6, 8]
 const POLICY_DEFAULT_QUOTA: int = 3
 const POLICY_BUDGET_STEPS: Array[int] = [2, 5, 10, 15, 20, 30]
@@ -891,6 +894,11 @@ static func get_fence_work_days(size: Vector2i) -> float:
 const TOOL_OUTLOOK_WARN_MONTHS: float = 24.0
 # The nearer threshold the deficit work petition will use (slice 3); the replay reports both.
 const TOOL_WORK_PETITION_MONTHS: float = 12.0
+# The tools reading of the newcomer and settler by-laws (slice 2): "tools hold at least this many
+# months", set in these steps and added at the default. A town that keeps up reads the cap.
+const TOOL_OUTLOOK_READING_STEPS: Array[int] = [6, 12, 24, 36]
+const TOOL_OUTLOOK_READING_DEFAULT: int = 12
+const TOOL_OUTLOOK_READING_CAP: float = 120.0
 
 # --- Building materials (sprint S4) ---
 # Homes and proper buildings may be built of timber (the costs above), of rough stone, or of dressed

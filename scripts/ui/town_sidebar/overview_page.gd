@@ -332,13 +332,22 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			cards.append(make_card(70, SP.TONE_CAUTION, "Food stores are falling", ["%d days of food left at today's rate." % int(floor(float(food["values"]["days_stored"])))], [FARM_BUTTON]))
 
 	var tools: Dictionary = pressure["tools"]
-	if tools["severity"] == "danger" or tools["severity"] == "warning":
+	# TOOLW: with `tools_outlook` the warning level is the outlook's card (below), which reads the balance and
+	# the months the store lasts; the danger card stays as it is.
+	var outlook_card: bool = ToolOutlook.is_on(city)
+	if tools["severity"] == "danger" or (tools["severity"] == "warning" and not outlook_card):
 		var danger: bool = tools["severity"] == "danger"
 		var lines: Array = ["%d tools stored; workplaces use them for upkeep." % int(resources["tools"])]
 		var buttons: Array = [TOOL_MENDER_BUTTON]
 		if families_lead:
 			buttons = get_tool_responses(city, lines)
 		cards.append(make_card(75 if danger else 50, SP.TONE_ALERT if danger else SP.TONE_CAUTION, "Tools are running out" if danger else "Tools are low", lines, buttons))
+	elif outlook_card:
+		var outlook: Dictionary = ToolOutlook.read_cached(city)
+		if ToolOutlook.is_short(outlook):
+			var lines: Array = ToolOutlook.get_lines(outlook)
+			var buttons: Array = get_tool_responses(city, lines, true) if families_lead else [TOOL_MENDER_BUTTON]
+			cards.append(make_card(50, SP.TONE_CAUTION, "Tools will run short", lines, buttons))
 
 	var fuel: Dictionary = get_fuel_card(city)
 	if not fuel.is_empty():
@@ -742,14 +751,17 @@ static func get_food_responses(city: City, lines: Array) -> Array:
 	return buttons
 
 # What the player could do about tools, with what each costs.
-static func get_tool_responses(city: City, lines: Array) -> Array:
-	var use: int = roundi(FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_TOOLS, FamilyInitiative.SHORTAGE_HORIZON_DAYS))
-	if use > 0:
-		lines.append("The town's workplaces will use about %d in the coming season." % use)
+static func get_tool_responses(city: City, lines: Array, outlook_lines: bool = false) -> Array:
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS)
-	lines.append("No one makes tools." if makers == 0 else "%d famil%s make tools." % [makers, "y" if makers == 1 else "ies"])
+	# The outlook card (TOOLW) has said what is used and made; and it offers the answers while some
+	# families make tools too, since the deficit is the trouble there.
+	if not outlook_lines:
+		var use: int = roundi(FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_TOOLS, FamilyInitiative.SHORTAGE_HORIZON_DAYS))
+		if use > 0:
+			lines.append("The town's workplaces will use about %d in the coming season." % use)
+		lines.append("No one makes tools." if makers == 0 else "%d famil%s make tools." % [makers, "y" if makers == 1 else "ies"])
 	var buttons: Array = []
-	if makers == 0:
+	if makers == 0 or outlook_lines:
 		add_appeal_response(city, TownInfluence.ACTIVITY_TOOLS, "Ask someone to take up toolmaking", lines, buttons)
 		if has_free_family(city):
 			lines.append("A tool mender you plan costs nothing to build; a family free to work may take it.")

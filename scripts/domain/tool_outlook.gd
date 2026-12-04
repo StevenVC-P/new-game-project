@@ -56,3 +56,61 @@ static func get_winter_share(city: City, making_open: float) -> float:
 # The card's test: a negative balance and cover under `months`.
 static func is_short(outlook: Dictionary, months: float = EconomyBalance.TOOL_OUTLOOK_WARN_MONTHS) -> bool:
 	return float(outlook["balance"]) < 0.0 and float(outlook["cover_months"]) < months
+
+# --- Switches (city metas, off by default; no saved fields) ---
+const OUTLOOK_META: String = "tools_outlook"
+const WORK_META: String = "tools_deficit_work"
+
+static func is_on(city: City) -> bool:
+	return city.has_meta(OUTLOOK_META)
+
+static func is_work_on(city: City) -> bool:
+	return city.has_meta(WORK_META)
+
+# --- The surfaces' reading, kept for the day ---
+# The status bar and the sidebar ask every frame, so one reading serves a day. Not saved: it is
+# rebuilt after a load, and `clear_cache` lets a test read a town it has just changed.
+static var _cache: Dictionary = {}
+static var _cache_key: String = ""
+
+static func read_cached(city: City) -> Dictionary:
+	var key: String = "%d:%d:%d:%d:%d" % [city.get_instance_id(), city.construction.day, int(city.resources.get(TownInfluence.ACTIVITY_TOOLS, 0)), city.buildings.size(), city.households.size()]
+	if key != _cache_key:
+		_cache = read(city)
+		_cache_key = key
+	return _cache
+
+static func clear_cache() -> void:
+	_cache = {}
+	_cache_key = ""
+
+# What a workplace draws a month, on average (what one more family's work adds to upkeep).
+static func get_per_workplace(outlook: Dictionary) -> float:
+	return float(outlook["use"]) / float(outlook["workplaces"]) if int(outlook["workplaces"]) > 0 else 0.0
+
+# The numbers the newcomer and settler cards and the by-laws read (uncached: a decision reads the town as it stands): {"tools_months" (capped, so it saves
+# as a plain number), "tools_keeps_up", "tools_per_family"}.
+static func get_reading_fields(city: City) -> Dictionary:
+	var outlook: Dictionary = read(city)
+	var keeps_up: bool = not (float(outlook["balance"]) < 0.0)
+	return {"tools_months": EconomyBalance.TOOL_OUTLOOK_READING_CAP if keeps_up else minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP), "tools_keeps_up": keeps_up, "tools_per_family": get_per_workplace(outlook), "tools_use": float(outlook["use"])}
+
+# The card's lines (the overview card and the status chip's tooltip).
+static func get_lines(outlook: Dictionary) -> Array:
+	var lines: Array = []
+	var making: String = "no one makes tools" if int(outlook["makers"]) == 0 else "toolmakers make about %d" % roundi(float(outlook["making"]))
+	var winter: float = float(outlook["winter_share"])
+	if int(outlook["makers"]) > 0 and winter < 1.0:
+		making += ", and %s in winter while the hearths need the wood" % ("none" if winter <= 0.0 else "fewer")
+	lines.append("Workplaces use about %d tools a month; %s. The %d tools in store last about %d months at this size." % [roundi(float(outlook["use"])), making, int(outlook["tools"]), floori(float(outlook["cover_months"]))])
+	if float(outlook["per_maker"]) > 0.0:
+		lines.append("One toolmaker keeps about %d workplaces in tools; the town has %d." % [maxi(1, roundi(float(outlook["per_maker"]))), int(outlook["workplaces"])])
+	return lines
+
+# The line a newcomer's or settler's card adds, "" when nothing is worth saying.
+static func describe_for_arrival(fields: Dictionary) -> String:
+	if not bool(fields["tools_keeps_up"]):
+		return "Tools hold about %d months; each family's work adds about %.1f a month to upkeep." % [floori(float(fields["tools_months"])), float(fields["tools_per_family"])]
+	if float(fields["tools_use"]) > 0.0:
+		return "The toolmakers keep up with the workplaces' use of tools."
+	return ""

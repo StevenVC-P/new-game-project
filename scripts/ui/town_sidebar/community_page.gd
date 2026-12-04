@@ -138,12 +138,12 @@ static func get_policy_detail(city: City, kind: String) -> Array:
 		var note: String = "A by-law, kept in the meeting hall; what it doesn't decide comes to you." if TownPolicies.get_tier(kind) == TownPolicies.VILLAGE else "A Hamlet rule only says yes; what it doesn't decide comes to you."
 		return [{"kind": "card", "title": "A %s" % TownPolicies.RULE_NAMES[kind], "lines": ["It would start as: " + TownPolicies.describe_rule(city, kind) + "."], "muted": [note], "buttons": [{"text": "Set this rule", "action": policy_action(kind, "set")}]}]
 	var conditions: Dictionary = rule.get("conditions", {})
-	var first: String = TownPolicies.get_readings(kind)[0]
+	var first: String = TownPolicies.get_readings(kind, city)[0]
 	var lines: Array = []
 	var buttons: Array = []
 	if str(rule.get("review", "")) != "":
 		buttons.append({"text": "Keep it as it is", "action": policy_action(kind, "keep")})
-	for reading: String in TownPolicies.get_readings(kind):
+	for reading: String in TownPolicies.get_readings(kind, city):
 		if not conditions.has(reading):
 			continue
 		var value: int = int(conditions[reading])
@@ -166,7 +166,7 @@ static func get_policy_detail(city: City, kind: String) -> Array:
 	lines.append("When it doesn't hold: %s." % ("bring it to me" if otherwise == TownPolicies.ASK else TownPolicies.OTHERWISE_NAMES[kind]))
 	var muted: Array = ["Changes take effect at once."]
 	if village:
-		for reading: String in TownPolicies.get_readings(kind):
+		for reading: String in TownPolicies.get_readings(kind, city):
 			if not conditions.has(reading):
 				buttons.append({"text": "Add: %s" % TownPolicies.READING_NAMES[reading], "action": policy_action(kind, "add", 0, reading)})
 		for extra: String in TownPolicies.get_extras(kind):
