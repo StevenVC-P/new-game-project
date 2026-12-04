@@ -50,11 +50,22 @@ const MAKE: String = "make"
 const BUY: String = "buy"
 const DRAW: String = "draw"
 const WAYS: Array[String] = [MAKE, BUY, DRAW]
+# WOOD4 (S2): a fourth way beside them, under the meta "work_for_wood": cutting on shares at a woodcutter's camp.
+const WORK: String = "work"
+const META_WORK: String = "work_for_wood"
+const WAYS_WITH_WORK: Array[String] = [MAKE, BUY, WORK, DRAW]
 
 # Whether the reckoning runs: the meta, and a town where it means something (a compact gives families
 # goods of their own, fuel burns, families' own economy is on).
 static func is_on(city: City) -> bool:
 	return city.has_meta(META) and TownCompact.is_set(city) and TownFuel.is_on(city) and HouseholdEconomy.is_on(city)
+
+# Whether families may cut on shares: "work_for_wood", which needs the reckoning.
+static func is_work_on(city: City) -> bool:
+	return city.has_meta(META_WORK) and is_on(city)
+
+static func get_ways(city: City) -> Array[String]:
+	return WAYS_WITH_WORK if is_work_on(city) else WAYS
 
 # Whether any family has a plan yet (before the first month's reckoning nothing reads it).
 static func has_plans(city: City) -> bool:
@@ -182,15 +193,20 @@ static func get_make(city: City, household: Household) -> Dictionary:
 	if per_day <= 0.0:
 		result["out"] = "it has no hands to spare for gathering"
 		return result
-	var lost: float = 0.0
-	var good: String = HouseholdEconomy.get_holding_output(holding)
-	if good != "":
-		var made: float = city.get_base_building_output_amount(holding.type) * city.get_family_labor_factor(household) * HouseholdEconomy.get_output_factor(city, household, holding.type) * city.land.get_reach_factor(holding)
-		lost = made * (1.0 - TownCompact.get_rate(city, good)) * TownMarket.get_price(city, good)
+	var lost: float = get_lost_per_day(city, household, holding)
 	result["possible"] = true
 	result["per_day"] = per_day
 	result["per_wood"] = lost / per_day
 	return result
+
+# The food a day of side time costs a family: what its holding would have made that day at its kept share and
+# the good's market price. Nothing when the holding makes nothing of its own to give up.
+static func get_lost_per_day(city: City, household: Household, holding: Building) -> float:
+	var good: String = HouseholdEconomy.get_holding_output(holding)
+	if good == "":
+		return 0.0
+	var made: float = city.get_base_building_output_amount(holding.type) * city.get_family_labor_factor(household) * HouseholdEconomy.get_output_factor(city, household, holding.type) * city.land.get_reach_factor(holding)
+	return made * (1.0 - TownCompact.get_rate(city, good)) * TownMarket.get_price(city, good)
 
 # Buying: {"possible", "units", "price" (what it pays a unit), "out"}. Up to its food budget and what
 # others offer, as the market day limits it (TownMarket.hold). Computed from the offers directly, not
@@ -248,7 +264,9 @@ static func get_context(city: City) -> Dictionary:
 		var units: int = int(floor(float(maxi(0, int(TownMarket.get_offers(city, household).get("wood", 0)))) * TownMarket.get_market_share(household)))
 		offers[household.id] = units
 		offered += units
-	return {"supply": {}, "offers": offers, "offered": offered}
+	# "rejected" (families turned away by every camp that would take them this month, work_for_wood) and
+	# "neighbours" (a cutter's neighbours' ids, filled as asked) belong to the pass, as the rest does.
+	return {"supply": {}, "offers": offers, "offered": offered, "rejected": {}, "neighbours": {}}
 
 # The families whose hearths draw on the store, as a pool: {"ids" (id -> true), "all" (every family
 # with a gap), "need" (horizon days -> their need of the store over it, filled as asked)}.
@@ -297,6 +315,317 @@ static func get_saved_pool(city: City) -> Dictionary:
 			ids[household.id] = true
 	return make_pool(ids)
 
+# --- Work for wood (WOOD4 S2; docs/sprint/briefs/WOOD4_work_for_wood.md) -------------------------
+# The fourth way, under the meta "work_for_wood": a family with side time and no wood goes to a woodcutter's
+# camp and cuts on shares. A day of its side time fells what gathering would, at the camp's felling factor, less
+# the walk there; every whole unit is split as it is cut (the family's part to the family as gathered wood is,
+# the cutter's part through the compact like the rest of its cutting), so nothing is owed either way. The
+# family takes no less than that time would have earned at its own work; above it the bargain follows each
+# side's weight: haggling, and for the cutter wood's price over its base. Each camp chooses its helpers by its
+# own culture and ties (at most EconomyBalance.WOOD_HANDS_PER_CAMP), and families it turns away plan another way.
+
+# Producing camps with trees to fell, in id order, each {"building", "cutter", "factor"}; worked out once per
+# pass (the context).
+static func get_camps(city: City, context: Dictionary) -> Array:
+	if not context.has("camps"):
+		var camps: Array = []
+		for building: Building in city.woodland.get_woodcutters():
+			if building.assigned_household_id < 0:
+				continue
+			var cutter: Household = city.get_household_by_id(building.assigned_household_id)
+			if cutter == null:
+				continue
+			var factor: float = city.woodland.get_felling_factor(building)
+			if factor > 0.0:
+				camps.append({"building": building, "cutter": cutter, "factor": factor})
+		camps.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["building"] as Building).id < (b["building"] as Building).id)
+		context["camps"] = camps
+	return context["camps"]
+
+# The camps a family asks, nearest to its home first (ties in id order), at most WOOD_CAMPS_ASKED.
+static func get_asked_camps(city: City, household: Household, context: Dictionary) -> Array:
+	var camps: Array = []
+	for entry: Dictionary in get_camps(city, context):
+		if (entry["cutter"] as Household) != household:
+			camps.append(entry)
+	if city.logistics.has_map():
+		var home: Vector2i = city.logistics.get_home_tile(household)
+		var near: Dictionary = {}
+		for entry: Dictionary in camps:
+			var camp: Building = entry["building"]
+			near[camp.id] = (TownLogistics.center_tile(camp.tile, camp.size) - home).length_squared()
+		camps.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var da: int = int(near[(a["building"] as Building).id])
+			var db: int = int(near[(b["building"] as Building).id])
+			return da < db or (da == db and (a["building"] as Building).id < (b["building"] as Building).id))
+	return camps.slice(0, EconomyBalance.WOOD_CAMPS_ASKED)
+
+# The walk from a family's home to a camp, as a worker's commute is (TownLogistics.route_between, cached with
+# the commute routes). INF when there is no way.
+static func get_commute_effort(city: City, household: Household, camp: Building) -> float:
+	var logistics: TownLogistics = city.logistics
+	if not logistics.has_map():
+		return 0.0
+	var home: Vector2i = logistics.get_home_tile(household)
+	if home.x < 0:
+		return 0.0
+	logistics.ensure_ready()
+	logistics.refresh_cache()
+	var key: Array = [camp.id, household.id, home]
+	if not logistics.commute_cache.has(key):
+		logistics.commute_cache[key] = logistics.route_between(home, TownLogistics.center_tile(camp.tile, camp.size))
+	return float(logistics.commute_cache[key]["effort"])
+
+# The share of a day the walk to a camp and back takes (a way that is not there takes all of it).
+static func get_commute_share(city: City, household: Household, camp: Building) -> float:
+	var effort: float = get_commute_effort(city, household, camp)
+	if is_inf(effort):
+		return 1.0
+	return minf(2.0 * effort / EconomyBalance.DAY_EFFORT_TILES, EconomyBalance.MAX_TRAVEL_SHARE)
+
+# Wood a day of full side time cuts at a camp: what gathering fells a day, at the camp's felling factor, less
+# the day's walk.
+static func get_work_haul(city: City, household: Household, factor: float, commute_share: float) -> float:
+	return city.get_base_building_output_amount("woodcutter") * EconomyBalance.TIER0_OUTPUT_FRACTION * city.get_family_labor_factor(household) * HouseholdEconomy.get_output_factor(city, household, "woodcutter") * HouseholdEffort.get_output_factor(city, household) * factor * (1.0 - commute_share)
+
+# The bargain at one camp for a family with a holding: {"ok", "why", "haul" (wood a day at full side time),
+# "least" (the family's least share), "share" (its share), "per_wood" (food its time costs per wood it
+# receives), "price"}.
+#   least = what its side time would have made at its own work, in wood at today's price, over the haul;
+#   share = least + (1 - least) x w_hand / (w_hand + w_cutter), the weights being the two sides' haggling, and
+#           the cutter's raised by wood's price over its base when above it.
+# No deal when least reaches 1: that time is worth more at home.
+static func get_deal(city: City, household: Household, entry: Dictionary) -> Dictionary:
+	var camp: Building = entry["building"]
+	var cutter: Household = entry["cutter"]
+	var deal: Dictionary = {"ok": false, "why": "", "haul": 0.0, "least": 0.0, "share": 0.0, "per_wood": 0.0, "price": 0.0}
+	var commute: float = get_commute_share(city, household, camp)
+	if commute >= 1.0:
+		deal["why"] = "there is no way to the camp"
+		return deal
+	var haul: float = get_work_haul(city, household, float(entry["factor"]), commute)
+	if haul <= 0.0:
+		deal["why"] = "it has no hands to spare"
+		return deal
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	var lost: float = get_lost_per_day(city, household, holding) if holding != null else 0.0
+	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	var base: float = maxf(TownMarket.get_base_price("wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	var least: float = lost / (price * haul)
+	if least >= 1.0:
+		deal["why"] = "its time is worth more at its own work"
+		return deal
+	var w_hand: float = TownMarket.get_haggle_weight(household)
+	var w_cutter: float = TownMarket.get_haggle_weight(cutter) * maxf(1.0, price / base)
+	var share: float = least + (1.0 - least) * w_hand / (w_hand + w_cutter)
+	deal["ok"] = true
+	deal["haul"] = haul
+	deal["least"] = least
+	deal["share"] = share
+	deal["per_wood"] = lost / (share * haul)
+	deal["price"] = price
+	return deal
+
+# Whether a household is among a cutter's neighbours (TownSocial's grid; none without it), the cutter's
+# neighbours worked out once a pass.
+static func is_neighbour(city: City, cutter: Household, other: Household, context: Dictionary) -> bool:
+	if city.social == null:
+		return false
+	var table: Dictionary = context["neighbours"] if context.has("neighbours") else {}
+	if not table.has(cutter.id):
+		var ids: Dictionary = {}
+		for neighbour: Household in city.social.get_neighbours(cutter):
+			ids[neighbour.id] = true
+		table[cutter.id] = ids
+	return (table[cutter.id] as Dictionary).has(other.id)
+
+# A cutter's own reckoning of taking a family's hands at its camp: {"takes", "score", "terms", "why"}. Culture
+# decides first: a coin-minded cutter wants food, not hands, and refuses; an insular one takes only kin and
+# neighbours. For the rest, scored terms: the rent its part of the haul brings (after the compact's rate, at the
+# price over base); acquisitive takes what work brings; sharing helps its own people; the values the two share
+# and clash on; a grievance against the family; and the seeded unknown every family decision carries.
+static func get_hands_offer(city: City, cutter: Household, hand: Household, deal: Dictionary, context: Dictionary) -> Dictionary:
+	var terms: Array = []
+	if HouseholdCharacter.get_strength(cutter, "coin_minded") > 0:
+		return {"takes": false, "score": -INF, "terms": terms, "why": "it wants food, not hands"}
+	var kin: bool = HouseholdMemory.is_kin(cutter, hand)
+	var own: bool = kin or is_neighbour(city, cutter, hand, context)
+	if HouseholdCharacter.get_strength(cutter, "insular") > 0 and not own:
+		return {"takes": false, "score": -INF, "terms": terms, "why": "it keeps its camp to kin and neighbours"}
+	var base: float = maxf(TownMarket.get_base_price("wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	var rent: float = EconomyBalance.WOOD_HANDS_RENT_WEIGHT * (1.0 - float(deal["share"])) * (1.0 - TownCompact.get_rate(city, "wood")) * float(deal["price"]) / base
+	FamilyInitiative.add(terms, rent, "its part of the haul pays it")
+	add_value(terms, cutter, "acquisitive", EconomyBalance.WOOD_HANDS_ACQUISITIVE_WEIGHT, "it takes what the work brings")
+	if own:
+		add_value(terms, cutter, "sharing", EconomyBalance.WOOD_HANDS_SHARING_WEIGHT, "it helps its own people")
+	var held: Array[String] = HouseholdCharacter.get_held_values(cutter)
+	var theirs: Array[String] = HouseholdCharacter.get_held_values(hand)
+	var shared: int = 0
+	var clashing: int = 0
+	for value_id: String in held:
+		if theirs.has(value_id):
+			shared += 1
+		var opposite: String = HouseholdCharacter.get_opposite(value_id)
+		if opposite != "" and theirs.has(opposite):
+			clashing += 1
+	shared = mini(shared, EconomyBalance.WOOD_HANDS_VALUE_CAP)
+	clashing = mini(clashing, EconomyBalance.WOOD_HANDS_VALUE_CAP)
+	if shared > 0:
+		FamilyInitiative.add(terms, EconomyBalance.WOOD_HANDS_SHARED_VALUE_WEIGHT * float(shared), "they hold to the same ways")
+	if clashing > 0:
+		FamilyInitiative.add(terms, -EconomyBalance.WOOD_HANDS_CLASH_WEIGHT * float(clashing), "their ways clash")
+	var tie: Dictionary = HouseholdMemory.get_tie(cutter, hand.id)
+	if not tie.is_empty() and str(tie.get("grievance", "")) != "":
+		FamilyInitiative.add(terms, -EconomyBalance.WOOD_HANDS_GRIEVANCE_WEIGHT, "it holds a grievance (%s)" % str(tie["grievance"]))
+	var score: float = FamilyInitiative.sum(terms) + FamilyInitiative.get_noise(city, cutter, "wood_hands:%d" % hand.id)
+	var takes: bool = score >= EconomyBalance.WOOD_HANDS_ACCEPT_AT
+	var why: String = ""
+	if not takes:
+		var against: Array[String] = FamilyInitiative.get_reasons(terms, false, 1)
+		why = against[0] if not against.is_empty() else "it sees little in the hands"
+	return {"takes": takes, "score": score, "terms": terms, "why": why}
+
+# The work way for one family: {"possible", "out", "offers"}. Offers are the camps that would take its hands,
+# nearest first: {"camp_id", "cutter_id", "share", "least", "haul", "per_wood", "price", "score"}.
+static func get_work(city: City, household: Household, context: Dictionary) -> Dictionary:
+	var result: Dictionary = {"possible": false, "out": "", "offers": []}
+	if city.logistics.has_map() and household.residence_building_id < 0:
+		result["out"] = "it has no home to cut from"
+		return result
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null or household.labor_capacity <= 0 or city.has_meta("economy_no_secondary"):
+		result["out"] = "it has no work of its own to give side time from"
+		return result
+	if HouseholdEconomy.get_holding_output(holding) == TownInfluence.ACTIVITY_WOOD:
+		result["out"] = "it already cuts wood, and that is counted in what it has"
+		return result
+	var asked: Array = get_asked_camps(city, household, context)
+	if asked.is_empty():
+		result["out"] = "no woodcutter works in the town"
+		return result
+	if (context["rejected"] as Dictionary).has(household.id):
+		result["out"] = "the camps that would take its hands have their helpers"
+		return result
+	var refusals: Array[String] = []
+	var offers: Array = []
+	for entry: Dictionary in asked:
+		var camp: Building = entry["building"]
+		var cutter: Household = entry["cutter"]
+		var name: String = city.get_household_label(cutter.id)
+		var deal: Dictionary = get_deal(city, household, entry)
+		if not bool(deal["ok"]):
+			refusals.append("%s's camp: %s" % [name, deal["why"]])
+			continue
+		var offer: Dictionary = get_hands_offer(city, cutter, household, deal, context)
+		if not bool(offer["takes"]):
+			refusals.append("%s would not take its hands (%s)" % [name, offer["why"]])
+			continue
+		offers.append({"camp_id": camp.id, "cutter_id": cutter.id, "share": deal["share"], "least": deal["least"], "haul": deal["haul"], "per_wood": deal["per_wood"], "price": deal["price"], "score": offer["score"]})
+	if offers.is_empty():
+		result["out"] = "no woodcutter will take its hands (%s)" % "; ".join(refusals)
+		return result
+	result["possible"] = true
+	result["offers"] = offers
+	return result
+
+# What a share of the haul covers of a family's gap over its planning horizon, at the side time it counts on.
+static func get_work_cover(household: Household, share: float, haul: float) -> float:
+	return share * haul * EconomyBalance.WOOD_WORK_SIDE_SHARE * float(get_horizon_days(household))
+
+# The camps choose (deferred acceptance, so the result is the same for the same state): each family that plans
+# to work asks the camps that would take it, nearest first; a camp keeps the best-scored of those who ask it, up
+# to WOOD_HANDS_PER_CAMP (ties in id order), and the rest ask on. A family every camp turned away is marked
+# rejected for the month (its next reckoning has no work way). Writes each kept family's offer into its plan as
+# "contract". Returns how many families were newly turned away.
+static func match_hands(plans: Dictionary, ordered: Array[Household], context: Dictionary) -> int:
+	var next: Dictionary = {}
+	var queue: Array[int] = []
+	for household: Household in ordered:
+		var plan: Dictionary = plans[household.id]
+		if plan["plan"] == WORK:
+			next[household.id] = 0
+			queue.append(household.id)
+			plan.erase("contract")
+	var kept: Dictionary = {}
+	var turned_away: int = 0
+	while not queue.is_empty():
+		var id: int = queue.pop_front()
+		var offers: Array = (plans[id]["work"] as Dictionary)["offers"]
+		var index: int = int(next[id])
+		if index >= offers.size():
+			(context["rejected"] as Dictionary)[id] = true
+			turned_away += 1
+			continue
+		next[id] = index + 1
+		var offer: Dictionary = offers[index]
+		var camp_id: int = int(offer["camp_id"])
+		var list: Array = kept.get(camp_id, [])
+		list.append({"id": id, "offer": offer})
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var sa: float = float((a["offer"] as Dictionary)["score"])
+			var sb: float = float((b["offer"] as Dictionary)["score"])
+			return sa > sb or (sa == sb and int(a["id"]) < int(b["id"])))
+		if list.size() > EconomyBalance.WOOD_HANDS_PER_CAMP:
+			var dropped: Dictionary = list.pop_back()
+			queue.append(int(dropped["id"]))
+		kept[camp_id] = list
+	for camp_id: int in kept.keys():
+		for entry: Dictionary in kept[camp_id]:
+			if not (context["rejected"] as Dictionary).has(int(entry["id"])):
+				(plans[int(entry["id"])] as Dictionary)["contract"] = entry["offer"]
+	return turned_away
+
+# The camp a family with the plan to work is cutting at: its contract's, while that camp still stands, produces
+# and has trees to fell (a contract whose camp is gone or idle lapses on the next day, as HouseholdEconomy asks).
+static func get_contract_camp(city: City, household: Household) -> Building:
+	if household.wood_work_camp < 0 or household.wood_plan != WORK or not is_work_on(city):
+		return null
+	for building: Building in city.buildings:
+		if building.id == household.wood_work_camp:
+			if BuildingTiers.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and building.can_produce() and building.assigned_household_id >= 0:
+				return building
+			return null
+	return null
+
+# What the contract covers of a gap now (live: the camp's felling factor and the walk as they stand).
+static func get_contract_cover(city: City, household: Household) -> float:
+	var camp: Building = get_contract_camp(city, household)
+	if camp == null:
+		return 0.0
+	var haul: float = get_work_haul(city, household, city.woodland.get_felling_factor(camp), get_commute_share(city, household, camp))
+	return get_work_cover(household, household.wood_work_share, haul)
+
+# One day of a family's side time at its camp (HouseholdEconomy.produce_secondary): the haul is split as it is
+# cut. The family's part and the cutter's part each gather toward a whole unit (the cutter's pending part is
+# held in its own gathered_wood, free because a cutter gathers nothing else); each whole unit is felled
+# from the camp's trees and delivered at once, the family's as gathered wood is, the cutter's through the
+# compact (its rate to the community). Nothing is owed either way. Returns the haul (the side work's output).
+static func cut_on_shares(city: City, household: Household, share: float) -> float:
+	var camp: Building = get_contract_camp(city, household)
+	var cutter: Household = city.get_household_by_id(camp.assigned_household_id) if camp != null else null
+	var factor: float = city.woodland.get_felling_factor(camp) if cutter != null else 0.0
+	if cutter == null or factor <= 0.0:
+		household.wood_work_camp = -1
+		household.wood_work_share = 0.0
+		return 0.0
+	var haul: float = get_work_haul(city, household, factor, get_commute_share(city, household, camp)) * share
+	var part: float = household.wood_work_share
+	household.gathered_wood += haul * part
+	cutter.gathered_wood += haul * (1.0 - part)
+	while household.gathered_wood >= 1.0:
+		if city.woodland.take_timber(camp, 1) < 1:
+			household.gathered_wood = 0.0
+			break
+		household.gathered_wood -= 1.0
+		HouseholdEconomy.deliver_wood(city, household)
+	while cutter.gathered_wood >= 1.0:
+		if city.woodland.take_timber(camp, 1) < 1:
+			cutter.gathered_wood = 0.0
+			break
+		cutter.gathered_wood -= 1.0
+		TownCompact.deliver_output(city, camp, TownInfluence.ACTIVITY_WOOD, 1, {})
+	return haul
+
 # --- The reckoning -----------------------------------------------------------------------------
 
 # One family's reckoning: {"plan", "gap", "reason", "ways": way -> {"possible", "score", "terms", "out"}}.
@@ -331,6 +660,24 @@ static func reckon(city: City, household: Household, pool: Dictionary = {}, cont
 			# What the market can't give leaves part of the gap to the next way.
 			FamilyInitiative.add(buy_terms, -EconomyBalance.WOOD_DRAW_SHORT_WEIGHT * float(short) / float(gap), "the market can't give it all")
 	ways[BUY] = way(city, household, BUY, buy_terms, bool(buy["possible"]), str(buy["out"]))
+	# Work (WOOD4, "work_for_wood"): cutting on shares at the camp that would take its hands, nearest first. Its
+	# cost is its time at its own work per wood it receives; hands-on, self-reliant and proud families would
+	# rather work for wood than take it; what its side time does not cover still draws.
+	var work: Dictionary = {}
+	if is_work_on(city):
+		work = get_work(city, household, context)
+		var work_terms: Array = []
+		if bool(work["possible"]):
+			var offer: Dictionary = (work["offers"] as Array)[0]
+			var cost: float = float(offer["per_wood"])
+			FamilyInitiative.add(work_terms, -EconomyBalance.WOOD_COST_WEIGHT * cost / base, "cutting on shares costs it %s food of its own work a unit" % format_food(cost) if cost > 0.0 else get_free_reason(city, household))
+			add_value(work_terms, household, "hands_on", EconomyBalance.WOOD_WORK_HANDS_ON_WEIGHT, "it would rather work with its hands")
+			add_value(work_terms, household, "self_reliant", EconomyBalance.WOOD_WORK_SELF_RELIANT_WEIGHT, "it would rather work for its wood than be given it")
+			add_value(work_terms, household, "proud", EconomyBalance.WOOD_WORK_PROUD_WEIGHT, "work is no charity")
+			var uncovered_work: float = 1.0 - minf(float(gap), get_work_cover(household, float(offer["share"]), float(offer["haul"]))) / float(gap)
+			if uncovered_work > 0.0:
+				FamilyInitiative.add(work_terms, -EconomyBalance.WOOD_DRAW_SHORT_WEIGHT * uncovered_work, "its side time may not cut it all")
+		ways[WORK] = way(city, household, WORK, work_terms, bool(work["possible"]), str(work["out"]))
 	# Draw: always open to it; what it is worth is what the store can cover over its horizon.
 	var cover: float = get_draw_cover(household, gap, get_cover_share(city, household, pool, context, get_horizon_days(household)))
 	var draw_terms: Array = []
@@ -349,12 +696,16 @@ static func reckon(city: City, household: Household, pool: Dictionary = {}, cont
 	# The best way, ties to the earlier (make, buy, draw).
 	var plan: String = DRAW
 	var best: float = -INF
-	for kind: String in WAYS:
+	var kinds: Array[String] = get_ways(city)
+	for kind: String in kinds:
 		var entry: Dictionary = ways[kind]
 		if bool(entry["possible"]) and float(entry["score"]) > best:
 			best = float(entry["score"])
 			plan = kind
-	return {"plan": plan, "gap": gap, "reason": describe(plan, gap, ways, get_horizon_months(household)), "ways": ways}
+	var plan_result: Dictionary = {"plan": plan, "gap": gap, "reason": describe(plan, gap, ways, get_horizon_months(household), kinds), "ways": ways}
+	if not work.is_empty():
+		plan_result["work"] = work
+	return plan_result
 
 # A way's entry: its terms, the unknown on top, and why it is out when it is.
 static func way(city: City, household: Household, kind: String, terms: Array, possible: bool, out: String) -> Dictionary:
@@ -370,11 +721,11 @@ static func add_value(terms: Array, household: Household, value_id: String, weig
 static func format_food(amount: float) -> String:
 	return "%.1f" % amount
 
-const WAY_PHRASES: Dictionary = {MAKE: "gathering", BUY: "buying", DRAW: "counting on the community's store"}
+const WAY_PHRASES: Dictionary = {MAKE: "gathering", BUY: "buying", WORK: "cutting on shares", DRAW: "counting on the community's store"}
 
 # What the family says of its plan, one line: the gap, the way, its strongest reasons; and what the
 # ways it could not take are out for.
-static func describe(plan: String, gap: int, ways: Dictionary, months: int) -> String:
+static func describe(plan: String, gap: int, ways: Dictionary, months: int, kinds: Array[String] = WAYS) -> String:
 	var text: String = "Short %d wood for the next %d months; %s" % [gap, months, str(WAY_PHRASES[plan])]
 	var reasons: Array[String] = FamilyInitiative.get_reasons((ways[plan] as Dictionary)["terms"], true)
 	if reasons.is_empty():
@@ -382,7 +733,7 @@ static func describe(plan: String, gap: int, ways: Dictionary, months: int) -> S
 	if not reasons.is_empty():
 		text += " (%s)" % "; ".join(reasons)
 	var outs: Array[String] = []
-	for kind: String in WAYS:
+	for kind: String in kinds:
 		var out: String = str((ways[kind] as Dictionary)["out"])
 		if out != "":
 			outs.append("%s: %s" % [str(WAY_PHRASES[kind]).replace("counting on the community's store", "drawing"), out])
@@ -408,6 +759,7 @@ static func advance_month(city: City) -> void:
 	var pool: Dictionary = make_pool({}, true)
 	var drawers: Dictionary = {}
 	var plans: Dictionary = {}
+	var work_on: bool = is_work_on(city)
 	for pass_index in range(MAX_PASSES):
 		var next: Dictionary = {}
 		for household: Household in ordered:
@@ -417,16 +769,57 @@ static func advance_month(city: City) -> void:
 			plans[household.id] = plan
 			if plan["plan"] == DRAW:
 				next[household.id] = true
-		var stable: bool = pass_index > 0 and next.keys() == drawers.keys()
+		# The camps choose among the families who plan to work; a family turned away plans again without
+		# the work way (it stays turned away for the month, so the passes end).
+		var turned_away: int = match_hands(plans, ordered, context) if work_on else 0
+		var stable: bool = pass_index > 0 and next.keys() == drawers.keys() and turned_away == 0
 		drawers = next
 		pool = make_pool(drawers)
 		if stable:
 			break
+	if work_on:
+		# Families still turned away when the passes ran out plan once more, the camps' choice standing.
+		for household: Household in ordered:
+			var plan: Dictionary = plans[household.id]
+			if plan["plan"] == WORK and not plan.has("contract"):
+				plans[household.id] = reckon(city, household, pool, context)
 	for household: Household in ordered:
 		var plan: Dictionary = plans[household.id]
 		household.wood_plan = str(plan["plan"])
 		household.wood_gap = int(plan["gap"])
 		household.wood_plan_reason = str(plan["reason"])
+		if work_on:
+			var contract: Dictionary = plan.get("contract", {})
+			household.wood_work_camp = int(contract.get("camp_id", -1))
+			household.wood_work_share = float(contract.get("share", 0.0))
+	if work_on:
+		note_contracts(city, ordered)
+
+# Writes each contract into both sides' plan lines: the family cuts at a camp and keeps a share; the cutter
+# says whose hands it has and what they keep.
+static func note_contracts(city: City, ordered: Array[Household]) -> void:
+	var hands: Dictionary = {}
+	for household: Household in ordered:
+		if household.wood_plan != WORK or household.wood_work_camp < 0:
+			continue
+		var camp: Building = get_contract_camp(city, household)
+		if camp == null:
+			continue
+		var cutter: Household = city.get_household_by_id(camp.assigned_household_id)
+		if cutter == null:
+			continue
+		add_note(household, "Cuts on shares at %s's camp, keeping %d%% of the haul." % [city.get_household_label(cutter.id), roundi(household.wood_work_share * 100.0)])
+		if not hands.has(cutter.id):
+			hands[cutter.id] = []
+		(hands[cutter.id] as Array).append(household)
+	for cutter_id: int in hands.keys():
+		var cutter: Household = city.get_household_by_id(cutter_id)
+		var names: Array[String] = []
+		var shares: Array[String] = []
+		for hand: Household in hands[cutter_id]:
+			names.append(city.get_household_label(hand.id))
+			shares.append("%d%%" % roundi(hand.wood_work_share * 100.0))
+		add_note(cutter, "%d %s cut on shares at its camp (%s), keeping %s." % [names.size(), "family" if names.size() == 1 else "families", ", ".join(names), ", ".join(shares)])
 
 # --- Surplus: sell, share, or give to the community (WOOD2c) ----------------------------------------
 
@@ -507,6 +900,15 @@ static func get_buy_want(city: City, household: Household) -> int:
 	var spare: float = maxf(0.0, float(TownLedger.get_share(household, "wood")) - get_keep(city, household))
 	return planned + maxi(0, int(ceil(float(other_keep) - spare)))
 
+# WOOD4 S3: the wood a family planning to cut on shares wants at market, paid in work: what its contract covers of
+# its gap (at most the gap). It counts in the day's demand, so wood's price rises when many families work for wood
+# and few offer; it takes nothing at market (TownMarket.hold leaves it out of what buyers pay for). 0 with the
+# meta off, with no plan to work, or with no camp to cut at.
+static func get_work_want(city: City, household: Household) -> int:
+	if household.wood_plan != WORK or household.wood_gap <= 0 or not is_work_on(city):
+		return 0
+	return mini(household.wood_gap, int(ceil(get_contract_cover(city, household))))
+
 # Families' gaps that no plan closes (the town's honest reading of wood): what families who plan to
 # draw are short beyond what the community can give over their horizons (store and expected intake, shared
 # against the drawers' burn), what families who plan to
@@ -550,6 +952,13 @@ static func count_unclosed(city: City, context: Dictionary = {}) -> int:
 			uncovered += float(household.wood_gap) * (1.0 - get_cover_share(city, household, pool, context, get_horizon_days(household)))
 		elif household.wood_plan == MAKE:
 			uncarried += 0 if is_making(city, household) else household.wood_gap
+		elif household.wood_plan == WORK:
+			# Cutting on shares closes what its side time cuts, and nothing while it does not cut (no camp
+			# left, or its side time went elsewhere).
+			if get_contract_camp(city, household) == null or household.secondary_activity != TownInfluence.ACTIVITY_WOOD:
+				uncarried += household.wood_gap
+			else:
+				uncarried += maxi(0, household.wood_gap - int(floor(get_contract_cover(city, household))))
 		elif household.wood_plan == "":
 			uncarried += get_gap(city, household)
 	# Wood on offer is only for families who can pay (the buyers), the store's only for those who draw: a
@@ -593,6 +1002,29 @@ static func add_make_term(city: City, household: Household, terms: Array) -> voi
 	var share: float = minf(1.0, float(household.wood_gap) / maxf(1.0, get_need(city, household)))
 	FamilyInitiative.add(terms, EconomyBalance.WOOD_PLAN_MAKE_WEIGHT * share, "gathering is cheaper than buying or waiting on the store")
 
+# The side-work pull toward cutting on shares when that is its plan and a camp holds its contract.
+static func add_work_term(city: City, household: Household, terms: Array) -> void:
+	if household.wood_plan != WORK or household.wood_gap <= 0 or get_contract_camp(city, household) == null:
+		return
+	var share: float = minf(1.0, float(household.wood_gap) / maxf(1.0, get_need(city, household)))
+	FamilyInitiative.add(terms, EconomyBalance.WOOD_PLAN_WORK_WEIGHT * share, "cutting on shares is how it means to warm its hearth")
+
+# The side-work cost of cutting on shares: its own work's worth per wood it receives (shares reckoned), as a
+# share of wood's price, as gathering's (add_make_cost_term).
+static func add_work_cost_term(city: City, household: Household, terms: Array) -> void:
+	var camp: Building = get_contract_camp(city, household)
+	if camp == null or household.wood_work_share <= 0.0:
+		return
+	var haul: float = get_work_haul(city, household, city.woodland.get_felling_factor(camp), get_commute_share(city, household, camp))
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null or haul <= 0.0:
+		return
+	var per_wood: float = get_lost_per_day(city, household, holding) / (household.wood_work_share * haul)
+	if per_wood <= 0.0:
+		return
+	var base: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	FamilyInitiative.add(terms, -EconomyBalance.WOOD_MAKE_COST_WEIGHT * per_wood / base, "it would take time from its own work (worth %s food a wood received)" % format_food(per_wood))
+
 # The side-work cost of gathering wood: its own work's worth over what the time gathers, as a share of
 # wood's price, at the weight the flat SECONDARY_COST had. Replaces that flat cost for wood.
 static func add_make_cost_term(city: City, household: Household, terms: Array) -> void:
@@ -609,10 +1041,12 @@ static func add_make_cost_term(city: City, household: Household, terms: Array) -
 static func get_plan_line(city: City) -> String:
 	if not is_on(city) or not has_plans(city):
 		return ""
-	var counts: Dictionary = {HAVE: 0, MAKE: 0, BUY: 0, DRAW: 0}
+	var counts: Dictionary = {HAVE: 0, MAKE: 0, BUY: 0, DRAW: 0, WORK: 0}
 	for household: Household in city.households:
 		if counts.has(household.wood_plan):
 			counts[household.wood_plan] = int(counts[household.wood_plan]) + 1
+	if is_work_on(city):
+		return "For winter: %d families have their wood, %d gather, %d buy, %d cut on shares, %d count on the store (short %d in all)." % [counts[HAVE], counts[MAKE], counts[BUY], counts[WORK], counts[DRAW], get_unclosed(city)]
 	return "For winter: %d families have their wood, %d gather, %d buy, %d count on the store (short %d in all)." % [counts[HAVE], counts[MAKE], counts[BUY], counts[DRAW], get_unclosed(city)]
 
 # Families that want wood at market now (the market card's tag).

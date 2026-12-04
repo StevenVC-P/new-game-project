@@ -612,6 +612,33 @@ const WOOD_UNCLOSED_RISK: float = 1.5
 # write, so a buyer's food budget never divides by zero.
 const WOOD_PRICE_EPSILON: float = 0.01
 
+# --- Work for wood (WOOD4 S2-S3, city meta "work_for_wood", needs "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD4_work_for_wood.md) ---
+# A cutter's camp takes at most this many helpers (game convention: a cutter and two helpers). Not tuned to a
+# target: WOOD4's S0 readings found it likely to bind (4.6 slots against 13.4 cold families in winter).
+const WOOD_HANDS_PER_CAMP: int = 2
+# A family asks at most this many camps, nearest first.
+const WOOD_CAMPS_ASKED: int = 3
+# The family's score for cutting on shares, in the range of the other ways' terms: its cost per wood against
+# base is WOOD_COST_WEIGHT's; culture terms are per point of strength.
+const WOOD_WORK_HANDS_ON_WEIGHT: float = 0.5
+const WOOD_WORK_SELF_RELIANT_WEIGHT: float = 0.5
+const WOOD_WORK_PROUD_WEIGHT: float = 0.75
+# The side-work pull of a plan to cut on shares (as WOOD_PLAN_MAKE_WEIGHT for gathering).
+const WOOD_PLAN_WORK_WEIGHT: float = 2.0
+# The share of its day a family counts on giving to its side work when it reckons what cutting covers: the top
+# of HouseholdEconomy.SECONDARY_STEPS (3 days in 10).
+const WOOD_WORK_SIDE_SHARE: float = 0.3
+# A cutter's own reckoning of a helper (a score at or above WOOD_HANDS_ACCEPT_AT takes the hands): the rent its
+# part brings per wood (after the compact's rate, at the price over base), per point of strength for values.
+const WOOD_HANDS_ACCEPT_AT: float = 0.0
+const WOOD_HANDS_RENT_WEIGHT: float = 1.0
+const WOOD_HANDS_ACQUISITIVE_WEIGHT: float = 0.5
+const WOOD_HANDS_SHARING_WEIGHT: float = 0.5
+const WOOD_HANDS_SHARED_VALUE_WEIGHT: float = 0.25
+const WOOD_HANDS_CLASH_WEIGHT: float = 0.25
+const WOOD_HANDS_VALUE_CAP: int = 3
+const WOOD_HANDS_GRIEVANCE_WEIGHT: float = 1.0
+
 # --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
 # "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
 # and wants this many upkeeps of tools for its holding, as a family keeping its own holding up does.
