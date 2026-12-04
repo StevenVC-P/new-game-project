@@ -362,12 +362,25 @@ static func find_work(city: City, today: int, skip: Array[String] = []) -> Dicti
 			continue
 		if not is_work_wanted(city, activity):
 			continue
-		if city.households.any(func(h: Household) -> bool: return h.backed_activity == activity) or has_open(city, WORK, "activity", activity):
+		if is_backing_pending(city, activity) or has_open(city, WORK, "activity", activity):
 			continue
 		var backer: Household = choose_backer(city, activity, today)
 		if backer != null:
 			return {"kind": WORK, "household": backer.id, "activity": activity}
 	return {}
+
+# A family backed in this work who hasn't taken it up yet (clear_backing ends it once they do). With
+# `tools_deficit_work` a tools backing blocks a new tools petition only while it is pending: one that
+# has taken tools up no longer holds a deficit that is still there back from the next family.
+static func is_backing_pending(city: City, activity: String) -> bool:
+	var tools_deficit: bool = activity == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city)
+	return city.households.any(func(h: Household) -> bool:
+		if h.backed_activity != activity:
+			return false
+		if not tools_deficit:
+			return true
+		var holding: Building = FamilyInitiative.get_holding(city, h)
+		return holding == null or FamilyInitiative.get_activity(holding.type) != activity)
 
 # Whether the town lacks this good enough to ask a family to take it up. Nothing made and a shortage
 # the season would feel (get_shortage, unchanged: the owner's narrow rule). With `tools_deficit_work`
@@ -382,6 +395,10 @@ static func choose_backer(city: City, activity: String, today: int) -> Household
 	var occupation: String = WORK_OCCUPATIONS[activity]
 	var best: Household = null
 	var best_score: int = -1
+	var best_rank: int = 99
+	# TOOLW (tools_deficit_work): the family asked for tools comes first from those with no work, then
+	# from hand work, before a farm that was built (whose food the town then loses).
+	var ranked: bool = activity == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city)
 	for household: Household in get_ordered(city):
 		if household.labor_capacity <= 0 or household.kept_at_work or household.backed_activity != "" or is_petitioning(city, household) or petitioned_recently(city, WORK, household, today):
 			continue
@@ -393,9 +410,13 @@ static func choose_backer(city: City, activity: String, today: int) -> Household
 			continue
 		var quality: String = household.get_match_quality(occupation)
 		var score: int = 2 if quality == CultureEffects.MATCH_GOOD else (0 if quality == CultureEffects.MATCH_POOR else 1)
-		if score > best_score:
+		var rank: int = 0
+		if ranked:
+			rank = 0 if holding == null else (1 if holding.is_tier0() else 2)
+		if rank < best_rank or (rank == best_rank and score > best_score):
 			best = household
 			best_score = score
+			best_rank = rank
 	return best
 
 # A family waiting for a home while no spot is left on the town's residential land.
@@ -580,7 +601,7 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 				var outlook: Dictionary = ToolOutlook.read(city)
 				var use: float = float(outlook["use"])
 				var share: float = clampf(-float(outlook["balance"]) / use, 0.0, 1.0) if use > 0.0 and float(outlook["balance"]) < 0.0 else 0.0
-				work.merge({"shortage": share, "deficit": true, "makers": makers, "use": use, "making": float(outlook["making"]), "cover_months": minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP)}, true)
+				work.merge({"shortage": share, "deficit": true, "makers": ToolOutlook.count_maker_families(city), "use": use, "making": float(outlook["making"]), "cover_months": minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP)}, true)
 			return work
 		CALLING:
 			var cost: Dictionary = get_calling_cost(city, record)
@@ -846,10 +867,14 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			var why: String = "No family makes %s, and the town will run short within the season, by about %d%% of what it uses." % [WORK_NAMES[activity], roundi(100.0 * float(work["shortage"]))]
 			if bool(work.get("deficit", false)):
 				why = "%s tools, but the workplaces use about %d a month against %d made; the store lasts about %d months." % [("One family makes" if int(work["makers"]) == 1 else "%d families make" % int(work["makers"])), roundi(float(work["use"])), roundi(float(work["making"])), floori(float(work["cover_months"]))]
+			var cost_line: String = ""
+			# A backer who farms (tools_deficit_work): what the town gives up in food, the calling card's reading.
+			if bool(work.get("deficit", false)) and str(work["own"]) == TownInfluence.ACTIVITY_FOOD:
+				cost_line = describe_calling_cost(get_calling_cost(city, record))
 			return {"title": "%s would take up %s, if the town backs it" % [name, WORK_NAMES[activity]], "lines": [
 				why,
 				"It makes %s now." % (WORK_NAMES.get(str(work["own"]), str(work["own"])) if str(work["own"]) != "" else "nothing the town counts"),
-				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."], "answers": ["Back it", "Decline"]}
+				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."] + ([cost_line] if cost_line != "" else []), "answers": ["Back it", "Decline"]}
 		NEWCOMER:
 			var reading: Dictionary = get_reading(city, record)
 			var defining: Array[String] = []

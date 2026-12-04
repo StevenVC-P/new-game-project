@@ -48,11 +48,11 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	# danger card shows: the tools are already running out.
 	if ToolOutlook.is_on(city) and str(city.get_pressure_summary()["tools"]["severity"]) != "danger":
 		var outlook: Dictionary = ToolOutlook.read_cached(city)
-		if ToolOutlook.is_short(outlook):
+		if ToolOutlook.shows_card(city, outlook):
 			var tooltip: Array[String] = ["Tools will run short"]
 			for line in ToolOutlook.get_lines(outlook):
 				tooltip.append(str(line))
-			chips.append({"icon": "tools", "text": "Tools %d mo" % floori(float(outlook["cover_months"])), "color": COLOR_CAUTION, "tooltip": tooltip})
+			chips.append({"icon": "tools", "text": ("Tools %d mo" % floori(float(outlook["cover_months"])) if float(outlook["balance"]) < 0.0 else "Tools: winter"), "color": COLOR_CAUTION, "tooltip": tooltip})
 	if city.defense.is_band_coming():
 		var days: int = maxi(0, city.defense.raid_day - city.construction.day)
 		chips.append({"icon": "bandits", "text": "Bandits %dd" % days, "color": COLOR_ALERT, "tooltip": ["Bandits on the road: here in %d days" % days, "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})

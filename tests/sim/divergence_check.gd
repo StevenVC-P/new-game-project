@@ -565,13 +565,14 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
-			if tools_gate and (policy == "policy" or policy == "policy_open"):
-				state["tools_gate"] = true
-				apply_tools_gate(city, state)
 			if policy == "policy":
 				for kind: String in TownPolicies.get_kinds():
 					if str(city.policies.get(kind, {}).get("review", "")) != "" and TownPolicies.change(city, {"kind": kind, "change": "step", "steps": 1}):
 						note_act(state, "policy_tightened")
+			# After the wise player's review loop, which would otherwise clear the gate's suspension.
+			if tools_gate and (policy == "policy" or policy == "policy_open"):
+				state["tools_gate"] = true
+				apply_tools_gate(city, state)
 			if policy == "policy" or policy == "policy_open":
 				answer_petitions(city, state, "wise")
 			elif policy == "policy_closed":
@@ -694,12 +695,15 @@ static func is_tools_cover_short(city: City, months: float) -> bool:
 static func apply_tools_gate(city: City, state: Dictionary) -> void:
 	var kinds: Array[String] = [TownPetitions.NEWCOMER, TownPetitions.SETTLER]
 	if ToolOutlook.is_on(city) and TownPolicies.is_unlocked(city, TownPolicies.VILLAGE) and TownPolicies.has_meeting_hall(city):
-		if not bool(state.get("tools_reading", false)):
-			state["tools_reading"] = true
-			for kind: String in kinds:
-				if TownPolicies.change(city, {"kind": kind, "change": "add", "reading": "tools"}):
+		# Retried each week until each rule has it (a rule may not exist yet, or the add may fail once).
+		for kind: String in kinds:
+			if bool(state.get("tools_reading_" + kind, false)) or not city.policies.has(kind):
+				continue
+			if (city.policies[kind]["conditions"] as Dictionary).has("tools") or TownPolicies.change(city, {"kind": kind, "change": "add", "reading": "tools"}):
+				if TownPolicies.get_value(city, kind, "tools") == EconomyBalance.TOOL_OUTLOOK_READING_DEFAULT:
 					TownPolicies.change(city, {"kind": kind, "change": "step", "reading": "tools", "steps": 1})
-					note_act(state, "tools_reading")
+				state["tools_reading_" + kind] = true
+				note_act(state, "tools_reading")
 		# Rules the Hamlet phase suspended go back to work, now that the reading holds them.
 		if bool(state.get("tools_held", false)):
 			state["tools_held"] = false
@@ -719,8 +723,10 @@ static func apply_tools_gate(city: City, state: Dictionary) -> void:
 			if city.policies.has(kind) and TownPolicies.change(city, {"kind": kind, "change": "resume"}):
 				note_act(state, "tools_resume")
 
-# What the tools work petitions did (TOOLW), counted from the town as it plays: brought (a tools work
-# petition opened), backed (a family now backed in tools), taken up (that family now works tools).
+# What the tools work petitions did (TOOLW), from the town's own records: brought (a tools work petition
+# opened, or a by-law answered one the day it was found: policy_log entries answered by rule), backed
+# (a family now backed in tools, by hand or by rule) and taken up (petition_counts "work:taken_up" rising
+# while a family was backed in tools; the count is the game's own, made when the backing ends in work).
 static func observe_tools_petitions(city: City, state: Dictionary) -> void:
 	var seen: Dictionary = state.get("tools_petitions_seen", {})
 	var counts: Dictionary = state.get("tools_petitions", {"brought": 0, "backed": 0, "taken_up": 0})
@@ -728,17 +734,27 @@ static func observe_tools_petitions(city: City, state: Dictionary) -> void:
 		if str(record["kind"]) == TownPetitions.WORK and str(record.get("activity", "")) == TownInfluence.ACTIVITY_TOOLS and not seen.has("p%d" % int(record["id"])):
 			seen["p%d" % int(record["id"])] = true
 			counts["brought"] = int(counts["brought"]) + 1
+	for entry: Dictionary in city.policy_log:
+		if str(entry["kind"]) == TownPetitions.WORK and str(entry["by"]) == TownPolicies.BY_RULE and str(entry.get("detail", "")) == TownInfluence.ACTIVITY_TOOLS:
+			var key: String = "l%d:%d" % [int(entry["day"]), int(entry["household"])]
+			if not seen.has(key):
+				seen[key] = true
+				counts["brought"] = int(counts["brought"]) + 1
+	var backed_now: int = 0
 	for household: Household in city.households:
 		if household.backed_activity != TownInfluence.ACTIVITY_TOOLS:
 			continue
-		var key: String = "b%d:%d" % [household.id, household.backed_until]
-		if not seen.has(key):
-			seen[key] = true
+		backed_now += 1
+		var backing: String = "b%d:%d" % [household.id, household.backed_until]
+		if not seen.has(backing):
+			seen[backing] = true
 			counts["backed"] = int(counts["backed"]) + 1
-		var holding: Building = FamilyInitiative.get_holding(city, household)
-		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_TOOLS and not seen.has("t" + key):
-			seen["t" + key] = true
-			counts["taken_up"] = int(counts["taken_up"]) + 1
+	var taken_up: int = int(city.petition_counts.get("work:taken_up", 0))
+	var was_backed: int = int(state.get("tools_backed_before", 0))
+	if taken_up > int(state.get("tools_taken_up_before", 0)):
+		counts["taken_up"] = int(counts["taken_up"]) + mini(taken_up - int(state.get("tools_taken_up_before", 0)), was_backed)
+	state["tools_taken_up_before"] = taken_up
+	state["tools_backed_before"] = backed_now
 	state["tools_petitions_seen"] = seen
 	state["tools_petitions"] = counts
 
@@ -793,6 +809,13 @@ static func choose_wisely(city: City, record: Dictionary, tools_gate_on: bool = 
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
 			return TownPetitions.BUILD_HOME if food_days >= 45.0 and leaving == 0 else TownPetitions.NOT_NOW
+		TownPetitions.WORK:
+			# TOOLW (--tools-gate): a family that farms goes to tools only if the town would still make about 110% of
+			# what it eats, the calling's food test; other work is backed as before.
+			if tools_gate_on and str(record["activity"]) == TownInfluence.ACTIVITY_TOOLS:
+				var cost: Dictionary = TownPetitions.get_calling_cost(city, record)
+				if str(cost["good"]) == TownInfluence.ACTIVITY_FOOD and float(cost["after"]) < 1.1:
+					return TownPetitions.DECLINE
 		TownPetitions.CALLING:
 			# Comparison: --meta=wise_refuses_callings turns every calling down.
 			if city.has_meta("wise_refuses_callings"):

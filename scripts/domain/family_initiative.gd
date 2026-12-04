@@ -365,7 +365,13 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			elif producers == 0:
 				add(terms, 1.0, "no one makes tools")
 			else:
-				add(terms, -2.5 * producers, "others already make tools")
+				# TOOLW (tools_deficit_work): a family the town backs in tools, while the workplaces use more than
+				# are made, doesn't weigh the makers already there (the backing is the town's answer to that) and
+				# has a reason of its own, for itself only. Families' unbacked choice is slice 4's separate arm.
+				if ToolOutlook.is_work_on(city) and household.backed_activity == activity and TownPetitions.is_backed(city, household) and ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS):
+					add(terms, EconomyBalance.TOOL_BACKED_DEFICIT_WEIGHT, "the town backs it, and its workplaces use more tools than are made")
+				else:
+					add(terms, -2.5 * producers, "others already make tools")
 		_:
 			# Any other good (wool, and goods to come): whether anyone makes it, and whether the need
 			# it meets goes unmet; less than what the town lives on.

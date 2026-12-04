@@ -83,7 +83,8 @@ func test_winter_counts_no_making_without_wood() -> void:
 	# Partial: wood for half of the winter's tools.
 	var half_city: City = town(6, 1, 100, 0)
 	var open_making: float = float(ToolOutlook.read(half_city)["making_open"])
-	var hearths: float = TownFuel.get_daily_need(half_city, 3) * float(Calendar.DAYS_PER_YEAR) / 4.0
+	# Spare wood is the store plus the wood coming, less the hearths' need, all to winter's end (TownFuel).
+	var hearths: float = TownFuel.get_need_over(half_city, Calendar.DAYS_PER_YEAR - (half_city.get_day_of_year() - 1)) - TownFuel.get_coming_wood(half_city)
 	half_city.resources["wood"] = int(ceil(hearths + open_making * 3.0 * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * 0.5))
 	var share: float = float(ToolOutlook.read(half_city)["winter_share"])
 	_check(absf(share - 0.5) < 0.05, "wood for half the winter's tools counts about half (%.3f)" % share)

@@ -757,8 +757,9 @@ const POLICY_READING_STEPS: Dictionary = {
 	"after": [90, 100, 110, 125, 150],
 	"covered": [1],
 	"tools": TOOL_OUTLOOK_READING_STEPS,
+	"deficit": TOOL_DEFICIT_READING_STEPS,
 }
-const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30, "tools": TOOL_OUTLOOK_READING_DEFAULT}
+const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30, "tools": TOOL_OUTLOOK_READING_DEFAULT, "deficit": TOOL_DEFICIT_READING_DEFAULT}
 const POLICY_QUOTA_STEPS: Array[int] = [0, 1, 2, 3, 4, 6, 8]
 const POLICY_DEFAULT_QUOTA: int = 3
 const POLICY_BUDGET_STEPS: Array[int] = [2, 5, 10, 15, 20, 30]
@@ -899,6 +900,15 @@ const TOOL_WORK_PETITION_MONTHS: float = 12.0
 const TOOL_OUTLOOK_READING_STEPS: Array[int] = [6, 12, 24, 36]
 const TOOL_OUTLOOK_READING_DEFAULT: int = 12
 const TOOL_OUTLOOK_READING_CAP: float = 120.0
+# A family the town backs in tools while the workplaces use more than are made (tools_deficit_work): the
+# term in its own work choice that stands in for the "others already make tools" penalty it skips, sized
+# so a backed family can reach OccupationReview.CHANGE_MARGIN against an ordinary holding.
+const TOOL_BACKED_DEFICIT_WEIGHT: float = 7.0
+# The backing by-law's own reading for a tools deficit (the share of use the makers fall short by, percent).
+const TOOL_DEFICIT_READING_STEPS: Array[int] = [10, 20, 30, 50]
+const TOOL_DEFICIT_READING_DEFAULT: int = 20
+# Winter, in months, for the card that reads the store against the coming winter.
+const TOOL_WINTER_MONTHS: float = 3.0
 
 # --- Building materials (sprint S4) ---
 # Homes and proper buildings may be built of timber (the costs above), of rough stone, or of dressed

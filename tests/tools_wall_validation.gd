@@ -10,6 +10,7 @@ extends SceneTree
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const Reference = preload("res://tests/tool_reserve_reference_town.gd")
+const Div = preload("res://tests/sim/divergence_check.gd")
 const SUMMER_COUNCIL_DAY: int = 3 * 30 + 1
 
 var failure_count: int = 0
@@ -25,6 +26,12 @@ func run_all() -> void:
 	test_work_petition_needs_the_meta()
 	test_work_petition_at_a_council()
 	test_surfaces_leave_state_unchanged()
+	test_a_backed_family_can_take_up_tools()
+	test_the_winter_card()
+	test_work_pacing()
+	test_deficit_misfires_and_steps()
+	test_the_players_answer_is_not_undone()
+	test_winter_share_and_nits()
 	test_reference_town_with_metas_off_unchanged()
 	if failure_count > 0:
 		push_error("Tools wall validation failed: " + str(failure_count) + " failure(s)")
@@ -35,7 +42,7 @@ func run_all() -> void:
 
 # A town of `toolmakers` worked toolmaking workplaces, one worked farm for each family left, and
 # `idle_farms` more that stand unworked but still draw upkeep tools: a deficit when there are many.
-func town(toolmakers: int, idle_farms: int, tools: int, metas: Array = []) -> City:
+func town(toolmakers: int, idle_farms: int, tools: int, metas: Array = [], free: int = 0) -> City:
 	var city: City = ConstructionTest.make_city()
 	city.influence.enabled = true
 	SprintDefaults.turn_all_off(city)
@@ -50,7 +57,7 @@ func town(toolmakers: int, idle_farms: int, tools: int, metas: Array = []) -> Ci
 		place(city, Building.BUILDING_TOOLMAKER, Vector2i(12 + 5 * i, 12), city.households[next_household])
 		next_household += 1
 	var farms: int = 0
-	while next_household < city.households.size():
+	while next_household < city.households.size() - free:
 		place(city, Building.BUILDING_FARM, Vector2i(10 + 4 * (farms % 12), 30 + 4 * (farms / 12)), city.households[next_household])
 		next_household += 1
 		farms += 1
@@ -64,8 +71,8 @@ func place(city: City, type: String, tile: Vector2i, household: Household) -> Bu
 	return building
 
 # Three makers and a store that lasts months, not years, against the workplaces' use.
-func deficit_town(metas: Array) -> City:
-	var city: City = town(3, 70, 60, metas)
+func deficit_town(metas: Array, free: int = 0) -> City:
+	var city: City = town(3, 70, 60, metas, free)
 	ToolOutlook.clear_cache()
 	var out: Dictionary = ToolOutlook.read(city)
 	_check(int(out["makers"]) == 3 and float(out["balance"]) < 0.0 and float(out["cover_months"]) < EconomyBalance.TOOL_WORK_PETITION_MONTHS, "the fixture is a three-maker deficit under a year's cover: %s" % str({"makers": out["makers"], "balance": out["balance"], "cover": out["cover_months"], "use": out["use"], "making": out["making"]}))
@@ -252,6 +259,167 @@ func test_reference_town_with_metas_off_unchanged() -> void:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			read_daily.advance_household_lifecycle_month()
 	_check(Reference.fingerprint(read_daily) == Reference.REFERENCE_MD5, "with every meta off, the surfaces and scan leave the pinned reference town's md5 as it was: %s" % Reference.fingerprint(read_daily))
+
+# Fix 1: a family the town backs in tools must be able to take it up; the backing used to lapse because
+# the makers already there pulled tools to -4.5 against staying at 4.9.
+func farmers(city: City) -> Array:
+	return city.households.filter(func(h: Household) -> bool:
+		var holding: Building = FamilyInitiative.get_holding(city, h)
+		return holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_FOOD)
+
+func test_a_backed_family_can_take_up_tools() -> void:
+	var on: City = deficit_town([ToolOutlook.WORK_META])
+	# A family with no work (auto-assignment gave the spare one a farm; release it).
+	var spare: Household = on.households.back()
+	for building: Building in on.buildings:
+		if building.assigned_household_id == spare.id:
+			on.unassign_building_worker(on.buildings.find(building))
+			break
+	_check(FamilyInitiative.get_holding(on, spare) == null, "the spare family has no work")
+	var work: Dictionary = TownPetitions.find_work(on, 100)
+	_check(not work.is_empty(), "the deficit fixture brings a petition")
+	if not work.is_empty():
+		var backer: Household = on.get_household_by_id(int(work["household"]))
+		_check(FamilyInitiative.get_holding(on, backer) == null, "with a free family in town, it is the one asked, not a farmer on a built farm")
+	var farmer: Household = farmers(on)[0]
+	farmer.backed_activity = TownInfluence.ACTIVITY_TOOLS
+	farmer.backed_until = on.construction.day + EconomyBalance.BACKED_DAYS
+	var decision: Dictionary = OccupationReview.weigh(on, farmer, FamilyInitiative.get_holding(on, farmer))
+	print("BACKED FARMER (meta on): margin %.2f to %s" % [float(decision["margin"]), decision["activity"]])
+	_check(float(decision["margin"]) >= OccupationReview.CHANGE_MARGIN and bool(decision["change"]) and FamilyInitiative.get_activity(str(decision["activity"])) == TownInfluence.ACTIVITY_TOOLS, "a backed farmer reaches CHANGE_MARGIN for tools: %s" % str(decision["margin"]))
+	var off: City = deficit_town([], 1)
+	var farmer_off: Household = farmers(off)[0]
+	farmer_off.backed_activity = TownInfluence.ACTIVITY_TOOLS
+	farmer_off.backed_until = off.construction.day + EconomyBalance.BACKED_DAYS
+	var control: Dictionary = OccupationReview.weigh(off, farmer_off, FamilyInitiative.get_holding(off, farmer_off))
+	_check(not bool(control["change"]), "with the meta off the same backing doesn't take (margin %.2f)" % float(control["margin"]))
+	# Only the backed family: an unbacked farmer still weighs the makers already there.
+	var other: Household = farmers(on)[1]
+	_check(not bool(OccupationReview.weigh(on, other, FamilyInitiative.get_holding(on, other))["change"]), "an unbacked farmer does not move: families' own response is slice 4's arm")
+
+# Fix 2: a town that keeps up over the year can still enter winter short.
+func test_the_winter_card() -> void:
+	var city: City = town(4, 0, 2, [ToolOutlook.OUTLOOK_META])
+	# No wood in store or coming: the toolmakers make nothing in winter.
+	city.resources["wood"] = 0
+	city.construction.day = 200
+	ToolOutlook.clear_cache()
+	_check(city.get_season_index() == 2, "day 200 is autumn")
+	var out: Dictionary = ToolOutlook.read(city)
+	_check(float(out["balance"]) >= 0.0 and not ToolOutlook.is_short(out) and ToolOutlook.is_winter_short(city, out), "it keeps up on the year but its store won't last the winter: tools %d, use %.1f, share %.2f" % [out["tools"], out["use"], out["winter_share"]])
+	var card: Dictionary = {}
+	for each: Dictionary in SidebarOverviewPage.get_attention(city):
+		if each["title"] == "Tools will run short":
+			card = each
+	_check(not card.is_empty(), "the card shows: %s" % str(titles(city)))
+	if not card.is_empty():
+		print("WINTER CARD: %s" % str(card["lines"][0]))
+		_check(str(card["lines"][0]).contains("won't see the winter"), "and says it is the winter")
+	var chip: Dictionary = {}
+	for each: Dictionary in TownStatusBar.get_chips(city):
+		if each["icon"] == "tools":
+			chip = each
+	_check(not chip.is_empty() and chip["text"] == "Tools: winter", "with a winter chip")
+	city.construction.day = 100
+	ToolOutlook.clear_cache()
+	_check(not titles(city).has("Tools will run short"), "not before autumn")
+	city.construction.day = 200
+	city.resources["tools"] = 1000
+	ToolOutlook.clear_cache()
+	_check(not titles(city).has("Tools will run short"), "and not with a store that sees the winter through")
+
+# Fix 3: a tools backing blocks a new tools petition only while it is pending.
+func test_work_pacing() -> void:
+	var city: City = deficit_town([ToolOutlook.WORK_META])
+	_check(not TownPetitions.find_work(city, 100).is_empty(), "the deficit brings a petition")
+	var farmer: Household = farmers(city)[0]
+	farmer.backed_activity = TownInfluence.ACTIVITY_TOOLS
+	_check(TownPetitions.is_backing_pending(city, TownInfluence.ACTIVITY_TOOLS) and TownPetitions.find_work(city, 100).is_empty(), "a family backed and not yet at toolmaking holds the next petition back")
+	farmer.backed_activity = ""
+	var maker: Household = city.households[0]
+	_check(FamilyInitiative.get_activity(FamilyInitiative.get_holding(city, maker).type) == TownInfluence.ACTIVITY_TOOLS, "the fixture's first family makes tools")
+	maker.backed_activity = TownInfluence.ACTIVITY_TOOLS
+	_check(not TownPetitions.is_backing_pending(city, TownInfluence.ACTIVITY_TOOLS) and not TownPetitions.find_work(city, 100).is_empty(), "one that has taken tools up no longer does")
+	var off: City = deficit_town([])
+	farmers(off)[0].backed_activity = TownInfluence.ACTIVITY_TOOLS
+	_check(TownPetitions.is_backing_pending(off, TownInfluence.ACTIVITY_TOOLS), "with the meta off any backing is pending, as before")
+	farmers(off)[0].backed_activity = ""
+	off.households[0].backed_activity = TownInfluence.ACTIVITY_TOOLS
+	_check(TownPetitions.is_backing_pending(off, TownInfluence.ACTIVITY_TOOLS), "even one that makes tools")
+
+# Fix 4: a rule that declines through a wall comes up for review; the deficit has its own steps.
+func test_deficit_misfires_and_steps() -> void:
+	var city: City = deficit_town([ToolOutlook.WORK_META, ToolOutlook.OUTLOOK_META])
+	_check(TownPolicies.get_readings(TownPetitions.WORK, city).has("deficit") and not TownPolicies.get_readings(TownPetitions.WORK).has("deficit"), "the backing by-law gets a deficit reading under the meta only")
+	_check(TownPolicies.get_steps("deficit") == [10, 20, 30, 50], "with its own steps")
+	var declined: Dictionary = {"days": 30, "name": "A farm family", "kind": TownPetitions.WORK, "answer": TownPetitions.DECLINE, "reading": {"deficit": true, "shortage": 0.4}, "detail": TownInfluence.ACTIVITY_TOOLS, "household": 4}
+	var why: String = TownPolicies.find_misfire(city, declined)
+	_check(why.contains("tools fell to about") and why.contains("declined to back"), "declining a deficit while cover is under half of 12 months is a misfire: %s" % why)
+	var ordinary: Dictionary = declined.duplicate(true)
+	ordinary["reading"] = {"shortage": 0.4}
+	_check(TownPolicies.find_misfire(city, ordinary) == "", "an ordinary decline is read as before")
+	city.resources["tools"] = 100000
+	_check(TownPolicies.find_misfire(city, declined) == "", "a deep store is no misfire")
+	city.resources["tools"] = 0
+	_check(TownPolicies.find_misfire(city, declined) != "", "tools at nothing is")
+	# The newcomer rule with the tools reading.
+	var rule_city: City = deficit_town([ToolOutlook.OUTLOOK_META])
+	rule_city.policies[TownPetitions.NEWCOMER] = {"answer": TownPetitions.WELCOME, "conditions": {"days": 0, "tools": 24}, "otherwise": TownPolicies.ASK, "set_day": 0, "suspended": false, "review": "", "reviewing": false}
+	var welcomed: Dictionary = {"days": 0, "name": "A newcomer", "kind": TownPetitions.NEWCOMER, "answer": TownPetitions.WELCOME, "reading": {"leaving": 0}, "household": 4}
+	var rule_why: String = TownPolicies.find_misfire(rule_city, welcomed)
+	_check(rule_why.contains("under half the 24"), "a welcome after which the tools fall under half the rule's months is a misfire: %s" % rule_why)
+	rule_city.resources["tools"] = 100000
+	_check(TownPolicies.find_misfire(rule_city, welcomed) == "", "not with a deep store")
+	# A deficit petition read by a rule with the deficit reading.
+	var ruled: City = deficit_town([ToolOutlook.WORK_META])
+	ruled.policies[TownPetitions.WORK] = {"answer": TownPetitions.BACK, "conditions": {"shortage": 30, "deficit": 50}, "otherwise": TownPolicies.ASK, "set_day": 0, "suspended": false, "review": "", "reviewing": false}
+	var record: Dictionary = TownPetitions.find_work(ruled, 100)
+	var reading: Dictionary = TownPetitions.get_reading(ruled, record)
+	var why_not: String = TownPolicies.get_why_not(ruled, TownPetitions.WORK, reading)
+	_check(why_not.contains("fall short of the workplaces' use of tools") and why_not.contains("your rule asks for 50%"), "its deficit reading says why: %s" % why_not)
+	ruled.policies[TownPetitions.WORK]["conditions"] = {"shortage": 70}
+	_check(TownPolicies.get_why_not(ruled, TownPetitions.WORK, reading).contains("workplaces' use of tools"), "the shortage reading's wording for a deficit says so: %s" % TownPolicies.get_why_not(ruled, TownPetitions.WORK, reading))
+
+# Fix 5: the player's answer isn't undone, and the card and the stand-in count the food it costs.
+func test_the_players_answer_is_not_undone() -> void:
+	var on: City = deficit_town([ToolOutlook.WORK_META])
+	var off: City = deficit_town([])
+	var maker_on: Building = on.buildings.filter(func(b: Building) -> bool: return b.type == Building.BUILDING_TOOLMAKER)[0]
+	var maker_off: Building = off.buildings.filter(func(b: Building) -> bool: return b.type == Building.BUILDING_TOOLMAKER)[0]
+	_check(not OccupationReview.is_oversupplied(on, maker_on), "with a deficit a toolmaker is not oversupplied, whoever else makes tools")
+	_check(OccupationReview.is_oversupplied(off, maker_off), "with the meta off three makers are, as before")
+	var farmer: Household = farmers(on)[0]
+	var record: Dictionary = {"kind": TownPetitions.WORK, "household": farmer.id, "activity": TownInfluence.ACTIVITY_TOOLS, "id": 1}
+	var lines: Array = TownPetitions.describe(on, record, farmer)["lines"]
+	_check(lines.any(func(l: Variant) -> bool: return str(l).begins_with("They would leave their")), "the card shows the food cost when the backer farms: %s" % str(lines))
+	var cost: Dictionary = TownPetitions.get_calling_cost(on, record)
+	var expected: String = TownPetitions.DECLINE if str(cost["good"]) == TownInfluence.ACTIVITY_FOOD and float(cost["after"]) < 1.1 else TownPetitions.BACK
+	_check(Div.choose_wisely(on, record, true) == expected, "under the gate the stand-in applies the 110%% food test (after %.2f): %s" % [float(cost["after"]), Div.choose_wisely(on, record, true)])
+	_check(Div.choose_wisely(on, record, false) == TownPetitions.BACK, "and without it backs, as before")
+
+# Fixes 6 and 8: the winter share reads the wood coming; a tools condition is harmless with the meta off;
+# the UI's day cache notices wood.
+func test_winter_share_and_nits() -> void:
+	var dry: City = town(2, 10, 100, [], 1)
+	dry.resources["wood"] = 0
+	var logs: Building = place(dry, Building.BUILDING_WOODCUTTER, Vector2i(52, 20), dry.households.back())
+	var plain: City = town(2, 10, 100, [], 1)
+	plain.resources["wood"] = 0
+	var with_wood: float = float(ToolOutlook.read(dry)["winter_share"])
+	var without: float = float(ToolOutlook.read(plain)["winter_share"])
+	print("WINTER SHARE: woodcutter %.2f, none %.2f (coming %.1f)" % [with_wood, without, TownFuel.get_coming_wood(dry)])
+	_check(with_wood >= without and logs != null, "wood coming to winter's end counts toward the share")
+	var cached: City = town(3, 70, 60, [ToolOutlook.OUTLOOK_META])
+	cached.resources["wood"] = 0
+	ToolOutlook.clear_cache()
+	var first: float = float(ToolOutlook.read_cached(cached)["winter_share"])
+	cached.resources["wood"] = 1000000
+	_check(float(ToolOutlook.read_cached(cached)["winter_share"]) > first, "the day's cache notices wood")
+	var hamlet: City = town(3, 0, 60, [])
+	hamlet.policies[TownPetitions.NEWCOMER] = {"answer": TownPetitions.WELCOME, "conditions": {"days": 30, "tools": 12}, "otherwise": TownPolicies.ASK, "set_day": 0, "suspended": false, "review": "", "reviewing": false}
+	_check(not TownPolicies.is_bylaw(hamlet, TownPetitions.NEWCOMER), "a tools condition with the meta off is ignored, so it is not a by-law")
+	hamlet.set_meta(ToolOutlook.OUTLOOK_META, true)
+	_check(TownPolicies.is_bylaw(hamlet, TownPetitions.NEWCOMER), "with it on it is")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

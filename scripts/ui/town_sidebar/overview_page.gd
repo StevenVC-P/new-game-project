@@ -344,7 +344,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		cards.append(make_card(75 if danger else 50, SP.TONE_ALERT if danger else SP.TONE_CAUTION, "Tools are running out" if danger else "Tools are low", lines, buttons))
 	elif outlook_card:
 		var outlook: Dictionary = ToolOutlook.read_cached(city)
-		if ToolOutlook.is_short(outlook):
+		if ToolOutlook.shows_card(city, outlook):
 			var lines: Array = ToolOutlook.get_lines(outlook)
 			var buttons: Array = get_tool_responses(city, lines, true) if families_lead else [TOOL_MENDER_BUTTON]
 			cards.append(make_card(50, SP.TONE_CAUTION, "Tools will run short", lines, buttons))

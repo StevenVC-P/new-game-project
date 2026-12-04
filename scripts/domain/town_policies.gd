@@ -75,7 +75,7 @@ const LOCKED_TIERS: Dictionary = {
 }
 # What the "no" a by-law can give instead of asking says, per kind.
 const OTHERWISE_NAMES: Dictionary = {TownPetitions.NEWCOMER: "turn them away", TownPetitions.SETTLER: "not now", TownPetitions.RELIEF: "refuse", TownPetitions.WORK: "decline", TownPetitions.CALLING: "not now"}
-const READING_NAMES: Dictionary = {"days": "days", "leaving": "families leaving", "work": "has work here", "grants": "relief before", "shortage": "shortage", "essential": "spares essential work", "after": "food made after", "covered": "good covered", "tools": "tools cover", QUOTA: "quota", BUDGET: "budget"}
+const READING_NAMES: Dictionary = {"days": "days", "leaving": "families leaving", "work": "has work here", "grants": "relief before", "shortage": "shortage", "essential": "spares essential work", "after": "food made after", "covered": "good covered", "tools": "tools cover", "deficit": "tools deficit", QUOTA: "quota", BUDGET: "budget"}
 const SIGNAL_NAMES: Dictionary = {"water": "a family walks far for its water", "input": "a workshop is short of its input", "travel": "work lies far from the stores", "succession": "a workplace waits for its successor"}
 const ESSENTIAL: Array[String] = [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS]
 
@@ -200,7 +200,7 @@ static func is_bylaw(city: City, kind: String) -> bool:
 	var rule: Dictionary = city.policies.get(kind, {})
 	if rule.is_empty():
 		return false
-	return (rule.get("conditions", {}) as Dictionary).size() > 1 or str(rule.get("otherwise", ASK)) != ASK or int(rule.get(QUOTA, -1)) >= 0 or int(rule.get(BUDGET, -1)) >= 0
+	return (rule.get("conditions", {}) as Dictionary).keys().filter(func(id: String) -> bool: return get_readings(kind, city).has(id)).size() > 1 or str(rule.get("otherwise", ASK)) != ASK or int(rule.get(QUOTA, -1)) >= 0 or int(rule.get(BUDGET, -1)) >= 0
 
 static func has_meeting_hall(city: City) -> bool:
 	return city.buildings.any(func(b: Building) -> bool: return b.is_meeting_hall())
@@ -215,6 +215,8 @@ static func get_readings(kind: String, city: City = null) -> Array:
 	var readings: Array = EconomyBalance.POLICY_READINGS.get(kind, [])
 	if city != null and ToolOutlook.is_on(city) and (kind == TownPetitions.NEWCOMER or kind == TownPetitions.SETTLER):
 		return readings + ["tools"]
+	if city != null and ToolOutlook.is_work_on(city) and kind == TownPetitions.WORK:
+		return readings + ["deficit"]
 	return readings
 
 # The settings a kind's rule has beyond its conditions (QUOTA, BUDGET).
@@ -298,6 +300,8 @@ static func describe_condition(kind: String, reading: String, value: int) -> Str
 			return "another maker leaving, its good still covers the season"
 		"tools":
 			return "tools hold %d months or more" % value
+		"deficit":
+			return "a tools deficit is %d%% of use or more" % value
 	return reading
 
 # --- Deciding ------------------------------------------------------------------------------------
@@ -346,6 +350,9 @@ static func get_why_not(city: City, kind: String, reading: Dictionary) -> String
 	for id: String in get_readings(kind, city):
 		if not conditions.has(id):
 			continue
+		# A tools deficit petition is read against the rule's own deficit reading when it has one.
+		if id == "shortage" and bool(reading.get("deficit", false)) and conditions.has("deficit"):
+			continue
 		var why: String = test_condition(kind, id, int(conditions[id]), reading)
 		if why != "":
 			return why
@@ -380,6 +387,8 @@ static func test_condition(kind: String, id: String, value: int, reading: Dictio
 				return "it has had relief %s; your rule allows %d" % [TownPetitions.plural(int(reading["grants"]), "time", "times"), value]
 		"shortage":
 			if roundi(100.0 * float(reading["shortage"])) < value:
+				if bool(reading.get("deficit", false)):
+					return "the makers fall short of the workplaces' use of tools by %d%%; your rule asks for %d%%" % [roundi(100.0 * float(reading["shortage"])), value]
 				return "the town would run short by %d%% of its use; your rule asks for %d%%" % [roundi(100.0 * float(reading["shortage"])), value]
 		"essential":
 			if bool(reading["essential"]):
@@ -391,6 +400,9 @@ static func test_condition(kind: String, id: String, value: int, reading: Dictio
 			# A reading without the field (the switch since turned off) holds.
 			if reading.has("tools_months") and not bool(reading["tools_keeps_up"]) and float(reading["tools_months"]) < float(value):
 				return "the tools would hold about %d months at this size; your rule asks for %d" % [floori(float(reading["tools_months"])), value]
+		"deficit":
+			if bool(reading.get("deficit", false)) and roundi(100.0 * float(reading["shortage"])) < value:
+				return "the makers fall short of the workplaces' use of tools by %d%%; your rule asks for %d%%" % [roundi(100.0 * float(reading["shortage"])), value]
 		"covered":
 			if str(reading["good"]) != "" and str(reading["good"]) != TownInfluence.ACTIVITY_FOOD and not bool(reading["covered"]):
 				return "the town would run short of %s within the season" % str(TownPetitions.WORK_NAMES.get(str(reading["good"]), reading["good"]))
@@ -426,6 +438,8 @@ static func describe_answer(kind: String, name: String, record: Dictionary, read
 		TownPetitions.RELIEF:
 			return "The relief rule gave %s %d food: the community keeps %d days." % [name, int(record.get("amount", 0)), floori(float(reading["after_days"]))]
 		TownPetitions.WORK:
+			if bool(reading.get("deficit", false)):
+				return "The backing by-law backed %s in tools: the makers fall short of the workplaces' use by %d%%." % [name, roundi(100.0 * float(reading["shortage"]))]
 			return "The backing by-law backed %s in %s: the town would run short by %d%%." % [name, TownPetitions.WORK_NAMES.get(str(record["activity"]), record["activity"]), roundi(100.0 * float(reading["shortage"]))]
 		TownPetitions.CALLING:
 			return "The callings by-law is building %s's %s: food holds %d days." % [name, FamilyInitiative.describe_type(str(record["building"]), false), floori(float(reading["food_days"]))]
@@ -482,6 +496,12 @@ static func find_misfire(city: City, entry: Dictionary) -> String:
 				return "food fell to %d days after it %s, below the rule's %d" % [floori(food_days), "took in " + name if name != "" else "planned a home", days]
 			if int(city.resources.get("households_considering_departure", 0)) > int((entry["reading"] as Dictionary).get("leaving", 0)):
 				return "a family began to think of leaving after it %s" % ("took in " + name if name != "" else "planned a home")
+			# A rule with the tools reading (tools_outlook) is wrong if the tools then fall under half the months it asked for.
+			var asked: int = int((city.policies.get(kind, {}).get("conditions", {}) as Dictionary).get("tools", 0))
+			if asked > 0 and ToolOutlook.is_on(city):
+				var outlook: Dictionary = ToolOutlook.read(city)
+				if float(outlook["balance"]) < 0.0 and float(outlook["cover_months"]) < float(asked) / 2.0:
+					return "the tools fell to about %d months after it %s, under half the %d the rule asked for" % [floori(float(outlook["cover_months"])), "took in " + name if name != "" else "planned a home", asked]
 		TownPetitions.RELIEF:
 			if city.get_household_by_id(int(entry["household"])) == null:
 				return ("%s left anyway after the rule gave it food" if said_yes else "%s left or came to its end after the rule refused it food") % name
@@ -492,6 +512,12 @@ static func find_misfire(city: City, entry: Dictionary) -> String:
 				return "the community's food fell to %d days after it gave %s food, below the rule's %d" % [floori(after), name, days]
 		TownPetitions.WORK:
 			var activity: String = str(entry.get("detail", ""))
+			# A tools deficit the by-law declined to back (tools_deficit_work): wrong if the tools then ran out, or
+			# fell under half of the petition's months of cover.
+			if not said_yes and bool((entry["reading"] as Dictionary).get("deficit", false)):
+				var outlook: Dictionary = ToolOutlook.read(city)
+				if int(outlook["tools"]) <= 0 or (float(outlook["balance"]) < 0.0 and float(outlook["cover_months"]) < EconomyBalance.TOOL_WORK_PETITION_MONTHS / 2.0):
+					return "the tools fell to about %d months after the by-law declined to back %s in tools" % [floori(minf(float(outlook["cover_months"]), 999.0)), name]
 			if not said_yes and activity != "" and int(city.resources.get(activity, 0)) <= 0 and FamilyInitiative.count_producers(city, activity) == 0:
 				return "the town ran out of %s after the by-law declined to back %s" % [TownPetitions.WORK_NAMES.get(activity, activity), name]
 		TownPetitions.CALLING:
