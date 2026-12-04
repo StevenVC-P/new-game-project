@@ -69,6 +69,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| TOOLWM | sim-scientist (sonnet) | none (detached at e157af5) | ngg-s-runs2 | OFF / ON / GATE 12-year runs; docs/sprint/results/TOOLW_measure.md (director commits) | 2026-12-04 |
+| POL1fM | sim-scientist (sonnet) | sprint/2026-11-27/pol1f-s3 | ngg-s-pol1f | skills-first and mixed stand-ins, collision and tipping counts, births; 12-year OFF/ON; docs/sprint/results/POL1f_measure.md | 2026-12-04 |
 | WOOD4 S0-S1 | godot-engineer (sonnet) | sprint/2026-11-27/wood4 | ngg-s-woodm | camp-reach readings (go/stop), reach bugs | 2026-12-04 |
 | WOODM | sim-scientist (sonnet) | sprint/2026-11-27/woodm | ngg-s-woodm | tests/sim/growth_pressure_check.gd readings, docs/sprint/results/WOOD2_measure.md; 3 Godot slots | 2026-12-03 |
 
