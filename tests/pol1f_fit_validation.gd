@@ -47,9 +47,9 @@ func test_fit_and_clash() -> void:
 	# Exclusive groups: lavish opposes thrifty, worldly opposes devout.
 	_check((ways["clashing"] as Array).has("lavish") and (ways["clashing"] as Array).has("worldly") and (ways["clashing"] as Array).size() == 2, "lavish and worldly clash: %s" % str(ways["clashing"]))
 	_check(absf(float(ways["fit"]) - 1.0 / 3.0) < 0.0001, "fit is shared over held: %s" % str(ways["fit"]))
-	# Belonging: (1/3 - 0.30) / 0.20 = 0.167, less 0.1 per clash = -0.033; between ways.
-	_check(absf(float(ways["belonging"]) - (((1.0 / 3.0 - TownSocial.FIT_PIVOT) / TownSocial.FIT_SPAN) - 0.2)) < 0.0001, "belonging follows the formula: %s" % str(ways["belonging"]))
-	_check(ways["band"] == TownSocial.WAYS_BETWEEN, "between ways: %s" % str(ways["band"]))
+	# Belonging: (1/3 - 0.25) / 0.15 = 0.556, less 0.05 per clash = 0.456; of the town's ways.
+	_check(absf(float(ways["belonging"]) - (((1.0 / 3.0 - SocialDecisions.FIT_PIVOT) / SocialDecisions.FIT_SPAN) - 2.0 * SocialDecisions.CLASH_STEP)) < 0.0001, "belonging follows the formula: %s" % str(ways["belonging"]))
+	_check(ways["band"] == TownSocial.WAYS_OF_TOWN, "of the town's ways at the director's pivot: %s" % str(ways["band"]))
 	# A three-way exclusive group.
 	var lineage: City = town_of({CultureValues.CATEGORY_KIN: ["fathers_line"]}, {CultureValues.CATEGORY_KIN: ["mothers_line"]})
 	var lineage_ways: Dictionary = TownSocial.get_ways(lineage, lineage.households.back())
@@ -63,6 +63,7 @@ func test_strength_zero_and_migrated_values() -> void:
 	_check((before["clashing"] as Array).has("lavish"), "lavish clashes while held")
 	# A value at strength 0 is not held, so it neither counts nor clashes.
 	household.value_strengths = {"lavish": 0}
+	TownSocial.clear_ways_cache(city)
 	var after: Dictionary = TownSocial.get_ways(city, household)
 	_check(not (after["clashing"] as Array).has("lavish") and not (after["shared"] as Array).has("lavish"), "strength 0 is not held: %s" % str(after))
 	_check(float(after["fit"]) > float(before["fit"]), "dropping the clashing value raises fit: %s -> %s" % [before["fit"], after["fit"]])
@@ -79,6 +80,7 @@ func test_small_town_rule() -> void:
 	_check(TownSocial.get_ways(city, stranger)["band"] == TownSocial.WAYS_STRANGER, "with five others, a family at odds is a stranger: %s" % str(TownSocial.get_ways(city, stranger)))
 	# Four others: no town's ways yet; belonging 0 whatever the fit.
 	city.households.remove_at(0)
+	TownSocial.clear_ways_cache(city)
 	var small: Dictionary = TownSocial.get_ways(city, stranger)
 	_check(float(small["belonging"]) == 0.0 and small["band"] == TownSocial.WAYS_BETWEEN, "below five others belonging is 0: %s" % str(small))
 	_check(not (small["clashing"] as Array).is_empty(), "the fit itself is still read (clashes listed) for the card: %s" % str(small["clashing"]))
