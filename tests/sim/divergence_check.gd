@@ -1274,7 +1274,7 @@ static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
 		return
 	state["arrived_seen"] = arrived
 	var newcomers: Dictionary = state.get("newcomer_ids", {})
-	var tally: Dictionary = state.get("arrival_tally", {"seen": 0, "brings": 0, "clash_any": 0, "collide": 0, "collide_strict": 0, "by_year": {}})
+	var tally: Dictionary = state.get("arrival_tally", {"seen": 0, "brings": 0, "clash_any": 0, "collide": 0, "collide_strict": 0, "collide_strong": 0, "stranger": 0, "by_year": {}})
 	for household: Household in city.households:
 		if (state["ids"] as Array).has(household.id) or newcomers.has(household.id) or household.parent_household_id >= 0 or household.generation > 0:
 			continue
@@ -1292,6 +1292,10 @@ static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
 		if brings and clashes >= 1:
 			tally["collide"] = int(tally["collide"]) + 1
 			row["collide"] = int(row["collide"]) + 1
+		var strong: int = count_strong_clashes(household, ways)
+		tally["stranger"] = int(tally["stranger"]) + (1 if float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT else 0)
+		if brings and (float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT or strong >= 2):
+			tally["collide_strong"] = int(tally["collide_strong"]) + 1
 		if brings and (float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT or clashes >= 2):
 			tally["collide_strict"] = int(tally["collide_strict"]) + 1
 			row["collide_strict"] = int(row["collide_strict"]) + 1
