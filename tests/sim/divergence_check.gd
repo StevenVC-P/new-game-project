@@ -43,6 +43,7 @@ extends SceneTree
 #   --seed=N                 only the town on the site with this seed
 #   --value-log=DIR          E13 V0: each town's monthly value inputs to DIR (tests/sim/value_observer.gd)
 #   --every-year             a TOWN line at every year's end (X1's long runs), not only years 3 and last
+#   --open1-trace=DIR        OPEN1: one town's monthly workplaces, tools, wood and who stays (tests/sim/open1_trace.gd)
 #   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
 #                            (tests/sim/attention_observer.gd)
 #   Petitions and councils (docs/FAMILIES_LEAD_PLAY.md), players for them, weekly: generous (says
@@ -78,6 +79,7 @@ const Layouts = preload("res://tests/sim/residential_layouts.gd")
 const Invariants = preload("res://tests/sim/economy_invariants.gd")
 const ValueObserver = preload("res://tests/sim/value_observer.gd")
 const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
+const Open1Trace = preload("res://tests/sim/open1_trace.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -115,6 +117,7 @@ var every_year: bool = false
 # Player activity (Player Agency A): where each town's monthly attention lines go ("" off), and the
 # town being played's label.
 var attention_log: String = ""
+var open1_trace: String = ""
 # The deposit a workplace is best placed on, for choosing a commissioned site.
 const DEPOSIT_OF: Dictionary = {"quarry": "stone", "brickworks": "clay"}
 
@@ -167,6 +170,9 @@ func run() -> void:
 		elif argument.begins_with("--value-log="):
 			value_log = argument.trim_prefix("--value-log=")
 			DirAccess.make_dir_recursive_absolute(value_log)
+		elif argument.begins_with("--open1-trace="):
+			open1_trace = argument.trim_prefix("--open1-trace=")
+			DirAccess.make_dir_recursive_absolute(open1_trace)
 		elif argument.begins_with("--attention-log="):
 			attention_log = argument.trim_prefix("--attention-log=")
 			DirAccess.make_dir_recursive_absolute(attention_log)
@@ -361,6 +367,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
+	var trace = Open1Trace.new() if open1_trace != "" else null
 	scenario["each_day"] = func(town: City, day: int, player) -> void:
 		state["tick_usec"] = int(player.tick_usec)
 		state["days"] = day + 1
@@ -442,6 +449,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			state["acts_by_kind_month"] = {}
 			state["acts_counted"] = acts
 			AttentionObserver.append(attention_log.path_join(playing_label + ".jsonl"), line)
+		if trace != null and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
+			Open1Trace.append(open1_trace.path_join(playing_label + ".jsonl"), trace.record(town, day / Calendar.DAYS_PER_MONTH, playing_label))
 		for order: Dictionary in commissions:
 			if day == int(order["day"]):
 				var spot: Vector2i = choose_commission_site(town, str(order["type"]))
