@@ -886,6 +886,12 @@ static func get_fence_cost(size: Vector2i) -> Dictionary:
 static func get_fence_work_days(size: Vector2i) -> float:
 	return float(2 * (size.x + size.y)) * FENCE_WORK_DAYS_PER_EDGE_TILE
 
+# --- Tools outlook (TOOLW slice 1; ToolOutlook, docs/sprint/briefs/TOOLW_tools_wall.md) ---
+# The store reads "short" when the balance is negative and the tools in store last fewer months than this.
+const TOOL_OUTLOOK_WARN_MONTHS: float = 24.0
+# The nearer threshold the deficit work petition will use (slice 3); the replay reports both.
+const TOOL_WORK_PETITION_MONTHS: float = 12.0
+
 # --- Building materials (sprint S4) ---
 # Homes and proper buildings may be built of timber (the costs above), of rough stone, or of dressed
 # stone (masonry). Stone keeps a third of the wood (for roof and floors) and replaces the rest:
