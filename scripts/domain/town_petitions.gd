@@ -502,6 +502,19 @@ static func find_home_site(city: City) -> Vector2i:
 # {"good": "" when the family makes nothing the town counts, "work", "now", "after", "loss" (the share
 # of the town's making lost), "covered"}; "now" and "after" are -1 when the town uses none.
 static func get_calling_cost(city: City, record: Dictionary) -> Dictionary:
+	var cost: Dictionary = get_leaving_cost(city, record)
+	# LEAD3 (calling_tools_cost): what the new work draws in tools, and the tools' months now and after (ToolOutlook).
+	# A work petition (no "building") has no new work. Off, the cost is exactly what it was.
+	if ToolOutlook.is_calling_cost_on(city) and str(record.get("building", "")) != "":
+		var lost: float = 0.0
+		if str(cost["good"]) == TownInfluence.ACTIVITY_TOOLS:
+			var household: Household = city.get_household_by_id(int(record.get("household", NO_HOUSEHOLD)))
+			lost = minf(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_TOOLS), FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_TOOLS, false, household.id)) * float(Calendar.DAYS_PER_MONTH)
+		cost.merge(ToolOutlook.get_calling_tools(city, str(record["building"]), lost), true)
+	return cost
+
+# What the family's leaving costs the town (the card's first line); get_calling_cost adds the new work's tools.
+static func get_leaving_cost(city: City, record: Dictionary) -> Dictionary:
 	var cost: Dictionary = {"good": "", "work": "", "now": -1.0, "after": -1.0, "loss": 0.0, "covered": true}
 	var household: Household = city.get_household_by_id(int(record.get("household", NO_HOUSEHOLD)))
 	var holding: Building = FamilyInitiative.get_holding(city, household) if household != null else null
@@ -546,6 +559,17 @@ static func describe_calling_cost(cost: Dictionary) -> String:
 	if good == TownInfluence.ACTIVITY_FOOD:
 		return line + "."
 	return line + (", and with what it holds it would have enough for the coming season." if bool(cost["covered"]) else ", and even with what it holds it would run short within the season.")
+
+# The card's line for the new work's tools (calling_tools_cost), or "" when the cost carries none or the
+# work draws none.
+static func describe_calling_tools(cost: Dictionary) -> String:
+	if not cost.has("tools_draw_year") or roundi(float(cost["tools_draw_year"])) <= 0:
+		return ""
+	var drawn: String = "Their new work would wear out about %d tools a year; " % roundi(float(cost["tools_draw_year"]))
+	if bool(cost["tools_keeps_up"]):
+		return drawn + "the toolmakers would still keep up with the workplaces' use."
+	var now: String = "no limit (the toolmakers keep up)" if bool(cost["tools_keeps_up_now"]) else "%d months" % floori(float(cost["tools_months_now"]))
+	return drawn + "the town's tools would last about %d months, against %s now." % [floori(float(cost["tools_months"])), now]
 
 static func shows_calling_cost(city: City) -> bool:
 	return not city.has_meta("no_calling_cost")
@@ -846,9 +870,13 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"It is its calling%s." % (", and it works %s now" % FamilyInitiative.describe_type(holding.type) if holding != null else ""),
 				"The town builds it with the family's help and the family works it; its present work goes to whoever takes it up."]
 			if shows_calling_cost(city):
-				var cost_line: String = describe_calling_cost(get_calling_cost(city, record))
+				var calling_cost: Dictionary = get_calling_cost(city, record)
+				var cost_line: String = describe_calling_cost(calling_cost)
 				if cost_line != "":
 					lines.append(cost_line)
+				var tools_line: String = describe_calling_tools(calling_cost)
+				if tools_line != "":
+					lines.append(tools_line)
 			return {"title": "%s would work a %s, if the town builds one" % [name, FamilyInitiative.describe_type(building_type, false)], "lines": lines, "answers": ["Build it", "Not now"]}
 		RELIEF:
 			var amount: int = int(record["amount"])

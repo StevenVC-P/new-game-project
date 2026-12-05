@@ -594,7 +594,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools":
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
@@ -652,12 +652,14 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			# POL1d/POL1f stand-ins: newcomers by their own test, settlers' homes refused, the rest as the wise player answers.
 			# (Until POL1f S3 this branch was missing: policy_selective turned every petition away, newcomers included.)
 			if kind == TownPetitions.NEWCOMER:
-				if how == "sensible":
+				if how.begins_with("sensible"):
 					choice = TownPetitions.WELCOME if sensible_newcomer_ok(city) else TownPetitions.TURN_AWAY
 				else:
 					choice = TownPetitions.WELCOME if newcomer_welcome(city, record, how) else TownPetitions.TURN_AWAY
 			elif kind == TownPetitions.SETTLER:
-				choice = answers[0] if how == "sensible" and sensible_home_ok(city) else answers[1]
+				choice = answers[0] if how.begins_with("sensible") and sensible_home_ok(city) else answers[1]
+			elif kind == TownPetitions.CALLING and how == "sensible_reads_tools":
+				choice = sensible_calling(city, record)
 			else:
 				choice = choose_wisely(city, record)
 		if kind == TownPetitions.NEWCOMER and (city.has_meta("pol1f_cohesion") or city.has_meta("pol1f_read")):
@@ -821,7 +823,7 @@ static func food_holds_30_days(city: City) -> bool:
 
 # The stand-ins that welcome by hand at every size (POL1d selective; POL1f S3 skills and mixed).
 static func is_by_hand_welcomer(policy: String) -> bool:
-	return policy == "policy_selective" or policy == "policy_skills" or policy == "policy_mixed" or policy == "policy_sensible"
+	return policy == "policy_selective" or policy == "policy_skills" or policy == "policy_mixed" or policy == "policy_sensible" or policy == "policy_sensible_reads_tools"
 
 # LEAD2's policy_sensible (docs/sprint/results/LEAD2_measure.md): the player LEAD1 asked for. Unanswered, the game
 # welcomes every newcomer and builds no home (the housing brake), so this player says yes to growth only while
@@ -838,6 +840,18 @@ const SENSIBLE_HOME_FOOD_RATIO: float = 1.2
 static func food_made_ratio(city: City) -> float:
 	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
 	return FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD) / eating
+
+# LEAD3's policy_sensible_reads_tools: as policy_sensible, but a calling is granted only as the wise player grants
+# it (food) and while the card's tools line (--meta=calling_tools_cost) says the tools would last at least
+# TOOLS_GATE_HOLD_MONTHS after the new work (or the toolmakers keep up) and food made still covers eating.
+static func sensible_calling(city: City, record: Dictionary) -> String:
+	if choose_wisely(city, record) != TownPetitions.BUILD_IT:
+		return TownPetitions.NOT_NOW
+	var cost: Dictionary = TownPetitions.get_calling_cost(city, record)
+	if not cost.has("tools_months"):
+		return TownPetitions.NOT_NOW  # the card has no tools line: a player who reads it would not guess
+	var tools_ok: bool = bool(cost["tools_keeps_up"]) or float(cost["tools_months"]) >= TOOLS_GATE_HOLD_MONTHS
+	return TownPetitions.BUILD_IT if tools_ok and food_made_ratio(city) >= SENSIBLE_NEWCOMER_FOOD_RATIO else TownPetitions.NOT_NOW
 
 static func sensible_newcomer_ok(city: City) -> bool:
 	return food_made_ratio(city) >= SENSIBLE_NEWCOMER_FOOD_RATIO and not is_tools_cover_short(city, TOOLS_GATE_HOLD_MONTHS)

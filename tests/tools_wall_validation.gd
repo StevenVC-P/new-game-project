@@ -32,6 +32,7 @@ func run_all() -> void:
 	test_deficit_misfires_and_steps()
 	test_the_players_answer_is_not_undone()
 	test_winter_share_and_nits()
+	test_the_calling_card_shows_the_tools_cost()
 	test_reference_town_with_metas_off_unchanged()
 	if failure_count > 0:
 		push_error("Tools wall validation failed: " + str(failure_count) + " failure(s)")
@@ -396,6 +397,39 @@ func test_the_players_answer_is_not_undone() -> void:
 	var expected: String = TownPetitions.DECLINE if str(cost["good"]) == TownInfluence.ACTIVITY_FOOD and float(cost["after"]) < 1.1 else TownPetitions.BACK
 	_check(Div.choose_wisely(on, record, true) == expected, "under the gate the stand-in applies the 110%% food test (after %.2f): %s" % [float(cost["after"]), Div.choose_wisely(on, record, true)])
 	_check(Div.choose_wisely(on, record, false) == TownPetitions.BACK, "and without it backs, as before")
+
+# LEAD3 (meta calling_tools_cost): the calling card says what the new work would draw in tools and how long
+# the town's tools would last after it, from ToolOutlook; the petition's reading carries the same numbers;
+# off, the cost, the card and the reading are exactly as before.
+func test_the_calling_card_shows_the_tools_cost() -> void:
+	var on: City = deficit_town([ToolOutlook.CALLING_COST_META])
+	var off: City = deficit_town([])
+	var family_on: Household = farmers(on)[0]
+	var family_off: Household = farmers(off)[0]
+	var record_on: Dictionary = {"id": 7, "kind": TownPetitions.CALLING, "household": family_on.id, "building": "carver", "day": 100}
+	var record_off: Dictionary = {"id": 7, "kind": TownPetitions.CALLING, "household": family_off.id, "building": "carver", "day": 100}
+	var cost: Dictionary = TownPetitions.get_calling_cost(on, record_on)
+	var outlook: Dictionary = ToolOutlook.read(on)
+	print("CALLING TOOLS: draw %.1f a year, months now %.2f after %.2f (outlook cover %.2f)" % [float(cost["tools_draw_year"]), float(cost["tools_months_now"]), float(cost["tools_months"]), float(outlook["cover_months"])])
+	_check(float(cost["tools_draw_year"]) > 0.0, "a carver's shop draws tools")
+	_check(is_equal_approx(float(cost["tools_months_now"]), minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP)), "the months now are the outlook's cover, not a new formula")
+	_check(float(cost["tools_months"]) < float(cost["tools_months_now"]) and not bool(cost["tools_keeps_up"]), "in a deficit the new work shortens the tools' months")
+	var reading: Dictionary = TownPetitions.get_reading(on, record_on)
+	_check(float(reading["tools_months"]) == float(cost["tools_months"]) and float(reading["tools_draw_year"]) == float(cost["tools_draw_year"]), "the petition's reading carries the card's numbers")
+	var line: String = TownPetitions.describe_calling_tools(cost)
+	_check(line.begins_with("Their new work would wear out about") and line.contains("the town's tools would last about"), "the card's line: %s" % line)
+	_check(TownPetitions.describe(on, record_on, family_on)["lines"].has(line), "and it is on the card")
+	var off_cost: Dictionary = TownPetitions.get_calling_cost(off, record_off)
+	_check(not off_cost.has("tools_draw_year") and not off_cost.has("tools_months"), "with the meta off the cost has no tools fields")
+	_check(TownPetitions.describe_calling_tools(off_cost) == "" and not TownPetitions.describe(off, record_off, family_off)["lines"].any(func(l: Variant) -> bool: return str(l).begins_with("Their new work")), "and the card has no tools line")
+	_check(TownPolicies.get_readings(TownPetitions.CALLING, on).has("tools") and not TownPolicies.get_readings(TownPetitions.CALLING, off).has("tools"), "the callings by-law may read the tools only with the meta")
+	var calm: City = town(3, 0, 500, [ToolOutlook.CALLING_COST_META])
+	var calm_cost: Dictionary = TownPetitions.get_calling_cost(calm, {"id": 8, "kind": TownPetitions.CALLING, "household": farmers(calm)[0].id, "building": "carver", "day": 100})
+	print("CALLING TOOLS calm: draw %.1f a year, keeps up %s then %s" % [float(calm_cost["tools_draw_year"]), str(calm_cost["tools_keeps_up_now"]), str(calm_cost["tools_keeps_up"])])
+	_check(bool(calm_cost["tools_keeps_up_now"]), "a town whose makers keep up reads so now")
+	# Work petitions carry no new work.
+	var work: Dictionary = TownPetitions.get_calling_cost(on, {"kind": TownPetitions.WORK, "household": family_on.id, "activity": TownInfluence.ACTIVITY_TOOLS, "id": 1})
+	_check(not work.has("tools_draw_year"), "a work petition has no new work to price")
 
 # Fixes 6 and 8: the winter share reads the wood coming; a tools condition is harmless with the meta off;
 # the UI's day cache notices wood.
