@@ -71,7 +71,12 @@ extends SceneTree
 #   policy_closed (turns every newcomer away and builds no home for settlers, by hand at Hamlet and,
 #   from Village, the newcomers by by-law: a quota of none, else turn them away) and policy_selective
 #   (POL1d: as policy_closed, but by hand at every size it welcomes a newcomer holding at least two of the
-#   town's three commonest values while the community's food holds 30 days). From Village every
+#   town's three commonest values while the community's food holds 30 days; settlers' homes refused, the rest as the wise
+#   player answers). POL1f S3 adds two that play like players, both by hand at every size like selective:
+#   policy_skills (welcomes a newcomer that brings a trade the town lacks, TownPetitions.get_brings, while food
+#   holds 30 days; otherwise as selective) and policy_mixed (welcomes one that brings a needed trade and has at
+#   most one strong clash, OR passes selective's test, while food holds 30 days; see docs/sprint/results/
+#   POL1f_measure.md for why the clash cap). From Village every
 #   policy player but careless_policy builds a meeting hall, and policy, policy_only and policy_open
 #   set the wise player's by-laws (back work the town lacks; callings while food holds 30 days and
 #   the cost card allows; newcomers and homes only while no family thinks of leaving). With
@@ -439,6 +444,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		state["old_age"] = int(state["old_age"]) + maxi(0, gone - (departed - int(state["departed"])) - (turned_away - int(state["turned_away"])))
 		if (town.has_meta("pol1f_cohesion") or town.has_meta("pol1f_read")):
 			note_arrivals(town, state, ids)
+			note_lifecycle(town, state, ids, departed, day)
 		state["ids"] = ids
 		state["departed"] = departed
 		state["turned_away"] = turned_away
@@ -566,7 +572,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed":
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
@@ -582,8 +588,8 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				answer_petitions(city, state, "wise")
 			elif policy == "policy_closed":
 				answer_petitions(city, state, "closed")
-			elif policy == "policy_selective":
-				answer_petitions(city, state, "selective")
+			elif is_by_hand_welcomer(policy):
+				answer_petitions(city, state, policy.trim_prefix("policy_"))
 		"homes":
 			# One lever on its own (Player Agency B): the attentive player, who also sets aside land for
 			# homes when room runs short.
@@ -620,11 +626,22 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			# The closed town (POL1b's policy_closed): no newcomer stays and no home is built for settlers;
 			# everything else as the wise player answers.
 			choice = answers[1] if kind == TownPetitions.NEWCOMER or kind == TownPetitions.SETTLER else choose_wisely(city, record)
+		elif is_by_hand_welcomer("policy_" + how):
+			# POL1d/POL1f stand-ins: newcomers by their own test, settlers' homes refused, the rest as the wise player answers.
+			# (Until POL1f S3 this branch was missing: policy_selective turned every petition away, newcomers included.)
+			if kind == TownPetitions.NEWCOMER:
+				choice = TownPetitions.WELCOME if newcomer_welcome(city, record, how) else TownPetitions.TURN_AWAY
+			elif kind == TownPetitions.SETTLER:
+				choice = answers[1]
+			else:
+				choice = choose_wisely(city, record)
+		if kind == TownPetitions.NEWCOMER and (city.has_meta("pol1f_cohesion") or city.has_meta("pol1f_read")):
+			note_decision(city, state, record, choice)
 		if TownPetitions.answer(city, int(record["id"]), choice):
 			note_act(state, "petition_%s_%s" % [kind, choice])
 	if not TownPetitions.is_council_open(city):
 		return
-	if how == "wise" or how == "closed" or how == "selective":
+	if how == "wise" or how == "closed" or is_by_hand_welcomer("policy_" + how):
 		# Stores held back for winter at the autumn council, released at the spring one (comparison:
 		# --meta=wise_keeps_release leaves the release alone).
 		if TownCompact.is_set(city) and not city.has_meta("wise_keeps_release"):
@@ -650,7 +667,7 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 			continue
 		if policy == "careless_policy" and kind == TownPetitions.SETTLER:
 			continue
-		if (policy == "policy_closed" or policy == "policy_selective") and kind != TownPetitions.RELIEF:
+		if (policy == "policy_closed" or is_by_hand_welcomer(policy)) and kind != TownPetitions.RELIEF:
 			continue
 		if not TownPolicies.change(city, {"kind": kind, "change": "set"}):
 			continue
@@ -665,7 +682,7 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 	if bool(state.get("village_rules", false)):
 		return
 	state["village_rules"] = true
-	if policy == "policy_selective":
+	if is_by_hand_welcomer(policy):
 		return  # newcomers stay by hand at every size (no by-law)
 	if policy == "policy_closed":
 		TownPolicies.change(city, {"kind": TownPetitions.NEWCOMER, "change": "set"})
@@ -772,15 +789,56 @@ static func build_meeting_hall(city: City, state: Dictionary) -> void:
 	if spot.x >= 0 and city.construction.request_building(Building.BUILDING_MEETING_HALL, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null:
 		note_act(state, "meeting_hall")
 
+# The community's food holds 30 days (the wise player's reading of the store).
+static func food_holds_30_days(city: City) -> bool:
+	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	return float(TownLedger.get_community(city, "food")) / eating >= 30.0
+
+# The stand-ins that welcome by hand at every size (POL1d selective; POL1f S3 skills and mixed).
+static func is_by_hand_welcomer(policy: String) -> bool:
+	return policy == "policy_selective" or policy == "policy_skills" or policy == "policy_mixed"
+
+# A clashing value (TownSocial.get_ways) the family holds as a conviction (strength 2+, as the S1 pair
+# clashes: SocialDecisions.CLASH_PAIR_STRENGTH), not a preference.
+static func count_strong_clashes(household: Household, ways: Dictionary) -> int:
+	var strong: int = 0
+	for value_id: String in ways["clashing"]:
+		if HouseholdCharacter.get_strength(household, value_id) >= SocialDecisions.CLASH_PAIR_STRENGTH:
+			strong += 1
+	return strong
+
+static func newcomer_brings(city: City, household: Household) -> bool:
+	return not TownPetitions.get_brings(city, household, FamilyInitiative.get_holding(city, household)).is_empty()
+
+# POL1f S3: the three by-hand welcomers' tests, one place.
+#   selective: shares the town's commonest values (above).
+#   skills:    brings a trade the town lacks while food holds 30 days; otherwise as selective.
+#   mixed:     brings a needed trade with at most one strong clash, OR as selective, while food holds 30 days.
+# The brief's literal skills and mixed (brings OR shares) decide identically, so mixed carries the
+# brief's section 5 clash cap to be a different player.
+static func newcomer_welcome(city: City, record: Dictionary, how: String) -> bool:
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	if household == null:
+		return false
+	if how == "selective":
+		return newcomer_shares_ways(city, record)
+	if not food_holds_30_days(city):
+		return false
+	var brings: bool = newcomer_brings(city, household)
+	if how == "skills":
+		return brings or newcomer_shares_ways(city, record)
+	if brings and count_strong_clashes(household, TownSocial.get_ways(city, household)) <= 1:
+		return true
+	return newcomer_shares_ways(city, record)
+
 # POL1d: a newcomer shares the town's ways when it holds at least two of the town's three most common
 # values among the households already here (CultureValues.count_values over the others, ties by id), and the
-# community's food holds 30 days (the wise player's reading of the same store).
+# community's food holds 30 days.
 static func newcomer_shares_ways(city: City, record: Dictionary) -> bool:
 	var household: Household = city.get_household_by_id(int(record["household"]))
 	if household == null or not household.has_values():
 		return false
-	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
-	if float(TownLedger.get_community(city, "food")) / eating < 30.0:
+	if not food_holds_30_days(city):
 		return false
 	var profiles: Array = []
 	for other: Household in city.households:
@@ -1216,7 +1274,7 @@ static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
 		return
 	state["arrived_seen"] = arrived
 	var newcomers: Dictionary = state.get("newcomer_ids", {})
-	var tally: Dictionary = state.get("arrival_tally", {"seen": 0, "brings": 0, "clash_any": 0, "collide": 0, "collide_strict": 0, "by_year": {}})
+	var tally: Dictionary = state.get("arrival_tally", {"seen": 0, "brings": 0, "clash_any": 0, "collide": 0, "collide_strict": 0, "collide_strong": 0, "stranger": 0, "by_year": {}})
 	for household: Household in city.households:
 		if (state["ids"] as Array).has(household.id) or newcomers.has(household.id) or household.parent_household_id >= 0 or household.generation > 0:
 			continue
@@ -1234,12 +1292,111 @@ static func note_arrivals(city: City, state: Dictionary, ids: Array) -> void:
 		if brings and clashes >= 1:
 			tally["collide"] = int(tally["collide"]) + 1
 			row["collide"] = int(row["collide"]) + 1
+		var strong: int = count_strong_clashes(household, ways)
+		tally["stranger"] = int(tally["stranger"]) + (1 if float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT else 0)
+		if brings and (float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT or strong >= 2):
+			tally["collide_strong"] = int(tally["collide_strong"]) + 1
 		if brings and (float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT or clashes >= 2):
 			tally["collide_strict"] = int(tally["collide_strict"]) + 1
 			row["collide_strict"] = int(row["collide_strict"]) + 1
 		by_year[year] = row
 	state["newcomer_ids"] = newcomers
 	state["arrival_tally"] = tally
+
+# POL1f S3: a newcomer petition as the stand-in decides it (before it is answered), so families turned
+# away are counted too (S0 saw only the arrivals still in town at the day's end). Read-only. Each
+# petition is counted once. Strong clashes are the held clashing values at conviction strength (2+); the
+# strict collision is the brief's reading with "strong": brings a needed trade (get_brings, 0-1 holders)
+# AND (belonging <= -0.33 OR 2+ strong clashes). "collide_loose" is S0's reading, 2+ clashes of any strength.
+static func note_decision(city: City, state: Dictionary, record: Dictionary, choice: String) -> void:
+	var seen_ids: Dictionary = state.get("decided_ids", {})
+	var id: int = int(record["id"])
+	if seen_ids.has(id):
+		return
+	seen_ids[id] = true
+	state["decided_ids"] = seen_ids
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	if household == null:
+		return
+	var ways: Dictionary = TownSocial.get_ways(city, household)
+	var brings: bool = newcomer_brings(city, household)
+	var strong: int = count_strong_clashes(household, ways)
+	var loose: int = (ways["clashing"] as Array).size()
+	var stranger: bool = float(ways["belonging"]) <= -SocialDecisions.WAYS_BAND_AT
+	var strict: bool = brings and (stranger or strong >= 2)
+	var welcomed: bool = choice == TownPetitions.WELCOME
+	var turned_away: bool = choice == TownPetitions.TURN_AWAY
+	if turned_away:
+		var turned: Dictionary = state.get("turned_ids", {})
+		turned[int(record["household"])] = true
+		state["turned_ids"] = turned
+	var tally: Dictionary = state.get("decision_tally", {"seen": 0, "welcomed": 0, "turned_away": 0, "brings": 0, "stranger": 0, "strong2": 0, "collide_strict": 0, "collide_strict_welcomed": 0, "collide_loose": 0, "brings_welcomed": 0, "by_year": {}})
+	var year: String = str(city.construction.day / Calendar.DAYS_PER_YEAR + 1)
+	var by_year: Dictionary = tally["by_year"]
+	var row: Dictionary = by_year.get(year, {"seen": 0, "collide_strict": 0})
+	row["seen"] = int(row["seen"]) + 1
+	tally["seen"] = int(tally["seen"]) + 1
+	tally["welcomed"] = int(tally["welcomed"]) + (1 if welcomed else 0)
+	tally["turned_away"] = int(tally["turned_away"]) + (1 if turned_away else 0)
+	tally["brings"] = int(tally["brings"]) + (1 if brings else 0)
+	tally["brings_welcomed"] = int(tally["brings_welcomed"]) + (1 if brings and welcomed else 0)
+	tally["stranger"] = int(tally["stranger"]) + (1 if stranger else 0)
+	tally["strong2"] = int(tally["strong2"]) + (1 if strong >= 2 else 0)
+	tally["collide_loose"] = int(tally["collide_loose"]) + (1 if brings and loose >= 2 else 0)
+	if strict:
+		tally["collide_strict"] = int(tally["collide_strict"]) + 1
+		tally["collide_strict_welcomed"] = int(tally["collide_strict_welcomed"]) + (1 if welcomed else 0)
+		row["collide_strict"] = int(row["collide_strict"]) + 1
+	by_year[year] = row
+	state["decision_tally"] = tally
+
+# POL1f S3: what POL1dM could not count, read from daily state, the same in both arms (so the arms are
+# comparable). Births: a rise in a household's young children (aging only lowers it). Households formed
+# in town: a new household that is a child of one here (parent id or generation above 0), not an arrival.
+# Exposure (household-days, person-days) for rates. Bands are read weekly (and for a new household the
+# day it appears), so a departure is credited to the band it last read; the leaving household is the one
+# gone that day, not turned away, with the largest hardship margin when the day's departures are fewer
+# than those gone (old couples passing on the same day).
+static func note_lifecycle(city: City, state: Dictionary, ids: Array, departed: int, day: int) -> void:
+	var life: Dictionary = state.get("life", {"births": 0, "formed": 0, "household_days": 0, "person_days": 0, "band_days": {}, "departures": {}, "departures_total": 0, "unplaced_departures": 0})
+	var young: Dictionary = state.get("young", {})
+	var margins: Dictionary = state.get("margins", {})
+	var bands: Dictionary = state.get("bands", {})
+	var prior_ids: Array = state["ids"]
+	var turned: Dictionary = state.get("turned_ids", {})
+	var left: int = departed - int(state["departed"])
+	if left > 0:
+		var candidates: Array = prior_ids.filter(func(id: int) -> bool: return not ids.has(id) and not turned.has(id))
+		candidates.sort_custom(func(a: int, b: int) -> bool: return int(margins.get(a, -9999)) > int(margins.get(b, -9999)) or (int(margins.get(a, -9999)) == int(margins.get(b, -9999)) and a < b))
+		for index in range(left):
+			if index >= candidates.size():
+				life["unplaced_departures"] = int(life["unplaced_departures"]) + 1
+				continue
+			var band: String = str(bands.get(int(candidates[index]), "unread"))
+			var by_band: Dictionary = life["departures"]
+			by_band[band] = int(by_band.get(band, 0)) + 1
+			life["departures_total"] = int(life["departures_total"]) + 1
+	var weekly: bool = day % 7 == 0
+	var band_days: Dictionary = life["band_days"]
+	for household: Household in city.households:
+		if weekly or not bands.has(household.id):
+			bands[household.id] = str(TownSocial.get_ways(city, household)["band"])
+		if weekly:
+			band_days[bands[household.id]] = int(band_days.get(bands[household.id], 0)) + 7
+		var children: int = household.young_children
+		var before: int = int(young.get(household.id, children))
+		if children > before:
+			life["births"] = int(life["births"]) + children - before
+		young[household.id] = children
+		margins[household.id] = household.hardship_points - HouseholdMigration.get_departure_threshold(household)
+		if not prior_ids.has(household.id) and (household.parent_household_id >= 0 or household.generation > 0):
+			life["formed"] = int(life["formed"]) + 1
+	life["household_days"] = int(life["household_days"]) + city.households.size()
+	life["person_days"] = int(life["person_days"]) + city.get_total_population()
+	state["life"] = life
+	state["young"] = young
+	state["margins"] = margins
+	state["bands"] = bands
 
 # POL1f S0: the fit distribution (TownSocial.get_ways), natives against newcomers, and the arrival tally.
 func measure_cohesion(city: City, state: Dictionary, m: Dictionary) -> void:
@@ -1252,7 +1409,8 @@ func measure_cohesion(city: City, state: Dictionary, m: Dictionary) -> void:
 		groups["all"].append(entry)
 		groups["newcomer" if newcomers.has(household.id) else "native"].append(entry)
 		bands[str(ways["band"])] = int(bands[str(ways["band"])]) + 1
-	var block: Dictionary = {"bands": bands, "arrivals": state.get("arrival_tally", {})}
+	var block: Dictionary = {"bands": bands, "arrivals": state.get("arrival_tally", {}), "decisions": state.get("decision_tally", {}), "life": state.get("life", {}),
+		"social": {"help_weeks": city.social.help_weeks, "shares": city.social.shares, "share_requests": city.social.share_requests, "disputes_raised": city.social.disputes_raised, "disputes_settled": city.social.disputes_settled, "disputes_let_pass": city.social.disputes_let_pass}}
 	for key: String in groups.keys():
 		var fits: Array = (groups[key] as Array).map(func(e: Array) -> float: return e[0])
 		var belongings: Array = (groups[key] as Array).map(func(e: Array) -> float: return e[1])
