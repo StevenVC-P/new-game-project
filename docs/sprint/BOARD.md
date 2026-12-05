@@ -62,13 +62,14 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | POL1c | Early Town policies: delegation to the Speaker, a shared stores budget, culture-reading rules | M | M | policies | POLM2 | idea |
 | IRON1 | S15 iron, S16 tool tiers (Phase 3 Track D), charcoal as the bridge | M | L | tools economy | IND1b | idea |
 | DIST1 | Neighbourhoods and districts from where trades and families settle | M | L | home_sites | growth to 300+ | idea |
-| GATE | base gate 90 of 90 at aaa606b (winter UI merged), 687 s | | | | | done |
+| GATE | base gate 95/95 at fa3964a (WOOD4 S2-S3 merged); earlier 90 of 90 at aaa606b (winter UI merged), 687 s | | | | | done |
 | TOOL0 | (done: runner 34462da, shared list merge 8004674, gate 86/86) run_divergence.ps1 reports failed runs instead of a false `finished`; one shared list of fields added by experiments for every pinned-md5 reference test | M | S | none | none | next |
 | done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, TM2, TM3, PERF1, PERF2, POL1a, POL1b, POLM, URB1a(+a2), URBM, FOOD1, FOOD2, HARN1-3, MKT1, MKT2, TOOL0, DEF2, FUEL1, WOOD1, IND1b, fast logs | | | | | done |
 
 ## Active work
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
+| WOOD4M | sim-scientist (sonnet) | none (detached at fa3964a) | ngg-s-woodm | 48-run TM3 measure of work_for_wood; docs/sprint/results/WOOD4_measure.md (director commits) | 2026-12-04 |
 | TOOLWM | sim-scientist (sonnet) | none (detached at e157af5) | ngg-s-runs2 | OFF / ON / GATE 12-year runs; docs/sprint/results/TOOLW_measure.md (director commits) | 2026-12-04 |
 | POL1fM | sim-scientist (sonnet) | sprint/2026-11-27/pol1f-s3 | ngg-s-pol1f | skills-first and mixed stand-ins, collision and tipping counts, births; 12-year OFF/ON; docs/sprint/results/POL1f_measure.md | 2026-12-04 |
 | WOODM | sim-scientist (sonnet) | sprint/2026-11-27/woodm | ngg-s-woodm | tests/sim/growth_pressure_check.gd readings, docs/sprint/results/WOOD2_measure.md; 3 Godot slots | 2026-12-03 |
