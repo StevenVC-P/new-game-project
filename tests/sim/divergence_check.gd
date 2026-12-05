@@ -53,6 +53,8 @@ extends SceneTree
 #                            tools_balance, toolmakers and tools_petitions (brought, backed, taken up).
 #   --tools-line             the same TOWN-line figures without the gate (the OFF arm of a matched run)
 #   --open1-trace=DIR        OPEN1: one town's monthly workplaces, tools, wood and who stays (tests/sim/open1_trace.gd)
+#   --lead1-trace=DIR        LEAD1: the open1 trace's monthly line plus the month's petition answers (the change in the
+#                            town's petition_counts: by hand, by by-law, lapsed), to DIR/<label>.jsonl
 #   --attention-log=DIR      Player Agency A: each town's monthly player activity to DIR
 #                            (tests/sim/attention_observer.gd)
 #   Petitions and councils (docs/FAMILIES_LEAD_PLAY.md), players for them, weekly: generous (says
@@ -135,6 +137,7 @@ var tools_line: bool = false
 # town being played's label.
 var attention_log: String = ""
 var open1_trace: String = ""
+var lead1_trace: String = ""
 # The deposit a workplace is best placed on, for choosing a commissioned site.
 const DEPOSIT_OF: Dictionary = {"quarry": "stone", "brickworks": "clay"}
 
@@ -194,6 +197,9 @@ func run() -> void:
 		elif argument.begins_with("--open1-trace="):
 			open1_trace = argument.trim_prefix("--open1-trace=")
 			DirAccess.make_dir_recursive_absolute(open1_trace)
+		elif argument.begins_with("--lead1-trace="):
+			lead1_trace = argument.trim_prefix("--lead1-trace=")
+			DirAccess.make_dir_recursive_absolute(lead1_trace)
 		elif argument.begins_with("--attention-log="):
 			attention_log = argument.trim_prefix("--attention-log=")
 			DirAccess.make_dir_recursive_absolute(attention_log)
@@ -388,7 +394,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
-	var trace = Open1Trace.new() if open1_trace != "" else null
+	var trace = Open1Trace.new() if open1_trace != "" or lead1_trace != "" else null
+	var last_answers: Dictionary = {}
 	scenario["each_day"] = func(town: City, day: int, player) -> void:
 		state["tick_usec"] = int(player.tick_usec)
 		state["days"] = day + 1
@@ -476,7 +483,20 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			state["acts_counted"] = acts
 			AttentionObserver.append(attention_log.path_join(playing_label + ".jsonl"), line)
 		if trace != null and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
-			Open1Trace.append(open1_trace.path_join(playing_label + ".jsonl"), trace.record(town, day / Calendar.DAYS_PER_MONTH, playing_label))
+			var trace_line: Dictionary = trace.record(town, day / Calendar.DAYS_PER_MONTH, playing_label)
+			if open1_trace != "":
+				Open1Trace.append(open1_trace.path_join(playing_label + ".jsonl"), trace_line)
+			if lead1_trace != "":
+				var answers: Dictionary = {}
+				for key: String in town.petition_counts.keys():
+					var change: int = int(town.petition_counts[key]) - int(last_answers.get(key, 0))
+					if change != 0:
+						answers[key] = change
+					last_answers[key] = int(town.petition_counts[key])
+				trace_line["answers"] = answers
+				trace_line["food_in_store"] = int(town.resources.get("food", 0))
+				trace_line["food_days"] = snappedf(float(int(town.resources.get("food", 0))) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population()))), 0.1)
+				Open1Trace.append(lead1_trace.path_join(playing_label + ".jsonl"), trace_line)
 		for order: Dictionary in commissions:
 			if day == int(order["day"]):
 				var spot: Vector2i = choose_commission_site(town, str(order["type"]))
