@@ -494,6 +494,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 						answers[key] = change
 					last_answers[key] = int(town.petition_counts[key])
 				trace_line["answers"] = answers
+				trace_line["food_made_ratio"] = snappedf(food_made_ratio(town), 0.01)
+				trace_line["tools_short"] = is_tools_cover_short(town, TOOLS_GATE_HOLD_MONTHS)
 				trace_line["food_in_store"] = int(town.resources.get("food", 0))
 				trace_line["food_days"] = snappedf(float(int(town.resources.get("food", 0))) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population()))), 0.1)
 				Open1Trace.append(lead1_trace.path_join(playing_label + ".jsonl"), trace_line)
