@@ -267,7 +267,7 @@ func play(site: Dictionary, start: int, label: String) -> Array:
 		"cause_events": [], "snap": {}, "cause_counters": {}, "people_months": [],
 		"season_acc": new_season_acc(), "seasons_year": [], "tools_made_seen": 0, "spoiled_seen_year": 0, "spoiled_seen_season": 0,
 		"month_cold_family_days": 0, "month_family_days": 0,
-		"wood": {"samples": [], "first_cold_day": -1, "culture": {}, "prev": {}, "recv": {}, "pend": {}, "coldm": {}, "acc": {"need": 0.0, "got": 0.0, "fd": 0}},
+		"wood": {"samples": [], "first_cold_day": -1, "culture": {}, "prev": {}, "recv": {}, "pend": {}, "coldm": {}, "acc": {"need": 0.0, "got": 0.0, "fd": 0}, "contracts": {}, "fb_season": -1, "fb_prev": 0},
 	}
 	var scenario: Dictionary = Divergence.BASE.duplicate(true)
 	scenario["each_day"] = func(town: City, day: int, _player) -> void:
@@ -873,8 +873,82 @@ func sample_wood(town: City, day: int, state: Dictionary) -> void:
 		"gap": gap_total, "buy_plans": buy_plans, "buy_short": buy_short, "buy_broke": buy_broke,
 		"price": snappedf(price, 0.0001), "base_price": snappedf(TownMarket.get_base_price("wood"), 0.0001),
 		"wood_made": int((town._flows.get("wood", {}) as Dictionary).get("made", 0)), "wood_traded": int(town.market_traded.get("wood", 0)),
-		"people": town.get_total_population(), "households": town.households.size(), "reach": read_wood_reach(town, wood)})
+		"people": town.get_total_population(), "households": town.households.size(), "reach": read_wood_reach(town, wood),
+		"work": read_wood_work(town, wood, state), "month_day_ms": snappedf(float((state["day_ms"] as Array)[-1]) if not (state["day_ms"] as Array).is_empty() else 0.0, 0.1)})
 	give_back_caches(town, saved)
+
+# WOOD4M: cutting on shares, read each month (reads only). Contract-holders (a camp and a share), those cutting
+# today, contracts struck and lapsed since the last sample, the hands' shares, hands a camp holds; wood's price
+# as it is and with only the paying families' demand (the work-planners' wants out of the demand, the same
+# supply), and the food the community spent buying wood (WinterOptions' tally, summed over the seasons).
+func read_wood_work(town: City, wood: Dictionary, state: Dictionary) -> Dictionary:
+	var prev: Dictionary = wood["contracts"]
+	var now: Dictionary = {}
+	var shares: Array = []
+	var cutting: int = 0
+	var per_camp: Dictionary = {}
+	var work_plans: int = 0
+	var supply: int = 0
+	var demand: int = 0
+	var work_demand: int = 0
+	for household: Household in town.households:
+		work_plans += 1 if household.wood_plan == FamilyWood.WORK else 0
+		var share: float = TownMarket.get_market_share(household)
+		supply += int(scale_good(TownMarket.get_offers(town, household), share, "wood"))
+		demand += int(scale_good(TownMarket.get_wants(town, household), share, "wood"))
+		work_demand += int(floor(float(FamilyWood.get_work_want(town, household)) * share))
+		if household.wood_plan == FamilyWood.WORK and household.wood_work_camp >= 0:
+			now[household.id] = household.wood_work_camp
+			shares.append(snappedf(household.wood_work_share, 0.001))
+			cutting += 1 if household.secondary_activity == TownInfluence.ACTIVITY_WOOD else 0
+			per_camp[household.wood_work_camp] = int(per_camp.get(household.wood_work_camp, 0)) + 1
+	var made: int = 0
+	var changed: int = 0
+	for id: int in now.keys():
+		if not prev.has(id):
+			made += 1
+		elif int(prev[id]) != int(now[id]):
+			changed += 1
+	var lapsed: int = 0
+	var gone: int = 0
+	for id: int in prev.keys():
+		if not now.has(id):
+			if town.get_household_by_id(id) == null:
+				gone += 1
+			else:
+				lapsed += 1
+	wood["contracts"] = now
+	var base: float = TownMarket.get_base_price("wood")
+	var price_all: float = -1.0
+	var price_pay: float = -1.0
+	if supply > 0 and demand > 0:
+		price_all = base * sqrt(float(demand) / float(supply))
+		price_pay = base * sqrt(float(maxi(0, demand - work_demand)) / float(supply)) if demand > work_demand else 0.0
+	var tally: Dictionary = WinterOptions.peek_tally(town)
+	var this_count: int = int((tally["this"] as Dictionary).get("food_for_bought", 0))
+	var last_count: int = int((tally["last"] as Dictionary).get("food_for_bought", 0))
+	var season: int = int(tally["season"])
+	var spent: int = 0
+	if int(wood["fb_season"]) < 0 or int(wood["fb_season"]) == season:
+		spent = this_count - int(wood["fb_prev"])
+	else:
+		spent = last_count - int(wood["fb_prev"]) + this_count
+	wood["fb_season"] = season
+	wood["fb_prev"] = this_count
+	var camp_hands: Array = per_camp.values()
+	return {"work_plans": work_plans, "contracts": now.size(), "cutting": cutting, "made": made, "changed": changed, "lapsed": lapsed, "gone": gone, "shares": shares,
+		"camps_held": per_camp.size(), "camp_hands": camp_hands, "demand": demand, "work_demand": work_demand, "supply": supply,
+		"intake_day": snappedf(FamilyInitiative.get_working_output(town, TownInfluence.ACTIVITY_WOOD) * TownCompact.get_rate(town, "wood") * EconomyBalance.WOOD_SEASON_YIELD[town.get_season_index()], 0.01),
+		"price_all": snappedf(price_all, 0.001), "price_pay": snappedf(price_pay, 0.001), "food_for_wood": maxi(0, spent)}
+
+static func classify_work_out(reason: String) -> String:
+	for pair: Array in [["wants food, not hands", "coin_minded"], ["kin and neighbours", "insular"], ["no home", "no_home"], ["no work of its own", "no_holding"], ["already cuts", "cutter"], ["no woodcutter works", "no_camp"], ["time it has to give", "walk"], ["worth more at its own", "own_work_worth"], ["no way to the camp", "no_route"], ["have their helpers", "full"], ["another way suits", "released"], ["grievance", "grievance"], ["little in the hands", "low_score"], ["clash", "clash"]]:
+		if reason.contains(str(pair[0])):
+			return str(pair[1])
+	return "other"
+
+static func scale_good(table: Dictionary, share: float, good: String) -> float:
+	return floor(float(int(table.get(good, 0))) * share)
 
 # WOOD4 S0: could cutting on shares at a woodcutter's camp help the families with a wood gap? Of the gap
 # families (and of the cold ones, 10+ cold days last month): who has no home, no holding or hands (no side
@@ -965,7 +1039,8 @@ func read_wood_choices(town: City, wood: Dictionary) -> Dictionary:
 		promised += float(pend[id])
 		received += float(recv.get(id, 0.0))
 	var row: Dictionary = {"cal_promised": snappedf(promised, 0.1), "cal_received": snappedf(received, 0.1), "cal_n": pend.size(),
-		"gap_fm": 0, "multi_open": 0, "real": 0, "draw": 0, "make": 0, "buy": 0, "work": 0}
+		"gap_fm": 0, "multi_open": 0, "real": 0, "draw": 0, "make": 0, "buy": 0, "work": 0,
+		"work_open": 0, "work_open_not_planned": 0, "work_out": {}, "multi_plans": {"make": 0, "buy": 0, "work": 0, "draw": 0}, "kinds_open": {"make": 0, "buy": 0, "work": 0, "draw": 0}}
 	recv.clear()
 	pend.clear()
 	if not FamilyWood.is_on(town):
@@ -984,9 +1059,26 @@ func read_wood_choices(town: City, wood: Dictionary) -> Dictionary:
 		var open: int = 0
 		for kind: String in FamilyWood.get_ways(town):
 			open += 1 if bool(ways[kind]["possible"]) else 0
+			if bool(ways[kind]["possible"]):
+				(row["kinds_open"] as Dictionary)[kind] = int((row["kinds_open"] as Dictionary).get(kind, 0)) + 1
+		if ways.has(FamilyWood.WORK):
+			if bool(ways[FamilyWood.WORK]["possible"]):
+				row["work_open"] = int(row["work_open"]) + 1
+				row["work_open_not_planned"] = int(row["work_open_not_planned"]) + (1 if household.wood_plan != FamilyWood.WORK else 0)
+			else:
+				var reason: String = str(ways[FamilyWood.WORK]["out"])
+				var parts: PackedStringArray = [reason]
+				if reason.begins_with("no woodcutter will take its hands ("):
+					parts = reason.trim_prefix("no woodcutter will take its hands (").trim_suffix(")").split("; ")
+				for part: String in parts:
+					var key: String = classify_work_out(part)
+					(row["work_out"] as Dictionary)[key] = int((row["work_out"] as Dictionary).get(key, 0)) + 1
 		row["gap_fm"] = int(row["gap_fm"]) + 1
 		if open > 1:
 			row["multi_open"] = int(row["multi_open"]) + 1
+			var mp: Dictionary = row["multi_plans"]
+			if mp.has(household.wood_plan):
+				mp[household.wood_plan] = int(mp[household.wood_plan]) + 1
 			if household.wood_plan != FamilyWood.DRAW:
 				row["real"] = int(row["real"]) + 1
 		if row.has(household.wood_plan):
