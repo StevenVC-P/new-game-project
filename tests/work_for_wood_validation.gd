@@ -14,6 +14,7 @@ const Reference = preload("res://tests/tool_reserve_reference_town.gd")
 
 const META: String = "wood_reckoning"
 const WORK_META: String = "work_for_wood"
+const NEED_META: String = "wood_need_value"
 const FAR: Vector2i = Vector2i(10, 5)
 # The hands live a short walk from the camp with no trees within gathering reach of home.
 const HAND_HOME: Vector2i = Vector2i(40, 20)
@@ -40,6 +41,7 @@ func run_all() -> void:
 	test_live_readings_use_the_real_share()
 	test_the_same_state_plans_the_same()
 	test_work_demand_raises_the_price()
+	test_need_value()
 	test_off_changes_nothing()
 	test_a_loaded_winter_goes_on_the_same()
 	if failure_count > 0:
@@ -499,6 +501,49 @@ func contract(family: Household, cutter: Household, camp_building: Building) -> 
 
 func give(city: City, household: Household, good: String, amount: int) -> void:
 	TownLedger.credit(city, household, good, amount, "made")
+
+# --- WOOD5: wood valued at the family's own need ------------------------------------------------------
+
+func test_need_value() -> void:
+	var city: City = town()
+	var cutter: Household = city.households[0]
+	var family: Household = city.households[1]
+	camp(city, cutter)
+	hand(city, family, Vector2i(28, 4))
+	var holding: Building = FamilyInitiative.get_holding(city, family)
+	var entry: Dictionary = FamilyWood.get_asked_camps(city, family, FamilyWood.get_context(city))[0]
+	# A cold family, the community holds nothing for it, wood cheap because nobody with coin wants it.
+	city.compact[TownCompact.get_category("wood")] = 0.0
+	city.market_prices["wood"] = 0.02
+	var off: Dictionary = FamilyWood.get_deal(city, family, entry, holding)
+	_check(not bool(off["ok"]), "meta off: at a cheap price its time is worth more at home (no deal)")
+	_check(not FamilyWood.is_need_value_on(city) and is_equal_approx(FamilyWood.get_family_worth(city, family), 0.02), "meta off: wood is worth the market price to it")
+	city.set_meta(NEED_META, true)
+	var base: float = TownMarket.get_base_price("wood")
+	var context: Dictionary = FamilyWood.get_context(city)
+	var pool: Dictionary = FamilyWood.make_pool({}, true)
+	var cover: float = FamilyWood.get_cover_share(city, family, pool, context, FamilyWood.get_horizon_days(family))
+	var worth: float = FamilyWood.get_family_worth(city, family, pool, context)
+	_check(cover < 0.5, "the community can cover little of its hearth (cover %.2f, supply %.1f, burn %.1f, days %d)" % [cover, FamilyWood.get_supply_in(city, context, FamilyWood.get_horizon_days(family)), FamilyWood.get_pool_need(city, pool, FamilyWood.get_horizon_days(family)), FamilyWood.get_horizon_days(family)])
+	_check(is_equal_approx(worth, maxf(0.02, base * (1.0 - cover))), "its wood is worth base x the uncovered share (%.3f)" % worth)
+	_check(is_equal_approx(TownMarket.get_price(city, "wood"), 0.02), "the market price itself is untouched")
+	var on: Dictionary = FamilyWood.get_deal(city, family, entry, holding, pool, context)
+	_check(bool(on["ok"]), "meta on: the cold family now gets a deal at the same low price: %s" % [on])
+	_check(is_equal_approx(float(on["least"]), FamilyWood.get_lost_per_day(city, family, holding) / (worth * float(on["haul"]))), "its least share reads its own worth")
+	_check(is_equal_approx(float(on["price"]), 0.02), "the cutter's side still reads the market price")
+	# A covered family: the community's store holds its whole hearth, so the price is what it counts.
+	city.resources["wood"] = 1000000
+	city.market_prices["wood"] = base * 0.3
+	var covered: float = FamilyWood.get_cover_share(city, family, pool, FamilyWood.get_context(city), FamilyWood.get_horizon_days(family))
+	_check(is_equal_approx(covered, 1.0), "a store that holds it all covers it (%.2f)" % covered)
+	var on_covered: Dictionary = FamilyWood.get_deal(city, family, entry, holding)
+	city.remove_meta(NEED_META)
+	var off_covered: Dictionary = FamilyWood.get_deal(city, family, entry, holding)
+	_check(is_equal_approx(float(on_covered["least"]), float(off_covered["least"])) and is_equal_approx(float(on_covered["share"]), float(off_covered["share"])), "a covered family's least share is unchanged (%.3f)" % float(on_covered["least"]))
+	# wood_need_value alone, without work_for_wood, does nothing.
+	var alone: City = town(false)
+	alone.set_meta(NEED_META, true)
+	_check(not FamilyWood.is_need_value_on(alone), "wood_need_value needs work_for_wood")
 
 # --- Off, and a loaded game --------------------------------------------------------------------------
 
