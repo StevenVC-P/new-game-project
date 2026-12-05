@@ -592,7 +592,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible":
 			if day % 7 != 0:
 				return
 			set_policies(city, state, policy)
@@ -650,9 +650,12 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			# POL1d/POL1f stand-ins: newcomers by their own test, settlers' homes refused, the rest as the wise player answers.
 			# (Until POL1f S3 this branch was missing: policy_selective turned every petition away, newcomers included.)
 			if kind == TownPetitions.NEWCOMER:
-				choice = TownPetitions.WELCOME if newcomer_welcome(city, record, how) else TownPetitions.TURN_AWAY
+				if how == "sensible":
+					choice = TownPetitions.WELCOME if sensible_newcomer_ok(city) else TownPetitions.TURN_AWAY
+				else:
+					choice = TownPetitions.WELCOME if newcomer_welcome(city, record, how) else TownPetitions.TURN_AWAY
 			elif kind == TownPetitions.SETTLER:
-				choice = answers[1]
+				choice = answers[0] if how == "sensible" and sensible_home_ok(city) else answers[1]
 			else:
 				choice = choose_wisely(city, record)
 		if kind == TownPetitions.NEWCOMER and (city.has_meta("pol1f_cohesion") or city.has_meta("pol1f_read")):
@@ -816,7 +819,29 @@ static func food_holds_30_days(city: City) -> bool:
 
 # The stand-ins that welcome by hand at every size (POL1d selective; POL1f S3 skills and mixed).
 static func is_by_hand_welcomer(policy: String) -> bool:
-	return policy == "policy_selective" or policy == "policy_skills" or policy == "policy_mixed"
+	return policy == "policy_selective" or policy == "policy_skills" or policy == "policy_mixed" or policy == "policy_sensible"
+
+# LEAD2's policy_sensible (docs/sprint/results/LEAD2_measure.md): the player LEAD1 asked for. Unanswered, the game
+# welcomes every newcomer and builds no home (the housing brake), so this player says yes to growth only while
+# the town can carry it, and answers by what it reads, not by a values test:
+#   newcomer: welcome while the food the town's workers make covers what it eats (making / eating >= 1.0) and the
+#             tools cover holds (ToolOutlook: not short under TOOLS_GATE_HOLD_MONTHS); else turn away. No values test.
+#   settler:  build the home only while food made covers 1.2 times what is eaten and the tools balance is not
+#             negative (the town makes as many tools as its workplaces use).
+#   work:     back it (as wise does): a tools or farm worker backed when the town asks for one.
+#   relief, calling, council: as the wise player answers.
+const SENSIBLE_NEWCOMER_FOOD_RATIO: float = 1.0
+const SENSIBLE_HOME_FOOD_RATIO: float = 1.2
+
+static func food_made_ratio(city: City) -> float:
+	var eating: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	return FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD) / eating
+
+static func sensible_newcomer_ok(city: City) -> bool:
+	return food_made_ratio(city) >= SENSIBLE_NEWCOMER_FOOD_RATIO and not is_tools_cover_short(city, TOOLS_GATE_HOLD_MONTHS)
+
+static func sensible_home_ok(city: City) -> bool:
+	return food_made_ratio(city) >= SENSIBLE_HOME_FOOD_RATIO and float(ToolOutlook.read(city)["balance"]) >= 0.0
 
 # A clashing value (TownSocial.get_ways) the family holds as a conviction (strength 2+, as the S1 pair
 # clashes: SocialDecisions.CLASH_PAIR_STRENGTH), not a preference.
