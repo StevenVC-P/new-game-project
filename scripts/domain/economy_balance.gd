@@ -722,6 +722,8 @@ const EFFORT_PREPARED_PLENTY: float = 1.5
 const PETITION_MIN_GAP_DAYS: int = 40
 const PETITION_MAX_OPEN: int = 2
 const PETITION_EXPIRY_DAYS: int = 30
+# LEAD5 (meta "neglect_lapses"): a relief petition left to lapse costs the family this much trust.
+const NEGLECT_REGARD_STEP: float = 1.0
 const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3
