@@ -851,6 +851,10 @@ static func sensible_calling(city: City, record: Dictionary) -> String:
 	if not cost.has("tools_months"):
 		return TownPetitions.NOT_NOW  # the card has no tools line: a player who reads it would not guess
 	var tools_ok: bool = bool(cost["tools_keeps_up"]) or float(cost["tools_months"]) >= TOOLS_GATE_HOLD_MONTHS
+	# LEAD3 post-hoc variant (--meta=sensible_tools_strict): a standing deficit is a drain whatever the store reads
+	# today, so grant only work after which the toolmakers still keep up.
+	if city.has_meta("sensible_tools_strict"):
+		tools_ok = bool(cost["tools_keeps_up"])
 	return TownPetitions.BUILD_IT if tools_ok and food_made_ratio(city) >= SENSIBLE_NEWCOMER_FOOD_RATIO else TownPetitions.NOT_NOW
 
 static func sensible_newcomer_ok(city: City) -> bool:
