@@ -78,7 +78,9 @@ extends SceneTree
 #   policy_skills (welcomes a newcomer that brings a trade the town lacks, TownPetitions.get_brings, while food
 #   holds 30 days; otherwise as selective) and policy_mixed (welcomes one that brings a needed trade and has at
 #   most one strong clash, OR passes selective's test, while food holds 30 days; see docs/sprint/results/
-#   POL1f_measure.md for why the clash cap). From Village every
+#   POL1f_measure.md for why the clash cap). LEAD6's partial leaders answer one kind as policy_sensible does and
+#   leave the rest (and the council) unanswered: policy_relief_only (relief, with the relief rule) and
+#   policy_newcomers_only (newcomers, by hand). From Village every
 #   policy player but careless_policy builds a meeting hall, and policy, policy_only and policy_open
 #   set the wise player's by-laws (back work the town lacks; callings while food holds 30 days and
 #   the cost card allows; newcomers and homes only while no family thinks of leaving). With
@@ -594,8 +596,15 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
-		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools":
+		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools", "policy_relief_only", "policy_newcomers_only":
 			if day % 7 != 0:
+				return
+			if policy == "policy_relief_only" or policy == "policy_newcomers_only":
+				# LEAD6 partial leaders: one kind of petition answered as the sensible player does, the rest and the
+				# council left alone (no by-laws beyond relief's, no hall, no release changes).
+				if policy == "policy_relief_only":
+					set_policies(city, state, policy)
+				answer_petitions(city, state, policy.trim_prefix("policy_"))
 				return
 			set_policies(city, state, policy)
 			if policy == "policy":
@@ -642,7 +651,12 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 		var kind: String = str(record["kind"])
 		var answers: Array = TownPetitions.ANSWERS[kind]
 		var choice: String = answers[0] if how == "generous" else answers[1]
-		if how == "wise":
+		if how == "relief_only" or how == "newcomers_only":
+			# LEAD6: only the one kind is answered, as the sensible player answers it; the others stay open and lapse.
+			if kind != (TownPetitions.RELIEF if how == "relief_only" else TownPetitions.NEWCOMER):
+				continue
+			choice = choose_wisely(city, record) if kind == TownPetitions.RELIEF else (TownPetitions.WELCOME if sensible_newcomer_ok(city) else TownPetitions.TURN_AWAY)
+		elif how == "wise":
 			choice = choose_wisely(city, record, bool(state.get("tools_gate", false)))
 		elif how == "closed":
 			# The closed town (POL1b's policy_closed): no newcomer stays and no home is built for settlers;
@@ -666,7 +680,7 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			note_decision(city, state, record, choice)
 		if TownPetitions.answer(city, int(record["id"]), choice):
 			note_act(state, "petition_%s_%s" % [kind, choice])
-	if not TownPetitions.is_council_open(city):
+	if not TownPetitions.is_council_open(city) or how == "relief_only" or how == "newcomers_only":
 		return
 	if how == "wise" or how == "closed" or is_by_hand_welcomer("policy_" + how):
 		# Stores held back for winter at the autumn council, released at the spring one (comparison:
@@ -694,7 +708,7 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 			continue
 		if policy == "careless_policy" and kind == TownPetitions.SETTLER:
 			continue
-		if (policy == "policy_closed" or is_by_hand_welcomer(policy)) and kind != TownPetitions.RELIEF:
+		if (policy == "policy_closed" or policy == "policy_relief_only" or is_by_hand_welcomer(policy)) and kind != TownPetitions.RELIEF:
 			continue
 		if not TownPolicies.change(city, {"kind": kind, "change": "set"}):
 			continue
@@ -703,7 +717,7 @@ static func set_policies(city: City, state: Dictionary, policy: String) -> void:
 			TownPolicies.change(city, {"kind": kind, "change": "step", "steps": -EconomyBalance.POLICY_DAY_STEPS.size()})
 		elif policy == "policy_open" and kind == TownPetitions.SETTLER:
 			TownPolicies.change(city, {"kind": kind, "change": "step", "steps": -1})
-	if policy == "careless_policy" or not TownPolicies.is_unlocked(city, TownPolicies.VILLAGE):
+	if policy == "careless_policy" or policy == "policy_relief_only" or not TownPolicies.is_unlocked(city, TownPolicies.VILLAGE):
 		return
 	build_meeting_hall(city, state)
 	if bool(state.get("village_rules", false)):
