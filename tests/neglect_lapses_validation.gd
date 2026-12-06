@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_meta_off_is_unchanged()
 	test_a_by_law_answer_prevents_the_lapse()
 	test_an_answered_petition_is_not_neglected()
+	test_the_cards_say_what_neglect_costs()
 	if failure_count > 0:
 		push_error("Neglect lapses validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -129,6 +130,20 @@ func test_an_answered_petition_is_not_neglected() -> void:
 	city.construction.day = 100
 	TownPetitions.expire(city, 100)
 	_check(city.households.has(newcomer) and not city.petition_counts.has("newcomer:neglected"), "a welcomed family is not sent on later")
+
+func test_the_cards_say_what_neglect_costs() -> void:
+	var on: City = town(true)
+	var off: City = town(false)
+	_check(TownPetitions.get_lapse_line(on, TownPetitions.NEWCOMER, 5).contains("If no one welcomes them, they will move on."), "the newcomer card says they move on")
+	_check(TownPetitions.get_lapse_line(on, TownPetitions.RELIEF, 5).contains("If no one answers, the family will think less of the town's leaders."), "the relief card says the family thinks less of the leaders")
+	_check(TownPetitions.get_lapse_line(on, TownPetitions.WORK, 5).contains("goes on as it would have"), "other kinds still say the family goes on")
+	_check(not TownPetitions.get_lapse_line(off, TownPetitions.NEWCOMER, 1).contains("move on") and TownPetitions.get_lapse_line(off, TownPetitions.NEWCOMER, 1).contains("1 day and"), "meta off: the old line, unchanged")
+	var newcomer: Household = on.households.back()
+	on.petition_last_day = -1
+	TownPetitions.open(on, {"kind": TownPetitions.NEWCOMER, "household": newcomer.id}, 10)
+	on.construction.day = 12
+	var lines: Array = TownPetitions.get_cards(on)[0]["lines"]
+	_check(str(lines.back()).contains("they will move on"), "the sidebar card carries the line")
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
