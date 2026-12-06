@@ -77,6 +77,7 @@ const BUILD_HOME: String = "build_home"
 const BUILD_IT: String = "build_it"
 const TURN_AWAY: String = "turn_away"
 const LAPSED: String = "lapsed"
+const NEGLECT_LAPSES: String = "neglect_lapses"
 
 # Each kind's answers, the first the generous one.
 const ANSWERS: Dictionary = {RELIEF: [GIVE, REFUSE], LAND: [SET_ASIDE, NOT_NOW], WORK: [BACK, DECLINE], NEWCOMER: [WELCOME, TURN_AWAY], SETTLER: [BUILD_HOME, NOT_NOW], CALLING: [BUILD_IT, NOT_NOW]}
@@ -331,6 +332,30 @@ static func expire(city: City, today: int) -> void:
 		elif today - int(record["day"]) >= EconomyBalance.PETITION_EXPIRY_DAYS:
 			city.petitions.remove_at(index)
 			count(city, "%s:%s" % [record["kind"], LAPSED])
+			if neglect_lapses(city):
+				apply_neglect(city, record)
+
+# LEAD5 (meta "neglect_lapses", off by default): leading must add things and neglect must cost. A
+# newcomer no one welcomed moves on, and a family in danger no one answered loses some regard for the
+# town's leadership and reconsiders staying. A by-law's answer is an answer: it never opens, so never
+# lapses. Work, land, calling and settler petitions lapse as before.
+static func neglect_lapses(city: City) -> bool:
+	return city.has_meta(NEGLECT_LAPSES)
+
+static func apply_neglect(city: City, record: Dictionary) -> void:
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	if household == null:
+		return
+	match str(record["kind"]):
+		NEWCOMER:
+			# The leaving path of a family that goes (HouseholdMigration.resolve_departure).
+			count(city, "newcomer:neglected")
+			send_on(city, household, "departed_households")
+		RELIEF:
+			count(city, "relief:neglected")
+			city.social.adjust_trust(household, -EconomyBalance.NEGLECT_REGARD_STEP, "petition neglected")
+			# What it takes off a family's endurance is what a humbled one loses (TownRelease.advance_month).
+			household.contentment = maxi(0, household.contentment - 1)
 
 # --- Finding petitions ---------------------------------------------------------------------------
 
@@ -758,9 +783,13 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 
 # A newcomer turned away leaves at once, back to the region's families looking for a home.
 static func turn_away(city: City, household: Household) -> void:
+	send_on(city, household, "turned_away_households")
+
+# A family leaves the town for the region's pool; `tally` is the resource that counts it.
+static func send_on(city: City, household: Household, tally: String) -> void:
 	HouseholdMigration.release_departing_household_work(city, household, 0)
 	city.households.erase(household)
-	city.resources["turned_away_households"] = int(city.resources.get("turned_away_households", 0)) + 1
+	city.resources[tally] = int(city.resources.get(tally, 0)) + 1
 	city.resources["regional_migrant_families"] = mini(HouseholdMigration.POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	city.update_shelter_counts()
 	city.auto_assign_workers()
