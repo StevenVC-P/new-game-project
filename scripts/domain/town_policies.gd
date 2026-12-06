@@ -217,6 +217,8 @@ static func get_readings(kind: String, city: City = null) -> Array:
 		return readings + ["tools"]
 	if city != null and ToolOutlook.is_work_on(city) and kind == TownPetitions.WORK:
 		return readings + ["deficit"]
+	if city != null and ToolOutlook.is_calling_cost_on(city) and kind == TownPetitions.CALLING:
+		return readings + ["tools"]
 	return readings
 
 # The settings a kind's rule has beyond its conditions (QUOTA, BUDGET).

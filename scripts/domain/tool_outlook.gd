@@ -83,12 +83,51 @@ static func is_short(outlook: Dictionary, months: float = EconomyBalance.TOOL_OU
 # --- Switches (city metas, off by default; no saved fields) ---
 const OUTLOOK_META: String = "tools_outlook"
 const WORK_META: String = "tools_deficit_work"
+# LEAD3: the calling card says what the new work would draw in tools (off by default).
+const CALLING_COST_META: String = "calling_tools_cost"
 
 static func is_on(city: City) -> bool:
 	return city.has_meta(OUTLOOK_META)
 
 static func is_work_on(city: City) -> bool:
 	return city.has_meta(WORK_META)
+
+static func is_calling_cost_on(city: City) -> bool:
+	return city.has_meta(CALLING_COST_META)
+
+# --- A calling's tools (calling_tools_cost) ---
+
+# Tools a month a new workplace of this type would draw once it stands and is worked, at the pace
+# the readers above count: its upkeep (none for tier 0 work, which needs none) plus any tools its
+# production takes as input. The reader's own figures, not a new formula (FamilyInitiative.count_use).
+static func get_new_work_draw(city: City, building_type: String) -> float:
+	var days_month: float = float(Calendar.DAYS_PER_MONTH)
+	var draw: float = 0.0
+	if not BuildingTiers.is_tier0(building_type) and not Building.is_unclaimed_type(building_type) and building_type != Building.BUILDING_STOREHOUSE and not building_type.begins_with("house"):
+		draw += float(EconomyBalance.MAINTENANCE_TOOL_COST) * days_month / float(EconomyBalance.get_maintenance_interval(building_type))
+	var inputs: Dictionary = (EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(building_type), {}) as Dictionary).get("inputs", {})
+	if inputs.has(TownInfluence.ACTIVITY_TOOLS):
+		draw += city.get_base_building_output_amount(building_type) * float(inputs[TownInfluence.ACTIVITY_TOOLS]) * days_month
+	return draw
+
+# What a calling's new work does to the tools, from the outlook as it stands: {"tools_draw_year",
+# "tools_months_now", "tools_keeps_up_now", "tools_months", "tools_keeps_up"} (months capped like
+# get_reading_fields; "tools_months" and "tools_keeps_up" are the town after, the names the by-law's
+# "tools" reading tests). `lost_making` is what the family's leaving takes from the toolmakers a month.
+static func get_calling_tools(city: City, building_type: String, lost_making: float = 0.0) -> Dictionary:
+	var outlook: Dictionary = read(city)
+	var draw: float = get_new_work_draw(city, building_type)
+	var cap: float = EconomyBalance.TOOL_OUTLOOK_READING_CAP
+	var balance: float = float(outlook["balance"])
+	var after: float = balance - draw - lost_making
+	var tools: float = float(outlook["tools"])
+	var keeps_now: bool = not (balance < 0.0)
+	var keeps_after: bool = not (after < 0.0)
+	return {
+		"tools_draw_year": draw * float(Calendar.MONTHS_PER_YEAR),
+		"tools_months_now": cap if keeps_now else minf(tools / -balance, cap), "tools_keeps_up_now": keeps_now,
+		"tools_months": cap if keeps_after else minf(tools / -after, cap), "tools_keeps_up": keeps_after,
+	}
 
 # --- The surfaces' reading, kept for the day ---
 # The status bar and the sidebar ask every frame, so one reading serves a day. Not saved: it is
