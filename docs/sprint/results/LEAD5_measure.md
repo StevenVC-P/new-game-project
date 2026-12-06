@@ -27,15 +27,15 @@ Gate: 96 of 96 pass at 67c8e03 (validate ok; 4,433 s, most of it waiting for God
 | (i) sensible, callings refused, meta off | 77.3 | 32 | 6 | 2.37 | 0 | 0 |
 | **(i) meta on** | 77.3 | 32 | 6 | 2.37 | 0 | 0 |
 | (iii) strict tools, meta off | 61.7 | 44 | 7 | 2.57 | 0 | 0 |
-| (iii) meta on | see "(iii)" below | | | | | |
+| **(iii) meta on** | 61.7 | 44 | 7 | 2.57 | 0 | 0 |
 
-The led player's lapses are zero in every town with the meta off already (it answers by rule or by hand), so the new path is never entered: **(i) is identical, field for field, in all 15 towns** (checked on every extracted field, year 12). The led player's numbers do not move at all.
+The led player's lapses are zero in every town with the meta off already (it answers by rule or by hand), so the new path is never entered: **(i) and (iii) are identical, field for field, in all 15 towns** (checked on every extracted field, year 12). The led player's numbers do not move at all.
 
 ### Targets
 
 | Target | Result |
 |---|---|
-| T1: with the meta on, led beats none in at least 10 of 15 towns (better led player) | **Not met by count: 8 of 15 better, 3 worse, 4 tied** ((i) vs none on). The 4 ties are towns both lose (balanced 0 and 2, rocky 1 and 2). Of the 11 towns where either lives, led is better in 8. Against none with the meta off it was 6 better, 5 worse, 4 tie; (iii) 7 / 3 / 5 against none on (5 / 5 / 5 off). The gap improved from "a coin toss" to "led wins about 3 of 4 live towns", but it did not reach 10. |
+| T1: with the meta on, led beats none in at least 10 of 15 towns (better led player) | **Not met by count: 8 of 15 better, 3 worse, 4 tied** ((i) vs none on). The 4 ties are towns both lose (balanced 0 and 2, rocky 1 and 2). Of the 11 towns where either lives, led is better in 8. Against none with the meta off it was 6 better, 5 worse, 4 tie; (iii) 7 better / 3 worse / 5 tied against none on (5 / 5 / 5 off). The gap improved from "a coin toss" to "led wins about 3 of 4 live towns", but it did not reach 10. |
 | T2: unled with the meta on still survives on the easiest sites (fertile, forested), smaller than unled with it off | **Survives yes; smaller only partly.** Forested: 3 of 3 towns live, 118 people against 207 off (smaller, as predicted). Fertile: 2 of 3 live (fertile 1 goes extinct, 37 to 0; fertile 2 grows, 31 to 75), 86 people against 77 off, so not smaller in the sum. Over all sites: mean 24.7 against 39.5, median 14 against 31, 9 of 15 towns live against 10. Unled loses most on marginal (87 to 37), balanced (114 to 62), rocky (107 to 68). |
 | T3: the led player's own numbers barely move | **Met exactly: identical.** It never lapses a petition. |
 
