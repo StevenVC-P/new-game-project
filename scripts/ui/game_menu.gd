@@ -109,7 +109,7 @@ func show_town_rules() -> void:
 		var pausing: bool = bool(town_rules.get("auto_pause", true))
 		add_title("Petitions and councils")
 		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
-		add_note("Unanswered petitions lapse after a month, and the family goes on as it would have.")
+		add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
 	add_button("Back", show_pause)
 	(lead_button if lead else classic_button).grab_focus()
 

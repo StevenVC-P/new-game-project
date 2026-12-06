@@ -875,13 +875,24 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			var choice: String = ANSWERS[str(record["kind"])][index]
 			buttons.append({"text": (card["answers"] as Array)[index], "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
 		var days_left: int = EconomyBalance.PETITION_EXPIRY_DAYS - (city.construction.day - int(record["day"]))
-		(card["lines"] as Array).append("Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"])
+		(card["lines"] as Array).append(get_lapse_line(city, str(record["kind"]), days_left))
 		# Passed up by its standing rule (TownPolicies): why the rule didn't decide it.
 		if record.has("policy_note"):
 			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
 			buttons.append({"text": "Open the rule", "action": {"action": "show_policies", "kind": str(record["kind"])}})
 		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons})
 	return cards
+
+# What the card says leaving a petition unanswered does. With "neglect_lapses" a newcomer's and a
+# relief petition's lapse costs something (apply_neglect), and the card says so plainly.
+static func get_lapse_line(city: City, kind: String, days_left: int) -> String:
+	var days: String = "It lapses in %d day%s." % [days_left, "" if days_left == 1 else "s"]
+	if neglect_lapses(city):
+		if kind == NEWCOMER:
+			return "%s If no one welcomes them, they will move on." % days
+		if kind == RELIEF:
+			return "%s If no one answers, the family will think less of the town's leaders." % days
+	return "Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"]
 
 static func describe(city: City, record: Dictionary, household: Household) -> Dictionary:
 	var name: String = city.get_household_label(household.id) if household != null else "A family"
