@@ -54,6 +54,9 @@ const WAYS: Array[String] = [MAKE, BUY, DRAW]
 const WORK: String = "work"
 const META_WORK: String = "work_for_wood"
 const WAYS_WITH_WORK: Array[String] = [MAKE, BUY, WORK, DRAW]
+# WOOD5: under the meta "wood_need_value" (which needs work_for_wood), a family reckons the wood it would cut at what
+# the wood is worth to it (get_family_worth), not at a market price that broke families keep low.
+const META_NEED_VALUE: String = "wood_need_value"
 
 # Whether the reckoning runs: the meta, and a town where it means something (a compact gives families
 # goods of their own, fuel burns, families' own economy is on).
@@ -63,6 +66,10 @@ static func is_on(city: City) -> bool:
 # Whether families may cut on shares: "work_for_wood", which needs the reckoning.
 static func is_work_on(city: City) -> bool:
 	return city.has_meta(META_WORK) and is_on(city)
+
+# Whether families value wood at their own need in the work bargain (WOOD5): "wood_need_value", which needs work.
+static func is_need_value_on(city: City) -> bool:
+	return city.has_meta(META_NEED_VALUE) and is_work_on(city)
 
 static func get_ways(city: City) -> Array[String]:
 	return WAYS_WITH_WORK if is_work_on(city) else WAYS
@@ -409,7 +416,23 @@ static func get_work_haul(city: City, household: Household, factor: float, commu
 #   share = least + (1 - least) x w_hand / (w_hand + w_cutter), the weights being the two sides' haggling, and
 #           the cutter's raised by wood's price over its base when above it.
 # No deal when least reaches 1: that time is worth more at home.
-static func get_deal(city: City, household: Household, entry: Dictionary, holding: Building) -> Dictionary:
+# What a family counts wood worth in its least-share reckoning (WOOD5, "wood_need_value"): the market price, or when
+# its hearth is not covered, base price x the share of its planned need the community leaves uncovered over its own
+# planning horizon (get_cover_share), whichever is more. The market price itself is not touched: it stays what
+# others' coin makes it, and the cutter's haggle weight still reads it. Off, it is the market price, as before.
+static func get_family_worth(city: City, household: Household, pool: Dictionary = {}, context: Dictionary = {}) -> float:
+	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	if not is_need_value_on(city):
+		return price
+	if context.is_empty():
+		context = get_context(city)
+	if pool.is_empty():
+		pool = make_pool({}, true)
+	var base: float = maxf(TownMarket.get_base_price("wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	var uncovered: float = 1.0 - get_cover_share(city, household, pool, context, get_horizon_days(household))
+	return maxf(price, base * uncovered)
+
+static func get_deal(city: City, household: Household, entry: Dictionary, holding: Building, pool: Dictionary = {}, context: Dictionary = {}) -> Dictionary:
 	var camp: Building = entry["building"]
 	var cutter: Household = entry["cutter"]
 	var side: float = get_side_share()
@@ -425,7 +448,8 @@ static func get_deal(city: City, household: Household, entry: Dictionary, holdin
 	var lost: float = get_lost_per_day(city, household, holding) if holding != null else 0.0
 	var price: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	var base: float = maxf(TownMarket.get_base_price("wood"), EconomyBalance.WOOD_PRICE_EPSILON)
-	var least: float = lost / (price * haul)
+	var worth: float = get_family_worth(city, household, pool, context)
+	var least: float = lost / (worth * haul)
 	if least >= 1.0:
 		deal["why"] = "its time is worth more at its own work"
 		return deal
@@ -438,6 +462,7 @@ static func get_deal(city: City, household: Household, entry: Dictionary, holdin
 	deal["share"] = share
 	deal["per_wood"] = lost / (share * haul)
 	deal["price"] = price
+	deal["worth"] = worth
 	return deal
 
 # Whether a household is among a cutter's neighbours (TownSocial's grid; none without it), the cutter's
@@ -503,7 +528,7 @@ static func get_hands_offer(city: City, cutter: Household, hand: Household, deal
 
 # The work way for one family: {"possible", "out", "offers"}. Offers are the camps that would take its hands,
 # nearest first: {"camp_id", "cutter_id", "share", "least", "haul", "per_wood", "price", "score"}.
-static func get_work(city: City, household: Household, context: Dictionary) -> Dictionary:
+static func get_work(city: City, household: Household, context: Dictionary, pool: Dictionary = {}) -> Dictionary:
 	var result: Dictionary = {"possible": false, "out": "", "offers": []}
 	if city.logistics.has_map() and household.residence_building_id < 0:
 		result["out"] = "it has no home to cut from"
@@ -531,7 +556,7 @@ static func get_work(city: City, household: Household, context: Dictionary) -> D
 		var camp: Building = entry["building"]
 		var cutter: Household = entry["cutter"]
 		var name: String = city.get_household_label(cutter.id)
-		var deal: Dictionary = get_deal(city, household, entry, holding)
+		var deal: Dictionary = get_deal(city, household, entry, holding, pool, context)
 		if not bool(deal["ok"]):
 			refusals.append("%s's camp: %s" % [name, deal["why"]])
 			continue
@@ -752,7 +777,7 @@ static func reckon(city: City, household: Household, pool: Dictionary = {}, cont
 	# rather work for wood than take it; what its side time does not cover still draws.
 	var work: Dictionary = {}
 	if is_work_on(city):
-		work = get_work(city, household, context)
+		work = get_work(city, household, context, pool)
 		var work_terms: Array = []
 		if bool(work["possible"]):
 			work_terms = get_work_terms(city, household, gap, (work["offers"] as Array)[0], base)
@@ -1118,7 +1143,8 @@ static func add_work_cost_term(city: City, household: Household, terms: Array) -
 	var per_wood: float = get_lost_per_day(city, household, holding) / (household.wood_work_share * haul)
 	if per_wood <= 0.0:
 		return
-	var base: float = maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
+	# The wood is worth to it what it reckoned at the camp (WOOD5; the market price with the meta off).
+	var base: float = get_family_worth(city, household, get_saved_pool(city), {"supply": {}}) if is_need_value_on(city) else maxf(TownMarket.get_price(city, "wood"), EconomyBalance.WOOD_PRICE_EPSILON)
 	FamilyInitiative.add(terms, -EconomyBalance.WOOD_MAKE_COST_WEIGHT * per_wood / base, "it would take time from its own work (worth %s food a wood received)" % format_food(per_wood))
 
 # The side-work cost of gathering wood: its own work's worth over what the time gathers, as a share of
