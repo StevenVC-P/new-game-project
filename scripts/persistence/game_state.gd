@@ -167,9 +167,12 @@ static func restore_city(data: Dictionary) -> City:
 	SaveCodec.restore(city.influence, data.get("influence", {}))
 	SaveCodec.restore(city.social, data.get("social", {}))
 	# Saves from before the guiding wisdoms: the two expectations they add, and the gathering's
-	# earlier asks taken up as the town's wisdoms.
+	# earlier asks taken up as the town's wisdoms. Only saves without the wisdoms field: a current
+	# town with a promoted ask and no wisdom yet would otherwise gain one on load that the original
+	# never had (DEF-SAVE1).
 	city.social.ensure_norms()
-	GuidingWisdom.adopt_earlier_asks(city)
+	if not (data.get("social", {}) as Dictionary).has("wisdoms"):
+		GuidingWisdom.adopt_earlier_asks(city)
 	# Saves from before errands were saved find their routes again (a month of slightly different wear).
 	city.errands.restore_saved(data.get("errands", {}))
 	var projects: Array[ConstructionProject] = []

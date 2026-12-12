@@ -265,14 +265,10 @@ func test_save_load_determinism() -> void:
 	ConstructionTest.run_days(off_loaded, 40)
 	_check(comparable(off) == comparable(off_loaded), "and so does the meta-off town")
 
-# The saved town without five social trackers that a promoted norm leaves different after a load
-# whatever the meta (the original has not yet recorded the wisdom a loaded game records on its first
-# day): found with the meta off, so not POL1f's.
+# The whole saved town. Five social trackers were once left out here: a loaded town with a promoted
+# norm took it up as a wisdom on load (DEF-SAVE1, fixed in GameState.restore_city).
 func comparable(city: City) -> String:
-	var data: Dictionary = GameState.capture_city(city)
-	for key: String in ["wisdoms", "wisdom_days", "wisdom_record", "policy_change_days", "policy_signature"]:
-		(data["social"] as Dictionary).erase(key)
-	return JSON.stringify(data)
+	return JSON.stringify(GameState.capture_city(city))
 
 func _check(condition: bool, message: String) -> void:
 	if condition:
