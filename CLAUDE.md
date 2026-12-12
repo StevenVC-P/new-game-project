@@ -10,7 +10,7 @@ Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. R
 
 ## Design Sources
 
-Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: `docs/BUILDER_DIRECTION.md` (owner, 2026-11-16: a settlement builder whose citizens are families). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
+Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: families lead by default (`docs/FAMILIES_LEAD_PLAY.md`, owner 2026-11-21), and the settlement builder of `docs/BUILDER_DIRECTION.md` is a Town rules choice (`-- --builder`). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
 
 ## Tech Stack
 
@@ -50,4 +50,4 @@ Where everything lives: `docs/ARCHITECTURE.md`. The rules that keep it working l
 
 - `scripts/app.gd` runs menus and saves; `scripts/main.gd` is the game (input, UI, day ticking) and gets no new simulation logic.
 - `scripts/domain/` is the simulation: `city.gd`, `household.gd`, `building.gd`, and the town systems on `City`. Every economy number is in `economy_balance.gd`.
-- The default rules (the player builds; families leading is a choice) are in `AGENTS.md`'s North Star. The systems behind each are in `docs/ARCHITECTURE.md`.
+- The default rules (families lead; the builder is a Town rules choice) are in `AGENTS.md`'s North Star. The systems behind each are in `docs/ARCHITECTURE.md`.

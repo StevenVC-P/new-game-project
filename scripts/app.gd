@@ -23,6 +23,7 @@ func _ready() -> void:
 	menu.continue_requested.connect(load_game)
 	menu.load_requested.connect(load_game)
 	menu.new_world_requested.connect(func() -> void: start_game({}))
+	menu.replay_requested.connect(replay_start)
 	menu.save_requested.connect(save_game)
 	menu.resume_requested.connect(resume)
 	menu.quit_to_start_requested.connect(quit_to_start)
@@ -49,10 +50,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Games ---------------------------------------------------------------------------------------
 
-# An empty state starts a new world.
-func start_game(state: Dictionary) -> void:
+# An empty state starts a new world; a replay (GameState.get_replay) a new game at that start.
+func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 	close_game()
-	menu.show_busy("Loading..." if not state.is_empty() else "Building a new world...")
+	menu.show_busy("Loading..." if not state.is_empty() else "Building the same world..." if not replay.is_empty() else "Building a new world...")
 	# Let the busy page draw: building the world holds the main thread for a few seconds.
 	for _frame in range(2):
 		await get_tree().process_frame
@@ -63,6 +64,10 @@ func start_game(state: Dictionary) -> void:
 		game.use_authored_world = bool(state["authored_world"])
 		game.world_seed = int(state["world_seed"])
 		game.pending_save_state = state
+	elif not replay.is_empty():
+		game.use_authored_world = bool(replay["authored_world"])
+		game.world_seed = int(replay["world_seed"])
+		game.pending_replay = replay
 	game.menu_requested.connect(open_menu)
 	game.autosave_due.connect(autosave)
 	game.load_failed.connect(on_load_failed)
@@ -75,6 +80,21 @@ func load_game(path: String) -> void:
 		menu.show_message("That save could not be read.", menu.show_pause if game != null else menu.show_start)
 		return
 	await start_game(state)
+
+# "Play this start again": in a game, its own town's start (autosaved first, as leaving does);
+# from the start menu, the latest save's.
+func replay_start() -> void:
+	var state: Dictionary = {}
+	if game != null:
+		autosave()
+		state = GameState.capture(game)
+	elif not store.latest().is_empty():
+		state = store.read_state(store.latest()["path"])
+	var replay: Dictionary = GameState.get_replay(state)
+	if replay.is_empty():
+		menu.show_message("There is no founded town to start again from.", menu.show_pause if game != null else menu.show_start)
+		return
+	await start_game({}, replay)
 
 func on_load_failed(message: String) -> void:
 	close_game()

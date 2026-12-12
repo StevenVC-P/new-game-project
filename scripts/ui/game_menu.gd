@@ -7,6 +7,8 @@ extends Control
 
 signal continue_requested(path: String)
 signal new_world_requested
+# A new game at a founded town's start: same world, site, founding day and founding families.
+signal replay_requested
 signal load_requested(path: String)
 signal save_requested(slot_name: String)
 signal resume_requested
@@ -71,6 +73,8 @@ func show_start() -> void:
 	else:
 		add_note(describe(latest))
 	var new_button: Button = add_button("New world", new_world_requested.emit)
+	var place: String = str(latest.get("place", ""))
+	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
 	add_button("Quit", quit_requested.emit)
@@ -84,9 +88,10 @@ func show_pause() -> void:
 	add_button("Save game", show_save)
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Town rules", show_town_rules).disabled = town_rules.is_empty()
+	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
-	add_note("Leaving or quitting saves to the autosave first.")
+	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
 
 # How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families leading is the default for new
 # towns; the player can build the town instead (docs/BUILDER_DIRECTION.md).
