@@ -5,7 +5,8 @@ The sprint's live state; the director overwrites it, and git keeps the history. 
 Sprint **2026-11-27** on `sprint/2026-11-27/base` in `ngg-sprint`, from chore/autonomous-studio + feature/families-lead-play, started 2026-11-27T10:03:07.
 
 ## Resume here
-- **Now:** LEAD6 merged: partial leaders land below none, so `neglect_lapses` stays off; base gate at 38262a8 queued (one slot). WOOD5 merged (need-valued wood safe, misses targets, off); WIN1M started; base gate at 0fcf6e4 queued. Earlier: WOOD4M recorded (work for wood safe but inert: the own-work-worth rule shuts work while wood is cheap). LEAD2 recorded (sensible loses to none; granted callings drain tools). TOOLWM recorded (keep tools metas off). LEAD3 merged (refusing callings: led/unled +38 mean, carried by few towns). LEAD4 (why led towns make fewer tools and hold less wood) and TOOLW3 (card flap, wise's loss by part) running; WOOD5 (need-valued wood) building in ngg-s-woodm.
+- **Closed 2026-12-12.** No sprint work continues. LEAD4, TOOLW3 and WIN1M are dropped unfinished (Active work). Integration into develop follows `docs/sprint/INTEGRATION_PLAN.md` on `chore/sprint-integration`. The owner's next direction is the market (Sprint report, Waiting on you 1).
+- **Last state before close:** LEAD6 merged: partial leaders land below none, so `neglect_lapses` stays off; base gate at 38262a8 queued (one slot). WOOD5 merged (need-valued wood safe, misses targets, off); WIN1M started; base gate at 0fcf6e4 queued. Earlier: WOOD4M recorded (work for wood safe but inert: the own-work-worth rule shuts work while wood is cheap). LEAD2 recorded (sensible loses to none; granted callings drain tools). TOOLWM recorded (keep tools metas off). LEAD3 merged (refusing callings: led/unled +38 mean, carried by few towns). LEAD4 (why led towns make fewer tools and hold less wood) and TOOLW3 (card flap, wise's loss by part) running; WOOD5 (need-valued wood) building in ngg-s-woodm.
 - **Next:** LEAD3 result → led/unled gap, then the owner's LEAD1 answer; TOOLW slice 4; WOOD4 S4-S6; DEF-SAVE1; WIN1M; POL1f fallback after LEAD. Agents: name the model on every spawn (sonnet default; opus only for high-risk or cross-system work).
 - **Waiting on the owner:** nothing. Owner 2026-12-05: in experimental development the director decides, direction calls included; bring only irreversible or vision-level calls.
 - **Running:** TOOLW3 (ngg-s-runs2, branch toolw3 → `TOOLW3_measure.md`); LEAD4 (ngg-s-pol1f, branch lead4 → `LEAD4_trace.md`); WIN1M (ngg-s-woodm, branch win1m → `WIN1M_measure.md`).
@@ -53,7 +54,7 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | LEAD1 | (trace merged) The unanswered default plays the good answer; leadership has little to add. Next: LEAD2, a sensible stand-in (welcome while houses, food and tools balances hold; homes only while balances are positive; back a tools or farm worker on a deficit) against none on 15 towns, with the tools metas off and on; owner direction question in Waiting | H - the game's core promise | M | harness | TOOLWM | active |
 | POT2 | Trace pottery's growth cost (fertile_valley_0 and _40: potter labour, kiln wood, jars_wanted) and add a "supplied today" clothed count to the harness | M | S | harness | IND1M3 | next |
 | WOOD2c | (done, merge 1ed9963) Planning horizon by values (1/3/6/12 months: thrifty, cautious, hopeful/fatalistic, lavish, daring) replaces "need to winter's end"; surplus above the planned need is sold (market offers), shared with cold kin and neighbours (sharing), or given to the community store (common_stores) | H - owner direction | S-M | family_wood, town_market, town_social | WOOD2 merged | done |
-| DEF-UI1 | A sidebar read (the fuel card) lazily builds the logistics layout and marks stockpile tiles occupied: a UI read changing the town map. Find whether it changes saves or play, and make the layout build at a sim step | M - determinism | S | logistics | none | next |
+| DEF-UI1 | (closed 2026-12-12, integration: no change to play or saves) A sidebar read (the fuel card) can be the first caller of `TownLogistics.ensure_ready`, which places the founders' stockpile. The spot is a pure function of the map, and every map change (placement, construction) and every day's tick (`advance_day`) calls `ensure_ready` first, so whoever calls first, the stockpile lands on the same tiles before anything else touches the map. Only a test town built without founding or a day can see the read's effect. Not fixed: nothing to fix in play | M - determinism | S | logistics | none | done |
 | DEF-SAVE1 | A loaded town with a promoted help norm differs from the original in `social.wisdoms`, `wisdom_days`, `wisdom_record`, `policy_change_days`, `policy_signature`: the loaded game records on its first day a wisdom the original had not yet recorded (reproduces with every meta off; found by POL1f S1's determinism test, which leaves those keys out of its comparison). Breaks "a loaded game decides as the original would have" | H - determinism | S | guiding_wisdom, persistence (high-risk) | none | next |
 | URBM2 | Does the well's place and dig day matter? Arms digging on day 40 / 120 / 240 and two siting rules, dry and coastal sites; and why rivers cost 0.07-0.11 of the day against the 0.06 target | M - decides whether water is a decision or a tax | S | harness stand-in | URBM | next |
 | IND1b | Pottery: firing pit and potter's kiln on clay, jars that keep food, household goods | M - second chain; needs TM2's cloth verdict first | M | economy numbers | TM2 | next |
@@ -68,6 +69,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 | done | FL2, FL2M, SCALE1, IND1a, GEO1a, GEO1b, TOOLS1, TOOLS2, TM1, TM2, TM3, PERF1, PERF2, POL1a, POL1b, POLM, URB1a(+a2), URBM, FOOD1, FOOD2, HARN1-3, MKT1, MKT2, TOOL0, DEF2, FUEL1, WOOD1, IND1b, fast logs | | | | | done |
 
 ## Active work
+None. The three below stopped partway on 2026-12-05/06 with no results and are **dropped** at close (2026-12-12). Their branches stay; LEAD4's worktree `ngg-s-pol1f` holds an uncommitted harness edit, left as it is.
+
 | id | agent | branch | worktree | owns | started |
 |---|---|---|---|---|---|
 | TOOLW3 | sim-scientist (sonnet) | sprint/2026-11-27/toolw3 | ngg-s-runs2 | why the tools card goes off before famine (fix behind tools_outlook if a reading defect), wise by part, gate as a rule; TOOLW3_measure.md | 2026-12-05 |
@@ -197,25 +200,43 @@ Asked 2026-12-02 (evidence: `docs/sprint/results/TM3_measure.md`; together the f
 - **WIN1 community wood (owner 2026-12-03):** the community store's wood is the player's, with four uses: sell it, barter it for other resources, donate it to specific families, or offer it freely from storage (the existing release). No handout-order rule: when offered wood runs short, families' own natures decide who takes it (TownRelease stances). Families judge specific donations' fairness. **Owner: "I'm largely trying to trust you with experimental design"**: decide mechanic details, measure, report; ask only direction-level questions.
 
 ## Sprint report
-Interim, 2026-11-29 (the sprint continues; nothing is merged into develop).
+Final, 2026-12-12. The sprint ran 2026-11-27 to 2026-12-06: 212 commits on `sprint/2026-11-27/base`, none of them in develop yet, and no part of it played by a person. Every result below comes from stand-in players.
 
-**What changed in the game** (all on `sprint/2026-11-27/base`):
-1. Families-lead play: a calling's card shows what the town would lose (FL2); work, land, calling, settler and newcomer petitions wait for the season's council (FL2, FL3). A pause now comes about every 3 minutes, not 1.5-2.5.
-2. Standing policies (POL1a, switch off by default): at Hamlet the player sets rules that answer newcomers, settlers' homes and relief by conditions; a misfiring rule comes up at the council. Village policies and the meeting hall are being built (POL1b).
-3. Map lenses (Z key): soil, water, woods, stone & clay, pasture, each with a one-line summary (GEO1a). The founding window says what the land means and compares it with the last site looked at (GEO1b).
-4. Cloth (IND1a, off): wool must be spun and woven; a weaver's trade; winter spinning at home; needs counted per person.
-5. Tools reach work (TOOLS2, off): a holding's family pays upkeep from its own tools; families buy upkeep tools at market; an empty toolmaker no longer counts as a producer.
-6. Food limit fixes (FOOD2, off): the food card names who holds the food; arrivals block on real hunger; families on spent land reconsider; fields yield by their fertile share.
-7. Water and wells (URB1a, off): fetching water costs time; the player places wells and the families who'll use them dig them.
-8. Faster: a month's turn at 200 people 49 s → about 3 s (PERF1, PERF2, the household log muted in dev runs, test logs on the SSD).
-9. Bugs fixed in the base game: side work stopped the day's loop for families without a holding; in builder towns no hungry family could sell for food.
+**Honest summary.** Most of the effort went into measuring experiments, and most experiments ended switched off. The finding that matters most is LEAD1: a town left alone already plays the good answer, so leading adds little. That is a design problem, not a balance problem. The sprint tuned around it for five rounds instead of bringing it to the owner. Next time, a sprint gets a playable target and integrates into develop as it goes.
 
-**Evidence:** FL2M and POLM (15 towns a player, 5 years): FL3 meets the pause target; policy players do best (8 of 15 ok, 651 people against 7 and 545 with no player), not yet significant. TM1 (60 growth runs): the tools fix rescues collapsing boom towns (peak 81.5 → 101, p = 0.07). FOOD1: grown towns do feed themselves over a year; the real limits are the winter tool wall and arrival gates that misread the town.
+**1. Recommended for integration** (on by default in the build, or a visible improvement):
+- Months about 10× faster in grown towns (PERF1, PERF2), byte-identical play.
+- Map lenses, Z on the town map (GEO1a); the founding window says what the land means and compares sites (GEO1b).
+- Families-lead play: the calling card shows what the town would lose (FL2); petitions wait for the season's council (FL2, FL3).
+- Newcomer card: what a family brings that the town lacks, values shared and clashing (POL1e).
+- Winter stores options that unlock after their problem (WIN1).
+- Standing policies, switch on the Community page (POL1a, POL1b).
+- Four measured fixes on by default (`SprintDefaults`, DEF2); the food-sale fix for builder towns.
 
-**Costs and risks:** most new mechanics are behind switches and unmeasured together; TM2 decides which defaults to recommend. Towns still top out in the low hundreds; the 500 and 2,000-person studies wait on the winter tool wall. The project lives on a spinning disk (D:); moving it to the SSD would speed every import and gate.
+**2. Needs more experiment** (switches, off):
+- `wood_reckoning` and planning horizons (WOOD2, WOOD2c): the owner's direction. Inert on its own because it is the only good priced by families' own reckoning; the market work generalizes it (Waiting on you 1).
+- `tools_outlook`: the card warns in time; the petition built on it failed.
+- Cohesion and friction (POL1f): parked, not refuted.
+- Wells and water (URBM); pottery (IND1b).
+- `calling_tools_cost`: accurate (LEAD3); whether a person reads it is a playtest question.
 
-**Decisions I made:** listed under Decisions above, each with how to reverse it.
+**3. Rejected** (measured; candidates for removal after the playtest, `docs/sprint/INTEGRATION_PLAN.md`):
+- `work_for_wood` (WOOD4): inert while wood is cheap.
+- `wood_need_value` (WOOD5): misses its targets.
+- `tools_deficit_work` (TOOLW): the wise player's towns get smaller.
+- `neglect_lapses` (LEAD5, LEAD6): half-engaged players do worse than none.
+- `ind1_cloth` (IND1M3): the weaving chain costs people.
+- Dropped unfinished: LEAD4, TOOLW3, WIN1M.
 
-**Waiting on you:** none open. Coming once measured: which of TOOLS2, FOOD2, IND1a and URB1a become defaults.
+**4. Architectural concerns:**
+- DEF-SAVE1: a loaded town with a promoted help norm records a wisdom a day early (breaks load determinism). Fixed during integration.
+- DEF-UI1: a sidebar read can place the stockpile first; it lands where the first day would put it, so play and saves don't change (Backlog). Closed.
+- The tools wall is still how grown towns collapse (around year 5–8).
+- About 45 worktrees to prune after the playtest.
 
-**To try:** check out `sprint/2026-11-27/base` (worktree `ngg-sprint`), start a families-lead town (the default) and press Z on the town map; at founding, pick two sites in turn to see the comparison. Policies need `policies_enabled` (no in-game switch yet).
+**5. Waiting on you:**
+1. **The market** (owner, 2026-12-12: "follow the proposed plan"). Prices come from supply and demand; each family works out its demand from its current and future needs. Remove the 0.5–2× price clamp for every good, one family demand model for every good (the wood reckoning made general), player levers act only on supply and demand. Built on its own branch after integration, measured, shown before it becomes the default.
+2. **Leadership.** The build plays families-lead by default; `docs/BUILDER_DIRECTION.md` (2026-11-16) made the builder the default. Which one the playtest opens with is the owner's call.
+3. `calling_tools_cost` on for the playtest (integration step 5). Recommended: yes; it changes only what the card says.
+
+**6. To try:** after integration, the playtest build on develop (`docs/PLAYTEST_PLAN.md`).
