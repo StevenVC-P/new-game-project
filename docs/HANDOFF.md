@@ -2,11 +2,11 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-12-12.* This file describes `chore/sprint-integration`: the 2026-11-27 sprint's base (`sprint/2026-11-27/base`), plus `feature/replay-start` and the DEF-SAVE1 fix. `develop` is still at `f372a27` (2026-11-21); bringing this branch in is a fast-forward (`docs/sprint/INTEGRATION_PLAN.md`). `main` is unchanged since 2026-11-02 and waits for the owner's review.
+*Last updated: 2026-12-12.* `develop` holds the 2026-11-27 sprint (fast-forwarded on the owner's word, 2026-12-12), plus `feature/replay-start` and the DEF-SAVE1 fix; gate 97 of 97. Not pushed: it is 336 commits ahead of `origin/develop`. The main folder checks out `develop` for the playtest. `main` is unchanged since 2026-11-02 and waits for the owner's review.
 
 ## Current Objective
 
-1. **Integrate the sprint, then playtest it** (`docs/sprint/INTEGRATION_PLAN.md`, `docs/PLAYTEST_PLAN.md`). The sprint lock is still on: the owner ends the sprint (`.\scripts\dev\sprint.ps1 end`), then gives the word to fast-forward `develop`. Nothing from the sprint has been played by a person yet.
+1. **Playtest the integrated build** (`docs/PLAYTEST_PLAN.md`). The sprint is ended (lock removed) and integrated (`docs/sprint/INTEGRATION_PLAN.md`, steps 0–9 done; step 5, the calling card's tools line, is the owner's call). Nothing from the sprint has been played by a person yet. The 2026-11-19 autosave is in `saves_backup_2026-12-12/` beside `saves/` (Godot's user folder), so the playtest starts fresh.
 2. **The family market** (owner, 2026-12-12: "follow the proposed plan"; `docs/MARKET_MODEL.md`, on `feature/family-market`). Prices come from supply and demand alone, and each family works out its demand from its own current and future needs. Milestones behind the meta `family_market`: M1, families reckon every good over their values' horizon and no price is capped; M2, supply follows price (work choice weighs what a trade's goods fetch); M3, the player reads why a good is dear or cheap. Each is measured before it is offered as the default.
 
 **Why the sprint moved little** (owner, 2026-12-12: "it doesn't seem like it moved very far"): it measured experiments that mostly ended switched off, and nothing was integrated as it went. Its finding that matters most is LEAD1: a town left alone already plays the good answer, so leading adds little. That is a design question for the owner, not a balance problem. A sprint now gets a playable target and integrates into `develop` as it goes. The final report is BOARD → Sprint report.
@@ -41,17 +41,17 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 
 ## In Flight (unmerged, as of 2026-12-12)
 
-- `chore/sprint-integration` (`ngg-integrate`): this branch. Waits for the owner to end the sprint and give the word to fast-forward `develop`.
-- `feature/family-market` (`ngg-market`, from this branch): M1 of the family market.
+- `chore/sprint-integration` (`ngg-integrate`): merged into `develop` (fast-forward); can be removed.
+- `feature/family-market` (`ngg-market`, from `develop`): M1 and M2 of the family market, behind switches; the matched measure is running. `feature/family-market-m3` (`ngg-market-ui`): M3, the Overview's market card, untested.
 - `sprint/2026-11-27/*` and about 45 worktrees: the sprint's task branches; kept until after the playtest.
-- `playtest/2026-11-16-builder` (the main folder): the old playtest build; the main folder moves to `develop` at integration step 9.
+- `playtest/2026-11-16-builder`: the old playtest build; can be dropped.
 - `feature/leadership-responses`: stays unmerged (builder decision 5).
 
 ## Where Things Are
 
 - **Dev tools:** `scripts/dev/README.md` (the gate, one run, digests, `fast_logs.ps1`). Comparison harnesses: `docs/TESTING.md`; matched growth runs: `tests/sim/growth_pressure_check.gd` and `tests/sim/divergence_check.gd` (`--meta=` for switches).
 - **Sprint record:** `docs/sprint/BOARD.md` (Decisions, Findings, Sprint report), `docs/sprint/briefs/`, `docs/sprint/results/`.
-- **Saves:** the owner's 2026-11-16 saves come from a branch the sprint never tested. Back up `saves/` and start fresh for the playtest.
+- **Saves:** older saves come from a branch the sprint never tested; the last one is in `saves_backup_2026-12-12/`.
 
 ## Risks And Gotchas
 
