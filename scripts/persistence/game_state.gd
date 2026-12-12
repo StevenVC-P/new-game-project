@@ -180,6 +180,24 @@ static func restore_city(data: Dictionary) -> City:
 	city.construction.projects = projects
 	return city
 
+# The player's town's start in a captured state, for main.gd's pending_replay: world, neighbourhood
+# origin, the town's tile in it, its founding seed, and the days played before founding (a town's
+# day counts up from 0 on its founding day, as the calendar does). {} without a player town.
+static func get_replay(state: Dictionary) -> Dictionary:
+	for city_data: Dictionary in state.get("cities", []):
+		var fields: Dictionary = city_data["fields"]
+		if str(fields["role"]) != City.ROLE_PLAYER:
+			continue
+		return {
+			"world_seed": int(state["world_seed"]),
+			"authored_world": bool(state["authored_world"]),
+			"origin": state["neighbourhood_origin"],
+			"tile": Vector2i(fields["tile"]),
+			"founding_seed": int(fields["founding_seed"]),
+			"founding_days": int(state["calendar"]["total_days_elapsed"]) - int(city_data["construction"]["day"]),
+		}
+	return {}
+
 # Changes whenever this build would rebuild a seed's planet differently.
 static func world_fingerprint(world: WorldMapData) -> int:
 	var names: PackedStringArray = PackedStringArray()
