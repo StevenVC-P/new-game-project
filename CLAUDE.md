@@ -10,7 +10,7 @@ Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. R
 
 ## Design Sources
 
-Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: families lead by default (`docs/FAMILIES_LEAD_PLAY.md`, owner 2026-11-21), and the settlement builder of `docs/BUILDER_DIRECTION.md` is a Town rules choice (`-- --builder`). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
+Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: families lead by default (`docs/FAMILIES_LEAD_PLAY.md`, owner 2026-11-21), and the settlement builder of `docs/BUILDER_DIRECTION.md` is a Town rules choice (`-- --builder`). The market: `docs/MARKET_MODEL.md` (owner 2026-12-12: prices from supply and demand, families' demand from their own needs). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
 
 ## Tech Stack
 

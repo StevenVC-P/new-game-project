@@ -558,6 +558,9 @@ const MARKET_PRICE_MAX: float = 2.0
 const INSULAR_MARKET_SHARE: float = 0.25
 const MARKET_SHARE_MIN: float = 0.25
 const HAGGLE_PER_POINT: float = 0.1
+# family_market (FamilyMarket, M2): what a family weighing a trade counts for each doubling of its goods'
+# market price over their worth, and as much against for each halving.
+const MARKET_PRICE_WEIGHT: float = 2.0
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
 # --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---

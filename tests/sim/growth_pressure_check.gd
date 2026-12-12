@@ -803,7 +803,7 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 		"food_per_working_adult_90d": snappedf(made / maxf(1.0, adults), 0.001),
 		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
 		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
-		"market_traded": town.market_traded.duplicate()}
+		"market_traded": town.market_traded.duplicate(), "market_prices": town.market_prices.duplicate()}
 	# HARN2: who left and died by cause in the year, shelter and homes free, stores, clothing, seasons.
 	m["departures"] = tally_causes(state, "departures")
 	m["deaths"] = tally_causes(state, "deaths")
