@@ -64,3 +64,49 @@ Neither milestone is ready to become the default. M1 does what it was built to d
 1. Trace emergency sales and food budgets in M1 against BASE on the towns that lost most (one run each), to confirm or refute reading 2.
 2. If confirmed: a family's food keep for buying stays its horizon, but a hungry neighbour's sale is weighed against its spare beyond a shorter keep (as kin help works), or food keep follows the horizon only up to the next harvest.
 3. Then a larger matched run (30 towns, boom and natural) that reaches the tools wall, for M2's toolmaker target.
+
+## C1: the trace and the fix (2026-12-13, code on feature/c1-market)
+
+**The trace refuted the starving-buyers reading.** Under both BASE and M1, only 0 to 5 families can pay food at market at any year's end. BASE's emergency sales grow later than M1's, but only because its towns are still alive then.
+
+**What the worst towns actually show.** Each run is one town, BASE against M1, with the harness's new market trace (tool flows by cause, occupations).
+- *fertile_valley_s2:* under free prices wood falls to 0.12–0.5 food (BASE: 0.8–2.8, held up by the floor). The toolmaker makes 256 and 348 tools in years 2–3 (BASE: 104, 197). A carver and a sculptor take up work, and in year 4 they use 257 of the store's tools. The toolmaker's own workshop goes short of upkeep, so output falls (348 → 120 a year) and farms go to hand work. The food ratio drops to 0.52, and people fall from 59 to 12. BASE never gets a carver here.
+- *Across the first 15 towns:* 9 end with carvers or sculptors under M1, against 5 under BASE.
+
+**The fix: work's worth** (meta `market_worth`, `FamilyMarket.inputs_outworth`). No family uses up inputs that fetch more at market than its goods are worth. Inputs are valued at their last market price. The output is valued at the higher of its market price and its worth, so a workshop never stalls on the stale price of a good no one offers. It works through prices only, with no cap or floor.
+- *The data:* at worth, carving destroys value (carvings 8 against a tool 10 and wood 1.5), so carving pays only when tools are cheap. Every other workshop makes goods worth more than its inputs.
+
+**What did not help.** In the two worst towns:
+- a stand-in that turns on the tool reserve (W1) when it unlocks (`--winter=tools`) fails the same way: the reserve unlocks after the drain, and a carver's own tools are outside it;
+- the worth rule alone saves neither town.
+
+Single towns tip either way, so the decision needs the larger measure.
+
+### The 30-town measure (5 environments × 6 starts, 6 years, natural growth, growth stand-in)
+
+| Arm | People | Hunger deaths | Departures | Toolmakers | Tools | Alive |
+|---|---|---|---|---|---|---|
+| BASE | 1000 | 125 | 704 | 33 | 4419 | 20/30 |
+| M1W (family_market + market_worth) | 1070 (+7%) | 125 | 694 | 30 | 4015 | 20/30 |
+| M2W (+ market_work) | 1160 (+16%) | 81 (−35%) | 581 (−17%) | 42 (+27%) | 7935 (+80%) | 20/30 |
+
+- *Significance:* none of these is significant by a paired sign test (M2W people higher in 14 towns, lower in 7, p = 0.19).
+- *Direction:* nothing moved the wrong way, where M1 without the rule had cost 17% of people on 15 towns.
+
+### Balance review and the crash towns (2026-12-13)
+
+**What the measure supports:** M2W is not harmful on average, and it merits a larger test. It does not support making M2W the default.
+- *10 of the 30 towns fail in every arm,* so "alive 20/30" means the 20 viable ones.
+- *Three towns carry the +16%:* forested_s2 +84, balanced_s1 +57, forested_s3 +57. Without them the net is negative. Several of the gains are recoveries from tiny BASE towns.
+- *The +80% tools is about 8 towns' unused piles,* the same glut that started the trouble.
+- *No targets or weights were fixed before this run,* and no `run.txt` records the commit. The batch ran from 15c4228.
+
+**Four towns still lose their tools under M2W.** Traced from these logs:
+- *fertile_valley_s2:* sculptors use 231 and 146 tools in years 4–5. Statues are worth 25, more than a tool plus cut stone, so the worth rule allows sculpting.
+- *marginal_s0:* carvers use 329 tools in year 4 while the market prices tools at 1.15–2.39. The price is set by families' own tools, while the carvers draw the community's: 180 → 3.
+- *forested_s0:* there are no carvers. A short glut drives tools under their worth (2.7), the only toolmaker reads that and leaves the trade (M2), and the tools run out.
+- *balanced_s0:* short of tools from year 1 in both arms. Under M2W the toolmakers stand idle at a price of 14–21, and the town falls to 8.
+
+**The common cause:** the market sees only what families hold. Under the shared compact, the community holds most of the town's tools (BASE marginal_s0: 916 of 1026), and workshops draw from it without a market. So the price can say "cheap" while the community's tools run out, and it can say "glut" to the only toolmaker. The next step is C1b: the community's store comes to market. It keeps its own needs and offers the rest, and workshops buy what they draw at the market's price. The worth rule cannot answer this alone.
+- *Prices (median last):* tools 5.00 / 10.08 / 6.36, wood 2.17 / 0.94 / 0.93.
+

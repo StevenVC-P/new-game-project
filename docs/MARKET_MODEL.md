@@ -12,6 +12,8 @@ Under a compact, once a month (`TownMarket.hold`), families barter what they hol
 
 ## The family market (`family_market`, off by default)
 
+The switches (`family_market`, `market_work`, `market_worth`) are city metas for comparison runs. They are not saved, so a loaded game plays without them. Before any becomes the default, its rules must sit behind a saved field, so an old save doesn't change rules mid-game (save audit, 2026-12-13).
+
 Built in milestones on `feature/family-market`. Each milestone is measured against the default before it is offered as the default.
 
 **M1: families reckon, prices float.** Each family plans over the horizon its values set (1, 3, 6 or 12 months: thrifty and cautious longer, lavish and daring shorter; `FamilyWood.get_horizon_months`, the wood reckoning's horizon used for every good). It keeps back:
@@ -25,6 +27,8 @@ It offers what it holds beyond its keep, and wants what its keep is short of, as
 **M2: supply follows price** (meta `market_work`, needs `family_market`). Once the market has priced a good, a family weighing a trade (`FamilyInitiative.get_work_desire`, and so the occupation review) counts what its goods fetch: `MARKET_PRICE_WEIGHT` (2.0) for each doubling over their worth, as much against for each halving. The "others already make it" head counts give way to the price, since they guessed the same thing from how many make it, and they are why toolmakers never rose (TOOLW). Before any market day has priced a good, families judge by who else does the work. Food work keeps its own terms: food is what goods are paid in.
 
 **M3: the player reads the market** (under `family_market`). A card on the Overview, "What the market day said", names each good the last market day found dear (1.5 times its worth or more), cheap (two-thirds or less), or wanted with none offered, with how many families wanted and offered how much ("Tools fetch 2.3 times their worth: 7 families wanted 41, 2 offered 9."). The market day notes these as it reckons (`FamilyMarket.note_good`), so reading the page works nothing out and changes nothing; the notes aren't saved, so a loaded game shows the card from its next market day.
+
+**C1: work's worth** (meta `market_worth`, needs `family_market`; `docs/CITIES_DIRECTION.md`). No family uses up inputs that fetch more at market than its goods are worth (`FamilyMarket.inputs_outworth`, read in `City.apply_input_output_production`). Inputs are valued at their last market price. The output is valued at its market price or its worth, whichever is higher: a glut of the output is M2's to answer, and a good no one offers keeps its last price. It is what kept carvers and sculptors from using up the farms' tools while tools were dear (`docs/market/MARKET_MEASURE.md`, C1).
 
 ## Not in scope yet
 
