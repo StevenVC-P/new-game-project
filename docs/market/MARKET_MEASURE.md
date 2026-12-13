@@ -178,3 +178,37 @@ With no paying demand the last price stands, and paying wants with nothing offer
 - *M2C is at or above BASE on two of the four towns* (fertile 98 against 76, forested 106 against 79). It is well below on balanced (13 against 67) and marginal (66 against 114).
 - *The mirror trap, marginal_s0:* tools never traded in six years under M2C. Their price, 26.46, was set in year 1 by paying wants with nothing offered. It then stood for five years while the community's spare grew to 882 tools, because the families who could pay (2 to 4 at each year's end) wanted none. Under M2 the price read 5.3 times worth, and toolmakers grew from 1 to 8 in a town of 66. M2W shows the same at 20.0. A price with no trade, frozen high through a glut, is the C1c trap with the sign reversed.
 - *Other prices unchanged with no trade for 2 or more years:* forested M2C tools at 10.0 (years 2–4); fertile M2C stone blocks at 0.33 (years 4–6); in M2W, fertile tools at 5.77 for five years and forested stone blocks at 0.36.
+
+### Premise test: the price rule or the compact's thin market? (2026-12-13)
+
+C1c and C1d each fixed one trap and made its mirror. Both rest on one assumption: that a monthly barter can find prices where, under the shared compact, the community holds most of the food and goods. Smoke5 reruns smoke4 on the C1d code (2284d46) with `--compact=private` in every arm (`test-logs/c1b_smoke5_private`, table in `table.md` there). No game code changed. Traps are from `docs/market/tools/traps.py`: a price unchanged with no trade for two years or more.
+
+| Town | Shared: BASE / M2W / M2C | Private: BASE / M2W / M2C |
+|---|---|---|
+| balanced_s0 | 67 / 48 / 13 | 11 / emptied day 419 / emptied day 1529 |
+| fertile_valley_s2 | 76 / 9 / 98 | 14 / 15 / 45 |
+| forested_s0 | 79 / 27 / 106 | 16 / 15 / 17 |
+| marginal_s0 | 114 / 56 / 66 | 27 / 10 / 27 |
+
+- *Traps:* six under shared in the price arms (M2W and M2C, three each; two last five years). None under private. BASE's prices steer nothing, so its traps don't count.
+- *Who can pay:* about the same share of families under both compacts. At year ends, 0–4 of 7–29 households in shared M2C fertile, and 0–4 of 7–15 under private. Private families hold more food each, and the community holds almost none (0–120 against up to 2,402).
+- *Trade:* under private, what is offered is what families made, so supply follows production. Marginal M2C traded 133 tools under private and none under shared.
+- *Private is a harsh baseline:* BASE private is 11–27 people. The price arms are at or above it on fertile, forested and marginal, but balanced empties under both M2 arms (hunger in years 1–4) where BASE holds at 11 people in 3–5 households.
+
+**Balanced M2C under shared (13 people, against 48 under M2W), traced in year 1** (`tests/sim/c1b_trace.gd`):
+1. In summer the community's wood keep fell to 16, because the season's wood target was 0, so it offered 51 spare wood. With few wants, wood fell to 0.3 on day 179, and every family farmed.
+2. In autumn the keep rose to 164. Fuel, a building (9) and the new toolmaker took the community's wood from 65 to 1 by day 264.
+3. The community's shortfall is never a want: it only offers. With no paying demand for wood, 0.3 stood until families themselves wanted wood: 2.02 on day 239, 8.62 on day 269.
+4. The first woodcutter came on day 312, 50 days after the community ran out. By then the community's food had fallen from 212 to 2 (day 318), and hunger followed in year 2.
+
+Under M2W the community doesn't offer at all, and its wood ended year 1 at 54.
+
+**Verdict: the compact's thin market, not the rule's arithmetic.** The community holds the stock but deals one way: it offers its spare above a seasonal keep and never wants. So supply swings with that keep, not with anyone's making. The town's largest user (fuel, building, workshops) is missing from demand, and a handful of families set the price for the whole town. The same rule finds prices under private. It still costs the tiniest town (balanced private) its families. That is M2's work choice in a 3–5 household town, not a trap; it is not traced.
+
+**Sketch, not built: the community reckons as a family does.** On each market day, for each good:
+1. *Keep:* the community's keep is its own need, looking a season ahead. It is the larger of this month's wood target and the coming season's, so it doesn't sell in summer the wood it will burn in autumn.
+2. *Selling and buying:* held above the keep, it offers the spare (as now). Held below the keep, it wants the shortfall, as one more buyer in C1d's paying-demand price. Its budget is its food above its own food keep. A need it can't pay for doesn't raise the price.
+3. *Payment:* the food it pays goes to the selling family's share. Trade then moves the compact's food into families' hands, so more families can pay.
+4. *Tools:* the community wants only the tools its own sites and commissions use, never a stockpile. W1 stays the player's setting.
+5. *Switch:* a meta, `community_buys`, that works only with `community_market`. With it off, play is C1d exactly.
+6. *Test:* the smoke4 towns again. It passes with no two-year traps under shared, M2C at or above BASE on three of four towns, and no extinction BASE doesn't have.
