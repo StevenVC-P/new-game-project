@@ -152,10 +152,27 @@ static func add_market_wants(city: City, household: Household, wants: Dictionary
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or not is_toolmaker(holding) or not holding.can_produce():
 		return
-	var need: int = int(ceil(city.get_base_building_output_amount(holding.type) * get_iron_per_work() * float(EconomyBalance.WORKSHOP_INPUT_MARKET_DAYS)))
-	var want: int = need - TownLedger.get_community(city, IRON) - TownLedger.get_share(household, IRON)
+	var own: int = TownLedger.get_share(household, IRON)
+	var want: int = get_month_of_iron(city, holding) - TownLedger.get_community(city, IRON) - own
+	# No more than the other families hold: a want beyond any supply only drives the price up
+	# (code review, 2026-12-13).
+	want = mini(want, TownLedger.get_shares_total(city, IRON) - own)
 	if want > 0:
 		wants[IRON] = want
+
+# A month of a toolmaker holding's iron work (WORKSHOP_INPUT_MARKET_DAYS at its base pace).
+static func get_month_of_iron(city: City, holding: Building) -> int:
+	return int(ceil(city.get_base_building_output_amount(holding.type) * get_iron_per_work() * float(EconomyBalance.WORKSHOP_INPUT_MARKET_DAYS)))
+
+# The iron a toolmaker family keeps back from market for its own work (TownMarket.get_keep): a month of
+# it. Without this a smith offered its own iron while wanting more.
+static func get_own_keep(city: City, household: Household, good: String) -> int:
+	if good != IRON or not is_on(city):
+		return 0
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null or not is_toolmaker(holding) or not holding.can_produce():
+		return 0
+	return get_month_of_iron(city, holding)
 
 # The trader's pools (TownTrade.arrive): iron joins what traders want and offer under the meta.
 static func get_trader_pool(city: City, pool: Array[String]) -> Array[String]:

@@ -26,6 +26,8 @@ func run_all() -> void:
 	test_off_plays_as_before_c3a()
 	test_off_changes_nothing_in_an_iron_town()
 	test_smelting_stands_on_iron_by_woods()
+	test_the_trial_alone_offers_smelting()
+	test_a_smith_keeps_its_iron()
 	test_the_bloomery_and_the_hearth()
 	test_each_bar_takes_ore_and_wood()
 	test_no_smelting_in_winter()
@@ -188,6 +190,31 @@ func test_smelting_stands_on_iron_by_woods() -> void:
 
 # --- The rates ------------------------------------------------------------------------------------
 
+# The Town rules trial sets only the saved stage, with no meta (save audit and code review, 2026-12-13):
+# smelting must be offered all the same, and still after a save and load.
+func test_the_trial_alone_offers_smelting() -> void:
+	var city: City = town(false)
+	_check(not FamilyInitiative.get_occupations(city).has(Building.BUILDING_BLOOMERY), "before the trial no smelting is offered")
+	city.iron_line_stage = 1
+	_check(not city.has_meta(IronLine.META) and IronLine.is_on(city), "the trial alone turns the line on")
+	_check(FamilyInitiative.get_occupations(city).has(Building.BUILDING_BLOOMERY), "and offers smelting: %s" % str(FamilyInitiative.get_occupations(city)))
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(FamilyInitiative.get_occupations(loaded).has(Building.BUILDING_BLOOMERY), "and after a save and load")
+
+# A toolmaker family keeps a month of its own iron work back from market, and wants no more than the
+# other families hold.
+func test_a_smith_keeps_its_iron() -> void:
+	var city: City = town(true)
+	var smith: Household = city.households[0]
+	var shop: Building = give(city, smith, Building.BUILDING_TOOLMAKER, Vector2i(6, 6))
+	var month: int = IronLine.get_month_of_iron(city, shop)
+	TownLedger.credit(city, smith, IronLine.IRON, month, "made")
+	_check(TownMarket.get_keep(city, smith, IronLine.IRON) >= month, "the smith keeps its month of iron (%d)" % month)
+	_check(not TownMarket.get_offers(city, smith).has(IronLine.IRON), "and offers none of it")
+	var wants: Dictionary = {}
+	IronLine.add_market_wants(city, smith, wants)
+	_check(not wants.has(IronLine.IRON), "with no other family holding iron, it wants none at market")
+
 func test_the_bloomery_and_the_hearth() -> void:
 	var bloomery: Dictionary = make_over(Building.BUILDING_BLOOMERY, 300, SUMMER_DAY, 0, 0)
 	var expected: float = EconomyBalance.BLOOMERY_SELF_IRON_PER_DAY * 300.0
@@ -311,7 +338,7 @@ func test_the_market_brings_iron_to_the_smith() -> void:
 	TownLedger.credit(city, bloomer, IronLine.IRON, 12, "test")
 	TownLedger.credit(city, smith_family, "food", 2000, "test")
 	var wants: Dictionary = TownMarket.get_wants(city, smith_family)
-	_check(int(wants.get(IronLine.IRON, 0)) == EconomyBalance.WORKSHOP_INPUT_MARKET_DAYS, "a toolmaker family wants a month of iron: %s" % str(wants))
+	_check(int(wants.get(IronLine.IRON, 0)) == mini(EconomyBalance.WORKSHOP_INPUT_MARKET_DAYS, 12), "a toolmaker family wants a month of iron, no more than the 12 others hold: %s" % str(wants))
 	TownMarket.hold(city)
 	_check(TownLedger.get_share(smith_family, IronLine.IRON) > 0 and TownLedger.get_share(bloomer, IronLine.IRON) < 12, "on the market day the smelter's own iron goes to the smith: smith %d, smelter %d" % [TownLedger.get_share(smith_family, IronLine.IRON), TownLedger.get_share(bloomer, IronLine.IRON)])
 	var off: City = town(false)
@@ -363,7 +390,7 @@ func test_the_stores_show_iron() -> void:
 	_check(str(card).contains("7 iron"), "the treasury card shows it: %s" % str(card))
 	var smith: Building = give(city, city.households[0], Building.BUILDING_TOOLMAKER, Vector2i(30, 16))
 	_check(str(ProductionRequirementHelper.get_requirement_lines(city, smith)).contains("Working iron: 7 in store"), "the toolmaker's info says it works iron")
-	_check(str(SiteSurvey.get_lines(city.local_map, null)).contains("ore with woods by it") and str(SiteSurvey.get_lines(town(true, false).local_map, null)).contains("no iron in reach"), "the site survey says whether iron is in reach")
+	_check(str(SiteSurvey.get_lines(city.local_map, null)).contains("ore with woods by it") and str(SiteSurvey.get_lines(town(true, false).local_map, null)).contains("Iron: none in reach"), "the site survey says whether iron is in reach")
 
 # --- Saves and determinism ------------------------------------------------------------------------
 

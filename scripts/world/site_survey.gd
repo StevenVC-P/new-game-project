@@ -65,11 +65,11 @@ const IRON_WOODS_REACH: int = 5
 
 static func _iron_text(local_map: Array, has_ore: bool) -> String:
 	if not has_ore:
-		return "Iron: no iron in reach (under the iron trial, iron for tools must be bought from traders)"
+		return "Iron: none in reach"
 	for y in range(local_map.size()):
 		for x in range((local_map[y] as Array).size()):
 			if TownDeposits.is_deposit(local_map[y][x], TownDeposits.IRON) and _has_trees_near(local_map, Vector2i(x, y), IRON_WOODS_REACH):
-				return "Iron: ore with woods by it (under the iron trial, a family could smelt it)"
+				return "Iron: ore with woods by it to burn for charcoal"
 	return "Iron: ore, but no woods by it to burn for charcoal"
 
 static func _has_trees_near(local_map: Array, at: Vector2i, reach: int) -> bool:

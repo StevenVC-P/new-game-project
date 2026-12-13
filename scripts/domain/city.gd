@@ -1542,10 +1542,11 @@ func apply_building_production(building: Building):
 	# The iron line (C3a, under "c3_iron"; IronLine): a smelter digs its own ore and fells its own
 	# charcoal's wood, and makes none in winter; a toolmaker works the iron it can draw first, five tools
 	# a bar, and wood tools with the rest of its day.
-	var smelts: bool = IronLine.is_bloomery(building)
+	var iron_on: bool = IronLine.is_on(self)
+	var smelts: bool = iron_on and IronLine.is_bloomery(building)
 	if output_amount > 0 and smelts:
 		output_amount = IronLine.self_supply(self, building, output_amount)
-	if output_amount > 0 and IronLine.is_toolmaker(building) and IronLine.is_on(self):
+	if output_amount > 0 and iron_on and IronLine.is_toolmaker(building):
 		output_amount = IronLine.work_iron(self, building, output_amount)
 	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
 	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):

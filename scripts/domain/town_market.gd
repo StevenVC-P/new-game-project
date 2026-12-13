@@ -42,6 +42,8 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 	if good == "tools":
 		keep += float(get_upkeep_tools_keep(city, household))
 	keep += float(get_workshop_input_need(city, household, good))
+	# C3a: a toolmaker keeps a month of its iron work (IronLine.get_own_keep).
+	keep += float(IronLine.get_own_keep(city, household, good))
 	return int(ceil(keep))
 
 # --- Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
