@@ -108,6 +108,12 @@ const FOUNDER_SET_BASE: int = 77000
 const SNAPSHOT_YEAR: int = 3
 const BASE: Dictionary = {"hand_method": true, "families_develop": true, "homes_on_plots": true, "social": true, "land_food": false, "never": ["herder", "fisher", "hunter", "house"]}
 const FOOD_TRADES: Array[String] = ["farm", "fisher", "hunter"]
+# C3's harness-only ore group (classify, is_ore_site).
+const ORE_GROUP: String = "ore"
+const IRON_GROUP: String = "iron"
+const ORE_MIN_IRON_TILES: int = 8
+const ORE_MIN_WOODS: int = 40
+const ORE_WOODS_REACH: int = 6
 
 var starts: int = 12
 var from: int = 0
@@ -214,6 +220,16 @@ func run() -> void:
 		for environment: String in ENVIRONMENTS + ["unclassified"]:
 			for site: Dictionary in groups[environment]:
 				_report("SITE %-15s seed %d | %s | %s" % [environment, int(site["seed"]), site["label"], JSON.stringify(site["land"])])
+		var with_iron: int = 0
+		var whole_pool: Array = []
+		for environment: String in ENVIRONMENTS + ["unclassified"]:
+			whole_pool.append_array(groups[environment])
+		for site: Dictionary in whole_pool:
+			var counted: Array = count_iron_and_woods(site["map"])
+			with_iron += 1 if int(counted[0]) > 0 else 0
+			if int(counted[0]) > 0:
+				_report("IRON seed %d | %s | iron tiles %d | woods within %d of iron %d | ore %s" % [int(site["seed"]), site["label"], int(counted[0]), ORE_WOODS_REACH, int(counted[1]), str(is_ore_site(site["map"]))])
+		_report("POOL %-15s %3d sites (of %d with any iron)" % [ORE_GROUP, (groups[ORE_GROUP] as Array).size(), with_iron])
 		quit()
 		return
 	var failed: bool = false
@@ -324,7 +340,39 @@ static func classify(pool: Array) -> Dictionary:
 		(groups[picked] as Array).append(site)
 	for environment: String in groups.keys():
 		groups[environment] = interleave_regions(groups[environment])
+	# C3 (docs/TOOLS_LINE_BRIEF.md, Measures): the harness-only "ore" group, sites with iron and woods
+	# by it, drawn from the whole pool (a site may also be in its environment). Nothing in play reads it.
+	groups[ORE_GROUP] = interleave_regions(pool.filter(func(s: Dictionary) -> bool: return is_ore_site(s["map"])))
+	# And "iron": every site with ORE_MIN_IRON_TILES iron tiles, the most woods by its iron first (the
+	# smoke run's sites while the strict group is too small; C3a's RESULT).
+	var iron: Array = pool.filter(func(s: Dictionary) -> bool: return int(count_iron_and_woods(s["map"])[0]) >= ORE_MIN_IRON_TILES)
+	iron.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var woods_a: int = int(count_iron_and_woods(a["map"])[1])
+		var woods_b: int = int(count_iron_and_woods(b["map"])[1])
+		return woods_a > woods_b or (woods_a == woods_b and int(a["seed"]) < int(b["seed"])))
+	groups[IRON_GROUP] = iron
 	return groups
+
+# The C3 measure's ore town: at least ORE_MIN_IRON_TILES iron tiles, and ORE_MIN_WOODS woods tiles
+# within ORE_WOODS_REACH of one of them (a bloomery's charcoal is felled near the ore).
+static func is_ore_site(map: Array) -> bool:
+	var counted: Array = count_iron_and_woods(map)
+	return int(counted[0]) >= ORE_MIN_IRON_TILES and int(counted[1]) >= ORE_MIN_WOODS
+
+# [iron tiles, woods tiles within ORE_WOODS_REACH of any iron tile].
+static func count_iron_and_woods(map: Array) -> Array:
+	var iron: Array[Vector2i] = []
+	for y in range(map.size()):
+		for x in range((map[y] as Array).size()):
+			if str((map[y][x] as Dictionary).get("resource", "none")) == "iron":
+				iron.append(Vector2i(x, y))
+	var near: Dictionary = {}
+	for at: Vector2i in iron:
+		for y in range(maxi(0, at.y - ORE_WOODS_REACH), mini(map.size(), at.y + ORE_WOODS_REACH + 1)):
+			for x in range(maxi(0, at.x - ORE_WOODS_REACH), mini((map[y] as Array).size(), at.x + ORE_WOODS_REACH + 1)):
+				if (map[y][x] as Dictionary).get("has_trees", false) == true:
+					near[Vector2i(x, y)] = true
+	return [iron.size(), near.size()]
 
 # The sites of a group taken a region at a time (the first site of each region, then the second...),
 # so the first starts aren't all one region's.

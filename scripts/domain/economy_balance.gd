@@ -133,7 +133,10 @@ const PRODUCTION: Dictionary = {
 	"weaver": {"output": "clothing", "inputs": {"wool": WEAVER_WOOL_PER_CLOTHING}},
 	# IND1b (meta "ind1_pottery"; Industries): clay from the deposit underfoot (TownDeposits) and a
 	# wood for each firing.
-	"potter": {"output": "pottery", "inputs": {"wood": POTTER_WOOD_PER_POT}}
+	"potter": {"output": "pottery", "inputs": {"wood": POTTER_WOOD_PER_POT}},
+	# C3a (meta "c3_iron"; IronLine): the bloomery digs its ore and burns its own charcoal
+	# (IronLine.self_supply), so it draws nothing from the store. C3b gives it bought ore and charcoal.
+	"bloomery": {"output": "iron", "inputs": {}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -184,6 +187,8 @@ const BUILD_COSTS: Dictionary = {
 	"grazing_pen": {},
 	"hand_loom": {},
 	"firing_pit": {},
+	# C3a: a hand smelting hearth, a pit and clay shaft dug by the ore.
+	"smelting_hearth": {},
 	"house": {"wood": 6, "tools": 0},
 	"farm": {"wood": 4, "tools": 1},
 	"woodcutter": {"wood": 6, "tools": 1},
@@ -206,6 +211,8 @@ const BUILD_COSTS: Dictionary = {
 	"weaver": {"wood": 6, "tools": 1},
 	# IND1b: a wheel and an updraft kiln.
 	"potter": {"wood": 8, "tools": 1},
+	# C3a: a bloomery's shaft furnace, bellows house and forge (TOOLS_LINE_BRIEF).
+	"bloomery": {"wood": 10, "tools": 1},
 	# URB1a: a timber-lined well (stone-lined under the player's stone material).
 	"well": {"wood": 4, "tools": 0},
 	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
@@ -229,6 +236,7 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"grazing_pen": 3.0,
 	"hand_loom": 2.0,
 	"firing_pit": 3.0,
+	"smelting_hearth": 3.0,
 	"house": 8.0,
 	"farm": 6.0,
 	"woodcutter": 6.0,
@@ -239,7 +247,8 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"watch_post": 5.0,
 	"herder": 5.0,
 	"well": 4.0,
-	"meeting_hall": 12.0
+	"meeting_hall": 12.0,
+	"bloomery": 8.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -410,6 +419,32 @@ const JAR_FOOD_KEPT: float = 15.0
 const JAR_SPOIL_FACTOR: float = 0.5
 const JAR_BREAK_PER_YEAR: float = 0.25
 
+# --- Iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md) ---
+# C3a (meta "c3_iron"): iron is dug and smelted by one family on ore land with woods in reach, and the
+# toolmaker works it. The bloomery stands on iron (TownDeposits, as a quarry on stone) and supplies
+# itself: BLOOMERY_SELF_IRON_PER_DAY iron, each from ORE_PER_IRON units of the deposit underfoot and
+# SELF_SMELT_WOOD_PER_IRON wood felled as a woodcutter fells (TownWoodland.take_timber), the charcoal
+# for the smelt and the forge. No burning or smelting in winter (IRON_SELF_WINTER_FACTOR); its
+# smelting hearth makes a third (TIER0_OUTPUT_FRACTION), with no tools. A deposit tile holds
+# IRON_DEPOSIT_UNITS_PER_TILE. The units are game conventions (brief, Grounding): an experimental
+# Wealden bloom was about a tenth of its ore's mass, charcoal about equal to the ore; 4 wood a
+# charcoal, 3 charcoal an iron.
+const BLOOMERY_SELF_IRON_PER_DAY: float = 0.25
+const ORE_PER_IRON: int = 2
+const SELF_SMELT_WOOD_PER_IRON: int = 12
+const IRON_SELF_WINTER_FACTOR: float = 0.0
+const IRON_DEPOSIT_UNITS_PER_TILE: int = 800
+# A toolmaker that can draw iron works TOOLMAKER_IRON_PER_DAY of it (at its family's pace, as its wood
+# tools) into TOOLS_PER_IRON tools each, iron first and wood with the rest of its day. One "tools" is
+# one upkeep of wear, about 0.2 kg of iron edge re-steeled or replaced, so a 1 kg bar is five (the
+# brief's per-capita check: 0.7 kg a person a year at 300 people, under England's 1.6 in 1500). It
+# needs no hearth wood, so it works in winter from the iron in store.
+const TOOLMAKER_IRON_PER_DAY: float = 1.0
+const TOOLS_PER_IRON: int = 5
+# A trader that offers iron carries TRADER_IRON_GRAIN of it (about ten bars) against the usual
+# TRADER_GRAIN_PER_GOOD; offers are seeded per visit, so iron is on offer at about a third of them.
+const TRADER_IRON_GRAIN: float = 300.0
+
 # --- Ambitions (docs/FIRST_STAGE_LOOP.md, milestone 3; FamilyAmbitions) ---
 # A fulfilled ambition adds FULFILLED_CONTENTMENT to a family's contentment (at most
 # MAX_CONTENTMENT), which fades by one every CONTENTMENT_FADE_MONTHS. Each point of contentment
@@ -465,6 +500,9 @@ const VALUE_IN_GRAIN: Dictionary = {
 	"bricks": 4.0,
 	"cut_stone": 5.0,
 	"carved_goods": 8.0,
+	# C3a (IronLine): bar iron, worth five tools in upkeep less the smith's work. Only ever held under
+	# the meta "c3_iron", so the stores' temptation elsewhere is unchanged.
+	"iron": 30.0,
 }
 const TRADER_WANTS: Array[String] = ["food", "wood", "tools", "stone_blocks", "bricks", "carved_goods"]
 const TRADER_OFFERS: Array[String] = ["food", "wood", "tools", "stone_blocks", "wool"]

@@ -503,6 +503,12 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 				lines.append("Felled land grows young woods again only slowly; keeping woods saves them for later.")
 				lines.append("Woodcutters fell woods marked for clearing before any others, wherever they are.")
 				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
+			TownLand.IRON:
+				# C3a (meta "c3_iron"): a smelter's ore or its charcoal's trees are going.
+				title = "Smelting is failing"
+				lines.append("The ore and woods round %d smelter%s now give %d%% of what they did." % [count, plural, share])
+				lines.append("A worked-out smelter lets its family go; smelters fell woods marked for clearing first.")
+				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
 			"pasture":
 				title = "Grazing land is being lost"
 				lines.append("The open ground round %d grazing workplace%s now feeds %d%% of the flock it did." % [count, plural, share])

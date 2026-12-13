@@ -8,7 +8,10 @@ const CITY: Array[String] = [
 	"newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled",
 	"pottery", "winter_tool_reserve", "winter_buys_wood", "winter_bank_wood", "winter_sells_wood", "wood_barter_for",
 	"winter_unlocked", "winter_short_mark", "winter_tally",
+	# C2a (TownCommissions).
 	"commissions", "next_commission_id", "commissions_enabled",
+	# C3a (IronLine, meta "c3_iron").
+	"iron_line_stage", "iron_line",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

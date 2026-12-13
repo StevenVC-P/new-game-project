@@ -17,6 +17,8 @@ signal quit_requested
 signal families_lead_chosen(on: bool)
 signal town_view_chosen(view: String)
 signal auto_pause_chosen(on: bool)
+# The iron line's trial (C3a, IronLine): one way, on.
+signal iron_line_chosen
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -25,7 +27,7 @@ const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause"};
+# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause", "iron_line"};
 # empty before founding.
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
@@ -116,6 +118,12 @@ func show_town_rules() -> void:
 		add_title("Petitions and councils")
 		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
 		add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
+	if lead:
+		# Trials of rules still being measured (docs/TOOLS_LINE_BRIEF.md, C3a): off by default.
+		var iron: bool = bool(town_rules.get("iron_line", false))
+		add_title("Trial rules")
+		add_button(("[x] " if iron else "[  ] ") + "Iron comes to town (trial)", iron_line_chosen.emit).disabled = iron
+		add_note("Iron becomes a good. A family on ore land with woods nearby may take up smelting, digging its own ore and burning its own charcoal, none in winter; toolmakers work iron first, five tools a bar, in winter too. A town without ore gets iron only from traders. Once on, this town keeps it: play the start again for the town without it.")
 	add_button("Back", show_pause)
 	lead_button.grab_focus()
 
