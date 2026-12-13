@@ -142,3 +142,23 @@ The first C1b build (`community_market` with workshops paying for the community'
 - *So the woodcutter turned toolmaker on day 114, and the quarry family by day 162.* Nobody cut wood until day 342. The two toolmakers used the community's 78 wood by day 209, winter began with no wood, and the town emptied on day 479 as before.
 - *Neither cause is in C1b's own code.* The price is set from wanted units, whether or not anyone can pay (M1's `TownMarket.hold`), and the work choice reads a stale price (M2). C1b only gives that rule its first seller. What to do about it is a market-rule question for the owner and director, so it is reported here, not changed.
 - *marginal_s0, year 1 (not traced, read from the year table):* the toolmaker left in year 1. Only 11 tools were made, against 115 under BASE, while the community offered its founding tools beyond the reserve (10 of 14 on day 0) and tools priced at 3.54, under their worth. This is the "glut to the only toolmaker", now coming from the community's spare. W1 stays a player setting, so no reserve was added.
+
+### C1c: paying demand (2026-12-13)
+
+Under `family_market` a price now reads paying demand (`docs/MARKET_MODEL.md`, M1). Supply with no paying demand falls to 0.01 food, and wants with no supply keep the last price. The smoke again (`test-logs/c1b_smoke3`, table in `table.md` there): BASE matches smoke2 row for row. M2W and M2C change, because the rule is the family market's.
+
+| Town | BASE | M2W (smoke2 → now) | M2C (smoke2 → now) |
+|---|---|---|---|
+| balanced_s0 | 67 | 8 → 14 | 12 → 18 |
+| fertile_valley_s2 | 76 | 31 → emptied day 1439 | emptied day 479 → emptied day 1889 |
+| forested_s0 | 79 | 31 → 37 | 73 → 25 |
+| marginal_s0 | 114 | 46 → 34 | 61 → 134 |
+
+- *Tools at year 6 (the community's):* marginal M2C 200 (83), with 2 toolmakers and 224 made. balanced, forested and fertile M2C made **0 tools in every year after the first**; their price stood at 0.01 for five years, with the stock at 0.
+- *The trap the two rules make together:* the community offers its founding tools on the first market days, when no family can pay or wants them, so tools fall to 0.01. Under M2 a toolmaker reads "tools fetch only 0.01" as about nine halvings under worth, and leaves the trade. Once the tools run out nothing is offered, so "wants with no supply keep the last price" holds 0.01 for good, and no family ever takes up toolmaking. Wood fell to 0.01 the same way on its first market days.
+- *Paying demand did its job where buyers could pay:* fertile's one-spare-tool price no longer reaches 6× worth, and marginal_s0 under M2C ends at 134 people against BASE's 114. But the zero-paying-demand rule, combined with the stale case, is worse than the problem it fixed on three of the four towns. It needs a director's call: keep the last price when no buyer can pay, let wants with no supply raise the price, or both.
+
+**marginal_s0's year-1 toolmaker (traced, `tests/sim/c1b_trace.gd`, year 1):**
+- *Before C1c (69d5698):* the toolmaker left on about day 100, **before tools had any price**: the first tools price came on day 119. Families then held 14 food among them, and the family went to farming. So the founding tools did not glut it out. The 3.54 price came afterwards: on day 119 the community offered 7 spare tools against about half as many wanted. No one took up toolmaking while the community's tools drained from 16 to 0 by day 225. After that nothing was offered, so 3.54 stood all year while the community wanted 14.
+- *Under C1c:* tools and wood fell to 0.01 on day 29, when the community offered 10 founding tools and no family wanted or could pay. The woodcutter left on day 111 and the toolmaker on day 126. A family's spare tools came to market as the community's ran short: tools sold at 17.32 on day 209 and 33.17 on day 299, and a toolmaker returned by day 269. Paying demand did not keep the toolmaker. It made the community's spare founding tools read as worthless, which is the glut-out the question asked about, though only now.
+- W1 stays the player's: nothing here reserves tools.
