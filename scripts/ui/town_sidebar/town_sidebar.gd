@@ -166,6 +166,18 @@ func handle_mouse_motion(at: Vector2) -> void:
 		hover = point
 		queue_redraw()
 
+# The action of the button or row under the mouse on the page ({} when none), disabled ones too:
+# main.gd lights a commission's area on the map while its button is pointed at.
+func get_hovered_action() -> Dictionary:
+	if not Rect2(Vector2.ZERO, size).has_point(hover) or hover.y < get_view_top() or hover.y > get_view_bottom():
+		return {}
+	var point: Vector2 = hover + Vector2(0.0, get_scroll())
+	for index in range(prims.size() - 1, -1, -1):
+		var prim: Dictionary = prims[index]
+		if str(prim["p"]) == "hit" and (prim["rect"] as Rect2).has_point(point):
+			return prim["action"]
+	return {}
+
 # --- Building the page ----------------------------------------------------------------------------
 
 func rebuild() -> void:

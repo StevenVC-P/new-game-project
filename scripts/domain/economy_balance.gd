@@ -799,6 +799,45 @@ const POLICY_DEFAULT_BUDGET: int = 10
 const POLICY_SIGNAL_WATER_SHARE: float = 0.125
 const POLICY_SIGNAL_TRAVEL_SHARE: float = 0.25
 
+# --- Commissioning commons (C2, TownCommissions; docs/COMMISSIONING_BRIEF.md) ---
+# The player names a common work and an area; a family sites it there and builders raise it through
+# TownConstruction. Costs and work days are the existing ones (BUILD_COSTS, BUILD_WORK_DAYS). These are
+# conventions chosen before any run (the brief's Grounding), not tuned to a result.
+# The named areas, in tiles (straight line, tile to tile): among the homes (of a home or residential
+# land), at the heart (of the stockpile), by the water (of fresh water), and the ring out toward the
+# edge (from the stockpile).
+const COMMISSION_HOMES_RADIUS: float = 4.0
+const COMMISSION_HEART_RADIUS: float = 8.0
+const COMMISSION_WATER_RADIUS: float = 3.0
+const COMMISSION_EDGE_NEAR: float = 8.0
+const COMMISSION_EDGE_FAR: float = 16.0
+# Siting, as HomeSites: every clear site in the area ranked by its distance terms, the best
+# COMMISSION_ROUGH_KEEP weighed in full, and down that ranking at most COMMISSION_SHORTLIST checked for
+# a route builders can carry along.
+const COMMISSION_ROUGH_KEEP: int = 64
+const COMMISSION_SHORTLIST: int = 8
+# At most this many commissions open (waiting to be sited, or being built) at once.
+const COMMISSIONS_OPEN_MAX: int = 2
+# A commission with no clear ground in its area looks again this often (days), from stored state.
+const COMMISSION_RETRY_DAYS: int = 5
+# The siting family's standing when the work is finished (the step contest_land gives a family that
+# yields land: TownSocial).
+const COMMISSION_SITER_STANDING: float = 0.5
+# A finished commission's card stays among the Overview's notices this many days; closed commissions
+# beyond the newest COMMISSIONS_KEPT_CLOSED are dropped from City.commissions.
+const COMMISSION_NOTICE_DAYS: int = 30
+const COMMISSIONS_KEPT_CLOSED: int = 6
+# A storehouse's site, in tiles of walking a day: the carrying it saves the workplaces whose loads
+# would come to it rather than the store they use now (each load there and back, CARRY_LOAD units a
+# load: TownLogistics.get_daily_units), the homes within reach of it (each worth this many tiles, up
+# to the cap), farmland it would take, and a road at its door (HomeSites' road term).
+const STOREHOUSE_SITE_HAUL_WEIGHT: float = 1.0
+const STOREHOUSE_SITE_HOME_REACH: float = 6.0
+const STOREHOUSE_SITE_HOME_WEIGHT: float = 0.5
+const STOREHOUSE_SITE_HOMES_MAX: int = 12
+const STOREHOUSE_SITE_FERTILE_WEIGHT: float = 1.5
+const STOREHOUSE_SITE_ROAD_WEIGHT: float = 1.0
+
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
 # toward a town with BANDIT_MONTHLY_CHANCE by how traders reach it, times the town's temptation

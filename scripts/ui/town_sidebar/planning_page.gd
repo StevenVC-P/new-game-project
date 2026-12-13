@@ -37,6 +37,9 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "text", "text": "You plan what the community holds in common. Families build their own homes and choose their own work.", "muted": true})
 	else:
 		blocks.append({"kind": "text", "text": "Classic rules: you plan every building, and families build them.", "muted": true})
+	# Commissioned commons (C2a, TownCommissions): first, so the council's button lands on it.
+	if TownCommissions.is_on(city):
+		blocks.append_array(get_commission_blocks(city))
 
 	blocks.append({"kind": "heading", "text": "Designate", "note": "where things may go"})
 	if city.influence.enabled:
@@ -81,6 +84,39 @@ static func build(context: Dictionary) -> Array:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})
+	return blocks
+
+# Commissioned commons (C2a; docs/COMMISSIONING_BRIEF.md): the player names the work and an area,
+# never a tile. Each area's button shows its clear sites today and, pointed at, lights the area on the
+# map (main.gd reads the hovered button's "lens"); commissions waiting to be sited are listed under it,
+# and ones being built are in Underway.
+const COMMISSION_PURPOSE: Dictionary = {Building.BUILDING_STOREHOUSE: "Keeps food dry under its roof, and shortens the carrying of the workplaces near it."}
+
+static func get_commission_blocks(city: City) -> Array:
+	var blocks: Array = []
+	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "families site it"})
+	blocks.append({"kind": "text", "text": "Name the work and roughly where. A family chooses the spot within the area, and builders raise it from the stores as for any site. Point at an area to see it on the map.", "muted": true})
+	var open: int = TownCommissions.count_open(city)
+	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
+	for work: String in TownCommissions.WORKS:
+		var material: String = city.construction.resolve_material(work, ConstructionProject.REQUESTED_BY_PLAYER, "")
+		var cost: Dictionary = EconomyBalance.get_build_cost(work, material)
+		var work_days: float = EconomyBalance.get_build_work_days(work, material)
+		var buttons: Array = []
+		for area: String in TownCommissions.AREAS:
+			var count: int = TownCommissions.get_known_sites(city, work, area).size()
+			buttons.append({"text": "%s (%d)" % [TownCommissions.AREA_BUTTONS[area], count], "enabled": count > 0 and not full, "action": {"action": "commission", "work": work, "area": area, "lens": TownCommissions.get_lens(work, area)}})
+		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "Each area's number is its clear sites today."]
+		if full:
+			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
+		blocks.append({"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
+			str(COMMISSION_PURPOSE.get(work, "")),
+			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2})
+	for record: Dictionary in TownCommissions.get_open(city):
+		if str(record["state"]) != TownCommissions.WAITING:
+			continue
+		var card: Dictionary = TownCommissions.get_card(city, record)
+		blocks.append({"kind": "card", "title": card["title"], "tag": "waiting", "tone": SP.TONE_CAUTION if str(record["obstacle"]) != "" else SP.TONE_INFO, "lines": card["lines"], "buttons": [{"text": "Withdraw it", "action": {"action": "withdraw_commission", "id": int(record["id"])}}]})
 	return blocks
 
 # What the buildings the player plans are built of (sprint S4; owner D6: the player chooses for
@@ -205,6 +241,12 @@ static func get_project_blocks(city: City) -> Array:
 		return blocks
 	var cards: Array = []
 	for project: ConstructionProject in construction.projects:
+		# A commissioned common work shows its commission's one card: who sited it, where, why, the cost.
+		var record: Dictionary = TownCommissions.get_record_for(city, project)
+		if not record.is_empty():
+			var card: Dictionary = TownCommissions.get_card(city, record)
+			cards.append({"kind": "card", "title": card["title"], "tag": "commissioned", "lines": card["lines"], "muted": ["Paid from %s" % ConstructionDisplayHelper.get_funder_text(project)]})
+			continue
 		cards.append({"kind": "card", "title": ConstructionDisplayHelper.get_project_title(city, project), "lines": [construction.get_status_text(project)], "muted": ["Asked by %s; paid from %s" % [ConstructionDisplayHelper.get_requester_text(city, project), ConstructionDisplayHelper.get_funder_text(project)]]})
 	blocks.append_array(cards.slice(0, PROJECTS_SHOWN))
 	if cards.size() > PROJECTS_SHOWN:

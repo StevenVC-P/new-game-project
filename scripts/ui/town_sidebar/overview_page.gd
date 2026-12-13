@@ -37,6 +37,9 @@ static func build(context: Dictionary) -> Array:
 			block["tone"] = SP.TONE_CAUTION
 			block["buttons"] = [{"text": "Open this rule", "action": {"action": "show_policies", "kind": str(notice["kind"])}}]
 		blocks.append(block)
+	# Commissioned commons (TownCommissions): one waiting for clear ground, and one lately finished.
+	for notice: Dictionary in TownCommissions.get_notices(city):
+		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"]})
 
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))

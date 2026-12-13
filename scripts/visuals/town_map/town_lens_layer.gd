@@ -37,6 +37,9 @@ const TINTS: Dictionary = {
 	"clay": [Color(0.82, 0.46, 0.30, 0.25), Color(0.86, 0.42, 0.24, 0.75)],
 	"pasture": [Color(0.78, 0.88, 0.42, 0.22), Color(0.78, 0.88, 0.42, 0.50)],
 	"grazed": [Color(0.98, 0.82, 0.30, 0.50), Color(0.98, 0.78, 0.22, 0.85)],
+	# A commission's area (TownCommissions): the area faintly, its clear sites strongly.
+	"area": [Color(0.95, 0.85, 0.45, 0.22), Color(0.95, 0.85, 0.45, 0.22)],
+	"site": [Color(0.98, 0.78, 0.25, 0.70), Color(0.98, 0.78, 0.25, 0.70)],
 }
 
 var lens: String = ""

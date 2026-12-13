@@ -56,6 +56,11 @@ var work_done: float = 0.0
 var crew_household_ids: Array[int] = []
 var blocked_reason: String = ""
 var created_day: int = 0
+# A commissioned common work (TownCommissions, C2): the commission it answers (-1 for any other
+# project), and why the siting family chose this site, in its words. Stored when the site is chosen,
+# so a load never chooses again.
+var commission_id: int = -1
+var site_note: String = ""
 
 func is_tier0() -> bool:
 	return BuildingTiers.is_tier0(building_type)

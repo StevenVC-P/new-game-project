@@ -1,6 +1,6 @@
 # Commissioning commons (brief C2, 2026-12-12)
 
-Status: approved by director for building (C0–C7 approved by the owner 2026-12-12; `docs/CITIES_DIRECTION.md`, decision 2). Docs only so far; no code.
+Status: approved by director for building (C0–C7 approved by the owner 2026-12-12; `docs/CITIES_DIRECTION.md`, decision 2). C2a built on `feature/c2a-commissions` (2026-12-12, unmerged, off by default: meta `c2_commissions`, or `-- --commissions` at founding for a playtest); C2b and C2c not started; the measure not run.
 
 ## The problem
 

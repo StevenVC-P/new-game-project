@@ -158,6 +158,13 @@ var policies: Dictionary = {}
 var policy_unlocked: Dictionary = {}
 var policy_log: Array = []
 var founders_values: Dictionary = {}
+# Commissioned commons (TownCommissions, C2; docs/COMMISSIONING_BRIEF.md): the player names a common
+# work and an area, a family sites it, builders raise it. The commissions open and lately closed
+# (plain records), the next id, and the town's switch (off by default, so a save from before it loads
+# with it off; the meta "c2_commissions" or the "--commissions" founding flag sets it).
+var commissions: Array = []
+var next_commission_id: int = 1
+var commissions_enabled: bool = false
 # Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
 # sites; what it has paid, and the days worked for it.
 var commons_relief: bool = false
@@ -1119,6 +1126,8 @@ func tick():
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
 	# Families bring the player petitions, and the season's council sits (TownPetitions).
 	TownPetitions.advance_day(self)
+	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
+	TownCommissions.advance_day(self)
 
 func update_worker_counts():
 	update_shelter_counts()
