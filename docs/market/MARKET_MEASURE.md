@@ -162,3 +162,19 @@ Under `family_market` a price now reads paying demand (`docs/MARKET_MODEL.md`, M
 - *Before C1c (69d5698):* the toolmaker left on about day 100, **before tools had any price**: the first tools price came on day 119. Families then held 14 food among them, and the family went to farming. So the founding tools did not glut it out. The 3.54 price came afterwards: on day 119 the community offered 7 spare tools against about half as many wanted. No one took up toolmaking while the community's tools drained from 16 to 0 by day 225. After that nothing was offered, so 3.54 stood all year while the community wanted 14.
 - *Under C1c:* tools and wood fell to 0.01 on day 29, when the community offered 10 founding tools and no family wanted or could pay. The woodcutter left on day 111 and the toolmaker on day 126. A family's spare tools came to market as the community's ran short: tools sold at 17.32 on day 209 and 33.17 on day 299, and a toolmaker returned by day 269. Paying demand did not keep the toolmaker. It made the community's spare founding tools read as worthless, which is the glut-out the question asked about, though only now.
 - W1 stays the player's: nothing here reserves tools.
+
+### C1d: the price moves only on demand that can pay (2026-12-13)
+
+With no paying demand the last price stands, and paying wants with nothing offered raise the price against a nominal supply of one (`docs/MARKET_MODEL.md`, M1). The smoke again (`test-logs/c1b_smoke4`, table in `table.md` there): BASE matches smoke3 row for row.
+
+| Town | BASE | M2W | M2C (smoke3 → now) | M2C tools at year 6 (community) |
+|---|---|---|---|---|
+| balanced_s0 | 67 | 48 | 18 → 13 | 1 (0); BASE 101 (51) |
+| fertile_valley_s2 | 76 | 9 | emptied day 1889 → 98 | 5 (0), 7 toolmakers; BASE 395 (264) |
+| forested_s0 | 79 | 27 | 25 → 106 | 36 (15); BASE 463 (297) |
+| marginal_s0 | 114 | 56 | 134 → 66 | 1077 (882), 8 toolmakers; BASE 562 (323) |
+
+- *No town empties* in any arm.
+- *M2C is at or above BASE on two of the four towns* (fertile 98 against 76, forested 106 against 79). It is well below on balanced (13 against 67) and marginal (66 against 114).
+- *The mirror trap, marginal_s0:* tools never traded in six years under M2C. Their price, 26.46, was set in year 1 by paying wants with nothing offered. It then stood for five years while the community's spare grew to 882 tools, because the families who could pay (2 to 4 at each year's end) wanted none. Under M2 the price read 5.3 times worth, and toolmakers grew from 1 to 8 in a town of 66. M2W shows the same at 20.0. A price with no trade, frozen high through a glut, is the C1c trap with the sign reversed.
+- *Other prices unchanged with no trade for 2 or more years:* forested M2C tools at 10.0 (years 2–4); fertile M2C stone blocks at 0.33 (years 4–6); in M2W, fertile tools at 5.77 for five years and forested stone blocks at 0.36.

@@ -29,7 +29,7 @@ It offers what it holds beyond its keep, and wants what its keep is short of, as
   - Paying wants with nothing offered: the price rises by the same rule, against a nominal supply of one.
   - Wants no one can pay for move nothing either way.
 - *Why C1d replaced C1c's ending.* Under C1c, supply with no paying demand fell to 0.01 food, and wants with no supply kept the last price. Together they trapped three of the four crash towns: the community's founding tools, offered when no one could pay, fell to 0.01. The toolmaker left, the tools ran out, and 0.01 stood for five years with nothing offered (`docs/market/MARKET_MEASURE.md`, C1c).
-- *What stays stale:* a good offered or wanted only by those who can't pay keeps its last price.
+- *What stays stale:* a good offered or wanted only by those who can't pay keeps its last price. Under a compact few families hold food of their own, so this can last for years. In marginal_s0, tools stood at 26.46 (5.3 times worth) for five years with no trade while 882 spare tools piled up, and M2 drew 8 families into toolmaking (`docs/market/MARKET_MEASURE.md`, C1d). This is open.
 
 **M2: supply follows price** (meta `market_work`, needs `family_market`). Once the market has priced a good, a family weighing a trade (`FamilyInitiative.get_work_desire`, and so the occupation review) counts what its goods fetch: `MARKET_PRICE_WEIGHT` (2.0) for each doubling over their worth, as much against for each halving. The "others already make it" head counts give way to the price, since they guessed the same thing from how many make it, and they are why toolmakers never rose (TOOLW). Before any market day has priced a good, families judge by who else does the work. Food work keeps its own terms: food is what goods are paid in.
 
