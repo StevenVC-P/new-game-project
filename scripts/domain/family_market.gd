@@ -123,6 +123,142 @@ static func inputs_outworth(city: City, output: String, inputs: Dictionary) -> b
 		cost += TownMarket.get_price(city, input) * float(inputs[input])
 	return cost > maxf(TownMarket.get_price(city, output), TownMarket.get_base_price(output))
 
+# --- The community's store comes to market (C1b, meta "community_market"; docs/MARKET_MODEL.md) -----
+# Under the shared compact the community holds most of a town's goods, and workshops drew them free, so
+# a price set from families' goods alone could say "tools cheap" while the community's tools ran out, or
+# "glut" to the only toolmaker (docs/market/MARKET_MEASURE.md, the crash towns). Under the meta:
+# - on market day the community is one more participant (TownLedger.COMMUNITY, first in id order): it
+#   offers what it holds beyond its keep and wants what its keep is short of, paying and paid in its food
+#   beyond the common table's reserve (TownCommons.get_reserve), so the price reads the whole town;
+# - a workshop that draws the community's goods buys them at the last market price, in food from its
+#   family's own beyond its keep, and draws only what that food pays for (pay_for_inputs).
+# Its keep is the player's protected reserve of the good (TownInfluence.get_protected_reserve), the
+# materials building sites wait for, and for wood the hearths' reserve (TownFuel.get_reserve). The tool
+# reserve W1 stays the player's to set (owner, 2026-12-03): nothing here turns it on.
+const META_COMMUNITY: String = "community_market"
+
+static func is_community_on(city: City) -> bool:
+	return city.has_meta(META_COMMUNITY) and is_on(city)
+
+# The goods the community brings to market: those families deal in and the workshops' inputs. Not
+# food (what goods are paid in), and not clothing or pottery, which the home ladder hands out from the
+# community's store (not at market yet: docs/MARKET_MODEL.md, Not in scope).
+static var _community_goods: Array[String] = []
+
+static func get_community_goods() -> Array[String]:
+	if _community_goods.is_empty():
+		var goods: Dictionary = {}
+		for good: String in TownLedger.SHOWN_GOODS:
+			goods[good] = true
+		for chain: Dictionary in EconomyBalance.PRODUCTION.values():
+			for input: String in (chain["inputs"] as Dictionary).keys():
+				goods[input] = true
+		for left_out: String in [TownInfluence.ACTIVITY_FOOD, "clothing", Industries.POTTERY]:
+			goods.erase(left_out)
+		var sorted: Array[String] = []
+		for good: String in goods.keys():
+			sorted.append(good)
+		sorted.sort()
+		_community_goods = sorted
+	return _community_goods
+
+# What the community keeps of a good before it offers any. `every_site`: the materials every open site
+# waits for (sites draw the community's goods when their payer's own run out), as the community's wood
+# keep counts them (TownMarket.get_wood_keep); without it, only the community's own sites, which is what
+# it buys for, so a family's site isn't wanted twice at market.
+# Under W2 the wood keep is at least what the community would buy after the market
+# (TownMarket.get_community_wood_target), so the market never sells wood W2 would buy back.
+static func get_community_keep(city: City, good: String, reserve: Dictionary, every_site: bool) -> int:
+	var keep: int = int(reserve.get(good, 0))
+	for project: ConstructionProject in city.construction.projects:
+		if every_site or project.requested_by != ConstructionProject.REQUESTED_BY_HOUSEHOLD:
+			keep += int(project.get_remaining_materials().get(good, 0))
+	if good == TownInfluence.ACTIVITY_WOOD:
+		keep += TownFuel.get_reserve(city, good)
+		if WinterOptions.is_on(city, WinterOptions.W2):
+			keep = maxi(keep, TownMarket.get_community_wood_target(city))
+	return keep
+
+# The community's offers and wants on a market day: {"offers": {good: units}, "wants": {good: units}}.
+static func get_community_dealings(city: City) -> Dictionary:
+	var offers: Dictionary = {}
+	var wants: Dictionary = {}
+	var reserve: Dictionary = city.influence.get_protected_reserve()
+	for good: String in get_community_goods():
+		var held: int = TownLedger.get_community(city, good)
+		var spare: int = held - get_community_keep(city, good, reserve, true)
+		if spare > 0:
+			offers[good] = spare
+			continue
+		var short: int = get_community_keep(city, good, reserve, false) - held
+		if short > 0:
+			wants[good] = short
+	return {"offers": offers, "wants": wants}
+
+# The food the community may pay with: its own beyond the common table's reserve.
+static func get_community_food_budget(city: City) -> int:
+	return maxi(0, TownLedger.get_community(city, TownInfluence.ACTIVITY_FOOD) - TownCommons.get_reserve(city))
+
+# Whether a workshop's family buys what it draws of the community's goods: the meta on, under a
+# compact (is_on), and a family at the work. Pooled towns and unworked workplaces draw as before.
+static func buys_inputs(city: City, worker: Household) -> bool:
+	return worker != null and is_community_on(city)
+
+# The food a family's draw of `output` units would cost: each input beyond its own share, at the last
+# market price (its worth before any market day).
+static func get_inputs_cost(city: City, worker: Household, input_costs: Dictionary, output: int) -> float:
+	var cost: float = 0.0
+	for input: String in input_costs.keys():
+		var bought: int = maxi(0, output * int(input_costs[input]) - TownLedger.get_share(worker, input))
+		if bought > 0:
+			cost += float(bought) * TownMarket.get_price(city, input)
+	return cost
+
+# The most of `output` units its food beyond its keep pays the community's inputs for.
+static func get_affordable_output(city: City, worker: Household, input_costs: Dictionary, output: int) -> int:
+	var n: int = output
+	if n <= 0 or get_inputs_cost(city, worker, input_costs, n) <= 0.0:
+		return n
+	var budget: float = TownMarket.get_food_budget(city, worker)
+	while n > 0 and get_inputs_cost(city, worker, input_costs, n) > budget + 0.000001:
+		n -= 1
+	return n
+
+# After the draw (TownLedger.charge's {input: {payer id: units}}): the community's units are the
+# family's purchase. It owes their price in food, paid to the community in whole units as the owing
+# adds up (Household.inputs_food_owed, as eating from a share pays: a draw of one cheap unit a day is
+# paid, not given for nothing or blocked). The units are relabelled as the family's, so
+# TownCompact.deliver_output returns their worth to the family that paid for them.
+static func pay_for_inputs(city: City, worker: Household, paid: Dictionary) -> void:
+	for input: String in paid.keys():
+		var by_payer: Dictionary = paid[input]
+		var bought: int = int(by_payer.get(TownLedger.COMMUNITY, 0))
+		if bought <= 0:
+			continue
+		worker.inputs_food_owed += float(bought) * TownMarket.get_price(city, input)
+		by_payer.erase(TownLedger.COMMUNITY)
+		by_payer[worker.id] = int(by_payer.get(worker.id, 0)) + bought
+		note_bought_input(city, input, bought)
+	var whole: int = mini(int(floor(worker.inputs_food_owed + 0.000001)), TownLedger.get_share(worker, TownInfluence.ACTIVITY_FOOD))
+	if whole > 0:
+		# Goods stay in the store: the family's food becomes the community's.
+		TownLedger.set_share(worker, TownInfluence.ACTIVITY_FOOD, TownLedger.get_share(worker, TownInfluence.ACTIVITY_FOOD) - whole)
+		worker.inputs_food_owed = maxf(0.0, worker.inputs_food_owed - float(whole))
+
+# Inputs workshops bought from the community, by good, for traces (not saved; the harness reads and
+# clears it each year).
+static var _bought_inputs: Dictionary = {}
+
+static func note_bought_input(city: City, good: String, units: int) -> void:
+	var town: Dictionary = _bought_inputs.get(city.get_instance_id(), {})
+	town[good] = int(town.get(good, 0)) + units
+	_bought_inputs[city.get_instance_id()] = town
+
+static func take_bought_inputs(city: City) -> Dictionary:
+	var town: Dictionary = _bought_inputs.get(city.get_instance_id(), {})
+	_bought_inputs.erase(city.get_instance_id())
+	return town
+
 # --- What the player reads (M3) ------------------------------------------------------------------
 # The last market day's offers and wants by good, noted as the market day reckons them (TownMarket.hold),
 # so the Overview reads them without working anything out again: a page read never touches the town.
@@ -152,8 +288,8 @@ static func get_card_lines(city: City) -> Array[String]:
 	for good: String in reading.keys():
 		var r: Dictionary = reading[good]
 		var name: String = GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
-		var wanted: String = "%d famil%s wanted %d" % [int(r["buyers"]), "y" if int(r["buyers"]) == 1 else "ies", int(r["wanted"])]
-		var offered: String = "%d offered %d" % [int(r["sellers"]), int(r["offered"])]
+		var wanted: String = "%s wanted %d" % [get_dealers(int(r["buyers"]), int(r.get("community_wanted", 0)) > 0, true), int(r["wanted"])]
+		var offered: String = "%s offered %d" % [get_dealers(int(r["sellers"]), int(r.get("community_offered", 0)) > 0, false), int(r["offered"])]
 		if int(r["wanted"]) > 0 and int(r["offered"]) <= 0:
 			notable.append([INF, "No one offered %s: %s." % [name, wanted]])
 			continue
@@ -169,3 +305,12 @@ static func get_card_lines(city: City) -> Array[String]:
 	for entry: Array in notable:
 		lines.append(str(entry[1]))
 	return lines
+
+# Who wanted or offered, for the card: "5 families" (or a bare "2" for sellers, as before C1b), and
+# under C1b the community named among them ("the community and 2 families", "the community").
+static func get_dealers(count: int, community: bool, say_families: bool) -> String:
+	var families: int = count - (1 if community else 0)
+	var named: String = "%d famil%s" % [families, "y" if families == 1 else "ies"]
+	if not community:
+		return named if say_families else str(families)
+	return "the community" if families <= 0 else "the community and " + named
