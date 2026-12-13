@@ -44,8 +44,9 @@ static func get_uncapped_price(good: String, demand: int, supply: int) -> float:
 # trade's own limit, TownMarket.hold), plus units paid for in work. Paying demand falls as the price
 # rises, so the price is where p = worth * sqrt(paying demand at p / supply), the same rule as before,
 # found by bisection (deterministic). `unpaid_price` is the price from every want: when buyers can pay
-# it, it is the price, as before. With no paying demand at all the price falls to the lowest a
-# division may take (WOOD_PRICE_EPSILON, the existing guard; not a floor on what a good fetches).
+# it, it is the price, as before. `supply` is at least one: paying wants with nothing offered raise the
+# price against a nominal one (C1d). With no paying demand at all the caller leaves the last price
+# (C1d: under C1c it fell to 0.01, and with nothing offered afterwards it stayed there for years).
 # Before C1c one spare tool against forty wants no one could pay priced tools at 6.3 times their worth
 # (fertile_valley_s2, docs/market/MARKET_MEASURE.md).
 const PAYING_PRICE_STEPS: int = 40

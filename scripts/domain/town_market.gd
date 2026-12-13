@@ -276,18 +276,20 @@ static func hold(city: City) -> void:
 				reading["community_offered"] = int((offers[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 				reading["community_wanted"] = int((wants[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 			FamilyMarket.note_good(city, good, reading)
-		# With no supply the last price stands (base worth before there was one). C1c: under family_market
-		# supply with no paying demand is priced (FamilyMarket.get_paying_price); without it, no demand
-		# leaves the last price too.
+		# With no supply or no demand the last price stands (base worth before there was one). Under
+		# family_market (C1c, C1d) the price moves only on demand that can pay
+		# (FamilyMarket.get_paying_price): no paying demand leaves the last price, and paying wants with
+		# nothing offered raise it against a nominal supply of one.
 		var paying: bool = FamilyMarket.is_on(city)
-		if supply <= 0 or (demand <= 0 and not paying):
+		if demand <= 0 or (supply <= 0 and not paying):
 			continue
-		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
+		var priced_supply: int = maxi(supply, 1)
+		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(priced_supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
 		if FamilyMarket.is_uncapped(city, good):
 			# Owner, 2026-12-03: no price caps or floors in bartering. The price is what demand against
 			# supply makes it, so families read how scarce a good is. Only the division by a price is
 			# guarded (WOOD_PRICE_EPSILON). Wood under wood_reckoning, every good under family_market.
-			price = FamilyMarket.get_uncapped_price(good, demand, supply)
+			price = FamilyMarket.get_uncapped_price(good, demand, priced_supply)
 		# What each buys for food (WOOD4 S3: wood a family pays for in work counts in demand, not in what
 		# it buys), and the units paid for in work.
 		var buying: Dictionary = {}
@@ -301,9 +303,14 @@ static func hold(city: City) -> void:
 				wanted_units = for_food
 			buying[id] = wanted_units
 		if paying:
-			# C1c: the price paying demand makes, not wants no one can pay for.
-			price = FamilyMarket.get_paying_price(good, supply, buying, in_work, budget, ids, price)
+			# C1c: the price paying demand makes, not wants no one can pay for. C1d: with none that can
+			# pay at any price, nothing could trade and nothing is learnt, so the last price stands.
+			if FamilyMarket.get_paying_demand(buying, in_work, budget, ids, EconomyBalance.WOOD_PRICE_EPSILON) <= 0:
+				continue
+			price = FamilyMarket.get_paying_price(good, priced_supply, buying, in_work, budget, ids, price)
 		city.market_prices[good] = snappedf(price, 0.01)
+		if supply <= 0:
+			continue
 		var effective: Dictionary = {}
 		var wanted: int = 0
 		for id: int in ids:
