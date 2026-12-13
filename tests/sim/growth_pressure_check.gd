@@ -783,7 +783,7 @@ func measure_iron(town: City, state: Dictionary) -> Dictionary:
 	for project: ConstructionProject in town.construction.projects:
 		building_one += 1 if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_BLOOMERY else 0
 	return {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
-		"held": int(town.resources.get(IronLine.IRON, 0)), "first_smelter_day": int(state.get("first_smelter_day", -1)),
+		"held": int(town.resources.get(IronLine.IRON, 0)), "held_community": TownLedger.get_community(town, IronLine.IRON), "first_smelter_day": int(state.get("first_smelter_day", -1)),
 		"iron_tiles": count_iron_tiles(town)}
 
 static func count_iron_tiles(town: City) -> int:

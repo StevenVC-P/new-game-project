@@ -103,6 +103,14 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --environments=balanced --starts=1 --years=3 --arrivals=4 --yearly --meta=ind1_needs,ind1_cloth,ind1_pottery,upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > pots.log
 # The growth check scores pottery too (HARN3): a "pottery" block in its YEAR, SNAP, END and SEASON lines (pots by source, wood, clay, jars, furnished homes, kilns and pits, potters, food spoiled); add --meta=ind1_needs,ind1_cloth,ind1_pottery
 
+# The iron line, C3a (IronLine, docs/TOOLS_LINE_BRIEF.md; meta c3_iron): the rules and "off plays as before" (a
+# 240-day reference town with iron by the woods, tests/iron_line_reference_town.gd, pinned on 612f730); the site
+# pool's iron (--survey prints an IRON line per site with iron and the "ore" group's size); then the smoke run on the
+# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/iron_line_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --survey > survey.log
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=iron --starts=4 --years=8 --yearly --meta=c3_iron --targets=20,100 > iron.log
+
 # Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
 # arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd
