@@ -711,7 +711,8 @@ static func wise_commission(city: City) -> bool:
 	var storehouse: String = Building.BUILDING_STOREHOUSE
 	if city.buildings.any(func(b: Building) -> bool: return b.type == storehouse) or city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == storehouse):
 		return false
-	var area: String = TownCommissions.HOMES if not TownCommissions.get_known_sites(city, storehouse, TownCommissions.HOMES).is_empty() else TownCommissions.ANYWHERE
+	# The sites as the town stands, not the Planning page's memo (which can lag a change it doesn't key on).
+	var area: String = TownCommissions.HOMES if not TownCommissions.get_sites(city, storehouse, TownCommissions.get_area(city, TownCommissions.HOMES)).is_empty() else TownCommissions.ANYWHERE
 	return not TownCommissions.commission(city, storehouse, area).is_empty()
 
 # The policy stand-ins' rules (POL1a), set once each kind unlocks: the wise player's (its newcomer,
