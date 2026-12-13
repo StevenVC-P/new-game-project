@@ -156,6 +156,12 @@ The two arms part ways in a few towns once the storehouse stands in a different 
 4. **Each town commissions exactly once** (the stand-in commissions a storehouse at the first council, day 92, while the town has none), so the cap of 2 open commissions, repeat commissions, the other areas (heart, water, edge) and the "no clear ground" path were never exercised in a run (the validation test covers them).
 5. 14 of 60 on-arm storehouses were still unfinished at year 10, 13 of 60 in the off arm, nearly all in towns that had died first.
 
+### Director decisions after the measure (2026-12-13)
+
+- **Site quality is judged by the load-weighted carrying walk**, not the plain mean walk to workplaces. A storehouse serves what is carried to it, and on that measure the family's site is never worse than the hand rule's by more than 1 tile (0 of 60) and is better on the median. The plain walk stays reported.
+- **C2b gives a commissioned commons first claim on spare builder days**, so a council's commission is built on the council's rhythm, not after a year in the queue. C2b's measure: days from commission to done, and what the families' own building loses.
+- **The isolating arm waits for C2b's measure.** The wise player's year-3 tendency (3 better, 9 worse, p = 0.15) is not significant. The arm runs before C2 becomes the default.
+
 ### What this does not measure
 
 - Only the storehouse and only the "among the homes" area; the stand-in never chooses any other area or work.
