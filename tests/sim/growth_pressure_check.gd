@@ -309,6 +309,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		trace_day(town)
 	if TownWater.is_on(town) and int(state.get("first_well_day", -1)) < 0 and not TownWater.get_wells(town).is_empty():
 		state["first_well_day"] = day
+	if int(state.get("first_smelter_day", -1)) < 0 and IronLine.is_on(town) and (town.buildings.any(func(b: Building) -> bool: return IronLine.is_bloomery(b)) or town.construction.projects.any(func(p: ConstructionProject) -> bool: return BuildingTiers.get_base_type(p.building_type) == Building.BUILDING_BLOOMERY)):
+		state["first_smelter_day"] = day
 	if day % 7 == 0:
 		grow_stand_in(town, day, state)
 	if day % SEASON_DAYS == SEASON_DAYS - 1 and (yearly or seasonal):
@@ -769,6 +771,28 @@ static func give_back_caches(town: City, saved: Dictionary) -> void:
 # A year's end, for --yearly: people, food made against needed over the last FOOD_WINDOW_DAYS, tools
 # held by the community and by families, proper workplaces worked and how many by hand or worn
 # (condition below half), and toolmakers worked and standing empty.
+# The iron line (C3a): smelters standing and worked by kind, a project for one, iron made, worked by the
+# toolmakers and held, and the first day a smelter stood or was begun.
+func measure_iron(town: City, state: Dictionary) -> Dictionary:
+	var smelters: Dictionary = {}
+	for building: Building in town.buildings:
+		if IronLine.is_bloomery(building):
+			var key: String = building.type + ("" if building.has_worker() else "_empty")
+			smelters[key] = int(smelters.get(key, 0)) + 1
+	var building_one: int = 0
+	for project: ConstructionProject in town.construction.projects:
+		building_one += 1 if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_BLOOMERY else 0
+	return {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
+		"held": int(town.resources.get(IronLine.IRON, 0)), "first_smelter_day": int(state.get("first_smelter_day", -1)),
+		"iron_tiles": count_iron_tiles(town)}
+
+static func count_iron_tiles(town: City) -> int:
+	var count: int = 0
+	for row: Array in town.local_map:
+		for tile: Dictionary in row:
+			count += 1 if TownDeposits.is_deposit(tile, TownDeposits.IRON) else 0
+	return count
+
 func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 	var saved: Dictionary = take_caches(town)
 	var adults: int = 0
@@ -811,6 +835,9 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 	m["stores"] = measure_stores(town)
 	m["cloth"] = measure_cloth(town, state)
 	m["pottery"] = measure_pottery(town, state)
+	# C3a (meta "c3_iron"): only when the iron line is on, so other runs' lines are as before.
+	if IronLine.is_on(town):
+		m["iron"] = measure_iron(town, state)
 	var year_pottery: Dictionary = m["pottery"]
 	year_pottery["food_spoiled"] = town.food_spoiled - int(state["spoiled_seen_year"])
 	state["spoiled_seen_year"] = town.food_spoiled
