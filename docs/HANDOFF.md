@@ -1,4 +1,4 @@
-﻿# Handoff
+# Handoff
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
