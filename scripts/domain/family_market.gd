@@ -100,3 +100,50 @@ static func get_making_over(city: City, household: Household, good: String, hori
 	if holding == null or not holding.can_produce() or HouseholdEconomy.get_holding_output(holding) != good:
 		return 0.0
 	return FamilyInitiative.get_building_output(city, holding) * float(horizon) * (1.0 - TownCompact.get_rate(city, good))
+
+# --- What the player reads (M3) ------------------------------------------------------------------
+# The last market day's offers and wants by good, noted as the market day reckons them (TownMarket.hold),
+# so the Overview reads them without working anything out again: a page read never touches the town.
+# Not saved: a loaded game shows its market from the next market day.
+static var _readings: Dictionary = {}
+
+static func clear_reading(city: City) -> void:
+	_readings[city.get_instance_id()] = {}
+
+static func note_good(city: City, good: String, reading: Dictionary) -> void:
+	var town: Dictionary = _readings.get(city.get_instance_id(), {})
+	town[good] = reading
+	_readings[city.get_instance_id()] = town
+
+static func get_reading(city: City) -> Dictionary:
+	return _readings.get(city.get_instance_id(), {})
+
+# How far from its worth a good counts as dear or cheap on the card.
+const DEAR_RATIO: float = 1.5
+const CHEAP_RATIO: float = 0.67
+
+# The market card's lines: each good that was dear, cheap, or wanted with none offered on the last
+# market day, dearest first. Empty when nothing stood out.
+static func get_card_lines(city: City) -> Array[String]:
+	var notable: Array = []
+	var reading: Dictionary = get_reading(city)
+	for good: String in reading.keys():
+		var r: Dictionary = reading[good]
+		var name: String = GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
+		var wanted: String = "%d famil%s wanted %d" % [int(r["buyers"]), "y" if int(r["buyers"]) == 1 else "ies", int(r["wanted"])]
+		var offered: String = "%d offered %d" % [int(r["sellers"]), int(r["offered"])]
+		if int(r["wanted"]) > 0 and int(r["offered"]) <= 0:
+			notable.append([INF, "No one offered %s: %s." % [name, wanted]])
+			continue
+		if int(r["wanted"]) <= 0 or int(r["offered"]) <= 0 or not city.market_last.has(good):
+			continue
+		var ratio: float = get_price_ratio(city, good)
+		if ratio >= DEAR_RATIO:
+			notable.append([ratio, "%s fetch %.1f times their worth: %s, %s." % [name.capitalize(), ratio, wanted, offered]])
+		elif ratio <= CHEAP_RATIO:
+			notable.append([ratio, "%s fetch under their worth: %s, %s." % [name.capitalize(), offered, wanted]])
+	notable.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var lines: Array[String] = []
+	for entry: Array in notable:
+		lines.append(str(entry[1]))
+	return lines
