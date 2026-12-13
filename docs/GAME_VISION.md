@@ -1,26 +1,26 @@
 # Game Vision
 
-Owner-confirmed direction for objectives, pace, and player experience (2026-10-19; scale, map and land added 2026-11-07; rewritten for the builder direction 2026-11-16, `docs/BUILDER_DIRECTION.md`). This sits above the system models in `docs/`: when a model or sprint conflicts with this document, this document wins unless the owner changes it. It complements `docs/household_simulation_philosophy.md` (how the simulation works) and `docs/PROJECT_OWNER_QUESTIONS.md` (prototype-level answers).
+Owner-confirmed direction for objectives, pace, and player experience (2026-10-19; scale, map and land added 2026-11-07; rewritten for the cities direction 2026-12-12, `docs/CITIES_DIRECTION.md`). This sits above the system models in `docs/`: when a model or sprint conflicts with this document, this document wins unless the owner changes it. It complements `docs/household_simulation_philosophy.md` (how the simulation works) and `docs/PROJECT_OWNER_QUESTIONS.md` (prototype-level answers).
 
 ## The Game In One Page
 
-Owner-confirmed description (2026-10-19), revised 2026-11-16: after the first playtest, a town that ran itself left the owner feeling "unneeded", and the owner chose a settlement builder whose citizens are families.
+Owner-confirmed description (2026-10-19), revised 2026-12-12 (`docs/CITIES_DIRECTION.md`): families build everything, and the player decides on culture, markets and the military. The settlement builder of 2026-11-16 is retired.
 
-**You build a settlement for a handful of families on unclaimed frontier land, at the edge of a world that already has kingdoms in it.** You never play a person. You plan and build the town; the families live in it, say what they need, and grow when you meet those needs. Over generations, those families become a village, a town, a nation, and possibly the power that dominates the map. They do it by growing, trading, fighting, and believing things you only partly control. Underneath everything, how people live shapes their economy, and their economy shapes how they live.
+**You lead a settlement of a handful of families on unclaimed frontier land, at the edge of a world that already has kingdoms in it.** You never play a person, and you never place a building. The families build their homes, work and the commons the town commissions; you decide what the town commissions and opens, what it trades, what it values and how it defends itself. They bring you petitions, each season's council sets the town's course, and they grow when the town meets their needs. Over generations, those families become a village, a town, a nation, and possibly the power that dominates the map. They do it by growing, trading, fighting, and believing things you only partly control. Underneath everything, how people live shapes their economy, and their economy shapes how they live.
 
-- **Founding:** six named families in temporary shelter. Every building and assignment matters; a bad winter is personal; bandits are a real danger, depending on the region.
-- **Hamlet and village:** the builder's loop. Families need homes, food and warmth first, then proper work, clothing and household goods. Each need asks for something new to be built and kept supplied, and a home that has what it needs climbs from settlers to established to prosperous. Children grow up, grown children found families and inherit trades. Newcomers arrive when the town is a good place to live; families leave when it is not.
+- **Founding:** six named families in temporary shelter. Every family's work and every store matters; a bad winter is personal; bandits are a real danger, depending on the region.
+- **Hamlet and village:** families need homes, food and warmth first, then proper work, clothing and household goods. Each need asks for something new to be made, commissioned and kept supplied, and production lines grow stage by stage (ore to iron to tools), and a home that has what it needs climbs from settlers to established to prosperous. Children grow up, grown children found families and inherit trades. Newcomers arrive when the town is a good place to live; families leave when it is not.
 - **First trades:** barter is clumsy. The player feels why coin exists, then chooses between earning a kingdom's coin (dependency) and minting their own (needs metal, economic and military strength, and trust).
 - **Town:** the player stops managing families and starts managing a society through taxes, wages, policies, and a government form the culture has opinions about. Influence spreads soft first (trade, reputation, kin), then hard (patrols, garrisons, safe roads).
 - **Nation and beyond:** with influence and resources, the player founds towns or takes cities, and borders appear. The world keeps moving on its own. The player picks their own ambition: conquest, economic dominance, or following their people's values. There is no victory screen; the map is the record, and lineages trace back to the first families.
 
-What makes it different: families instead of workers, and their needs and values decide how the town the player builds does; money that belongs to someone; things are adopted, not unlocked; military, trade, coin, influence, and expansion are one connected system; the player starts small in a full world.
+What makes it different: families instead of workers, who build the town, and whose needs and values decide how it does; production lines whose stages can each fail; money that belongs to someone; things are adopted, not unlocked; military, trade, coin, influence, and expansion are one connected system; the player starts small in a full world.
 
 Main risk: scope. The hamlet-to-village experience must be great on its own, because every layer above it inherits from it.
 
 ## Vision
 
-A slow, open-ended civilization sandbox in which culture and economics build on each other. Founding families become hamlets, villages, towns, cities, and eventually nation and global structures. What the player builds is theirs, and the society that grows inside it is partly theirs and partly its own.
+A slow, open-ended civilization sandbox in which culture and economics build on each other. Founding families become hamlets, villages, towns, cities, and eventually nation and global structures. What the player decides is theirs, and the society that grows from it is partly theirs and partly its own.
 
 ## Families At Scale
 
@@ -91,7 +91,8 @@ The defining overlap is **culture x economics**: how families live shapes the ec
 
 ## What Pulls The Player Forward
 
-- **Families' needs** (the first and steadiest pull, owner 2026-11-16) - every home says what it lacks, each rung of how families live asks for something new to be built, and a town the player neglects stalls or slips back. There should always be something worth building.
+- **Families' needs** (the first and steadiest pull, owner 2026-11-16) - every home says what it lacks, each rung of how families live asks for something new to be made or commissioned, and a town the player neglects stalls or slips back. Families bring these needs as petitions, and the market day shows what is short.
+- **Growth into cities** (owner 2026-12-12) - longer production lines, new districts beside the core map, and the new problems each size brings.
 - **Family ambitions** - households want things (a better home, a workshop for their trade, a future for their children) and the player helps or doesn't.
 - **Pressures and crises** - winters, shortages, deaths, departures, and other problems worth solving.
 - **Neighbors and rivals** - other settlements and cultures to trade with, compete with, or absorb.
@@ -99,9 +100,9 @@ The defining overlap is **culture x economics**: how families live shapes the ec
 
 ## Player Role
 
-**The builder.** The player is an unseen will behind the settlement, not an in-world character or dynasty. The player plans and builds the town and decides who works where; the families are the characters, and how they live is the judgment on what the player built.
+**The town's will, not its builder.** The player is an unseen will behind the settlement, not an in-world character or dynasty. Families choose their work and build everything; the player decides on culture, markets and the military, and commissions what the town holds in common. The families are the characters, and how they live is the judgment on what the player decided.
 
-Revised 2026-11-16 (owner). Families leading their own work, guided by the player's priorities, asks and wisdom, was the default from 2026-10-30. It stays as a Town rules choice, not the game. A town nobody builds for should stall, not run itself.
+Revised 2026-12-12 (owner, `docs/CITIES_DIRECTION.md`). The settlement builder of 2026-11-16 is retired and archived (`docs/archive/BUILDER_DIRECTION.md`). Its lesson stands: a town nobody leads should do worse than a town led well.
 
 ## Starting Situation
 
@@ -162,7 +163,7 @@ Decided; full model in `docs/ECONOMY_MODEL.md`. In short:
 
 ## Pace
 
-- **Steady, with something to do.** Regular decisions about what to build next, pausing to plan and inspect, and stretches of watching families live in what was built. Not long stretches with nothing to do (owner, 2026-11-16).
+- **Steady, with something to do.** Frequent light decisions (petitions, what to commission or trade), spikes of management at councils and crises, pausing to plan and inspect, and stretches of watching families live in what was built. Not long stretches with nothing to do (owner, 2026-11-16).
 - **Fixed clock; the player controls speed.** One simulation calendar for the whole game, with pause and speed controls. Time does not automatically compress as scale grows.
 - **Long-to-endless arc.** A full climb to nation and global structures should take a long time. The journey is the point.
 
@@ -172,7 +173,7 @@ Decided; full model in `docs/ECONOMY_MODEL.md`. In short:
 
 ## Culture
 
-**Mostly emergent, shaped by what the player builds.** Values and culture grow from the conditions families live under: work, prosperity, shortages, layout, neighbors. The player shapes them through what they build, institutions, festivals, laws, and which families or trades they favor. Home is tied to culture (owner, 2026-11-16): what a family needs of its home should come to differ by its values. Culture also sets the default government, laws, and policies, and judges the player's changes to them (see Government, Laws, And Policy).
+**Mostly emergent, shaped by what the player decides.** Values and culture grow from the conditions families live under: work, prosperity, shortages, layout, neighbors. The player shapes them through what the town commissions, institutions, festivals, laws, and which families or trades they favor. Home is tied to culture (owner, 2026-11-16): what a family needs of its home should come to differ by its values. Culture also sets the default government, laws, and policies, and judges the player's changes to them (see Government, Laws, And Policy).
 
 ## Implications For Current Work
 
@@ -196,7 +197,6 @@ These follow from the vision and should guide upcoming sprints:
 ## Open Questions
 
 - How should a family's culture change what it needs of its home, and what a good home looks like?
-- What, if anything, should families still decide for themselves in a town the player builds (their homes on the player's plots, fences, which free workplace they take)?
 
 - What is the first value or cultural trait that should have a real economic effect?
 - How long, in game years, should the climb from founding to the first nation-level structure take?

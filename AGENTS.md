@@ -10,7 +10,7 @@ Binding rules for any agent working in this Godot 4.6 project. Current status an
 ## Design North Star
 
 - A household-rooted settlement game (owner, 2026-11-21; `docs/FAMILIES_LEAD_PLAY.md`). Households are the social, economic and cultural unit, not worker slots. Towns aggregate households, and regions aggregate towns.
-- **Families lead their own lives; the player builds what the town holds in common and decides what families bring to it.** Families choose their work and build their own homes. They bring the player petitions, and each season's council sets the town's course. A home's needs carry it from settlers to established to prosperous (`HomeLadder`). The player building every workplace is a Town rules choice (`docs/BUILDER_DIRECTION.md`).
+- **Families lead their own lives and build the town; the player decides on culture, markets and the military** (owner, 2026-12-12; `docs/CITIES_DIRECTION.md`). Families choose their work and build their homes, workshops and the commons the town commissions; the player decides what is commissioned and which land opens, and never places a building. Families bring the player petitions, and each season's council sets the town's course. A home's needs carry it from settlers to established to prosperous (`HomeLadder`). The builder mode is retired (`docs/archive/BUILDER_DIRECTION.md`).
 - **Play has a rhythm:** frequent light decisions, with spikes of management. Judge changes by how often a player decides and how much those decisions change the town, not only by how towns do unattended.
 - A household is about 3–6 people with one primary responsibility. Food scales with population. Labor comes from household capability.
 - Don't tune away household, population or labor tensions without an owner decision.

@@ -10,7 +10,7 @@ Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. R
 
 ## Design Sources
 
-Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: families lead by default (`docs/FAMILIES_LEAD_PLAY.md`, owner 2026-11-21), and the settlement builder of `docs/BUILDER_DIRECTION.md` is a Town rules choice (`-- --builder`). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
+Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: families lead and build everything; the player decides on culture, markets and the military, and towns grow into cities (`docs/CITIES_DIRECTION.md`, owner 2026-12-12; play rhythm in `docs/FAMILIES_LEAD_PLAY.md`). The builder mode is retired (`docs/archive/BUILDER_DIRECTION.md`). The order of all work: `docs/MASTER_ROADMAP.md`. Also the system models (`docs/*_MODEL.md`), `docs/household_simulation_philosophy.md`, and `docs/PROJECT_OWNER_QUESTIONS.md`.
 
 ## Tech Stack
 

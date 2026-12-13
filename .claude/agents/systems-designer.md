@@ -15,7 +15,7 @@ An opportunity or question from the director, the lens or lenses that apply, and
 
 ## Sources, in authority order (higher wins)
 1. `docs/GAME_VISION.md`, and `AGENTS.md`'s Design North Star, which already sits in your context.
-2. Owner decisions: `docs/HANDOFF.md` (Decisions Made; Open Owner Decisions stay open), the decision sections of direction docs (`docs/FAMILIES_LEAD_PLAY.md`, `docs/BUILDER_DIRECTION.md`), and `docs/MASTER_ROADMAP.md` (Settled decisions, Rules for every phase).
+2. Owner decisions: `docs/HANDOFF.md` (Decisions Made; Open Owner Decisions stay open), the decision sections of direction docs (`docs/CITIES_DIRECTION.md`, `docs/FAMILIES_LEAD_PLAY.md`), and `docs/MASTER_ROADMAP.md` (Settled decisions, Rules for every phase).
 3. The system's model doc (`docs/*_MODEL.md`) and `docs/ARCHITECTURE.md` for what exists.
 
 Find the right doc with `python scripts/dev/project_index.py docs <word>`, then read only the sections you need. `docs/archive/` is history, never current. `docs/FAILED_EXPERIMENTS.md` lists what has been tried and rejected.
