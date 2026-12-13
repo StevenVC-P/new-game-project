@@ -1,0 +1,55 @@
+Ore towns for the harness (docs/TOOLS_LINE_BRIEF.md, Measures; docs/CITIES_DIRECTION.md, Next, step 2)
+Harness only: no game code changed. Built on develop 318f877, branch chore/ore-towns, 2026-12-13.
+
+Select:   --environments=ore   (divergence_check.gd and growth_pressure_check.gd; start k = site k = founder set k)
+          e.g. --environments=ore --starts=15 --years=12 --compact=shared
+The list: tests/sim/ore_sites.json, in order. The group is built from it (tests/sim/ore_sites.gd) and is NOT
+interleaved by region: the order is part of the list, because a site is judged viable with its own founder set.
+Sites are named by frontier region id, the founding tile in that region's 160x100 window, and the town seed, so
+a town rebuilds exactly. --survey prints an "ORE" line per site (iron and woods counted on the rebuilt map).
+
+Rule (fixed before the sweep): the generated 64x44 town map has 8+ iron tiles and 40+ woods tiles within 6 of any
+iron tile (divergence_check.gd is_ore_site); sites at least 24 regional tiles apart (MIN_CITY_DISTANCE), so no two
+town maps overlap; a start that does not empty in year 1 under BASE (ordinary, no policy, no meta, 3 years).
+
+How it was found:
+1. The pool (60 regions x 4 random sites, 222 distinct) has iron at 6 sites and 1 ore site (Kessel Highlands).
+   Random draws cannot reach 15: iron lies only near mountains.
+2. tests/sim/ore_site_sweep.gd. In each of the 61 frontier regions it takes every valid founding tile, scores it by
+   the regional iron within the town map's reach (+-12 x +-9 regional tiles, a summed-area table), builds the town
+   maps of the best scored (spaced by --gap), and counts iron and woods as divergence_check.gd does.
+   Runs (godot.log under test-logs/run/): --per-region=12 (191 maps, 48 qualify, 60 s), --per-region=30 --gap=14
+   (143 maps, 15 qualify, 61 s), --per-region=60 --gap=4 --min-proxy=3 (743 maps, 134 qualify, 95 s). Union: 952
+   distinct maps, 171 qualify (10 regions; 204 at 30 woods, 182 at 35), the sweep itself about 4 minutes of Godot.
+3. Pick: qualifying sites in seed order, kept when 24+ from every kept site: 17 sites in 10 regions (the same
+   greedy gives 18 at 35 woods and 20 at 30 woods). Position k in the list is start k.
+4. Viability smoke, BASE, 3 years, every year's TOWN line: two sites emptied in year 1 (position 1, Thornspine North
+   seed 65379318: 0 people at year 1; position 15, Kessel Highlands seed 1357975800: 0). Dropping them shifts every
+   later site's founder set, and a re-run of the shifted list then emptied three others (viability depends on site
+   and founders together). So the order is kept and each failed site is replaced in its own position by the next
+   reserve (qualifying, seed order, 24+ from every site that stays): position 1 -> Thornspine North seed 138391789,
+   position 15 -> Kessel Highlands seed 1643855431. Both start with people (22 and 23).
+5. Record run on the committed list (ore-record-a/b): 17 towns, 0 invariant violations, 17 of 17 --repeat identical.
+
+Position, site, seed, iron tiles, woods tiles (within 6 of iron), people at year 1 / 2 / 3, departed by year 3
+ 0 Thornspine South   53613565    114  74 | 20 24 36 |  1
+ 1 Thornspine North   138391789   290 127 | 22 26 30 |  3
+ 2 Mesa Country       81089095    169 114 | 25 26 28 |  5
+ 3 Kessel Highlands   164209400   124  67 | 23 26 28 |  0
+ 4 Eastern Austral    172261664   288  45 | 13 20 22 |  2   (first-year failure flag set; recovers)
+ 5 Sundown Coast      230672694    58  83 | 23 27 32 |  1
+ 6 Upper Meander      290311481    55  43 | 27 37 43 |  1
+ 7 Western Jungle     364825496    14 110 | 22 25 28 |  1
+ 8 Southern Veld      791675654    69  49 | 24 26 28 |  2
+ 9 Skyroof Plateau    1733263557  151  62 | 22 26 26 |  1
+10 Mesa Country       883247261   344  45 | 31 35 61 |  0
+11 Kessel Highlands   919847462   103 324 | 28 30 45 |  1
+12 Sundown Coast      646064475   368 113 | 23 21 26 |  2
+13 Western Jungle     1671887959  104  46 | 23  2  4 |  7   (collapses in year 2)
+14 Southern Veld      984140150   135 131 | 24 29 38 |  1
+15 Kessel Highlands   1643855431  128  41 | 23  0  0 |  6   (collapses in year 2)
+16 Western Jungle     2215130124   37 265 | 26 30 39 |  2
+Median people at year 3: 28 [0-61] over all 17; 28 [4-61] over the first 15 (--starts=15).
+Two of the 17 (positions 13 and 15) are gone or nearly gone by year 2 with every switch off. They meet the
+year-1 rule as written and are kept; position 15 is outside --starts=15. A measure that cannot use a town that
+fails by itself should say so before it runs, not after.

@@ -197,7 +197,7 @@ func run() -> void:
 			wood_readings = false
 		elif argument.begins_with("--wood-trace="):
 			wood_trace_path = argument.trim_prefix("--wood-trace=")
-	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
+	var groups: Dictionary = Divergence.classify(Divergence.collect_pool(), environments.has(Divergence.ORE_GROUP))
 	var failed: bool = false
 	if prove_till:
 		quit(0 if prove_till_step((groups[environments[0]] as Array)[from]) else 1)
