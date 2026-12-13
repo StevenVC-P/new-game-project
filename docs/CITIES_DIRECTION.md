@@ -40,7 +40,7 @@ Each one has a playable target (what the owner sees in play), a measure (what de
 | **C6** | Districts | When the core map fills, the player opens a district beside it; families move there and build; production lines can span districts | Benchmarks (Phase 1 benchmark); save size; districts form from real activity | Phases 5–6 |
 | **C7** | Military decisions | Levies take workers from production lines; walls and the watch are commissioned commons; bandits and raids test them | Matched runs: what defence costs in output, and what it saves when a raid comes | `docs/WARFARE_AND_CONFLICT_MODEL.md` |
 
-C5 can be written in parallel with C1–C3, because it changes no code. C6 waits for C5's approval, since districts at scale need grouped families.
+C5 can be written in parallel with C1–C3, because it changes no code. *Proposed, not an owner decision:* C6 after C5's approval, since districts holding many hundreds of families will likely need grouped families. C7's levies, walls and watch are proposals for what the owner's "military" means.
 
 ## What this changes in earlier docs
 

@@ -18,7 +18,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 - **From the sprint, on by default:** months about 10× faster in grown towns; map lenses (Z on the town map); the founding window says what the land means; the newcomer card says what a family brings and how its values fit; winter stores options that unlock after their problem; standing policies (a switch on the Community page); four measured fixes (`SprintDefaults`, `docs/ARCHITECTURE.md`).
 - **Off, switches only:** cloth and pottery, water and wells, the tools outlook, families reckoning their own wood, cutting on shares, need-valued wood, cohesion and friction, the cost of neglecting petitions. Each result is in `docs/sprint/results/`.
 - **The tools wall** is still how grown towns collapse, around year 5 to 8.
-- **Occupations, land and building** are unchanged since 2026-11-21: families choose every trade with a hand-work stage by scored terms with seeded noise; the player plans and families build through one pipeline.
+- **Occupations, land and building** are unchanged since 2026-11-21: families choose every trade with a hand-work stage by scored terms with seeded noise; families build through one pipeline, and the player plans the commons (commissioning by area is milestone C2).
 
 ## Open Owner Decisions
 
@@ -28,7 +28,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 4. **Push `develop` to `origin`** after the integration. It exists on one disk. *Recommended:* yes (the owner pushes; `AGENTS.md`).
 5. **After the playtest:** remove the rejected experiments' code (INTEGRATION_PLAN, step 10), prune about 45 worktrees, decide `develop` → `main`.
 
-Older calls still standing, unchanged since 2026-11-21: working to need in builder towns, living well growing the town, the wisdoms as levers, tax stances, the master roadmap's owner principles, and the families-lead-only list (proficiency's cost, the tool gap, the Speaker, the reconsideration rate). They are in git history at `f372a27:docs/HANDOFF.md`; revisit them after the playtest.
+Older calls still standing, unchanged since 2026-11-21: working to need in builder towns (retired), living well growing the town, the wisdoms as levers, tax stances, the master roadmap's owner principles, and the families-lead-only list (proficiency's cost, the tool gap, the Speaker, the reconsideration rate). They are in git history at `f372a27:docs/HANDOFF.md`; revisit them after the playtest.
 
 ## Decisions Made (don't re-litigate without the owner)
 
@@ -48,7 +48,7 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 - `feature/family-market` (`ngg-market`, from `develop`): M1 and M2 of the family market, behind switches; the matched measure is running. `feature/family-market-m3` (`ngg-market-ui`): M3, the Overview's market card, untested.
 - `sprint/2026-11-27/*` and about 45 worktrees: the sprint's task branches; kept until after the playtest.
 - `playtest/2026-11-16-builder`: the old playtest build; can be dropped.
-- `feature/leadership-responses`: stays unmerged (builder decision 5).
+- `feature/leadership-responses`: stays unmerged (builder decision 5; the builder is retired).
 
 ## Where Things Are
 

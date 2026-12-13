@@ -427,7 +427,7 @@ const FENCE_WISH_TRIPS: float = 0.5
 const CONTENT_ATTRACTION: int = 3
 const CONTENT_ATTRACTION_MAX: int = 15
 
-# --- Home ladder (docs/BUILDER_DIRECTION.md; HomeLadder) ---
+# --- Home ladder (docs/archive/BUILDER_DIRECTION.md; HomeLadder) ---
 # A home climbs a rung after LADDER_RISE_MONTHS months with every need of the next rung, and drops
 # one after LADDER_FALL_MONTHS lacking a need of its own; LADDER_SLIPPING_MONTHS into slipping it
 # endures LADDER_SLIPPING_STRAIN less hardship. Each rung adds LADDER_OUTPUT_BONUS to the family's
@@ -650,7 +650,7 @@ const WORKSHOP_INPUT_MARKET_DAYS: int = 30
 # workplace draws (City.get_tool_reserve), as workshops leave FUEL_RESERVE_DAYS of the hearths' wood. A
 # season: through the winter the toolmakers stand idle for wood (the hearths' reserve takes the
 # community's wood) while upkeep goes on, so the year's spare tools must carry it (TOOLR's trace, open
-# owner decision 3 in docs/BUILDER_DIRECTION.md).
+# owner decision 3 in docs/archive/BUILDER_DIRECTION.md).
 const TOOL_RESERVE_DAYS: float = 90.0
 
 # --- The community buys wood (WOOD1, behind the city meta "community_buys_wood"; TownMarket.community_buys_wood) ---

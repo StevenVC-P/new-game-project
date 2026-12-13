@@ -50,4 +50,4 @@ Where everything lives: `docs/ARCHITECTURE.md`. The rules that keep it working l
 
 - `scripts/app.gd` runs menus and saves; `scripts/main.gd` is the game (input, UI, day ticking) and gets no new simulation logic.
 - `scripts/domain/` is the simulation: `city.gd`, `household.gd`, `building.gd`, and the town systems on `City`. Every economy number is in `economy_balance.gd`.
-- The default rules (families lead; the builder is a Town rules choice) are in `AGENTS.md`'s North Star. The systems behind each are in `docs/ARCHITECTURE.md`.
+- The default rules (families lead and build; the player decides on culture, markets and the military) are in `AGENTS.md`'s North Star. The systems behind each are in `docs/ARCHITECTURE.md`.

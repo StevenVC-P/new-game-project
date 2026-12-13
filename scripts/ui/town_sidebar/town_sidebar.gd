@@ -94,8 +94,8 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	layout_footer()
 	queue_redraw()
 
-# The pages this town shows: a town the player builds has no community page, since its families
-# make no choices the player guides (docs/BUILDER_DIRECTION.md, owner decision 5), unless it has a
+# The pages this town shows: a town under the retired builder rules has no community page, since its families
+# make no choices the player guides (docs/archive/BUILDER_DIRECTION.md, owner decision 5), unless it has a
 # compact: then the page holds only the tax and what the community gives back (docs/TAX_AND_RELEASE.md).
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")

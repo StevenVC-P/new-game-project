@@ -1,6 +1,6 @@
 # Household Simulation Philosophy
 
-This project is a settlement builder whose citizens are families. The player builds the town; households live in it. It is not a builder about anonymous worker slots: the household is the basic social, economic and cultural unit, and what the player builds is judged by how the families in it live.
+This project is a settlement game whose citizens are families. Families choose their work and build the town; the player decides on culture, markets and the military, and what the town commissions. It is not a game about anonymous worker slots: the household is the basic social, economic and cultural unit, and what the player decides is judged by how the families live.
 
 *Rewritten 2026-11-16 for the builder direction (owner; `docs/archive/BUILDER_DIRECTION.md`), which is retired since 2026-12-12: families lead and build everything again, and the player decides on culture, markets and the military (`docs/CITIES_DIRECTION.md`).* Where this page says the player builds, read the town commissions and families build. The household model below did not change.
 
@@ -14,11 +14,11 @@ Households shape labor behavior. Labor behavior shapes the economy. Economic pre
 
 The long-term goal is to show how lived values and household conditions affect economies, and how those effects scale up into regional and eventually world-shaping patterns.
 
-## The Player Builds, Families Live
+## Families Build, The Player Decides
 
-- **The player** plans the town: homes, workplaces, roads, land, what is built first and who works where.
-- **Families** live in what the player builds. They say what they need, and how well each home lives is the measure of the player's town (`HomeLadder`: settlers, established, prosperous). Homes that live well work better, endure hard times and draw newcomers. Homes left short slip back, and families who go without for long enough leave.
-- **The simulation is the town's character, not its engine.** Families keep their values, trades, lineages, skills and memories, and these show in what they need, how well they work, and whether they stay. They do not run the town for the player.
+- **The player** decides what the town commissions and which land opens, what it trades and stores, what it values (wisdom, councils, petitions) and how it defends itself. The player never places a building or sets who works where.
+- **Families** choose their work and build their homes, workshops and the commons the town commissions. They say what they need, and how well each home lives is the measure of the player's town (`HomeLadder`: settlers, established, prosperous). Homes that live well work better, endure hard times and draw newcomers. Homes left short slip back, and families who go without for long enough leave.
+- **The simulation is the town's character, not its engine.** Families keep their values, trades, lineages, skills and memories, and these show in what they need, how well they work, and whether they stay. They do the work; the player sets the course.
 
 Owner, 2026-11-16: "home is really tied to culture". What a home needs, and what a good home is, should eventually differ by a family's values, not be one ladder for everyone. That is open design work (`docs/archive/BUILDER_DIRECTION.md`).
 

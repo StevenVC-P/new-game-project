@@ -76,7 +76,7 @@ func run_all() -> void:
 # "first_short_day", "departures": [{day, household, short_days_before}], "consistent": [problems]}.
 func play_founding(seed: int, days: int) -> Dictionary:
 	var main: Node2D = MainScript.new()
-	# Families lead in this town (the game's default is the builder, docs/BUILDER_DIRECTION.md).
+	# Families lead in this town, as in every new town.
 	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
