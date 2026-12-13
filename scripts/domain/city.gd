@@ -1564,6 +1564,10 @@ func apply_building_production(building: Building):
 # community's goods (TownLedger); who gets the output is TownCompact's (pooled: the community).
 func apply_input_output_production(output_key: String, output_amount: int, input_costs: Dictionary, building: Building = null) -> int:
 	var worker: Household = get_household_by_id(building.assigned_household_id) if building != null and building.assigned_household_id >= 0 else null
+	# C1 (meta "market_worth"): no family uses up inputs that fetch more at market than its goods are
+	# worth (FamilyMarket.inputs_outworth).
+	if FamilyMarket.inputs_outworth(self, output_key, input_costs):
+		return 0
 	var capped_output: int = output_amount
 	for input_key: String in input_costs.keys():
 		var input_cost: int = int(input_costs[input_key])

@@ -101,6 +101,28 @@ static func get_making_over(city: City, household: Household, good: String, hori
 		return 0.0
 	return FamilyInitiative.get_building_output(city, holding) * float(horizon) * (1.0 - TownCompact.get_rate(city, good))
 
+# --- Work's worth (C1, meta "market_worth"; docs/CITIES_DIRECTION.md) ------------------------------
+# A workshop's family doesn't use up inputs that fetch more at market than what it makes of them is
+# worth. Inputs are valued at their last market price (their worth before any market day). The output
+# is valued at its market price or its worth, whichever is higher. A glut of the output is M2's to
+# answer, through work choice. Valuing it at the glut price instead would stall a workshop for good,
+# because a good no one offers keeps its last price.
+# The trace that led here: under M1, cheap wood let the toolmaker glut the town with tools, and
+# carvers then used the community's tools while they fetched 7 to 29 times their worth, until the
+# farms' upkeep had none (docs/market/MARKET_MEASURE.md, C1 trace).
+const META_WORTH: String = "market_worth"
+
+static func is_worth_on(city: City) -> bool:
+	return city.has_meta(META_WORTH) and is_on(city)
+
+static func inputs_outworth(city: City, output: String, inputs: Dictionary) -> bool:
+	if inputs.is_empty() or not is_worth_on(city):
+		return false
+	var cost: float = 0.0
+	for input: String in inputs.keys():
+		cost += TownMarket.get_price(city, input) * float(inputs[input])
+	return cost > maxf(TownMarket.get_price(city, output), TownMarket.get_base_price(output))
+
 # --- What the player reads (M3) ------------------------------------------------------------------
 # The last market day's offers and wants by good, noted as the market day reckons them (TownMarket.hold),
 # so the Overview reads them without working anything out again: a page read never touches the town.

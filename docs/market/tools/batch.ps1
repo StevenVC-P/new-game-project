@@ -1,8 +1,11 @@
-param([int]$MaxParallel = 4, [string]$OutDir = "test-logs/market", [string]$Only = "", [int]$Years = 6, [int]$Starts = 3)
+param([int]$MaxParallel = 4, [string]$OutDir = "test-logs/market", [string]$Only = "", [int]$Years = 6, [int]$Starts = 3, [string]$ArmList = "BASE,M1,M2", [string]$Extra = "")
 # The family market's matched measure (docs/market/MARKET_MEASURE.md). Three arms on the same towns:
 #   BASE  the build's defaults (SprintDefaults on, as the playtest plays)
 #   M1    + family_market (families reckon every good over their horizon; no price capped)
 #   M2    + family_market, market_work (work choice reads market prices)
+#   M1W   + family_market, market_worth (C1: no workshop uses inputs worth more than its goods)
+#   M2W   + family_market, market_work, market_worth
+# -ArmList picks which (default BASE,M1,M2).
 # Five site kinds x starts 0..Starts-1, natural growth (no arrivals stressor), the growth stand-in.
 # Waits for a free Godot slot (4 at most on the machine), skips jobs whose .done file exists, and
 # writes progress.txt. Run from the worktree root, after an import pass.
@@ -12,7 +15,9 @@ $Root = (Get-Location).Path
 $env:NGG_QUIET_LOGS = "1"
 $Godot = Resolve-GodotBin $Root
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$arms = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work" }
+$all = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work"; "M1W" = "family_market,market_worth"; "M2W" = "family_market,market_work,market_worth" }
+$arms = [ordered]@{}
+foreach ($a in $ArmList.Split(",")) { $arms[$a] = $all[$a] }
 $jobs = @()
 foreach ($env_name in @("balanced", "forested", "fertile_valley", "marginal", "rocky_highland")) {
   foreach ($k in 0..($Starts - 1)) {
@@ -45,7 +50,7 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
     $out = "$OutDir/$name.log"
     if (Test-Path "$out.done") { continue }
     $meta = if ($j[3] -ne "") { " --meta=$($j[3])" } else { "" }
-    $args = "--headless --path `"$Root`" --script res://tests/sim/growth_pressure_check.gd -- --environments=$($j[1]) --starts=1 --from=$($j[2]) --years=$Years --yearly --seasonal --targets=20,100,500$meta"
+    $args = "--headless --path `"$Root`" --script res://tests/sim/growth_pressure_check.gd -- --environments=$($j[1]) --starts=1 --from=$($j[2]) --years=$Years --yearly --seasonal --targets=20,100,500$meta $Extra"
     $proc = Start-Process -FilePath $Godot -ArgumentList $args -WorkingDirectory $Root -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError "$out.err"
     $null = $proc.Handle
     $running += @{ Proc = $proc; Name = $name; Out = $out; Start = Get-Date }

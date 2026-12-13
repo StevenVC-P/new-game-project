@@ -27,6 +27,7 @@ func run_all() -> void:
 	test_tools_price_has_no_floor()
 	test_nothing_trades_for_nothing()
 	test_work_reads_the_price()
+	test_work_weighs_its_inputs()
 	test_the_market_card()
 	test_a_played_town()
 	if failure_count > 0:
@@ -217,6 +218,28 @@ func term(desire: Dictionary, part: String) -> float:
 
 # M3: the Overview tells the player what the last market day found dear, cheap or offered by no one,
 # from what the market day noted; reading the page never changes the town.
+# C1 (meta "market_worth"): a carver uses no tools that fetch more at market than its carving is worth,
+# and carves again once tools are cheap. Off, it carves whatever tools fetch.
+func test_work_weighs_its_inputs() -> void:
+	for worth: bool in [true, false]:
+		var city: City = town()
+		if worth:
+			city.set_meta(FamilyMarket.META_WORTH, true)
+		var carver: Household = city.households[0]
+		var shop: Building = holding(city, carver, "carver", Vector2i(6, 6))
+		give(city, carver, "tools", 10)
+		give(city, carver, "wood", 10)
+		var inputs: Dictionary = {"wood": 1, "tools": 1}
+		city.market_prices["tools"] = 9.0
+		var tools_before: int = TownLedger.get_share(carver, "tools")
+		var made: int = city.apply_input_output_production("carved_goods", 2, inputs, shop)
+		if worth:
+			_check(made == 0 and TownLedger.get_share(carver, "tools") == tools_before, "with tools at 9 food and carvings worth %.1f, the carver keeps its tools (made %d)" % [TownMarket.get_base_price("carved_goods"), made])
+			city.market_prices["tools"] = 2.0
+			_check(city.apply_input_output_production("carved_goods", 2, inputs, shop) == 2, "with tools at 2 food, it carves")
+		else:
+			_check(made == 2, "off, the carver carves whatever tools fetch (made %d)" % made)
+
 func test_the_market_card() -> void:
 	var city: City = town()
 	clamp_case(city)
