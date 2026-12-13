@@ -142,6 +142,10 @@ var every_year: bool = false
 # TOOLW: static so the stand-ins (static functions) can read it.
 static var tools_gate: bool = false
 var tools_line: bool = false
+# C2a measure (chore/c2a-measure): with --meta=c2_commissions or --meta=c2_player_places each TOWN line carries a
+# "c2" block (c2_report); the second is the off arm's player-placed storehouse (wise_commission).
+const PLAYER_PLACES_META: String = "c2_player_places"
+static var c2_watch: bool = false
 # Player activity (Player Agency A): where each town's monthly attention lines go ("" off), and the
 # town being played's label.
 var attention_log: String = ""
@@ -212,6 +216,7 @@ func run() -> void:
 		elif argument.begins_with("--attention-log="):
 			attention_log = argument.trim_prefix("--attention-log=")
 			DirAccess.make_dir_recursive_absolute(attention_log)
+	c2_watch = metas.has("c2_commissions") or metas.has(PLAYER_PLACES_META)
 	var groups: Dictionary = classify(collect_pool())
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
@@ -511,6 +516,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			observe_tools_petitions(town, state)
 		if attention != null:
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
+		if c2_watch:
+			c2_observe(town, state)
 		act_as_player(town, day, policy, state)
 		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
 		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
@@ -746,22 +753,188 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 				break
 		# C2a (meta c2_commissions): the wise player commissions a storehouse at the council; the strict
 		# one never does.
-		if how == "wise" and wise_commission(city):
+		if how == "wise" and wise_commission(city, state):
 			note_act(state, "council_commission")
 	TownPetitions.close_council(city)
 	note_act(state, "council")
 
 # A storehouse among the homes (anywhere, if the homes hold no clear ground), once the town has none
 # standing, planned or commissioned (docs/COMMISSIONING_BRIEF.md, Measures).
-static func wise_commission(city: City) -> bool:
-	if not TownCommissions.is_on(city) or TownCommissions.count_open(city) > 0:
+static func wise_commission(city: City, state: Dictionary = {}) -> bool:
+	# C2a measure (chore/c2a-measure): --meta=c2_player_places is the off arm's player-placed baseline: at the
+	# same council, on the same condition, the wise player places the storehouse by hand (the valid tile nearest
+	# the stockpile, choose_commission_site) instead of commissioning it. Without the meta, off places nothing.
+	var direct: bool = city.has_meta(PLAYER_PLACES_META) and not TownCommissions.is_on(city)
+	if not direct and (not TownCommissions.is_on(city) or TownCommissions.count_open(city) > 0):
 		return false
 	var storehouse: String = Building.BUILDING_STOREHOUSE
 	if city.buildings.any(func(b: Building) -> bool: return b.type == storehouse) or city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == storehouse):
 		return false
 	# The sites as the town stands, not the Planning page's memo (which can lag a change it doesn't key on).
 	var area: String = TownCommissions.HOMES if not TownCommissions.get_sites(city, storehouse, TownCommissions.get_area(city, TownCommissions.HOMES)).is_empty() else TownCommissions.ANYWHERE
+	if c2_watch and not state.has("c2_decided"):
+		state["c2_decided"] = true
+		c2_note_decision(city, state, storehouse, area)
+	if direct:
+		var spot: Vector2i = choose_commission_site(city, storehouse)
+		return spot.x >= 0 and city.construction.request_building(storehouse, spot, ConstructionProject.REQUESTED_BY_PLAYER) != null
 	return not TownCommissions.commission(city, storehouse, area).is_empty()
+
+# --- C2a measure (chore/c2a-measure): read-only records, only with c2_watch -------------------------------
+
+# At the moment the player acts, the two sites the town could have had, with the same town state: the one a
+# family would choose (TownCommissions.choose_site) and the one the player-placed baseline picks, each with the
+# walks its site makes, and what each search cost.
+static func c2_note_decision(city: City, state: Dictionary, work: String, area_id: String) -> void:
+	var context: Dictionary = TownCommissions.get_context(city, work)
+	var area: PackedByteArray = TownCommissions.get_area(city, area_id)
+	var started: int = Time.get_ticks_usec()
+	var family: Dictionary = TownCommissions.choose_site(city, work, area, area_id)
+	var family_us: int = Time.get_ticks_usec() - started
+	started = Time.get_ticks_usec()
+	var hand: Vector2i = choose_commission_site(city, work)
+	var hand_us: int = Time.get_ticks_usec() - started
+	var area_tiles: int = 0
+	for byte: int in area:
+		area_tiles += byte
+	var c2: Dictionary = state.get("c2", {})
+	c2["decision"] = {
+		"day": city.construction.day, "area": area_id, "area_tiles": area_tiles,
+		"clear_sites": TownCommissions.get_sites(city, work, area).size(),
+		"family": c2_site_metrics(city, family["tile"], context), "family_note": str(family["note"]), "family_obstacle": str(family["obstacle"]), "family_us": family_us,
+		"hand": c2_site_metrics(city, hand, context), "hand_us": hand_us,
+		"same_tile": (family["tile"] as Vector2i) == hand,
+		"homes": (context["homes"] as Array).size(), "workplaces": (context["workplaces"] as Array).size(),
+	}
+	state["c2"] = c2
+
+# What a storehouse at `tile` makes of the walks, in tiles: the stockpile, the loads the workplaces carry (their
+# store now against this one), the plain mean distance to workplaces and to homes, and TownCommissions' own terms.
+static func c2_site_metrics(city: City, tile: Vector2i, context: Dictionary) -> Dictionary:
+	if tile.x < 0:
+		return {}
+	var here: Vector2 = Vector2(TownLogistics.center_tile(tile, context["size"]))
+	var trips: float = 0.0
+	var before: float = 0.0
+	var after: float = 0.0
+	var to_workplaces: float = 0.0
+	for workplace: Dictionary in context["workplaces"]:
+		var distance: float = here.distance_to(Vector2(workplace["tile"]))
+		trips += float(workplace["trips"])
+		before += float(workplace["trips"]) * float(workplace["now"])
+		after += float(workplace["trips"]) * minf(float(workplace["now"]), distance)
+		to_workplaces += distance
+	var to_homes: float = 0.0
+	for home: Vector2i in context["homes"]:
+		to_homes += here.distance_to(Vector2(home))
+	var workplace_count: int = (context["workplaces"] as Array).size()
+	var home_count: int = (context["homes"] as Array).size()
+	var haul: Dictionary = TownCommissions.get_haul_saved(tile, context)
+	return {
+		"tile": [tile.x, tile.y],
+		"to_stockpile": snappedf(here.distance_to(Vector2(context["heart"])), 0.1),
+		"carry_walk_before": snappedf(before / maxf(0.001, trips), 0.01),
+		"carry_walk_after": snappedf(after / maxf(0.001, trips), 0.01),
+		"to_workplaces_mean": snappedf(to_workplaces / maxf(1.0, workplace_count), 0.01),
+		"to_homes_mean": snappedf(to_homes / maxf(1.0, home_count), 0.01),
+		"homes_near": TownCommissions.count_homes_near(tile, context),
+		"haul_saved": snappedf(float(haul["tiles"]), 0.1), "haul_workplaces": int(haul["count"]),
+		"fertile": TownCommissions.is_on_farmland(city, tile, context["size"]),
+		"road": TownCommissions.has_road_at_door(city, tile, context["size"]),
+	}
+
+# Daily: each storehouse project, from the day it is first seen to the day it stands: who asked, what it took,
+# who built it, and the builders' trust before and after.
+static func c2_observe(town: City, state: Dictionary) -> void:
+	var c2: Dictionary = state.get("c2", {})
+	var tracked: Dictionary = c2.get("projects", {})
+	var storehouse: String = Building.BUILDING_STOREHOUSE
+	var live: Dictionary = {}
+	for project: ConstructionProject in town.construction.projects:
+		if project.building_type != storehouse or project.kind != ConstructionProject.KIND_BUILDING:
+			continue
+		var key: String = str(project.id)
+		live[key] = true
+		if not tracked.has(key):
+			var trust: Dictionary = {}
+			for household: Household in town.households:
+				trust[str(household.id)] = c2_trust_of(household)
+			tracked[key] = {"id": project.id, "tile": [project.tile.x, project.tile.y], "created_day": project.created_day, "requested_by": project.requested_by,
+				"commission_id": project.commission_id, "requester": project.requester_household_id, "material": project.material, "cost": project.materials_needed.duplicate(),
+				"work_required": project.work_required, "site_note": project.site_note, "crew": [], "trust_before": trust, "state": "open",
+				"supplying_days": 0, "building_days": 0, "idle_days": 0, "blocked": {}}
+		var entry: Dictionary = tracked[key]
+		var workers: Array = []
+		workers.append_array(project.crew_household_ids)
+		workers.append_array(town.social.communal_contributors.get(key, []))
+		for id in workers:
+			if not (entry["crew"] as Array).has(int(id)):
+				(entry["crew"] as Array).append(int(id))
+		if project.crew_household_ids.is_empty():
+			entry["idle_days"] = int(entry["idle_days"]) + 1
+		else:
+			entry["building_days"] = int(entry["building_days"]) + 1
+		if project.get_stage() == ConstructionProject.STAGE_SUPPLYING:
+			entry["supplying_days"] = int(entry["supplying_days"]) + 1
+		if project.blocked_reason != "":
+			var blocked: Dictionary = entry["blocked"]
+			blocked[project.blocked_reason] = int(blocked.get(project.blocked_reason, 0)) + 1
+	for key: String in tracked.keys():
+		var entry: Dictionary = tracked[key]
+		if entry["state"] != "open" or live.has(key):
+			continue
+		var tile: Vector2i = Vector2i(int(entry["tile"][0]), int(entry["tile"][1]))
+		var stands: bool = town.buildings.any(func(b: Building) -> bool: return b.type == storehouse and b.tile == tile)
+		entry["state"] = "done" if stands else "cancelled"
+		entry["done_day"] = town.construction.day
+		if not stands:
+			continue
+		# Trust at the day it stood (TownSocial.on_project_finished has just run), builders against the rest.
+		var builders: Array = []
+		var others: Array = []
+		var together: int = 0
+		for household: Household in town.households:
+			var before: float = float((entry["trust_before"] as Dictionary).get(str(household.id), c2_trust_of(household)))
+			(builders if (entry["crew"] as Array).has(household.id) else others).append(c2_trust_of(household) - before)
+			together += 1 if household.memories.any(func(m: Dictionary) -> bool: return str(m["kind"]) == "built_together") else 0
+		entry["builders_trust_change"] = snappedf(mean_of(builders), 0.001)
+		entry["builders"] = builders.size()
+		entry["others_trust_change"] = snappedf(mean_of(others), 0.001)
+		entry["built_together_homes"] = together
+		var requester: Household = town.get_household_by_id(int(entry["requester"]))
+		if requester != null:
+			entry["requester_trust_change"] = snappedf(c2_trust_of(requester) - float((entry["trust_before"] as Dictionary).get(str(requester.id), c2_trust_of(requester))), 0.001)
+			entry["requester_standing"] = snappedf(float(requester.standing) + requester.standing_progress, 0.01)
+			entry["requester_civic_acts"] = requester.civic_acts
+	c2["projects"] = tracked
+	state["c2"] = c2
+
+# Trust is a level (-3 to 3) and the progress toward the next one; together they move by the deed's size.
+static func c2_trust_of(household: Household) -> float:
+	return float(household.trust) + household.trust_progress
+
+static func mean_of(values: Array) -> float:
+	var total: float = 0.0
+	for value in values:
+		total += float(value)
+	return total / maxf(1.0, values.size())
+
+# What the TOWN line carries with c2_watch: the decision's two sites, each storehouse project's life, the
+# commissions' states, and the town's food lost to spoiling.
+func c2_report(city: City, state: Dictionary) -> Dictionary:
+	var c2: Dictionary = (state.get("c2", {}) as Dictionary).duplicate(true)
+	var records: Array = []
+	for record: Dictionary in city.commissions:
+		records.append({"id": int(record["id"]), "state": str(record["state"]), "area": str(record["area"]), "day": int(record["day"]), "tried_day": int(record["tried_day"]), "sited_day": int(record["sited_day"]),
+			"closed_day": int(record["closed_day"]), "obstacle": str(record["obstacle"]), "helpers": (record["helpers"] as Array).size(), "siter": int(record["siter"]), "source": str(record["source"])})
+	c2["commissions"] = records
+	c2["storehouses_standing"] = city.buildings.filter(func(b: Building) -> bool: return b.type == Building.BUILDING_STOREHOUSE).size()
+	c2["food_spoiled"] = city.food_spoiled
+	var together: int = 0
+	for household: Household in city.households:
+		together += 1 if household.memories.any(func(m: Dictionary) -> bool: return str(m["kind"]) == "built_together") else 0
+	c2["built_together_homes_now"] = together
+	return c2
 
 # The policy stand-ins' rules (POL1a), set once each kind unlocks: the wise player's (its newcomer,
 # homes and relief days, the rules' starting days), the careless one's (welcome and give at 0 days),
@@ -1709,6 +1882,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		trust += household.trust
 	m["trust"] = snappedf(trust / maxf(1.0, city.households.size()), 0.01)
 	m["value_changes"] = city.social.value_changes
+	if c2_watch:
+		m["c2"] = c2_report(city, state)
 	if TownCompact.is_set(city):
 		measure_compact(city, state, m)
 	# Standing policies (POL1a, POL1b; only with them on, so the default line is unchanged).
