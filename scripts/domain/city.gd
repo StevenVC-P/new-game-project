@@ -1610,6 +1610,12 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		if worker != null:
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
+	# C1b (meta "community_inputs_paid", with "community_market"): the family buys what it draws of the
+	# community's goods at the last market price, so it draws only what its food pays for
+	# (FamilyMarket.pay_for_inputs).
+	var buys: bool = FamilyMarket.buys_inputs(self, worker)
+	if buys:
+		capped_output = FamilyMarket.get_affordable_output(self, worker, input_costs, capped_output)
 
 	if capped_output <= 0:
 		if output_amount > 0:
@@ -1622,6 +1628,8 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		if input_cost > 0:
 			remove_resource(input_key, capped_output * input_cost, "used")
 			paid[input_key] = TownLedger.charge(worker, input_key, capped_output * input_cost)
+	if buys:
+		FamilyMarket.pay_for_inputs(self, worker, paid)
 
 	TownCompact.deliver_output(self, building, output_key, capped_output, paid)
 	return capped_output

@@ -182,9 +182,10 @@ static func get_offers(city: City, household: Household) -> Dictionary:
 			offers[good] = spare
 	return offers
 
-# The food a family may pay with: its own in the store beyond its keep.
+# The food a family may pay with: its own in the store beyond its keep, less what it owes the
+# community for inputs (C1b; 0 with the meta off).
 static func get_food_budget(city: City, household: Household) -> float:
-	return maxf(0.0, float(TownLedger.get_share(household, "food")) - household.share_food_owed - float(get_keep(city, household, "food")))
+	return maxf(0.0, float(TownLedger.get_share(household, "food")) - household.share_food_owed - household.inputs_food_owed - float(get_keep(city, household, "food")))
 
 # What a family could buy of a good at the market as it stands: its own want, what the others
 # would bring, and what its food would pay for at the last price, each as the market day limits it
@@ -203,6 +204,8 @@ static func get_obtainable(city: City, household: Household, good: String) -> in
 	for other: Household in city.households:
 		if other != household:
 			offered += int(floor(float(maxi(0, TownLedger.get_share(other, good) - get_keep(city, other, good))) * get_market_share(other)))
+	# Not the community's offers under C1b: its goods are counted whole by every caller (own +
+	# community's + obtainable, FamilyInitiative.get_reachable).
 	return mini(mini(want, offered), int(floor(get_food_budget(city, household) / get_price(city, good))))
 
 # How much of what it would deal an Insular family brings to market.
@@ -227,23 +230,34 @@ static func hold(city: City) -> void:
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
 	var budget: Dictionary = {}
+	# Who deals, in id order: the families, and under C1b the community first (TownLedger.COMMUNITY).
+	var ids: Array[int] = []
+	var by_id: Dictionary = {}
+	if FamilyMarket.is_community_on(city):
+		var dealings: Dictionary = FamilyMarket.get_community_dealings(city)
+		ids.append(TownLedger.COMMUNITY)
+		offers[TownLedger.COMMUNITY] = dealings["offers"]
+		wants[TownLedger.COMMUNITY] = dealings["wants"]
+		budget[TownLedger.COMMUNITY] = float(FamilyMarket.get_community_food_budget(city))
 	for household: Household in ordered:
 		var share: float = get_market_share(household)
 		offers[household.id] = scale(get_offers(city, household), share)
 		wants[household.id] = scale(get_wants(city, household), share)
 		budget[household.id] = get_food_budget(city, household)
+		ids.append(household.id)
+		by_id[household.id] = household
 	city.market_last = {}
 	_wood_bought_today.erase(city.get_instance_id())
 	var goods: Array = []
-	for household: Household in ordered:
-		for good: String in (offers[household.id] as Dictionary).keys():
+	for id: int in ids:
+		for good: String in (offers[id] as Dictionary).keys():
 			if not goods.has(good):
 				goods.append(good)
 	# family_market (M3): goods only wanted are read too, so the player sees what no one offers.
 	if FamilyMarket.is_on(city):
 		FamilyMarket.clear_reading(city)
-		for household: Household in ordered:
-			for good: String in (wants[household.id] as Dictionary).keys():
+		for id: int in ids:
+			for good: String in (wants[id] as Dictionary).keys():
 				if not goods.has(good):
 					goods.append(good)
 	goods.sort()
@@ -252,15 +266,20 @@ static func hold(city: City) -> void:
 		var demand: int = 0
 		var sellers: int = 0
 		var buyers: int = 0
-		for household: Household in ordered:
-			var offered_units: int = int((offers[household.id] as Dictionary).get(good, 0))
-			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
+		for id: int in ids:
+			var offered_units: int = int((offers[id] as Dictionary).get(good, 0))
+			var wanted_units: int = int((wants[id] as Dictionary).get(good, 0))
 			supply += offered_units
 			demand += wanted_units
 			sellers += 1 if offered_units > 0 else 0
 			buyers += 1 if wanted_units > 0 else 0
 		if FamilyMarket.is_on(city):
-			FamilyMarket.note_good(city, good, {"offered": supply, "wanted": demand, "sellers": sellers, "buyers": buyers})
+			var reading: Dictionary = {"offered": supply, "wanted": demand, "sellers": sellers, "buyers": buyers}
+			if offers.has(TownLedger.COMMUNITY):
+				# C1b: the community's part, so the card can name it among the sellers and buyers.
+				reading["community_offered"] = int((offers[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
+				reading["community_wanted"] = int((wants[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
+			FamilyMarket.note_good(city, good, reading)
 		if supply <= 0 or demand <= 0:
 			continue
 		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
@@ -275,19 +294,20 @@ static func hold(city: City) -> void:
 		city.market_prices[good] = snappedf(price, 0.01)
 		var effective: Dictionary = {}
 		var wanted: int = 0
-		for household: Household in ordered:
-			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
+		for id: int in ids:
+			var wanted_units: int = int((wants[id] as Dictionary).get(good, 0))
 			# WOOD4 S3: wood a family pays for in work counts in the demand above, not in what it buys.
-			if good == "wood" and FamilyWood.is_work_on(city):
+			if good == "wood" and FamilyWood.is_work_on(city) and by_id.has(id):
+				var household: Household = by_id[id]
 				wanted_units = int(floor(float(maxi(0, get_want(city, household, good) - FamilyWood.get_work_want(city, household))) * get_market_share(household)))
-			var can: int = mini(wanted_units, int(floor(float(budget[household.id]) / price)))
+			var can: int = mini(wanted_units, int(floor(float(budget[id]) / price)))
 			if can > 0:
-				effective[household.id] = can
+				effective[id] = can
 				wanted += can
 		var traded: int = mini(supply, wanted)
 		if traded <= 0:
 			continue
-		var bought: Dictionary = allocate(effective, wanted, traded, ordered)
+		var bought: Dictionary = allocate_ids(effective, wanted, traded, ids)
 		if FamilyMarket.is_uncapped(city, good):
 			# No trade for nothing (not a price floor: wood still sells at whatever demand and supply make
 			# it): a buyer whose units would be paid for with nothing, the payment rounding to 0 food, does
@@ -295,10 +315,10 @@ static func hold(city: City) -> void:
 			# shared out again among the buyers who do pay.
 			while traded > 0:
 				var free: Array = []
-				for household: Household in ordered:
-					var units: int = int(bought.get(household.id, 0))
+				for id: int in ids:
+					var units: int = int(bought.get(id, 0))
 					if units > 0 and int(round(float(units) * price)) <= 0:
-						free.append(household.id)
+						free.append(id)
 				if free.is_empty():
 					break
 				for id: int in free:
@@ -307,40 +327,44 @@ static func hold(city: City) -> void:
 				for units: int in effective.values():
 					wanted += units
 				traded = mini(supply, wanted)
-				bought = allocate(effective, wanted, traded, ordered) if traded > 0 else {}
+				bought = allocate_ids(effective, wanted, traded, ids) if traded > 0 else {}
 			if traded <= 0:
 				continue
 		if good == "wood":
 			_wood_bought_today[city.get_instance_id()] = bought.duplicate()
 		var sold_from: Dictionary = {}
-		for household: Household in ordered:
-			var offered: int = int((offers[household.id] as Dictionary).get(good, 0))
+		for id: int in ids:
+			var offered: int = int((offers[id] as Dictionary).get(good, 0))
 			if offered > 0:
-				sold_from[household.id] = offered
-		var sold: Dictionary = allocate(sold_from, supply, traded, ordered)
+				sold_from[id] = offered
+		var sold: Dictionary = allocate_ids(sold_from, supply, traded, ids)
+		# Goods stay in the one store: only whose they are changes. The community's goods and food are
+		# the store less every family's share, so moving a family's share moves the community's the
+		# other way; the community's own side needs no entry (deal_share skips it).
 		var pool: int = 0
-		for household: Household in ordered:
-			var units: int = int(bought.get(household.id, 0))
+		for id: int in ids:
+			var units: int = int(bought.get(id, 0))
 			if units <= 0:
 				continue
-			var paid: int = mini(int(round(float(units) * price)), TownLedger.get_share(household, "food"))
-			TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") - paid)
-			TownLedger.set_share(household, good, TownLedger.get_share(household, good) + units)
-			budget[household.id] = float(budget[household.id]) - float(paid)
+			var paid: int = mini(int(round(float(units) * price)), get_held(city, by_id, id, "food"))
+			deal_share(by_id, id, "food", -paid)
+			deal_share(by_id, id, good, units)
+			budget[id] = float(budget[id]) - float(paid)
 			pool += paid
 		var weights: Dictionary = {}
-		for household: Household in ordered:
-			if int(sold.get(household.id, 0)) > 0:
-				weights[household.id] = float(sold[household.id]) * get_haggle_weight(household)
-		var earned: Dictionary = split(pool, weights, ordered)
-		for household: Household in ordered:
-			var units: int = int(sold.get(household.id, 0))
+		for id: int in ids:
+			if int(sold.get(id, 0)) > 0:
+				weights[id] = float(sold[id]) * (get_haggle_weight(by_id[id]) if by_id.has(id) else 1.0)
+		var earned: Dictionary = split_ids(pool, weights, ids)
+		for id: int in ids:
+			var units: int = int(sold.get(id, 0))
 			if units <= 0:
 				continue
-			TownLedger.set_share(household, good, TownLedger.get_share(household, good) - units)
-			TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + int(earned.get(household.id, 0)))
-			budget[household.id] = float(budget[household.id]) + float(earned.get(household.id, 0))
-			household.market_sales += units
+			deal_share(by_id, id, good, -units)
+			deal_share(by_id, id, "food", int(earned.get(id, 0)))
+			budget[id] = float(budget[id]) + float(earned.get(id, 0))
+			if by_id.has(id):
+				(by_id[id] as Household).market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
 	# Buying wins the month: while W2 is on and the community still wants wood (before today's purchase),
@@ -368,14 +392,20 @@ const COMMUNITY_BUYS_WOOD: String = "community_buys_wood"
 static func get_community_wood_want(city: City) -> int:
 	if not TownFuel.is_on(city):
 		return 0
+	return maxi(0, get_community_wood_target(city) - TownLedger.get_community(city, "wood"))
+
+# The wood the community buys up to: the hearths' reserve, a month of the hearths it warms, and a month
+# of its working toolmakers' wood (0 without winter fuel).
+static func get_community_wood_target(city: City) -> int:
+	if not TownFuel.is_on(city):
+		return 0
 	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
 	var hearths: float = get_hearths_wood_month(city)
 	var workshops: float = 0.0
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
 			workshops += city.get_base_building_output_amount(building.type) * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * days
-	var target: int = TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
-	return maxi(0, target - TownLedger.get_community(city, "wood"))
+	return TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
 
 # A month of the hearths the community warms, in wood: the families who will draw (WOOD2's planned gaps),
 # else each hearth's need over the month less its family's own wood (also what the community keeps
@@ -630,23 +660,30 @@ static func scale(amounts: Dictionary, share: float) -> Dictionary:
 # `total` units shared among `claims` (id -> units claimed, summing to `claimed`) in proportion,
 # whole units, the remainder one each in id order, never more than a claim.
 static func allocate(claims: Dictionary, claimed: int, total: int, ordered: Array[Household]) -> Dictionary:
+	return allocate_ids(claims, claimed, total, get_ids(ordered))
+
+# allocate, by ids in their order (the market day's participants, the community among them under C1b).
+static func allocate_ids(claims: Dictionary, claimed: int, total: int, ids: Array[int]) -> Dictionary:
 	var given: Dictionary = {}
 	var left: int = total
-	for household: Household in ordered:
-		if claims.has(household.id):
-			var units: int = int(floor(float(claims[household.id]) * float(total) / float(claimed)))
-			given[household.id] = units
+	for id: int in ids:
+		if claims.has(id):
+			var units: int = int(floor(float(claims[id]) * float(total) / float(claimed)))
+			given[id] = units
 			left -= units
-	for household: Household in ordered:
+	for id: int in ids:
 		if left <= 0:
 			break
-		if claims.has(household.id) and int(given[household.id]) < int(claims[household.id]):
-			given[household.id] = int(given[household.id]) + 1
+		if claims.has(id) and int(given[id]) < int(claims[id]):
+			given[id] = int(given[id]) + 1
 			left -= 1
 	return given
 
 # `pool` whole units shared by weight; the remainder to the first in id order with a weight.
 static func split(pool: int, weights: Dictionary, ordered: Array[Household]) -> Dictionary:
+	return split_ids(pool, weights, get_ids(ordered))
+
+static func split_ids(pool: int, weights: Dictionary, ids: Array[int]) -> Dictionary:
 	var total: float = 0.0
 	for id: int in weights.keys():
 		total += float(weights[id])
@@ -654,18 +691,34 @@ static func split(pool: int, weights: Dictionary, ordered: Array[Household]) -> 
 	if total <= 0.0:
 		return shares
 	var left: int = pool
-	for household: Household in ordered:
-		if weights.has(household.id):
-			var units: int = int(floor(float(pool) * float(weights[household.id]) / total))
-			shares[household.id] = units
+	for id: int in ids:
+		if weights.has(id):
+			var units: int = int(floor(float(pool) * float(weights[id]) / total))
+			shares[id] = units
 			left -= units
-	for household: Household in ordered:
+	for id: int in ids:
 		if left <= 0:
 			break
-		if weights.has(household.id):
-			shares[household.id] = int(shares[household.id]) + 1
+		if weights.has(id):
+			shares[id] = int(shares[id]) + 1
 			left -= 1
 	return shares
+
+static func get_ids(ordered: Array[Household]) -> Array[int]:
+	var ids: Array[int] = []
+	for household: Household in ordered:
+		ids.append(household.id)
+	return ids
+
+# What a market-day participant holds of a good: a family's share, or the community's goods.
+static func get_held(city: City, by_id: Dictionary, id: int, good: String) -> int:
+	return TownLedger.get_share(by_id[id], good) if by_id.has(id) else TownLedger.get_community(city, good)
+
+# Moves a family's share by `delta`. The community's side moves by itself (the store less every share).
+static func deal_share(by_id: Dictionary, id: int, good: String, delta: int) -> void:
+	if by_id.has(id):
+		var household: Household = by_id[id]
+		TownLedger.set_share(household, good, TownLedger.get_share(household, good) + delta)
 
 # --- Any day ------------------------------------------------------------------------------------
 
