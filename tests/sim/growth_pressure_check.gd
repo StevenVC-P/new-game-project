@@ -1232,7 +1232,9 @@ static func measure_market_trace(town: City) -> Dictionary:
 		short += 1 if float(TownLedger.get_share(household, "food")) < HouseholdEconomy.get_daily_need(household) * 30.0 else 0
 	return {"emergency_sales": town.market_emergency_sales, "families_can_pay": can_pay, "food_budget": roundi(budget),
 		"food_held": held, "food_kept": kept, "families_under_month": short, "food_community": TownLedger.get_community(town, "food"),
-		"tools_flows": (town._flows.get("tools", {}) as Dictionary).duplicate(), "occupations": count_occupations(town)}
+		"tools_flows": (town._flows.get("tools", {}) as Dictionary).duplicate(), "occupations": count_occupations(town),
+		# C1b: what workshops bought of the community's goods since the last year line (empty with the meta off).
+		"bought_inputs": FamilyMarket.take_bought_inputs(town)}
 
 static func count_occupations(town: City) -> Dictionary:
 	var counts: Dictionary = {}
