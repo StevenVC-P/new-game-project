@@ -130,15 +130,25 @@ static func inputs_outworth(city: City, output: String, inputs: Dictionary) -> b
 # - on market day the community is one more participant (TownLedger.COMMUNITY, first in id order): it
 #   offers what it holds beyond its keep and wants what its keep is short of, paying and paid in its food
 #   beyond the common table's reserve (TownCommons.get_reserve), so the price reads the whole town;
-# - a workshop that draws the community's goods buys them at the last market price, in food from its
-#   family's own beyond its keep, and draws only what that food pays for (pay_for_inputs).
+# - under its own meta "community_inputs_paid" (off in every arm), a workshop that draws the community's
+#   goods buys them at the last market price, in food from its family's own beyond its keep, and draws
+#   only what that food pays for (pay_for_inputs). Kept apart because it double-charges under the shared
+#   compact, which already takes most of a workshop's output in return for supplying its inputs, and
+#   because it locks a new workshop out: a family that has made nothing holds no food of its own to buy
+#   its first inputs with (the marginal_s0 toolmaker made no tool in six years; MARKET_MEASURE, C1b).
+#   The worth rule (market_worth) already stops a workshop burning inputs dearer than its goods.
 # Its keep is the player's protected reserve of the good (TownInfluence.get_protected_reserve), the
-# materials building sites wait for, and for wood the hearths' reserve (TownFuel.get_reserve). The tool
+# materials building sites wait for, and for wood the month it supplies (get_community_keep). The tool
 # reserve W1 stays the player's to set (owner, 2026-12-03): nothing here turns it on.
 const META_COMMUNITY: String = "community_market"
 
+const META_INPUTS_PAID: String = "community_inputs_paid"
+
 static func is_community_on(city: City) -> bool:
 	return city.has_meta(META_COMMUNITY) and is_on(city)
+
+static func is_inputs_paid_on(city: City) -> bool:
+	return city.has_meta(META_INPUTS_PAID) and is_community_on(city)
 
 # The goods the community brings to market: those families deal in and the workshops' inputs. Not
 # food (what goods are paid in), and not clothing or pottery, which the home ladder hands out from the
@@ -162,18 +172,25 @@ static func get_community_goods() -> Array[String]:
 		_community_goods = sorted
 	return _community_goods
 
-# What the community keeps of a good before it offers any. `every_site`: the materials every open site
-# waits for (sites draw the community's goods when their payer's own run out), as the community's wood
-# keep counts them (TownMarket.get_wood_keep); without it, only the community's own sites, which is what
-# it buys for, so a family's site isn't wanted twice at market.
-# Under W2 the wood keep is at least what the community would buy after the market
-# (TownMarket.get_community_wood_target), so the market never sells wood W2 would buy back.
-static func get_community_keep(city: City, good: String, reserve: Dictionary, every_site: bool) -> int:
+# What the community keeps of a good. `selling`: what it keeps before it offers any, with the materials
+# every open site waits for (sites draw the community's goods when their payer's own run out), as the
+# community's wood keep counts them (TownMarket.get_wood_keep). Without it, what it buys up to: only its
+# own sites, so a family's site isn't wanted twice at market.
+# Wood it sells keeps the month ahead of what it supplies (TownMarket.get_community_wood_target: the
+# hearths' reserve, a month of the hearths it warms, a month of its toolmakers' wood). With only the
+# hearths' reserve (0 outside winter) the fertile_valley_s2 community offered the
+# hearths' winter wood all summer; wood read as a glut, its woodcutter turned toolmaker, and the town
+# met winter with no wood (docs/market/MARKET_MEASURE.md, C1b). It buys only to the hearths' reserve:
+# buying for the month ahead is W2's, a player setting (owner, 2026-12-03), so under W2 it buys up to
+# W2's target (and so never sells wood W2 would buy back).
+static func get_community_keep(city: City, good: String, reserve: Dictionary, selling: bool) -> int:
 	var keep: int = int(reserve.get(good, 0))
 	for project: ConstructionProject in city.construction.projects:
-		if every_site or project.requested_by != ConstructionProject.REQUESTED_BY_HOUSEHOLD:
+		if selling or project.requested_by != ConstructionProject.REQUESTED_BY_HOUSEHOLD:
 			keep += int(project.get_remaining_materials().get(good, 0))
 	if good == TownInfluence.ACTIVITY_WOOD:
+		if selling:
+			return keep + TownMarket.get_community_wood_target(city)
 		keep += TownFuel.get_reserve(city, good)
 		if WinterOptions.is_on(city, WinterOptions.W2):
 			keep = maxi(keep, TownMarket.get_community_wood_target(city))
@@ -199,10 +216,11 @@ static func get_community_dealings(city: City) -> Dictionary:
 static func get_community_food_budget(city: City) -> int:
 	return maxi(0, TownLedger.get_community(city, TownInfluence.ACTIVITY_FOOD) - TownCommons.get_reserve(city))
 
-# Whether a workshop's family buys what it draws of the community's goods: the meta on, under a
-# compact (is_on), and a family at the work. Pooled towns and unworked workplaces draw as before.
+# Whether a workshop's family buys what it draws of the community's goods: "community_inputs_paid" on
+# (with community_market, under a compact), and a family at the work. Pooled towns, unworked
+# workplaces and towns without that meta draw as before.
 static func buys_inputs(city: City, worker: Household) -> bool:
-	return worker != null and is_community_on(city)
+	return worker != null and is_inputs_paid_on(city)
 
 # The food a family's draw of `output` units would cost: each input beyond its own share, at the last
 # market price (its worth before any market day).

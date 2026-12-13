@@ -3,9 +3,10 @@ extends SceneTree
 # C1b: the community's store comes to market (FamilyMarket, city meta "community_market", needs
 # "family_market"; off by default; docs/MARKET_MODEL.md). On market day the community offers what it
 # holds beyond its keep (the protected reserve, the sites' materials, the hearths' wood) and wants what
-# its keep is short of, so prices read the whole town; a workshop drawing the community's goods buys
-# them at the last market price from its family's food. Constructed cases prove each rule; the pinned
-# reference towns prove the meta off plays exactly as the build before it.
+# its keep is short of, so prices read the whole town. Under its own meta "community_inputs_paid" (off in
+# every arm), a workshop drawing the community's goods buys them at the last market price from its
+# family's food. Constructed cases prove each rule; the pinned reference towns prove the meta off plays
+# exactly as the build before it.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const Reference = preload("res://tests/tool_reserve_reference_town.gd")
@@ -30,6 +31,8 @@ func run_all() -> void:
 	test_never_offers_below_the_reserve()
 	test_a_carver_pays_for_community_tools()
 	test_a_toolmaker_pays_for_community_wood()
+	test_inputs_paid_is_its_own_switch()
+	test_the_community_keeps_the_month_it_supplies()
 	test_nothing_trades_for_nothing()
 	test_the_card_names_the_community()
 	test_a_played_town()
@@ -168,6 +171,7 @@ func test_never_offers_below_the_reserve() -> void:
 
 func test_a_carver_pays_for_community_tools() -> void:
 	var city: City = town(true, 50)
+	city.set_meta(FamilyMarket.META_INPUTS_PAID, true)
 	var carver: Household = city.households[0]
 	var shop: Building = holding(city, carver, "carver", Vector2i(6, 6))
 	give(city, carver, "wood", 10)
@@ -195,6 +199,7 @@ func test_a_carver_pays_for_community_tools() -> void:
 
 func test_a_toolmaker_pays_for_community_wood() -> void:
 	var city: City = town(true, 0)
+	city.set_meta(FamilyMarket.META_INPUTS_PAID, true)
 	var maker: Household = city.households[0]
 	var shop: Building = holding(city, maker, Building.BUILDING_TOOLMAKER, Vector2i(28, 4))
 	city.resources["wood"] = 400
@@ -214,6 +219,62 @@ func test_a_toolmaker_pays_for_community_wood() -> void:
 	_check(TownMarket.get_food_budget(city, maker) < float(family_food - TownMarket.get_keep(city, maker, "food")), "what it owes is spoken for")
 	city.apply_input_output_production("tools", 1, inputs, shop)
 	_check(TownLedger.get_share(maker, "food") == family_food - 1 and is_equal_approx(maker.inputs_food_owed, 0.2), "the next draw makes a whole unit, paid (owed %.2f)" % maker.inputs_food_owed)
+
+# The workshops-pay half is its own switch: with community_market alone, workshops draw the community's
+# goods free, as before C1b. The marginal_s0 toolmaker, with no food of its own, made no tool in six years
+# while it had to pay; without the switch it works the community's wood.
+func test_inputs_paid_is_its_own_switch() -> void:
+	var alone: City = town(true, 0)
+	alone.set_meta(FamilyMarket.META_INPUTS_PAID, true)
+	alone.remove_meta(FamilyMarket.META_COMMUNITY)
+	_check(not FamilyMarket.is_inputs_paid_on(alone), "community_inputs_paid needs community_market")
+	var inputs: Dictionary = {"wood": EconomyBalance.TOOLMAKER_WOOD_PER_TOOL}
+	for paid: bool in [false, true]:
+		var city: City = town(true, 0)
+		if paid:
+			city.set_meta(FamilyMarket.META_INPUTS_PAID, true)
+		var maker: Household = city.households[0]
+		var shop: Building = holding(city, maker, Building.BUILDING_TOOLMAKER, Vector2i(28, 4))
+		city.resources["wood"] = 400
+		city.market_prices["wood"] = 0.5
+		var wood: int = TownLedger.get_community(city, "wood")
+		var made: int = city.apply_input_output_production("tools", 2, inputs, shop)
+		if paid:
+			_check(made == 0 and TownLedger.get_community(city, "wood") == wood, "paying, a toolmaker with no food of its own makes nothing (made %d)" % made)
+		else:
+			_check(made == 2 and TownLedger.get_community(city, "wood") == wood - 2 * EconomyBalance.TOOLMAKER_WOOD_PER_TOOL, "with community_market alone, it draws the community's wood free (made %d)" % made)
+			_check(TownLedger.get_share(maker, "food") == 0 and is_zero_approx(maker.inputs_food_owed), "and owes nothing for it")
+	# A carver too: community_market alone draws its tools free.
+	var carving: City = town(true, 50)
+	var carver: Household = carving.households[0]
+	var shop: Building = holding(carving, carver, "carver", Vector2i(6, 6))
+	give(carving, carver, "wood", 10)
+	carving.market_prices["tools"] = 9.0
+	_check(carving.apply_input_output_production("carved_goods", 2, {"wood": 1, "tools": 1}, shop) == 2 and TownLedger.get_community(carving, "tools") == 48, "with community_market alone, a carver draws the community's tools free")
+
+# The community sells no wood the month ahead needs: the hearths it warms and its toolmakers
+# (TownMarket.get_community_wood_target), not only the hearths' reserve. It buys only to the reserve:
+# buying for the month ahead is W2's, the player's setting.
+func test_the_community_keeps_the_month_it_supplies() -> void:
+	var city: City = town(true, 0)
+	city.day_of_year = 300
+	var reserve: Dictionary = city.influence.get_protected_reserve()
+	var target: int = TownMarket.get_community_wood_target(city)
+	var hearths_reserve: int = TownFuel.get_reserve(city, "wood")
+	_check(target > hearths_reserve, "setup: a month of the hearths is more than their reserve (%d against %d)" % [target, hearths_reserve])
+	# Above the protected reserve and the hearths' reserve, short of the month ahead: before the fix it
+	# offered the difference.
+	city.resources["wood"] = int(reserve.get("wood", 0)) + hearths_reserve + 5
+	var dealings: Dictionary = FamilyMarket.get_community_dealings(city)
+	_check(not (dealings["offers"] as Dictionary).has("wood"), "it offers none of the month's wood its hearths need: %s (target %d)" % [dealings, target])
+	_check(not (dealings["wants"] as Dictionary).has("wood"), "and without W2 wants none either: buying ahead is the player's setting (%s)" % [dealings])
+	city.resources["wood"] = int(reserve.get("wood", 0)) + target + 7
+	_check(int((FamilyMarket.get_community_dealings(city)["offers"] as Dictionary).get("wood", 0)) == 7, "beyond the month ahead it offers the rest: %s" % [FamilyMarket.get_community_dealings(city)])
+	# Under W2 it wants the month ahead, as W2 buys.
+	city.resources["wood"] = 0
+	city.set_meta(WinterOptions.W2, true)
+	var wants: int = int((FamilyMarket.get_community_dealings(city)["wants"] as Dictionary).get("wood", 0))
+	_check(wants >= TownMarket.get_community_wood_target(city), "under W2 it wants the month ahead (%d of %d)" % [wants, TownMarket.get_community_wood_target(city)])
 
 func test_nothing_trades_for_nothing() -> void:
 	var city: City = town(true, 100000)
