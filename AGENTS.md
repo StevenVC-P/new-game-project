@@ -50,7 +50,7 @@ High-risk means: change it only for the assigned goal, avoid unrelated rewrites,
 The owner doesn't read code. They review reports and playtest. Each milestone goes:
 1. **Audit and propose.** When a brief says "propose" or "audit first", write the audit and the smallest coherent proposal, with numbered decisions, in a `docs/*.md` on a new branch. Commit it, report, and stop.
 2. **Build exactly the approved scope** on a named branch. Approval with adjustments means build without asking again.
-3. **Validate** with the tests, plus matched simulations for behavior changes (same seeds, on against off, weights fixed first).
+3. **Validate** with the tests and one smoke run while a behavior change is off by default. Matched simulations (same seeds, on against off, weights fixed first) run before it is proposed as the default, several milestones batched together (owner, 2026-12-13; `.claude/rules/tokens.md`).
 4. **Report honestly,** costs included, and list the decisions waiting for the owner. Close the milestone in the docs (`docs/HANDOFF.md`).
 
 "Don't run simulations yet" means exactly that. For an investigation ("before changing anything, investigate why"), trace real decisions on reproducible seeds and change nothing.

@@ -19,6 +19,8 @@
 #   - Edit and Write only inside the sprint's worktrees, Claude's scratchpad (<temp>\claude) and this
 #     repo's memory folder;
 #   - the guard, settings, git hooks and lock can't be changed.
+# Every session, Bash and PowerShell (token habits, owner 2026-12-13): no sleep of 10 seconds or more
+#   outside run_in_background; no whole .gd/.md/.tscn/.tres file printed through the shell.
 # A guard error blocks in a sprint (fail closed) and passes in an owner session.
 # Everything else passes through to the normal permission flow (no output, exit 0).
 
@@ -335,6 +337,32 @@ function Test-Git([string[]]$GitArgs, [string]$Dir) {
 	}
 }
 
+# Token habits (owner, 2026-12-13: "more development per token"). Each tool call re-reads the
+# caller's whole context, so two habits cost far more than they look: waiting by sleep-and-check
+# (about 1,200 calls in the 2026-11-27 sprint) and printing whole source files into the context.
+function Deny-Habit([string]$Reason) {
+	Write-Decision "deny" "$Reason (the owner's call, 2026-12-13: more development per token; .claude/rules/tokens.md)."
+}
+
+function Test-TokenHabits([string]$Text, [bool]$Background) {
+	if (-not $Background) {
+		foreach ($M in [regex]::Matches($Text, '(?i)\b(start-sleep|sleep)\b(\s+-(seconds|s|milliseconds|ms)\b)?\s+(\d+(\.\d+)?)')) {
+			$Seconds = [double]$M.Groups[4].Value
+			if ($M.Groups[3].Value -match '^(?i)(milliseconds|ms)$') { $Seconds = $Seconds / 1000 }
+			if ($Seconds -ge 10) {
+				Deny-Habit "Blocked: waiting by sleeping in a call. Start the long job with run_in_background and wait for its completion notice; to wait for a condition, run the wait loop itself with run_in_background"
+			}
+		}
+	}
+	# A source or doc file printed whole: no limit, no pipe, no redirect (a heredoc writing a file is fine).
+	foreach ($Segment in ($Text -split '[;&\n]')) {
+		if ($Segment -match '\||>|<<') { continue }
+		if ($Segment -match '(?i)^\s*(get-content|gc|cat|type)\s+.*\.(gd|md|tscn|tres)\b' -and $Segment -notmatch '(?i)-(totalcount|tail|head|first|last)\b') {
+			Deny-Habit "Blocked: printing a whole source or doc file through the shell. Use Read with offset and limit, or Grep for the lines you need"
+		}
+	}
+}
+
 try {
 	$Payload = [Console]::In.ReadToEnd() | ConvertFrom-Json
 } catch {
@@ -367,6 +395,7 @@ try {
 		exit 0
 	}
 	if ($Tool -notin @("Bash", "PowerShell")) { exit 0 }
+	Test-TokenHabits ([string]$Payload.tool_input.command) ([bool]$Payload.tool_input.run_in_background)
 	Test-Command ([string]$Payload.tool_input.command) $Cwd 0
 } catch {
 	$Failure = $_.Exception.Message

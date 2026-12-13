@@ -8,6 +8,10 @@ argument-hint: "<what is being compared>"
 
 The owner judges changes by matched simulations and an honest account of costs. Compare: $ARGUMENTS
 
+## 0. Is a matched measure due?
+
+Only when a change is about to be proposed as the default, or the owner asks (owner, 2026-12-13: more development per token; `.claude/rules/tokens.md`). A milestone that ships off by default gets the gate and the smoke run in step 2, nothing more. Batch the milestones waiting for the default into one measure. When a second fix fails the same smoke check, stop and test the assumption both fixes share before running anything else.
+
 ## 1. Fix the comparison before running anything
 
 - Name the harness from `docs/TESTING.md` (usually `tests/sim/divergence_check.gd` through `scripts/run_divergence.ps1`, or the system's own `*_check.gd`).
@@ -34,7 +38,7 @@ git -c safe.directory=* worktree add --detach ..\ngg-runs-<label> <commit>
 The runners find Godot themselves (GODOT_BIN, the worktree's `.godot-exe`, or the main folder's).
 
 - **At most four Godot processes in total**, across every worktree and session, the owner's editor included. The runners count every Godot process on the machine and wait for a slot. `run_divergence.ps1` uses three by default; two batches at once share them (`-Parallel 2` each), and a gate running meanwhile slows both.
-- A 12-town, 6-year batch takes 20–60 minutes per process. Start batches in the background and wait for them to finish rather than polling.
+- A 12-town, 6-year batch takes 20–60 minutes per process. Start batches with `run_in_background` and wait for the completion notice; the guard blocks sleep-and-check waits.
 - Logs go to `test-logs/div/<Label>/`, with the commit in `run.txt`. To stop a batch, stop only the runner pid in `run.txt` and its children. Never stop other Godot processes (the owner's editor or game).
 
 ## 4. Compare and report
