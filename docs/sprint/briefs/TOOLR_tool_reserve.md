@@ -1,5 +1,5 @@
 # The winter tool wall: what drains the tools, and a tool reserve (brief TOOLR, 2026-11-29)
-Status: built behind the city meta `tool_reserve` (off by default; default play unchanged). Open owner decision 3 (`docs/BUILDER_DIRECTION.md`).
+Status: built behind the city meta `tool_reserve` (off by default; default play unchanged). Open owner decision 3 (`docs/archive/BUILDER_DIRECTION.md`).
 
 ## The trace
 Probe: `tests/sim/tool_drain_probe.gd` (a subclass of the growth harness that only reads the town). It prints one `[TOOLR] S` line a season: tools by sink (`City._flows["tools"]` by cause), the upkeeps due and paid or missed, the toolmakers' days (worked, short of wood at the day's end, lost to hunger or cold), the carvers' days, workplaces by hand, and the community's and families' tools and wood. Proof that it changes nothing: two probe versions give identical YEAR and LIMIT lines on both seeds.

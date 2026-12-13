@@ -50,7 +50,7 @@ Coin spreads inward from trade as the settlement grows, because it makes life si
 ### 5. Merchant families carry trade
 
 - Trade is a **household responsibility**. Merchant families and their caravans move goods along routes, chasing price gaps.
-- The player builds routes and sets import and export policy, tariffs, and priorities.
+- The player commissions routes and sets import and export policy, tariffs, and priorities.
 - Caravans travel through real regions and can be raided by bandits, which ties trade to defense and to clearing bandits off the map.
 - The current manual trade menu is an acceptable prototype until merchant families exist.
 - **Any trading entity can always refuse** a trade: established powers, rival towns, and merchant families alike. Refusal can come from price, relations, culture, or policy.

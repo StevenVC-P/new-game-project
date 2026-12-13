@@ -1,8 +1,8 @@
 class_name HomeLadder
 extends RefCounted
 
-# How well each home lives (docs/BUILDER_DIRECTION.md, milestone B1; owner, 2026-11-16). The player
-# builds the town; each family says what it needs, and a home that has had its needs for a season
+# How well each home lives (docs/archive/BUILDER_DIRECTION.md, milestone B1; owner, 2026-11-16). It runs in
+# every town with a map; each family says what it needs, and a home that has had its needs for a season
 # climbs a rung:
 #
 # - Settlers: every family starts here.

@@ -2,6 +2,8 @@
 
 *Approved by the owner on 2026-11-07.* Work is authorized through the end of Phase 1, including Phase 0's integration. The sprints inside that span go ahead without separate permission, but the Phase 0 checkpoint (owner review and playtest) comes before Phase 1 starts. Nothing merges into `develop` or `main` without the owner's review. Settled design decisions don't change, and no new major system starts, without consulting the owner. Each sprint still builds on a branch, runs matched sims and regression checks, and is reported honestly. The doc orders three planning threads into six phases, and the owner playtests after each phase before the next is built.
 
+**2026-12-12 (owner):** `docs/CITIES_DIRECTION.md` orders the next work within Phases 2–6 as milestones C0–C7, each with a playable target. The phases and the settled decisions below still hold. The Phase 4 design brief is authorized now, and its build waits until towns pass about 300 people. Districts (Phases 5–6) open beside the core map, as land in sectors.
+
 Sources (unmerged when this was written; all are on `develop` now):
 - **Economic Foundations:** `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md` and `docs/economic_foundations/` on `feature/ef-s5d-wood-margin` (S1a–S9 built). The reserve experiments are on `experiment/ef-reserve-rules`.
 - **Map scale:** `docs/MAP_SCALE_ARCHITECTURE.md` on `docs/map-scale-architecture`.

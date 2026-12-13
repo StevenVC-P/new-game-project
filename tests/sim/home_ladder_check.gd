@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Home ladder check (docs/BUILDER_DIRECTION.md, milestone B1): does a builder who answers what the
+# Home ladder check (docs/archive/BUILDER_DIRECTION.md, milestone B1): does a builder who answers what the
 # town's homes lack do clearly better than one who builds only homes, food, wood and tools? Founds
 # towns at valid sites across the frontier (town_building_check's sites) and plays them under the
 # builder's rules with the stand-in player:

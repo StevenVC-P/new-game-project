@@ -1,6 +1,6 @@
 # Family Influence Prototype
 
-> **2026-11-16:** the player builds by default; families leading is a Town rules choice (Esc > Town rules, or `-- --families-lead`; `--classic` is gone). See `docs/BUILDER_DIRECTION.md`. What follows describes the families-lead rules and when they were the default.
+> **Families lead by default again** (owner, 2026-11-21), and since 2026-12-12 they build everything (`docs/CITIES_DIRECTION.md`). The builder of 2026-11-16 is retired (`docs/archive/BUILDER_DIRECTION.md`). What follows describes the families-lead rules.
 
 A small, reversible experiment to answer one question (owner, 2026-10-28):
 

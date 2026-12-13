@@ -1,6 +1,6 @@
 # Families Reconsidering Their Work
 
-> **Scope (2026-11-21):** this system runs where families lead, which is a Town rules choice since 2026-11-16. In the default game the player builds the town (`docs/BUILDER_DIRECTION.md`). The premise below is the owner's brief for families-lead towns, not the game's premise.
+> **Scope:** this system runs where families lead, which is every new town (owner, 2026-11-21; `docs/CITIES_DIRECTION.md`, 2026-12-12). The builder it once stood beside is retired (`docs/archive/BUILDER_DIRECTION.md`).
 
 **Status: implemented (2026-11-01). Branch `feature/occupation-reconsideration`, stacked on `feature/guiding-wisdom`. Merged into `develop`.**
 
