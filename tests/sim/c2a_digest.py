@@ -19,7 +19,8 @@ TOWN = re.compile(r"^\[DIV\] TOWN (.+?) \| (.+?) \| (.+?) \| start (\d+) \| year
 
 def read(path, year):
     towns = {}
-    for log in sorted(Path(path).glob("*.log")):
+    logs = [log for one in path.split(",") for log in sorted(Path(one).glob("*.log"))]
+    for log in logs:
         for line in log.read_text(encoding="utf-8-sig", errors="replace").splitlines():
             m = TOWN.match(line)
             if not m:
@@ -197,22 +198,41 @@ def main():
         pair("Tick ms per day", lambda t: t["tick_ms_mean"], 2, True)
         print(f"\nTowns ok (success): off {sum(1 for k in ks if off[k].get('success'))} of {len(ks)}, on {sum(1 for k in ks if on[k].get('success'))} of {len(ks)}; failed (below founders): off {sum(1 for k in ks if off[k].get('failure'))}, on {sum(1 for k in ks if on[k].get('failure'))}.\n")
 
+    # --- Outcomes year by year (a town that has died stays at 0, so the late years are floor-limited)
+    for policy in policies:
+        print(f"## Outcomes by year, player `{policy}` (all paired towns)\n")
+        print("| Year | towns ok off / on | people off median | people on median | on - off median | better / worse / same (sign p) | hunger deaths on - off (median) | food spoiled on - off (median) | mean trust on - off (median) |")
+        print("|---|---|---|---|---|---|---|---|---|")
+        for y in range(1, args.year + 1):
+            o, n = read(args.off, y), read(args.on, y)
+            ks = [k for k in sorted(set(o) & set(n)) if k[2] == policy]
+            if not ks:
+                continue
+            d = [n[k]["people"] - o[k]["people"] for k in ks]
+            pos, neg, p = sign_test(d)
+            med = lambda f: statistics.median([f(n[k]) - f(o[k]) for k in ks])
+            print(f"| {y} | {sum(1 for k in ks if o[k].get('success'))} / {sum(1 for k in ks if n[k].get('success'))} of {len(ks)} | {statistics.median([o[k]['people'] for k in ks]):.0f} | {statistics.median([n[k]['people'] for k in ks]):.0f} | {statistics.median(d):.0f} | {pos} / {neg} / {len(d) - pos - neg} (p={p:.2f}) | {med(lambda t: t['deaths_hunger']):.0f} | {med(lambda t: (t.get('c2') or {}).get('food_spoiled', 0)):.0f} | {med(lambda t: t['trust']):.2f} |")
+        print()
+
     # --- The led against unled gap
     if "wise" in policies and "led_wise" in policies:
         print("## The led against unled gap (led_wise - wise, people at the end)\n")
-        gaps_off, gaps_on = [], []
-        for k in keys:
-            if k[2] != "wise":
-                continue
-            kl = (k[0], k[1], "led_wise", k[3], k[4])
-            if kl in off and kl in on:
-                gaps_off.append(off[kl]["people"] - off[k]["people"])
-                gaps_on.append(on[kl]["people"] - on[k]["people"])
-        if gaps_off:
-            print("| | off | on | on - off | |")
-            print("|---|---|---|---|---|")
-            print(paired_row("People gap, led_wise minus wise, per matched town", gaps_off, gaps_on, 1, False))
-            print(f"\nMean gap: off {statistics.mean(gaps_off):+.1f}, on {statistics.mean(gaps_on):+.1f} over {len(gaps_off)} matched towns.\n")
+        print("| | off | on | on - off | |")
+        print("|---|---|---|---|---|")
+        for y in sorted({3, 5, args.year}):
+            o, n = read(args.off, y), read(args.on, y)
+            gaps_off, gaps_on = [], []
+            for k in sorted(set(o) & set(n)):
+                if k[2] != "wise":
+                    continue
+                kl = (k[0], k[1], "led_wise", k[3], k[4])
+                if kl in o and kl in n:
+                    gaps_off.append(o[kl]["people"] - o[k]["people"])
+                    gaps_on.append(n[kl]["people"] - n[k]["people"])
+            if gaps_off:
+                print(paired_row(f"Year {y}: people gap, led_wise minus wise, per matched town", gaps_off, gaps_on, 1, False))
+                print(f"| (mean gap, year {y}) | {statistics.mean(gaps_off):+.1f} | {statistics.mean(gaps_on):+.1f} | | n={len(gaps_off)} |")
+        print()
 
     # --- Inert players: on against default off, no storehouse placed by either
     if args.base_none and args.new_none:
