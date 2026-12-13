@@ -110,3 +110,35 @@ Single towns tip either way, so the decision needs the larger measure.
 **The common cause:** the market sees only what families hold. Under the shared compact, the community holds most of the town's tools (BASE marginal_s0: 916 of 1026), and workshops draw from it without a market. So the price can say "cheap" while the community's tools run out, and it can say "glut" to the only toolmaker. The next step is C1b: the community's store comes to market. It keeps its own needs and offers the rest, and workshops buy what they draw at the market's price. The worth rule cannot answer this alone.
 - *Prices (median last):* tools 5.00 / 10.08 / 6.36, wood 2.17 / 0.94 / 0.93.
 
+
+## C1b: the smoke run and its diagnosis (2026-12-13, feature/c1b-community-market)
+
+The first C1b build (`community_market` with workshops paying for the community's inputs) was a disaster on the four crash towns (`test-logs/c1b_smoke`): marginal_s0 made no tool in six years, fertile_valley_s2 died in its second year, balanced_s0 fell to 5. Traced with `tests/sim/c1b_trace.gd` on the same seeds:
+
+**marginal_s0: the toolmaker could never buy its first wood.** Its family (household 3) held 0 food of its own on every traced day of year 1, against a food keep of 60, so its market budget was 0 and `FamilyMarket.get_affordable_output` cut every day's output to 0. Under the shared compact a toolmaker's food is its share of what it makes, so a toolmaker that has made nothing can never pay: a lock, not a price. Under M2W the same family, also with 0 food, made tools from the community's wood from day 20. The founding tools were not sold: the community offered 10 of its 14 on day 0, but no tool traded all year (no family could pay). All 14 went to building (4) and upkeep (10), with nothing made to replace them.
+
+**fertile_valley_s2: the community sold the hearths' winter wood in summer.** Its wood keep was only the hearths' reserve, which is 0 outside winter, so it offered 44–63 of its 54–78 wood from day 59 on, against a month of its hearths and toolmakers of 20–120 (`get_community_wood_target`). Wood read as a glut (0.56–0.76). And the community's one spare tool, against families wanting 40, priced tools at 31.62 (6× their worth) on day 29, where under M2W no tool was offered and no price existed until day 239. Under market_work the woodcutter turned toolmaker by day 119 and the quarry family by day 168; no wood was cut from day 117 to day 339. Winter began with the community holding 10 wood (0 by day 279; 327 cold family-days), the toolmaker stood idle without wood, tools ran out by day 309 and farms went short of upkeep. Food made fell from 941 in autumn to 409 in winter, against 713 eaten: that is the ~300 food. It was eaten, not paid out or carried off. Departures for cold and hunger followed (18 to 11 by day 359). With the workshops-pay half off the town fails the same way, so this half is the market's.
+
+**What changed:**
+- *The workshops-pay half is its own switch,* `community_inputs_paid` (needs `community_market`, off in every arm; the M2CP arm in `batch.ps1`). Besides the lock above, it double-charges under the shared compact, which already takes most of a workshop's output for supplying its inputs. The code stays.
+- *The community's wood keep, when it sells, is the month it supplies* (`get_community_wood_target`). It still buys only to the hearths' reserve unless W2 is on: buying ahead is the player's W2 setting, not a hidden one.
+- *Not changed:* the community's offer of tools beyond the protected reserve. No tools were lost to it, and W1 stays a player setting (owner, 2026-12-03).
+
+**The smoke again** (`test-logs/c1b_smoke2`, table in `table.md` there; 6 years, natural growth, the growth stand-in; built by `docs/market/tools/year_table.py`). BASE and M2W match the first smoke row for row, so nothing changed with `community_market` off. People at the end of year 6:
+
+| Town | BASE | M2W | M2C before | M2C now |
+|---|---|---|---|---|
+| balanced_s0 | 67 | 8 | emptied day 1199 | 12 |
+| fertile_valley_s2 | 76 | 31 | emptied day 479 | emptied day 479 |
+| forested_s0 | 79 | 31 | 43 | 73 |
+| marginal_s0 | 114 | 46 | 35 | 61 |
+
+- *Tools at the end of year 6 (the community's):* marginal 562 (323) / 71 (0) / 1057 (844); forested 463 (297) / 2 (0) / 0 (0); balanced 101 (51) / 0 / 0. In marginal, M2C's toolmakers now make 833 tools in year 6, and no carver ever works there.
+- *M2C now beats M2W on three of the four towns, and is still below BASE on all four.* It is not ready to be a default.
+
+**What still fails, traced on fertile_valley_s2 with both changes:**
+- *The hearths' month is 0 in spring.* The community still offers 35–63 wood until about day 110, and wood reads 0.64.
+- *One spare tool sets a price for forty unpaid wants.* On day 59 the community offered 1 tool beyond its reserve while families wanted about 40, and the price became 31.62 (6.3 times its worth). Almost none of those families had food to pay (2 food held by all families together). With no seller after that, the price stood unchanged until day 149. Under M2W no tool was offered, so there was no price, and families judged the work by head count.
+- *So the woodcutter turned toolmaker on day 114, and the quarry family by day 162.* Nobody cut wood until day 342. The two toolmakers used the community's 78 wood by day 209, winter began with no wood, and the town emptied on day 479 as before.
+- *Neither cause is in C1b's own code.* The price is set from wanted units, whether or not anyone can pay (M1's `TownMarket.hold`), and the work choice reads a stale price (M2). C1b only gives that rule its first seller. What to do about it is a market-rule question for the owner and director, so it is reported here, not changed.
+- *marginal_s0, year 1 (not traced, read from the year table):* the toolmaker left in year 1. Only 11 tools were made, against 115 under BASE, while the community offered its founding tools beyond the reserve (10 of 14 on day 0) and tools priced at 3.54, under their worth. This is the "glut to the only toolmaker", now coming from the community's spare. W1 stays a player setting, so no reserve was added.

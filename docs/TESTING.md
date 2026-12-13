@@ -25,6 +25,16 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commons_validation.gd
 # The market day (S9): barter in food at the town's prices, keeps, values, selling for food any day, wealth
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_market_validation.gd
+# The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_market_validation.gd
+# The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its
+# protected reserve, its wood keeps the month it supplies (and buys ahead only under W2), workshops pay the market price for the
+# community's inputs only under their own meta community_inputs_paid (whole units, owed fractions), no trade for nothing, the card
+# names it; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
+# "[C1B] D" every N days and each market day: the community's goods against its keeps and dealings, flows by cause, prices,
+# occupations, each toolmaker family's food, keep and budget)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_market_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/c1b_trace.gd -- --environments=marginal --starts=1 --from=0 --years=1 --meta=family_market,market_work,market_worth,community_market --until=360 --every=3 > c1b.log
 # Taxing and giving back (docs/TAX_AND_RELEASE.md): stances from values, hoarders and proud families at the table and
 # hearth, the shame of taking, the release holding back for danger and from projects (divergence: --release=F, --meta=no_draw_stances)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_release_validation.gd

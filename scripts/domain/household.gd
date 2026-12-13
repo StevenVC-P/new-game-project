@@ -159,6 +159,9 @@ var stores_share: Dictionary = {}
 # whole unit, and goods it has given the community beyond the compact.
 var share_food_owed: float = 0.0
 var share_fuel_owed: float = 0.0
+# C1b (meta "community_market"): food its workshop owes the community for inputs bought at market price,
+# not yet paid as a whole unit (FamilyMarket.pay_for_inputs). Always 0 with the meta off.
+var inputs_food_owed: float = 0.0
 var given_to_community: int = 0
 # Units it has sold on market days (TownMarket).
 var market_sales: int = 0

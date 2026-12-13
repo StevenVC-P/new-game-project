@@ -15,7 +15,7 @@ const CITY: Array[String] = [
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]
-const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "wood_work_camp", "wood_work_share", "wood_work_cutter", "warmth_own_month", "warmth_store_month"]
+const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "wood_work_camp", "wood_work_share", "wood_work_cutter", "warmth_own_month", "warmth_store_month", "inputs_food_owed"]
 
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:
