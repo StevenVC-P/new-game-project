@@ -75,6 +75,11 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # (drawn down, refusing once spent, new each season), backing, callings by the cost card, misfire and review tallies,
 # a save with a budget part spent playing on, the Policies section's by-laws, and the hall in the build menu
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/village_policies_validation.gd
+# Commissioned commons, C2a (meta c2_commissions; docs/COMMISSIONING_BRIEF.md): off plays and saves as before and the
+# pages change nothing; a storehouse commissioned in an area is sited inside it the next day, the same tile and family
+# for the same town; built by families as REQUESTED_BY_TOWN; a save while it waits or is built never re-picks; no clear
+# ground keeps it open; the cap of two; an old save's player-placed storehouse; the card's text (prints [C2A] lines)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commissions_validation.gd
 # Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, policy_open, policy_closed, with
 # --meta=pol1a_policies (5 years to reach Village; TOWN lines then carry a "policies" block)
 .\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=fertile_valley,forested --starts=1 --years=2 --policies=policy --meta=pol1a_policies --compact=shared --attention-log=test-logs/pol1a" -Filter '^\[DIV\] (TOWN|SUM|INV)'

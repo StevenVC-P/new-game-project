@@ -691,6 +691,10 @@ func complete(project: ConstructionProject) -> void:
 			city.add_building(building, claimant)
 	if project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD:
 		completed_by_households += 1
+	# A commissioned common work closes its commission (TownCommissions), before the builders' list
+	# is cleared below.
+	if project.commission_id >= 0:
+		TownCommissions.on_project_finished(city, project)
 	city.social.on_project_finished(project)
 	recent_completions.append({"label": get_display_name(project), "day": day})
 	while recent_completions.size() > 5:

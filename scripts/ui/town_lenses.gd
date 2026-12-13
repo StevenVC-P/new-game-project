@@ -12,6 +12,9 @@ extends RefCounted
 #   Woods         standing timber, woods kept and marked for clearing, where woodcutters fell
 #   Stone & clay  deposits by kind with what is left in them (TownDeposits)
 #   Pasture       open pasture, the pasture folds graze, and flocks against what it carries (S14)
+#
+# Not in the lens key's cycle: a commission's area (TownCommissions, C2), lit while the player hovers
+# its button on the Planning page, with the clear sites a family would choose among.
 
 const SOIL: String = "soil"
 const WATER: String = "water"
@@ -43,9 +46,15 @@ static func next_lens(current: String) -> String:
 	return ORDER[index + 1] if index + 1 < ORDER.size() else ""
 
 static func get_lens_name(lens: String) -> String:
+	if TownCommissions.is_lens(lens):
+		return TownCommissions.get_lens_name(lens)
 	return str(NAMES.get(lens, ""))
 
+const COMMISSION_LEGEND: Array = [["site", "Clear ground for it"], ["area", "In the area"]]
+
 static func get_legend(lens: String) -> Array:
+	if TownCommissions.is_lens(lens):
+		return COMMISSION_LEGEND
 	return LEGENDS.get(lens, [])
 
 static func has_map(city: City) -> bool:
@@ -55,6 +64,8 @@ static func has_map(city: City) -> bool:
 static func get_tiles(city: City, lens: String) -> Dictionary:
 	if not has_map(city):
 		return {}
+	if TownCommissions.is_lens(lens):
+		return TownCommissions.get_lens_tiles(city, lens)
 	match lens:
 		SOIL:
 			return get_soil_tiles(city)
@@ -71,6 +82,8 @@ static func get_tiles(city: City, lens: String) -> Dictionary:
 static func get_summary(city: City, lens: String) -> String:
 	if not has_map(city):
 		return ""
+	if TownCommissions.is_lens(lens):
+		return TownCommissions.get_lens_summary(city, lens)
 	match lens:
 		SOIL:
 			return get_soil_summary(city)

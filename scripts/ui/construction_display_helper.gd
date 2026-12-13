@@ -10,6 +10,10 @@ static func get_requester_text(city: City, project: ConstructionProject) -> Stri
 		ConstructionProject.REQUESTED_BY_HOUSEHOLD:
 			return city.get_household_label(project.requester_household_id) + " (their own)"
 		ConstructionProject.REQUESTED_BY_TOWN:
+			# A commissioned common work (TownCommissions, C2): who commissioned it, and who sited it.
+			var record: Dictionary = TownCommissions.get_record_for(city, project)
+			if not record.is_empty():
+				return "%s (sited by %s)" % [TownCommissions.get_requester_text(city, record), city.get_household_label(project.requester_household_id)]
 			return "the town"
 	return "you"
 
@@ -73,6 +77,8 @@ static func get_project_lines(city: City, project: ConstructionProject) -> Array
 	if not project.materials_needed.is_empty() and city.logistics.has_map() and not is_inf(per_unit):
 		lines.append("Carrying: %.2f family-days a load" % (per_unit * EconomyBalance.CARRY_LOAD))
 	lines.append("Asked by: " + get_requester_text(city, project))
+	if project.site_note != "":
+		lines.append("Sited: " + project.site_note)
 	lines.append("Paid from: " + get_funder_text(project))
 	return lines
 

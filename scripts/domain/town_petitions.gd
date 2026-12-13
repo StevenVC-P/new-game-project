@@ -863,7 +863,9 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			"buttons": [
 				{"text": "Open the Community page", "action": {"action": "show_tab", "tab": "community"}},
 				{"text": "Carry on as we are", "action": {"action": "council_done"}},
-			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else []),
+			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else [])
+			# Commissioned commons (C2, TownCommissions): the council is where one is decided.
+			+ ([{"text": "Commission a common work", "action": {"action": "show_tab", "tab": "planning"}}] if TownCommissions.is_on(city) else []),
 		})
 	for record: Dictionary in city.petitions:
 		var household: Household = city.get_household_by_id(int(record["household"]))
@@ -990,4 +992,5 @@ static func get_council_lines(city: City) -> Array:
 		lines.append("Families may draw on %d%% of what the community holds; the rest is kept for families in danger." % int(round(TownRelease.get_release(city) * 100.0)))
 	lines.append("Wisdoms held: %d." % city.social.wisdoms.size())
 	lines.append_array(TownPolicies.get_council_lines(city))
+	lines.append_array(TownCommissions.get_council_lines(city))
 	return lines

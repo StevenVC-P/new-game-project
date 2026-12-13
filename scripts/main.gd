@@ -373,7 +373,16 @@ func sync_town_map_view() -> void:
 	town_map_view.linked_indices = links
 	town_map_view.walker_time = city_walker_time
 	town_map_view.walker_cycle_seconds = CITY_WALKER_CYCLE_SECONDS
-	town_map_view.set_lens(town_lens)
+	town_map_view.set_lens(get_shown_town_lens())
+
+# The lens on the map: the player's (the lens key), or while a commission's area button is pointed at
+# on the Planning page, that area (TownCommissions.get_lens).
+func get_shown_town_lens() -> String:
+	if town_sidebar != null and town_sidebar.visible:
+		var hovered: Dictionary = town_sidebar.get_hovered_action()
+		if hovered.has("lens"):
+			return str(hovered["lens"])
+	return town_lens
 
 # Called after towns or roads change (founding, growth, building in the town view).
 func notify_region_map_changed() -> void:
@@ -1240,6 +1249,10 @@ func found_player_city_at_pending_site() -> bool:
 	cities.append(founded_city)
 	set_families_lead(founded_city, lead)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
+	# Commissioned commons (C2, TownCommissions), off by default until measured: "-- --commissions"
+	# founds a town with them on, for a playtest.
+	if lead and OS.get_cmdline_user_args().has("--commissions"):
+		founded_city.commissions_enabled = true
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--town-view="):
 			founded_city.influence.town_view = argument.trim_prefix("--town-view=")
@@ -1381,6 +1394,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownPetitions.answer(city, int(option_data["id"]), str(option_data["answer"]))
 	elif action == "council_done":
 		TownPetitions.close_council(city)
+	elif action == "commission":
+		TownCommissions.commission(city, str(option_data["work"]), str(option_data["area"]))
+	elif action == "withdraw_commission":
+		TownCommissions.withdraw(city, int(option_data["id"]))
 	elif action == "policy":
 		TownPolicies.change(city, option_data)
 	elif action == "set_policies":
