@@ -25,6 +25,7 @@ func run_all() -> void:
 	test_a_toolmaker_offers_beyond_its_own_making()
 	test_tools_price_has_no_cap()
 	test_tools_price_has_no_floor()
+	test_the_price_reads_paying_demand()
 	test_nothing_trades_for_nothing()
 	test_work_reads_the_price()
 	test_work_weighs_its_inputs()
@@ -161,6 +162,41 @@ func test_tools_price_has_no_floor() -> void:
 	TownMarket.hold(city)
 	var price: float = TownMarket.get_price(city, "tools")
 	_check(price < EconomyBalance.MARKET_PRICE_MIN * TownMarket.get_base_price("tools") and price > 0.0, "a glut of tools falls below half their worth, and never to nothing: %.2f" % price)
+
+# C1c: a want no food pays for is a want, not demand. Five farmers want tools; one spare is offered.
+func test_the_price_reads_paying_demand() -> void:
+	var base: float = TownMarket.get_base_price("tools")
+	var prices: Dictionary = {}
+	for food: String in ["none", "some", "plenty"]:
+		var city: City = town()
+		for i in range(5):
+			var household: Household = city.households[i]
+			holding(city, household, Building.BUILDING_FARM, Vector2i(28 + 6 * i, 4))
+			if food == "plenty":
+				give(city, household, "food", 3000)
+		if food == "some":
+			# One farmer's food beyond its keep pays for one tool at its worth.
+			give(city, city.households[0], "food", TownMarket.get_keep(city, city.households[0], "food") + int(ceil(base)))
+		var seller: Household = city.households[5]
+		give(city, seller, "tools", TownMarket.get_keep(city, seller, "tools") + 1)
+		TownMarket.hold(city)
+		prices[food] = TownMarket.get_price(city, "tools")
+	_check(float(prices["none"]) <= base, "one spare tool against wants no one can pay for is not dear: %.2f against worth %.2f" % [prices["none"], base])
+	_check(float(prices["some"]) > float(prices["none"]) and float(prices["some"]) < float(prices["plenty"]), "a buyer who can pay for one raises it, less than five who can pay for all (%.2f < %.2f < %.2f)" % [prices["none"], prices["some"], prices["plenty"]])
+	_check(float(prices["plenty"]) > EconomyBalance.MARKET_PRICE_MAX * base, "buyers who can pay set the price as before: %.2f" % prices["plenty"])
+	# Supply no one pays for falls by the same rule, to the lowest a division may take, not to nothing.
+	var glut: City = town()
+	var seller: Household = glut.households[5]
+	give(glut, seller, "tools", TownMarket.get_keep(glut, seller, "tools") + 10)
+	TownMarket.hold(glut)
+	_check(is_equal_approx(TownMarket.get_price(glut, "tools"), EconomyBalance.WOOD_PRICE_EPSILON), "tools offered and wanted by no one fall to %.2f: %.2f" % [EconomyBalance.WOOD_PRICE_EPSILON, TownMarket.get_price(glut, "tools")])
+	# Wants with no supply leave the last price standing.
+	var short: City = town()
+	short.market_prices["tools"] = 7.0
+	holding(short, short.households[0], Building.BUILDING_FARM, Vector2i(28, 4))
+	give(short, short.households[0], "food", 3000)
+	TownMarket.hold(short)
+	_check(is_equal_approx(TownMarket.get_price(short, "tools"), 7.0), "wanted with none offered, the last price stands: %.2f" % TownMarket.get_price(short, "tools"))
 
 func test_nothing_trades_for_nothing() -> void:
 	var city: City = town()

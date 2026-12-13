@@ -276,27 +276,38 @@ static func hold(city: City) -> void:
 				reading["community_offered"] = int((offers[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 				reading["community_wanted"] = int((wants[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 			FamilyMarket.note_good(city, good, reading)
-		if supply <= 0 or demand <= 0:
+		# With no supply the last price stands (base worth before there was one). C1c: under family_market
+		# supply with no paying demand is priced (FamilyMarket.get_paying_price); without it, no demand
+		# leaves the last price too.
+		var paying: bool = FamilyMarket.is_on(city)
+		if supply <= 0 or (demand <= 0 and not paying):
 			continue
 		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
 		if FamilyMarket.is_uncapped(city, good):
 			# Owner, 2026-12-03: no price caps or floors in bartering. The price is what demand against
-			# supply makes it, so families read how scarce a good is. With no supply or no demand nothing
-			# trades and the last price stands (the `continue` above: base worth before there was one),
-			# and demand and supply here are whole units above zero, so the price is finite. Only the
-			# division by a price is guarded (WOOD_PRICE_EPSILON). Wood under wood_reckoning, every good
-			# under family_market.
+			# supply makes it, so families read how scarce a good is. Only the division by a price is
+			# guarded (WOOD_PRICE_EPSILON). Wood under wood_reckoning, every good under family_market.
 			price = FamilyMarket.get_uncapped_price(good, demand, supply)
+		# What each buys for food (WOOD4 S3: wood a family pays for in work counts in demand, not in what
+		# it buys), and the units paid for in work.
+		var buying: Dictionary = {}
+		var in_work: int = 0
+		for id: int in ids:
+			var wanted_units: int = int((wants[id] as Dictionary).get(good, 0))
+			if good == "wood" and FamilyWood.is_work_on(city) and by_id.has(id):
+				var household: Household = by_id[id]
+				var for_food: int = int(floor(float(maxi(0, get_want(city, household, good) - FamilyWood.get_work_want(city, household))) * get_market_share(household)))
+				in_work += maxi(0, wanted_units - for_food)
+				wanted_units = for_food
+			buying[id] = wanted_units
+		if paying:
+			# C1c: the price paying demand makes, not wants no one can pay for.
+			price = FamilyMarket.get_paying_price(good, supply, buying, in_work, budget, ids, price)
 		city.market_prices[good] = snappedf(price, 0.01)
 		var effective: Dictionary = {}
 		var wanted: int = 0
 		for id: int in ids:
-			var wanted_units: int = int((wants[id] as Dictionary).get(good, 0))
-			# WOOD4 S3: wood a family pays for in work counts in the demand above, not in what it buys.
-			if good == "wood" and FamilyWood.is_work_on(city) and by_id.has(id):
-				var household: Household = by_id[id]
-				wanted_units = int(floor(float(maxi(0, get_want(city, household, good) - FamilyWood.get_work_want(city, household))) * get_market_share(household)))
-			var can: int = mini(wanted_units, int(floor(float(budget[id]) / price)))
+			var can: int = mini(int(buying[id]), int(floor(float(budget[id]) / price)))
 			if can > 0:
 				effective[id] = can
 				wanted += can

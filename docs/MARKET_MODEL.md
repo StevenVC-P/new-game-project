@@ -1,6 +1,6 @@
 # Market Model
 
-How a town's market day sets prices, and what families bring to it and want from it. Owner direction: prices come from supply and demand, and each family works out its demand from its own current and future needs (2026-12-03, restated 2026-12-12). No price caps or floors in bartering. The player never sets a price; the player's levers change supply and demand (what is built, what the store releases, the compact's rate, what the community buys or sells), and prices carry the consequences.
+How a town's market day sets prices, and what families bring to it and want from it. Owner direction: prices come from supply and demand (under the family market, the demand buyers can pay for), and each family works out its demand from its own current and future needs (2026-12-03, restated 2026-12-12). No price caps or floors in bartering. The player never sets a price; the player's levers change supply and demand (what is built, what the store releases, the compact's rate, what the community buys or sells), and prices carry the consequences.
 
 Under a compact, once a month (`TownMarket.hold`), families barter what they hold beyond their own needs. Food is the medium of payment: a good's price is in food. Goods stay in the one store; only whose they are changes.
 
@@ -22,7 +22,10 @@ Built in milestones on `feature/family-market`. Each milestone is measured again
 - *tools:* its holding's upkeep over the horizon when it keeps the holding up, less what its own toolmaking brings.
 - its sites' and workshop's needs, as today.
 
-It offers what it holds beyond its keep, and wants what its keep is short of, as far as its food beyond its own keep pays. Every good's price is worth × √(demand ÷ supply) with no cap or floor; only a division by a price is guarded. A trade whose payment rounds to no food doesn't happen.
+It offers what it holds beyond its keep, and wants what its keep is short of, as far as its food beyond its own keep pays. Every good's price is worth × √(paying demand ÷ supply) with no cap or floor; only a division by a price is guarded. A trade whose payment rounds to no food doesn't happen.
+- *Paying demand* (C1c, 2026-12-13, director's call within C1). A want a buyer's food can't pay for is a want, not demand. At a price p, each buyer's demand is what it would buy, limited by what its food beyond its keep pays at p (the trade's own limit); wood paid for in work counts whole. Paying demand falls as the price rises, so the price is where p = worth × √(paying demand at p ÷ supply), found by bisection (`FamilyMarket.get_paying_price`). When buyers can pay the price every want makes, that is the price, as before. Before this, one spare tool against forty wants no one could pay priced tools at 6.3 times their worth, and families left their work for toolmaking on that price (`docs/market/MARKET_MEASURE.md`, C1b).
+- *Supply no one pays for* falls by the same rule. With no paying demand at all the price goes to the lowest a division may take (`WOOD_PRICE_EPSILON`, 0.01 food). That is the existing guard, not a floor on what a good fetches.
+- *Wants with no supply* leave the last price standing (the good's worth before any market day priced it). This is the one stale case left: M2 still reads that price until a good is offered again.
 
 **M2: supply follows price** (meta `market_work`, needs `family_market`). Once the market has priced a good, a family weighing a trade (`FamilyInitiative.get_work_desire`, and so the occupation review) counts what its goods fetch: `MARKET_PRICE_WEIGHT` (2.0) for each doubling over their worth, as much against for each halving. The "others already make it" head counts give way to the price, since they guessed the same thing from how many make it, and they are why toolmakers never rose (TOOLW). Before any market day has priced a good, families judge by who else does the work. Food work keeps its own terms: food is what goods are paid in.
 

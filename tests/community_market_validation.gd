@@ -12,11 +12,13 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const Reference = preload("res://tests/tool_reserve_reference_town.gd")
 
 const HOME: Vector2i = Vector2i(10, 5)
-# The TOOLR reference town played 150 days under the family market's metas at fa0c584, the build before
-# C1b (printed there by the same fingerprint): with community_market off, play is unchanged.
+# The TOOLR reference town played 150 days under the family market's metas with community_market off.
+# Pinned first at fa0c584, the build before C1b (7d02d711... and 05b19a11...), and held through C1b
+# (69d5698); re-pinned at C1c, which changes the family market's price on purpose (paying demand,
+# FamilyMarket.get_paying_price). With family_market off the TOOLR pins (tool_reserve_validation) hold.
 const PINS: Dictionary = {
-	"family_market": "7d02d7117993513cdc54c985dd853524",
-	"family_market,market_work,market_worth": "05b19a116c82dc7b1168438297a55183",
+	"family_market": "c6f263a5c02ec659a71564dff0343a3d",
+	"family_market,market_work,market_worth": "6d2582f33ad35c693ecec47037b4b5fb",
 }
 
 var failure_count: int = 0

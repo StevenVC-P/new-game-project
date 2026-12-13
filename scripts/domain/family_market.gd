@@ -34,10 +34,48 @@ static func is_on(city: City) -> bool:
 static func is_uncapped(city: City, good: String) -> bool:
 	return is_on(city) or (good == TownInfluence.ACTIVITY_WOOD and FamilyWood.is_on(city))
 
-# The price demand and supply make, uncapped: no trade is offered unless both are above zero, so the
-# ratio is finite.
+# The price demand and supply make, uncapped: supply is above zero (no price without it), so the ratio
+# is finite; no demand reads as the lowest price a division may take (WOOD_PRICE_EPSILON).
 static func get_uncapped_price(good: String, demand: int, supply: int) -> float:
 	return maxf(snappedf(TownMarket.get_base_price(good) * sqrt(float(demand) / float(supply)), 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
+
+# C1c: the price paying demand makes. A want a buyer's food can't pay for is a want, not demand: at a
+# price p each buyer's demand is what it would buy, limited by what its food budget pays at p (the
+# trade's own limit, TownMarket.hold), plus units paid for in work. Paying demand falls as the price
+# rises, so the price is where p = worth * sqrt(paying demand at p / supply), the same rule as before,
+# found by bisection (deterministic). `unpaid_price` is the price from every want: when buyers can pay
+# it, it is the price, as before. With no paying demand at all the price falls to the lowest a
+# division may take (WOOD_PRICE_EPSILON, the existing guard; not a floor on what a good fetches).
+# Before C1c one spare tool against forty wants no one could pay priced tools at 6.3 times their worth
+# (fertile_valley_s2, docs/market/MARKET_MEASURE.md).
+const PAYING_PRICE_STEPS: int = 40
+
+static func get_paying_price(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], unpaid_price: float) -> float:
+	var low: float = EconomyBalance.WOOD_PRICE_EPSILON
+	var high: float = unpaid_price
+	if high <= low or get_paying_gap(good, supply, buying, in_work, budget, ids, high) >= 0.0:
+		return high
+	if get_paying_gap(good, supply, buying, in_work, budget, ids, low) < 0.0:
+		return low
+	for step in range(PAYING_PRICE_STEPS):
+		var middle: float = (low + high) * 0.5
+		if get_paying_gap(good, supply, buying, in_work, budget, ids, middle) >= 0.0:
+			low = middle
+		else:
+			high = middle
+	return maxf(snappedf(low, 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
+
+# How far the price paying demand at `price` makes lies above `price` (falls as `price` rises).
+static func get_paying_gap(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> float:
+	return TownMarket.get_base_price(good) * sqrt(float(get_paying_demand(buying, in_work, budget, ids, price)) / float(supply)) - price
+
+static func get_paying_demand(buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> int:
+	var demand: int = in_work
+	for id: int in ids:
+		var units: int = int(buying.get(id, 0))
+		if units > 0:
+			demand += mini(units, int(floor(maxf(0.0, float(budget[id])) / price)))
+	return demand
 
 static func get_horizon_days(household: Household) -> int:
 	return FamilyWood.get_horizon_days(household)
