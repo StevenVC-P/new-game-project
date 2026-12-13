@@ -6,7 +6,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 
 ## Current Objective
 
-0. **The cities direction** (owner, 2026-12-12; `docs/CITIES_DIRECTION.md`): families build everything; the player decides on culture, markets and the military; production lines and towns growing into cities. Its milestone roadmap (C0–C7) waits for the owner's approval. C0, retiring the builder mode, is approved and built on `feature/cities-direction`; the C5 brief (grouped families) is authorized. C1, fixing the family market, comes first.
+0. **The cities direction** (owner, 2026-12-12; `docs/CITIES_DIRECTION.md`): families build everything; the player decides on culture, markets and the military; production lines and towns growing into cities. Its milestone roadmap C0–C7 is approved and authorized (owner, 2026-12-12: "love it, go for all of it"). C0, retiring the builder mode, is built. C1, fixing the family market, is next; the C5 brief is written alongside. Each milestone is measured before it becomes the default, and merges into `develop` still take the owner's confirmation.
 1. **Playtest the integrated build** (`docs/PLAYTEST_PLAN.md`). The sprint is ended (lock removed) and integrated (`docs/sprint/INTEGRATION_PLAN.md`, steps 0–9 done; step 5, the calling card's tools line, is the owner's call). Nothing from the sprint has been played by a person yet. The 2026-11-19 autosave is in `saves_backup_2026-12-12/` beside `saves/` (Godot's user folder), so the playtest starts fresh.
 2. **The family market** (owner, 2026-12-12: "follow the proposed plan"; `docs/MARKET_MODEL.md`, on `feature/family-market`). Prices come from supply and demand alone, and each family works out its demand from its own current and future needs. Milestones behind the meta `family_market`: M1, families reckon every good over their values' horizon and no price is capped; M2, supply follows price (work choice weighs what a trade's goods fetch); M3, the player reads why a good is dear or cheap. Each is measured before it is offered as the default.
 
@@ -22,7 +22,6 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 
 ## Open Owner Decisions
 
-1. **Approve the cities roadmap** (`docs/CITIES_DIRECTION.md`, C0–C7, each with a playable target). *Recommended:* approve, starting with C1.
 2. **`calling_tools_cost` for the playtest** (integration step 5). It changes only what the calling card says; LEAD3 found it accurate. *Recommended:* on.
 3. **What leading should add** (LEAD1). Leading adds little over leaving a town alone; penalising neglect felt unfair to half-engaged players (LEAD5–6). *Recommended:* let the family market answer it first. A town whose prices tell it what is short gives the player choices with visible costs.
 4. **Push `develop` to `origin`** after the integration. It exists on one disk. *Recommended:* yes (the owner pushes; `AGENTS.md`).
@@ -33,6 +32,7 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 ## Decisions Made (don't re-litigate without the owner)
 
 - **Families build everything; the player decides on culture, markets and the military** (2026-12-12, `docs/CITIES_DIRECTION.md`). The builder mode is retired and archived, not deleted. The player commissions commons and opens land, and families pick the site and build. Grouped families: brief now, build once towns pass about 300 people. The map grows by districts beside the core map.
+- The cities roadmap C0–C7 is approved, all of it (2026-12-12).
 - Families lead by default (2026-11-21).
 - **No price caps or floors in bartering; families plan needs 1, 3, 6 or 12 months ahead by their values and trade, sell or share what they hold beyond that** (2026-12-03). The player never sets a price or a wage; the player's levers change supply and demand (2026-12-12).
 - Winter options W1, W2 and W4 are player settings, unlocked by their problem; the community's wood is the player's to sell, barter, donate or offer (2026-12-03).

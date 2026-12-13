@@ -1,6 +1,6 @@
 # Cities Direction
 
-**Owner direction, 2026-12-12.** It replaces the builder direction (2026-11-16, now `docs/archive/BUILDER_DIRECTION.md`) and extends families-lead play (`docs/FAMILIES_LEAD_PLAY.md`, 2026-11-21). The milestone roadmap below waits for the owner's approval, except C0 (approved and built on `feature/cities-direction`) and the C5 brief (authorized).
+**Owner direction, 2026-12-12.** It replaces the builder direction (2026-11-16, now `docs/archive/BUILDER_DIRECTION.md`) and extends families-lead play (`docs/FAMILIES_LEAD_PLAY.md`, 2026-11-21). The milestone roadmap below is approved (owner, 2026-12-12: "love it, go for all of it"): C0–C7 are authorized, built in order, each measured on and off before it becomes the default. C0 is built.
 
 ## The direction in the owner's words
 
