@@ -92,6 +92,12 @@ var own_clothing_worn: int = 0
 # "broken", jars broken in the store; "break_owed", the fraction of a jar's breaking carried to
 # tomorrow (TownFood.break_jars, as food_spoil_owed carries spoiling). Empty while nothing is made.
 var pottery: Dictionary = {}
+# The iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md): its stage (0 off, 1 C3a), set from the meta
+# "c3_iron" on the month step or by the Town rules trial toggle, and its tallies ("made" by source,
+# "worked" by toolmakers, the "month"'s and "last_month"'s, "last_made_day"). Plain values; an old save
+# loads with the line off and empty.
+var iron_line_stage: int = 0
+var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
 # Goods into (+) and out of (-) the store, by good and cause, so a check can hold the store to what
@@ -1533,6 +1539,14 @@ func apply_building_production(building: Building):
 		output_amount = mini(output_amount, maxi(0, FamilyInitiative.NO_USE_STOCK - get_need_good_amount(Industries.POTTERY)))
 	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
 		output_amount = woodland.take_timber(building, output_amount)
+	# The iron line (C3a, under "c3_iron"; IronLine): a smelter digs its own ore and fells its own
+	# charcoal's wood, and makes none in winter; a toolmaker works the iron it can draw first, five tools
+	# a bar, and wood tools with the rest of its day.
+	var smelts: bool = IronLine.is_bloomery(building)
+	if output_amount > 0 and smelts:
+		output_amount = IronLine.self_supply(self, building, output_amount)
+	if output_amount > 0 and IronLine.is_toolmaker(building) and IronLine.is_on(self):
+		output_amount = IronLine.work_iron(self, building, output_amount)
 	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
 	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):
 		output_amount = TownHarvest.take(self, building, output_amount)
@@ -1542,7 +1556,8 @@ func apply_building_production(building: Building):
 		if chain.is_empty():
 			return
 		var made: int = apply_input_output_production(str(chain["output"]), output_amount, chain["inputs"], building)
-		if TownDeposits.draws_on_deposit(building):
+		# A smelter dug its ore already, ORE_PER_IRON a bar (IronLine.self_supply).
+		if TownDeposits.draws_on_deposit(building) and not smelts:
 			TownDeposits.extract(self, building, made)
 		# A catch comes out of the town's fish or game (TownLand, sprint S13).
 		land.note_catch(building, made)
@@ -1554,6 +1569,8 @@ func apply_building_production(building: Building):
 			var by_source: Dictionary = pottery.get("made", {})
 			by_source[building.type] = int(by_source.get(building.type, 0)) + made
 			pottery["made"] = by_source
+		elif smelts:
+			IronLine.note_made(self, building, made)
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):
@@ -1639,6 +1656,8 @@ func get_base_building_output_amount(building_type: String) -> float:
 		return EconomyBalanceScript.WEAVER_CLOTHING_PER_DAY
 	if building_type == Building.BUILDING_POTTER:
 		return EconomyBalanceScript.POTTER_POTTERY_PER_DAY
+	if building_type == Building.BUILDING_BLOOMERY:
+		return EconomyBalanceScript.BLOOMERY_SELF_IRON_PER_DAY
 	if building_type == BUILDING_TOOLMAKER:
 		return EconomyBalanceScript.TOOLMAKER_TOOLS_PER_DAY
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:

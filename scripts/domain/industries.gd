@@ -24,7 +24,8 @@ const META_NEEDS: String = "ind1_needs"
 const META_POTTERY: String = "ind1_pottery"
 const POTTERY: String = "pottery"
 # The trades that exist only under a meta, and the meta each needs.
-const TRADE_META: Dictionary = {"weaver": META_CLOTH, "potter": META_POTTERY}
+# The bloomery (C3a) is IronLine's, under its meta "c3_iron".
+const TRADE_META: Dictionary = {"weaver": META_CLOTH, "potter": META_POTTERY, "bloomery": IronLine.META}
 # The good each such trade works, and the home ladder need its own home would meet.
 const TRADE_INPUT: Dictionary = {"weaver": "wool", "potter": "wood"}
 const TRADE_OWN_NEED: Dictionary = {"weaver": "clothing", "potter": "goods"}

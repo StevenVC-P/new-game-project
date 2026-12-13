@@ -96,7 +96,8 @@ const TIMBER_FAILING_SHARE: float = 0.5
 # "no_land_failing_review" only wood work reads its land.
 const LAND_FAILING: String = "land_failing"
 const LAND_FAILING_REVIEW: String = "land_failing_review"
-const LAND_FAILING_KINDS: Array[String] = ["woods", "water", "pasture"]
+# Smelting (C3a, "iron") too: ore or trees for charcoal failing.
+const LAND_FAILING_KINDS: Array[String] = ["woods", "water", "pasture", "iron"]
 
 static func is_on(city: City) -> bool:
 	return city.influence.enabled and city.influence.reconsider_work

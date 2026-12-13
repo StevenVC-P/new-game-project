@@ -78,6 +78,8 @@ const GOOD_DISPLAY_NAMES: Dictionary = {
 	"clothing": "Clothing",
 	"wool": "Wool",
 	"pottery": "Pottery",
+	# C3a (meta "c3_iron"; IronLine): bar iron meets no need; the toolmaker works it into tools.
+	"iron": "Iron",
 }
 
 # Future goods planned in the demand model include wheat, bread, fish, planks,

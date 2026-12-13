@@ -284,6 +284,9 @@ func get_land_factor(building: Building) -> float:
 	# Stone or clay work: the deposit left underfoot, which every unit taken changes (TownDeposits).
 	if get_reach_kind(building.type) == STONE or get_reach_kind(building.type) == CLAY:
 		return TownDeposits.get_factor(city, building)
+	# Smelting (C3a): the ore underfoot and the trees it may fell for its charcoal (IronLine).
+	if get_reach_kind(building.type) == IRON:
+		return TownDeposits.get_factor(city, building) * city.woodland.get_felling_factor(building)
 	if is_shared(get_reach_kind(building.type)):
 		var key: int = get_shared_reach_key()
 		if _shared_reach_key != key:
@@ -308,6 +311,9 @@ const STONE: String = "stone"
 # And "clay": the clay under a brickworks or clay pit (sprint S5), or a potter's kiln or firing pit
 # (IND1b).
 const CLAY: String = "clay"
+# And "iron": the ore under a bloomery or smelting hearth (C3a, meta "c3_iron"), with the trees in reach
+# that it fells for charcoal, as a woodcutter fells.
+const IRON: String = "iron"
 
 static func get_reach_kind(building_type: String) -> String:
 	match BuildingTiers.get_base_type(building_type):
@@ -323,6 +329,8 @@ static func get_reach_kind(building_type: String) -> String:
 			return STONE
 		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
 			return CLAY
+		Building.BUILDING_BLOOMERY:
+			return IRON
 	return ""
 
 # What a workplace of this type would make at `origin`. Its land is shared: every tile also in reach
@@ -344,6 +352,8 @@ func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i,
 		return city.woodland.estimate_felling_factor_at(origin, size)
 	if kind == STONE or kind == CLAY:
 		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind)
+	if kind == IRON:
+		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind) * city.woodland.estimate_felling_factor_at(origin, size)
 	var full: int = EconomyBalance.HUNTER_FULL_WOODS_TILES
 	match kind:
 		"water":

@@ -139,6 +139,8 @@ static func get_wants(city: City, household: Household) -> Dictionary:
 	if city.has_meta(WORKSHOP_INPUTS_AT_MARKET):
 		for good: String in get_workshop_inputs_beyond_shown(city, household):
 			add_want(city, household, good, wants)
+	# C3a hook (meta "c3_iron"): a toolmaker family wants the iron it would work (IronLine). Nothing off.
+	IronLine.add_market_wants(city, household, wants)
 	return wants
 
 static func add_want(city: City, household: Household, good: String, wants: Dictionary) -> void:

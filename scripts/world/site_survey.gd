@@ -55,7 +55,29 @@ static func get_lines(local_map: Array, profile: SettlementSiteProfile) -> Array
 		lines.append("Stone/ore: none nearby")
 	# Clay for bricks, by the water (sprint S5).
 	lines.append("Clay: " + ("%s by the water" % TownDeposits.describe_quality(TownDeposits.get_best_factor(local_map, TownDeposits.CLAY)) if deposits.has(TownDeposits.CLAY) else "none"))
+	lines.append(_iron_text(local_map, deposits.has(TownDeposits.IRON)))
 	return lines
+
+# Iron for tools under the iron trial (C3a, IronLine; docs/TOOLS_LINE_BRIEF.md, owner call 1): a
+# smelter stands on the ore and burns charcoal from woods within IRON_WOODS_REACH (the placement's woodcutter radius). Without ore the
+# town's iron can only be bought.
+const IRON_WOODS_REACH: int = 5
+
+static func _iron_text(local_map: Array, has_ore: bool) -> String:
+	if not has_ore:
+		return "Iron: no iron in reach (under the iron trial, iron for tools must be bought from traders)"
+	for y in range(local_map.size()):
+		for x in range((local_map[y] as Array).size()):
+			if TownDeposits.is_deposit(local_map[y][x], TownDeposits.IRON) and _has_trees_near(local_map, Vector2i(x, y), IRON_WOODS_REACH):
+				return "Iron: ore with woods by it (under the iron trial, a family could smelt it)"
+	return "Iron: ore, but no woods by it to burn for charcoal"
+
+static func _has_trees_near(local_map: Array, at: Vector2i, reach: int) -> bool:
+	for y in range(maxi(0, at.y - reach), mini(local_map.size(), at.y + reach + 1)):
+		for x in range(maxi(0, at.x - reach), mini((local_map[y] as Array).size(), at.x + reach + 1)):
+			if (local_map[y][x] as Dictionary).get("has_trees", false) == true:
+				return true
+	return false
 
 # The kind of water most of the town's water is.
 static func _water_text(water_kinds: Dictionary) -> String:

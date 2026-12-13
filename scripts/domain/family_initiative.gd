@@ -42,7 +42,7 @@ const SHORTAGE_WEIGHT: float = 4.0
 # deters where the land is poor or the work yields less by nature.
 const LAND_WEIGHT: float = 3.0
 const LAND_SITE_TILES: float = 8.0
-const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot"}
+const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot", "iron": "little good ore underfoot, or the trees to burn for it are far off"}
 # A good the town only goes without (wool, for clothing; goods to come) pulls less than what it
 # lives on (the food, wood and tools terms of get_work_desire, 1.5 to 3 each): no one making it,
 # the need it meets going unmet, and each other family already making it.
@@ -605,6 +605,9 @@ static func get_shortage(city: City, good: String) -> float:
 	# workshop using it its use is nothing anyway, so the default game is unchanged.
 	if EconomyBalance.WORKED_BEFORE_USE.has(good):
 		return 0.0
+	# Iron (C3a) is never an essential shortage either: a toolmaker without it works wood, as before.
+	if good == IronLine.IRON:
+		return 0.0
 	var making: float = 0.0
 	if count_producers(city, good) > 0:
 		if not city.has_meta("shortage_counts_deficits"):
@@ -756,6 +759,9 @@ static func count_use(city: City, good: String, days: int) -> float:
 	# The hearths' wood over the coming days, season by season (TownFuel).
 	if good == TownInfluence.ACTIVITY_WOOD:
 		use += TownFuel.get_need_over(city, days)
+	# The toolmakers work iron under the iron line (C3a; 0 off).
+	if good == IronLine.IRON:
+		use += IronLine.get_toolmaker_use(city, days)
 	for building: Building in city.buildings:
 		if good == TownInfluence.ACTIVITY_TOOLS and building.needs_maintenance() and building.receives_maintenance:
 			var working_days: int = days - building.upkeep_grace_days
