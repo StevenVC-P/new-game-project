@@ -62,8 +62,9 @@ extends SceneTree
 #   while the stores can spare it, newcomers and settlers' homes while there is food and no one is
 #   leaving, calling work while food holds and the cost its card shows allows it (FL2; with
 #   --meta=no_calling_cost while food holds, as in FL1); at the
-#   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom),
-#   led_wise (led, answering as wise). Every other player leaves petitions to lapse. To take the
+#   autumn council holds back stores for winter, releasing them in spring, and takes up a wisdom;
+#   with --meta=c2_commissions it commissions a storehouse at a council while the town has none,
+#   C2a), led_wise (led, answering as wise). Every other player leaves petitions to lapse. To take the
 #   wise player's choices apart: --meta=wise_refuses_callings, --meta=wise_keeps_release.
 #   Standing policies (POL1a, TownPolicies; set --meta=pol1a_policies), weekly: policy (at each
 #   unlock sets the wise player's rules, answers what they pass up as wise does, and tightens a rule
@@ -743,8 +744,24 @@ static func answer_petitions(city: City, state: Dictionary, how: String) -> void
 			if GuidingWisdom.can_choose(city, wisdom) and not GuidingWisdom.is_active(city, wisdom) and GuidingWisdom.choose(city, wisdom):
 				note_act(state, "council_wisdom")
 				break
+		# C2a (meta c2_commissions): the wise player commissions a storehouse at the council; the strict
+		# one never does.
+		if how == "wise" and wise_commission(city):
+			note_act(state, "council_commission")
 	TownPetitions.close_council(city)
 	note_act(state, "council")
+
+# A storehouse among the homes (anywhere, if the homes hold no clear ground), once the town has none
+# standing, planned or commissioned (docs/COMMISSIONING_BRIEF.md, Measures).
+static func wise_commission(city: City) -> bool:
+	if not TownCommissions.is_on(city) or TownCommissions.count_open(city) > 0:
+		return false
+	var storehouse: String = Building.BUILDING_STOREHOUSE
+	if city.buildings.any(func(b: Building) -> bool: return b.type == storehouse) or city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.building_type == storehouse):
+		return false
+	# The sites as the town stands, not the Planning page's memo (which can lag a change it doesn't key on).
+	var area: String = TownCommissions.HOMES if not TownCommissions.get_sites(city, storehouse, TownCommissions.get_area(city, TownCommissions.HOMES)).is_empty() else TownCommissions.ANYWHERE
+	return not TownCommissions.commission(city, storehouse, area).is_empty()
 
 # The policy stand-ins' rules (POL1a), set once each kind unlocks: the wise player's (its newcomer,
 # homes and relief days, the rules' starting days), the careless one's (welcome and give at 0 days),

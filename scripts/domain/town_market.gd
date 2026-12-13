@@ -27,7 +27,10 @@ static func get_price(city: City, good: String) -> float:
 # sites still wait for.
 static func get_keep(city: City, household: Household, good: String) -> int:
 	var keep: float = 0.0
-	if good == "food":
+	if FamilyMarket.is_on(city):
+		# Its own needs of food, wood and tools over its planning horizon (FamilyMarket).
+		keep += FamilyMarket.get_need_keep(city, household, good)
+	elif good == "food":
 		keep += HouseholdEconomy.get_daily_need(household) * float(EconomyBalance.MARKET_KEEPS_FOOD_DAYS)
 	elif good == "wood" and FamilyWood.is_on(city):
 		# WOOD2: its hearth's need to winter's end (padded as a thrifty family plans), not a winter's
@@ -161,7 +164,8 @@ static func get_want(city: City, household: Household, good: String) -> int:
 		want = FamilyWood.get_buy_want(city, household)
 	# A family keeping its own holding up wants two upkeeps of tools, short or not (as before TOOLS2;
 	# under "upkeep_tools_reach" while the community is short, get_keep already counts them).
-	if good == "tools":
+	# Under family_market the keep already counts the holding's upkeep over the family's horizon.
+	if good == "tools" and not FamilyMarket.is_on(city):
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		if holding != null and city.get_upkeep_payer(holding) == household:
 			want = maxi(want, 2 * holding.get_maintenance_tool_cost() + get_project_need(city, household, good) - TownLedger.get_share(household, good))
@@ -235,24 +239,39 @@ static func hold(city: City) -> void:
 		for good: String in (offers[household.id] as Dictionary).keys():
 			if not goods.has(good):
 				goods.append(good)
+	# family_market (M3): goods only wanted are read too, so the player sees what no one offers.
+	if FamilyMarket.is_on(city):
+		FamilyMarket.clear_reading(city)
+		for household: Household in ordered:
+			for good: String in (wants[household.id] as Dictionary).keys():
+				if not goods.has(good):
+					goods.append(good)
 	goods.sort()
 	for good: String in goods:
 		var supply: int = 0
 		var demand: int = 0
+		var sellers: int = 0
+		var buyers: int = 0
 		for household: Household in ordered:
-			supply += int((offers[household.id] as Dictionary).get(good, 0))
-			demand += int((wants[household.id] as Dictionary).get(good, 0))
+			var offered_units: int = int((offers[household.id] as Dictionary).get(good, 0))
+			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
+			supply += offered_units
+			demand += wanted_units
+			sellers += 1 if offered_units > 0 else 0
+			buyers += 1 if wanted_units > 0 else 0
+		if FamilyMarket.is_on(city):
+			FamilyMarket.note_good(city, good, {"offered": supply, "wanted": demand, "sellers": sellers, "buyers": buyers})
 		if supply <= 0 or demand <= 0:
 			continue
 		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
-		if good == "wood" and FamilyWood.is_on(city):
-			# Owner, 2026-12-03: no price caps or floors in bartering. Wood's price is what demand against
-			# supply makes it, so families read how scarce it is. With no supply or no demand nothing
+		if FamilyMarket.is_uncapped(city, good):
+			# Owner, 2026-12-03: no price caps or floors in bartering. The price is what demand against
+			# supply makes it, so families read how scarce a good is. With no supply or no demand nothing
 			# trades and the last price stands (the `continue` above: base worth before there was one),
 			# and demand and supply here are whole units above zero, so the price is finite. Only the
-			# division by a price is guarded (WOOD_PRICE_EPSILON). Wood only for now; the rule is for all
-			# bartering, in a later slice.
-			price = maxf(snappedf(get_base_price(good) * sqrt(float(demand) / float(supply)), 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
+			# division by a price is guarded (WOOD_PRICE_EPSILON). Wood under wood_reckoning, every good
+			# under family_market.
+			price = FamilyMarket.get_uncapped_price(good, demand, supply)
 		city.market_prices[good] = snappedf(price, 0.01)
 		var effective: Dictionary = {}
 		var wanted: int = 0
@@ -269,7 +288,7 @@ static func hold(city: City) -> void:
 		if traded <= 0:
 			continue
 		var bought: Dictionary = allocate(effective, wanted, traded, ordered)
-		if good == "wood" and FamilyWood.is_on(city):
+		if FamilyMarket.is_uncapped(city, good):
 			# No trade for nothing (not a price floor: wood still sells at whatever demand and supply make
 			# it): a buyer whose units would be paid for with nothing, the payment rounding to 0 food, does
 			# not trade, as the community's purchase refuses the same (community_buys_wood). The rest are
@@ -461,7 +480,7 @@ static func get_wood_wants(city: City, ordered: Array[Household]) -> Dictionary:
 # against the families' demand makes it, uncapped.
 static func get_sell_price(city: City, demand: int, supply: int) -> float:
 	var price: float = get_price(city, "wood")
-	if FamilyWood.is_on(city):
+	if FamilyMarket.is_uncapped(city, "wood"):
 		if not city.market_last.has("wood") and demand > 0 and supply > 0:
 			price = snappedf(get_base_price("wood") * sqrt(float(demand) / float(supply)), 0.01)
 		price = maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)

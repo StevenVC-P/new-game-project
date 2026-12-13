@@ -46,6 +46,7 @@ extends SceneTree
 #                        once with --till=steward and once with none; prints one "[GROW] TILLPROOF"
 #                        line (land marked and tilled in each) and fails unless steward marks and tills
 #                        land and none does not
+#   --winter=tools       the stand-in turns the tool reserve (W1) on once it unlocks (C1); default none
 #   --wells=dig          under --meta=urb1_water, the stand-in also digs wells (dig_wells); default
 #                        none, the no-wells stand-in
 #   --seasonal           also a SEASON line at each season's end (HARN2): farms and proper workplaces
@@ -133,6 +134,9 @@ var seasonal: bool = false
 var player: String = "growth"
 # "none" or "dig" (URB1a's well-digging stand-in).
 var wells: String = "none"
+# C1: "tools" turns the tool reserve (WinterOptions W1) on once its problem unlocks it, as a player
+# answering its card would; "none" (default) never does.
+var winter: String = "none"
 var till: String = "steward"
 var prove_till: bool = false
 # WOOD2M: the family wood reckoning's readings (a "[GROW] WOOD" line at the end); --wood-readings=off
@@ -187,6 +191,8 @@ func run() -> void:
 			till = argument.trim_prefix("--till=")
 		elif argument.begins_with("--wells="):
 			wells = argument.trim_prefix("--wells=")
+		elif argument.begins_with("--winter="):
+			winter = argument.trim_prefix("--winter=")
 		elif argument == "--wood-readings=off":
 			wood_readings = false
 		elif argument.begins_with("--wood-trace="):
@@ -299,6 +305,8 @@ func on_day(town: City, day: int, state: Dictionary) -> void:
 		boom(town, month_index, state)
 		if wells == "dig":
 			dig_wells(town, state)
+		if winter == "tools" and WinterOptions.is_unlocked(town, WinterOptions.W1) and not WinterOptions.is_on(town, WinterOptions.W1):
+			WinterOptions.set_option(town, WinterOptions.W1, true)
 		(state["fuel_samples"] as Array).append([day, town.fuel_short_days])
 		check_limits(town, day, state)
 		if wood_readings:
@@ -827,7 +835,8 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 		"food_per_working_adult_90d": snappedf(made / maxf(1.0, adults), 0.001),
 		"tools": {"stock": int(town.resources.get("tools", 0)), "community": TownLedger.get_community(town, "tools"), "families": TownLedger.get_shares_total(town, "tools"), "families_by_work": tools_by_work},
 		"proper_workplaces_worked": proper, "by_hand": by_hand, "worn": worn, "toolmakers": toolmakers, "toolmakers_empty": toolmakers_empty,
-		"market_traded": town.market_traded.duplicate()}
+		"market_traded": town.market_traded.duplicate(), "market_prices": town.market_prices.duplicate(),
+		"market_trace": measure_market_trace(town)}
 	# HARN2: who left and died by cause in the year, shelter and homes free, stores, clothing, seasons.
 	m["departures"] = tally_causes(state, "departures")
 	m["deaths"] = tally_causes(state, "deaths")
@@ -1232,6 +1241,33 @@ static func get_hardship_reason(town: City, household: Household) -> String:
 # The last year's departures or deaths by cause: {"people", "families", "by_cause": {cause: {"people",
 # "families"}}} and, for departures, the family's mean contentment, home-ladder endurance and waiting
 # strain (what moved its threshold) and the departures by rung.
+# C1 trace (docs/CITIES_DIRECTION.md): who can pay for food at market or in an emergency sale. The
+# emergency sales are the town's running count; the rest is today's: families with food to spare beyond
+# their keep, the food they hold and keep back, and families holding under a month of their eating.
+static func measure_market_trace(town: City) -> Dictionary:
+	var can_pay: int = 0
+	var budget: float = 0.0
+	var held: int = 0
+	var kept: int = 0
+	var short: int = 0
+	for household: Household in town.households:
+		var spare: float = TownMarket.get_food_budget(town, household)
+		can_pay += 1 if spare >= 1.0 else 0
+		budget += spare
+		held += TownLedger.get_share(household, "food")
+		kept += TownMarket.get_keep(town, household, "food")
+		short += 1 if float(TownLedger.get_share(household, "food")) < HouseholdEconomy.get_daily_need(household) * 30.0 else 0
+	return {"emergency_sales": town.market_emergency_sales, "families_can_pay": can_pay, "food_budget": roundi(budget),
+		"food_held": held, "food_kept": kept, "families_under_month": short, "food_community": TownLedger.get_community(town, "food"),
+		"tools_flows": (town._flows.get("tools", {}) as Dictionary).duplicate(), "occupations": count_occupations(town)}
+
+static func count_occupations(town: City) -> Dictionary:
+	var counts: Dictionary = {}
+	for household: Household in town.households:
+		var work: String = TownDemographics.occupation_of(town, household)
+		counts[work] = int(counts.get(work, 0)) + 1
+	return counts
+
 static func tally_causes(state: Dictionary, kind: String) -> Dictionary:
 	var by_cause: Dictionary = {}
 	var by_rung: Dictionary = {}
