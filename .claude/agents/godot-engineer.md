@@ -20,7 +20,8 @@ You implement exactly one assignment in a household-rooted civilization game (Go
 - `.\scripts\dev\check_gd.ps1 -Changed`: a parse and compile check of the files you changed, about a second each. Use it after every edit burst.
 - `.\scripts\dev\godot_run.ps1 tests/<x>.gd [-ScriptArgs "..."] [-Filter '<regex>']`: one test or sim script. It prints a digest; the full log path is in its first line.
 - `.\scripts\dev\gate.ps1`: the import pass plus every rules test (about five minutes). It is required before you report DONE. `-Filter "<name>*"` gives quick partial runs while you work, but those never count as the gate.
-- `python scripts/dev/project_index.py code <filter>` and `docs/ARCHITECTURE.md`: find code before reading it. Read only the functions you need.
+- `python scripts/dev/project_index.py code <filter>` and `docs/ARCHITECTURE.md`: find code before reading it. Read only the functions you need, with Read's offset and limit, or Grep; never print a whole file through the shell (the guard blocks it).
+- Run the gate once, before your last commit; use `check_gd.ps1 -Changed` and `-Filter` runs while you work. Start anything long with `run_in_background` and wait for its notice; never sleep and poll (`.claude/rules/tokens.md`).
 
 ## Return (and nothing else)
 ```
