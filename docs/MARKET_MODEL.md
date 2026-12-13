@@ -22,9 +22,9 @@ Built in milestones on `feature/family-market`. Each milestone is measured again
 
 It offers what it holds beyond its keep, and wants what its keep is short of, as far as its food beyond its own keep pays. Every good's price is worth × √(demand ÷ supply) with no cap or floor; only a division by a price is guarded. A trade whose payment rounds to no food doesn't happen.
 
-**M2: supply follows price** (next). A family weighing its work counts what that work's goods fetch at market against their worth, so a dear good draws hands to it and a cheap one lets them go.
+**M2: supply follows price** (meta `market_work`, needs `family_market`). Once the market has priced a good, a family weighing a trade (`FamilyInitiative.get_work_desire`, and so the occupation review) counts what its goods fetch: `MARKET_PRICE_WEIGHT` (2.0) for each doubling over their worth, as much against for each halving. The "others already make it" head counts give way to the price, since they guessed the same thing from how many make it, and they are why toolmakers never rose (TOOLW). Before any market day has priced a good, families judge by who else does the work. Food work keeps its own terms: food is what goods are paid in.
 
-**M3: the player reads the market** (after M2). The Overview says which goods are dear or cheap and why, in families' terms ("wood is dear: 9 homes plan short for winter").
+**M3: the player reads the market** (under `family_market`). A card on the Overview, "What the market day said", names each good the last market day found dear (1.5 times its worth or more), cheap (two-thirds or less), or wanted with none offered, with how many families wanted and offered how much ("Tools fetch 2.3 times their worth: 7 families wanted 41, 2 offered 9."). The market day notes these as it reckons (`FamilyMarket.note_good`), so reading the page works nothing out and changes nothing; the notes aren't saved, so a loaded game shows the card from its next market day.
 
 ## Not in scope yet
 

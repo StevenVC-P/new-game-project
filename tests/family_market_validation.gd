@@ -27,6 +27,7 @@ func run_all() -> void:
 	test_tools_price_has_no_floor()
 	test_nothing_trades_for_nothing()
 	test_work_reads_the_price()
+	test_the_market_card()
 	test_a_played_town()
 	if failure_count > 0:
 		push_error("Family market validation failed: " + str(failure_count) + " failure(s)")
@@ -213,6 +214,35 @@ func term(desire: Dictionary, part: String) -> float:
 		if str(t["reason"]).contains(part):
 			return float(t["weight"])
 	return 0.0
+
+# M3: the Overview tells the player what the last market day found dear, cheap or offered by no one,
+# from what the market day noted; reading the page never changes the town.
+func test_the_market_card() -> void:
+	var city: City = town()
+	clamp_case(city)
+	var lines: Array = FamilyMarket.get_card_lines(city)
+	var tools_line: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Tools fetch"))
+	_check(tools_line.size() == 1 and str(tools_line[0]).contains("5 families wanted") and str(tools_line[0]).contains("1 offered"), "dear tools are told with who wanted and who offered: %s" % [lines])
+	_check(str(lines[0]).begins_with("No one offered"), "a good no one offers comes first: %s" % [lines])
+	# The stockpile as the first day places it: a town that never ticked would have it placed by any
+	# first reader (DEF-UI1, no change to play), which is not what this checks.
+	city.logistics.ensure_ready()
+	var before: String = JSON.stringify(GameState.capture_city(city))
+	var cards: Array = SidebarOverviewPage.get_attention(city).filter(func(c: Dictionary) -> bool: return str(c["title"]) == "What the market day said")
+	_check(cards.size() == 1, "the Overview shows the market card")
+	SidebarOverviewPage.build({"city": city})
+	_check(JSON.stringify(GameState.capture_city(city)) == before, "building the Overview leaves the saved town as it was")
+	# Wanted with none offered.
+	var dry: City = town()
+	var buyer: Household = dry.households[0]
+	holding(dry, buyer, Building.BUILDING_FARM, Vector2i(28, 4))
+	give(dry, buyer, "food", 3000)
+	TownMarket.hold(dry)
+	_check(str(FamilyMarket.get_card_lines(dry)).contains("No one offered tools: 1 family wanted"), "a good no one offers is told: %s" % [FamilyMarket.get_card_lines(dry)])
+	# Off, no card.
+	var off: City = town(false)
+	clamp_case(off)
+	_check(SidebarOverviewPage.get_market_card(off).is_empty(), "off, the Overview has no market card")
 
 func test_a_played_town() -> void:
 	var first: City = Reference.make()

@@ -235,13 +235,28 @@ static func hold(city: City) -> void:
 		for good: String in (offers[household.id] as Dictionary).keys():
 			if not goods.has(good):
 				goods.append(good)
+	# family_market (M3): goods only wanted are read too, so the player sees what no one offers.
+	if FamilyMarket.is_on(city):
+		FamilyMarket.clear_reading(city)
+		for household: Household in ordered:
+			for good: String in (wants[household.id] as Dictionary).keys():
+				if not goods.has(good):
+					goods.append(good)
 	goods.sort()
 	for good: String in goods:
 		var supply: int = 0
 		var demand: int = 0
+		var sellers: int = 0
+		var buyers: int = 0
 		for household: Household in ordered:
-			supply += int((offers[household.id] as Dictionary).get(good, 0))
-			demand += int((wants[household.id] as Dictionary).get(good, 0))
+			var offered_units: int = int((offers[household.id] as Dictionary).get(good, 0))
+			var wanted_units: int = int((wants[household.id] as Dictionary).get(good, 0))
+			supply += offered_units
+			demand += wanted_units
+			sellers += 1 if offered_units > 0 else 0
+			buyers += 1 if wanted_units > 0 else 0
+		if FamilyMarket.is_on(city):
+			FamilyMarket.note_good(city, good, {"offered": supply, "wanted": demand, "sellers": sellers, "buyers": buyers})
 		if supply <= 0 or demand <= 0:
 			continue
 		var price: float = get_base_price(good) * clampf(sqrt(float(demand) / float(supply)), EconomyBalance.MARKET_PRICE_MIN, EconomyBalance.MARKET_PRICE_MAX)
