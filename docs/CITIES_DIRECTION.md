@@ -42,6 +42,19 @@ Each one has a playable target (what the owner sees in play), a measure (what de
 
 C5 can be written in parallel with C1–C3, because it changes no code. *Proposed, not an owner decision:* C6 after C5's approval, since districts holding many hundreds of families will likely need grouped families. C7's levies, walls and watch are proposals for what the owner's "military" means.
 
+## Next: the tools line becomes a real line (plan, 2026-12-13)
+
+The next expansion is the economy's: C3's line split across families, which is what moves towns past the tools wall toward cities. Districts (C6) wait for C5's owner calls, as proposed above. Two things block C3's measure, and the plan clears them first.
+
+1. **C1's market has to work.** C3 is measured on it (`docs/TOOLS_LINE_BRIEF.md`, Risks). C1b (the community at market) is merged, off. The smoke runs traced the remaining loss to the price rule. C1c priced from paying demand, which fixed a 6× tool price but trapped prices at 0.01 when nobody could pay. C1d (in progress, `feature/c1b-community-market`): the price moves only on paying demand; with none, the last price stands. Then the 60-town measure, with its targets fixed before running: led and unled stand-ins; the people median not below BASE; hunger deaths not above; fewer tool-crash towns; prices outside 0.05–20× worth in no more than 5% of town-years; a `run.txt` beside the output. Passing it, the market metas get a saved field and become the default offer, which is an owner call.
+2. **Ore towns for the harness.** Only 1 of 222 pool sites has ore with woods (C3a check a). A harness-only seed sweep of the hill and mountain environments finds 15 sites with 8+ iron tiles and 40+ woods within 6. Godot time only, no game code; it runs alongside step 1.
+3. **C3a's measure** on C1's market: the brief's design and targets 1–4 and 6, ore towns against standard ones. It also says whether iron still strands in the smelter's share once the market sees the whole town (C3a smoke). First, a fix the C1b save audit found: the community never offers its iron at market, because its goods list is fixed and iron is no `PRODUCTION` input. The list has to be per town.
+4. **C3b, the line splits** (meta `c3_iron_line`, as briefed). The build can start once C1c merges, since both touch `town_market.gd`, and run alongside step 3. Its measure adds target 5: stages must fail in at least a third of ore towns, at a visible cost.
+5. **C3c, tool kinds by values**, after C3b's measure. Ask the historian before its life and output factors are tuned.
+6. **C4 is chosen from C3's evidence:** cloth, or stone and lime.
+
+Alongside, on their own tracks: C2b (every commons kind, the petition, and first claim on spare builder days for a commission) and C2c (opening land, the step before districts). C2a's measure is in `docs/COMMISSIONING_BRIEF.md`.
+
 ## What this changes in earlier docs
 
 - `docs/GAME_VISION.md`: the one-page description, the Player Role and What Pulls The Player Forward now follow this direction.
