@@ -1709,6 +1709,10 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 	return true
 
 func select_building_type(building_type: String):
+	# Commissioned commons (C2b): with commissions on, the storehouse, watch post, well and hall are
+	# commissioned, never placed, so their keys (T, O), catalog entries and rows pick up nothing.
+	if selected_city_index >= 0 and selected_city_index < cities.size() and TownCommissions.is_retired_tool(cities[selected_city_index], building_type):
+		return
 	selected_building_type = building_type
 	is_placing_building = true
 	block_start_tile = Vector2i(-1, -1)
@@ -1753,6 +1757,11 @@ func try_place_selected_building():
 		queue_redraw()
 		return
 
+	# A commons tool picked up before commissions came on places nothing (C2b).
+	if TownCommissions.is_retired_tool(city, selected_building_type):
+		is_placing_building = false
+		queue_redraw()
+		return
 	var origin: Vector2i = city_hovered_tile
 	if is_placing_home_on_plot(city_hovered_tile):
 		origin = city.construction.get_plot_at(city_hovered_tile)["tile"]

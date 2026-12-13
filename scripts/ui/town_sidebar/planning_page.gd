@@ -5,7 +5,9 @@ extends RefCounted
 # (Designate), shared works paid from the common stores, and a pointer to the appeals that shape
 # families' own choices (Encourage, under Community). While families lead, placing any other
 # building directly is an optional, folded-away Commission; under the classic rules the whole
-# catalog shows. Every entry selects an existing tool; nothing here adds a way to build.
+# catalog shows. Every entry selects an existing tool; nothing here adds a way to build. With
+# commissioned commons on (C2, TownCommissions) the commons are commissioned instead and only roads
+# remain to place.
 
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 
@@ -51,7 +53,14 @@ static func build(context: Dictionary) -> Array:
 
 	blocks.append(get_material_card(city))
 
-	if city.influence.enabled:
+	if TownCommissions.retires_placement(city):
+		# Commissioned commons (C2b): the storehouse, watch post, well and hall are commissioned above,
+		# never placed, and the optional expander that placed a family's building is gone (the owner's
+		# rule). Roads stay the player's to lay.
+		blocks.append({"kind": "heading", "text": "Shared works", "note": "paid from the stores"})
+		blocks.append({"kind": "text", "text": "Roads serve everyone, and you lay them. The town's other common works are commissioned above: families site and build them.", "muted": true})
+		blocks.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return id == TownConstruction.ROAD, false))
+	elif city.influence.enabled:
 		# Families lead: land and what the community holds in common come first; placing a family's
 		# building directly stays possible, folded away as an optional commission.
 		blocks.append({"kind": "heading", "text": "Shared works", "note": "paid from the stores"})
@@ -80,7 +89,9 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_project_blocks(city))
 
 	var keys: Array = []
-	for line: String in ["1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
+	# With commissions on, T (storehouse) and O (watch post) no longer pick up a tool (main.gd).
+	var building_keys: String = "1-0, Q-R, Y, U, H" if TownCommissions.retires_placement(city) else "1-0, Q-R, T, Y, U, O, H"
+	for line: String in [building_keys + " choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})
@@ -90,7 +101,12 @@ static func build(context: Dictionary) -> Array:
 # never a tile. Each area's button shows its clear sites today and, pointed at, lights the area on the
 # map (main.gd reads the hovered button's "lens"); commissions waiting to be sited are listed under it,
 # and ones being built are in Underway.
-const COMMISSION_PURPOSE: Dictionary = {Building.BUILDING_STOREHOUSE: "Keeps food dry under its roof, and shortens the carrying of the workplaces near it."}
+const COMMISSION_PURPOSE: Dictionary = {
+	Building.BUILDING_STOREHOUSE: "Keeps food dry under its roof, and shortens the carrying of the workplaces near it.",
+	Building.BUILDING_WELL: "Drinking water for the homes around it: their daily walk for water shortens. A family sites it where the most walking is saved; a hill takes twice the digging.",
+	Building.BUILDING_WATCH_POST: "A family keeps watch from it, guarding the stores against bands on the road. A family sites it out toward the edge, in sight of the homes.",
+	Building.BUILDING_MEETING_HALL: "Where the village keeps its by-laws; without one they pause. A family sites it central to the homes.",
+}
 
 static func get_commission_blocks(city: City) -> Array:
 	var blocks: Array = []
@@ -98,7 +114,7 @@ static func get_commission_blocks(city: City) -> Array:
 	blocks.append({"kind": "text", "text": "Name the work and roughly where. A family chooses the spot within the area, and builders raise it from the stores as for any site. Point at an area to see it on the map.", "muted": true})
 	var open: int = TownCommissions.count_open(city)
 	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
-	for work: String in TownCommissions.WORKS:
+	for work: String in TownCommissions.get_works(city):
 		var material: String = city.construction.resolve_material(work, ConstructionProject.REQUESTED_BY_PLAYER, "")
 		var cost: Dictionary = EconomyBalance.get_build_cost(work, material)
 		var work_days: float = EconomyBalance.get_build_work_days(work, material)

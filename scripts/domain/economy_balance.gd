@@ -878,6 +878,44 @@ const STOREHOUSE_SITE_HOME_WEIGHT: float = 0.5
 const STOREHOUSE_SITE_HOMES_MAX: int = 12
 const STOREHOUSE_SITE_FERTILE_WEIGHT: float = 1.5
 const STOREHOUSE_SITE_ROAD_WEIGHT: float = 1.0
+# C2b. The petition's area, near the asking family: within this many tiles of its home.
+const COMMISSION_NEAR_RADIUS: float = 6.0
+# A well's site, in tiles of walking a day: the walk it saves the families who would fetch from it
+# rather than the water they use now (TownWater: each one's round trips a day, there and back, over
+# what is nearer here than its nearest water now), counted for the first WELL_PEOPLE people only
+# (beyond them the well queues). A family with no water it can reach counts as walking
+# WELL_SITE_DRY_WALK tiles now. A hill doubles the dig (WELL_HILL_WORK_FACTOR): weighed as
+# WELL_SITE_HILL_WEIGHT tiles a day. Beside a lane (a worn path or a road) the well is on the way;
+# on a worn path it blocks it: WELL_SITE_LANE_WEIGHT either way.
+const WELL_SITE_WALK_WEIGHT: float = 1.0
+const WELL_SITE_DRY_WALK: float = 32.0
+const WELL_SITE_HILL_WEIGHT: float = 4.0
+const WELL_SITE_LANE_WEIGHT: float = 1.0
+# A watch post's site: each tile out from the stockpile (up to COMMISSION_EDGE_FAR) worth
+# WATCH_SITE_DISTANCE_WEIGHT; each home within WATCH_SITE_SIGHT tiles worth WATCH_SITE_HOME_WEIGHT (up
+# to WATCH_SITE_HOMES_MAX); each wooded tile within WATCH_SITE_OPEN_RADIUS blocks the view, costing
+# WATCH_SITE_WOODED_WEIGHT.
+const WATCH_SITE_DISTANCE_WEIGHT: float = 0.5
+const WATCH_SITE_SIGHT: float = 10.0
+const WATCH_SITE_HOME_WEIGHT: float = 0.5
+const WATCH_SITE_HOMES_MAX: int = 12
+const WATCH_SITE_OPEN_RADIUS: int = 2
+const WATCH_SITE_WOODED_WEIGHT: float = 0.25
+# A meeting hall's site: the mean walk from the homes (HALL_SITE_HOME_WEIGHT a tile), the walk from
+# the stockpile (HALL_SITE_HEART_WEIGHT a tile), farmland it would take, and a road at its door.
+const HALL_SITE_HOME_WEIGHT: float = 1.0
+const HALL_SITE_HEART_WEIGHT: float = 0.5
+const HALL_SITE_FERTILE_WEIGHT: float = 1.5
+const HALL_SITE_ROAD_WEIGHT: float = 1.0
+# A finished work that serves a home (a well its family will fetch from) gains that family this much
+# trust (TownSocial.adjust_trust; the brief's quarter step, as a petition's "not now" costs).
+const COMMISSION_SERVED_TRUST: float = 0.25
+# The petition for a commons (TownPetitions.COMMONS): a storehouse is asked for while at least
+# COMMONS_PETITION_OPEN_FOOD food lies in the open and under COMMONS_PETITION_ROOFED_SHARE of the store
+# is under a roof; a well by a family whose water takes POLICY_SIGNAL_WATER_SHARE of its day (the
+# reading the Village signal uses) with no well planned that it would fetch from.
+const COMMONS_PETITION_OPEN_FOOD: float = 150.0
+const COMMONS_PETITION_ROOFED_SHARE: float = 0.5
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
