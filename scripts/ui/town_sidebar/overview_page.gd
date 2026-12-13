@@ -280,6 +280,11 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	if city.trade.is_trader_here():
 		cards.append(get_trader_card(city))
 
+	# The family market (FamilyMarket, M3): what the last market day said about what is short.
+	var market: Dictionary = get_market_card(city)
+	if not market.is_empty():
+		cards.append(market)
+
 	# Families' petitions and the season's council (TownPetitions), where families lead.
 	for petition: Dictionary in TownPetitions.get_cards(city):
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
@@ -923,6 +928,18 @@ static func get_trader_card(city: City) -> Dictionary:
 		muted.append("Last trade: " + city.trade.last_trade_text)
 	var card: Dictionary = make_card(80, SP.TONE_INFO, "A trader is in town", lines, buttons)
 	card["muted"] = muted
+	return card
+
+# Under family_market, the goods the last market day found dear, cheap or offered by no one, read
+# from what the market day noted (FamilyMarket.get_card_lines); empty when nothing stood out.
+static func get_market_card(city: City) -> Dictionary:
+	if not FamilyMarket.is_on(city):
+		return {}
+	var lines: Array = FamilyMarket.get_card_lines(city)
+	if lines.is_empty():
+		return {}
+	var card: Dictionary = make_card(60, SP.TONE_CAUTION, "What the market day said", lines, [])
+	card["muted"] = ["Families keep what they need for the months their values plan ahead, and offer the rest. Prices follow what they want against what they offer."]
 	return card
 
 static func make_card(priority: int, tone: String, title: String, lines: Array, buttons: Array) -> Dictionary:

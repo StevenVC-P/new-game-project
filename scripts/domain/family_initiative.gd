@@ -344,9 +344,12 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				add(terms, -1.5, "the town grows plenty of food")
 		TownInfluence.ACTIVITY_WOOD:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
+			# family_market (M2): once the market prices a good, its price says whether hands are enough.
+			var priced: bool = FamilyMarket.reads_price(city, activity)
+			FamilyMarket.add_price_term(city, activity, terms)
 			if producers == 0 and reads_town:
 				add(terms, 2.5, "no one cuts wood")
-			elif producers >= 2:
+			elif producers >= 2 and not priced:
 				add(terms, -1.5 * (producers - 1), "others already cut wood")
 			if reads_town and get_reachable_wood(city, household) < 20:
 				add(terms, 1.5, "wood is short")
@@ -358,6 +361,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				FamilyWood.add_own_cut_term(city, household, terms)
 		TownInfluence.ACTIVITY_TOOLS:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
+			var priced: bool = FamilyMarket.reads_price(city, activity)
+			FamilyMarket.add_price_term(city, activity, terms)
 			if producers == 0 and not reads_town:
 				pass
 			elif producers == 0 and int(city.resources["tools"]) < 10:
@@ -370,7 +375,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				# has a reason of its own, for itself only. Families' unbacked choice is slice 4's separate arm.
 				if ToolOutlook.is_work_on(city) and household.backed_activity == activity and TownPetitions.is_backed(city, household) and ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS):
 					add(terms, EconomyBalance.TOOL_BACKED_DEFICIT_WEIGHT, "the town backs it, and its workplaces use more tools than are made")
-				else:
+				elif not priced:
 					add(terms, -2.5 * producers, "others already make tools")
 		_:
 			# Any other good (wool, and goods to come): whether anyone makes it, and whether the need
@@ -380,9 +385,11 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			var unmet: String = get_unmet_need(city, activity)
 			# What the town only goes without counts for less as hunger nears.
 			var comfort: float = 1.0 - level
+			var priced: bool = FamilyMarket.reads_price(city, activity)
+			FamilyMarket.add_price_term(city, activity, terms)
 			if producers == 0 and comfort > 0.0 and reads_town:
 				add(terms, COMFORT_NONE_WEIGHT * comfort, "no one makes " + name)
-			elif unmet == "":
+			elif unmet == "" and not priced:
 				add(terms, -COMFORT_OTHERS_WEIGHT * producers, "others already make " + name)
 			if unmet != "" and comfort > 0.0 and reads_town:
 				add(terms, COMFORT_UNMET_WEIGHT * comfort, "the town goes without " + unmet)
