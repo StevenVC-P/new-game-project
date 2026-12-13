@@ -11,7 +11,7 @@ Run git as `git -c safe.directory=* …`. Never commit or write files.
 
 ## Authority order (higher wins)
 1. `docs/GAME_VISION.md`
-2. Owner decisions recorded in `docs/HANDOFF.md` (Decisions Made; Open Owner Decisions stay open until the owner answers) and the decision sections of the direction docs (e.g. `docs/BUILDER_DIRECTION.md`)
+2. Owner decisions recorded in `docs/HANDOFF.md` (Decisions Made; Open Owner Decisions stay open until the owner answers) and the decision sections of the direction docs (e.g. `docs/CITIES_DIRECTION.md`)
 3. `AGENTS.md` Design North Star
 4. System models (`docs/*_MODEL.md`), roadmaps and sprint docs
 

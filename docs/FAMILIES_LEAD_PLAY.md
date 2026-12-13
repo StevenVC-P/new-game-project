@@ -68,7 +68,7 @@ The owner's fun is comparing towns. Later milestones, not the first:
 
 ## First milestone (FL1), the smallest coherent version
 
-1. **Families lead by default again**, with the player building the commons. The builder stays a Town rules choice.
+1. **Families lead by default again**, with the player building the commons. The builder stays a Town rules choice. *(Superseded 2026-12-12: the builder is retired, and the commons become commissioned, `docs/CITIES_DIRECTION.md`.)*
 2. **Petitions v0:** the four kinds above, a pacing governor, expiry, and memory through regard. One sidebar card for the open petition, and its answers.
 3. **Season councils v0:** one screen at each season's start, holding the existing levers (tax, release, priority, wisdom). Levers stay changeable anytime from the Community page.
 4. **Auto-pause** on a petition or council, with a setting.
@@ -83,7 +83,7 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 
 ## What FL1 built
 
-- **Families lead by default again** (`main.gd`, `families_lead_by_default`; `-- --builder` for the builder). Town rules offers both, and a setting for auto-pause.
+- **Families lead by default again** (`main.gd`, `families_lead_by_default`; `-- --builder` for the builder). Town rules offers both, and a setting for auto-pause. *(Since 2026-12-12 Town rules offers families leading only; `--builder` is for development and tests.)*
 - **Petitions** (`TownPetitions`), six kinds. The first four were proposed; a smoke run showed a well-led town got none in two years, because relief, work and land arise only in trouble. Two everyday kinds were added, so a town doing well still brings decisions:
 
 | Kind | Arises when | Answers |
@@ -188,7 +188,7 @@ Matched runs: five site kinds, three starts each (15 towns a player), five years
 4. **The first petition kinds:** relief, land, work, newcomers. *Recommended: these four; others later.*
 5. **Levers at councils:** the big levers are set at councils, still changeable anytime from the Community page. *Recommended: yes. Councils prompt; they don't lock.*
 6. **Unanswered petitions** expire, and the family decides for itself. *Recommended: yes, so the game never waits on the player.*
-7. **The home ladder** runs only in towns the player builds today. Turn it on where families lead too, as the measure of how each home lives. *Recommended: yes.*
+7. **The home ladder** runs only in towns the player builds today *(done since: it runs in every town with a map)*. Turn it on where families lead too, as the measure of how each home lives. *Recommended: yes.*
 8. **`feature/leadership-responses`:** keep it as a reference and don't merge it; its ask records and sidebar work may be reused. *Recommended: yes.*
 
 ## Next decisions for the owner (from the results)

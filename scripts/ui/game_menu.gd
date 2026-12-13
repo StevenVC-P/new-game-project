@@ -93,16 +93,17 @@ func show_pause() -> void:
 	add_button("Quit game", quit_requested.emit)
 	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
 
-# How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families leading is the default for new
-# towns; the player can build the town instead (docs/BUILDER_DIRECTION.md).
+# How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families lead in every town. The builder
+# mode is retired (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): the page no longer offers
+# it, and a town saved under it can switch to families leading here.
 func show_town_rules() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
 	add_title("Town rules: " + String(town_rules["name"]))
 	var lead: bool = bool(town_rules["families_lead"])
-	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead (default)", func() -> void: families_lead_chosen.emit(true))
+	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead", func() -> void: families_lead_chosen.emit(true))
 	add_note("Each family takes up and improves its own work, builds its own home, and decides how hard to work and whether to give way over land. Families bring you petitions, and each season a council sets the town's course. You build what the town holds in common, and lead through the tax, giving back, the priority and guiding wisdom.")
-	var classic_button: Button = add_button(("[x] " if not lead else "[  ] ") + "You build the town", func() -> void: families_lead_chosen.emit(false))
-	add_note("You place every workplace; families live in what you build and say what their homes need. Families' convictions and memories are kept and come back if you switch again.")
+	if not lead:
+		add_note("This town was founded under the builder rules, which are retired: you placed every workplace. Families leading is how every town is run now, and once switched this town stays that way.")
 	if lead:
 		var gathering: bool = str(town_rules.get("town_view", TownInfluence.VIEW_DIRECT)) == TownInfluence.VIEW_GATHERING
 		add_title("How families learn what the town needs")
@@ -116,7 +117,7 @@ func show_town_rules() -> void:
 		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
 		add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
 	add_button("Back", show_pause)
-	(lead_button if lead else classic_button).grab_focus()
+	lead_button.grab_focus()
 
 func show_save() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)

@@ -1,7 +1,7 @@
 extends SceneTree
 
-# The home ladder (HomeLadder; docs/BUILDER_DIRECTION.md, milestone B1): on where the player builds
-# and the town has a map; each day records what a home had (housed, fed, warm, proper work kept in
+# The home ladder (HomeLadder; docs/archive/BUILDER_DIRECTION.md, milestone B1): on wherever
+# the town has a map; each day records what a home had (housed, fed, warm, proper work kept in
 # tools, clothing, household goods), the store's soft goods reaching whole homes best off first; a
 # month counts a need only when the home had it nearly every day; a season of the next rung's needs
 # lifts a home and makes it more content, a season short of its own drops it; a higher rung works

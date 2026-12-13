@@ -83,7 +83,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 .\scripts\run_divergence.ps1 -Label FLP1 -Conditions ordinary -Policies none,careless,led,generous,strict,wise,led_wise -Starts 3 -Years 5 -Extra "--compact=shared --attention-log=<dir>"
 python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5 --label=FLP1
 
-# Home ladder (docs/BUILDER_DIRECTION.md): the rules, then a builder answering the homes' needs against one
+# Home ladder (docs/archive/BUILDER_DIRECTION.md): the rules, then a builder answering the homes' needs against one
 # building only homes, food, wood and tools, and with the ladder off, on 20 real town maps over three years
 # (write to a file, filter for [LADDER]; "-- --days=N --regions=N")
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_ladder_validation.gd

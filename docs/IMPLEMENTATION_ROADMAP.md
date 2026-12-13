@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-> **Superseded as the plan (2026-11-21).** The order of work is `docs/MASTER_ROADMAP.md`, and the current direction is `docs/BUILDER_DIRECTION.md`. This file stays because code and tests cite its milestone sections; read it as history.
+> **Superseded as the plan (2026-11-21).** The order of work is `docs/MASTER_ROADMAP.md`, and the current direction is `docs/CITIES_DIRECTION.md`. This file stays because code and tests cite its milestone sections; read it as history.
 
 *Beyond the first playable village, the proposed order of work is `docs/MASTER_ROADMAP.md` (approved as planning, 2026-11-07).*
 

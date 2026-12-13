@@ -132,8 +132,9 @@ var world_map_data: WorldMapData = null
 # after "--" on the command line) to replay one; tests that look up places by name set
 # use_authored_world for the hand-authored planet.
 var world_seed: int = -1
-# New towns found with families leading, the default again since 2026-11-21 (docs/FAMILIES_LEAD_PLAY.md;
-# "-- --builder" or false founds a town the player builds, docs/BUILDER_DIRECTION.md).
+# New towns found with families leading (docs/FAMILIES_LEAD_PLAY.md). The builder mode is retired
+# (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): "-- --builder" or false still founds one,
+# for development and tests only.
 var families_lead_by_default: bool = true
 # The game pauses itself when a family brings a petition or the season's council sits
 # (TownPetitions), so the player never misses a decision; Town rules turns it off. A setting, not
@@ -1233,8 +1234,8 @@ func found_player_city_at_pending_site() -> bool:
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
 	# Families lead (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md), with petitions and councils; the
-	# player builds what the town holds in common. "--builder" founds a town the player builds
-	# (docs/BUILDER_DIRECTION.md). Either can be switched in the menu.
+	# player builds what the town holds in common. "--builder" founds a town under the retired builder
+	# rules, for development and tests (docs/archive/BUILDER_DIRECTION.md); the menu no longer offers them.
 	var lead: bool = (families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")) and not OS.get_cmdline_user_args().has("--builder")
 	cities.append(founded_city)
 	set_families_lead(founded_city, lead)

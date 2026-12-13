@@ -16,13 +16,13 @@ created: 2026-05-21
 
 ## What it does
 
-A slow, open-ended civilization sandbox. The player builds a settlement for a few founding families on unclaimed frontier land in a world that already has established powers; the families live in it, say what they need, and grow when those needs are met. Families grow into lineages and Houses, settlements grow from hamlet to village to town and beyond, and culture, economy, influence, and conflict shape one another. The current build opens on a world atlas, shows each unclaimed region as a miniature landscape built from the world's geography, and covers founding and the early hamlet; the current direction is the settlement builder (`docs/BUILDER_DIRECTION.md`), and the order of work is `docs/MASTER_ROADMAP.md`.
+A slow, open-ended civilization sandbox. The player leads a settlement of a few founding families on unclaimed frontier land in a world that already has established powers; the families choose their work and build the town, and the player decides on culture, markets and the military. Families grow into lineages and Houses, settlements grow from hamlet to village to town and beyond, and culture, economy, influence, and conflict shape one another. The current build opens on a world atlas, shows each unclaimed region as a miniature landscape built from the world's geography, and covers founding and the early hamlet; the current direction is families building towns that grow into cities (`docs/CITIES_DIRECTION.md`), and the order of work is `docs/MASTER_ROADMAP.md`.
 
 ## Links
 
 - Repository: https://github.com/StevenVC-P/new-game-project
 - Vision: `docs/GAME_VISION.md`
 - Roadmap: `docs/MASTER_ROADMAP.md`
-- Direction: `docs/BUILDER_DIRECTION.md`
+- Direction: `docs/CITIES_DIRECTION.md`
 - Current status and handoff: `docs/HANDOFF.md`
 - Maps: `docs/WORLD_MAP.md`, `docs/REGIONAL_MAP.md`

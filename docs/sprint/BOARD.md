@@ -236,7 +236,7 @@ Final, 2026-12-12. The sprint ran 2026-11-27 to 2026-12-06: 212 commits on `spri
 
 **5. Waiting on you:**
 1. **The market** (owner, 2026-12-12: "follow the proposed plan"). Prices come from supply and demand; each family works out its demand from its current and future needs. Remove the 0.5–2× price clamp for every good, one family demand model for every good (the wood reckoning made general), player levers act only on supply and demand. Built on its own branch after integration, measured, shown before it becomes the default.
-2. **Leadership.** The build plays families-lead by default; `docs/BUILDER_DIRECTION.md` (2026-11-16) made the builder the default. Which one the playtest opens with is the owner's call.
+2. **Leadership.** The build plays families-lead by default; `docs/archive/BUILDER_DIRECTION.md` (2026-11-16) made the builder the default. Which one the playtest opens with is the owner's call.
 3. `calling_tools_cost` on for the playtest (integration step 5). Recommended: yes; it changes only what the card says.
 
 **6. To try:** after integration, the playtest build on develop (`docs/PLAYTEST_PLAN.md`).

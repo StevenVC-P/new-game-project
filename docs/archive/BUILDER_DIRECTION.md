@@ -1,5 +1,7 @@
 # Builder Direction
 
+> **Retired and archived (owner, 2026-12-12).** Families build everything; the player decides on culture, markets and the military (`docs/CITIES_DIRECTION.md`). The builder mode stays in code, dormant, behind `-- --builder` for development and tests. The home ladder (B1) still runs in every town with a map.
+
 Owner, 2026-11-16, after playtest run 1 (an easy town left alone for three years stayed stable and small; "I just felt unneeded"): "we should go back to a city builder or something closer to it from where we are". Of the options offered, the owner chose the combination of a settlement builder with a family texture and a needs-driven builder, to playtest. Proposed and approved the same day, with the owner's answers below; milestone B1 is built on `feature/builder-direction`.
 
 ## The direction in one line
