@@ -26,6 +26,9 @@ const BUILDING_PAVER_YARD: String = "paver_yard"
 const BUILDING_WEAVER: String = "weaver"
 # IND1b (meta "ind1_pottery"; Industries).
 const BUILDING_POTTER: String = "potter"
+# C3a (meta "c3_iron"; IronLine): the bloomery, and the smelting hearth it starts as.
+const BUILDING_BLOOMERY: String = "bloomery"
+const BUILDING_SMELTING_HEARTH: String = "smelting_hearth"
 const BUILDING_STOREHOUSE: String = "storehouse"
 # URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
 const BUILDING_WELL: String = "well"

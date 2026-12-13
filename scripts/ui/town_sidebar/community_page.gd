@@ -360,7 +360,7 @@ static func get_stores(city: City) -> Array:
 static func get_treasury_card(city: City) -> Dictionary:
 	var community: Array[String] = []
 	var own: Array[String] = []
-	for good: String in TownLedger.SHOWN_GOODS:
+	for good: String in TownLedger.get_shown_goods(city):
 		var held: int = TownLedger.get_community(city, good)
 		if held > 0:
 			community.append("%d %s" % [held, good.replace("_", " ")])

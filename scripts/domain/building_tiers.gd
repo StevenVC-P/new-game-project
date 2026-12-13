@@ -28,7 +28,10 @@ const TIER0_TO_TIER1: Dictionary = {
 	"hand_loom": "weaver",
 	# IND1b (meta "ind1_pottery"; Industries): coiled pots fired in an open pit on the clay, before a
 	# potter's kiln. Families are offered it only under the meta (FamilyInitiative.get_occupations).
-	"firing_pit": "potter"
+	"firing_pit": "potter",
+	# C3a (meta "c3_iron"; IronLine): ore dug and smelted with its own charcoal in a pit hearth by the
+	# ore, before a bloomery's shaft furnace. Families are offered it only under the meta.
+	"smelting_hearth": "bloomery"
 }
 
 const DISPLAY_NAMES: Dictionary = {
@@ -49,6 +52,8 @@ const DISPLAY_NAMES: Dictionary = {
 	"weaver": "Weaver's Shed",
 	"firing_pit": "Firing Pit",
 	"potter": "Potter's Kiln",
+	"smelting_hearth": "Smelting Hearth",
+	"bloomery": "Bloomery",
 	"well": "Well",
 	"meeting_hall": "Meeting Hall"
 }

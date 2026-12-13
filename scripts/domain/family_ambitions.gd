@@ -118,11 +118,14 @@ static func land_allows(city: City, building_type: String) -> bool:
 		# IND1b (meta "ind1_pottery"): a potter needs clay to stand on.
 		Building.BUILDING_POTTER:
 			kind = TownDeposits.CLAY
+		# C3a (meta "c3_iron"): a smelter needs ore to stand on.
+		Building.BUILDING_BLOOMERY:
+			kind = TownDeposits.IRON
 	if kind == "" or city.local_map.is_empty():
 		return true
 	for row: Array in city.local_map:
 		for tile: Dictionary in row:
-			if (kind == "water" and tile["type"] == "water") or (kind == "woods" and tile["has_trees"] == true) or (kind == TownDeposits.CLAY and TownDeposits.is_deposit(tile, kind)):
+			if (kind == "water" and tile["type"] == "water") or (kind == "woods" and tile["has_trees"] == true) or ((kind == TownDeposits.CLAY or kind == TownDeposits.IRON) and TownDeposits.is_deposit(tile, kind)):
 				return true
 	return false
 

@@ -24,6 +24,8 @@ const META_NEEDS: String = "ind1_needs"
 const META_POTTERY: String = "ind1_pottery"
 const POTTERY: String = "pottery"
 # The trades that exist only under a meta, and the meta each needs.
+# The bloomery (C3a) is IronLine's: offered while the iron line is on, by its meta or its saved stage
+# (the Town rules trial sets only the stage), in is_offered.
 const TRADE_META: Dictionary = {"weaver": META_CLOTH, "potter": META_POTTERY}
 # The good each such trade works, and the home ladder need its own home would meet.
 const TRADE_INPUT: Dictionary = {"weaver": "wool", "potter": "wood"}
@@ -42,6 +44,8 @@ static func is_pottery_on(city: City) -> bool:
 # wave's own, and those only under their meta.
 static func is_offered(city: City, building_type: String) -> bool:
 	var base: String = BuildingTiers.get_base_type(building_type)
+	if base == Building.BUILDING_BLOOMERY:
+		return city != null and IronLine.is_on(city)
 	if not TRADE_META.has(base):
 		return true
 	return city != null and city.has_meta(str(TRADE_META[base]))

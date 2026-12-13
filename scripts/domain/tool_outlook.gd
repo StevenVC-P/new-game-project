@@ -23,6 +23,12 @@ static func read(city: City) -> Dictionary:
 	var winter_share: float = get_winter_share(city, making_open)
 	# Winter is a quarter of the year.
 	var making: float = making_open * (0.75 + 0.25 * winter_share)
+	# Under the iron line (C3a) the toolmakers work the iron the town holds and its smelters bring in
+	# first, five tools a bar and in winter too, and wood with the rest of their work.
+	var iron_worked: float = 0.0
+	if IronLine.is_on(city):
+		iron_worked = get_iron_worked(city, making_open)
+		making = iron_worked * float(EconomyBalance.TOOLS_PER_IRON) + (making_open - iron_worked / IronLine.get_iron_per_work()) * (0.75 + 0.25 * winter_share)
 	var balance: float = making - use
 	var makers: int = 0
 	var workplaces: int = 0
@@ -36,10 +42,22 @@ static func read(city: City) -> Dictionary:
 	var per_maker: float = 0.0
 	if makers > 0 and workplaces > 0 and use > 0.0:
 		per_maker = (making / float(makers)) / (use / float(workplaces))
-	return {
+	var outlook: Dictionary = {
 		"use": use, "making_open": making_open, "winter_share": winter_share, "making": making, "balance": balance,
 		"tools": tools, "cover_months": cover, "makers": makers, "workplaces": workplaces, "per_maker": per_maker,
 	}
+	if IronLine.is_on(city):
+		outlook["iron_worked"] = iron_worked
+		outlook["iron_line"] = IronLine.describe_for_outlook(city)
+	return outlook
+
+# Iron a month the toolmakers can work, year-averaged (C3a): what their work could take
+# (making_open's work, TOOLMAKER_IRON_PER_DAY for each wood tool's), against the iron in store and
+# what the smelters bring in over a year, spread over its months.
+static func get_iron_worked(city: City, making_open: float) -> float:
+	var could: float = making_open * IronLine.get_iron_per_work()
+	var held: float = float(int(city.resources.get(IronLine.IRON, 0))) + IronLine.get_iron_coming(city, Calendar.DAYS_PER_YEAR)
+	return minf(could, held / float(Calendar.MONTHS_PER_YEAR))
 
 # How much of a winter's toolmaking the community's wood allows. Modelled on the pure TownFuel readers
 # that the workshops' draw is built on (TownFuel.get_reserve_ahead: the hearths' need to winter's end
@@ -171,6 +189,8 @@ static func get_lines(outlook: Dictionary) -> Array:
 		lines.append("Workplaces use about %d tools a month; %s. Over the year that keeps up, but the %d tools in store won't see the winter: it takes about %d." % [roundi(float(outlook["use"])), making, int(outlook["tools"]), ceili(float(outlook["use"]) * EconomyBalance.TOOL_WINTER_MONTHS * (1.0 - float(outlook["winter_share"])))])
 	if float(outlook["per_maker"]) > 0.0:
 		lines.append("One toolmaker keeps about %d workplaces in tools; the town has %d." % [maxi(1, roundi(float(outlook["per_maker"]))), int(outlook["workplaces"])])
+	if str(outlook.get("iron_line", "")) != "":
+		lines.append(str(outlook["iron_line"]))
 	return lines
 
 # The line a newcomer's or settler's card adds, "" when nothing is worth saying.

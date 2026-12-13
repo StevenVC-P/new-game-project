@@ -18,12 +18,17 @@ extends RefCounted
 const STONE: String = "stone"
 const CLAY: String = "clay"
 const LIMESTONE: String = "limestone"
+# Iron (C3a, meta "c3_iron"; IronLine): the ore on rough ground the town maps already hold; a
+# bloomery or smelting hearth must take in at least one tile and digs ORE_PER_IRON a bar.
+const IRON: String = "iron"
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
 # The deposit each workplace (by its tier 1 type) stands on and works.
 # The potter (IND1b, meta "ind1_pottery") works the same clay as the brickworks, a unit a pot.
-const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY}
+const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY, "bloomery": IRON}
 
 static func get_units_per_tile(kind: String) -> int:
+	if kind == IRON:
+		return EconomyBalance.IRON_DEPOSIT_UNITS_PER_TILE
 	return EconomyBalance.CLAY_DEPOSIT_UNITS_PER_TILE if kind == CLAY else EconomyBalance.STONE_DEPOSIT_UNITS_PER_TILE
 
 static func is_deposit(tile: Dictionary, kind: String) -> bool:

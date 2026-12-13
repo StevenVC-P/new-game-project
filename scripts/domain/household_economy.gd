@@ -45,7 +45,8 @@ const RELATED: Dictionary = {
 # Work a family can know (watch posts are not a trade).
 # The weaver (IND1a) and potter (IND1b) are known only where their metas offer them
 # (Industries.is_offered).
-const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter"]
+# The bloomery (C3a) only where the meta "c3_iron" offers it.
+const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter", "bloomery"]
 
 # --- Secondary work ---
 const SECONDARY_STEPS: Array[float] = [0.0, 0.1, 0.2, 0.3]

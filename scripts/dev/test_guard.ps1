@@ -49,8 +49,8 @@ $Lock = Join-Path $Repo ".git\ngg-sprint.lock"
 $Memory = Join-Path $env:USERPROFILE ".claude\projects\d--tmp-repo\memory\note.md"
 
 $Results = New-Object System.Collections.ArrayList
-function Test-Case([string]$Id, [string]$Expect, [string]$Tool, [string]$Value, [string]$Cwd, [string]$Project, [string]$SprintEnv = "") {
-	$ToolInput = if ($Tool -in @("Bash", "PowerShell")) { @{ command = $Value } } else { @{ file_path = $Value; content = "x" } }
+function Test-Case([string]$Id, [string]$Expect, [string]$Tool, [string]$Value, [string]$Cwd, [string]$Project, [string]$SprintEnv = "", [bool]$Background = $false) {
+	$ToolInput = if ($Tool -in @("Bash", "PowerShell")) { @{ command = $Value; run_in_background = $Background } } else { @{ file_path = $Value; content = "x" } }
 	$Json = @{ hook_event_name = "PreToolUse"; tool_name = $Tool; tool_input = $ToolInput; cwd = $Cwd } | ConvertTo-Json -Compress -Depth 4
 	$env:CLAUDE_PROJECT_DIR = $Project
 	$env:NGG_SPRINT = $SprintEnv
@@ -79,6 +79,17 @@ try {
 	Test-Case "O13 push inside sh -c" "deny" "Bash" "sh -c `"git push origin x`"" $O $O
 	Test-Case "O14 push inside `$()" "deny" "Bash" "echo `$(git push)" $O $O
 	Test-Case "O15 delete the guard" "ask" "PowerShell" "Remove-Item .claude/hooks/git_guard.ps1" $O $O
+	# Token habits (owner, 2026-12-13).
+	Test-Case "H1 poll by sleeping" "deny" "PowerShell" "while (-not (Test-Path x.done)) { Start-Sleep -Seconds 60 }; Get-Content progress.txt" $O $O
+	Test-Case "H2 bash sleep" "deny" "Bash" "sleep 120 && tail -3 run.log" $O $O
+	Test-Case "H3 short pause" "pass" "PowerShell" "Start-Sleep -Milliseconds 500; git status" $O $O
+	Test-Case "H4 wait loop in the background" "pass" "Bash" "until [ -f x.done ]; do sleep 30; done" $O $O "" $true
+	Test-Case "H5 whole source file" "deny" "PowerShell" "Get-Content scripts/domain/city.gd" $O $O
+	Test-Case "H6 whole doc by cat" "deny" "Bash" "cat docs/HANDOFF.md" $O $O
+	Test-Case "H7 limited read" "pass" "PowerShell" "Get-Content scripts/domain/city.gd -TotalCount 40" $O $O
+	Test-Case "H8 piped read" "pass" "Bash" "cat docs/HANDOFF.md | grep Gate" $O $O
+	Test-Case "H9 heredoc writing a file" "pass" "Bash" "cat > notes.md <<'EOF'" $O $O
+	Test-Case "H10 log read" "pass" "PowerShell" "Get-Content test-logs/run.log -Tail 20" $O $O
 	Test-Case "O16 read-only chain" "pass" "Bash" "git status && git log --oneline -3" $O $O
 	Test-Case "O17 branch -D" "deny" "Bash" "git branch -D feature/x" $O $O
 	Test-Case "O18 worktree remove --force" "deny" "Bash" "git worktree remove --force `"$Dev`"" $O $O
