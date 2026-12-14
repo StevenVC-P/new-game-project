@@ -790,9 +790,22 @@ func measure_iron(town: City, state: Dictionary) -> Dictionary:
 	var building_one: int = 0
 	for project: ConstructionProject in town.construction.projects:
 		building_one += 1 if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_BLOOMERY else 0
-	return {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
+	var iron: Dictionary = {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
 		"held": int(town.resources.get(IronLine.IRON, 0)), "held_community": TownLedger.get_community(town, IronLine.IRON), "first_smelter_day": int(state.get("first_smelter_day", -1)),
 		"iron_tiles": count_iron_tiles(town)}
+	# C3b (c3_iron_line): the mines and colliers standing and worked by kind, ore and charcoal made, bars of
+	# bought inputs, and last month's line note.
+	if IronLine.is_split(town):
+		var stages: Dictionary = {}
+		for building: Building in town.buildings:
+			if IronLine.is_mine(building) or IronLine.is_collier(building):
+				var key: String = building.type + ("" if building.has_worker() else "_empty")
+				stages[key] = int(stages.get(key, 0)) + 1
+		var last: Dictionary = town.iron_line.get("last_month", {})
+		iron.merge({"stages": stages, "ore_made": int(town.iron_line.get("ore_made", 0)), "charcoal_made": int(town.iron_line.get("charcoal_made", 0)),
+			"made_bought": int(town.iron_line.get("made_bought", 0)), "bought_days": int(last.get("bought_days", 0)), "self_days": int(last.get("self_days", 0)),
+			"waits": {"ore": int(last.get("wait_ore", 0)), "charcoal": int(last.get("wait_charcoal", 0)), "iron": int(last.get("wait_iron", 0)), "smith": int(last.get(IronLine.SMITH_WAITS, 0))}})
+	return iron
 
 static func count_iron_tiles(town: City) -> int:
 	var count: int = 0

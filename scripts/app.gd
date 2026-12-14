@@ -32,6 +32,7 @@ func _ready() -> void:
 	menu.town_view_chosen.connect(choose_town_view)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.iron_line_chosen.connect(choose_iron_line)
+	menu.iron_line_split_chosen.connect(choose_iron_line_split)
 	menu.show_start()
 
 func _notification(what: int) -> void:
@@ -121,7 +122,7 @@ func open_menu() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town)}
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town)}
 
 func choose_families_lead(on: bool) -> void:
 	var town: City = game.get_player_city() if game != null else null
@@ -137,6 +138,15 @@ func choose_iron_line() -> void:
 	if town == null:
 		return
 	IronLine.turn_on(town)
+	refresh_town_rules()
+	menu.show_town_rules()
+
+# C3b's trial: the line splits (the saved stage 2, which carries C3a's with it).
+func choose_iron_line_split() -> void:
+	var town: City = game.get_player_city() if game != null else null
+	if town == null:
+		return
+	IronLine.turn_on_split(town)
 	refresh_town_rules()
 	menu.show_town_rules()
 

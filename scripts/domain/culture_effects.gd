@@ -61,6 +61,9 @@ const BUILDING_CALLINGS: Dictionary = {
 	"potter": ["deep_earth", "hearth"],
 	# C3a (meta "c3_iron"; IronLine): ore is the deep earth's, dug and smelted where it lies.
 	"bloomery": ["deep_earth"],
+	# C3b (meta "c3_iron_line"; IronLine): the miner works the deep earth; the collier is the forest's.
+	"mine": ["deep_earth"],
+	"collier": ["forest"],
 	# Building sites (TownConstruction): masons and carpenters.
 	"construction": ["stone", "forest"]
 }

@@ -42,7 +42,7 @@ const SHORTAGE_WEIGHT: float = 4.0
 # deters where the land is poor or the work yields less by nature.
 const LAND_WEIGHT: float = 3.0
 const LAND_SITE_TILES: float = 8.0
-const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot", "iron": "little good ore underfoot, or the trees to burn for it are far off"}
+const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot", "iron": "little good ore underfoot, or the trees to burn for it are far off", "ore": "little good ore underfoot"}
 # A good the town only goes without (wool, for clothing; goods to come) pulls less than what it
 # lives on (the food, wood and tools terms of get_work_desire, 1.5 to 3 each): no one making it,
 # the need it meets going unmet, and each other family already making it.
@@ -410,7 +410,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			# New deposit trades while the town's food isn't secure (owner 2026-11-03): a weighed
 			# reason, as strong as the family's temperament and values make it, never a bar. A family
 			# holding to its craft may well go on, and bear what follows.
-			if TownDeposits.DEPOSIT_OF.values().has(TownLand.get_reach_kind(occupation)):
+			# Every trade on a deposit (TownDeposits.DEPOSIT_OF: the same trades as the reach-kind test
+			# this replaced, and the mine, C3b, whose reach kind is "ore").
+			if TownDeposits.get_deposit_kind(occupation) != "":
 				var insecurity: float = get_food_insecurity(city)
 				if insecurity > 0.0:
 					add(terms, -FOOD_INSECURITY_WEIGHT * insecurity * get_survival_mindedness(household), "the town's food isn't secure yet")
@@ -612,8 +614,9 @@ static func get_shortage(city: City, good: String) -> float:
 	# workshop using it its use is nothing anyway, so the default game is unchanged.
 	if EconomyBalance.WORKED_BEFORE_USE.has(good):
 		return 0.0
-	# Iron (C3a) is never an essential shortage either: a toolmaker without it works wood, as before.
-	if good == IronLine.IRON:
+	# Iron (C3a) is never an essential shortage either: a toolmaker without it works wood, as before. Nor
+	# are ore and charcoal (C3b): a bloomery without them supplies itself.
+	if IronLine.is_line_good(good):
 		return 0.0
 	var making: float = 0.0
 	if count_producers(city, good) > 0:
@@ -769,6 +772,8 @@ static func count_use(city: City, good: String, days: int) -> float:
 	# The toolmakers work iron under the iron line (C3a; 0 off).
 	if good == IronLine.IRON:
 		use += IronLine.get_toolmaker_use(city, days)
+	# And the bloomery's ore and charcoal, and the forge's charcoal, once the line splits (C3b; 0 else).
+	use += IronLine.get_line_use(city, good, days)
 	for building: Building in city.buildings:
 		if good == TownInfluence.ACTIVITY_TOOLS and building.needs_maintenance() and building.receives_maintenance:
 			var working_days: int = days - building.upkeep_grace_days

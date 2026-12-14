@@ -1536,10 +1536,13 @@ func apply_building_production(building: Building):
 		return
 
 	var building_type: String = building.type
-	var output_amount: int = get_current_building_output_amount(building)
+	# C3b (under "c3_iron_line"; IronLine): a bloomery that can draw a bar's ore and charcoal smelts them
+	# at the bought pace; short of either it supplies itself, as under C3a. False off.
+	var bought: bool = IronLine.buys_inputs(self, building)
+	var output_amount: int = get_current_building_output_amount(building, IronLine.get_bought_base(building) if bought else -1.0)
 	# A quarry or brickworks can't get more than the deposit left under it; a woodcutter's wood is
 	# what it cuts from the trees (TownWoodland.take_timber).
-	if output_amount > 0 and TownDeposits.draws_on_deposit(building) and not local_map.is_empty():
+	if output_amount > 0 and TownDeposits.draws_on_deposit(building) and not local_map.is_empty() and not bought:
 		output_amount = mini(output_amount, TownDeposits.get_left_under(self, building))
 	# A potter (kiln or firing pit; IND1b, under ind1_pottery) fires only while the town holds less
 	# than FamilyInitiative.NO_USE_STOCK pots beyond the jars its food needs, so it burns no wood on a
@@ -1551,9 +1554,15 @@ func apply_building_production(building: Building):
 	# The iron line (C3a, under "c3_iron"; IronLine): a smelter digs its own ore and fells its own
 	# charcoal's wood, and makes none in winter; a toolmaker works the iron it can draw first, five tools
 	# a bar, and wood tools with the rest of its day.
+	# C3b: a collier fells its wood and burns it, none in winter; a bloomery short of its bought inputs
+	# notes which held it up (the line note).
 	var iron_on: bool = IronLine.is_on(self)
 	var smelts: bool = iron_on and IronLine.is_bloomery(building)
-	if output_amount > 0 and smelts:
+	if output_amount > 0 and iron_on and IronLine.is_collier(building):
+		output_amount = IronLine.burn(self, building, output_amount)
+	if smelts and not bought and building.can_produce():
+		IronLine.note_short_inputs(self, building)
+	if output_amount > 0 and smelts and not bought:
 		output_amount = IronLine.self_supply(self, building, output_amount)
 	if output_amount > 0 and iron_on and IronLine.is_toolmaker(building):
 		output_amount = IronLine.work_iron(self, building, output_amount)
@@ -1565,7 +1574,7 @@ func apply_building_production(building: Building):
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
 		if chain.is_empty():
 			return
-		var made: int = apply_input_output_production(str(chain["output"]), output_amount, chain["inputs"], building)
+		var made: int = apply_input_output_production(str(chain["output"]), output_amount, EconomyBalanceScript.BLOOMERY_BOUGHT_INPUTS if bought else chain["inputs"], building)
 		# A smelter dug its ore already, ORE_PER_IRON a bar (IronLine.self_supply).
 		if TownDeposits.draws_on_deposit(building) and not smelts:
 			TownDeposits.extract(self, building, made)
@@ -1580,7 +1589,9 @@ func apply_building_production(building: Building):
 			by_source[building.type] = int(by_source.get(building.type, 0)) + made
 			pottery["made"] = by_source
 		elif smelts:
-			IronLine.note_made(self, building, made)
+			IronLine.note_made(self, building, made, bought)
+		elif iron_on:
+			IronLine.note_stage_made(self, str(chain["output"]), made)
 	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
 	# nobody is put to work there again (TownDeposits).
 	if TownDeposits.is_worked_out(self, building):
@@ -1634,10 +1645,12 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 	TownCompact.deliver_output(self, building, output_key, capped_output, paid)
 	return capped_output
 
-func get_current_building_output_amount(building: Building) -> int:
+# `base_override` (0 or more): the day's base pace in place of the type's (a bloomery smelting bought
+# inputs, C3b).
+func get_current_building_output_amount(building: Building, base_override: float = -1.0) -> int:
 	var maintenance_level: int = building.maintenance_level
 	var tick_count: int = int(resources["production_tick_count"])
-	var base_output: float = get_base_building_output_amount(building.type)
+	var base_output: float = base_override if base_override >= 0.0 else get_base_building_output_amount(building.type)
 
 	# The building stays; only the method falls back, and returns when tools do.
 	if building.is_working_by_hand():
@@ -1680,6 +1693,10 @@ func get_base_building_output_amount(building_type: String) -> float:
 		return EconomyBalanceScript.POTTER_POTTERY_PER_DAY
 	if building_type == Building.BUILDING_BLOOMERY:
 		return EconomyBalanceScript.BLOOMERY_SELF_IRON_PER_DAY
+	if building_type == Building.BUILDING_MINE:
+		return EconomyBalanceScript.ORE_PER_DAY
+	if building_type == Building.BUILDING_COLLIER:
+		return EconomyBalanceScript.CHARCOAL_PER_DAY
 	if building_type == BUILDING_TOOLMAKER:
 		return EconomyBalanceScript.TOOLMAKER_TOOLS_PER_DAY
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:

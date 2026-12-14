@@ -24,6 +24,8 @@ const CATEGORY_OF: Dictionary = {
 	"food": FOOD, "wood": WOOD, "tools": TOOLS,
 	# C3a: iron is shared as tools are, being what tools are made of (code review, 2026-12-13).
 	"iron": TOOLS,
+	# C3b: so are the ore and charcoal iron is made of.
+	"ore": TOOLS, "charcoal": TOOLS,
 	"stone_blocks": STONE, "cut_stone": STONE, "bricks": STONE, "lime": STONE, "mortar": STONE,
 	"masonry": STONE, "paving_stones": STONE, "tiles": STONE,
 }

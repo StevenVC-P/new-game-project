@@ -136,7 +136,12 @@ const PRODUCTION: Dictionary = {
 	"potter": {"output": "pottery", "inputs": {"wood": POTTER_WOOD_PER_POT}},
 	# C3a (meta "c3_iron"; IronLine): the bloomery digs its ore and burns its own charcoal
 	# (IronLine.self_supply), so it draws nothing from the store. C3b gives it bought ore and charcoal.
-	"bloomery": {"output": "iron", "inputs": {}}
+	"bloomery": {"output": "iron", "inputs": {}},
+	# C3b (meta "c3_iron_line"; IronLine): the mine digs the iron deposit underfoot (TownDeposits); the
+	# collier fells its own wood (IronLine.burn). The bloomery's bought inputs are BLOOMERY_BOUGHT_INPUTS,
+	# drawn only while it can (IronLine.buys_inputs), so its chain above stays C3a's.
+	"mine": {"output": "ore", "inputs": {}},
+	"collier": {"output": "charcoal", "inputs": {}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -189,6 +194,9 @@ const BUILD_COSTS: Dictionary = {
 	"firing_pit": {},
 	# C3a: a hand smelting hearth, a pit and clay shaft dug by the ore.
 	"smelting_hearth": {},
+	# C3b: an ore pit dug by hand on the ore, and an earth clamp of stacked wood in the woods.
+	"ore_pit": {},
+	"charcoal_clamp": {},
 	"house": {"wood": 6, "tools": 0},
 	"farm": {"wood": 4, "tools": 1},
 	"woodcutter": {"wood": 6, "tools": 1},
@@ -213,6 +221,10 @@ const BUILD_COSTS: Dictionary = {
 	"potter": {"wood": 8, "tools": 1},
 	# C3a: a bloomery's shaft furnace, bellows house and forge (TOOLS_LINE_BRIEF).
 	"bloomery": {"wood": 10, "tools": 1},
+	# C3b: a timbered mine shaft with its windlass, and a collier's hearth with its hut and stacks, as a
+	# quarry and a woodcutter's.
+	"mine": {"wood": 6, "tools": 1},
+	"collier": {"wood": 6, "tools": 1},
 	# URB1a: a timber-lined well (stone-lined under the player's stone material).
 	"well": {"wood": 4, "tools": 0},
 	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
@@ -248,7 +260,11 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"herder": 5.0,
 	"well": 4.0,
 	"meeting_hall": 12.0,
-	"bloomery": 8.0
+	"bloomery": 8.0,
+	"ore_pit": 3.0,
+	"charcoal_clamp": 2.0,
+	"mine": 8.0,
+	"collier": 6.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -444,6 +460,30 @@ const TOOLS_PER_IRON: int = 5
 # A trader that offers iron carries TRADER_IRON_GRAIN of it (about ten bars) against the usual
 # TRADER_GRAIN_PER_GOOD; offers are seeded per visit, so iron is on offer at about a third of them.
 const TRADER_IRON_GRAIN: float = 300.0
+# C3b (meta "c3_iron_line", needs "c3_iron"): the line splits. A mine (its ore pit by hand) digs
+# ORE_PER_DAY of the iron deposit underfoot, times the deposit factor, as a quarry digs stone; four
+# good tiles last about two years at full rate. A collier's hearth (its charcoal clamp by hand) stands
+# in woods as a woodcutter does and burns CHARCOAL_PER_DAY, felling CHARCOAL_WOOD_PER_UNIT wood for
+# each, none in winter (CHARCOAL_WINTER_FACTOR); charcoal isn't hearth fuel. A bloomery that can draw
+# BLOOMERY_BOUGHT_INPUTS for a bar smelts BLOOMERY_IRON_PER_DAY all year from stock; short of either,
+# it falls back to supplying itself (BLOOMERY_SELF_IRON_PER_DAY), as a workplace without tools falls to
+# hand work. The toolmaker's bar takes TOOLMAKER_CHARCOAL_PER_IRON for the forge, except a bar the
+# bloomery supplied itself, whose forge charcoal its 12 wood already paid (C3a folded the forge's fuel
+# into that felling: 3 charcoal a bar, 2 for the smelt and 1 for the forge; IronLine's forge credit,
+# so that charcoal can't be smelted as bought charcoal). Labour per
+# upkeep on the split line (brief): ore 0.5, charcoal 2.0, bloom 0.67, smith 1, about 0.83 against
+# the wood route's 1.33.
+const BLOOMERY_IRON_PER_DAY: float = 1.5
+const BLOOMERY_BOUGHT_INPUTS: Dictionary = {"ore": 2, "charcoal": 2}
+const ORE_PER_DAY: float = 4.0
+const CHARCOAL_PER_DAY: float = 2.0
+const CHARCOAL_WOOD_PER_UNIT: int = 4
+const CHARCOAL_WINTER_FACTOR: float = 0.0
+const TOOLMAKER_CHARCOAL_PER_IRON: int = 1
+# The line note (IronLine.note_wait): a stage that held up the next on this many days of a month shows
+# on the Overview card, and names the stage a work petition asks for (the WinterOptions.note_wait
+# pattern; brief, "How a broken stage shows").
+const IRON_LINE_WAIT_DAYS: int = 10
 
 # --- Ambitions (docs/FIRST_STAGE_LOOP.md, milestone 3; FamilyAmbitions) ---
 # A fulfilled ambition adds FULFILLED_CONTENTMENT to a family's contentment (at most
@@ -503,6 +543,10 @@ const VALUE_IN_GRAIN: Dictionary = {
 	# C3a (IronLine): bar iron, worth five tools in upkeep less the smith's work. Only ever held under
 	# the meta "c3_iron", so the stores' temptation elsewhere is unchanged.
 	"iron": 30.0,
+	# C3b (IronLine): a basket of ore and a charcoal, each about a wood's worth of work; held only under
+	# the meta "c3_iron_line".
+	"ore": 4.0,
+	"charcoal": 4.0,
 }
 const TRADER_WANTS: Array[String] = ["food", "wood", "tools", "stone_blocks", "bricks", "carved_goods"]
 const TRADER_OFFERS: Array[String] = ["food", "wood", "tools", "stone_blocks", "wool"]

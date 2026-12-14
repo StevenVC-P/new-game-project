@@ -41,6 +41,15 @@ func run_all() -> void:
 	test_the_stores_show_iron()
 	test_saved_and_played_on()
 	test_a_played_town_is_deterministic()
+	# C3b, the line splits (meta "c3_iron_line").
+	test_c3b_off_plays_as_before()
+	test_the_split_offers_the_stages()
+	test_the_mine_and_the_collier()
+	test_the_bloomery_buys_or_falls_back()
+	test_the_smith_takes_charcoal()
+	test_a_split_town_runs_and_breaks()
+	test_the_petition_names_the_short_stage()
+	test_split_saved_and_played_on()
 	if failure_count > 0:
 		push_error("Iron line validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -95,16 +104,20 @@ func has_reason(terms: Array, reason: String) -> bool:
 
 # What a workplace makes over some days, worked by a neutral two-adult family in a town with no map
 # (so the land sets no limit), on `day` of the year: {"iron", "tools", "wood_used", "iron_used"}.
-func make_over(type: String, days: int, day: int, iron: int, wood: int, on: bool = true) -> Dictionary:
+func make_over(type: String, days: int, day: int, iron: int, wood: int, on: bool = true, line: bool = false, extra: Dictionary = {}) -> Dictionary:
 	var city: City = City.new("Iron Town", Vector2(6, 6), City.ROLE_PLAYER, 0)
 	if on:
 		city.set_meta(IronLine.META, true)
+	if line:
+		city.set_meta(IronLine.META_LINE, true)
 	city.day_of_year = day
 	city.resources["food"] = 100000
 	city.resources["food_shortage"] = false
 	city.resources["wood"] = wood
 	city.resources["iron"] = iron
 	city.resources["tools"] = 0
+	for good: String in extra.keys():
+		city.resources[good] = int(extra[good])
 	var home: Building = Building.new(0, Building.BUILDING_HOUSE)
 	city.buildings.append(home)
 	var family: Household = Household.new(1, home.id, Household.WORK_PREF_NEUTRAL, 2, Household.RESIDENCE_HOUSED)
@@ -120,7 +133,7 @@ func make_over(type: String, days: int, day: int, iron: int, wood: int, on: bool
 	for tick in range(days):
 		city.resources["production_tick_count"] = tick
 		city.apply_building_production(building)
-	return {"iron": int(city.resources.get("iron", 0)) - iron, "tools": int(city.resources["tools"]), "wood_used": wood - int(city.resources["wood"]), "city": city, "building": building}
+	return {"iron": int(city.resources.get("iron", 0)) - iron, "tools": int(city.resources["tools"]), "wood_used": wood - int(city.resources["wood"]), "ore": int(city.resources.get("ore", 0)) - int(extra.get("ore", 0)), "charcoal": int(city.resources.get("charcoal", 0)) - int(extra.get("charcoal", 0)), "city": city, "building": building}
 
 # --- Off ------------------------------------------------------------------------------------------
 
@@ -436,6 +449,253 @@ func test_a_played_town_is_deterministic() -> void:
 	first.logistics.ensure_ready()
 	second.logistics.ensure_ready()
 	_check(GameState.capture_city(first) == GameState.capture_city(second), "the same town on the line plays the same twice")
+
+# --- C3b, the line splits ---------------------------------------------------------------------------
+
+# The reference town's full saved state with C3a's meta alone, generated on develop 21dd1cd (C3a merged,
+# before C3b) from Reference.make() with IronLine.META set, Reference.play() and the capture below.
+const C3A_REFERENCE_MD5: String = "8b5340ee834d733e8b0c6e11913d29e8"
+# A mine on the ore's north-west corner and a collier's hearth by the woods, on the reference land.
+const MINE_SITE: Vector2i = Vector2i(40, 4)
+const COLLIER_SITE: Vector2i = Vector2i(43, 12)
+
+func test_c3b_off_plays_as_before() -> void:
+	var c3a: City = Reference.make()
+	c3a.set_meta(IronLine.META, true)
+	Reference.play(c3a)
+	c3a.logistics.ensure_ready()
+	var md5: String = var_to_str(GameState.capture_city(c3a)).md5_text()
+	_check(md5 == C3A_REFERENCE_MD5, "with C3b's meta off a C3a town plays exactly as before C3b: %s, expected %s" % [md5, C3A_REFERENCE_MD5])
+	_check(c3a.iron_line_stage == IronLine.STAGE_IRON and not c3a.iron_line.has(IronLine.FORGE_CREDIT), "and nothing of C3b's is written")
+	var alone: City = Reference.make()
+	alone.set_meta(IronLine.META_LINE, true)
+	Reference.play(alone)
+	_check(Reference.fingerprint(alone) == Reference.REFERENCE_MD5 and alone.iron_line_stage == 0 and not IronLine.is_split(alone), "C3b's meta without C3a's changes nothing")
+	var both: City = Reference.make()
+	both.set_meta(IronLine.META, true)
+	both.set_meta(IronLine.META_LINE, true)
+	Reference.play(both)
+	both.logistics.ensure_ready()
+	_check(var_to_str(GameState.capture_city(both)).md5_text() != md5 and both.iron_line_stage == IronLine.STAGE_SPLIT, "with both the town plays differently and saves stage 2")
+	var stage1: City = town(true)
+	_check(not FamilyInitiative.get_occupations(stage1).has(Building.BUILDING_MINE) and not FamilyInitiative.get_occupations(stage1).has(Building.BUILDING_COLLIER) and not TownLedger.get_shown_goods(stage1).has(IronLine.ORE), "under C3a alone no mine or collier is offered and the stores show no ore")
+
+func split_town() -> City:
+	var city: City = town(true)
+	city.set_meta(IronLine.META_LINE, true)
+	return city
+
+func test_the_split_offers_the_stages() -> void:
+	var city: City = split_town()
+	var occupations: Array[String] = FamilyInitiative.get_occupations(city)
+	_check(IronLine.is_split(city) and occupations.has(Building.BUILDING_MINE) and occupations.has(Building.BUILDING_COLLIER) and occupations.has(Building.BUILDING_BLOOMERY), "split: mining and charcoal burning are trades families choose: %s" % str(occupations))
+	_check(TownLedger.get_shown_goods(city).has(IronLine.ORE) and TownLedger.get_shown_goods(city).has(IronLine.CHARCOAL), "the stores show ore and charcoal")
+	_check(city.construction.validate(Building.BUILDING_ORE_PIT, MINE_SITE)["is_valid"] == true and city.construction.validate(Building.BUILDING_ORE_PIT, Vector2i(30, 20))["is_valid"] == false, "an ore pit stands on the ore and nowhere else")
+	_check(city.construction.validate(Building.BUILDING_CHARCOAL_CLAMP, COLLIER_SITE)["is_valid"] == true and city.construction.validate(Building.BUILDING_CHARCOAL_CLAMP, Vector2i(10, 36))["is_valid"] == false, "a clamp stands by the woods and not on open ground far from them")
+	var mine: Dictionary = FamilyInitiative.get_work_desire(city, city.households[0], Building.BUILDING_MINE)
+	_check(bool(mine.get("available", true)) and has_reason(mine["terms"], "no one makes ore"), "a family can take up mining on the ore, seeing no one makes ore: %s" % str(mine["terms"]))
+	var hungry_city: City = split_town()
+	hungry_city.resources["food"] = 0
+	_check(has_reason(FamilyInitiative.get_work_desire(hungry_city, hungry_city.households[0], Building.BUILDING_MINE)["terms"], "the town's food isn't secure yet"), "mining is a deposit trade that weighs the town's food")
+	var no_ore: City = town(true, false)
+	no_ore.set_meta(IronLine.META_LINE, true)
+	_check(not bool(FamilyInitiative.get_work_desire(no_ore, no_ore.households[0], Building.BUILDING_MINE).get("available", true)), "no mining in a town without ore")
+	var deep: Household = city.households[1]
+	deep.set_values(profile("deep_earth"))
+	_check(FamilyAmbitions.get_calling_work(deep, city).has(Building.BUILDING_MINE), "a family of the Deep Earth is drawn to the mine")
+	_check(FamilyInitiative.get_shortage(city, IronLine.ORE) == 0.0 and FamilyInitiative.get_shortage(city, IronLine.CHARCOAL) == 0.0, "ore and charcoal are never essential shortages")
+	give(city, city.households[2], Building.BUILDING_BLOOMERY, SMELTER_SITE)
+	_check(FamilyInitiative.count_use(city, IronLine.ORE, 30) > 0.0 and FamilyInitiative.count_use(city, IronLine.CHARCOAL, 30) > 0.0, "a bloomery is a user of ore and charcoal")
+
+func test_the_mine_and_the_collier() -> void:
+	var mine: Dictionary = make_over(Building.BUILDING_MINE, 100, SUMMER_DAY, 0, 0, true, true)
+	_check(near(int(mine["ore"]), EconomyBalance.ORE_PER_DAY * 100.0), "a mine digs four ore a day: %d in 100" % int(mine["ore"]))
+	var pit: Dictionary = make_over(Building.BUILDING_ORE_PIT, 300, SUMMER_DAY, 0, 0, true, true)
+	_check(absf(float(pit["ore"]) / (EconomyBalance.ORE_PER_DAY * 300.0) - EconomyBalance.TIER0_OUTPUT_FRACTION) < 0.02 and not (pit["building"] as Building).needs_maintenance(), "an ore pit digs a third by hand, with no tools: %d" % int(pit["ore"]))
+	var collier: Dictionary = make_over(Building.BUILDING_COLLIER, 100, SUMMER_DAY, 0, 0, true, true)
+	_check(near(int(collier["charcoal"]), EconomyBalance.CHARCOAL_PER_DAY * 100.0), "a collier burns two charcoal a day: %d" % int(collier["charcoal"]))
+	var winter: Dictionary = make_over(Building.BUILDING_COLLIER, 60, WINTER_DAY, 0, 0, true, true)
+	_check(int(winter["charcoal"]) == 0, "none in winter")
+	var off: Dictionary = make_over(Building.BUILDING_COLLIER, 30, SUMMER_DAY, 0, 0, true, false)
+	_check(int(off["charcoal"]) == 0, "nor under C3a alone")
+	# On the map: a mine digs its deposit down, a collier fells four wood a charcoal.
+	var city: City = split_town()
+	city.day_of_year = SUMMER_DAY
+	var pit_site: Building = give(city, city.households[0], Building.BUILDING_MINE, MINE_SITE)
+	var hearth: Building = give(city, city.households[1], Building.BUILDING_COLLIER, COLLIER_SITE)
+	var ore: int = TownDeposits.get_left_under(city, pit_site)
+	var timber: int = city.woodland.get_standing_timber()
+	for _day in range(40):
+		city.apply_building_production(pit_site)
+		city.apply_building_production(hearth)
+	var dug: int = int(city.resources.get("ore", 0))
+	var burnt: int = int(city.resources.get("charcoal", 0))
+	_check(dug > 0 and TownDeposits.get_left_under(city, pit_site) == ore - dug, "the mine dug %d ore from the deposit underfoot (%d -> %d)" % [dug, ore, TownDeposits.get_left_under(city, pit_site)])
+	_check(burnt > 0 and timber - city.woodland.get_standing_timber() == EconomyBalance.CHARCOAL_WOOD_PER_UNIT * burnt and int(city.resources["wood"]) == 500, "the collier burnt %d charcoal from %d wood it felled, none from the store" % [burnt, timber - city.woodland.get_standing_timber()])
+	_check(TownLand.get_reach_kind(Building.BUILDING_ORE_PIT) == TownLand.ORE and TownLand.get_reach_kind(Building.BUILDING_CHARCOAL_CLAMP) == TownLand.TIMBER, "the pit lives off its ore, the clamp off the trees")
+
+func test_the_bloomery_buys_or_falls_back() -> void:
+	var stock: Dictionary = {"ore": 1000, "charcoal": 1000}
+	var bought: Dictionary = make_over(Building.BUILDING_BLOOMERY, 100, SUMMER_DAY, 0, 0, true, true, stock)
+	_check(near(int(bought["iron"]), EconomyBalance.BLOOMERY_IRON_PER_DAY * 100.0), "with ore and charcoal to draw a bloomery smelts 1.5 a day: %d in 100" % int(bought["iron"]))
+	_check(int(bought["ore"]) == -2 * int(bought["iron"]) and int(bought["charcoal"]) == -2 * int(bought["iron"]), "two ore and two charcoal a bar: %s" % str(bought))
+	var winter: Dictionary = make_over(Building.BUILDING_BLOOMERY, 30, WINTER_DAY, 0, 0, true, true, stock)
+	_check(int(winter["iron"]) >= 40, "and in winter too: %d" % int(winter["iron"]))
+	var hearth: Dictionary = make_over(Building.BUILDING_SMELTING_HEARTH, 300, SUMMER_DAY, 0, 0, true, true, stock)
+	_check(absf(float(hearth["iron"]) / (EconomyBalance.BLOOMERY_IRON_PER_DAY * 300.0) - EconomyBalance.TIER0_OUTPUT_FRACTION) < 0.02, "a smelting hearth smelts bought inputs at a third: %d" % int(hearth["iron"]))
+	var no_charcoal: Dictionary = make_over(Building.BUILDING_BLOOMERY, 100, SUMMER_DAY, 0, 0, true, true, {"ore": 1000})
+	_check(absi(int(no_charcoal["iron"]) - roundi(EconomyBalance.BLOOMERY_SELF_IRON_PER_DAY * 100.0)) <= 2 and int(no_charcoal["ore"]) == 0, "short of charcoal it falls back to its own, a quarter bar a day, and leaves the ore: %s" % str(no_charcoal))
+	var no_ore: Dictionary = make_over(Building.BUILDING_BLOOMERY, 100, SUMMER_DAY, 0, 0, true, true, {"charcoal": 1000})
+	_check(absi(int(no_ore["iron"]) - 25) <= 2 and int(no_ore["charcoal"]) == 0, "short of ore likewise: %s" % str(no_ore))
+	var c3a: Dictionary = make_over(Building.BUILDING_BLOOMERY, 100, SUMMER_DAY, 0, 0, true, false, stock)
+	_check(absi(int(c3a["iron"]) - 25) <= 2 and int(c3a["ore"]) == 0, "under C3a alone the store's ore and charcoal are left alone: %s" % str(c3a))
+	var waits: Dictionary = (no_charcoal["city"] as City).iron_line.get("month", {})
+	_check(int(waits.get("wait_charcoal", 0)) >= 1 and int(waits.get("wait_ore", 0)) == 0, "the line note blames charcoal, not ore: %s" % str(waits))
+
+func test_the_smith_takes_charcoal() -> void:
+	var with_charcoal: Dictionary = make_over(Building.BUILDING_TOOLMAKER, 30, SUMMER_DAY, 100, 1000, true, true, {"charcoal": 100})
+	var work: int = int(make_over(Building.BUILDING_TOOLMAKER, 30, SUMMER_DAY, 0, 1000)["tools"])
+	_check(int(with_charcoal["iron"]) == -work and int(with_charcoal["charcoal"]) == -work and int(with_charcoal["tools"]) == work * EconomyBalance.TOOLS_PER_IRON, "split: a bar takes a charcoal at the forge: %s" % str(with_charcoal))
+	var none: Dictionary = make_over(Building.BUILDING_TOOLMAKER, 30, SUMMER_DAY, 100, 1000, true, true)
+	_check(int(none["iron"]) == 0 and int(none["tools"]) == work and int(none["wood_used"]) == 2 * work, "without charcoal it leaves the iron and works wood: %s" % str(none))
+	_check(int(((none["city"] as City).iron_line.get("month", {}) as Dictionary).get("wait_charcoal", 0)) >= 1, "and the line note says the smith waited for charcoal")
+	# A bar the bloomery supplied itself paid its forge's charcoal in its felling (C3a's balance).
+	var city: City = make_over(Building.BUILDING_TOOLMAKER, 0, SUMMER_DAY, 0, 1000, true, true)["city"]
+	city.resources["iron"] = 10
+	city.iron_line[IronLine.FORGE_CREDIT] = 6
+	var smith: Building = city.buildings[1]
+	for _day in range(12):
+		city.apply_building_production(smith)
+	_check(int(city.resources["iron"]) == 4 and int(city.iron_line[IronLine.FORGE_CREDIT]) == 0, "six self-supplied bars are worked without charcoal, the rest wait: iron %d, credit %d" % [int(city.resources["iron"]), int(city.iron_line[IronLine.FORGE_CREDIT])])
+
+# A pooled town on the reference land with a mine, a collier's hearth, a bloomery and a toolmaker, each a
+# family's, in summer.
+func line_split_town() -> City:
+	var city: City = split_town()
+	city.day_of_year = SUMMER_DAY
+	give(city, city.households[0], Building.BUILDING_MINE, MINE_SITE)
+	give(city, city.households[1], Building.BUILDING_COLLIER, COLLIER_SITE)
+	give(city, city.households[2], Building.BUILDING_BLOOMERY, SMELTER_SITE)
+	give(city, city.households[3], Building.BUILDING_TOOLMAKER, Vector2i(30, 16))
+	# A bloomery at full pace burns three charcoal a bar with the forge's, more than one collier makes
+	# (brief: 1.6 colliers to 0.4 bloomer): a stock to start from.
+	city.resources["charcoal"] = 200
+	return city
+
+func bloomery_of(city: City) -> Building:
+	for building: Building in city.buildings:
+		if IronLine.is_bloomery(building):
+			return building
+	return null
+
+func test_a_split_town_runs_and_breaks() -> void:
+	var city: City = line_split_town()
+	_check(SidebarOverviewPage.get_iron_line_card(city).is_empty(), "no card before the line has run")
+	var made_before: int = IronLine.get_made_total(city)
+	play(city, 40)
+	var month: Dictionary = city.iron_line.get("month", {})
+	var last: Dictionary = city.iron_line.get("last_month", {})
+	var bought_days: int = int(month.get("bought_days", 0)) + int(last.get("bought_days", 0))
+	var self_days: int = int(month.get("self_days", 0)) + int(last.get("self_days", 0))
+	var made: int = IronLine.get_made_total(city) - made_before
+	_check(int(city.iron_line.get("ore_made", 0)) > 0 and int(city.iron_line.get("charcoal_made", 0)) > 0, "the mine dug and the collier burnt: %s" % str(city.iron_line))
+	_check(bought_days >= 30 and self_days <= 5, "with a mine and a collier the bloomery smelts bought inputs on most days: bought %d, own %d" % [bought_days, self_days])
+	var full: float = float(made) / 40.0
+	_check(SidebarOverviewPage.get_iron_line_card(city).is_empty(), "no stage held it up, so no card: %s" % str(IronLine.get_waits(city)))
+	# The collier's family leaves: the charcoal runs out and the bloomery falls back to its own.
+	var collier: Building = null
+	for building: Building in city.buildings:
+		if IronLine.is_collier(building):
+			collier = building
+	city.unassign_building_worker(city.buildings.find(collier))
+	city.resources["charcoal"] = 0
+	city.advance_household_lifecycle_month(0)
+	var before: int = IronLine.get_made_total(city)
+	play(city, 20)
+	var after: float = float(IronLine.get_made_total(city) - before) / 20.0
+	# At the family's own pace (its walk, its skill): the bought pace is six times the self pace.
+	_check(after <= full / 4.0, "without the collier the bloomery falls to its own pace: %.2f a day against %.2f bought" % [after, full])
+	var card: Dictionary = SidebarOverviewPage.get_iron_line_card(city)
+	_check(not card.is_empty() and str(card["title"]).contains("charcoal"), "and within the month the Overview says the line is short of charcoal: %s" % str(card))
+	_check(str(card["lines"]).contains("Charcoal: no one; the bloomery burns its own") and str(card["lines"]).contains("Ore: Household"), "one line a stage, naming who works it: %s" % str(card["lines"]))
+	_check(IronLine.get_short_stages(city)[0] == IronLine.CHARCOAL, "the line note blames charcoal: %s" % str(IronLine.get_waits(city)))
+
+func test_the_petition_names_the_short_stage() -> void:
+	var city: City = split_town()
+	city.day_of_year = SUMMER_DAY
+	# A tool mender that can't keep up with twenty workplaces, and a smith that waited on the line.
+	give(city, city.households[4], "tool_mender", Vector2i(30, 16))
+	for i in range(20):
+		city.add_building(Building.new(-1, Building.BUILDING_FARM, Vector2i(2 + 3 * (i % 10), 30 + 3 * (i / 10)), Vector2i(2, 2)))
+	city.resources["tools"] = 20
+	_check(ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS), "the tools outlook is short: %s" % str(ToolOutlook.read(city)))
+	city.iron_line["month"] = {"wait_charcoal": 15, IronLine.SMITH_WAITS: 15}
+	var record: Dictionary = TownPetitions.find_work(city, city.construction.day)
+	_check(str(record.get("activity", "")) == IronLine.CHARCOAL, "a family is asked to take up charcoal burning: %s" % str(record))
+	if not record.is_empty():
+		var card: Dictionary = TownPetitions.describe(city, record, city.get_household_by_id(int(record["household"])))
+		_check(str(card["title"]).contains("charcoal burning") and str(card["lines"]).contains("short of charcoal burning") and str(card["lines"]).contains("bloomery smelts bought ore"), "its card names the stage and what it unblocks: %s" % str(card))
+		TownPetitions.apply_answer(city, record, TownPetitions.BACK)
+		var household: Household = city.get_household_by_id(int(record["household"]))
+		_check(has_reason(FamilyInitiative.get_work_desire(city, household, Building.BUILDING_COLLIER)["terms"], "the town backs it"), "backed, the family weighs the collier's work with the town's backing")
+	city.iron_line["month"] = {"wait_ore": 15, IronLine.SMITH_WAITS: 15}
+	_check(str(TownPetitions.find_work(city, city.construction.day).get("activity", "")) == IronLine.ORE, "short of ore, it asks for ore digging")
+	city.iron_line["month"] = {"wait_ore": 15}
+	_check(TownPetitions.find_work(city, city.construction.day).is_empty(), "only when the toolmakers waited on the line")
+	# No ore on the land: an ore pit has nowhere to stand, so no petition asks for one.
+	var bare: City = town(true, false)
+	bare.set_meta(IronLine.META_LINE, true)
+	give(bare, bare.households[4], "tool_mender", Vector2i(30, 16))
+	for i in range(20):
+		bare.add_building(Building.new(-1, Building.BUILDING_FARM, Vector2i(2 + 3 * (i % 10), 30 + 3 * (i / 10)), Vector2i(2, 2)))
+	bare.resources["tools"] = 20
+	bare.iron_line["month"] = {"wait_ore": 15, "wait_iron": 15, IronLine.SMITH_WAITS: 15}
+	_check(TownPetitions.find_work(bare, bare.construction.day).is_empty(), "with no ore on the land neither ore digging nor smelting is asked for")
+	# With the meta off, no petition comes for the line, whatever its tallies say.
+	var off: City = town(true)
+	give(off, off.households[4], "tool_mender", Vector2i(30, 16))
+	for i in range(20):
+		off.add_building(Building.new(-1, Building.BUILDING_FARM, Vector2i(2 + 3 * (i % 10), 30 + 3 * (i / 10)), Vector2i(2, 2)))
+	off.resources["tools"] = 20
+	off.iron_line["month"] = {"wait_charcoal": 15, IronLine.SMITH_WAITS: 15}
+	var none: Dictionary = TownPetitions.find_work(off, off.construction.day)
+	_check(not IronLine.is_line_good(str(none.get("activity", ""))), "with C3b's meta off no petition for the line comes: %s" % str(none))
+	_check(SidebarOverviewPage.get_iron_line_card(off).is_empty() and IronLine.get_council_lines(off).is_empty(), "nor its card or council line")
+
+# Saved mid-line (stage 2 latched, the line's tallies and forge credit), loaded without the metas, and
+# played on 60 days alongside the original.
+func test_split_saved_and_played_on() -> void:
+	var city: City = line_split_town()
+	TownCompact.set_preset(city, "shared")
+	city.resources["food"] = 3000
+	for i in range(4, city.households.size()):
+		give(city, city.households[i], "forager_garden", Vector2i(10 + 4 * i, 38))
+	city.day_of_year = -1
+	play(city, 130)
+	_check(city.iron_line_stage == IronLine.STAGE_SPLIT and int(city.iron_line.get("ore_made", 0)) > 0 and IronLine.get_made_total(city) > 0, "the line ran before the save: %s" % str(city.iron_line))
+	_check(not IronLine.get_council_lines(city).is_empty() and str(IronLine.get_council_lines(city)).contains("iron made"), "the council's report has the line's month: %s" % str(IronLine.get_council_lines(city)))
+	city.logistics.ensure_ready()
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	loaded.set_meta("hunger_horizon_only", true)
+	_check(loaded.iron_line == city.iron_line and IronLine.is_split(loaded), "the stage and the line's tallies come back, split without the metas")
+	city.remove_meta(IronLine.META)
+	city.remove_meta(IronLine.META_LINE)
+	play(city, 60)
+	play(loaded, 60)
+	city.logistics.ensure_ready()
+	loaded.logistics.ensure_ready()
+	_check(GameState.capture_city(loaded) == GameState.capture_city(city), "a loaded split town plays on as the original")
+	var c3a_save: Dictionary = GameState.capture_city(town(false))
+	(c3a_save["fields"] as Dictionary)["iron_line_stage"] = IronLine.STAGE_IRON
+	var from_c3a: City = GameState.restore_city(c3a_save)
+	_check(IronLine.is_on(from_c3a) and not IronLine.is_split(from_c3a), "a C3a save loads as C3a")
+	from_c3a.resources["iron"] = 12
+	IronLine.turn_on_split(from_c3a)
+	_check(IronLine.is_split(from_c3a) and int(from_c3a.iron_line[IronLine.FORGE_CREDIT]) == 12, "the trial's split credits the iron C3a smelted")
+
+# Within 8% of a rate over a run: older children's help adds a little on some days (City).
+func near(actual: int, expected: float) -> bool:
+	return absf(float(actual) - expected) <= 0.08 * expected
 
 func play(city: City, days: int) -> void:
 	for _day in range(days):

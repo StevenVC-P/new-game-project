@@ -357,6 +357,11 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			var buttons: Array = get_tool_responses(city, lines, true) if families_lead else [TOOL_MENDER_BUTTON]
 			cards.append(make_card(50, SP.TONE_CAUTION, "Tools will run short", lines, buttons))
 
+	# The iron line (C3b, under "c3_iron_line"): a stage that held up the next.
+	var iron_line: Dictionary = get_iron_line_card(city)
+	if not iron_line.is_empty():
+		cards.append(iron_line)
+
 	var fuel: Dictionary = get_fuel_card(city)
 	if not fuel.is_empty():
 		cards.append(fuel)
@@ -403,6 +408,24 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["priority"]) > int(b["priority"]))
 	return cards
+
+# "The iron line is short of <stage>" (C3b; IronLine's line note): shown while a stage held up the
+# next on IRON_LINE_WAIT_DAYS of this month or last, one line a stage naming who works it, with the
+# open work petition for the line (back it from here) and the woods marks its charcoal fells. {} off.
+static func get_iron_line_card(city: City) -> Dictionary:
+	var short: Array[String] = IronLine.get_short_stages(city)
+	if short.is_empty():
+		return {}
+	var lines: Array = IronLine.get_card_lines(city)
+	var buttons: Array = []
+	for record: Dictionary in city.petitions:
+		if str(record["kind"]) == TownPetitions.WORK and IronLine.is_line_good(str(record.get("activity", ""))):
+			buttons.append({"text": "Back %s in %s" % [city.get_household_label(int(record["household"])), TownPetitions.WORK_NAMES[str(record["activity"])]], "action": {"action": "petition", "id": int(record["id"]), "answer": TownPetitions.BACK}})
+			break
+	if buttons.is_empty() and city.influence.enabled:
+		lines.append("A family may take the short stage up if the town backs it; the council brings such petitions.")
+	buttons.append({"text": "Mark woods to fell for charcoal (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
+	return make_card(49, SP.TONE_CAUTION, "The iron line is short of %s" % IronLine.STAGE_NAMES[short[0]], lines, buttons)
 
 # Families who chose work in the last two months and could find no free land for it, and still do not
 # have it (Household.blocked_work_type): what they want, why the land fails them, and the land tools
@@ -509,6 +532,11 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 				lines.append("The ore and woods round %d smelter%s now give %d%% of what they did." % [count, plural, share])
 				lines.append("A worked-out smelter lets its family go; smelters fell woods marked for clearing first.")
 				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
+			TownLand.ORE:
+				# C3b (meta "c3_iron_line"): a mine's ore is going.
+				title = "Ore is running out"
+				lines.append("The ore under %d mine%s now gives %d%% of what it did." % [count, plural, share])
+				lines.append("A worked-out mine lets its family go; new ore means a new deposit.")
 			"pasture":
 				title = "Grazing land is being lost"
 				lines.append("The open ground round %d grazing workplace%s now feeds %d%% of the flock it did." % [count, plural, share])

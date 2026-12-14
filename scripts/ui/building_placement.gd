@@ -54,7 +54,7 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		# smelting hearth (C3a) on the iron ore, rough ground too.
 		if rule_type == BUILDING_QUARRY and TownDeposits.is_stone(tile):
 			has_stone_tile = true
-		elif rule_type == Building.BUILDING_BLOOMERY and TownDeposits.is_deposit(tile, TownDeposits.IRON):
+		elif (rule_type == Building.BUILDING_BLOOMERY or rule_type == Building.BUILDING_MINE) and TownDeposits.is_deposit(tile, TownDeposits.IRON):
 			has_stone_tile = true
 		elif tile["type"] == "rough":
 			return make_result(false, "Blocked terrain", footprint)
@@ -76,6 +76,11 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		return make_result(false, "Requires iron ore underfoot", footprint)
 	if rule_type == Building.BUILDING_BLOOMERY and not has_trees_near_building(local_map, origin, size, woodcutter_tree_radius):
 		return make_result(false, "Requires woods nearby for its charcoal", footprint)
+	# C3b: a mine stands on the ore as a quarry on stone; a collier burns in the woods as a woodcutter fells.
+	if rule_type == Building.BUILDING_MINE and not has_stone_tile:
+		return make_result(false, "Requires iron ore underfoot", footprint)
+	if rule_type == Building.BUILDING_COLLIER and not has_trees_near_building(local_map, origin, size, woodcutter_tree_radius):
+		return make_result(false, "Requires nearby trees", footprint)
 	# Bricks and pots (IND1b) are made where the clay is; lime is burnt beside limestone (TownDeposits,
 	# sprint S5).
 	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.CLAY and not footprint.any(func(t: Vector2i) -> bool: return TownDeposits.is_deposit(local_map[t.y][t.x], TownDeposits.CLAY)):
