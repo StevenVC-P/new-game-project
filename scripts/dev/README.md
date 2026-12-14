@@ -26,3 +26,5 @@ python scripts/dev/sim_digest.py --base test-logs/div/B0 --new test-logs/div/S1 
 python scripts/dev/project_index.py docs petition                                                                                                           # find a doc
 ```
 Python tools use only the standard library (Python 3.13+).
+
+- `python scripts/dev/token_budget.py [--since <ISO time>]`: the token split by kind of work (writing, planning, testing) against the owner's budget, from the session logs.
