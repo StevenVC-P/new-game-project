@@ -30,11 +30,7 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 
 ## Open Owner Decisions
 
-2. **`calling_tools_cost` for the playtest** (integration step 5). It changes only what the calling card says; LEAD3 found it accurate. *Recommended:* on.
-3. **What leading should add** (LEAD1). Leading adds little over leaving a town alone; penalising neglect felt unfair to half-engaged players (LEAD5–6). *Recommended:* let the family market answer it first. A town whose prices tell it what is short gives the player choices with visible costs.
-4. **Push `develop` to `origin`.** It exists on one disk, 364 commits ahead. *Recommended:* yes (the owner pushes; `AGENTS.md`).
-5. **After the playtest:** remove the rejected experiments' code (INTEGRATION_PLAN, step 10), prune about 50 worktrees (including the scratch `ngg-c3a-base`), decide `develop` → `main`.
-6. **C5's nine calls** (`docs/GROUPED_FAMILIES_BRIEF.md`, Owner calls), each with a recommendation. None blocks C1–C4.
+5. **After the playtest:** remove the rejected experiments' code (INTEGRATION_PLAN, step 10) and decide `develop` → `main`. Both wait on the playtest by their nature.
 
 Older calls still standing, unchanged since 2026-11-21: working to need in builder towns (retired), living well growing the town, the wisdoms as levers, tax stances, the master roadmap's owner principles, and the families-lead-only list (proficiency's cost, the tool gap, the Speaker, the reconsideration rate). They are in git history at `f372a27:docs/HANDOFF.md`; revisit them after the playtest.
 
@@ -42,6 +38,8 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 
 - **Families build everything; the player decides on culture, markets and the military** (2026-12-12, `docs/CITIES_DIRECTION.md`). The builder mode is retired and archived, not deleted. The player commissions commons and opens land, and families pick the site and build. Grouped families: brief now, build once towns pass about 300 people. The map grows by districts beside the core map.
 - The cities roadmap C0–C7 is approved, all of it (2026-12-12).
+- **2026-12-14 (owner: "you have my okay on anything waiting for me"):** the calling card's tools line is on by default (`no_calling_tools_cost` turns it off); leading's added value (LEAD1) waits for the family market to answer it; C5's nine calls take their recommendations (`docs/GROUPED_FAMILIES_BRIEF.md`); clean worktrees are pruned (branches kept). `develop` was pushed by the owner on 2026-12-13.
+- **Token budget (owner, 2026-12-14): writing 70%, planning 20%, testing 10%** (`.claude/rules/tokens.md`, measured by `scripts/dev/token_budget.py`).
 - Families lead by default (2026-11-21).
 - **No price caps or floors in bartering; families plan needs 1, 3, 6 or 12 months ahead by their values and trade, sell or share what they hold beyond that** (2026-12-03). The player never sets a price or a wage; the player's levers change supply and demand (2026-12-12).
 - Winter options W1, W2 and W4 are player settings, unlocked by their problem; the community's wood is the player's to sell, barter, donate or offer (2026-12-03).

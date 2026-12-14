@@ -1,6 +1,6 @@
 # Grouped Families (brief C5, 2026-12-12)
 
-Status: **proposed.** Next: `vision-keeper` and `systems-designer` review, then the owner's approval (`docs/CITIES_DIRECTION.md`, C5). Building waits until played towns pass about 300 people (owner, 2026-12-12). This brief changes no code.
+Status: **approved** (owner, 2026-12-14: the nine calls take their recommendations). Building waits until played towns pass about 300 people (owner, 2026-12-12). This brief changes no code.
 
 Sources it builds on, not restated here: `docs/MASTER_ROADMAP.md` (settled decision 5, decision 6, Phase 4, Rules for every phase), `docs/GAME_VISION.md` (Families At Scale, Scale guardrails), `docs/phase1/P1-3_foundations.md` (`TownDemographics`, `CultureObserver`), `docs/phase1/P1-5_scale.md` (the scale check and benchmark).
 
@@ -145,6 +145,8 @@ Matched runs, switch on against off, same seeds, weights fixed before the run (`
 Monthly forms of daily production and consumption, validated against the daily ones (needed for Summary towns and districts), and E13 V3 household valuation serving records and families alike. Each gets its own brief from P2's evidence.
 
 ## Owner calls
+
+**Decided (owner, 2026-12-14): every recommendation below is accepted.**
 
 1. **What a family keeps of its own inside a group.** (a) Member rows: identity, people, home and holding per family, everything else shared; (b) pure weight: counts and distributions only. **Recommend (a)** at town scale: births, deaths and departures stay exact, unfolding gives back the same family, and P1-5 shows rows of this size fit 10 million people. (b) is for far Summary towns in Phase 5–6.
 2. **How a record is stored.** (a) A `Household` with a weight; (b) a new packed record type now. **Recommend (a)** for P1–P2: every system already reads `Household`, so weight 1 is exact by construction. This departs from P1-5 finding 1 ("weighted records must be packed") for town scale only; the packed form comes when Summary towns need it.

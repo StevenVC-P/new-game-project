@@ -59,7 +59,7 @@ Where things live and the rules that keep them working, moved from `CLAUDE.md`.
 
 ## Sprint defaults
 
-Four fixes the 2026-11-27 sprint measured are on by default (`SprintDefaults` in `scripts/domain/sprint_defaults.gd`): each was a city meta that turned it on, and is now on unless the city has the meta `no_<name>`. The old meta still reads as on, so harness command lines that name it keep working. Every other experimental switch stays off by default.
+Five of the 2026-11-27 sprint's changes are on by default (four measured fixes, and the calling card's tools line by the owner's call) (`SprintDefaults` in `scripts/domain/sprint_defaults.gd`): each was a city meta that turned it on, and is now on unless the city has the meta `no_<name>`. The old meta still reads as on, so harness command lines that name it keep working. Every other experimental switch stays off by default.
 
 | Fix | Off switch | Read in |
 |---|---|---|
@@ -67,5 +67,6 @@ Four fixes the 2026-11-27 sprint measured are on by default (`SprintDefaults` in
 | `vacant_not_producer` (TOOLS2) | `no_vacant_not_producer` | `FamilyInitiative.count_producers` |
 | `arrivals_read_hunger` (FOOD2) | `no_arrivals_read_hunger` | `HouseholdMigration.reads_hunger` |
 | `land_failing_review` (FOOD2) | `no_land_failing_review` | `OccupationReview`, `FamilyInitiative.get_improve_desire` |
+| `calling_tools_cost` (LEAD3; owner, 2026-12-14) | `no_calling_tools_cost` | `ToolOutlook.is_calling_cost_on`: the calling card's tools line, and the callings by-law may read the tools |
 
 Evidence: the first two were owner-approved after measurement (2026-11-28); in natural growth the four together gave 21.5 more people a town at year 4 (p = 0.006) and kept the toolmaker in 11 of 12 towns (`docs/sprint/results/TM2_measure.md`); TM3 measured the same four as its FIX arm (`docs/sprint/results/TM3_measure.md`). The pinned reference towns (`tests/*_reference_town.gd`, and `tests/tools_reach_validation.gd`'s) turn all four off with `SprintDefaults.turn_all_off`, so their md5s still pin the game before them.
