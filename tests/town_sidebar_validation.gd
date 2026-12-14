@@ -277,6 +277,26 @@ func test_shortcuts(main: Node2D) -> void:
 		main.is_placing_building = false
 		_key(main, keycode)
 		_check(main.is_placing_building and main.selected_building_type == tool, "key %s should pick up %s, got %s" % [key, tool, main.selected_building_type])
+	# Commissioned commons (C2b): with commissions on, T and O pick up nothing and a click with a commons
+	# tool places nothing; the other keys are as before.
+	town.set_meta(TownCommissions.META, true)
+	for tool: String in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]:
+		var letter: String = SidebarPlanningPage.TOOL_KEYS[tool]
+		main.is_placing_building = false
+		main.selected_building_type = ""
+		_key(main, KEY_A + letter.unicode_at(0) - "A".unicode_at(0))
+		_check(not main.is_placing_building and main.selected_building_type == "", "with commissions on, key %s picks up nothing" % letter)
+	main.is_placing_building = false
+	_key(main, KEY_G)
+	_check(main.is_placing_building and main.selected_building_type == TownConstruction.ROAD, "and G still picks up the road")
+	var projects: int = town.construction.projects.size()
+	main.selected_building_type = Building.BUILDING_STOREHOUSE
+	main.is_placing_building = true
+	main.city_hovered_tile = TownPetitions.find_site(town, Building.BUILDING_STOREHOUSE)
+	main.try_place_selected_building()
+	_check(town.construction.projects.size() == projects and not main.is_placing_building, "a click with a storehouse tool places nothing")
+	town.remove_meta(TownCommissions.META)
+	town.commissions_enabled = false
 	town.influence.enabled = influence_was
 	main.is_placing_building = false
 
