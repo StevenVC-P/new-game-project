@@ -212,3 +212,22 @@ Under M2W the community doesn't offer at all, and its wood ended year 1 at 54.
 4. *Tools:* the community wants only the tools its own sites and commissions use, never a stockpile. W1 stays the player's setting.
 5. *Switch:* a meta, `community_buys`, that works only with `community_market`. With it off, play is C1d exactly.
 6. *Test:* the smoke4 towns again. It passes with no two-year traps under shared, M2C at or above BASE on three of four towns, and no extinction BASE doesn't have.
+
+### C1e: the community keeps a season ahead (2026-12-13)
+
+Under `community_buys`, the community's wood keep for selling is the larger of this month's target and the coming season's (`docs/MARKET_MODEL.md`, C1e). What it buys is unchanged, because buying wood ahead is W2's, a player setting. The smoke: `test-logs/c1e_smoke`, the same four towns over 6 years under the shared compact, after develop was merged in. BASE and M2C match smoke4 exactly.
+
+| Town | BASE | M2C | M2C + community_buys |
+|---|---|---|---|
+| balanced_s0 | 67 | 13 | 13 |
+| fertile_valley_s2 | 76 | 98 | 24 |
+| forested_s0 | 79 | 106 | 82 |
+| marginal_s0 | 114 | 66 | 67 |
+
+- *It fails the pass mark.* community_buys is at or above BASE in one town of four (forested). There are three two-year traps, as many as M2C has:
+  - marginal tools at 26.46 for 5 years;
+  - forested tools at 10.0 for 2 years;
+  - forested stone blocks at 0.23 for 3 years.
+- *No extinctions.* fertile's fall from 98 to 24 starts after day 899 (one seed).
+- *Why it changed nothing on balanced (trace, year 1):* in summer the keep rose from 16 to 34, so the community offered 33 wood instead of 51. Wood still fell to 0.34, against 0.3 before: a little wood against almost no wants prices it low either way. From autumn the keep was 106–169 against 65 held. That shortfall is not demand, since the community wants only its hearths' reserve, so wood stood at 0.34 until day 239. The first woodcutter came late, as before.
+- *What would test the sketch fully:* the community bidding for its season-ahead shortfall. For wood that is buying ahead, which is W2's, a player setting (owner, 2026-12-03). It needs that decision before it is built.
