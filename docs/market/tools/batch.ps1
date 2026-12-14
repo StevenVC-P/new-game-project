@@ -7,6 +7,7 @@ param([int]$MaxParallel = 4, [string]$OutDir = "test-logs/market", [string]$Only
 #   M2W   + family_market, market_work, market_worth
 #   M2C   + family_market, market_work, market_worth, community_market (C1b: the community's store at market)
 #   M2CP  + M2C and community_inputs_paid (C1b's workshops-pay half: workshops buy the community's inputs)
+#   M2CB  + M2C and community_buys (C1e: the community keeps a season of wood ahead from sale)
 # -ArmList picks which (default BASE,M1,M2).
 # Five site kinds x starts 0..Starts-1, natural growth (no arrivals stressor), the growth stand-in.
 # Waits for a free Godot slot (4 at most on the machine), skips jobs whose .done file exists, and
@@ -17,7 +18,7 @@ $Root = (Get-Location).Path
 $env:NGG_QUIET_LOGS = "1"
 $Godot = Resolve-GodotBin $Root
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$all = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work"; "M1W" = "family_market,market_worth"; "M2W" = "family_market,market_work,market_worth"; "M2C" = "family_market,market_work,market_worth,community_market"; "M2CP" = "family_market,market_work,market_worth,community_market,community_inputs_paid" }
+$all = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work"; "M1W" = "family_market,market_worth"; "M2W" = "family_market,market_work,market_worth"; "M2C" = "family_market,market_work,market_worth,community_market"; "M2CP" = "family_market,market_work,market_worth,community_market,community_inputs_paid"; "M2CB" = "family_market,market_work,market_worth,community_market,community_buys" }
 $arms = [ordered]@{}
 foreach ($a in $ArmList.Split(",")) { $arms[$a] = $all[$a] }
 $jobs = @()

@@ -413,26 +413,31 @@ static func get_community_wood_want(city: City) -> int:
 	return maxi(0, get_community_wood_target(city) - TownLedger.get_community(city, "wood"))
 
 # The wood the community buys up to: the hearths' reserve, a month of the hearths it warms, and a month
-# of its working toolmakers' wood (0 without winter fuel).
-static func get_community_wood_target(city: City) -> int:
+# of its working toolmakers' wood (0 without winter fuel). `season` (C1e, community_buys): the same
+# target at another season's cold, today's families and stores; -1 is today's.
+static func get_community_wood_target(city: City, season: int = -1) -> int:
 	if not TownFuel.is_on(city):
 		return 0
 	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
-	var hearths: float = get_hearths_wood_month(city)
+	var hearths: float = get_hearths_wood_month(city, season)
 	var workshops: float = 0.0
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == Building.BUILDING_TOOLMAKER and building.can_produce():
 			workshops += city.get_base_building_output_amount(building.type) * float(EconomyBalance.TOOLMAKER_WOOD_PER_TOOL) * days
-	return TownFuel.get_reserve(city, "wood") + int(ceil(hearths + workshops))
+	var reserve: int = TownFuel.get_reserve(city, "wood")
+	if season >= 0:
+		reserve = int(ceil(TownFuel.get_daily_need(city, season) * EconomyBalance.FUEL_RESERVE_DAYS))
+	return reserve + int(ceil(hearths + workshops))
 
 # A month of the hearths the community warms, in wood: the families who will draw (WOOD2's planned gaps),
 # else each hearth's need over the month less its family's own wood (also what the community keeps
 # when it sells, WIN1b).
-static func get_hearths_wood_month(city: City) -> float:
+static func get_hearths_wood_month(city: City, season: int = -1) -> float:
 	if not TownFuel.is_on(city):
 		return 0.0
 	var days: float = float(EconomyBalance.COMMUNITY_WOOD_DAYS)
-	var season: int = city.get_season_index()
+	if season < 0:
+		season = city.get_season_index()
 	var hearths: float = 0.0
 	if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
 		# WOOD2: the community buys for the families who will draw (their planned gaps), in place of a

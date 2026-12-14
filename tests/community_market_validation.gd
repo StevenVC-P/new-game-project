@@ -6,7 +6,8 @@ extends SceneTree
 # its keep is short of, so prices read the whole town. Under its own meta "community_inputs_paid" (off in
 # every arm), a workshop drawing the community's goods buys them at the last market price from its
 # family's food. Constructed cases prove each rule; the pinned reference towns prove the meta off plays
-# exactly as the build before it.
+# exactly as the build before it. C1e ("community_buys", needs community_market): the community's wood
+# keeps the coming season from sale; its goods are each town's own.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const Reference = preload("res://tests/tool_reserve_reference_town.gd")
@@ -37,6 +38,8 @@ func run_all() -> void:
 	test_a_toolmaker_pays_for_community_wood()
 	test_inputs_paid_is_its_own_switch()
 	test_the_community_keeps_the_month_it_supplies()
+	test_buys_keeps_a_season_ahead()
+	test_the_goods_are_the_towns_own()
 	test_nothing_trades_for_nothing()
 	test_the_card_names_the_community()
 	test_a_played_town()
@@ -56,7 +59,7 @@ func town(on: bool = true, tools: int = 0) -> City:
 	city.day_of_year = 200
 	city.resources["food"] = 5000
 	# The community holds nothing to deal but the tools each case gives it, so its food moves only by them.
-	for good: String in FamilyMarket.get_community_goods():
+	for good: String in FamilyMarket.get_community_goods(city):
 		city.resources[good] = 0
 	city.resources["tools"] = tools
 	TownCompact.set_preset(city, "shared")
@@ -279,6 +282,50 @@ func test_the_community_keeps_the_month_it_supplies() -> void:
 	city.set_meta(WinterOptions.W2, true)
 	var wants: int = int((FamilyMarket.get_community_dealings(city)["wants"] as Dictionary).get("wood", 0))
 	_check(wants >= TownMarket.get_community_wood_target(city), "under W2 it wants the month ahead (%d of %d)" % [wants, TownMarket.get_community_wood_target(city)])
+
+# C1e, community_buys: before the cold the community keeps back the coming season's month of wood, which
+# this season's own target doesn't hold. (The test town's autumn is mild, so the case is autumn before
+# winter; in the smoke towns it is summer before autumn too.) What it wants is unchanged.
+func test_buys_keeps_a_season_ahead() -> void:
+	var city: City = town(true, 0)
+	city.day_of_year = 200
+	var protected: int = int(city.influence.get_protected_reserve().get("wood", 0))
+	var now: int = TownMarket.get_community_wood_target(city)
+	var winter: int = TownMarket.get_community_wood_target(city, 3)
+	_check(city.get_season_index() == 2 and winter > now, "setup: in autumn winter's month is more than today's (%d against %d, season %d)" % [winter, now, city.get_season_index()])
+	city.resources["wood"] = protected + now + 5
+	_check(int((FamilyMarket.get_community_dealings(city)["offers"] as Dictionary).get("wood", 0)) == 5, "off, it offers beyond this month's target, as C1d: %s" % [FamilyMarket.get_community_dealings(city)])
+	var alone: City = town(false, 0)
+	alone.set_meta(FamilyMarket.META_BUYS, true)
+	_check(not FamilyMarket.is_buys_on(alone), "community_buys needs community_market")
+	city.set_meta(FamilyMarket.META_BUYS, true)
+	_check(FamilyMarket.is_buys_on(city), "on with community_market")
+	_check(not (FamilyMarket.get_community_dealings(city)["offers"] as Dictionary).has("wood"), "on, it offers none of winter's month: %s (winter %d)" % [FamilyMarket.get_community_dealings(city), winter])
+	city.resources["wood"] = protected + winter + 3
+	_check(int((FamilyMarket.get_community_dealings(city)["offers"] as Dictionary).get("wood", 0)) == 3, "and beyond it offers the rest: %s" % [FamilyMarket.get_community_dealings(city)])
+	# Buying is unchanged: with no wood it wants what it wanted off (its hearths' reserve), not the season.
+	city.resources["wood"] = 0
+	var on_wants: Dictionary = FamilyMarket.get_community_dealings(city)["wants"]
+	city.remove_meta(FamilyMarket.META_BUYS)
+	var off_wants: Dictionary = FamilyMarket.get_community_dealings(city)["wants"]
+	_check(on_wants == off_wants, "what it wants is the same on and off: %s against %s" % [on_wants, off_wants])
+
+# The goods the community deals in are the town's own: iron only in a town under the iron line, read
+# fresh for each town (a list cached for the first town asked would serve every town after it).
+func test_the_goods_are_the_towns_own() -> void:
+	var plain: City = town(true, 0)
+	var iron: City = town(true, 0)
+	iron.set_meta(IronLine.META, true)
+	_check(not FamilyMarket.get_community_goods(plain).has(IronLine.IRON), "a town without the iron line lists no iron: %s" % [FamilyMarket.get_community_goods(plain)])
+	_check(FamilyMarket.get_community_goods(iron).has(IronLine.IRON), "a town under c3_iron lists iron: %s" % [FamilyMarket.get_community_goods(iron)])
+	_check(not FamilyMarket.get_community_goods(plain).has(IronLine.IRON), "and the first town still lists none after it")
+	var without_iron: Array[String] = FamilyMarket.get_community_goods(iron).duplicate()
+	without_iron.erase(IronLine.IRON)
+	_check(without_iron == FamilyMarket.get_community_goods(plain), "the rest of the list is the same")
+	# Iron the community holds beyond its keep comes to market.
+	iron.resources[IronLine.IRON] = 12
+	_check(int((FamilyMarket.get_community_dealings(iron)["offers"] as Dictionary).get(IronLine.IRON, 0)) > 0, "the community offers its spare iron: %s" % [FamilyMarket.get_community_dealings(iron)])
+	_check(not (FamilyMarket.get_community_dealings(plain)["offers"] as Dictionary).has(IronLine.IRON), "and the plain town none")
 
 func test_nothing_trades_for_nothing() -> void:
 	var city: City = town(true, 100000)

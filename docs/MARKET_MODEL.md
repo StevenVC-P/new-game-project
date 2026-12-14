@@ -12,7 +12,7 @@ Under a compact, once a month (`TownMarket.hold`), families barter what they hol
 
 ## The family market (`family_market`, off by default)
 
-The switches (`family_market`, `market_work`, `market_worth`, `community_market`, `community_inputs_paid`) are city metas for comparison runs. They are not saved, so a loaded game plays without them. Before any becomes the default, its rules must sit behind a saved field, so an old save doesn't change rules mid-game (save audit, 2026-12-13).
+The switches (`family_market`, `market_work`, `market_worth`, `community_market`, `community_inputs_paid`, `community_buys`) are city metas for comparison runs. They are not saved, so a loaded game plays without them. Before any becomes the default, its rules must sit behind a saved field, so an old save doesn't change rules mid-game (save audit, 2026-12-13).
 
 Built in milestones on `feature/family-market`. Each milestone is measured against the default before it is offered as the default.
 
@@ -43,6 +43,9 @@ It offers what it holds beyond its keep, and wants what its keep is short of, as
 - *The player's levers stay supply and demand:* the reserves and the release set the community's keep. The tool reserve W1 stays a player setting (owner, 2026-12-03); nothing here turns it on.
 - *The community's wood options still run after the market* (W2 buys, WIN1b sells and barters), on what the market left: each reads the community's wood as it stands then, and families' wood bought on the day is not wanted again. Under W2 the market keeps at least W2's buying target, so it never sells wood W2 would buy back.
 - *The card* names the community among those who offered or wanted ("Tools fetch under their worth: the community and 2 families offered 309, 5 families wanted 41.").
+- *Its goods are the town's own* (`FamilyMarket.get_community_goods(city)`): what that town's stores show (`TownLedger.get_shown_goods`, iron under `c3_iron`) and the workshops' inputs, read for each town (save audit, 2026-12-13: a list cached for the first town asked served every town).
+
+**C1e: the community keeps a season ahead** (meta `community_buys`, needs `community_market`; off by default). The community's wood keep for selling is the larger of this month's target and the coming season's (`FamilyMarket.get_community_wood_sell_keep`; `TownMarket.get_community_wood_target(city, season)`), so it doesn't offer in summer the wood its hearths burn in autumn. Without it, balanced_s0's community offered 51 wood in summer (the summer target is 0). Wood fell to 0.3, every family farmed, and the community ran out of wood in autumn (`docs/market/MARKET_MEASURE.md`, premise test). What the community buys is unchanged. C1b already makes it a buyer in C1d's paying-demand price: of its hearths' reserve, its own sites, and the protected reserve, paid from its food beyond the table's reserve. Buying wood a season ahead stays W2's, a player setting (owner, 2026-12-03).
 
 ## Not in scope yet
 

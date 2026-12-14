@@ -189,27 +189,45 @@ static func is_community_on(city: City) -> bool:
 static func is_inputs_paid_on(city: City) -> bool:
 	return city.has_meta(META_INPUTS_PAID) and is_community_on(city)
 
-# The goods the community brings to market: those families deal in and the workshops' inputs. Not
-# food (what goods are paid in), and not clothing or pottery, which the home ladder hands out from the
-# community's store (not at market yet: docs/MARKET_MODEL.md, Not in scope).
-static var _community_goods: Array[String] = []
+# C1e (meta "community_buys", needs community_market; off by default): the community reckons its wood a
+# season ahead, as a family's keep looks over its horizon. It keeps back from sale the larger of this
+# month's wood target and the coming season's (TownMarket.get_community_wood_target), so it doesn't
+# offer in summer the wood its hearths burn in autumn. Under C1b the balanced_s0 community offered 51
+# summer wood (the summer target is 0), wood fell to 0.3, every family farmed, and the community ran out
+# in autumn (docs/market/MARKET_MEASURE.md, premise test). What it buys is unchanged: its hearths'
+# reserve and its own sites, at C1d's paying-demand price from its food beyond the table's reserve.
+# Buying wood ahead stays W2's, a player setting (owner, 2026-12-03).
+const META_BUYS: String = "community_buys"
 
-static func get_community_goods() -> Array[String]:
-	if _community_goods.is_empty():
-		var goods: Dictionary = {}
-		for good: String in TownLedger.SHOWN_GOODS:
-			goods[good] = true
-		for chain: Dictionary in EconomyBalance.PRODUCTION.values():
-			for input: String in (chain["inputs"] as Dictionary).keys():
-				goods[input] = true
-		for left_out: String in [TownInfluence.ACTIVITY_FOOD, "clothing", Industries.POTTERY]:
-			goods.erase(left_out)
-		var sorted: Array[String] = []
-		for good: String in goods.keys():
-			sorted.append(good)
-		sorted.sort()
-		_community_goods = sorted
-	return _community_goods
+static func is_buys_on(city: City) -> bool:
+	return city.has_meta(META_BUYS) and is_community_on(city)
+
+# The goods the community brings to market: those the town's stores show (TownLedger.get_shown_goods:
+# iron under the iron line) and the workshops' inputs. Not food (what goods are paid in), and not
+# clothing or pottery, which the home ladder hands out from the community's store (not at market yet:
+# docs/MARKET_MODEL.md, Not in scope). Per town: one town's iron line must not list iron for another.
+static func get_community_goods(city: City) -> Array[String]:
+	var goods: Dictionary = {}
+	for good: String in TownLedger.get_shown_goods(city):
+		goods[good] = true
+	for chain: Dictionary in EconomyBalance.PRODUCTION.values():
+		for input: String in (chain["inputs"] as Dictionary).keys():
+			goods[input] = true
+	for left_out: String in [TownInfluence.ACTIVITY_FOOD, "clothing", Industries.POTTERY]:
+		goods.erase(left_out)
+	var sorted: Array[String] = []
+	for good: String in goods.keys():
+		sorted.append(good)
+	sorted.sort()
+	return sorted
+
+# The wood the community keeps back from sale beyond its sites: the month it supplies, and under
+# community_buys the coming season's month when that is more.
+static func get_community_wood_sell_keep(city: City) -> int:
+	var keep: int = TownMarket.get_community_wood_target(city)
+	if is_buys_on(city):
+		keep = maxi(keep, TownMarket.get_community_wood_target(city, (city.get_season_index() + 1) % 4))
+	return keep
 
 # What the community keeps of a good. `selling`: what it keeps before it offers any, with the materials
 # every open site waits for (sites draw the community's goods when their payer's own run out), as the
@@ -229,7 +247,7 @@ static func get_community_keep(city: City, good: String, reserve: Dictionary, se
 			keep += int(project.get_remaining_materials().get(good, 0))
 	if good == TownInfluence.ACTIVITY_WOOD:
 		if selling:
-			return keep + TownMarket.get_community_wood_target(city)
+			return keep + get_community_wood_sell_keep(city)
 		keep += TownFuel.get_reserve(city, good)
 		if WinterOptions.is_on(city, WinterOptions.W2):
 			keep = maxi(keep, TownMarket.get_community_wood_target(city))
@@ -240,7 +258,7 @@ static func get_community_dealings(city: City) -> Dictionary:
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
 	var reserve: Dictionary = city.influence.get_protected_reserve()
-	for good: String in get_community_goods():
+	for good: String in get_community_goods(city):
 		var held: int = TownLedger.get_community(city, good)
 		var spare: int = held - get_community_keep(city, good, reserve, true)
 		if spare > 0:
