@@ -231,3 +231,33 @@ Under `community_buys`, the community's wood keep for selling is the larger of t
 - *No extinctions.* fertile's fall from 98 to 24 starts after day 899 (one seed).
 - *Why it changed nothing on balanced (trace, year 1):* in summer the keep rose from 16 to 34, so the community offered 33 wood instead of 51. Wood still fell to 0.34, against 0.3 before: a little wood against almost no wants prices it low either way. From autumn the keep was 106–169 against 65 held. That shortfall is not demand, since the community wants only its hearths' reserve, so wood stood at 0.34 until day 239. The first woodcutter came late, as before.
 - *What would test the sketch fully:* the community bidding for its season-ahead shortfall. For wood that is buying ahead, which is W2's, a player setting (owner, 2026-12-03). It needs that decision before it is built.
+
+### Premise test with W2 on (2026-12-13)
+
+Does the market work when the player uses the lever the owner made theirs? W2 (the community buys families' spare wood, meta `community_buys_wood`) is on from the first day, standing in for a player who chooses it. The smoke: `test-logs/c1e_smoke_w2`, the same four towns over 6 years under the shared compact. No game code changed. The columns without W2 are from `test-logs/c1e_smoke`.
+
+| Town | BASE | BASE+W2 | M2C | M2C+W2 | M2CB | M2CB+W2 |
+|---|---|---|---|---|---|---|
+| balanced_s0 | 67 | 12 | 13 | 15 | 13 | 10 |
+| fertile_valley_s2 | 76 | 80 | 98 | 76 | 24 | 63 |
+| forested_s0 | 79 | 82 | 106 | 92 | 82 | 92 |
+| marginal_s0 | 114 | 122 | 66 | 144 | 67 | 144 |
+
+- *Traps (two years or more):*
+  - M2C+W2: 1 (forested stone blocks at 0.44 for 4 years).
+  - M2CB+W2: 2 (that one, and fertile tools at 5.77 for 2 years).
+  - Without W2: 3 each.
+  - Marginal's 26.46 tools trap is gone under W2.
+- *No extinctions* in any arm.
+- *Against BASE+W2:*
+  - M2C+W2 is at or above it in 3 of 4 towns (all but fertile, 76 against 80).
+  - M2CB+W2 is at or above it in 2 of 4.
+  - BASE+W2's balanced is 12, against 67 without W2, which flatters the comparison. Against plain BASE, M2C+W2 is also at or above in 3 of 4 (fertile ties at 76).
+- *What W2 does:*
+  - With BASE, W2 changes the towns by −55, +4, +3 and +8 (balanced, fertile, forested, marginal).
+  - With M2C, it changes them by +2, −22, −14 and +78.
+  - Summed over the four towns, W2 costs BASE 40 people and gains M2C 44. Town by town it is mixed. It turns marginal around (66 to 144) and costs fertile and forested.
+- *Does the community's bid reach the price? Late, and not a season ahead* (balanced, M2CB+W2, traced in year 1).
+  - W2 bids for this month's target, not the season-ahead keep. On the autumn market days (179, 209) the community held as much as this month's target and bid nothing, so wood stood at 0.34.
+  - Its first bid came on day 239: wood went to 2.15 and 16 traded, the same day the price rose without W2.
+  - From day 269 it bid for 77–164 wood, and wood read 8.2. Families held 26 wood among them and offered none, so nothing traded. By day 329 no family had taken up woodcutting.
