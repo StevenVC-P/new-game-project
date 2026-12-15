@@ -500,6 +500,11 @@ func advance_day() -> void:
 			if not project.is_home():
 				homes_first.append(project)
 		workable = homes_first
+	# A commissioned commons has first claim on the free builders (TownCommissions.order_builders, C2b);
+	# the same order where none is workable.
+	var queue_order: Array[ConstructionProject] = workable
+	workable = TownCommissions.order_builders(city, workable)
+	var commissions_first: bool = workable != queue_order
 	if hungry_day:
 		for project: ConstructionProject in workable:
 			project.blocked_reason = "builders hungry today"
@@ -535,6 +540,8 @@ func advance_day() -> void:
 			finished.append(project)
 		elif project.crew_household_ids.is_empty() and project.blocked_reason == "" and workable.has(project):
 			project.blocked_reason = "no builders free"
+	if commissions_first:
+		TownCommissions.note_builders(city, workable)
 	for project: ConstructionProject in finished:
 		complete(project)
 

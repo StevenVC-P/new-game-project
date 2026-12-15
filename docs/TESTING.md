@@ -89,6 +89,11 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # pages change nothing; a storehouse commissioned in an area is sited inside it the next day, the same tile and family
 # for the same town; built by families as REQUESTED_BY_TOWN; a save while it waits or is built never re-picks; no clear
 # ground keeps it open; the cap of two; an old save's player-placed storehouse; the card's text (prints [C2A] lines)
+# C2b: every commons kind where it applies (well under urb1_water, hall under policies), the watch post out toward the edge, a
+# commissioned commons takes the free builders before a family's own site (the record says what that site gave up; off,
+# the queue's order), and the retired rows with the switch on only. The COMMONS petition is in town_petitions_validation,
+# the commissioned well in town_water_validation, the commissioned hall in village_policies_validation, T and O in
+# town_sidebar_validation.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commissions_validation.gd
 # Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, policy_open, policy_closed, with
 # --meta=pol1a_policies (5 years to reach Village; TOWN lines then carry a "policies" block)

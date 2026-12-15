@@ -272,6 +272,8 @@ func test_no_calling_cost_restores_the_fl1_card() -> void:
 	var without: City = food_town()
 	without.set_meta("no_calling_cost", true)
 	for city: City in [with, without]:
+		# The food line alone: the tools line (on by default since 2026-12-14) rides on the same cost.
+		city.set_meta(SprintDefaults.get_off_meta(ToolOutlook.CALLING_COST_META), true)
 		city.petitions.append(calling_record(city, city.households[0]))
 	_check(card_lines(with).size() == card_lines(without).size() + 1, "no_calling_cost leaves the cost line out: %s" % str(card_lines(without)))
 	_check(not card_lines(without).any(func(line: String) -> bool: return line.contains("less food")), "and the card is FL1's")

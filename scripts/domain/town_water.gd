@@ -146,6 +146,26 @@ static func get_share_of(city: City, household_id: int) -> float:
 
 # --- Reading it (lens, harness) --------------------------------------------------------------------
 
+# The families whose water takes at least `share` of the day (their saved water_share, so a load reads
+# the same), longest first, ties to the lower id; [] with the meta off. Commissioned commons (C2b,
+# TownCommissions) read it for the well petition and the council's line.
+static func get_long_walks(city: City, share: float) -> Array[Household]:
+	var found: Array[Household] = []
+	if not is_on(city):
+		return found
+	for household: Household in city.households:
+		if household.water_share >= share:
+			found.append(household)
+	found.sort_custom(func(a: Household, b: Household) -> bool: return a.water_share > b.water_share or (a.water_share == b.water_share and a.id < b.id))
+	return found
+
+# Whether a well being built would serve this family (it lies nearer than the water it fetches now).
+static func has_well_planned_for(city: City, household: Household) -> bool:
+	for project: ConstructionProject in city.construction.projects:
+		if is_well_type(project.building_type) and will_draw_from(city, household, project.tile):
+			return true
+	return false
+
 # Each finished well and the people drawing on it today: [{"building", "load", "queue"}].
 static func get_well_loads(city: City) -> Array[Dictionary]:
 	var loads: Dictionary = {}

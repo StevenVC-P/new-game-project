@@ -12,7 +12,8 @@ extends SceneTree
 #   <godot> --headless --path . --script res://tests/sim/divergence_check.gd -- --environments=forested > div.log
 # then filter for [DIV]. Options:
 #   --survey                 classify the site pool and stop (no play)
-#   --environments=a,b       fertile_valley, forested, rocky_highland, balanced, marginal (default all)
+#   --environments=a,b       fertile_valley, forested, rocky_highland, balanced, marginal (default all); and the
+#                            harness-only "ore" (the fixed list tests/sim/ore_sites.json) and "iron" groups
 #   --starts=N               starts per environment (12); --from=K skips the first K
 #   --years=N                years (6), with a year-3 snapshot
 #   --conditions=a,b         ordinary (default), stressed (the stand-in's hard first winter)
@@ -99,6 +100,7 @@ const Invariants = preload("res://tests/sim/economy_invariants.gd")
 const ValueObserver = preload("res://tests/sim/value_observer.gd")
 const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
 const Open1Trace = preload("res://tests/sim/open1_trace.gd")
+const OreSites = preload("res://tests/sim/ore_sites.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -217,7 +219,7 @@ func run() -> void:
 			attention_log = argument.trim_prefix("--attention-log=")
 			DirAccess.make_dir_recursive_absolute(attention_log)
 	c2_watch = metas.has("c2_commissions") or metas.has(PLAYER_PLACES_META)
-	var groups: Dictionary = classify(collect_pool())
+	var groups: Dictionary = classify(collect_pool(), survey or environments.has(ORE_GROUP))
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
 		_report("POOL %-15s %3d sites | first %d: %s" % [environment, (groups[environment] as Array).size(), starts, str(seeds.slice(0, starts))])
@@ -234,7 +236,10 @@ func run() -> void:
 			with_iron += 1 if int(counted[0]) > 0 else 0
 			if int(counted[0]) > 0:
 				_report("IRON seed %d | %s | iron tiles %d | woods within %d of iron %d | ore %s" % [int(site["seed"]), site["label"], int(counted[0]), ORE_WOODS_REACH, int(counted[1]), str(is_ore_site(site["map"]))])
-		_report("POOL %-15s %3d sites (of %d with any iron)" % [ORE_GROUP, (groups[ORE_GROUP] as Array).size(), with_iron])
+		_report("POOL %-15s %3d sites (the fixed list; %d of the pool with any iron, %d of them ore sites)" % [ORE_GROUP, (groups[ORE_GROUP] as Array).size(), with_iron, whole_pool.filter(func(s: Dictionary) -> bool: return is_ore_site(s["map"])).size()])
+		for site: Dictionary in groups[ORE_GROUP]:
+			var counted: Array = count_iron_and_woods(site["map"])
+			_report("ORE seed %d | %s | iron tiles %d | woods within %d of iron %d | ore %s" % [int(site["seed"]), site["label"], int(counted[0]), ORE_WOODS_REACH, int(counted[1]), str(is_ore_site(site["map"]))])
 		quit()
 		return
 	var failed: bool = false
@@ -315,7 +320,7 @@ static func measure_land(map: Array) -> Dictionary:
 
 # Each site in the first environment it fits (ENVIRONMENTS order, rarest first), by where its land
 # falls in the pool's own spread. Sites fitting none stay unclassified.
-static func classify(pool: Array) -> Dictionary:
+static func classify(pool: Array, with_ore: bool = false) -> Dictionary:
 	var spread: Dictionary = {}
 	for key: String in ["farmland", "woods", "rock", "water"]:
 		var values: Array = pool.map(func(s: Dictionary) -> float: return float(s["land"][key]))
@@ -345,9 +350,12 @@ static func classify(pool: Array) -> Dictionary:
 		(groups[picked] as Array).append(site)
 	for environment: String in groups.keys():
 		groups[environment] = interleave_regions(groups[environment])
-	# C3 (docs/TOOLS_LINE_BRIEF.md, Measures): the harness-only "ore" group, sites with iron and woods
-	# by it, drawn from the whole pool (a site may also be in its environment). Nothing in play reads it.
-	groups[ORE_GROUP] = interleave_regions(pool.filter(func(s: Dictionary) -> bool: return is_ore_site(s["map"])))
+	# C3 (docs/TOOLS_LINE_BRIEF.md, Measures): the harness-only "ore" group, the fixed list of ore towns in
+	# tests/sim/ore_sites.json (8+ iron tiles, 40+ woods within 6 of them; found by ore_site_sweep.gd, see
+	# ore_sites_run.txt), built only when asked for, in the list's order: start k is site k and founder set k, and
+	# a site is judged viable with its own start, so the order is part of the list. Only 1 of the pool's sites meets the rule, so the group
+	# is not drawn from the pool. Nothing in play reads it.
+	groups[ORE_GROUP] = OreSites.build_group() if with_ore else []
 	# And "iron": every site with ORE_MIN_IRON_TILES iron tiles, the most woods by its iron first (the
 	# smoke run's sites while the strict group is too small; C3a's RESULT).
 	var iron: Array = pool.filter(func(s: Dictionary) -> bool: return int(count_iron_and_woods(s["map"])[0]) >= ORE_MIN_IRON_TILES)

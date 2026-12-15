@@ -33,6 +33,7 @@ func run_all() -> void:
 	test_a_save_with_a_budget_part_spent()
 	test_the_policies_section_shows_the_bylaws()
 	test_the_meeting_hall_in_the_build_menu()
+	test_the_meeting_hall_is_commissioned()
 	if failure_count > 0:
 		push_error("Village policies validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -390,6 +391,34 @@ func test_the_meeting_hall_in_the_build_menu() -> void:
 	_check(has_tool(SidebarPlanningPage.build({"city": on}), Building.BUILDING_MEETING_HALL), "with policies on the Planning page offers the meeting hall")
 	_check(not has_tool(SidebarPlanningPage.build({"city": off}), Building.BUILDING_MEETING_HALL), "without them it doesn't")
 	_check(EconomyBalance.get_build_cost(Building.BUILDING_MEETING_HALL).has("wood") and BuildingTiers.get_display_name(Building.BUILDING_MEETING_HALL) == "Meeting Hall", "with a cost and a name")
+
+# Commissioned commons, C2b (TownCommissions; docs/COMMISSIONING_BRIEF.md): with commissions on the
+# player no longer places the hall; a by-law paused for want of one is the reading that argues for it
+# (the council's line, a family's petition), a family sites it, and once built the by-laws are active.
+func test_the_meeting_hall_is_commissioned() -> void:
+	var city: City = village([TownPetitions.WORK], false)
+	city.set_meta(TownCommissions.META, true)
+	for index in range(3):
+		var tile: Vector2i = Vector2i(24 + 2 * index, 26)
+		city.add_building(Building.new(-1, Building.BUILDING_HOUSE, tile, Vector2i.ONE), city.households[index])
+		city.construction.set_occupied([tile] as Array[Vector2i], true)
+	city.logistics.ensure_ready()
+	var waiting: Array[String] = [TownPetitions.WORK]
+	_check(TownPolicies.get_waiting_for_hall(city) == waiting, "the backing by-law waits for a hall: %s" % str(TownPolicies.get_waiting_for_hall(city)))
+	var asks: Array = TownCommissions.get_needs(city).filter(func(need: Dictionary) -> bool: return str(need["work"]) == Building.BUILDING_MEETING_HALL)
+	_check(not asks.is_empty() and str(asks[0]["why"]) == "The backing by-law is paused for want of a meeting hall.", "a family would ask for one: %s" % str(asks))
+	_check(TownCommissions.get_council_lines(city).has("Rules waiting for a meeting hall: 1."), "and the council reads it: %s" % str(TownCommissions.get_council_lines(city)))
+	var blocks: Array = SidebarPlanningPage.build({"city": city})
+	_check(not has_tool(blocks, Building.BUILDING_MEETING_HALL), "with commissions on the hall is no longer placed")
+	_check(find_action(blocks, func(action: Dictionary) -> bool: return str(action.get("action", "")) == "commission" and str(action.get("work", "")) == Building.BUILDING_MEETING_HALL), "it is commissioned")
+	var record: Dictionary = TownCommissions.commission(city, Building.BUILDING_MEETING_HALL, TownCommissions.HOMES)
+	city.construction.day += 1
+	TownCommissions.advance_day(city)
+	_check(str(record["state"]) == TownCommissions.BUILDING and str(record["note"]).contains("from the homes"), "a family sites it among the homes: %s" % str(record))
+	var project: ConstructionProject = city.construction.get_project(int(record["project"]))
+	_check(project != null and ConstructionTest.run_until_built(city, project, 300) > 0, "families raise it")
+	_check(TownPolicies.has_meeting_hall(city) and TownPolicies.get_state(city, TownPetitions.WORK) == TownPolicies.ACTIVE and TownPolicies.get_waiting_for_hall(city).is_empty(), "and the by-law is active")
+	_check(TownCommissions.get_needs(city).filter(func(need: Dictionary) -> bool: return str(need["work"]) == Building.BUILDING_MEETING_HALL).is_empty(), "no one asks for another")
 
 func has_tool(blocks: Array, building_type: String) -> bool:
 	for block: Dictionary in blocks:

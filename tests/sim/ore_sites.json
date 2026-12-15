@@ -1,0 +1,158 @@
+{
+ "rule": "8+ iron tiles and 40+ woods tiles within 6 of any iron tile, on the 64x44 town map; sites at least 24 regional tiles apart (MIN_CITY_DISTANCE). Order matters: site k is start k, founder set k. See ore_sites_run.txt",
+ "sites": [
+  {
+   "name": "Thornspine South",
+   "region": 60,
+   "x": 79,
+   "y": 12,
+   "seed": 53613565,
+   "iron": 114,
+   "woods": 74
+  },
+  {
+   "name": "Thornspine North",
+   "region": 50,
+   "x": 130,
+   "y": 95,
+   "seed": 138391789,
+   "iron": 290,
+   "woods": 127
+  },
+  {
+   "name": "Mesa Country",
+   "region": 54,
+   "x": 118,
+   "y": 94,
+   "seed": 81089095,
+   "iron": 169,
+   "woods": 114
+  },
+  {
+   "name": "Kessel Highlands",
+   "region": 38,
+   "x": 66,
+   "y": 88,
+   "seed": 164209400,
+   "iron": 124,
+   "woods": 67
+  },
+  {
+   "name": "Eastern Austral",
+   "region": 89,
+   "x": 128,
+   "y": 61,
+   "seed": 172261664,
+   "iron": 288,
+   "woods": 45
+  },
+  {
+   "name": "Sundown Coast",
+   "region": 80,
+   "x": 151,
+   "y": 50,
+   "seed": 230672694,
+   "iron": 58,
+   "woods": 83
+  },
+  {
+   "name": "Upper Meander",
+   "region": 49,
+   "x": 32,
+   "y": 75,
+   "seed": 290311481,
+   "iron": 55,
+   "woods": 43
+  },
+  {
+   "name": "Western Jungle",
+   "region": 58,
+   "x": 57,
+   "y": 35,
+   "seed": 364825496,
+   "iron": 14,
+   "woods": 110
+  },
+  {
+   "name": "Southern Veld",
+   "region": 41,
+   "x": 49,
+   "y": 68,
+   "seed": 791675654,
+   "iron": 69,
+   "woods": 49
+  },
+  {
+   "name": "Skyroof Plateau",
+   "region": 76,
+   "x": 96,
+   "y": 76,
+   "seed": 1733263557,
+   "iron": 151,
+   "woods": 62
+  },
+  {
+   "name": "Mesa Country",
+   "region": 54,
+   "x": 45,
+   "y": 25,
+   "seed": 883247261,
+   "iron": 344,
+   "woods": 45
+  },
+  {
+   "name": "Kessel Highlands",
+   "region": 38,
+   "x": 23,
+   "y": 21,
+   "seed": 919847462,
+   "iron": 103,
+   "woods": 324
+  },
+  {
+   "name": "Sundown Coast",
+   "region": 80,
+   "x": 24,
+   "y": 45,
+   "seed": 646064475,
+   "iron": 368,
+   "woods": 113
+  },
+  {
+   "name": "Western Jungle",
+   "region": 58,
+   "x": 41,
+   "y": 97,
+   "seed": 1671887959,
+   "iron": 104,
+   "woods": 46
+  },
+  {
+   "name": "Southern Veld",
+   "region": 41,
+   "x": 11,
+   "y": 32,
+   "seed": 984140150,
+   "iron": 135,
+   "woods": 131
+  },
+  {
+   "name": "Kessel Highlands",
+   "region": 38,
+   "x": 142,
+   "y": 7,
+   "seed": 1643855431,
+   "iron": 128,
+   "woods": 41
+  },
+  {
+   "name": "Western Jungle",
+   "region": 58,
+   "x": 65,
+   "y": 95,
+   "seed": 2215130124,
+   "iron": 37,
+   "woods": 265
+  }
+ ]
+}
