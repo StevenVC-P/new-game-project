@@ -93,6 +93,10 @@ static func get_building_catalog() -> Array[Dictionary]:
 		}
 	]
 
+# The catalog less what this town's player no longer places (TownCommissions.is_retired_tool).
+static func get_tools(city: City) -> Array[Dictionary]:
+	return get_building_catalog().filter(func(entry: Dictionary) -> bool: return city == null or not TownCommissions.is_retired_tool(city, str(entry["id"])))
+
 static func get_display_name(building_id: String) -> String:
 	for building in get_building_catalog():
 		if building["id"] == building_id:
