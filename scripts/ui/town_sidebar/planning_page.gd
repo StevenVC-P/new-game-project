@@ -89,9 +89,9 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_project_blocks(city))
 
 	var keys: Array = []
-	# With commissions on, T (storehouse) and O (watch post) no longer pick up a tool (main.gd).
-	var building_keys: String = "1-0, Q-R, Y, U, H" if TownCommissions.retires_placement(city) else "1-0, Q-R, T, Y, U, O, H"
-	for line: String in [building_keys + " choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
+	# With commissions on no key picks up a building (main.gd); B lists the land tools.
+	var building_keys: String = "B lists the land tools; families build the rest" if TownCommissions.retires_placement(city) else "1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)"
+	for line: String in [building_keys, "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})
@@ -119,10 +119,16 @@ static func get_commission_blocks(city: City) -> Array:
 		var cost: Dictionary = EconomyBalance.get_build_cost(work, material)
 		var work_days: float = EconomyBalance.get_build_work_days(work, material)
 		var buttons: Array = []
+		var opens: bool = false
 		for area: String in TownCommissions.AREAS:
 			var count: int = TownCommissions.get_known_sites(city, work, area).size()
-			buttons.append({"text": "%s (%d)" % [TownCommissions.AREA_BUTTONS[area], count], "enabled": count > 0 and not full, "action": {"action": "commission", "work": work, "area": area, "lens": TownCommissions.get_lens(work, area)}})
+			# No clear ground there: the player can commission it and open the land (C2c).
+			var to_fell: int = TownLandOpening.count_offer(city, work, area) if count == 0 else 0
+			opens = opens or to_fell > 0
+			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else str(count)], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
 		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "Each area's number is its clear sites today."]
+		if opens:
+			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
 			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
 		blocks.append({"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
@@ -132,7 +138,7 @@ static func get_commission_blocks(city: City) -> Array:
 		if str(record["state"]) != TownCommissions.WAITING:
 			continue
 		var card: Dictionary = TownCommissions.get_card(city, record)
-		blocks.append({"kind": "card", "title": card["title"], "tag": "waiting", "tone": SP.TONE_CAUTION if str(record["obstacle"]) != "" else SP.TONE_INFO, "lines": card["lines"], "buttons": [{"text": "Withdraw it", "action": {"action": "withdraw_commission", "id": int(record["id"])}}]})
+		blocks.append({"kind": "card", "title": card["title"], "tag": "waiting", "tone": SP.TONE_CAUTION if str(record["obstacle"]) != "" else SP.TONE_INFO, "lines": card["lines"], "buttons": ([TownLandOpening.get_button(city, record)] if TownLandOpening.can_open(city, record) else []) + [{"text": "Withdraw it", "action": {"action": "withdraw_commission", "id": int(record["id"])}}]})
 	return blocks
 
 # What the buildings the player plans are built of (sprint S4; owner D6: the player chooses for

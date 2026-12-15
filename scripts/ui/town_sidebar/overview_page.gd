@@ -39,7 +39,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(block)
 	# Commissioned commons (TownCommissions): one waiting for clear ground, and one lately finished.
 	for notice: Dictionary in TownCommissions.get_notices(city):
-		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"]})
+		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
 
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))
@@ -52,7 +52,36 @@ static func build(context: Dictionary) -> Array:
 		for line: String in chronicle:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
+	if TownCommissions.retires_placement(city):
+		ask_instead_of_placing(city, blocks)
 	return blocks
+
+# Where the player places no building (C2c), a card's "Plan a farm" becomes asking the families for that
+# work (FocusedAppeal): the same answer by the lever that is the player's. A button whose good is already
+# asked for on the card, or that no family could take up here, goes.
+static func ask_instead_of_placing(city: City, blocks: Array) -> void:
+	for block: Dictionary in blocks:
+		if block.has("blocks"):
+			ask_instead_of_placing(city, block["blocks"])
+		if not block.has("buttons"):
+			continue
+		var kept: Array = []
+		var asked: Array[String] = []
+		for button: Dictionary in block["buttons"]:
+			var action: Dictionary = button.get("action", {})
+			if str(action.get("action", "")) in ["make_appeal", "ask_more"]:
+				asked.append(str(action["good"]))
+		for button: Dictionary in block["buttons"]:
+			var action: Dictionary = button.get("action", {})
+			if str(action.get("action", "")) != "select_tool" or not TownCommissions.is_retired_tool(city, str(action["tool"])):
+				kept.append(button)
+				continue
+			var good: String = FamilyInitiative.get_activity(str(action["tool"]))
+			if good == "" or asked.has(good) or FocusedAppeal.is_active(city, good) or not FocusedAppeal.get_askable(city).has(good):
+				continue
+			asked.append(good)
+			kept.append({"text": "Ask families for %s" % GoodsNeedBucketHelper.get_good_display_name(good).to_lower(), "action": {"action": "make_appeal", "good": good}})
+		block["buttons"] = kept
 
 # --- Homes ----------------------------------------------------------------------------------------
 

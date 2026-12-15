@@ -99,8 +99,10 @@ static func get_works(city: City) -> Array[String]:
 static func retires_placement(city: City) -> bool:
 	return city != null and is_on(city) and not city.has_meta(DIRECT_PLACEMENT_META)
 
+# And, since C2c, every building: a family's home or workplace is the family's to build (owner,
+# 2026-12-12). What is left to the player's tools is land: roads, plots, woods, fields, work ground.
 static func is_retired_tool(city: City, tool: String) -> bool:
-	return RETIRED_TOOLS.has(tool) and retires_placement(city)
+	return (RETIRED_TOOLS.has(tool) or EconomyBalance.BUILD_COSTS.has(tool)) and retires_placement(city)
 
 # --- Commissioning -------------------------------------------------------------------------------
 
@@ -157,6 +159,7 @@ static func withdraw(city: City, id: int) -> bool:
 		return false
 	record["state"] = WITHDRAWN
 	record["closed_day"] = city.construction.day
+	TownLandOpening.finish(city, record)
 	return true
 
 static func get_record(city: City, id: int) -> Dictionary:
@@ -194,7 +197,7 @@ static func advance_day(city: City) -> void:
 		match str(record["state"]):
 			WAITING:
 				var tried: int = int(record["tried_day"])
-				if is_on(city) and today > int(record["day"]) and (tried < 0 or today - tried >= EconomyBalance.COMMISSION_RETRY_DAYS):
+				if is_on(city) and today > int(record["day"]) and (tried < 0 or today - tried >= EconomyBalance.COMMISSION_RETRY_DAYS or TownLandOpening.is_cleared(city, record)):
 					site(city, record, today)
 			BUILDING:
 				follow(city, record, today)
@@ -203,11 +206,15 @@ static func advance_day(city: City) -> void:
 # A family sites the commission, and its project is requested; or the commission says why it waits.
 static func site(city: City, record: Dictionary, today: int) -> void:
 	record["tried_day"] = today
+	# The opened ground is clear (C2c): the opening is over, whatever the family finds.
+	if TownLandOpening.is_cleared(city, record):
+		TownLandOpening.finish(city, record)
 	# A petition's commission whose family has left the town has no "near" left: it closes.
 	if str(record["area"]) == NEAR and city.get_household_by_id(int(record["household"])) == null:
 		record["state"] = CANCELLED
 		record["obstacle"] = "the family that asked for it has gone"
 		record["closed_day"] = today
+		TownLandOpening.finish(city, record)
 		return
 	var area: PackedByteArray = get_area(city, str(record["area"]), int(record["household"]))
 	var siter: Household = choose_siter(city, area)
@@ -232,6 +239,7 @@ static func site(city: City, record: Dictionary, today: int) -> void:
 	record["siter"] = siter.id
 	record["note"] = chosen["note"]
 	record["sited_day"] = today
+	TownLandOpening.finish(city, record)
 	FamilyInitiative.note(city, siter, "Chose where the town's %s goes: %s" % [BuildingTiers.get_display_name(str(record["work"])).to_lower(), chosen["note"]])
 
 # A sited commission while it is built: who has worked on it, and a project cancelled under it.
@@ -725,7 +733,7 @@ static func describe_site(city: City, work: String, tile: Vector2i, context: Dic
 # The clear sites in each area for the Planning page and the lens, remembered until the town's layout,
 # woods, fields or residential land change (what a site's clearness depends on), not read every day.
 static func get_known_sites(city: City, work: String, area: String) -> Array[Vector2i]:
-	var key: int = hash([city.get_instance_id(), work, area, city.logistics.layout_version, city.woodland.land_version, city.farmland.land_version, city.construction.next_project_id, city.construction.projects.size(), city.buildings.size(), HomeSites.count_land(city)])
+	var key: int = hash([get_layout_key(city), work, area])
 	if not _sites_memo.has(key):
 		if _sites_memo.size() > 32:
 			_sites_memo.clear()
@@ -733,6 +741,10 @@ static func get_known_sites(city: City, work: String, area: String) -> Array[Vec
 	var sites: Array[Vector2i] = []
 	sites.assign(_sites_memo[key])
 	return sites
+
+# Changes whenever a site's clearness could.
+static func get_layout_key(city: City) -> int:
+	return hash([city.get_instance_id(), city.logistics.layout_version, city.woodland.land_version, city.farmland.land_version, city.construction.next_project_id, city.construction.projects.size(), city.buildings.size(), HomeSites.count_land(city)])
 
 static func get_lens(work: String, area: String) -> String:
 	return LENS_PREFIX + work + ":" + area
@@ -798,6 +810,9 @@ static func get_origin_text(city: City, record: Dictionary) -> String:
 static func get_stage_text(city: City, record: Dictionary) -> String:
 	match str(record["state"]):
 		WAITING:
+			var opening: String = TownLandOpening.get_stage_text(city, record)
+			if opening != "":
+				return opening
 			if str(record["obstacle"]) != "":
 				return "%s: it stays open, and a family looks again every %d days." % [capitalize_first(str(record["obstacle"])), EconomyBalance.COMMISSION_RETRY_DAYS]
 			return "Waiting for a family to site it."
@@ -858,7 +873,8 @@ static func get_notices(city: City) -> Array[Dictionary]:
 		var state: String = str(record["state"])
 		if (state == WAITING and str(record["obstacle"]) != "") or (state == DONE and today - int(record["closed_day"]) < EconomyBalance.COMMISSION_NOTICE_DAYS):
 			var card: Dictionary = get_card(city, record)
-			notices.append({"title": "%s %s" % [card["title"], "waits for ground" if state == WAITING else "finished"], "lines": card["lines"], "waiting": state == WAITING, "id": int(record["id"])})
+			var buttons: Array = [TownLandOpening.get_button(city, record)] if TownLandOpening.can_open(city, record) else []
+			notices.append({"title": "%s %s" % [card["title"], "waits for ground" if state == WAITING else "finished"], "lines": card["lines"], "waiting": state == WAITING, "id": int(record["id"]), "buttons": buttons})
 	return notices
 
 # The council's lines for the commons (TownPetitions.get_council_lines): for each work the town can

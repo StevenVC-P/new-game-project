@@ -126,6 +126,19 @@ func mark_block(from: Vector2i, to: Vector2i) -> int:
 			changed += 1
 	return changed
 
+# Marks these wooded tiles for clearing (TownLandOpening): kept woods and tiles already marked are left as
+# they are. Returns the tiles it marked.
+func mark_tiles(tiles: Array) -> Array[Vector2i]:
+	var made: Array[Vector2i] = []
+	for tile: Vector2i in tiles:
+		if is_fellable(tile) and not marked.has(tile):
+			marked[tile] = 0.0
+			made.append(tile)
+	return made
+
+func unmark_tile(tile: Vector2i) -> void:
+	marked.erase(tile)
+
 func is_marked(tile: Vector2i) -> bool:
 	return marked.has(tile)
 
