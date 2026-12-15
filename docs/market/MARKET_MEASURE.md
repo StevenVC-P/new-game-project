@@ -261,3 +261,28 @@ Does the market work when the player uses the lever the owner made theirs? W2 (t
   - W2 bids for this month's target, not the season-ahead keep. On the autumn market days (179, 209) the community held as much as this month's target and bid nothing, so wood stood at 0.34.
   - Its first bid came on day 239: wood went to 2.15 and 16 traded, the same day the price rose without W2.
   - From day 269 it bid for 77–164 wood, and wood read 8.2. Families held 26 wood among them and offered none, so nothing traded. By day 329 no family had taken up woodcutting.
+
+## C1f: families act on prices (2026-12-14)
+
+**The premise behind C1b–C1e was wrong.** Each round tuned the price. Traced on balanced_s0 under M2CBW2 (`tests/sim/work_choice_trace.gd`, year 1), the price was not what failed: no family was prompted to read it.
+
+| Day | Wood's price | Nearest family's wish to cut wood over its own work | Families that reviewed their work since the last line |
+|---|---|---|---|
+| 180 | 0.34 | -2.9 | 1 (backed for toolmaking) |
+| 210 | 0.34 | -3.1 | 0 |
+| 240 | 2.15 | +4.1 | 0 |
+| 270 | 8.22 | +9.5 | 0 |
+| 300 | 7.79 | +9.3 | 0 |
+| 330 | 7.35 | +7.8 | 5 (cold hearths), 1 changed to wood |
+
+A family needs a gap of 2.0 to change. Reviews came of hunger, cold, a calling, a shortage or failing land, never of a price, so the market steered only families that looked for another reason.
+
+**What changed** (meta `market_review`, off by default; director's decisions under the owner's word of 2026-12-14, "run with your own judgement"):
+- *A live price is news.* Another good at twice its worth or more, or the family's own at half or less, has it look again (a season between reviews, one change a month in the town, as for other dangers). Not for a good some family is already setting up to make.
+- *A price no one has paid for a season tells nothing.* Families then judge the work by who else does it. This retires the frozen-price traps of C1c and C1d without another price rule.
+- *The player's W2 bids a season ahead* (with `community_buys`). The town never does so by itself: buying ahead is a player's decision, and a town that plays the good answer unled leaves the player less to do (LEAD1).
+
+**The measure, fixed before running:** 15 towns (five land kinds, starts 0–2), 6 years, natural growth, the growth stand-in, shared compact. Arms BASE, BASEW2, M2CBW2 (before C1f), M2R and M2RW2. Compared: M2R with BASE, and M2RW2 with BASEW2 (the same player). It passes if, in both comparisons:
+1. people at the end of year 6 are not down (paired sign test on changes of 5 or more people, p < 0.05 counts as down);
+2. no more towns empty than in the comparison arm;
+3. M2RW2's median is at or above M2CBW2's.
