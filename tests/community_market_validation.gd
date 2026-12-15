@@ -309,6 +309,11 @@ func test_buys_keeps_a_season_ahead() -> void:
 	city.remove_meta(FamilyMarket.META_BUYS)
 	var off_wants: Dictionary = FamilyMarket.get_community_dealings(city)["wants"]
 	_check(on_wants == off_wants, "what it wants is the same on and off: %s against %s" % [on_wants, off_wants])
+	# With the player's W2 on as well, it bids for the season ahead; W2 alone buys this month's, as before.
+	city.set_meta(WinterOptions.W2, true)
+	_check(TownMarket.get_community_wood_want(city) == now, "W2 alone buys to this month's target: %d, got %d" % [now, TownMarket.get_community_wood_want(city)])
+	city.set_meta(FamilyMarket.META_BUYS, true)
+	_check(TownMarket.get_community_wood_want(city) == winter and int((FamilyMarket.get_community_dealings(city)["wants"] as Dictionary).get("wood", 0)) >= winter, "W2 with community_buys bids in autumn for winter's month: %d, got %d" % [winter, TownMarket.get_community_wood_want(city)])
 
 # The goods the community deals in are the town's own: iron only in a town under the iron line, read
 # fresh for each town (a list cached for the first town asked would serve every town after it).

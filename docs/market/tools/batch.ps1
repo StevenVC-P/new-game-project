@@ -9,6 +9,7 @@ param([int]$MaxParallel = 4, [string]$OutDir = "test-logs/market", [string]$Only
 #   M2CP  + M2C and community_inputs_paid (C1b's workshops-pay half: workshops buy the community's inputs)
 #   M2CB  + M2C and community_buys (C1e: the community keeps a season of wood ahead from sale)
 #   BASEW2, M2CW2, M2CBW2: BASE, M2C, M2CB with W2 on from the start (community_buys_wood, a stand-in player's choice)
+#   M2R, M2RW2: M2CB, M2CBW2 with market_review (C1f: live prices prompt a review of work; stale ones don't count)
 # -ArmList picks which (default BASE,M1,M2).
 # Five site kinds x starts 0..Starts-1, natural growth (no arrivals stressor), the growth stand-in.
 # Waits for a free Godot slot (4 at most on the machine), skips jobs whose .done file exists, and
@@ -19,7 +20,7 @@ $Root = (Get-Location).Path
 $env:NGG_QUIET_LOGS = "1"
 $Godot = Resolve-GodotBin $Root
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$all = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work"; "M1W" = "family_market,market_worth"; "M2W" = "family_market,market_work,market_worth"; "M2C" = "family_market,market_work,market_worth,community_market"; "M2CP" = "family_market,market_work,market_worth,community_market,community_inputs_paid"; "M2CB" = "family_market,market_work,market_worth,community_market,community_buys"; "BASEW2" = "community_buys_wood"; "M2CW2" = "family_market,market_work,market_worth,community_market,community_buys_wood"; "M2CBW2" = "family_market,market_work,market_worth,community_market,community_buys,community_buys_wood" }
+$all = [ordered]@{ "BASE" = ""; "M1" = "family_market"; "M2" = "family_market,market_work"; "M1W" = "family_market,market_worth"; "M2W" = "family_market,market_work,market_worth"; "M2C" = "family_market,market_work,market_worth,community_market"; "M2CP" = "family_market,market_work,market_worth,community_market,community_inputs_paid"; "M2CB" = "family_market,market_work,market_worth,community_market,community_buys"; "BASEW2" = "community_buys_wood"; "M2CW2" = "family_market,market_work,market_worth,community_market,community_buys_wood"; "M2CBW2" = "family_market,market_work,market_worth,community_market,community_buys,community_buys_wood"; "M2R" = "family_market,market_work,market_worth,community_market,community_buys,market_review"; "M2RW2" = "family_market,market_work,market_worth,community_market,community_buys,market_review,community_buys_wood" }
 $arms = [ordered]@{}
 foreach ($a in $ArmList.Split(",")) { $arms[$a] = $all[$a] }
 $jobs = @()

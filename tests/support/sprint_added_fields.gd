@@ -12,6 +12,8 @@ const CITY: Array[String] = [
 	"commissions", "next_commission_id", "commissions_enabled",
 	# C3a (IronLine, meta "c3_iron").
 	"iron_line_stage", "iron_line",
+	# C1f (FamilyMarket, meta "market_review").
+	"market_priced_days",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

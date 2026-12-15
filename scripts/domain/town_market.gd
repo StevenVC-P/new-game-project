@@ -313,6 +313,7 @@ static func hold(city: City) -> void:
 				continue
 			price = FamilyMarket.get_paying_price(good, priced_supply, buying, in_work, budget, ids, price)
 		city.market_prices[good] = snappedf(price, 0.01)
+		FamilyMarket.note_priced(city, good)
 		if supply <= 0:
 			continue
 		var effective: Dictionary = {}
@@ -410,7 +411,7 @@ const COMMUNITY_BUYS_WOOD: String = "community_buys_wood"
 static func get_community_wood_want(city: City) -> int:
 	if not TownFuel.is_on(city):
 		return 0
-	return maxi(0, get_community_wood_target(city) - TownLedger.get_community(city, "wood"))
+	return maxi(0, FamilyMarket.get_community_wood_buy_target(city) - TownLedger.get_community(city, "wood"))
 
 # The wood the community buys up to: the hearths' reserve, a month of the hearths it warms, and a month
 # of its working toolmakers' wood (0 without winter fuel). `season` (C1e, community_buys): the same

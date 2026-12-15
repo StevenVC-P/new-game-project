@@ -66,10 +66,10 @@ func read_work(town: City, day: int) -> Dictionary:
 					other_desire = candidate
 		if other_desire.is_empty():
 			continue
-		rows.append({"family": household.id, "gap": snappedf(float(desire["score"]) - float(other_desire["score"]), 0.01), "for": tell(desire["terms"]), "instead": other, "instead_for": tell(other_desire["terms"])})
+		rows.append({"family": household.id, "reviewed": household.work_review_day, "since": household.work_since, "building": FamilyInitiative.has_own_project(town, household), "gap": snappedf(float(desire["score"]) - float(other_desire["score"]), 0.01), "for": tell(desire["terms"]), "instead": other, "instead_for": tell(other_desire["terms"])})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["gap"]) > float(b["gap"]))
 	return {"town": town.name, "day": day, "work": work, "families": town.households.size(), "working": workers, "no_land": no_land,
-		"price": snappedf(TownMarket.get_price(town, good), 0.01), "held": int(town.resources.get(good, 0)), "nearest": rows.slice(0, top)}
+		"price": snappedf(TownMarket.get_price(town, good), 0.01), "held": int(town.resources.get(good, 0)), "reviews": town.influence._work_review_log.filter(func(r: Dictionary) -> bool: return int(r["day"]) > day - every).map(func(r: Dictionary) -> Array: return [r["day"], r["household"], r.get("to", ""), r.get("changed", false), snappedf(float(r.get("margin", 0.0)), 0.1), r.get("triggers", [])]), "nearest": rows.slice(0, top)}
 
 static func tell(terms: Array) -> Array:
 	return terms.map(func(term: Dictionary) -> String: return "%+.2f %s" % [float(term["weight"]), str(term["reason"])])

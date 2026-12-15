@@ -28,6 +28,7 @@ func run_all() -> void:
 	test_the_price_reads_paying_demand()
 	test_nothing_trades_for_nothing()
 	test_work_reads_the_price()
+	test_prices_prompt_a_review()
 	test_work_weighs_its_inputs()
 	test_the_market_card()
 	test_a_played_town()
@@ -252,6 +253,35 @@ func test_work_reads_the_price() -> void:
 	off.set_meta(FamilyMarket.META_WORK, true)
 	off.market_prices["tools"] = 4.0 * base
 	_check(not str(reasons(FamilyInitiative.get_work_desire(off, off.households[0], Building.BUILDING_TOOLMAKER))).contains("fetch"), "market_work without family_market does nothing")
+
+# C1f (market_review): a live price far from worth has a family look at its work again; a stale one, or
+# one some family is already setting up to answer, does not.
+func test_prices_prompt_a_review() -> void:
+	var city: City = town()
+	city.set_meta(FamilyMarket.META_WORK, true)
+	var farmer: Household = city.households[0]
+	var farm: Building = holding(city, farmer, Building.BUILDING_FARM, HOME)
+	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
+	_check(not OccupationReview.get_triggers(city, farmer, farm).has(OccupationReview.PRICE) and FamilyMarket.reads_price(city, "tools"), "off, dear tools weigh in a choice but prompt no one to look")
+	city.set_meta(FamilyMarket.META_REVIEW, true)
+	_check(not FamilyMarket.reads_price(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "on, a price paying demand never set tells nothing")
+	FamilyMarket.note_priced(city, "tools")
+	var triggers: Array[String] = OccupationReview.get_triggers(city, farmer, farm)
+	_check(triggers.has(OccupationReview.PRICE) and OccupationReview.is_urgent(triggers), "a live price at four times worth does, without waiting a year: %s" % [triggers])
+	_check(not FamilyMarket.gets_price_news(city, "tools"), "a toolmaker has no reason to leave dear tools")
+	city.market_prices["tools"] = 1.9 * TownMarket.get_base_price("tools")
+	_check(not FamilyMarket.gets_price_news(city, "food"), "under twice its worth it is no news")
+	city.market_prices["tools"] = 0.4 * TownMarket.get_base_price("tools")
+	_check(FamilyMarket.gets_price_news(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "tools under half their worth are news to a toolmaker only")
+	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
+	var project: ConstructionProject = city.construction.request_building("tool_mender", FamilyInitiative.choose_site(city, city.households[1], "tool_mender"), ConstructionProject.REQUESTED_BY_HOUSEHOLD, city.households[1].id, city.households[1].id)
+	_check(project != null and not FamilyMarket.gets_price_news(city, "food"), "with a family already setting up to make tools, the rest wait to see")
+	city.construction.projects.erase(project)
+	_check(FamilyMarket.gets_price_news(city, "food"), "setup: without it they look")
+	city.construction.day += EconomyBalance.PRICE_LIVE_DAYS + 1
+	_check(not FamilyMarket.gets_price_news(city, "food") and not FamilyMarket.reads_price(city, "tools"), "a price no one has paid for a season tells nothing")
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(loaded.market_priced_days == city.market_priced_days and not loaded.market_priced_days.is_empty(), "the days prices were set come back with the save")
 
 func reasons(desire: Dictionary) -> Array:
 	return (desire["terms"] as Array).map(func(t: Dictionary) -> String: return str(t["reason"]))

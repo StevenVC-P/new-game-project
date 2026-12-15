@@ -185,6 +185,8 @@ var commons_help_month: Dictionary = {}
 var market_prices: Dictionary = {}
 var market_last: Dictionary = {}
 var market_traded: Dictionary = {}
+# The day paying demand last set each good's price (FamilyMarket, meta "market_review"; empty off).
+var market_priced_days: Dictionary = {}
 var market_emergency_sales: int = 0
 # Value counts of the region newcomers come from; generated on first arrival.
 var regional_value_counts: Dictionary = {}
