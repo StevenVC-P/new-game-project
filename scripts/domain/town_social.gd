@@ -83,6 +83,13 @@ const CONTEST_COMMUNAL: String = "the town's use"
 const CONTEST_NEARER_TILES: float = 4.0
 const LONG_DAYS_THRESHOLD: float = 1.0
 
+# POL1f: how far a household shares the town's ways (the fit CultureValues.get_fit reads, as the
+# newcomer card does). Belonging runs from -1 (a stranger here) to 1 (of the town's ways); the fit
+# constants (pivot, span, clash penalty) are the POL1f block at the top of SocialDecisions.
+const WAYS_OF_TOWN: String = "of the town's ways"
+const WAYS_BETWEEN: String = "between ways"
+const WAYS_STRANGER: String = "a stranger here"
+
 var _city_ref: WeakRef = null
 var city: City:
 	get:
@@ -101,6 +108,11 @@ var incentive: bool = false
 var disputes: Array = []
 var dispute_pressure: int = 0
 var value_changes: int = 0
+# POL1f: per-day readings of held values and ways, by household id. Derived, never saved (the "_"
+# prefix keeps them out of SaveCodec); _ways_key says which state they were read from.
+var _ways_cache: Dictionary = {}
+var _held_cache: Dictionary = {}
+var _ways_key: Array = []
 # Measures for the social check.
 var help_weeks: int = 0
 var help_opportunities: int = 0
@@ -219,6 +231,9 @@ func set_enabled(on: bool) -> void:
 # --- The week ------------------------------------------------------------------------------------
 
 func advance_day() -> void:
+	_ways_cache.clear()
+	_held_cache.clear()
+	_ways_key = []
 	if not enabled:
 		return
 	if city.construction.day % FamilyInitiative.INTERVAL_DAYS == WEEK_OFFSET:
@@ -563,13 +578,13 @@ func ensure_project_index() -> void:
 			_projects_by_owner[owner_id] = []
 		(_projects_by_owner[owner_id] as Array).append(project)
 
-# Roads, stores, the watch, and homes built ahead for families still to come (no family claims
-# them yet) are the community's, whoever builds them; anything else is the project of the family it
-# is built for.
+# Roads, stores, the watch, wells (URB1a), the meeting hall (POL1b), and homes built ahead for families still to come (no
+# family claims them yet) are the community's, whoever builds them; anything else is the project of
+# the family it is built for.
 static func is_communal(project: ConstructionProject) -> bool:
 	if project.is_home() and project.claimant_household_id < 0:
 		return true
-	return project.kind == ConstructionProject.KIND_ROAD or project.building_type in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]
+	return project.kind == ConstructionProject.KIND_ROAD or project.building_type in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST, Building.BUILDING_WELL, Building.BUILDING_MEETING_HALL]
 
 func get_project_owner(project: ConstructionProject) -> Household:
 	return null if is_communal(project) else find(project.claimant_household_id)
@@ -1054,21 +1069,33 @@ static func get_prized(household: Household) -> String:
 			prized = category
 	return prized
 
-# Already well off: housed, on a proper holding of its own.
+# Already well off: housed, on a proper holding of its own; or, under a compact, holding well above
+# the town's middle in wealth (TownMarket, sprint S9).
 func is_prosperous(household: Household) -> bool:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
-	return holding != null and not holding.is_tier0() and household.housing_status == Household.RESIDENCE_HOUSED and not city.is_household_in_rough_housing(household)
+	return (holding != null and not holding.is_tier0() and household.housing_status == Household.RESIDENCE_HOUSED and not city.is_household_in_rough_housing(household)) or TownMarket.is_wealthy(city, household)
 
 # Whether a household's own achievement benefits the town: its work supplies what the town is
 # short of, or what no one else here supplies. Service and civic work always serve others.
 func serves_town(household: Household, category: String) -> bool:
+	return serves_town_memo(household, category, {})
+
+# The same, with `memo` keeping the town's answer per activity while the town is unchanged
+# (TownRegard.get_ranked asks for every household at once; get_waiting_risk for food reads every
+# workplace's output).
+func serves_town_memo(household: Household, category: String, memo: Dictionary) -> bool:
 	if category == RECOGNITION_SERVICE or category == RECOGNITION_CIVIC:
 		return true
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null:
 		return false
 	var activity: String = FamilyInitiative.get_activity(holding.type)
-	return activity != "" and (FamilyInitiative.get_waiting_risk(city, activity) > 0.0 or FamilyInitiative.count_producers(city, activity) == 1)
+	if activity == "":
+		return false
+	var key: String = "serves:" + activity
+	if not memo.has(key):
+		memo[key] = FamilyInitiative.get_waiting_risk(city, activity) > 0.0 or FamilyInitiative.count_producers(city, activity) == 1
+	return bool(memo[key])
 
 # Gives a household first claim on the stores for its own projects for a while: a distribution of
 # the town's common stores, judged for fairness (judge_distribution).
@@ -1086,7 +1113,8 @@ func grant_first_claim(household: Household, days: int) -> void:
 # moved by others' need see it as right.
 # Given by the Speaker (`by`), families also judge the Speaker for it: answering hardship is
 # welcomed by those moved by need; favouring its own breeds resentment of the Speaker too.
-func judge_distribution(target: Household, text: String, by: Household = null) -> void:
+func judge_distribution(target: Household, text: String, by: Household = null) -> Dictionary:
+	var verdict: Dictionary = {"approved": 0, "resented": 0}
 	var contributions: Array[int] = []
 	for household: Household in city.households:
 		contributions.append(household.help_given)
@@ -1104,6 +1132,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		if observer == by:
 			continue
 		if deserved:
+			verdict["approved"] = int(verdict["approved"]) + 1
 			if moved_by_need:
 				adjust_trust(observer, 0.25, "hardship answered")
 				if by != null:
@@ -1114,6 +1143,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		var said: String = text
 		if observer.grants_received > 0:
 			said = "It accepted the gathering's help, but %s got more" % city.get_household_label(target.id)
+		verdict["resented"] = int(verdict["resented"]) + 1
 		if resentment >= 1.5:
 			adjust_trust(observer, -1.0, "favouritism")
 			HouseholdMemory.touch_tie(city, observer, target, -1, "was favoured over us")
@@ -1124,6 +1154,7 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		else:
 			adjust_trust(observer, -0.25, "favouritism")
 		HouseholdMemory.experience(city, observer, "share_unfair", said, target, {"fair": -1, "overlooked": maxf(0.0, float(overlooked))})
+	return verdict
 
 # The stores rule held back a household's own project (TownInfluence). Once a month at most, a
 # household that is not secure takes it as the stores being closed to families like it.
@@ -1313,3 +1344,46 @@ func get_sidebar_lines() -> Array[String]:
 	if open > 0:
 		lines.append("Unsettled disputes: %d%s" % [open, " (families look for agreed rules)" if dispute_pressure >= 2 else ""])
 	return lines
+
+# --- Ways (POL1f S0: read-only) ------------------------------------------------------------------
+
+# Fit, belonging and band of one household against the town's other households. Pure: it reads
+# values and strengths and saves nothing. Held and widely held are TownPetitions.get_value_fit's, so
+# the card and this agree. Read from a per-day cache (_ways_cache) keyed by day, household count,
+# next household id and value changes, so a read is what a fresh computation would give; a test that
+# edits values in place calls clear_ways_cache. Works under either POL1f meta (reading only).
+static func get_ways(city_ref: City, household: Household) -> Dictionary:
+	var social: TownSocial = city_ref.social
+	sync_ways_cache(city_ref)
+	var cached: bool = city_ref.households.has(household)
+	if cached and social._ways_cache.has(household.id):
+		return social._ways_cache[household.id]
+	var reading: Dictionary = TownPetitions.get_value_fit(city_ref, household)
+	var others: int = city_ref.households.size() - (1 if cached else 0)
+	var belonging: float = 0.0
+	if others >= SocialDecisions.WAYS_MIN_OTHERS:
+		var clashes: int = (reading["clashing"] as Array).size()
+		belonging = clampf(clampf((float(reading["fit"]) - SocialDecisions.FIT_PIVOT) / SocialDecisions.FIT_SPAN, -1.0, 1.0) - minf(SocialDecisions.CLASH_CAP, SocialDecisions.CLASH_STEP * float(clashes)), -1.0, 1.0)
+	var band: String = WAYS_BETWEEN
+	if belonging >= SocialDecisions.WAYS_BAND_AT:
+		band = WAYS_OF_TOWN
+	elif belonging <= -SocialDecisions.WAYS_BAND_AT:
+		band = WAYS_STRANGER
+	var result: Dictionary = {"fit": reading["fit"], "shared": reading["shared"], "clashing": reading["clashing"], "town_values": reading["town_values"], "belonging": belonging, "band": band}
+	if cached:
+		social._ways_cache[household.id] = result
+	return result
+
+# Drops the readings when the state they were read from has changed.
+static func sync_ways_cache(city_ref: City) -> void:
+	var social: TownSocial = city_ref.social
+	var key: Array = [city_ref.construction.day, city_ref.households.size(), city_ref.get_next_household_id(), social.value_changes]
+	if social._ways_key != key:
+		social._ways_cache.clear()
+		social._held_cache.clear()
+		social._ways_key = key
+
+static func clear_ways_cache(city_ref: City) -> void:
+	city_ref.social._ways_cache.clear()
+	city_ref.social._held_cache.clear()
+	city_ref.social._ways_key = []

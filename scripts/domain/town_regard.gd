@@ -185,12 +185,19 @@ static func judge_deed(city: City, observer: Household, target: Household, kind:
 # A household's influence, in parts: {"total", "regard", "following", "weight", "contribution",
 # "supporters", "detractors"} (supporters and detractors are households).
 static func get_influence(city: City, household: Household) -> Dictionary:
+	return get_influence_memo(city, household, {})
+
+# The same, with `memo` for ranking every household at once (get_ranked): what all of them share,
+# read once for the whole town in its unchanged state ("dispositions": get_disposition_index; and
+# TownSocial.serves_town_memo's answers).
+static func get_influence_memo(city: City, household: Household, memo: Dictionary) -> Dictionary:
 	var supporters: Array[Household] = []
 	var detractors: Array[Household] = []
+	var index: Dictionary = memo.get("dispositions", {})
 	for other: Household in city.households:
 		if other == household:
 			continue
-		var disposition: int = HouseholdMemory.get_disposition(other, household.id)
+		var disposition: int = int((index[other.id] as Dictionary).get(household.id, 0)) if index.has(other.id) else HouseholdMemory.get_disposition(other, household.id)
 		if disposition > 0:
 			supporters.append(other)
 		elif disposition < 0:
@@ -200,7 +207,7 @@ static func get_influence(city: City, household: Household) -> Dictionary:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding != null and not holding.is_tier0():
 		weight += 1.0
-	if holding != null and city.social.serves_town(household, TownSocial.RECOGNITION_ACHIEVEMENT):
+	if holding != null and city.social.serves_town_memo(household, TownSocial.RECOGNITION_ACHIEVEMENT, memo):
 		weight += 1.0
 	weight += minf(KIN_WEIGHT_MAX, KIN_WEIGHT * float(city.social.get_kin(household).size()))
 	var contribution: float = minf(CONTRIBUTION_MAX, 0.1 * float(household.help_given) + 0.5 * float(household.civic_acts))
@@ -211,15 +218,32 @@ static func describe_influence(parts: Dictionary) -> String:
 	return "regard %+d, following %+.1f (%d for, %d against), weight in the town's work %.1f, contribution %.1f" % [int(parts["regard"]), float(parts["following"]), (parts["supporters"] as Array).size(), (parts["detractors"] as Array).size(), float(parts["weight"]), float(parts["contribution"])]
 
 # The most influential households, most first: [{"household", "influence"}].
+# Called by every family's decision that weighs the gathering's voices (get_voices), so it reads the
+# town once: each family's dispositions, and whether each activity serves the town, rather than per
+# family (PERF1: per family it cost a town of 59 families ~70 ms a call, its month ~17 s).
 static func get_ranked(city: City, count: int = CANDIDATES) -> Array:
 	var ranked: Array = []
+	var memo: Dictionary = {"dispositions": get_disposition_index(city)}
 	for household: Household in city.households:
-		ranked.append({"household": household, "influence": get_influence(city, household)})
+		ranked.append({"household": household, "influence": get_influence_memo(city, household, memo)})
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ta: float = float(a["influence"]["total"])
 		var tb: float = float(b["influence"]["total"])
 		return ta > tb or (ta == tb and (a["household"] as Household).id < (b["household"] as Household).id))
 	return ranked.slice(0, count)
+
+# Every household's disposition toward each household it has a tie with: household id -> {other id:
+# disposition}, as HouseholdMemory.get_disposition reads it (the first tie with that household).
+static func get_disposition_index(city: City) -> Dictionary:
+	var index: Dictionary = {}
+	for household: Household in city.households:
+		var toward: Dictionary = {}
+		for tie: Dictionary in household.ties:
+			var other_id: int = int(tie["with"])
+			if not toward.has(other_id):
+				toward[other_id] = int(tie.get("disposition", 0))
+		index[household.id] = toward
+	return index
 
 static func update_influential(city: City) -> void:
 	var ids: Array = []

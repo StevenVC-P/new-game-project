@@ -11,3 +11,12 @@
 docs/agent-runs/*
 !docs/agent-runs/README.md
 docs/AGENT_JSON_PROOF_OF_WORK.md
+
+# Test runner logs (scripts/run_tests.ps1) and divergence check output
+test-logs/
+
+# Personal Claude Code settings (the shared ones are .claude/settings.json)
+.claude/settings.local.json
+
+# Claude Code worktrees for isolated subagents (Godot skips hidden folders, so the project stays clean)
+.claude/worktrees/

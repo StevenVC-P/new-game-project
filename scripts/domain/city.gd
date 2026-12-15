@@ -59,14 +59,133 @@ const ENABLE_HOUSEHOLD_LIFECYCLE_LOGS: bool = true
 var name: String = "City"
 var role: String = ROLE_PLAYER
 var tile: Vector2 = Vector2.ZERO
+# The town's heart on the planet: its global regional tile (master roadmap Phase 1, Stage C), set
+# where the town is placed and, for an older save, on load. tile is in the neighbourhood's
+# coordinates, which move; this does not. (-1, -1) where no planet is known (bounded maps).
+var global_site: Vector2i = Vector2i(-1, -1)
 var local_map: Array = []
+# The store's food by kind (TownFood, sprint S10): kind -> amount, summing to the food in store less
+# what is spoiling; its spoiling not yet a whole unit; and all it has lost to spoiling.
+var food_mix: Dictionary = {}
+var food_spoil_owed: float = 0.0
+var food_spoiled: int = 0
+# Grain left standing when winter came (TownHarvest, sprint S11).
+var crop_lost: int = 0
+# Meat from flocks culled each autumn (TownLand, sprint S14).
+var meat_culled: int = 0
 var buildings: Array[Building] = []
 var households: Array[Household] = []
 var resources: Dictionary = {}
 var resource_history: Array = []
 var soft_need_results: Dictionary = {}
+# Honest soft needs (meta "ind1_needs"; resolve_honest_soft_need), by need: the draw's fraction of a
+# unit carried to tomorrow, the last LADDER_SOFT_GOODS_KEEP_DAYS days' [drawn, met], and the share
+# of draw met over them.
+var soft_need_carry: Dictionary = {}
+var soft_need_window: Dictionary = {}
+var soft_need_share: Dictionary = {}
+# Cloth (ind1_cloth): clothing made by source ("weaver", "hand_loom", "side_work"), and units
+# families put on of their own (HomeLadder.wear_own). Reports only; nothing decides by them.
+var cloth_made: Dictionary = {}
+var own_clothing_worn: int = 0
+# Pottery (meta "ind1_pottery"; Industries, IND1b): "made", pots by source ("potter", "firing_pit");
+# "broken", jars broken in the store; "break_owed", the fraction of a jar's breaking carried to
+# tomorrow (TownFood.break_jars, as food_spoil_owed carries spoiling). Empty while nothing is made.
+var pottery: Dictionary = {}
+# The iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md): its stage (0 off, 1 C3a), set from the meta
+# "c3_iron" on the month step or by the Town rules trial toggle, and its tallies ("made" by source,
+# "worked" by toolmakers, the "month"'s and "last_month"'s, "last_made_day"). Plain values; an old save
+# loads with the line off and empty.
+var iron_line_stage: int = 0
+var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
+# Goods into (+) and out of (-) the store, by good and cause, so a check can hold the store to what
+# moved it (tests/sim/economy_invariants.gd). Nothing in play reads it; the underscore keeps it out
+# of saves.
+var _flows: Dictionary = {}
+# Winter fuel (TownFuel): the day's fraction of a unit carried over, wood burned in hearths so far,
+# and days the hearths went short.
+var fuel_carry: float = 0.0
+var fuel_burned: int = 0
+var fuel_short_days: int = 0
+# Winter options (WinterOptions, WIN1; docs/sprint/briefs/WIN1_winter_options.md): the player's choices on
+# the community's goods (the first four on or off, the barter good "" for off), what each unlocked and
+# when ({id: {"day", "signal", ...numbers}}), the short-day count at the last month's step, and the
+# season's tallies ({"season", "this", "last", "homes"}). Plain values, so saves carry them; the metas
+# of the same names set them for comparison runs. An old save loads with all off and nothing unlocked.
+var winter_tool_reserve: bool = false
+var winter_buys_wood: bool = false
+var winter_bank_wood: bool = false
+var winter_sells_wood: bool = false
+var wood_barter_for: String = ""
+var winter_unlocked: Dictionary = {}
+var winter_short_mark: int = -1
+var winter_tally: Dictionary = {}
+# Deaths from sustained hunger or cold, by cause (HouseholdMortality), and families ended by them.
+var hardship_deaths: Dictionary = {}
+var households_ended_by_hardship: int = 0
+# The founding compact (TownCompact): {category: the community's share}, empty while pooled; and
+# what families have given beyond it, good -> units.
+var compact: Dictionary = {}
+var compact_given: Dictionary = {}
+# The commons' rules under a compact (TownCommons): days of food the table keeps back for families in
+# danger, and the monthly grant rule; what the commons has granted, good -> units; and hungry
+# families asking their neighbours: times asked, food given, and the month each pair last counted.
+var commons_reserve_days: int = 0
+var commons_grants: String = "none"
+# The share of the community's goods the player makes available to families (TownRelease); the
+# rest feeds only families in danger.
+var release: float = 1.0
+# Petitions and councils (TownPetitions): the petitions open now (plain records), the next id, the
+# day the last one opened, how each kind was answered ("relief:give" -> count), the last day each
+# family petitioned for each kind ("relief:3" -> day), the season of the last council and the day it
+# opened (-1 none open), and how many petitions and councils have opened (auto-pause watches it).
+var petitions: Array = []
+var petition_next_id: int = 1
+var petition_last_day: int = -1
+var petition_counts: Dictionary = {}
+var petition_recent: Dictionary = {}
+var council_season: int = -1
+var council_day: int = -1
+var decisions_opened: int = 0
+# FL3 and standing policies (TownPetitions, TownPolicies; docs/sprint/briefs/POL1_standing_policies.md):
+# newcomers waiting for the next council ({"household", "day"}); the player's standing rules, kind ->
+# {"answer", "conditions": {"days"}, "otherwise", "set_day", "suspended", "review", "reviewing"}; the
+# day each tier's rules unlocked ("hamlet" -> day); what the rules did over two seasons (records:
+# day, kind, household, name, answer, by "rule" or "passed", reading, text, checked, misfire); and the
+# values the founders held (value id -> true), for the founders'-values reading. policies_enabled is
+# the town's choice to use standing policies at all (off by default, so a save from before them
+# loads with them off; the meta "pol1a_policies" sets it for comparison runs); switched off, the
+# rules and log are kept.
+var policies_enabled: bool = false
+var newcomers_waiting: Array = []
+var policies: Dictionary = {}
+var policy_unlocked: Dictionary = {}
+var policy_log: Array = []
+var founders_values: Dictionary = {}
+# Commissioned commons (TownCommissions, C2; docs/COMMISSIONING_BRIEF.md): the player names a common
+# work and an area, a family sites it, builders raise it. The commissions open and lately closed
+# (plain records), the next id, and the town's switch (off by default, so a save from before it loads
+# with it off; the meta "c2_commissions" or the "--commissions" founding flag sets it).
+var commissions: Array = []
+var next_commission_id: int = 1
+var commissions_enabled: bool = false
+# Relief work (TownCommons.offers_relief): the commons pays families in need food for days on its
+# sites; what it has paid, and the days worked for it.
+var commons_relief: bool = false
+var commons_relief_paid: int = 0
+var commons_relief_days: int = 0
+var commons_granted: Dictionary = {}
+var commons_help_asked: int = 0
+var commons_help_given: float = 0.0
+var commons_help_month: Dictionary = {}
+# The market day (TownMarket): last prices in food, last month's dealings by good, everything that
+# has changed hands, and sales for food on hungry days.
+var market_prices: Dictionary = {}
+var market_last: Dictionary = {}
+var market_traded: Dictionary = {}
+var market_emergency_sales: int = 0
 # Value counts of the region newcomers come from; generated on first arrival.
 var regional_value_counts: Dictionary = {}
 # Producing buildings by type, refreshed each tick; read by Communal Labor.
@@ -590,6 +709,18 @@ func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 	households.erase(household)
 	log_household_lifecycle_event(city_index, household.id, "HouseholdRemoved", "reason=old_couple_lifecycle_complete")
 
+# A family with no one left to keep it (HouseholdMortality) ends as an old couple's does: its work
+# passes to an heir or stands vacant, its house is freed.
+func end_household(household: Household, reason: String, city_index: int = 0):
+	var house_id: int = household.residence_building_id
+	cleanup_removed_household_assignments(household, city_index)
+	if house_id >= 0:
+		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))
+	households.erase(household)
+	households_ended_by_hardship += 1
+	log_household_lifecycle_event(city_index, household.id, "HouseholdRemoved", "reason=" + reason)
+	update_shelter_counts()
+
 func cleanup_removed_household_assignments(household: Household, city_index: int = 0):
 	for building: Building in buildings:
 		if building.assigned_household_id != household.id:
@@ -905,7 +1036,10 @@ func log_household_lifecycle_state_changes(city_index: int, household: Household
 		log_household_lifecycle_event(city_index, household.id, "ChildCohortsMoved", "young=" + str(before_young) + "->" + str(household.young_children) + " older=" + str(before_older) + "->" + str(household.older_children) + " adult=" + str(before_adult) + "->" + str(household.adult_children))
 
 func log_household_lifecycle_event(city_index: int, household_id: int, event_name: String, detail: String = ""):
-	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS:
+	# Dev runs set NGG_QUIET_LOGS=1 (scripts/dev/godot_common.ps1): a print costs 50-200 ms when
+	# output goes to a file under the workspace (docs/sprint/briefs/PERF1_slow_days.md), and the
+	# digests drop these lines as noise anyway. Play keeps the log.
+	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS or OS.get_environment("NGG_QUIET_LOGS") == "1":
 		return
 
 	var line: String = "[HouseholdLifecycle] City=" + str(city_index) + " Household=" + str(household_id) + " Event=" + event_name
@@ -955,13 +1089,17 @@ func tick():
 	consume_food()
 	refresh_operating_building_counts()
 	construction.advance_day()
+	# By today's date (the founding day would otherwise count as a winter's day).
+	TownFuel.burn(self)
 	if construction.day % FamilyDevelopment.INTERVAL_DAYS == 0:
 		FamilyDevelopment.advance(self)
 	# A day after families look at their homes, and from the first day, so founders take up work
 	# at once.
 	if influence.enabled and construction.day % FamilyInitiative.INTERVAL_DAYS == 1:
+		# Under the gathering's view, families choose by what the gathering last said (it meets first).
+		FocusedAppeal.gather(self)
 		FamilyInitiative.advance(self)
-	if influence.enabled and not influence.appeals.is_empty():
+	if influence.enabled and (not influence.appeals.is_empty() or FocusedAppeal.is_gathering_view(self)):
 		FocusedAppeal.advance_day(self)
 	social.advance_day()
 	land.advance_day()
@@ -986,8 +1124,16 @@ func tick():
 	settlement.advance_day()
 
 	resolve_soft_needs()
+	HomeLadder.record_day(self)
+	TownLedger.settle(self)
+	# The store's food, by kind, spoils (TownFood, sprint S10).
+	TownFood.advance_day(self)
 	if resources["food_shortage"] == true:
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
+	# Families bring the player petitions, and the season's council sits (TownPetitions).
+	TownPetitions.advance_day(self)
+	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
+	TownCommissions.advance_day(self)
 
 func update_worker_counts():
 	update_shelter_counts()
@@ -1216,9 +1362,28 @@ func get_available_need_bucket_amount(bucket_id: String) -> int:
 	var available_amount: int = 0
 	for good_id in GoodsNeedBucketHelperScript.get_current_goods_for_need_bucket(bucket_id):
 		if resources.has(good_id):
-			available_amount += max(0, int(resources[good_id]))
+			available_amount += get_need_good_amount(good_id)
 
 	return available_amount
+
+# What of a good in store may meet a town need. Under ind1_cloth (Industries, IND1a) raw wool meets
+# none (it must be worked first, EconomyBalance.WORKED_BEFORE_USE), and where homes wear their own
+# (HomeLadder.wears_own_cloth) the cloth families own is theirs: the town shares out only the
+# community's. Off: the store. Pottery (IND1b) meets a need only under ind1_pottery, and then only
+# the pots beyond the jars the store's food needs (TownFood.get_jars_wanted): the store keeps its
+# jars before homes get pots.
+func get_need_good_amount(good_id: String) -> int:
+	if good_id == Industries.POTTERY:
+		if not Industries.is_pottery_on(self):
+			return 0
+		return maxi(0, int(resources.get(good_id, 0)) - TownFood.get_jars_wanted(self))
+	if not Industries.is_cloth_on(self):
+		return max(0, int(resources.get(good_id, 0)))
+	if Industries.is_worked_before_use(self, good_id):
+		return 0
+	if EconomyBalanceScript.WORKED_BEFORE_USE.values().has(good_id) and HomeLadder.wears_own_cloth(self):
+		return TownLedger.get_community(self, good_id)
+	return max(0, int(resources.get(good_id, 0)))
 
 func consume_need_bucket(bucket_id: String, amount: int) -> int:
 	if amount <= 0:
@@ -1232,12 +1397,13 @@ func consume_need_bucket(bucket_id: String, amount: int) -> int:
 		if not resources.has(good_id):
 			continue
 
-		var available_good_amount: int = max(0, int(resources[good_id]))
+		var available_good_amount: int = get_need_good_amount(good_id)
 		if available_good_amount <= 0:
 			continue
 
 		var consumed_good_amount: int = min(remaining_amount, available_good_amount)
-		resources[good_id] = available_good_amount - consumed_good_amount
+		resources[good_id] = max(0, int(resources[good_id])) - consumed_good_amount
+		record_flow(good_id, "need_" + bucket_id, -consumed_good_amount)
 		remaining_amount -= consumed_good_amount
 		consumed_amount += consumed_good_amount
 
@@ -1245,6 +1411,11 @@ func consume_need_bucket(bucket_id: String, amount: int) -> int:
 
 func resolve_soft_needs() -> Dictionary:
 	var results: Dictionary = {}
+	if Industries.is_needs_on(self):
+		results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS, get_household_goods_need_rate())
+		results[GoodsNeedBucketHelperScript.BUCKET_CLOTHING] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_CLOTHING, get_clothing_need_rate())
+		soft_need_results = results
+		return results
 	results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_soft_need_bucket(
 		GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS,
 		get_household_goods_need_demand()
@@ -1255,6 +1426,39 @@ func resolve_soft_needs() -> Dictionary:
 	)
 	soft_need_results = results
 	return results
+
+# Honest soft needs (meta "ind1_needs"; Industries, IND1a). The day's draw is the need's fractional
+# rate with the remainder carried, as buildings carry their output; a whole unit the store could not
+# give is gone, not owed. The share of homes reached is the share of the last
+# LADDER_SOFT_GOODS_KEEP_DAYS of draw that was met (soft_need_window); with no draw in that window
+# (a very small town) it stands where it was.
+func resolve_honest_soft_need(bucket_id: String, rate: float) -> Dictionary:
+	var carry: float = float(soft_need_carry.get(bucket_id, 0.0)) + maxf(0.0, rate)
+	var drawn: int = int(floor(carry + 0.000001))
+	soft_need_carry[bucket_id] = maxf(0.0, carry - float(drawn))
+	var result: Dictionary = resolve_soft_need_bucket(bucket_id, drawn)
+	var consumed: int = int(result.get("consumed_last_period", 0))
+	var window: Array = soft_need_window.get(bucket_id, [])
+	window.append([drawn, consumed])
+	while window.size() > EconomyBalanceScript.LADDER_SOFT_GOODS_KEEP_DAYS:
+		window.pop_front()
+	soft_need_window[bucket_id] = window
+	var drawn_total: int = 0
+	var met_total: int = 0
+	for day: Array in window:
+		drawn_total += int(day[0])
+		met_total += int(day[1])
+	if drawn_total > 0:
+		soft_need_share[bucket_id] = float(met_total) / float(drawn_total)
+	var share: float = float(soft_need_share.get(bucket_id, 0.0))
+	if rate <= 0.0:
+		return result
+	var status: String = "met" if share >= 0.999 else ("low" if share > 0.0 else "unmet")
+	result["status"] = status
+	result["severity"] = "positive" if status == "met" else "warning"
+	result["satisfaction_ratio"] = share
+	result["rate"] = rate
+	return result
 
 func resolve_soft_need_bucket(bucket_id: String, demand: int) -> Dictionary:
 	var safe_demand: int = max(0, demand)
@@ -1317,11 +1521,14 @@ func should_skip_for_food_shortage() -> bool:
 # Whether a family loses today's work to hunger. With household larders (HouseholdEconomy) only a
 # family that went short today does; otherwise every family when the town goes short.
 func skips_work_today(household_id: int) -> bool:
+	var household: Household = get_household_by_id(household_id) if household_id >= 0 else null
+	# A family whose hearth went cold loses some days too (TownFuel).
+	if TownFuel.skips_work(self, household):
+		return true
 	if not should_skip_for_food_shortage():
 		return false
 	if not HouseholdEconomy.is_on(self):
 		return true
-	var household: Household = get_household_by_id(household_id) if household_id >= 0 else null
 	return household == null or household.short_today
 
 func apply_building_production(building: Building):
@@ -1330,32 +1537,102 @@ func apply_building_production(building: Building):
 
 	var building_type: String = building.type
 	var output_amount: int = get_current_building_output_amount(building)
-	if output_amount <= 0:
-		return
+	# A quarry or brickworks can't get more than the deposit left under it; a woodcutter's wood is
+	# what it cuts from the trees (TownWoodland.take_timber).
+	if output_amount > 0 and TownDeposits.draws_on_deposit(building) and not local_map.is_empty():
+		output_amount = mini(output_amount, TownDeposits.get_left_under(self, building))
+	# A potter (kiln or firing pit; IND1b, under ind1_pottery) fires only while the town holds less
+	# than FamilyInitiative.NO_USE_STOCK pots beyond the jars its food needs, so it burns no wood on a
+	# glut, and fires again as homes draw the pots down (director's call, IND1b review).
+	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_POTTER:
+		output_amount = mini(output_amount, maxi(0, FamilyInitiative.NO_USE_STOCK - get_need_good_amount(Industries.POTTERY)))
+	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
+		output_amount = woodland.take_timber(building, output_amount)
+	# The iron line (C3a, under "c3_iron"; IronLine): a smelter digs its own ore and fells its own
+	# charcoal's wood, and makes none in winter; a toolmaker works the iron it can draw first, five tools
+	# a bar, and wood tools with the rest of its day.
+	var iron_on: bool = IronLine.is_on(self)
+	var smelts: bool = iron_on and IronLine.is_bloomery(building)
+	if output_amount > 0 and smelts:
+		output_amount = IronLine.self_supply(self, building, output_amount)
+	if output_amount > 0 and iron_on and IronLine.is_toolmaker(building):
+		output_amount = IronLine.work_iron(self, building, output_amount)
+	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
+	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):
+		output_amount = TownHarvest.take(self, building, output_amount)
+	if output_amount > 0:
+		# Tier 0 buildings produce the same goods as their tier 1 counterpart, at a lower rate.
+		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
+		if chain.is_empty():
+			return
+		var made: int = apply_input_output_production(str(chain["output"]), output_amount, chain["inputs"], building)
+		# A smelter dug its ore already, ORE_PER_IRON a bar (IronLine.self_supply).
+		if TownDeposits.draws_on_deposit(building) and not smelts:
+			TownDeposits.extract(self, building, made)
+		# A catch comes out of the town's fish or game (TownLand, sprint S13).
+		land.note_catch(building, made)
+		if str(chain["output"]) == "food":
+			TownFood.note_made(self, building, made)
+		elif str(chain["output"]) == "clothing" and made > 0:
+			cloth_made[building.type] = int(cloth_made.get(building.type, 0)) + made
+		elif str(chain["output"]) == Industries.POTTERY and made > 0:
+			var by_source: Dictionary = pottery.get("made", {})
+			by_source[building.type] = int(by_source.get(building.type, 0)) + made
+			pottery["made"] = by_source
+		elif smelts:
+			IronLine.note_made(self, building, made)
+	# A workplace with nothing left underfoot is worked out: its family is free for other work, and
+	# nobody is put to work there again (TownDeposits).
+	if TownDeposits.is_worked_out(self, building):
+		log_household_lifecycle_event(0, building.assigned_household_id, "DepositWorkedOut", "building=" + str(building.id))
+		unassign_building_worker(buildings.find(building))
 
-	# Tier 0 buildings produce the same goods as their tier 1 counterpart, at a lower rate.
-	var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
-	if chain.is_empty():
-		return
-	apply_input_output_production(str(chain["output"]), output_amount, chain["inputs"])
-
-func apply_input_output_production(output_key: String, output_amount: int, input_costs: Dictionary):
+# Returns what was made. A workshop's inputs come from its family's own share first, then the
+# community's goods (TownLedger); who gets the output is TownCompact's (pooled: the community).
+func apply_input_output_production(output_key: String, output_amount: int, input_costs: Dictionary, building: Building = null) -> int:
+	var worker: Household = get_household_by_id(building.assigned_household_id) if building != null and building.assigned_household_id >= 0 else null
+	# C1 (meta "market_worth"): no family uses up inputs that fetch more at market than its goods are
+	# worth (FamilyMarket.inputs_outworth).
+	if FamilyMarket.inputs_outworth(self, output_key, input_costs):
+		return 0
 	var capped_output: int = output_amount
 	for input_key: String in input_costs.keys():
 		var input_cost: int = int(input_costs[input_key])
 		if input_cost <= 0:
 			continue
-		capped_output = min(capped_output, int(floor(float(int(resources[input_key])) / float(input_cost))))
+		# The hearths' wood comes first in the cold seasons (TownFuel.get_reserve): workshops use only
+		# what lies beyond it of the community's goods.
+		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
+		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
+		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
+		if input_key == "tools" and WinterOptions.is_on(self, WinterOptions.W1):
+			usable = maxi(0, TownLedger.get_community(self, "tools") - TownFuel.get_reserve(self, "tools") - get_tool_reserve())
+		if worker != null:
+			usable += TownLedger.get_share(worker, input_key)
+		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
+	# C1b (meta "community_inputs_paid", with "community_market"): the family buys what it draws of the
+	# community's goods at the last market price, so it draws only what its food pays for
+	# (FamilyMarket.pay_for_inputs).
+	var buys: bool = FamilyMarket.buys_inputs(self, worker)
+	if buys:
+		capped_output = FamilyMarket.get_affordable_output(self, worker, input_costs, capped_output)
 
 	if capped_output <= 0:
-		return
+		if output_amount > 0:
+			WinterOptions.note_wait(self, output_key, input_costs, building)
+		return 0
 
+	var paid: Dictionary = {}
 	for input_key: String in input_costs.keys():
 		var input_cost: int = int(input_costs[input_key])
 		if input_cost > 0:
-			resources[input_key] = int(resources[input_key]) - capped_output * input_cost
+			remove_resource(input_key, capped_output * input_cost, "used")
+			paid[input_key] = TownLedger.charge(worker, input_key, capped_output * input_cost)
+	if buys:
+		FamilyMarket.pay_for_inputs(self, worker, paid)
 
-	resources[output_key] = int(resources[output_key]) + capped_output
+	TownCompact.deliver_output(self, building, output_key, capped_output, paid)
+	return capped_output
 
 func get_current_building_output_amount(building: Building) -> int:
 	var maintenance_level: int = building.maintenance_level
@@ -1397,6 +1674,12 @@ func get_base_building_output_amount(building_type: String) -> float:
 		return EconomyBalanceScript.HUNTER_FOOD_PER_DAY
 	if building_type == Building.BUILDING_HERDER:
 		return EconomyBalanceScript.HERDER_WOOL_PER_DAY
+	if building_type == Building.BUILDING_WEAVER:
+		return EconomyBalanceScript.WEAVER_CLOTHING_PER_DAY
+	if building_type == Building.BUILDING_POTTER:
+		return EconomyBalanceScript.POTTER_POTTERY_PER_DAY
+	if building_type == Building.BUILDING_BLOOMERY:
+		return EconomyBalanceScript.BLOOMERY_SELF_IRON_PER_DAY
 	if building_type == BUILDING_TOOLMAKER:
 		return EconomyBalanceScript.TOOLMAKER_TOOLS_PER_DAY
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:
@@ -1409,6 +1692,10 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	var family_output: float = base_output * get_family_labor_factor(household) * get_work_time_factor(building)
 	# A family new to its work makes less until it learns it (HouseholdEconomy).
 	family_output *= HouseholdEconomy.get_output_factor(self, household, building.type)
+	# A family that lives better works better (HomeLadder).
+	family_output *= HomeLadder.get_output_factor(self, household)
+	# A family works only as hard as it needs to (HouseholdEffort).
+	family_output *= HouseholdEffort.get_output_factor(self, household)
 	# A field people walk through loses some of its harvest underfoot; the land and season decide
 	# the rest (TownLand).
 	family_output *= 1.0 - logistics.get_field_trample_loss(building)
@@ -1425,7 +1712,9 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 func get_work_time_factor(building: Building) -> float:
 	var spare: float = float(construction.spare_time_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
-	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary)
+	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
+	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
+	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.
@@ -1520,6 +1809,17 @@ func count_housing_capacity() -> int:
 			capacity += HOUSE_CAPACITY
 
 	return capacity
+
+# A settlement's stable identity: the key of its heart's regional tile on the planet. Two
+# settlements never share a tile, and the key survives saves and neighbourhood moves. -1 without a
+# known site.
+static func settlement_id_for(site: Vector2i, planet_width: int) -> int:
+	if site.x < 0 or planet_width <= 0:
+		return -1
+	return site.y * planet_width + posmod(site.x, planet_width)
+
+func get_settlement_id(planet_width: int) -> int:
+	return settlement_id_for(global_site, planet_width)
 
 func get_total_population() -> int:
 	var total_population: int = 0
@@ -1747,11 +2047,45 @@ func update_building_maintenance(building: Building):
 	# Mending its family did itself takes the place of a tool from the store (HouseholdEconomy).
 	if building.receives_maintenance and HouseholdEconomy.mend(self, building):
 		building.maintenance_level = min(100, building.maintenance_level + 25)
-	elif building.receives_maintenance and int(resources["tools"]) >= cost:
-		resources["tools"] = int(resources["tools"]) - cost
+	elif building.receives_maintenance and TownLedger.get_available(self, get_upkeep_payer(building), "tools") >= cost:
+		remove_resource("tools", cost, "upkeep")
+		TownLedger.charge(get_upkeep_payer(building), "tools", cost)
+		building.maintenance_level = min(100, building.maintenance_level + 25)
+	elif building.receives_maintenance and SprintDefaults.is_on(self, TownMarket.UPKEEP_TOOLS_REACH) and get_upkeep_payer(building) == null and get_household_by_id(building.assigned_household_id) != null and TownLedger.get_available(self, get_household_by_id(building.assigned_household_id), "tools") >= cost:
+		# TOOLS2: the community can't keep up the workplace it paid for, so the family working it pays
+		# what the community lacks from its own tools; the community gives what it has first.
+		var own_part: int = cost - TownLedger.get_community(self, "tools")
+		remove_resource("tools", cost, "upkeep")
+		TownLedger.charge(get_household_by_id(building.assigned_household_id), "tools", own_part)
 		building.maintenance_level = min(100, building.maintenance_level + 25)
 	else:
 		building.maintenance_level = max(0, building.maintenance_level - 25)
+
+# Tools kept back for upkeep (TOOLR, city meta "tool_reserve"; docs/sprint/briefs/TOOLR_tool_reserve.md):
+# the community's tools that carvers and sculptors leave in store, TOOL_RESERVE_DAYS of the upkeep
+# every workplace kept up will draw, so the craft uses only what lies beyond it. Upkeep and building
+# sites draw on all of it. 0 with the meta off.
+const TOOL_RESERVE: String = "tool_reserve"
+
+func get_tool_reserve() -> int:
+	if not WinterOptions.is_on(self, WinterOptions.W1):
+		return 0
+	return get_upkeep_tool_reserve()
+
+# The reserve's size, on or off (what WinterOptions shows an option would keep).
+func get_upkeep_tool_reserve() -> int:
+	var per_day: float = 0.0
+	for building: Building in buildings:
+		if building.needs_maintenance() and building.receives_maintenance:
+			per_day += float(building.get_maintenance_tool_cost()) / float(building.get_maintenance_interval())
+	return int(ceil(per_day * EconomyBalanceScript.TOOL_RESERVE_DAYS))
+
+# Who keeps a workplace up: the family working it when it paid for most of it (its holding,
+# PROPERTY_AND_COMMUNAL_RESOURCES.md §4.2), from its own tools first; otherwise the community.
+func get_upkeep_payer(building: Building) -> Household:
+	if building.assigned_household_id < 0 or TownLedger.get_funded_share(building.funded, building.assigned_household_id) <= 0.5:
+		return null
+	return get_household_by_id(building.assigned_household_id)
 
 func record_resource_history():
 	resource_history.append({
@@ -1845,7 +2179,9 @@ func get_household_goods_need_demand() -> int:
 	for household: Household in households:
 		if household.housing_status == Household.RESIDENCE_HOUSED:
 			demand += 1
-
+	# Under the home ladder a home wears out an item now and then, not one a day (HomeLadder).
+	if HomeLadder.is_on(self):
+		return HomeLadder.get_goods_demand(demand)
 	return demand
 
 func get_clothing_need_pressure() -> Dictionary:
@@ -1876,12 +2212,32 @@ func get_clothing_need_pressure() -> Dictionary:
 # A garment lasts a person CLOTHING_DAYS_PER_PERSON, so the town needs one a day for every that
 # many people (at least one while anyone lives here).
 func get_clothing_need_demand() -> int:
-	var people: int = 0
-	for household: Household in households:
-		people += max(0, household.total_population)
+	var people: int = get_people_clothed_by_town()
 	if people <= 0:
 		return 0
 	return maxi(1, ceili(float(people) / EconomyBalanceScript.CLOTHING_DAYS_PER_PERSON))
+
+# The town's people the store must clothe: everyone, less (under ind1_cloth) the families that wear
+# cloth of their own (HomeLadder.clothes_itself).
+func get_people_clothed_by_town() -> int:
+	var people: int = 0
+	for household: Household in households:
+		if Industries.is_cloth_on(self) and HomeLadder.clothes_itself(self, household):
+			continue
+		people += max(0, household.total_population)
+	return people
+
+# Honest counting (ind1_needs): garments a day, people / CLOTHING_DAYS_PER_PERSON.
+func get_clothing_need_rate() -> float:
+	return float(get_people_clothed_by_town()) / EconomyBalanceScript.CLOTHING_DAYS_PER_PERSON
+
+# Honest counting (ind1_needs): household goods a day, housed homes / LADDER_GOODS_DAYS_PER_HOME.
+func get_household_goods_need_rate() -> float:
+	var homes: int = 0
+	for household: Household in households:
+		if household.housing_status == Household.RESIDENCE_HOUSED:
+			homes += 1
+	return float(homes) / EconomyBalanceScript.LADDER_GOODS_DAYS_PER_HOME
 
 func get_inactive_need_pressure(bucket_id: String) -> Dictionary:
 	return make_need_pressure(bucket_id, "pressure_only", "neutral", 0, get_available_need_bucket_amount(bucket_id), 0, false)
@@ -2074,11 +2430,23 @@ func get_maintenance_tool_demand_estimate() -> int:
 func can_transfer(resource_name: String, amount: int) -> bool:
 	return int(resources[resource_name]) >= amount
 
-func remove_resource(resource_name: String, amount: int):
+func remove_resource(resource_name: String, amount: int, cause: String = "transfer"):
 	resources[resource_name] = int(resources[resource_name]) - amount
+	record_flow(resource_name, cause, -amount)
 
-func add_resource(resource_name: String, amount: int):
-	resources[resource_name] = int(resources[resource_name]) + amount
+# A good the town has never held (pottery, IND1b: not among the starting goods, so a town that never
+# makes it saves as before) starts from none.
+func add_resource(resource_name: String, amount: int, cause: String = "transfer"):
+	resources[resource_name] = int(resources.get(resource_name, 0)) + amount
+	record_flow(resource_name, cause, amount)
+
+func record_flow(good: String, cause: String, amount: int) -> void:
+	if amount == 0:
+		return
+	if not _flows.has(good):
+		_flows[good] = {}
+	var by_cause: Dictionary = _flows[good]
+	by_cause[cause] = int(by_cause.get(cause, 0)) + amount
 
 func can_afford_cost(cost: Dictionary) -> bool:
 	for resource_name: String in cost.keys():
@@ -2089,4 +2457,4 @@ func can_afford_cost(cost: Dictionary) -> bool:
 
 func pay_cost(cost: Dictionary):
 	for resource_name: String in cost.keys():
-		remove_resource(resource_name, int(cost[resource_name]))
+		remove_resource(resource_name, int(cost[resource_name]), "built")

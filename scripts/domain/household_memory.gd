@@ -105,7 +105,7 @@ static func experience(city: City, household: Household, kind: String, text: Str
 	# The town's guiding wisdom makes the lessons that bear it out a little readier to hand.
 	for candidate: Dictionary in lessons:
 		if GuidingWisdom.frames(city, str(candidate["value"]), int(candidate["direction"])):
-			candidate["support"] = float(candidate["support"]) + GuidingWisdom.WISDOM_LESSON_SUPPORT
+			candidate["support"] = float(candidate["support"]) + GuidingWisdom.get_lesson_support(city, str(candidate["value"]), int(candidate["direction"]))
 	lessons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["support"]) > float(b["support"]))
 	var chosen: Array[Dictionary] = []
 	if not lessons.is_empty():

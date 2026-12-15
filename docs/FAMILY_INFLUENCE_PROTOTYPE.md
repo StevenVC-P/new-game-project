@@ -1,5 +1,7 @@
 # Family Influence Prototype
 
+> **Families lead by default again** (owner, 2026-11-21), and since 2026-12-12 they build everything (`docs/CITIES_DIRECTION.md`). The builder of 2026-11-16 is retired (`docs/archive/BUILDER_DIRECTION.md`). What follows describes the families-lead rules.
+
 A small, reversible experiment to answer one question (owner, 2026-10-28):
 
 > **Can the player experience meaningful agency and satisfaction by influencing families to develop a settlement rather than directly constructing everything?**

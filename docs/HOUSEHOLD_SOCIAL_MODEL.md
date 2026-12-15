@@ -1,5 +1,7 @@
 # Household Social Model
 
+> **Families lead by default again** (owner, 2026-11-21), and since 2026-12-12 they build everything (`docs/CITIES_DIRECTION.md`). The builder of 2026-11-16 is retired (`docs/archive/BUILDER_DIRECTION.md`). What follows describes the families-lead rules.
+
 How families think, relate, and change, and how the player shapes their conduct. **Owner design directive, 2026-10-28: approved design direction.** **Owner review of the prototype, 2026-10-28: the direction approved, with four decisions and further verification (Owner Review, below).** It sits under `docs/GAME_VISION.md` (which wins on any conflict) and extends `docs/CULTURE_AND_VALUES_MODEL.md` (the twelve value categories), `docs/FAMILY_INFLUENCE_PROTOTYPE.md` (families developing their own work), and `docs/household_simulation_philosophy.md`. Where this document and an older model disagree, this one supersedes it only where it says so (Superseded Decisions, below).
 
 **The game in one line:** a civilization simulation in which the player shapes the behavior, institutions, and culture of an autonomous population. The player decides what behavior to encourage, reward, discourage, and eventually require, and watches families respond according to their personalities, values, circumstances, and relationships.

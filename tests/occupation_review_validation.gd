@@ -4,7 +4,8 @@ extends SceneTree
 # family's own circumstances starts a review, never a priority alone; staying carries what the
 # family would give up; a family on proper work against its calling stays, one on hand work goes;
 # the old workplace stands empty and open; the change is a memory, not a lesson; once a year, one
-# family a month; the old calling swap no longer runs where families lead; saves.
+# family a month; the old calling swap no longer runs where families lead; saves; the review's memo
+# (PERF2) decides as a fresh search would.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 
@@ -22,6 +23,8 @@ func run_all() -> void:
 	test_once_a_year_and_one_a_month()
 	test_calling_swap_retired_where_families_lead()
 	test_off_and_saved()
+	test_review_memo_changes_nothing()
+	test_memo_same_with_several_changes()
 	if failure_count > 0:
 		push_error("Occupation review validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -205,6 +208,10 @@ func test_reasons_must_last_a_season() -> void:
 # a month; the others wait their turn.
 func test_once_a_year_and_one_a_month() -> void:
 	var city: City = town()
+	# The second family's other work here was woodcutting, against its calling, beside 500 wood the
+	# town never burns; since S5b that plenty weighs against it. This test is about the monthly limit,
+	# so it keeps the judgment it was written for.
+	city.set_meta("no_wood_plenty", true)
 	var forge: Array[Household] = []
 	var x: int = 4
 	for household: Household in city.households:
@@ -261,6 +268,123 @@ func test_off_and_saved() -> void:
 	var again: Household = loaded.get_household_by_id(family.id)
 	_check(loaded.influence.reconsider_work and loaded.influence.work_reviews == city.influence.work_reviews, "the town's reviews are saved")
 	_check(again.work_since == family.work_since and again.work_history == family.work_history and again.work_review_day == family.work_review_day, "and each family's")
+
+# PERF2: the review's memo and the ring search give exactly what the search gave before: the same
+# site for every land trade from anchors across the map as the old full-square search, the same
+# figures while the memo is open, a fresh answer once a change of work clears it, and nothing kept
+# outside the month's pass.
+func test_review_memo_changes_nothing() -> void:
+	var city: City = town()
+	var family: Household = city.households[0]
+	give(city, family, "snare_line", Vector2i(50, 20))
+	family.residence_building_id = -1
+	var types: Array[String] = ["snare_line", "fish_weir", "grazing_pen", "gatherer_camp", "forager_garden", "tool_mender"]
+	for anchor: Vector2i in [Vector2i(30, 20), Vector2i(10, 28), Vector2i(60, 3), Vector2i(0, 0), Vector2i(52, 40)]:
+		city.logistics.stockpile_tile = anchor
+		for type: String in types:
+			var old: Vector2i = full_square_site(city, family, type)
+			_check(FamilyInitiative.choose_site(city, family, type) == old, "the ring search should find the old search's site for %s from %s" % [type, anchor])
+			FamilyInitiative.open_memo(city)
+			_check(FamilyInitiative.choose_site(city, family, type) == old and FamilyInitiative.choose_site(city, family, type) == old, "the memo should give the same site for %s from %s" % [type, anchor])
+			FamilyInitiative.close_memo()
+	city.logistics.stockpile_tile = Vector2i(40, 20)
+	var food: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true)
+	FamilyInitiative.open_memo(city)
+	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true) == food, "the memo should give the same food coming in")
+	var site: Vector2i = FamilyInitiative.choose_site(city, family, "fish_weir")
+	var project: ConstructionProject = city.construction.request_building("fish_weir", site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, family.id, family.id)
+	_check(project != null, "a weir should be plannable at the chosen site")
+	FamilyInitiative.clear_memo()
+	var fresh: Vector2i = full_square_site(city, family, "fish_weir")
+	_check(fresh != site and FamilyInitiative.choose_site(city, family, "fish_weir") == fresh, "after a change the memo should search afresh")
+	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true) == FamilyInitiative.count_working_output(city, TownInfluence.ACTIVITY_FOOD, true, -1), "after a change the memo should count afresh")
+	FamilyInitiative.close_memo()
+	month(city)
+	_check(not FamilyInitiative.has_memo(city), "nothing should be kept after the month's review")
+	# A memo left open (a pass that never closed it) holds for its own day only.
+	FamilyInitiative.open_memo(city)
+	city.construction.day += 1
+	_check(not FamilyInitiative.has_memo(city), "a memo left open should not hold the next day")
+	FamilyInitiative.close_memo()
+
+# PERF2: a month in which several families change their work, one after another in one pass, decides
+# the same with the memo as without it (meta "no_review_memo"): the same reviews, in the same order
+# and words, and the same projects on the same tiles. Two follow their calling to the water and one
+# to the tool mender's bench, all looking from the stockpile, so the second fisher searches the bank
+# the first has just claimed (without clearing the memo after a change, it is blocked and this fails).
+func test_memo_same_with_several_changes() -> void:
+	var with_memo: City = changing_town()
+	var without: City = changing_town()
+	without.set_meta("no_review_memo", true)
+	var most: int = 0
+	for i in range(8):
+		var before: int = with_memo.influence.work_changes
+		month(with_memo)
+		month(without)
+		most = maxi(most, with_memo.influence.work_changes - before)
+		_check(JSON.stringify(with_memo.influence._work_review_log) == JSON.stringify(without.influence._work_review_log), "month %d: the memo should review as without it" % (i + 1))
+		_check(describe_projects(with_memo) == describe_projects(without), "month %d: the memo should open the same work: %s against %s" % [i + 1, describe_projects(with_memo), describe_projects(without)])
+	_check(most >= 2, "the test needs a month with two or more changes (most in a month: %d)" % most)
+
+func changing_town() -> City:
+	var city: City = town()
+	city.set_meta("no_wood_plenty", true)
+	city.set_meta("work_change_limit", 3)
+	var callings: Array[String] = ["water", "water", "forge_bench"]
+	var x: int = 4
+	for index in range(city.households.size()):
+		var household: Household = city.households[index]
+		var changing: bool = index < callings.size()
+		if changing:
+			household.set_values(profile(callings[index]))
+			for axis: String in HouseholdCharacter.AXES:
+				household.personality[axis] = 0
+			# Each looks for its site from the stockpile, so the two fishers want the same bank.
+			household.residence_building_id = -1
+		give(city, household, "forager_garden" if changing else "farm", Vector2i(x, 4) if changing else Vector2i(x, 30))
+		x += 6
+	return city
+
+func describe_projects(city: City) -> String:
+	var lines: Array[String] = []
+	for project: ConstructionProject in city.construction.projects:
+		lines.append("%s@%s for %d" % [project.building_type, project.tile, project.claimant_household_id])
+	return "; ".join(lines)
+
+# choose_site as it stood before PERF2: every tile of the square around the anchor, ring by ring.
+func full_square_site(city: City, household: Household, building_type: String) -> Vector2i:
+	var size: Vector2i = city.construction.get_size(building_type)
+	var anchor: Vector2i = FamilyInitiative.get_anchor(city, household)
+	var stores: Array[Vector2i] = city.logistics.get_store_tiles()
+	var heart: Vector2 = Vector2(city.logistics.map_size()) * 0.5
+	var pull: float = FamilyInitiative.HEART_PULL if FamilyInitiative.has(household, "town_loving") else (-FamilyInitiative.HEART_PULL if FamilyInitiative.has(household, "open_country") else 0.0)
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = INF
+	var found: int = 0
+	for radius in range(0, FamilyInitiative.SITE_SEARCH_RADIUS + 1):
+		for y in range(anchor.y - radius, anchor.y + radius + 1):
+			for x in range(anchor.x - radius, anchor.x + radius + 1):
+				if maxi(absi(x - anchor.x), absi(y - anchor.y)) != radius:
+					continue
+				var origin: Vector2i = Vector2i(x, y)
+				if not city.influence.allows_site(origin, size) or city.construction.validate(building_type, origin)["is_valid"] != true:
+					continue
+				var center: Vector2 = Vector2(TownLogistics.center_tile(origin, size))
+				var to_store: float = INF
+				for store: Vector2i in stores:
+					to_store = minf(to_store, center.distance_to(Vector2(store)))
+				var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
+				if TownLand.get_reach_kind(building_type) != "":
+					score -= FamilyInitiative.LAND_SITE_TILES * city.land.get_reach_factor_at(building_type, origin, size)
+				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
+					score -= FamilyInitiative.LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
+				if score < best_score:
+					best = origin
+					best_score = score
+				found += 1
+		if found >= FamilyInitiative.SITE_CANDIDATES:
+			break
+	return best
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

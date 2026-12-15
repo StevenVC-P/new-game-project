@@ -37,6 +37,7 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 	var size: Vector2i = get_building_size(building_type)
 	var footprint: Array[Vector2i] = get_footprint_tiles(origin, size)
 	var has_fertile_tile: bool = false
+	var has_stone_tile: bool = false
 	var cost: Dictionary = get_building_cost(building_type)
 
 	if check_cost and not city.can_afford_cost(cost):
@@ -49,7 +50,13 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		var tile: Dictionary = local_map[tile_pos.y][tile_pos.x] as Dictionary
 		if tile["type"] == "water":
 			return make_result(false, "Blocked terrain", footprint)
-		if tile["type"] == "rough":
+		# A quarry stands on stone, rough ground nothing else is built on (TownDeposits); a bloomery or
+		# smelting hearth (C3a) on the iron ore, rough ground too.
+		if rule_type == BUILDING_QUARRY and TownDeposits.is_stone(tile):
+			has_stone_tile = true
+		elif rule_type == Building.BUILDING_BLOOMERY and TownDeposits.is_deposit(tile, TownDeposits.IRON):
+			has_stone_tile = true
+		elif tile["type"] == "rough":
 			return make_result(false, "Blocked terrain", footprint)
 		if tile["has_trees"] == true:
 			return make_result(false, "Blocked terrain", footprint)
@@ -62,6 +69,19 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 
 	if rule_type == BUILDING_FARM and not has_fertile_tile:
 		return make_result(false, "Requires fertile land", footprint)
+	if rule_type == BUILDING_QUARRY and not has_stone_tile:
+		return make_result(false, "Requires a stone deposit underfoot", footprint)
+	# Smelting (C3a) stands on the ore and burns charcoal from woods in reach, as a woodcutter fells.
+	if rule_type == Building.BUILDING_BLOOMERY and not has_stone_tile:
+		return make_result(false, "Requires iron ore underfoot", footprint)
+	if rule_type == Building.BUILDING_BLOOMERY and not has_trees_near_building(local_map, origin, size, woodcutter_tree_radius):
+		return make_result(false, "Requires woods nearby for its charcoal", footprint)
+	# Bricks and pots (IND1b) are made where the clay is; lime is burnt beside limestone (TownDeposits,
+	# sprint S5).
+	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.CLAY and not footprint.any(func(t: Vector2i) -> bool: return TownDeposits.is_deposit(local_map[t.y][t.x], TownDeposits.CLAY)):
+		return make_result(false, "Requires clay underfoot (by a river or lake)", footprint)
+	if rule_type == BUILDING_LIME_KILN and not TownDeposits.is_near_limestone(local_map, origin, size, EconomyBalanceScript.LIME_KILN_LIMESTONE_REACH):
+		return make_result(false, "Requires limestone close by", footprint)
 	if rule_type == BUILDING_WOODCUTTER and not has_trees_near_building(local_map, origin, size, woodcutter_tree_radius):
 		return make_result(false, "Requires nearby trees", footprint)
 	if rule_type == Building.BUILDING_HUNTER and not has_trees_near_building(local_map, origin, size, HUNTER_TREE_RADIUS):
@@ -118,9 +138,9 @@ func has_trees_near_building(local_map: Array, origin: Vector2i, size: Vector2i,
 
 func get_building_size(building_type: String) -> Vector2i:
 	building_type = BuildingTiersScript.get_base_type(building_type)
-	# Homes stand on a single tile (owner, 2026-10-27), huts too, and so do a fisher's hut and a
-	# watch post.
-	if building_type == BUILDING_HOUSE or building_type == Building.BUILDING_FISHER or building_type == Building.BUILDING_WATCH_POST:
+	# Homes stand on a single tile (owner, 2026-10-27), huts too, and so do a fisher's hut, a
+	# watch post and a well.
+	if building_type == BUILDING_HOUSE or building_type == Building.BUILDING_FISHER or building_type == Building.BUILDING_WATCH_POST or building_type == Building.BUILDING_WELL:
 		return Vector2i.ONE
 	if building_type == BUILDING_FARM or building_type == Building.BUILDING_HERDER:
 		return Vector2i(3, 3)

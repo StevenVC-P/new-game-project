@@ -34,9 +34,79 @@ const FARM_FOOD_PER_DAY: float = 4.0
 # founded in spring (map luck 32/48); 0.7/1.0/1.6/0.7 with founding stores of 300 still lost 3 of 20
 # sensible openings; 0.8/1.0/1.4/0.8 keeps the year's shape and the towns.
 const FARM_SEASON_YIELD: Array[float] = [0.8, 1.0, 1.4, 0.8]
+# The farming year as sowing and harvest (sprint S11; TownHarvest), behind the comparison switch
+# "farming_year" until the owner decides (docs/phase2/OPEN_QUESTIONS.md): a grain field grows its
+# crop through spring and summer (FARM_GROWTH_YIELD, the year's total unchanged), its family brings
+# it in through autumn at HARVEST_PER_WORKER_DAY for each working adult, by its skill, and what still
+# stands at winter is lost. In forecasts the grain arrives at harvest (FARM_HARVEST_YIELD). Judged
+# before any comparison: a proper farm's year, 1,440, needs 16 a day over autumn's 90 days; two
+# skilled hands bring in 24, two novices (60%) about 14.
+const FARM_GROWTH_YIELD: Array[float] = [2.0, 2.0, 0.0, 0.0]
+const FARM_HARVEST_YIELD: Array[float] = [0.0, 0.0, 4.0, 0.0]
+const HARVEST_PER_WORKER_DAY: float = 12.0
+# Soil (sprint S12; TownLand): each field tile's fertility, 1 when the land is new to the plough,
+# tires while a family crops it (SOIL_TIRING_PER_YEAR of what it has) and recovers toward 1 always
+# (SOIL_RECOVERY_PER_YEAR of what it lacks), so cropped without rest it settles near
+# RECOVERY / (RECOVERY + TIRING), about 0.62, and land left fallow comes back. A field yields by its
+# soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
+const SOIL_TIRING_PER_YEAR: float = 0.12
+const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
+# worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
+# carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
+# FLOCK_FULL. Each autumn the family keeps FLOCK_CULL_AT of what the pasture carries as breeding stock,
+# where a flock grows fastest, and culls the heads above it, each MEAT_PER_HEAD of food (meat, which
+# keeps as game does). (First set at 0.85 before any comparison; the rules test showed a flock never
+# reached it in six years, since it breeds half the year, so no herder could ever take meat.) Fields within MANURE_REACH of a fold with a
+# flock recover their soil MANURE_RECOVERY_FACTOR times as fast. Judged before any comparison: about
+# a lamb a ewe a year, half the flock ewes, less losses; a new fold's wool comes over some years.
+const FLOCK_START: float = 8.0
+const FLOCK_FULL: float = 40.0
+const FLOCK_GROWTH_PER_YEAR: float = 0.4
+const FLOCK_CULL_AT: float = 0.7
+const MEAT_PER_HEAD: int = 12
+const MANURE_REACH: int = 4
+const MANURE_RECOVERY_FACTOR: float = 1.5
 # Felling is winter work: woodcutters fell twice as fast in winter, marked woods or not.
 const WINTER_FELLING_FACTOR: float = 2.0
 const WOODCUTTER_WOOD_PER_DAY: float = 6.0
+# Since sprint S2 a woodcutter's wood is the timber it fells, so winter's faster felling shows in its
+# wood: twice the other seasons' pace in winter, the year's total unchanged (spring, summer, autumn,
+# winter).
+const WOOD_SEASON_YIELD: Array[float] = [0.8, 0.8, 0.8, 1.6]
+
+# --- Winter fuel (TownFuel, sprint S3) ---
+# A season's warmth is the site's climate temperature (0 to 1; temperate is about 0.55) plus
+# SEASON_TEMPERATURE_OFFSET (spring, summer, autumn, winter). Below HEATING_BELOW_TEMPERATURE a
+# hearth burns wood: FUEL_PER_PERSON_DAY at full cold (0 warmth), less the milder it is. So a
+# temperate town heats in winter only, a cold one from autumn to spring, a tropical one never: a
+# family of four burns about 0.4 wood a day in a temperate winter and 0.9 in a cold one. Families
+# in temporary shelter or a hut burn ROUGH_SHELTER_FUEL_FACTOR as much. A family short of fuel
+# loses one working day in COLD_SKIP_TICK_INTERVAL (on other days than hunger's), and
+# HARDSHIP_COLD_DAYS cold days in a month are COLD_HARDSHIP_POINTS of hardship, half of hunger's.
+const SEASON_TEMPERATURE_OFFSET: Array[float] = [0.0, 0.2, 0.0, -0.25]
+const HEATING_BELOW_TEMPERATURE: float = 0.5
+const FUEL_PER_PERSON_DAY: float = 0.25
+const ROUGH_SHELTER_FUEL_FACTOR: float = 1.5
+const COLD_SKIP_TICK_INTERVAL: int = 4
+const HARDSHIP_COLD_DAYS: int = 10
+const COLD_HARDSHIP_POINTS: int = 1
+# While hearths burn, workshops and builders leave this many days of the hearths' wood in store.
+const FUEL_RESERVE_DAYS: float = 5.0
+
+# --- Fatal hardship (HouseholdMortality, sprint S3b) ---
+# A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
+# of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a
+# death: HARDSHIP_DEATH_CHANCE_PER_MONTH for each month from then, for a family of
+# STARTING_HOUSEHOLD_POPULATION_FOR_RISK (more for a larger one), up to HARDSHIP_DEATH_CHANCE_MAX;
+# cold without a proper home is ROUGH_SHELTER_COLD_RISK as deadly. So a family of four starving
+# two months running risks 6% that month, 12% the next, and so on.
+const HARDSHIP_SEVERE_DAYS: int = 20
+const HARDSHIP_SUSTAINED_MONTHS: int = 2
+const HARDSHIP_DEATH_CHANCE_PER_MONTH: float = 0.06
+const HARDSHIP_DEATH_CHANCE_MAX: float = 0.35
+const STARTING_HOUSEHOLD_POPULATION_FOR_RISK: int = 4
+const ROUGH_SHELTER_COLD_RISK: float = 1.5
 const TOOLMAKER_TOOLS_PER_DAY: float = 1.0
 # Wood the toolmaker consumes for each tool it makes.
 const TOOLMAKER_WOOD_PER_TOOL: int = 2
@@ -58,7 +128,15 @@ const PRODUCTION: Dictionary = {
 	"paver_yard": {"output": "paving_stones", "inputs": {"stone_blocks": 1}},
 	"fisher": {"output": "food", "inputs": {}},
 	"hunter": {"output": "food", "inputs": {}},
-	"herder": {"output": "wool", "inputs": {}}
+	"herder": {"output": "wool", "inputs": {}},
+	# IND1a (meta "ind1_cloth"; Industries): spinning folded into the weaver's rate.
+	"weaver": {"output": "clothing", "inputs": {"wool": WEAVER_WOOL_PER_CLOTHING}},
+	# IND1b (meta "ind1_pottery"; Industries): clay from the deposit underfoot (TownDeposits) and a
+	# wood for each firing.
+	"potter": {"output": "pottery", "inputs": {"wood": POTTER_WOOD_PER_POT}},
+	# C3a (meta "c3_iron"; IronLine): the bloomery digs its ore and burns its own charcoal
+	# (IronLine.self_supply), so it draws nothing from the store. C3b gives it bought ore and charcoal.
+	"bloomery": {"output": "iron", "inputs": {}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -101,10 +179,16 @@ const BUILD_COSTS: Dictionary = {
 	"hut": {},
 	"forager_garden": {},
 	"gatherer_camp": {},
+	"stone_pit": {},
+	"clay_pit": {},
 	"tool_mender": {},
 	"fish_weir": {},
 	"snare_line": {},
 	"grazing_pen": {},
+	"hand_loom": {},
+	"firing_pit": {},
+	# C3a: a hand smelting hearth, a pit and clay shaft dug by the ore.
+	"smelting_hearth": {},
 	"house": {"wood": 6, "tools": 0},
 	"farm": {"wood": 4, "tools": 1},
 	"woodcutter": {"wood": 6, "tools": 1},
@@ -123,7 +207,17 @@ const BUILD_COSTS: Dictionary = {
 	"fisher": {"wood": 4, "tools": 0},
 	"hunter": {"wood": 5, "tools": 1},
 	"watch_post": {"wood": 6, "tools": 1},
-	"herder": {"wood": 6, "tools": 0}
+	"herder": {"wood": 6, "tools": 0},
+	"weaver": {"wood": 6, "tools": 1},
+	# IND1b: a wheel and an updraft kiln.
+	"potter": {"wood": 8, "tools": 1},
+	# C3a: a bloomery's shaft furnace, bellows house and forge (TOOLS_LINE_BRIEF).
+	"bloomery": {"wood": 10, "tools": 1},
+	# URB1a: a timber-lined well (stone-lined under the player's stone material).
+	"well": {"wood": 4, "tools": 0},
+	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
+	# timber hall half again a storehouse's timber, and a tool for its door and benches.
+	"meeting_hall": {"wood": 12, "tools": 1}
 }
 
 # --- Construction (docs/TOWN_BUILDING_MODEL.md) ---
@@ -134,10 +228,15 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"hut": 3.0,
 	"forager_garden": 2.0,
 	"gatherer_camp": 2.0,
+	"stone_pit": 3.0,
+	"clay_pit": 3.0,
 	"tool_mender": 3.0,
 	"fish_weir": 2.0,
 	"snare_line": 2.0,
 	"grazing_pen": 3.0,
+	"hand_loom": 2.0,
+	"firing_pit": 3.0,
+	"smelting_hearth": 3.0,
 	"house": 8.0,
 	"farm": 6.0,
 	"woodcutter": 6.0,
@@ -146,7 +245,10 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"fisher": 4.0,
 	"hunter": 5.0,
 	"watch_post": 5.0,
-	"herder": 5.0
+	"herder": 5.0,
+	"well": 4.0,
+	"meeting_hall": 12.0,
+	"bloomery": 8.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -205,8 +307,8 @@ const FOREST_WEAR_FACTOR: float = 0.5
 # FISHER_FULL_WATER_TILES of water lie within FISHER_REACH of it, all year; a hunter's lodge brings
 # in HUNTER_FOOD_PER_DAY when HUNTER_FULL_WOODS_TILES of woods lie within HUNTER_REACH, more in
 # autumn and winter, and less as the woods around it are felled. Less water or woods, less food,
-# down to LAND_YIELD_FLOOR. A farm (FARM_FOOD_PER_DAY on average) yields more but needs farmland and
-# follows the farming year.
+# down to nothing: there is no floor (S13; owner, 2026-11-07, no guarantees). A farm
+# (FARM_FOOD_PER_DAY on average) yields more but needs farmland and follows the farming year.
 const FISHER_FOOD_PER_DAY: float = 4.0
 const FISHER_REACH: int = 3
 const FISHER_FULL_WATER_TILES: int = 12
@@ -214,7 +316,32 @@ const HUNTER_FOOD_PER_DAY: float = 3.5
 const HUNTER_REACH: int = 6
 const HUNTER_FULL_WOODS_TILES: int = 40
 const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
-const LAND_YIELD_FLOOR: float = 0.25
+# Food kinds (sprint S10; TownFood). Each workplace's food is of a kind, and each kind spoils by its
+# share a day in the store, judged before any comparison from how such food keeps: grain about 10% a
+# year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
+# about half in 115. What leaves the store goes from the most perishable first.
+const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006}
+# Food kept under a storehouse's roof, raised and dry, spoils at this share of the open rate, up to
+# STOREHOUSE_FOOD_KEPT a storehouse (judged 2026-11-08, before any comparison: the answer to S10's
+# spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
+const STOREHOUSE_SPOIL_FACTOR: float = 0.4
+const STOREHOUSE_FOOD_KEPT: float = 600.0
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "vegetables", "grain"]
+
+# Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
+# water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
+# stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
+# (STOCK_INFLOW_PER_YEAR of what is missing). A fisher's and hunter's yield follows the stock.
+# Capacities were set before any comparison, from the yields above: one full-reach fisher per
+# FISHER_FULL_WATER_TILES of water, or hunter per HUNTER_FULL_WOODS_TILES of woods, takes the most
+# the stock can sustain, which a logistic stock gives at half stock and is growth x capacity / 4: so
+# capacity per tile = 4 x a year's catch at half stock / (those tiles x growth).
+const FISH_GROWTH_PER_YEAR: float = 0.6
+const GAME_GROWTH_PER_YEAR: float = 0.35
+const STOCK_INFLOW_PER_YEAR: float = 0.02
+const FISH_STOCK_PER_WATER_TILE: float = 4.0 * FISHER_FOOD_PER_DAY * 360.0 * 0.5 / (FISHER_FULL_WATER_TILES * FISH_GROWTH_PER_YEAR)
+const GAME_STOCK_PER_WOODS_TILE: float = 4.0 * HUNTER_FOOD_PER_DAY * 360.0 * 0.5 / (HUNTER_FULL_WOODS_TILES * GAME_GROWTH_PER_YEAR)
 # Hazards. Some springs (HIGH_WATER_CHANCE) bring high water: a field beside a river or lake yields
 # HIGH_WATER_FIELD_YIELD of its spring harvest. In winter, an unfenced hunter's lodge or gatherer's
 # camp within WOLF_WOODS_DISTANCE of woods works warily: WOLF_WINTER_YIELD of its output.
@@ -228,11 +355,95 @@ const WOLF_WOODS_DISTANCE: int = 2
 const HERDER_WOOL_PER_DAY: float = 1.0
 const HERDER_REACH: int = 3
 const HERDER_FULL_PASTURE_TILES: int = 90
+# A quarry stands on stone (TownDeposits, sprint S1b): it cuts its full rate with
+# QUARRY_FULL_DEPOSIT_TILES of the best stone underfoot, less on fewer tiles or poorer stone. A
+# deposit tile's grade runs from DEPOSIT_GRADE_FLOOR (a lone tile at an outcrop's edge) to 1 (stone
+# all round it). Each tile holds STONE_DEPOSIT_UNITS_PER_TILE blocks: a quarry on four good tiles
+# works for about three years at its full rate.
+const QUARRY_FULL_DEPOSIT_TILES: int = 4
+const DEPOSIT_GRADE_FLOOR: float = 0.4
+const STONE_DEPOSIT_UNITS_PER_TILE: int = 600
+# Clay (sprint S5) lies on open ground beside rivers and lakes, CLAY_DEPOSIT_UNITS_PER_TILE bricks'
+# worth a tile; a brickworks stands on it as a quarry stands on stone. Some stone outcrops are
+# limestone (LIMESTONE_SHARE of them, by place); a lime kiln must stand within
+# LIME_KILN_LIMESTONE_REACH tiles of limestone.
+const CLAY_DEPOSIT_UNITS_PER_TILE: int = 400
+const LIMESTONE_SHARE: float = 0.45
+const LIME_KILN_LIMESTONE_REACH: int = 4
 
 # --- Clothing (docs/FIRST_STAGE_LOOP.md, milestone 6) ---
 # A garment lasts CLOTHING_DAYS_PER_PERSON, so a town needs one for every that many people a day
-# (at least one). Wool is spun and worn at home: it meets the clothing need as it is.
+# (at least one). Wool is spun and worn at home: it meets the clothing need as it is, except under
+# the meta "ind1_cloth", where it must be spun and woven first (cloth, below).
 const CLOTHING_DAYS_PER_PERSON: float = 90.0
+
+# --- Industries wave 1: cloth (IND1a; Industries, docs/INDUSTRIES.md) ---
+# Brief: docs/sprint/briefs/IND1_industries.md. Only under the metas "ind1_cloth" and "ind1_needs".
+# A weaver's shed (spinning wheel and treadle loom) makes WEAVER_CLOTHING_PER_DAY garment units from
+# WEAVER_WOOL_PER_CLOTHING wool each; its hand loom (spindle and warp-weighted loom) a third of that
+# (TIER0_OUTPUT_FRACTION), with no tools. A garment unit is a quarter of a person's year of clothing:
+# the hand loom's 3 family-days a unit is about 60 working hours, the order of the experimental
+# archaeology (EXARC; KU Centre for Textile Research), and the tier ratio of 3 sits within the treadle
+# loom's and wheel's commonly cited two to three times. Inputs are whole units; wool per garment is
+# generous by game convention (one fold still clothes the town it clothes today).
+const WEAVER_CLOTHING_PER_DAY: float = 1.0
+const WEAVER_WOOL_PER_CLOTHING: int = 1
+# Goods that must be worked before they meet a need, and what they become: under ind1_cloth raw
+# wool clothes no one (City's need-bucket readers skip it). It still counts as the stuff of clothing
+# where families judge what the town goes without (FamilyInitiative.get_unmet_need).
+const WORKED_BEFORE_USE: Dictionary = {"wool": "clothing"}
+# A trade that works an input (the weaver) weighs the input in its reach against its use over
+# FamilyInitiative.SHORTAGE_HORIZON_DAYS: at most this much against when it would have none (judged).
+const INPUT_SHORT_WEIGHT: float = 2.0
+# Side work at home (HouseholdEconomy, activity "clothing"): winter is the time for spinning, and
+# the harvest takes the time in autumn (judged, before any comparison).
+const SPINNING_WINTER_WEIGHT: float = 1.0
+const SPINNING_HARVEST_WEIGHT: float = 0.5
+
+# --- Industries wave 1: pottery (IND1b; Industries, docs/INDUSTRIES.md) ---
+# Brief: docs/sprint/briefs/IND1_industries.md. Only under the meta "ind1_pottery". A potter's kiln
+# (a wheel and an updraft kiln) makes POTTER_POTTERY_PER_DAY pots, the workshop convention
+# (EXPANDED_GOODS_PER_DAY), each from a unit of the clay underfoot (TownDeposits, shared with the
+# brickworks) and POTTER_WOOD_PER_POT wood (as for a brick; inputs are whole units). Its firing pit
+# (coiled pots fired in an open pit) makes a third of that (TIER0_OUTPUT_FRACTION), with no tools;
+# wheel and kiln raise output several-fold over coiling and pit firing.
+const POTTER_POTTERY_PER_DAY: float = 2.0
+const POTTER_WOOD_PER_POT: int = 1
+# Pots in the store are jars: each keeps JAR_FOOD_KEPT food, which spoils at JAR_SPOIL_FACTOR of the
+# open rate. Food under storehouse roofs counts first (STOREHOUSE_SPOIL_FACTOR), jars cover what is
+# left; they don't stack. 0.5 sits between open storage and the storehouse's 0.4 (judged, before any
+# comparison): sealed jars keep damp and vermin out, a raised, roofed store does more. A jar in use
+# breaks at JAR_BREAK_PER_YEAR, so lasts about four years (storage jars last years in use: Longacre
+# 1985 and the Kalinga project; Shott).
+const JAR_FOOD_KEPT: float = 15.0
+const JAR_SPOIL_FACTOR: float = 0.5
+const JAR_BREAK_PER_YEAR: float = 0.25
+
+# --- Iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md) ---
+# C3a (meta "c3_iron"): iron is dug and smelted by one family on ore land with woods in reach, and the
+# toolmaker works it. The bloomery stands on iron (TownDeposits, as a quarry on stone) and supplies
+# itself: BLOOMERY_SELF_IRON_PER_DAY iron, each from ORE_PER_IRON units of the deposit underfoot and
+# SELF_SMELT_WOOD_PER_IRON wood felled as a woodcutter fells (TownWoodland.take_timber), the charcoal
+# for the smelt and the forge. No burning or smelting in winter (IRON_SELF_WINTER_FACTOR); its
+# smelting hearth makes a third (TIER0_OUTPUT_FRACTION), with no tools. A deposit tile holds
+# IRON_DEPOSIT_UNITS_PER_TILE. The units are game conventions (brief, Grounding): an experimental
+# Wealden bloom was about a tenth of its ore's mass, charcoal about equal to the ore; 4 wood a
+# charcoal, 3 charcoal an iron.
+const BLOOMERY_SELF_IRON_PER_DAY: float = 0.25
+const ORE_PER_IRON: int = 2
+const SELF_SMELT_WOOD_PER_IRON: int = 12
+const IRON_SELF_WINTER_FACTOR: float = 0.0
+const IRON_DEPOSIT_UNITS_PER_TILE: int = 800
+# A toolmaker that can draw iron works TOOLMAKER_IRON_PER_DAY of it (at its family's pace, as its wood
+# tools) into TOOLS_PER_IRON tools each, iron first and wood with the rest of its day. One "tools" is
+# one upkeep of wear, about 0.2 kg of iron edge re-steeled or replaced, so a 1 kg bar is five (the
+# brief's per-capita check: 0.7 kg a person a year at 300 people, under England's 1.6 in 1500). It
+# needs no hearth wood, so it works in winter from the iron in store.
+const TOOLMAKER_IRON_PER_DAY: float = 1.0
+const TOOLS_PER_IRON: int = 5
+# A trader that offers iron carries TRADER_IRON_GRAIN of it (about ten bars) against the usual
+# TRADER_GRAIN_PER_GOOD; offers are seeded per visit, so iron is on offer at about a third of them.
+const TRADER_IRON_GRAIN: float = 300.0
 
 # --- Ambitions (docs/FIRST_STAGE_LOOP.md, milestone 3; FamilyAmbitions) ---
 # A fulfilled ambition adds FULFILLED_CONTENTMENT to a family's contentment (at most
@@ -251,6 +462,28 @@ const FENCE_WISH_TRIPS: float = 0.5
 const CONTENT_ATTRACTION: int = 3
 const CONTENT_ATTRACTION_MAX: int = 15
 
+# --- Home ladder (docs/archive/BUILDER_DIRECTION.md; HomeLadder) ---
+# A home climbs a rung after LADDER_RISE_MONTHS months with every need of the next rung, and drops
+# one after LADDER_FALL_MONTHS lacking a need of its own; LADDER_SLIPPING_MONTHS into slipping it
+# endures LADDER_SLIPPING_STRAIN less hardship. Each rung adds LADDER_OUTPUT_BONUS to the family's
+# work, LADDER_ENDURANCE_PER_RUNG to the hardship it endures, and LADDER_ATTRACTION_PER_RUNG to
+# the town's monthly arrival chance (at most LADDER_ATTRACTION_MAX). A proper workplace counts as
+# kept in tools at LADDER_KEPT_UP_LEVEL upkeep or better. A home uses one item of household goods
+# every LADDER_GOODS_DAYS_PER_HOME days, and keeps clothing or goods it was given for
+# LADDER_SOFT_GOODS_KEEP_DAYS. First values for the owner's playtest, not tuned.
+const LADDER_RISE_MONTHS: int = 3
+const LADDER_FALL_MONTHS: int = 3
+const LADDER_SLIPPING_MONTHS: int = 2
+const LADDER_SLIPPING_STRAIN: int = 1
+const LADDER_OUTPUT_BONUS: Array[float] = [0.0, 0.1, 0.2]
+const LADDER_ENDURANCE_PER_RUNG: int = 1
+const LADDER_ATTRACTION_PER_RUNG: int = 2
+const LADDER_ATTRACTION_MAX: int = 12
+const LADDER_KEPT_UP_LEVEL: int = 75
+const LADDER_GOODS_DAYS_PER_HOME: float = 30.0
+# A home supplied with clothing or household goods has them this many days.
+const LADDER_SOFT_GOODS_KEEP_DAYS: int = 30
+
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from
 # TRADER_WANTS and offers TRADER_OFFER_KINDS from TRADER_OFFERS, about TRADER_GRAIN_PER_GOOD grain
@@ -267,6 +500,9 @@ const VALUE_IN_GRAIN: Dictionary = {
 	"bricks": 4.0,
 	"cut_stone": 5.0,
 	"carved_goods": 8.0,
+	# C3a (IronLine): bar iron, worth five tools in upkeep less the smith's work. Only ever held under
+	# the meta "c3_iron", so the stores' temptation elsewhere is unchanged.
+	"iron": 30.0,
 }
 const TRADER_WANTS: Array[String] = ["food", "wood", "tools", "stone_blocks", "bricks", "carved_goods"]
 const TRADER_OFFERS: Array[String] = ["food", "wood", "tools", "stone_blocks", "wool"]
@@ -280,6 +516,368 @@ const TRADER_PRICE_SLOPE: float = 0.5
 const TRADER_STAY_DAYS: int = 10
 const TRADER_INTERVAL_DAYS: Dictionary = {"crossroads": 20, "road": 30, "river": 45}
 const TRADER_INTERVAL_JITTER_DAYS: int = 6
+
+# --- The founding compact (sprint S7; TownCompact) ---
+# The share of a holding's work each preset gives the community, in every category. A workshop's
+# output is divided by worth in grain: its inputs' worth goes back to whoever owned them, and only
+# the worth the work added is shared at the rate, so nothing is claimed twice along a chain.
+# WORKED_VALUE_IN_GRAIN prices the goods the trader never deals in, for that division only (adding
+# them to VALUE_IN_GRAIN would change the stores' temptation to bandits).
+const COMPACT_PRESETS: Dictionary = {"communal": 1.0, "shared": 0.6, "private": 0.2}
+const COMPACT_RATE_STEP: float = 0.1
+# A town founded through the founding window starts here; the player changes it in town (owner,
+# 2026-11-19: the compact is no longer chosen at founding).
+const DEFAULT_COMPACT_PRESET: String = "shared"
+# --- Taxing and giving back (TownRelease; owner, 2026-11-19) ---
+# The player's release of the community's goods moves in RELEASE_STEP. A family whose pride or
+# grasp (weighted value strengths, TownRelease) reaches DRAW_STANCE_THRESHOLD draws as proud or as a
+# hoarder. A proud family that takes from the community is humbled for HUMBLED_MONTHS: it endures
+# HUMBLED_DEPARTURE_STRAIN less before leaving.
+const RELEASE_STEP: float = 0.1
+const DRAW_STANCE_THRESHOLD: float = 2.0
+const HUMBLED_MONTHS: int = 3
+const HUMBLED_DEPARTURE_STRAIN: int = 1
+const WORKED_VALUE_IN_GRAIN: Dictionary = {
+	"lime": 6.0,
+	"mortar": 10.0,
+	"masonry": 18.0,
+	"statues": 25.0,
+	"tiles": 7.0,
+	"paving_stones": 4.0,
+	# IND1a: wool 3 plus the spinning and weaving.
+	"clothing": 5.0,
+	# IND1b: the firing's wood 1.5 plus the work.
+	"pottery": 3.0,
+}
+# Giving more than the compact asks (monthly): a family whose values and trust lean toward the
+# community gives GIVE_SHARE_PER_POINT of what it holds beyond its own needs per point of lean, at
+# most GIVE_SHARE_MAX. Its needs: GIVE_KEEPS_FOOD_DAYS of food, GIVE_KEEPS_FUEL_DAYS of winter fuel,
+# and whatever its own building projects still wait for. Trust counts TRUST_GIVING_WEIGHT a step.
+const GIVE_SHARE_PER_POINT: float = 0.05
+const GIVE_SHARE_MAX: float = 0.3
+const GIVE_KEEPS_FOOD_DAYS: int = 90
+const GIVE_KEEPS_FUEL_DAYS: int = 90
+const TRUST_GIVING_WEIGHT: float = 0.5
+
+# --- The commons' rules (sprint S8; TownCommons) ---
+# The days of the town's food the common table may keep back from families not in danger, as the
+# player chooses them. Monthly grants pass GRANT_SHARE of the community's food and wood beyond the
+# reserve and GRANT_KEEPS_DAYS of the town's need into families' own goods. A family asked for help
+# on a hungry day gives only from what it holds beyond HELP_KEEPS_FOOD_DAYS of its own eating.
+const COMMONS_RESERVE_STEPS: Array[int] = [0, 30, 60, 90]
+const GRANT_SHARE: float = 0.25
+const GRANT_KEEPS_DAYS: int = 60
+const HELP_KEEPS_FOOD_DAYS: int = 30
+# A family short on this many days in a month is in danger (the reserve feeds it) before the month's
+# hardship falls at HouseholdMigration.HARDSHIP_SHORTAGE_DAYS: survival first. Found by the S8 smoke
+# run: reading danger only from hardship and severe months, families left without ever counting
+# as in danger while the reserve held food.
+const DANGER_SHORT_DAYS: int = 5
+# Relief work (TownCommons.offers_relief; docs/PLAYER_AUTHORITY_INVESTIGATION.md, E4): food the commons
+# pays a family in need for each day it gives its spare time to a communal site. About what that
+# fifth of a working day would make on a farm (judged 2026-11-08, before any comparison), and half
+# what a family of four eats in a day. Its pull on the family's choice to help.
+const RELIEF_FOOD_PER_DAY: int = 1
+const RELIEF_WEIGHT: float = 2.0
+
+# --- The market day (sprint S9; TownMarket) ---
+# Monthly, families barter what they hold beyond their own needs, food the medium. A family keeps
+# MARKET_KEEPS_FOOD_DAYS of its eating, wants food up to MARKET_WANTS_FOOD_DAYS and winter fuel for
+# MARKET_WANTS_FUEL_DAYS, and wants twice a holding's upkeep in tools when it keeps the holding up.
+# A good's price in food is its worth scaled by the town's demand against supply, between
+# MARKET_PRICE_MIN and MARKET_PRICE_MAX. Insular families bring INSULAR_MARKET_SHARE less to market a
+# point of strength (at least MARKET_SHARE_MIN of it); Hagglers take HAGGLE_PER_POINT more of what
+# buyers pay a point. A family is prosperous on wealth PROSPEROUS_WEALTH_SHARE above the town's median.
+const MARKET_KEEPS_FOOD_DAYS: int = 60
+const MARKET_WANTS_FOOD_DAYS: int = 60
+const MARKET_WANTS_FUEL_DAYS: int = 90
+const MARKET_PRICE_MIN: float = 0.5
+const MARKET_PRICE_MAX: float = 2.0
+const INSULAR_MARKET_SHARE: float = 0.25
+const MARKET_SHARE_MIN: float = 0.25
+const HAGGLE_PER_POINT: float = 0.1
+# family_market (FamilyMarket, M2): what a family weighing a trade counts for each doubling of its goods'
+# market price over their worth, and as much against for each halving.
+const MARKET_PRICE_WEIGHT: float = 2.0
+const PROSPEROUS_WEALTH_SHARE: float = 2.0
+
+# --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---
+# Each way to close a family's wood gap is a scored term list in the range of the side-work weights
+# (0.5 to 1.5). The cost of a way is in food, as a multiple of wood's base price (so a way that costs a
+# unit of wood's worth scores -WOOD_COST_WEIGHT); gathering at its side-work cost is the old flat
+# SECONDARY_COST at that same ratio (WOOD_MAKE_COST_WEIGHT). Culture terms are per point of strength.
+const WOOD_COST_WEIGHT: float = 1.0
+const WOOD_MAKE_COST_WEIGHT: float = 1.5
+# A draw on the community's store may not cover the gap: at worst this much against it.
+const WOOD_DRAW_SHORT_WEIGHT: float = 1.5
+const WOOD_HANDS_ON_WEIGHT: float = 0.5
+const WOOD_COMMON_STORES_WEIGHT: float = 0.5
+const WOOD_COIN_MINDED_WEIGHT: float = 0.5
+const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
+const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
+# Planning horizon (WOOD2c, owner 2026-12-03): a family plans its wood over 1, 3, 6 or 12 months, by its
+# values (FamilyWood.get_horizon_months). The horizon replaces the old need-to-winter's-end and the thrifty
+# pad on it. Each strength point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one
+# in WOOD_HORIZON_SHORT pulls it shorter; the net picks the step, so a family with neither plans a season.
+const WOOD_HORIZON_MONTHS: Array[int] = [1, 3, 6, 12]
+const WOOD_HORIZON_NEUTRAL_STEP: int = 1
+const WOOD_HORIZON_LONG: Dictionary = {
+	"thrifty": "it puts by for the long run",
+	"cautious": "it plans for the worst",
+	"fatalistic": "it expects hard times",
+	"rooted": "it means to be here for years",
+}
+const WOOD_HORIZON_SHORT: Dictionary = {
+	"lavish": "it spends what it has",
+	"daring": "it trusts the next season to provide",
+	"hopeful": "it expects things to turn out",
+	"wanderlust": "it may not stay",
+}
+# Surplus beyond its planned need (WOOD2c): each month a sharing family gives this share of the surplus,
+# a point of strength, to kin and neighbours whose hearths are short; a common-stores family gives the same
+# share to the community's store. Acquisitive families only sell (get_offers).
+const WOOD_SHARE_SURPLUS_PER_STRENGTH: float = 0.1
+# Side work: a family whose plan is to gather gives it up to this much extra pull, by the share of
+# its need the gap is. Taking up woodcutting (get_work_desire): "it is short wood and could cut its own".
+const WOOD_PLAN_MAKE_WEIGHT: float = 2.0
+const WOOD_OWN_CUT_WEIGHT: float = 2.0
+# The town's honest reading of wood (FamilyInitiative.get_waiting_risk under the meta): families'
+# gaps no plan closes, as a share of the town's need to winter's end. Under WOOD_UNCLOSED_MIN_SHARE
+# the town reads no risk; from WOOD_UNCLOSED_FULL_SHARE up, WOOD_UNCLOSED_RISK (the top of
+# get_waiting_risk's range); between, in proportion.
+const WOOD_UNCLOSED_MIN_SHARE: float = 0.05
+const WOOD_UNCLOSED_FULL_SHARE: float = 0.5
+const WOOD_UNCLOSED_RISK: float = 1.5
+# The market's price for wood under the meta is the base price times sqrt(demand / supply) with no
+# floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price the market will
+# write, so a buyer's food budget never divides by zero.
+const WOOD_PRICE_EPSILON: float = 0.01
+
+# --- Work for wood (WOOD4 S2-S3, city meta "work_for_wood", needs "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD4_work_for_wood.md) ---
+# A cutter's camp takes at most this many helpers (game convention: a cutter and two helpers). Not tuned to a
+# target: WOOD4's S0 readings found it likely to bind (4.6 slots against 13.4 cold families in winter).
+const WOOD_HANDS_PER_CAMP: int = 2
+# A family asks at most this many camps, nearest first.
+const WOOD_CAMPS_ASKED: int = 3
+# The family's score for cutting on shares, in the range of the other ways' terms: its cost per wood against
+# base is WOOD_COST_WEIGHT's; culture terms are per point of strength.
+const WOOD_WORK_HANDS_ON_WEIGHT: float = 0.5
+const WOOD_WORK_SELF_RELIANT_WEIGHT: float = 0.5
+const WOOD_WORK_PROUD_WEIGHT: float = 0.75
+# The side-work pull of a plan to cut on shares (as WOOD_PLAN_MAKE_WEIGHT for gathering).
+const WOOD_PLAN_WORK_WEIGHT: float = 2.0
+# A cutter's own reckoning of a helper (a score at or above WOOD_HANDS_ACCEPT_AT takes the hands): the rent its
+# part of the hand's day brings (after the compact's rate, at the price over base) against the cutter's own
+# day's output, per point of strength for values.
+const WOOD_HANDS_ACCEPT_AT: float = 0.0
+const WOOD_HANDS_RENT_WEIGHT: float = 1.0
+const WOOD_HANDS_ACQUISITIVE_WEIGHT: float = 0.5
+const WOOD_HANDS_SHARING_WEIGHT: float = 0.5
+const WOOD_HANDS_SHARED_VALUE_WEIGHT: float = 0.25
+const WOOD_HANDS_CLASH_WEIGHT: float = 0.25
+const WOOD_HANDS_VALUE_CAP: int = 3
+const WOOD_HANDS_GRIEVANCE_WEIGHT: float = 1.0
+
+# --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
+# "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
+# and wants this many upkeeps of tools for its holding, as a family keeping its own holding up does.
+const UPKEEP_REACH_UPKEEPS: int = 2
+# "workshop_inputs_at_market": a working workshop's family keeps and wants this many days of its
+# inputs at its base pace, about a month: one market day to the next (TOOLS1's wood probe).
+const WORKSHOP_INPUT_MARKET_DAYS: int = 30
+
+# --- A tool reserve for upkeep (TOOLR, behind the city meta "tool_reserve"; docs/sprint/briefs/TOOLR_tool_reserve.md) ---
+# Carvers and sculptors use only the community's tools beyond this many days of the upkeep every kept-up
+# workplace draws (City.get_tool_reserve), as workshops leave FUEL_RESERVE_DAYS of the hearths' wood. A
+# season: through the winter the toolmakers stand idle for wood (the hearths' reserve takes the
+# community's wood) while upkeep goes on, so the year's spare tools must carry it (TOOLR's trace, open
+# owner decision 3 in docs/archive/BUILDER_DIRECTION.md).
+const TOOL_RESERVE_DAYS: float = 90.0
+
+# --- The community buys wood (WOOD1, behind the city meta "community_buys_wood"; TownMarket.community_buys_wood) ---
+# On market day the community buys from families' spare wood the hearths' reserve plus this many days of
+# the hearths it warms and of its working toolmakers' wood: a month, one market day to the next, as
+# WORKSHOP_INPUT_MARKET_DAYS (WOOD1's trace: families hold 1-5% of the food a market buyer must keep).
+const COMMUNITY_WOOD_DAYS: int = 30
+
+# --- Winter wood (FUEL1, behind city metas; docs/sprint/briefs/BOOM1_boom_bust.md, fixes 1, 3, 4) ---
+# "fuel_reserve_ahead" (TownFuel.get_reserve_ahead): from autumn the hearths' reserve that workshops
+# leave in store is the coming winter's expected shortfall, at most this many days of the hearths'
+# winter need: one cold season, the 90 days a family keeps for its own hearth (GIVE_KEEPS_FUEL_DAYS,
+# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
+const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
+
+# --- Winter options (WIN1, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md) ---
+# A cold month: this many short hearth days (City.fuel_short_days) in the month opens the options a cold
+# winter answers (TM3's boom logs: the 20-day "cold_hearths" limit fired late, the 10-day signal earlier).
+const WINTER_COLD_MONTH_DAYS: int = 10
+# The community keeps a season of the hearths it warms before it sells or trades wood (SELL's signal and
+# keep), and a donation gives a family a month of its hearth's wood.
+const WINTER_SPARE_SEASON_DAYS: int = 90
+const WINTER_GIFT_DAYS: int = 30
+# Barter: a month of a workshop's inputs is what the community's use of a good counts (as
+# WORKSHOP_INPUT_MARKET_DAYS counts a family's).
+const WINTER_BARTER_USE_DAYS: int = 30
+
+# --- The food limit's real causes (FOOD2, behind metas, these two on by default: SprintDefaults; docs/sprint/briefs/FOOD1_food_limit.md) ---
+# "arrivals_read_hunger": the production gate on newcomers counts the newcomer's working hands as well
+# as its mouths (the working adults an arriving family brings, as HouseholdMigration.resolve_arrival
+# sets them, each making the town's food work per working adult), and passes anyway while all the
+# food the town holds (the store with families' shares, and larders) covers the town's own daily
+# shortfall plus the newcomer's eating for ARRIVAL_STORES_COVER_DAYS: a game convention, about its
+# first harvest (FOOD1, fix 2b).
+const ARRIVAL_WORKING_ADULTS: int = 2
+const ARRIVAL_STORES_COVER_DAYS: int = 120
+# "land_failing_review": a family on woods, water or pasture work whose land yields this share of the
+# best it has yielded, or less, for a season (OccupationReview.STRAIN_MONTHS) looks at its work again:
+# the failing-livelihood card's 0.67 (FOOD1, fix 3).
+const LAND_FAILING_SHARE: float = 0.67
+
+# --- Working to need (HouseholdEffort; owner, 2026-11-19: docs/WORK_TO_NEED.md) ---
+# Under a compact, each family's output follows its effort: dedicated, eager, satisfied, lazy.
+# It wants EFFORT_ENOUGH_DAYS of food and winter fuel (EFFORT_ENOUGH_PER_THRIFT more a point of
+# thrifty, less a point of lavish, never under EFFORT_ENOUGH_MIN_DAYS), plus its own sites' materials
+# and tools for its holding. A shortfall weighs EFFORT_NEED_WEIGHT at nothing met; holding twice its
+# need weighs -EFFORT_PLENTY_WEIGHT. A score at or above each EFFORT_STAGE_SCORES entry reaches that
+# stage (dedicated, eager, satisfied), below the last is lazy; a month moves one stage at most.
+# Under EFFORT_SURVIVAL_DAYS of its own food, a family works as hard as it can.
+const EFFORT_OUTPUT: Array[float] = [1.0, 0.85, 0.7, 0.55]
+const EFFORT_ENOUGH_DAYS: float = 90.0
+const EFFORT_ENOUGH_PER_THRIFT: float = 30.0
+const EFFORT_ENOUGH_MIN_DAYS: float = 30.0
+const EFFORT_NEED_WEIGHT: float = 8.0
+const EFFORT_PLENTY_WEIGHT: float = 2.0
+const EFFORT_STAGE_SCORES: Array[float] = [1.5, 0.5, -0.5]
+const EFFORT_SURVIVAL_DAYS: float = 30.0
+# Prepare for Hard Times asks a family to work on until it holds this much of its need.
+const EFFORT_PREPARED_PLENTY: float = 1.5
+
+# --- Petitions and councils (TownPetitions; owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md) ---
+# Where families lead, a family brings the player a petition: relief, home land, backing for work
+# the town lacks, or a newcomer asking to stay. A new one opens at most every PETITION_MIN_GAP_DAYS,
+# with at most PETITION_MAX_OPEN open; one left unanswered PETITION_EXPIRY_DAYS lapses and the family
+# goes on as it would have. Relief gives RELIEF_PETITION_DAYS of the family's food from the
+# community's. Backing lasts BACKED_DAYS; a trade is petitioned for once the town would run short of
+# it by WORK_PETITION_SHORTAGE (FamilyInitiative.get_shortage). A council opens at each season's
+# start and stands COUNCIL_DAYS.
+const PETITION_MIN_GAP_DAYS: int = 40
+const PETITION_MAX_OPEN: int = 2
+const PETITION_EXPIRY_DAYS: int = 30
+# LEAD5 (meta "neglect_lapses"): a relief petition left to lapse costs the family this much trust.
+const NEGLECT_REGARD_STEP: float = 1.0
+const RELIEF_PETITION_DAYS: float = 20.0
+const BACKED_DAYS: int = 120
+const WORK_PETITION_SHORTAGE: float = 0.3
+const COUNCIL_DAYS: int = 10
+# FL2 (owner decision 10): at most this many non-urgent petitions (work, land, calling, settler) are
+# brought to a council together, the season's spike of decisions ("two to four" with the council).
+const PETITION_COUNCIL_MAX: int = 3
+
+# --- Policies (TownPolicies, POL1a; docs/sprint/briefs/POL1_standing_policies.md) ---
+# A standing policy answers one kind of petition while its condition holds: days of food (the
+# store's, counting everyone, for newcomers and settlers' homes; the community's after giving, for
+# relief). Its days are set in POLICY_DAY_STEPS, a game convention around the wise stand-in's
+# measured rules (30 and 45 days; tests/sim/divergence_check.gd, choose_wisely), and a new rule
+# starts at POLICY_DEFAULT_DAYS. POLICY_REVIEW_DAYS after each answer by rule the outcome is watched
+# for a misfire; at most POLICY_REVIEWS_MAX rules come up for review at one council. The log keeps
+# POLICY_LOG_DAYS (two seasons), at most POLICY_LOG_MAX entries. A rule's answers show as a notice
+# for POLICY_NOTICE_DAYS, the latest POLICY_NOTICES_SHOWN of them.
+const POLICY_DAY_STEPS: Array[int] = [0, 15, 30, 45, 60, 90]
+const POLICY_DEFAULT_DAYS: Dictionary = {"newcomer": 30, "settler": 45, "relief": 30, "calling": 30}
+const POLICY_REVIEW_DAYS: int = 60
+const POLICY_REVIEWS_MAX: int = 2
+const POLICY_LOG_DAYS: int = 180
+const POLICY_LOG_MAX: int = 60
+const POLICY_NOTICE_DAYS: int = 10
+const POLICY_NOTICES_SHOWN: int = 3
+# Village by-laws (POL1b). A rule may test up to three of its kind's readings (POLICY_READINGS,
+# the first the one a Hamlet rule tests; each the number its card shows, TownPetitions.get_reading),
+# each set in its steps (POLICY_READING_STEPS) and added at POLICY_READING_DEFAULTS:
+# - days: food days (the store's, or the community's after giving for relief) at least this;
+# - leaving: no more than this many families thinking of leaving;
+# - work: the newcomer has taken up work here (1: required);
+# - grants: the family has had relief no more than this many times before;
+# - shortage: the town would run short by at least this percent of its use (FamilyInitiative.get_shortage);
+# - essential: the backer's own work isn't food, wood or tools (1: required);
+# - after: a food producer leaving for its calling still leaves the town making this percent of what
+#   it eats (the wise stand-in's 110);
+# - covered: a maker of anything else leaving, the good still covers the season (1: required);
+# - tools (TOOLW, with `tools_outlook`; the newcomer and settler rules, a fourth for the newcomer):
+#   the tools in store hold at least this many months at today's size (ToolOutlook; a town that keeps up passes).
+# A newcomer quota welcomes at most N a year by rule (POLICY_QUOTA_STEPS; 0 closes the town, as the
+# Settlement Act's removal did); relief's budget gives at most B days of the town's eating a season
+# (POLICY_BUDGET_STEPS), the Poor Relief Act's yearly rate made seasonal. Both are game conventions
+# in steps around the wise stand-in's measured rules, not calibrated.
+const POLICY_READINGS: Dictionary = {
+	"newcomer": ["days", "leaving", "work"],
+	"settler": ["days", "leaving"],
+	"relief": ["days", "grants"],
+	"work": ["shortage", "essential"],
+	"calling": ["days", "after", "covered"],
+}
+const POLICY_READING_STEPS: Dictionary = {
+	"days": [0, 15, 30, 45, 60, 90],
+	"leaving": [0, 1, 2, 3],
+	"work": [1],
+	"grants": [0, 1, 2, 3],
+	"shortage": [30, 50, 70, 90],
+	"essential": [1],
+	"after": [90, 100, 110, 125, 150],
+	"covered": [1],
+	"tools": TOOL_OUTLOOK_READING_STEPS,
+	"deficit": TOOL_DEFICIT_READING_STEPS,
+}
+const POLICY_READING_DEFAULTS: Dictionary = {"leaving": 0, "work": 1, "grants": 1, "shortage": 30, "essential": 1, "after": 110, "covered": 1, "days": 30, "tools": TOOL_OUTLOOK_READING_DEFAULT, "deficit": TOOL_DEFICIT_READING_DEFAULT}
+const POLICY_QUOTA_STEPS: Array[int] = [0, 1, 2, 3, 4, 6, 8]
+const POLICY_DEFAULT_QUOTA: int = 3
+const POLICY_BUDGET_STEPS: Array[int] = [2, 5, 10, 15, 20, 30]
+const POLICY_DEFAULT_BUDGET: int = 10
+# The Village tier's new-problem signals (read monthly, once the town is a Village): a family whose
+# water takes at least POLICY_SIGNAL_WATER_SHARE of its day (half of WATER_TIME_CAP; URB1a, under
+# urb1_water), a weaver with no wool in store (IND1a, under ind1_cloth), and the stand-ins that exist
+# without either: a workplace whose carrying and walking take POLICY_SIGNAL_TRAVEL_SHARE of its day
+# (TownLogistics.get_travel_share), or a workplace waiting for its successor after its family ended.
+const POLICY_SIGNAL_WATER_SHARE: float = 0.125
+const POLICY_SIGNAL_TRAVEL_SHARE: float = 0.25
+
+# --- Commissioning commons (C2, TownCommissions; docs/COMMISSIONING_BRIEF.md) ---
+# The player names a common work and an area; a family sites it there and builders raise it through
+# TownConstruction. Costs and work days are the existing ones (BUILD_COSTS, BUILD_WORK_DAYS). These are
+# conventions chosen before any run (the brief's Grounding), not tuned to a result.
+# The named areas, in tiles (straight line, tile to tile): among the homes (of a home or residential
+# land), at the heart (of the stockpile), by the water (of fresh water), and the ring out toward the
+# edge (from the stockpile).
+const COMMISSION_HOMES_RADIUS: float = 4.0
+const COMMISSION_HEART_RADIUS: float = 8.0
+const COMMISSION_WATER_RADIUS: float = 3.0
+const COMMISSION_EDGE_NEAR: float = 8.0
+const COMMISSION_EDGE_FAR: float = 16.0
+# Siting, as HomeSites: every clear site in the area ranked by its distance terms, the best
+# COMMISSION_ROUGH_KEEP weighed in full, and down that ranking at most COMMISSION_SHORTLIST checked for
+# a route builders can carry along.
+const COMMISSION_ROUGH_KEEP: int = 64
+const COMMISSION_SHORTLIST: int = 8
+# At most this many commissions open (waiting to be sited, or being built) at once.
+const COMMISSIONS_OPEN_MAX: int = 2
+# A commission with no clear ground in its area looks again this often (days), from stored state.
+const COMMISSION_RETRY_DAYS: int = 5
+# The siting family's standing when the work is finished (the step contest_land gives a family that
+# yields land: TownSocial).
+const COMMISSION_SITER_STANDING: float = 0.5
+# A finished commission's card stays among the Overview's notices this many days; closed commissions
+# beyond the newest COMMISSIONS_KEPT_CLOSED are dropped from City.commissions.
+const COMMISSION_NOTICE_DAYS: int = 30
+const COMMISSIONS_KEPT_CLOSED: int = 6
+# A storehouse's site, in tiles of walking a day: the carrying it saves the workplaces whose loads
+# would come to it rather than the store they use now (each load there and back, CARRY_LOAD units a
+# load: TownLogistics.get_daily_units), the homes within reach of it (each worth this many tiles, up
+# to the cap), farmland it would take, and a road at its door (HomeSites' road term).
+const STOREHOUSE_SITE_HAUL_WEIGHT: float = 1.0
+const STOREHOUSE_SITE_HOME_REACH: float = 6.0
+const STOREHOUSE_SITE_HOME_WEIGHT: float = 0.5
+const STOREHOUSE_SITE_HOMES_MAX: int = 12
+const STOREHOUSE_SITE_FERTILE_WEIGHT: float = 1.5
+const STOREHOUSE_SITE_ROAD_WEIGHT: float = 1.0
 
 # --- Defense (docs/FIRST_STAGE_LOOP.md, milestone 5; TownDefense) ---
 # From BANDITS_FROM_DAY, every BANDIT_ROLL_INTERVAL_DAYS outside winter, a band takes to the road
@@ -318,6 +916,30 @@ const ERRAND_ROUND_TRIPS_PER_DAY: Dictionary = {
 	"kin": 1.0 / 7.0,
 }
 
+# --- Water (URB1a, behind the city meta "urb1_water"; TownWater; docs/sprint/briefs/URB1_urban_pressures.md) ---
+# Water costs a family's day. Each person needs WATER_LITRES_PER_PERSON a day (Sphere's minimum for
+# drinking, cooking and hygiene) and a trip carries WATER_CARRY_LITRES, so a family of five makes 2.5
+# round trips to its nearest drinking water (a river or lake bank, or a finished well; never the
+# sea). The walk there and back over today's ground, as a share of DAY_EFFORT_TILES, comes out of
+# the family's day before side work and its holding, at most WATER_TIME_CAP (about 2.5 hours, from
+# reading DAY_EFFORT_TILES as a ten-hour day; the brief's calibration). Past it, or with no drinking
+# water at all, the family carries less and the day is a short-water day. A well serves WELL_PEOPLE
+# comfortably (Sphere 2018: 250 people per well); past that each trip waits WELL_QUEUE_TILES of
+# effort for each further WELL_PEOPLE drawing on it. A bank has no queue: it is many tiles. A well is
+# a common work the player places (owner D6; brief: player only), of timber or stone like any
+# communal building, and on a hill the dig takes WELL_HILL_WORK_FACTOR times the work. Path wear
+# keeps today's one water trip a day (ERRAND_ROUND_TRIPS_PER_DAY), so URB1a moves one variable.
+const WATER_LITRES_PER_PERSON: float = 15.0
+const WATER_CARRY_LITRES: float = 30.0
+const WATER_TIME_CAP: float = 0.25
+const WELL_PEOPLE: int = 250
+const WELL_QUEUE_TILES: float = 10.0
+const WELL_HILL_WORK_FACTOR: float = 2.0
+# A family choosing a home site (HomeSites, "Water at hand") weighs each tile of straight distance to
+# drinking water by this much per daily trip: half the walk to work's weight, since it is a short
+# errand a child can share; a family of five then weighs water a little above its work.
+const WATER_SITE_WEIGHT: float = 0.5
+
 # --- Fields (docs/TOWN_BUILDING_MODEL.md, Fields and fences) ---
 # People who walk through a field (not along its edge) trample it: each daily trip across a field
 # costs it this share of its harvest, up to the max. A field's own family does not count.
@@ -333,9 +955,19 @@ const FENCE_WORK_DAYS_PER_EDGE_TILE: float = 1.0 / 6.0
 # A woodcutter's family fells the woods the player marked for clearing as the place it cuts its
 # wood (its output is unchanged): a wooded tile takes this many full working days.
 const CLEAR_DAYS_PER_TILE: float = 2.0
-# With no woods marked, a woodcutter cuts the trees nearest it, slowly (owner, 2026-10-27): this
-# share of its day goes into felling, so a tile falls every 20 working days, about 16 a year.
-const UNMARKED_FELLING_SHARE: float = 0.1
+# With no woods marked, a woodcutter cuts the trees nearest it, slowly (owner, 2026-10-27: a tile
+# about every 20 working days, some 16 a year). Since sprint S2 that pace follows from its wood: a
+# woodcutter's wood comes out of the trees it fells, and a mature wooded tile holds TIMBER_PER_TILE
+# wood, so a full woodcutter (WOODCUTTER_WOOD_PER_DAY) fells about 16 tiles a year, and with nothing
+# left to fell it brings in nothing. Woods that
+# spread grow in young, with YOUNG_WOODS_TIMBER, and gain TIMBER_GROWTH_PER_YEAR each spring until
+# mature (about ten years). A woodcutter cuts its full rate from trees within
+# WOODCUTTER_FULL_DISTANCE tiles of its middle (the reach it was placed by), and less the farther it
+# must go, with no floor (S13; owner, 2026-11-07).
+const TIMBER_PER_TILE: int = 135
+const YOUNG_WOODS_TIMBER: int = 15
+const TIMBER_GROWTH_PER_YEAR: int = 12
+const WOODCUTTER_FULL_DISTANCE: float = 6.0
 # Clearing only clears; land marked to till becomes farmland after this many full working days
 # of a field's family (TownFarmland), its harvest unchanged.
 const TILL_DAYS_PER_TILE: float = 3.0
@@ -365,11 +997,87 @@ static func get_fence_cost(size: Vector2i) -> Dictionary:
 static func get_fence_work_days(size: Vector2i) -> float:
 	return float(2 * (size.x + size.y)) * FENCE_WORK_DAYS_PER_EDGE_TILE
 
-static func get_build_cost(building_type: String) -> Dictionary:
-	return (BUILD_COSTS.get(building_type, {}) as Dictionary).duplicate()
+# --- Tools outlook (TOOLW slice 1; ToolOutlook, docs/sprint/briefs/TOOLW_tools_wall.md) ---
+# The store reads "short" when the balance is negative and the tools in store last fewer months than this.
+const TOOL_OUTLOOK_WARN_MONTHS: float = 24.0
+# The nearer threshold the deficit work petition will use (slice 3); the replay reports both.
+const TOOL_WORK_PETITION_MONTHS: float = 12.0
+# The tools reading of the newcomer and settler by-laws (slice 2): "tools hold at least this many
+# months", set in these steps and added at the default. A town that keeps up reads the cap.
+const TOOL_OUTLOOK_READING_STEPS: Array[int] = [6, 12, 24, 36]
+const TOOL_OUTLOOK_READING_DEFAULT: int = 12
+const TOOL_OUTLOOK_READING_CAP: float = 120.0
+# A family the town backs in tools while the workplaces use more than are made (tools_deficit_work): the
+# term in its own work choice that stands in for the "others already make tools" penalty it skips, sized
+# so a backed family can reach OccupationReview.CHANGE_MARGIN against an ordinary holding.
+const TOOL_BACKED_DEFICIT_WEIGHT: float = 7.0
+# The backing by-law's own reading for a tools deficit (the share of use the makers fall short by, percent).
+const TOOL_DEFICIT_READING_STEPS: Array[int] = [10, 20, 30, 50]
+const TOOL_DEFICIT_READING_DEFAULT: int = 20
+# Winter, in months, for the card that reads the store against the coming winter.
+const TOOL_WINTER_MONTHS: float = 3.0
 
-static func get_build_work_days(building_type: String) -> float:
-	return float(BUILD_WORK_DAYS.get(building_type, BUILD_WORK_DEFAULT_DAYS))
+# --- Building materials (sprint S4) ---
+# Homes and proper buildings may be built of timber (the costs above), of rough stone, or of dressed
+# stone (masonry). Stone keeps a third of the wood (for roof and floors) and replaces the rest:
+# STONE_PER_WOOD stone blocks, or MASONRY_PER_WOOD masonry, for each wood. Rough stone is slow to
+# raise (STONE_WORK_FACTOR of the work); dressed stone, cut and mortared beforehand, less so. A
+# stone building lasts longer between repairs (STONE_UPKEEP_FACTOR times the upkeep interval) and a
+# stone home holds its warmth (STONE_HOME_FUEL_FACTOR of a timber home's firewood). Fields, hand work
+# and anything costing under STONE_MIN_WOOD wood are timber or nothing.
+const MATERIAL_TIMBER: String = "timber"
+const MATERIAL_STONE: String = "stone"
+const MATERIAL_DRESSED: String = "dressed_stone"
+# Brick (sprint S5): fired clay, BRICKS_PER_WOOD for each wood replaced, raised at BRICK_WORK_FACTOR
+# of timber's work; it lasts and keeps warm like stone.
+const MATERIAL_BRICK: String = "brick"
+const MATERIALS: Array[String] = [MATERIAL_TIMBER, MATERIAL_STONE, MATERIAL_DRESSED, MATERIAL_BRICK]
+const STONE_PER_WOOD: float = 1.5
+const MASONRY_PER_WOOD: float = 0.5
+const BRICKS_PER_WOOD: float = 1.0
+const BRICK_WORK_FACTOR: float = 1.3
+const STONE_MIN_WOOD: int = 4
+const STONE_WORK_FACTOR: float = 1.6
+const DRESSED_WORK_FACTOR: float = 1.25
+const STONE_UPKEEP_FACTOR: float = 1.5
+const STONE_HOME_FUEL_FACTOR: float = 0.75
+
+static func can_be_stone(building_type: String) -> bool:
+	if building_type == "farm" or BuildingTiers.is_tier0(building_type):
+		return false
+	return int((BUILD_COSTS.get(building_type, {}) as Dictionary).get("wood", 0)) >= STONE_MIN_WOOD
+
+# Built of stone or brick: lasting and warm.
+static func is_stone_material(material: String) -> bool:
+	return material == MATERIAL_STONE or material == MATERIAL_DRESSED or material == MATERIAL_BRICK
+
+static func get_build_cost(building_type: String, material: String = MATERIAL_TIMBER) -> Dictionary:
+	var cost: Dictionary = (BUILD_COSTS.get(building_type, {}) as Dictionary).duplicate()
+	if not is_stone_material(material) or not can_be_stone(building_type):
+		return cost
+	var wood: int = int(cost.get("wood", 0))
+	var kept: int = int(ceil(float(wood) / 3.0))
+	cost["wood"] = kept
+	match material:
+		MATERIAL_STONE:
+			cost["stone_blocks"] = int(ceil(float(wood - kept) * STONE_PER_WOOD))
+		MATERIAL_BRICK:
+			cost["bricks"] = int(ceil(float(wood - kept) * BRICKS_PER_WOOD))
+		_:
+			cost["masonry"] = int(ceil(float(wood - kept) * MASONRY_PER_WOOD))
+	return cost
+
+static func get_build_work_days(building_type: String, material: String = MATERIAL_TIMBER) -> float:
+	var days: float = float(BUILD_WORK_DAYS.get(building_type, BUILD_WORK_DEFAULT_DAYS))
+	if can_be_stone(building_type):
+		match material:
+			MATERIAL_STONE:
+				days *= STONE_WORK_FACTOR
+			MATERIAL_DRESSED:
+				days *= DRESSED_WORK_FACTOR
+			MATERIAL_BRICK:
+				days *= BRICK_WORK_FACTOR
+	return days
 
 static func get_maintenance_interval(building_type: String) -> int:
 	return int(MAINTENANCE_INTERVAL_DAYS.get(building_type, MAINTENANCE_INTERVAL_DEFAULT_DAYS))

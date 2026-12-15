@@ -57,16 +57,41 @@ static func advance_month(city, city_index: int = 0) -> void:
 	city.resources["migration_month_index"] = month_index
 
 	FamilyAmbitions.advance_month(city)
+	HomeLadder.advance_month(city)
+	# WOOD2 (meta "wood_reckoning"): families' wood plans before the review reads them (the review's
+	# waiting risk and woodcutting desire); HouseholdEconomy plans again after it.
+	FamilyWood.advance_month(city)
 	OccupationReview.advance_month(city)
 	HouseholdEconomy.advance_month(city)
+	# The market day: families barter what they hold beyond their needs (TownMarket).
+	TownMarket.hold(city)
+	# Families leaning toward the community give more than the compact asks (TownCompact).
+	TownCompact.advance_month(city)
+	# The commons' grants, by the player's rule (TownCommons).
+	TownCommons.advance_month(city)
+	# Proud families that took from the community this month are humbled (TownRelease).
+	TownRelease.advance_month(city)
+	# How hard each family works next month, now the market has set its prices (HouseholdEffort).
+	HouseholdEffort.advance_month(city)
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
+	# Under "arrivals_read_hunger", the month's hungry families, kept for the arrival gate: their
+	# short days are cleared below, before newcomers are weighed.
+	if reads_hunger(city):
+		city.resources[FAMILIES_SHORT_KEY] = count_short_families(city)
 	update_hardship(city)
+	# Sustained, severe hunger or cold can kill (sprint S3b).
+	HouseholdMortality.advance_month(city, city_index)
 	city.social.review_month()
+	# The winter options read the month's cold and warmth before the counters below clear (WinterOptions).
+	WinterOptions.advance_month(city)
+	# The iron line's stage and its month's tallies (IronLine, C3a; nothing off).
+	IronLine.advance_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0
 		household.short_days_this_month = 0
+		household.cold_days_this_month = 0
 	resolve_departure(city, city_index)
 	if month_index % POOL_REFILL_MONTHS == 0:
 		city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
@@ -90,6 +115,9 @@ static func get_monthly_hardship_points(city, household: Household) -> int:
 	if get_short_days(city, household) >= HARDSHIP_SHORTAGE_DAYS:
 		# A family that shared its ration carries more of the shortage; one helped carries less.
 		points += maxi(0, HARDSHIP_SHORTAGE_POINTS + household.shortage_hardship_adjust)
+	# A cold hearth wears on a family too, half as hard as hunger (TownFuel).
+	if household.cold_days_this_month >= EconomyBalance.HARDSHIP_COLD_DAYS:
+		points += EconomyBalance.COLD_HARDSHIP_POINTS
 	# Long days out of a family's rest (TownSocial.choose_hours) wear on it.
 	if household.long_weeks_this_month >= EconomyBalance.OVERWORK_WEEKS:
 		points += EconomyBalance.OVERWORK_HARDSHIP_POINTS
@@ -124,10 +152,10 @@ static func update_hardship(city) -> void:
 		else:
 			household.hardship_points = max(0, household.hardship_points - HARDSHIP_RECOVERY_POINTS)
 
-# Content families (FamilyAmbitions) endure more before leaving; a family whose wish has waited
-# too long endures less.
+# Content families (FamilyAmbitions) and homes that live well (HomeLadder) endure more before
+# leaving; a family whose wish has waited too long, or whose home is slipping, endures less.
 static func get_departure_threshold(household: Household) -> int:
-	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household)
+	return CultureEffectsScript.get_departure_threshold(household.values) + household.contentment - FamilyAmbitions.get_waiting_strain(household) + HomeLadder.get_endurance(household) - TownRelease.get_strain(household)
 
 static func is_considering_departure(household: Household) -> bool:
 	return household.hardship_points > 0 and household.hardship_points >= get_departure_threshold(household) - DEPARTURE_WARNING_MARGIN
@@ -182,12 +210,62 @@ static func get_arrival_blocker(city, family_size: int = 2) -> String:
 		return BLOCKER_POOL_EMPTY
 	if city.get_empty_house_building_ids().is_empty():
 		return BLOCKER_NO_HOUSE
+	if reads_hunger(city):
+		return get_hunger_blocker(city, family_size)
 	if city.resources["food_shortage"] == true:
 		return BLOCKER_FOOD_SHORTAGE
 	var consumption_after: int = city.get_food_consumption_for_population(city.get_total_population() + family_size)
 	if estimate_daily_food_production(city) < float(consumption_after):
 		return BLOCKER_FOOD_NOT_SUSTAINABLE
 	return ""
+
+# --- Arrivals read hunger (FOOD2, meta "arrivals_read_hunger"; docs/sprint/briefs/FOOD1_food_limit.md) ---
+# On by default (SprintDefaults); with "no_arrivals_read_hunger" the gates read the commons table's
+# flag and production alone, as before.
+const ARRIVALS_READ_HUNGER: String = "arrivals_read_hunger"
+# The month's hungry families, kept in city.resources only while the fix is on.
+const FAMILIES_SHORT_KEY: String = "families_short_month"
+
+static func reads_hunger(city) -> bool:
+	return SprintDefaults.is_on(city, ARRIVALS_READ_HUNGER)
+
+static func count_short_families(city) -> int:
+	var count: int = 0
+	for household: Household in city.households:
+		count += 1 if get_short_days(city, household) > 0 else 0
+	return count
+
+# The food gates on a newcomer as families live them: blocked while families went short this month
+# (the month just closed, or so far this month), not while the open table is bare and families eat
+# their own; and the production test counts the newcomer's hands, and passes anyway while what the
+# town holds carries its shortfall and the newcomer to its first harvest.
+static func get_hunger_blocker(city, family_size: int) -> String:
+	if maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city)) > 0:
+		return BLOCKER_FOOD_SHORTAGE
+	var people: int = city.get_total_population()
+	var eats_now: int = city.get_food_consumption_for_population(people)
+	var eats_after: int = city.get_food_consumption_for_population(people + family_size)
+	var made: float = estimate_daily_food_production(city)
+	if made + get_newcomer_hands(city, made) >= float(eats_after):
+		return ""
+	var shortfall: float = maxf(0.0, float(eats_now) - made)
+	if get_food_held(city) >= float(EconomyBalance.ARRIVAL_STORES_COVER_DAYS) * (shortfall + float(eats_after - eats_now)):
+		return ""
+	return BLOCKER_FOOD_NOT_SUSTAINABLE
+
+# What an arriving family's hands would add, at the town's food work per working adult today.
+static func get_newcomer_hands(city, made: float) -> float:
+	var adults: int = 0
+	for household: Household in city.households:
+		adults += household.working_adults
+	return made * float(EconomyBalance.ARRIVAL_WORKING_ADULTS) / float(adults) if adults > 0 else 0.0
+
+# All the food the town holds: the store (the community's and families' shares in it) and larders.
+static func get_food_held(city) -> float:
+	var held: float = float(int(city.resources["food"]))
+	for household: Household in city.households:
+		held += household.larder
+	return held
 
 static func get_attractiveness(city) -> int:
 	var score: int = BASE_ATTRACTION
@@ -216,6 +294,8 @@ static func get_attractiveness(city) -> int:
 	score += CultureEffectsScript.get_community_attraction(profiles)
 	# Word of content families travels.
 	score += mini(EconomyBalanceScript.CONTENT_ATTRACTION_MAX, content_families * EconomyBalanceScript.CONTENT_ATTRACTION)
+	# And word of homes that live well (HomeLadder).
+	score += HomeLadder.get_attraction(city)
 	return clampi(score, 0, MAX_ARRIVAL_CHANCE)
 
 # Expected daily food from every worked workplace that makes food (farms, fishers, hunters),
@@ -252,7 +332,12 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	var young_children: int = 0 if newlywed else rng.randi_range(1, 2)
 	var family_size: int = 2 + young_children
 
-	if get_arrival_blocker(city, family_size) != "":
+	var blocker: String = get_arrival_blocker(city, family_size)
+	if blocker != "":
+		# A family would have come but for want of a house: where families lead, it asks the player
+		# for one (TownPetitions). The roll is this month's own, so it changes no other draw.
+		if blocker == BLOCKER_NO_HOUSE and TownPetitions.is_on(city) and rng.randi_range(0, 99) < get_attractiveness(city):
+			TownPetitions.on_settler_blocked(city)
 		return
 	if rng.randi_range(0, 99) >= get_attractiveness(city):
 		return
@@ -276,6 +361,8 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	city.update_shelter_counts()
 	city.update_worker_counts()
 	city.auto_assign_workers()
+	# Where families lead, the newcomer asks the player to let it stay (TownPetitions).
+	TownPetitions.on_arrival(city, household)
 
 # Newcomers bring the culture of the region they come from, not the town's.
 static func get_regional_value_counts(city) -> Dictionary:

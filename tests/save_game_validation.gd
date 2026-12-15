@@ -42,9 +42,25 @@ func run_all() -> void:
 	quit()
 
 func test_town_round_trip_plays_on_identically() -> void:
-	var original: Node2D = await make_main({"use_authored_world": true})
+	# The builder town a plain founding makes, the founding window's default (the Shared compact,
+	# which turns on giving back, the draw stances and working to need), and a town where families
+	# lead: each saves different state, and only a play-on compare catches what a save missed.
+	await round_trip("builder", {})
+	await round_trip("compact", {"pending_founding_compact": EconomyBalance.DEFAULT_COMPACT_PRESET}, true)
+	await round_trip("families lead", {"families_lead_by_default": true})
+
+func round_trip(label: String, settings: Dictionary, hold_back: bool = false) -> void:
+	var main_settings: Dictionary = {"use_authored_world": true}
+	main_settings.merge(settings)
+	var original: Node2D = await make_main(main_settings)
 	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
 	plan_buildings(original)
+	if hold_back:
+		var founded: City = original.cities[original.get_player_city_index()]
+		_check(TownRelease.is_on(founded) and HouseholdEffort.is_on(founded), label + ": the founding window's compact should turn on giving back and working to need")
+		TownRelease.change_release(founded, -4)
+		var stances: Array = founded.households.map(func(household: Household) -> String: return TownRelease.get_stance(founded, household))
+		print("[SAVE] %s town: release %.2f, stances %s" % [label, TownRelease.get_release(founded), str(stances)])
 	for _day in range(DAYS_BEFORE_SAVE):
 		original.run_simulation_day()
 	var town_index: int = original.get_player_city_index()
@@ -63,7 +79,7 @@ func test_town_round_trip_plays_on_identically() -> void:
 	_check(loaded.cities.size() == original.cities.size(), "every town in the neighbourhood should come back")
 	_check(loaded.roads == original.roads, "the town's road spur should come back")
 	_check(tiles_match(loaded.tiles, original.tiles), "the regional land, spur road included, should come back")
-	_check(GameState.capture_city(loaded.cities[town_index]) == GameState.capture_city(town), "the town should come back exactly: " + first_difference(GameState.capture_city(town), GameState.capture_city(loaded.cities[town_index])))
+	_check(GameState.capture_city(loaded.cities[town_index]) == GameState.capture_city(town), label + ": the town should come back exactly: " + first_difference(GameState.capture_city(town), GameState.capture_city(loaded.cities[town_index])))
 
 	# Anything a save missed would make the two games drift apart from here.
 	for _day in range(DAYS_AFTER_LOAD):
@@ -71,7 +87,7 @@ func test_town_round_trip_plays_on_identically() -> void:
 		loaded.run_simulation_day()
 	var original_town: Dictionary = GameState.capture_city(original.cities[town_index])
 	var loaded_town: Dictionary = GameState.capture_city(loaded.cities[town_index])
-	_check(loaded_town == original_town, "a loaded town should play on exactly as the original: " + first_difference(original_town, loaded_town))
+	_check(loaded_town == original_town, label + ": a loaded town should play on exactly as the original: " + first_difference(original_town, loaded_town))
 	_check((loaded_town["households"] as Array).size() > 0 and (loaded_town["buildings"] as Array).size() > 0, "the compared town should have families and buildings")
 	await free_main(original)
 	await free_main(loaded)
@@ -174,7 +190,7 @@ func test_app_menus() -> void:
 # starting land when loaded, around what already stands; a town whose player cleared the land keeps
 # it cleared.
 func test_older_saves_get_starting_land() -> void:
-	var original: Node2D = await make_main({"use_authored_world": true})
+	var original: Node2D = await make_main({"use_authored_world": true, "families_lead_by_default": true})
 	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
 	var town_index: int = original.get_player_city_index()
 	var town: City = original.cities[town_index]

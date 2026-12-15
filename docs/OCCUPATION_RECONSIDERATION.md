@@ -1,6 +1,8 @@
 # Families Reconsidering Their Work
 
-**Status: implemented (2026-11-01). Branch `feature/occupation-reconsideration`, stacked on `feature/guiding-wisdom`. Not merged: awaits owner review.**
+> **Scope:** this system runs where families lead, which is every new town (owner, 2026-11-21; `docs/CITIES_DIRECTION.md`, 2026-12-12). The builder it once stood beside is retired (`docs/archive/BUILDER_DIRECTION.md`).
+
+**Status: implemented (2026-11-01). Branch `feature/occupation-reconsideration`, stacked on `feature/guiding-wisdom`. Merged into `develop`.**
 
 Code: `scripts/domain/occupation_review.gd` (`OccupationReview`), with hooks in `FamilyInitiative.get_work_desire`, `HouseholdMigration.advance_month`, `City.add_building`, `TownConstruction` (claimants) and `FamilyAmbitions`. Tests: `tests/occupation_review_validation.gd`. Comparison: `tests/sim/wisdom_check.gd` with `--no-reconsider` and `--change-limit=N`.
 

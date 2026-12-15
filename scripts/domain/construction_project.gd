@@ -43,6 +43,10 @@ var plot_id: int = -1
 
 var materials_needed: Dictionary = {}
 var materials_delivered: Dictionary = {}
+# Who paid for what was delivered, {good: {payer id: amount}} (TownLedger; sprint S6).
+var funded: Dictionary = {}
+# What the building will be built of (EconomyBalance, Building materials; sprint S4).
+var material: String = EconomyBalance.MATERIAL_TIMBER
 # Family-days spent carrying toward the next unit of each material, carried between days.
 var haul_progress: float = 0.0
 var work_required: float = 1.0
@@ -52,6 +56,11 @@ var work_done: float = 0.0
 var crew_household_ids: Array[int] = []
 var blocked_reason: String = ""
 var created_day: int = 0
+# A commissioned common work (TownCommissions, C2): the commission it answers (-1 for any other
+# project), and why the siting family chose this site, in its words. Stored when the site is chosen,
+# so a load never chooses again.
+var commission_id: int = -1
+var site_note: String = ""
 
 func is_tier0() -> bool:
 	return BuildingTiers.is_tier0(building_type)

@@ -55,6 +55,12 @@ const BUILDING_CALLINGS: Dictionary = {
 	"carver": ["forge_bench", "muse"],
 	"tileworks": ["stone"],
 	"paver_yard": ["stone"],
+	# IND1a (meta "ind1_cloth"; Industries): "Of the Loom" draws families to the weaver's shed too.
+	"weaver": ["loom"],
+	# IND1b (meta "ind1_pottery"; Industries): the potter works the deep earth's clay for the hearth.
+	"potter": ["deep_earth", "hearth"],
+	# C3a (meta "c3_iron"; IronLine): ore is the deep earth's, dug and smelted where it lies.
+	"bloomery": ["deep_earth"],
 	# Building sites (TownConstruction): masons and carpenters.
 	"construction": ["stone", "forest"]
 }

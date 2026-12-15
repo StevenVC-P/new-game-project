@@ -1,0 +1,28 @@
+# Dev tools
+
+Deterministic helpers, so agents run a script instead of reasoning through logs. Run from the worktree's root, in PowerShell. Every tool finds Godot itself (GODOT_BIN, `.godot-exe` here or in the main folder), waits for a slot under the owner's four-Godot-process limit, keeps full logs in `test-logs/`, and prints a short digest.
+
+| Tool | What it does | Output |
+|---|---|---|
+| `gate.ps1 [-Filter x*]` | the gate: import pass, then every rules test, then a digest of each failure | `GATE ... tests N of M pass`; `test-logs/last_gate.json`; exit 0, 1 or 2 |
+| `godot_run.ps1 <script> [-ScriptArgs ".."] [-Filter re]` | one test, sim or benchmark script, headless (`-Windowed` for captures) | `RUN ... ok/FAILED` plus a digest; `test-logs/run/<time>-<name>/` |
+| `check_gd.ps1 [-Changed] [files]` | `--check-only` parse and compile check, about a second per file | `ok`/`FAIL` per file with its errors |
+| `log_digest.py <logs> [--filter re] [--json]` | errors and warnings deduplicated with their script lines, matched lines, tail | a screenful, or JSON |
+| `sim_digest.py <batches> [--by env]` / `--base B --new N` | divergence batches: towns ok, people, deaths, invariants, repeats; paired change with a sign test | a few lines, or JSON |
+| `project_index.py docs\|code\|loops [filter]` | one line per design doc or GDScript file; the household-loop count | compact text, or `--json` |
+| `status.ps1` | branch, mode, uncommitted files, Godot in use, last gate, board lines (the SessionStart hook) | five or six `[ngg]` lines |
+| `sprint.ps1 start\|launch\|status\|end` | the owner's sprint controls (`docs/sprint/README.md`) | |
+| `test_guard.ps1` | the guard, permission and git-hook layers tested in a throwaway repo | `guard: N of N cases pass` |
+| `fast_logs.ps1 [-Worktree p] [-Check]` | moves a worktree's `test-logs` (gitignored) to the SSD as a junction: Godot syncs every print to disk, and D: is a spinning disk (about 85 ms a synced write against 4 ms on C:); run it on each new worktree while nothing writes there | `test-logs -> C:\...
+gg-test-logs\<worktree>` |
+| `install_git_hooks.ps1 [-Check\|-Uninstall]` | installs `githooks/` into the repo's shared `.git/hooks` | |
+| `godot_common.ps1` | shared helpers (dot-sourced by the others and by `scripts/run_*.ps1`) | |
+
+Recipes:
+```powershell
+.\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=forested,marginal --starts=1 --years=1 --repeat" -Filter '^\[DIV\] (SUM|INV|REPEAT)'   # smoke
+python scripts/dev/sim_digest.py --base test-logs/div/B0 --new test-logs/div/S1                                                                              # decide
+.\scripts\dev\godot_run.ps1 tests/benchmarks/scale_check.gd -Filter '\[SCALE\]'                                                                              # cost of a day
+python scripts/dev/project_index.py docs petition                                                                                                           # find a doc
+```
+Python tools use only the standard library (Python 3.13+).

@@ -7,6 +7,8 @@ const BUCKET_MAINTENANCE_MATERIALS: String = "maintenance_materials"
 const BUCKET_HOUSEHOLD_GOODS: String = "household_goods"
 const BUCKET_CLOTHING: String = "clothing"
 const BUCKET_CIVIC_GOODS: String = "civic_goods"
+# Firewood for the cold seasons (TownFuel, sprint S3).
+const BUCKET_FUEL: String = "fuel"
 
 const CURRENT_GOOD_IDS: Array[String] = [
 	"food",
@@ -24,11 +26,14 @@ const CURRENT_GOOD_IDS: Array[String] = [
 	"paving_stones",
 	"clothing",
 	"wool",
+	# IND1b: made only under the meta "ind1_pottery", and only then meets a need
+	# (City.get_need_good_amount); a home is furnished by pots or carvings alike, carvings first.
+	"pottery",
 ]
 
 const GOOD_TO_NEED_BUCKETS: Dictionary = {
 	"food": [BUCKET_FOOD],
-	"wood": [BUCKET_CONSTRUCTION_MATERIALS, BUCKET_MAINTENANCE_MATERIALS],
+	"wood": [BUCKET_CONSTRUCTION_MATERIALS, BUCKET_MAINTENANCE_MATERIALS, BUCKET_FUEL],
 	"tools": [BUCKET_TOOLS, BUCKET_MAINTENANCE_MATERIALS],
 	"stone_blocks": [BUCKET_CONSTRUCTION_MATERIALS, BUCKET_MAINTENANCE_MATERIALS],
 	"cut_stone": [BUCKET_CONSTRUCTION_MATERIALS],
@@ -42,6 +47,7 @@ const GOOD_TO_NEED_BUCKETS: Dictionary = {
 	"statues": [BUCKET_HOUSEHOLD_GOODS, BUCKET_CIVIC_GOODS],
 	"clothing": [BUCKET_CLOTHING],
 	"wool": [BUCKET_CLOTHING],
+	"pottery": [BUCKET_HOUSEHOLD_GOODS],
 }
 
 const BUCKET_DISPLAY_NAMES: Dictionary = {
@@ -52,6 +58,7 @@ const BUCKET_DISPLAY_NAMES: Dictionary = {
 	BUCKET_HOUSEHOLD_GOODS: "Household Goods",
 	BUCKET_CLOTHING: "Clothing",
 	BUCKET_CIVIC_GOODS: "Civic Goods",
+	BUCKET_FUEL: "Firewood",
 }
 
 const GOOD_DISPLAY_NAMES: Dictionary = {
@@ -70,10 +77,13 @@ const GOOD_DISPLAY_NAMES: Dictionary = {
 	"paving_stones": "Paving Stones",
 	"clothing": "Clothing",
 	"wool": "Wool",
+	"pottery": "Pottery",
+	# C3a (meta "c3_iron"; IronLine): bar iron meets no need; the toolmaker works it into tools.
+	"iron": "Iron",
 }
 
 # Future goods planned in the demand model include wheat, bread, fish, planks,
-# clay, pottery, wool, and wooden_tools. They are intentionally not
+# clay, and wooden_tools. They are intentionally not
 # mapped until they exist in the current city resource dictionary.
 
 static func get_need_buckets_for_good(good_id: String) -> Array[String]:

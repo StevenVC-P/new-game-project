@@ -1,6 +1,6 @@
 # Emergent Recognition and Community Leadership
 
-**Status: implemented as a prototype (2026-11-01). Branch `feature/emergent-recognition`, from `feature/occupation-reconsideration`, so it stays separate from the household-economy work. Not merged: awaits owner review.**
+**Status: implemented as a prototype (2026-11-01). Branch `feature/emergent-recognition`, from `feature/occupation-reconsideration`, so it stays separate from the household-economy work. Merged into `develop`.**
 
 Code: `scripts/domain/town_regard.gd` (`TownRegard`). It hooks into:
 - `TownSocial`: the monthly review, the weekly stance, dispute mediation, the Speaker's grants judged in `judge_distribution`, and the voices;

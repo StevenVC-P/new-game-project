@@ -1,5 +1,9 @@
 # Implementation Roadmap
 
+> **Superseded as the plan (2026-11-21).** The order of work is `docs/MASTER_ROADMAP.md`, and the current direction is `docs/CITIES_DIRECTION.md`. This file stays because code and tests cite its milestone sections; read it as history.
+
+*Beyond the first playable village, the proposed order of work is `docs/MASTER_ROADMAP.md` (approved as planning, 2026-11-07).*
+
 Ordered milestones from the current code (a founded hamlet) to the **first playable village**, drawn from the build orders in the design models (2026-10-19). Blocking owner decisions R1-R6 are resolved (see end).
 
 Design sources: `docs/GAME_VISION.md`, `docs/SETTLEMENT_GROWTH_SCALE_MODEL.md`, `docs/ECONOMY_MODEL.md`, `docs/SIMULATION_SCALE_MODEL.md`, `docs/HOUSES_AND_LINEAGE_MODEL.md`, `docs/CULTURE_AND_VALUES_MODEL.md`, `docs/WARFARE_AND_CONFLICT_MODEL.md`.
@@ -306,7 +310,7 @@ Done; owner-approved.
 - **Merges:** into `develop` at `91e820e`; `develop` into `main` at `6611c74`, which closes the early-game simulation sprint.
 - **Verified on both:** the full 46-script suite, import validation, save loading and deterministic reruns.
 
-Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round at the top); player agency is in `docs/PLAYER_AGENCY_AUDIT.md` (round 6).
+Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round at the top); player agency is in `docs/archive/PLAYER_AGENCY_AUDIT.md` (round 6).
 
 **The final occupation rules:**
 - **The trades.** Families choose their own work among every trade with a hand-work stage: farming, woodcutting, toolmaking, fishing, hunting and herding.
@@ -340,7 +344,7 @@ Detail, results and history are in `docs/AUTONOMOUS_OCCUPATIONS.md` (sixth round
 - communal contributions;
 - treasury allocations, binding, with a founding allocation as the intended lever on the first weeks.
 
-It has its own architectural plan, with the agreed design decisions and implementation sequence, on branch `docs/property-and-communal-resources` (preserved, not merged), and the earlier `docs/TREASURY_AUDIT.md`. It is planned but not yet authorized: the owner is reviewing the long-term vision before the next sprint.
+It has its own architectural plan, with the agreed design decisions and implementation sequence, on branch `docs/property-and-communal-resources` (preserved, not merged), and the earlier `docs/archive/TREASURY_AUDIT.md`. It is planned but not yet authorized: the owner is reviewing the long-term vision before the next sprint.
 
 ## Map And Presentation Track (2026-10-20)
 
@@ -381,6 +385,10 @@ Next implementation step: draw regional deposits onto town maps as resource tile
 2. Readability pass: tell tier 0 from tier 1, who works where, who is struggling, at a glance.
 3. Art direction decision (style, perspective, scope), then art, the UI overhaul, and audio replacing code-drawn shapes. `BuildingVisuals` profiles are the intended hook for sprites. (All three map scales now share the miniature style, so in practice the direction is set; sprites, UI, and audio remain.)
 
+## Economic Foundations And Geographic Diversity (decisions approved 2026-11-02, not started)
+
+Backlog, sprints and tracking: `docs/ECONOMIC_FOUNDATIONS_ROADMAP.md`. Nothing built. It absorbs the property plan's phases (revised so the player sets contributions) and supersedes M7 (decision D1).
+
 ## Future Feature Notes
 
 Ideas recorded for later design, not scheduled:
@@ -393,7 +401,7 @@ Ideas recorded for later design, not scheduled:
 
 Before work on Houses, neighborhoods, coin, armies, or a larger world:
 
-- `chore/household-sim-lookup-tables`: remove the quadratic scans and slow auto-assignment found in `docs/HOUSEHOLD_SIM_BENCHMARK.md`, then re-run the benchmark.
+- `chore/household-sim-lookup-tables`: remove the quadratic scans and slow auto-assignment found in `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`, then re-run the benchmark.
 - Keep simulation logic out of `scripts/main.gd` as these milestones add systems (`SIMULATION_SCALE_MODEL.md`, Architecture Guardrails).
 
 Village-scale milestones do not need this gate: the measured daily tick is 2.2 ms at 100 households, so a 30-50 household village stays around 1 ms.

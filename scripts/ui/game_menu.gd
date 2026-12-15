@@ -7,12 +7,18 @@ extends Control
 
 signal continue_requested(path: String)
 signal new_world_requested
+# A new game at a founded town's start: same world, site, founding day and founding families.
+signal replay_requested
 signal load_requested(path: String)
 signal save_requested(slot_name: String)
 signal resume_requested
 signal quit_to_start_requested
 signal quit_requested
 signal families_lead_chosen(on: bool)
+signal town_view_chosen(view: String)
+signal auto_pause_chosen(on: bool)
+# The iron line's trial (C3a, IronLine): one way, on.
+signal iron_line_chosen
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -21,7 +27,8 @@ const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The player's town for the Town rules page: {"name", "families_lead"}; empty before founding.
+# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause", "iron_line"};
+# empty before founding.
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
 var in_game: bool = false
@@ -68,6 +75,8 @@ func show_start() -> void:
 	else:
 		add_note(describe(latest))
 	var new_button: Button = add_button("New world", new_world_requested.emit)
+	var place: String = str(latest.get("place", ""))
+	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
 	add_button("Quit", quit_requested.emit)
@@ -81,22 +90,42 @@ func show_pause() -> void:
 	add_button("Save game", show_save)
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Town rules", show_town_rules).disabled = town_rules.is_empty()
+	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
-	add_note("Leaving or quitting saves to the autosave first.")
+	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
 
-# How the player's town is run (docs/HOUSEHOLD_SOCIAL_MODEL.md). Families leading is the default
-# for new towns; the classic rules stay available for comparison.
+# How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families lead in every town. The builder
+# mode is retired (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): the page no longer offers
+# it, and a town saved under it can switch to families leading here.
 func show_town_rules() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
 	add_title("Town rules: " + String(town_rules["name"]))
 	var lead: bool = bool(town_rules["families_lead"])
-	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead (default)", func() -> void: families_lead_chosen.emit(true))
-	add_note("Each family takes up and improves its own work, chooses whether to help with building, how long to work, and whether to give way over land. You influence them through the gathering: appeals, rewards, honours and how fairly you share the stores.")
-	var classic_button: Button = add_button(("[x] " if not lead else "[  ] ") + "Classic", func() -> void: families_lead_chosen.emit(false))
-	add_note("You place every workplace; families help with building automatically. Families' convictions and memories are kept and come back if you switch again.")
+	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead", func() -> void: families_lead_chosen.emit(true))
+	add_note("Each family takes up and improves its own work, builds its own home, and decides how hard to work and whether to give way over land. Families bring you petitions, and each season a council sets the town's course. You build what the town holds in common, and lead through the tax, giving back, the priority and guiding wisdom.")
+	if not lead:
+		add_note("This town was founded under the builder rules, which are retired: you placed every workplace. Families leading is how every town is run now, and once switched this town stays that way.")
+	if lead:
+		var gathering: bool = str(town_rules.get("town_view", TownInfluence.VIEW_DIRECT)) == TownInfluence.VIEW_GATHERING
+		add_title("How families learn what the town needs")
+		add_button(("[x] " if gathering else "[  ] ") + "From the gathering's asks" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_GATHERING else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_GATHERING))
+		add_note("The gathering meets monthly and asks for what the town lacks; you can ask sooner, ask for more, or withdraw an ask. Families weigh the asks with their own reasons.")
+		add_button(("[x] " if not gathering else "[  ] ") + "Each family reads the whole town" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_DIRECT else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_DIRECT))
+		add_note("The earlier rules: every family judges the town's needs for itself, and your asks add a small pull.")
+	if lead:
+		var pausing: bool = bool(town_rules.get("auto_pause", true))
+		add_title("Petitions and councils")
+		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
+		add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
+	if lead:
+		# Trials of rules still being measured (docs/TOOLS_LINE_BRIEF.md, C3a): off by default.
+		var iron: bool = bool(town_rules.get("iron_line", false))
+		add_title("Trial rules")
+		add_button(("[x] " if iron else "[  ] ") + "Iron comes to town (trial)", iron_line_chosen.emit).disabled = iron
+		add_note("Iron becomes a good. A family on ore land with woods nearby may take up smelting, digging its own ore and burning its own charcoal, none in winter; toolmakers work iron first, five tools a bar, in winter too. A town without ore gets iron only from traders. Once on, this town keeps it: play the start again for the town without it.")
 	add_button("Back", show_pause)
-	(lead_button if lead else classic_button).grab_focus()
+	lead_button.grab_focus()
 
 func show_save() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)

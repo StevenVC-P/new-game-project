@@ -128,9 +128,9 @@ func test_pasture_same() -> void:
 	var whole: float = city.land.get_reach_factor(a)
 	var b: Building = give(city, city.households[1], "herder", FOLD + Vector2i(0, -4))
 	_check(share(city, a) < alone(city, a) and share(city, b) < alone(city, b), "two folds on the same pasture each graze less than all of it (%.1f of %.0f)" % [share(city, a), alone(city, a)])
-	_check(city.land.get_reach_factor(a) < whole and is_equal_approx(city.land.get_output_factor(a), city.land.get_reach_factor(a)), "and bring in less wool, in real output too (%.2f -> %.2f)" % [whole, city.land.get_output_factor(a)])
+	_check(city.land.get_reach_factor(a) < whole and is_equal_approx(city.land.get_flock_capacity(a), EconomyBalance.FLOCK_FULL * city.land.get_reach_factor(a)), "and carry smaller flocks, so less wool in real output too (S14: wool follows the flock, which grows toward what the pasture carries; %.2f -> %.2f)" % [whole, city.land.get_reach_factor(a)])
 	city.set_meta("pasture_not_shared", true)
-	_check(is_equal_approx(city.land.get_reach_factor(a), clampf(alone(city, a) / EconomyBalance.HERDER_FULL_PASTURE_TILES, EconomyBalance.LAND_YIELD_FLOOR, 1.0)), "before the fix (meta pasture_not_shared) each grazed all of it")
+	_check(is_equal_approx(city.land.get_reach_factor(a), clampf(alone(city, a) / EconomyBalance.HERDER_FULL_PASTURE_TILES, 0.0, 1.0)), "before the fix (meta pasture_not_shared) each grazed all of it")
 	city.remove_meta("pasture_not_shared")
 
 func test_pasture_overlapping() -> void:

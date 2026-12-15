@@ -31,6 +31,7 @@ City.local_map + City.buildings -------------------------------------------> |- 
 SettlementSiteProfile.climate --------------------------------------------> |- TownGroundLayer (shaders/town_terrain.gdshader)
                                                                               |- TownFeatureLayer (+ shrub and flower canvases)
                                                                               |- TownStructureLayer
+                                                                              |- TownLensLayer (TownLenses; legend in screen space)
                                                                               '- TownOverlayLayer (+ placement ghost)
 ```
 
@@ -48,9 +49,24 @@ SettlementSiteProfile.climate --------------------------------------------> |- T
 | Ground (shader) | Meadow and farmland in the site's climate colors, forest floor, rock and scree, stone and ore outcrops, tracks with ruts, banks and beaches, water with depth, gloss, and surf | New town map (camera moves change uniforms) |
 | Features | Trees on tree tiles, boulders on rock and deposits; shrubs from zoom 2.0 and flowers from 3.2 on open ground | New town map; shrubs and flowers when buildings change |
 | Structures | Every building on its plot; a tent for each family in temporary shelter and a bedroll by a fire for each unsheltered family, at the town's heart | Development signature changes, level of detail |
+| Lens (`TownLensLayer`) | Only while a lens is on: a light wash over the land and the lens's tiles tinted by kind and value; its legend and summary in a screen-space panel at the map area's lower left | The lens changes, the day changes, or the land or layout changes |
 | Overlay | Placement footprint and ghost, hover, selection, home-work links, worker badges, house pennants, upkeep plates, walkers | Every frame |
 
 Shrub and flower visibility is switched in the rendering server, never with `visible` (which re-records); the whole view is hidden the same way when another view is shown, and re-applies that state when it enters the tree.
+
+## Lenses
+
+Sprint GEO1a: the land's differences shown so they become decisions. Z cycles five lenses and back to the plain map; Esc also returns to it (`main.gd` holds `town_lens`, a view setting that is not saved, and passes it to `TownMapView.set_lens`). `TownLenses` (`scripts/ui/town_lenses.gd`) reads the town and returns the tiles (`get_tiles`: tile -> kind and a 0-1 value) and a one-line summary (`get_summary`); `TownLensLayer` only draws them. With no lens on the layer draws nothing, so the plain map is unchanged.
+
+| Lens | Tiles | Summary | Decision it serves |
+| --- | --- | --- | --- |
+| Soil | Open farmland (`is_fertile`, nothing on it) and each field tile, light to dark by its soil (`fertility`, S12); fields below 60% as tired | Open fertile tiles; the fields' average soil and how many are tired | Where to till, which field to rest |
+| Water | Water by `water_kind`, water in a fisher's reach, and open buildable land by its distance to water (straight distance, as the errand to the nearest bank goes) | Kinds of water, the fish stock as a share of what the water holds, homes more than 10 tiles from water | Where homes and fishers go |
+| Woods | Wooded tiles by standing timber, kept woods, woods marked for clearing, and where each woodcutter fells now (nearest marked woods, else nearest trees it may fell, by straight distance) | Timber that may be felled and kept; how far out the woodcutters fell (full wood within 6) | Which woods to keep or clear |
+| Stone & clay | Stone, limestone and clay deposits by `deposit_left` | What is left of each kind, in how many tiles | Where quarries, pits and kilns stand, how long they last |
+| Pasture | Open pasture (hill pasture darker: it counts double), and the pasture in a fold's reach | Folds and their flocks against what their pasture carries (S14); without folds, the open pasture | Where folds go, whether a flock has room |
+
+The lens reads only: it fills none of the simulation's caches (the woods lens judges felling by straight distance rather than `TownWoodland`'s cached route search), so a lens never changes how the town plays (`tests/town_lenses_validation.gd`). The 60% and 10-tile thresholds are reading thresholds of the lens, not economy rules, and live in `TownLenses`.
 
 ## Key Decisions
 
@@ -59,7 +75,7 @@ Shrub and flower visibility is switched in the rendering server, never with `vis
 - **Same information, restyled (owner, 2026-10-26).** Worker dots became badges in the family's color (a red badge when vacant), preference stripes became pennants on houses, walkers became figures, and maintenance bars became slim plates. Plates show only when upkeep is below full or switched off, so "no plate" means fully maintained (a judgment call; easy to reverse in `TownOverlayLayer.draw_workplace_marks`). An idle workplace looks unused (fields lie fallow), and missing upkeep greys roofs.
 - **The layout fills the window (owner, 2026-10-26).** The sidebar runs full height; when a selection fills it, the building key list shrinks to one line.
 - **Decoration never shows what the town map does not hold.** Trees only on tree tiles, boulders only on rock, details never under buildings, tents only for families without a house.
-- **Deposits are drawn, not yet required.** Town maps hold stone and ore since this change, but quarries can still stand anywhere: the access rule (owner decision 2026-10-25) is not built.
+- **A quarry stands on stone (sprint S1b, `TownDeposits`).** It must take in stone-deposit tiles and may stand on them (rough ground nothing else is built on); its cut follows the stone's grade and the tiles underfoot, and each tile holds a finite amount, kept on the tile as `deposit_left`. A tile cut out becomes plain rock (`resource` back to `none`), so decoration follows. Ore is still drawn only.
 - **Small noise offsets in the shader.** Each town shifts its ground texture by under 100 tiles. Larger offsets lost float precision in the finest noise octaves and drew one-pixel lines across the ground.
 
 ## Performance
@@ -79,7 +95,6 @@ Town maps changed, so balance was re-measured (2026-10-26):
 
 ## Remaining Work And Limitations
 
-- **The quarry access rule** (quarries on stone, owner decision 2026-10-25) is not built; the deposits it needs are on the map.
 - **The regional map still draws the player's town by rule.** With the town map at a real scale, its buildings could now be placed on the regional map where they stand in town.
 - **The player's spur road is not on the town map** (it is made after founding); world roads crossing the town's land are.
 - **Seasons do not show** (fields keep one crop color), and walkers still walk in straight lines between home and work, across water too, as before (travel itself is routed: `TownLogistics`; the selected workplace's routes are drawn).

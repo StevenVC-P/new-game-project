@@ -35,6 +35,12 @@ var _reach_version: int = -1
 var _shared_reach: Dictionary = {}
 var _shared_reach_key: int = 0
 var _has_flowing_water: int = -1
+# Fish and game (sprint S13): each the share of what the town's water and woods can hold, 0 to 1.
+var fish_stock: float = 1.0
+var game_stock: float = 1.0
+# Capacity (in food) for the layout and woods it was counted at.
+var _capacity: Dictionary = {}
+var _capacity_key: int = 0
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -45,7 +51,13 @@ func has_map() -> bool:
 # On the first day of spring, the year's water is known: high some years where a river or lake
 # runs through the town.
 func advance_day() -> void:
-	if not has_map() or city.get_day_of_year() != 1:
+	if not has_map():
+		return
+	fish_stock = regrow(fish_stock, EconomyBalance.FISH_GROWTH_PER_YEAR)
+	game_stock = regrow(game_stock, EconomyBalance.GAME_GROWTH_PER_YEAR)
+	if (city.get_day_of_year() - 1) % Calendar.DAYS_PER_MONTH == 0:
+		advance_soil_month()
+	if city.get_day_of_year() != 1:
 		return
 	springs_seen += 1
 	high_water_this_year = false
@@ -56,6 +68,148 @@ func advance_day() -> void:
 	high_water_this_year = rng.randf() < EconomyBalance.HIGH_WATER_CHANCE
 	if high_water_this_year:
 		high_water_springs += 1
+
+# --- Soil (sprint S12) --------------------------------------------------------------------------
+
+# A field tile's fertility, 0 to 1 (kept on the tile only once it differs from new land's 1).
+static func get_tile_fertility(tile: Dictionary) -> float:
+	return float(tile.get("fertility", 1.0))
+
+# The mean fertility under a footprint: what a field there yields by. Tiles that aren't farmland count
+# as new land's 1 and never tire, so a field on one fertile tile of nine yields in full; under the meta
+# "field_fertile_share" (FOOD2; FOOD1 fix 4, a director call on S12, off by default) they yield
+# nothing, so a field yields by its fertile share and all of what it yields tires.
+const FIELD_FERTILE_SHARE: String = "field_fertile_share"
+
+func get_fertility_at(origin: Vector2i, size: Vector2i) -> float:
+	if not has_map():
+		return 1.0
+	var fertile_share: bool = city.has_meta(FIELD_FERTILE_SHARE)
+	var total: float = 0.0
+	var tiles: int = 0
+	for y in range(origin.y, origin.y + size.y):
+		for x in range(origin.x, origin.x + size.x):
+			if y >= 0 and y < city.local_map.size() and x >= 0 and x < (city.local_map[y] as Array).size():
+				var tile: Dictionary = city.local_map[y][x]
+				total += 0.0 if fertile_share and tile.get("is_fertile", false) != true else get_tile_fertility(tile)
+				tiles += 1
+	return total / tiles if tiles > 0 else 1.0
+
+# Monthly: the soil under fields a family works tires; all farmland recovers toward new land's,
+# faster where a fold's flock manures it (S14).
+func advance_soil_month() -> void:
+	advance_flocks_month()
+	var worked: Dictionary = {}
+	var manured: Dictionary = {}
+	for building: Building in city.buildings:
+		if TownLogistics.is_field(building) and building.assigned_household_id >= 0:
+			for y in range(building.tile.y, building.tile.y + building.size.y):
+				for x in range(building.tile.x, building.tile.x + building.size.x):
+					worked[Vector2i(x, y)] = true
+		elif BuildingTiers.get_base_type(building.type) == Building.BUILDING_HERDER and building.flock > 0.0:
+			var reach: int = EconomyBalance.MANURE_REACH
+			for y in range(building.tile.y - reach, building.tile.y + building.size.y + reach):
+				for x in range(building.tile.x - reach, building.tile.x + building.size.x + reach):
+					manured[Vector2i(x, y)] = true
+	var tiring: float = EconomyBalance.SOIL_TIRING_PER_YEAR / 12.0
+	var recovery: float = EconomyBalance.SOIL_RECOVERY_PER_YEAR / 12.0
+	for y in range(city.local_map.size()):
+		var row: Array = city.local_map[y]
+		for x in range(row.size()):
+			var tile: Dictionary = row[x]
+			if tile["is_fertile"] != true:
+				continue
+			var fertility: float = get_tile_fertility(tile)
+			if worked.has(Vector2i(x, y)):
+				fertility -= tiring * fertility
+			fertility += recovery * (EconomyBalance.MANURE_RECOVERY_FACTOR if manured.has(Vector2i(x, y)) else 1.0) * (1.0 - fertility)
+			if fertility >= 0.9999:
+				tile.erase("fertility")
+			else:
+				tile["fertility"] = fertility
+
+# --- Flocks (sprint S14) ------------------------------------------------------------------------
+
+# A fold's flock, in head: FLOCK_START until it has been worked and counted.
+func get_flock(building: Building) -> float:
+	return building.flock if building.flock >= 0.0 else EconomyBalance.FLOCK_START
+
+# What a fold's pasture carries, in head: FLOCK_FULL at full pasture.
+func get_flock_capacity(building: Building) -> float:
+	return EconomyBalance.FLOCK_FULL * get_land_factor(building)
+
+# Monthly: a worked fold's flock breeds in spring and summer toward what its pasture carries, and in
+# autumn's first month the heads above FLOCK_CULL_AT of that are culled for meat, the fold's
+# family's under its compact (City.apply_input_output_production). A flock on pasture that can carry
+# fewer dwindles toward it.
+func advance_flocks_month() -> void:
+	var season: int = city.get_season_index()
+	var autumn_starts: bool = (city.get_day_of_year() - 1) / Calendar.DAYS_PER_MONTH == 6
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) != Building.BUILDING_HERDER or building.assigned_household_id < 0:
+			continue
+		var flock: float = get_flock(building)
+		var capacity: float = get_flock_capacity(building)
+		if season <= 1:
+			flock += EconomyBalance.FLOCK_GROWTH_PER_YEAR / 6.0 * flock * (1.0 - flock / maxf(1.0, capacity))
+		elif flock > capacity:
+			flock = capacity
+		if autumn_starts and flock > capacity * EconomyBalance.FLOCK_CULL_AT:
+			var culled: int = int(floor(flock - capacity * EconomyBalance.FLOCK_CULL_AT))
+			if culled > 0:
+				flock -= culled
+				var made: int = city.apply_input_output_production("food", culled * EconomyBalance.MEAT_PER_HEAD, {}, building)
+				TownFood.note_made(city, building, made)
+				city.meat_culled += made
+		building.flock = maxf(0.0, flock)
+
+# --- Fish and game stocks (sprint S13) ----------------------------------------------------------
+
+# A day's logistic regrowth, peaking at half stock, and the trickle from beyond the town's reach.
+static func regrow(stock: float, growth_per_year: float) -> float:
+	var grown: float = stock + growth_per_year / 360.0 * stock * (1.0 - stock)
+	grown += EconomyBalance.STOCK_INFLOW_PER_YEAR / 360.0 * (1.0 - grown)
+	return clampf(grown, 0.0, 1.0)
+
+static func get_stock_kind(building_type: String) -> String:
+	match BuildingTiers.get_base_type(building_type):
+		Building.BUILDING_FISHER:
+			return "fish"
+		Building.BUILDING_HUNTER:
+			return "game"
+	return ""
+
+func get_stock(kind: String) -> float:
+	return fish_stock if kind == "fish" else (game_stock if kind == "game" else 1.0)
+
+# The food the town's water (fish) or woods (game) can hold at full stock.
+func get_capacity(kind: String) -> float:
+	var key: int = hash([city.logistics.layout_version, city.woodland.land_version])
+	if key != _capacity_key:
+		_capacity_key = key
+		_capacity.clear()
+	if not _capacity.has(kind):
+		var tiles: int = 0
+		for row: Array in city.local_map:
+			for tile: Dictionary in row:
+				if kind == "fish" and tile["type"] == "water":
+					tiles += 1
+				elif kind == "game" and tile["has_trees"] == true:
+					tiles += 1
+		_capacity[kind] = tiles * (EconomyBalance.FISH_STOCK_PER_WATER_TILE if kind == "fish" else EconomyBalance.GAME_STOCK_PER_WOODS_TILE)
+	return float(_capacity[kind])
+
+# A catch comes out of the stock (City.apply_building_production).
+func note_catch(building: Building, food: int) -> void:
+	var kind: String = get_stock_kind(building.type)
+	if kind == "" or not has_map() or food <= 0:
+		return
+	var capacity: float = get_capacity(kind)
+	var taken: float = float(food) / capacity if capacity > 0.0 else 1.0
+	if kind == "fish":
+		fish_stock = maxf(0.0, fish_stock - taken)
+	else:
+		game_stock = maxf(0.0, game_stock - taken)
 
 func has_flowing_water() -> bool:
 	if _has_flowing_water < 0:
@@ -75,7 +229,9 @@ func get_output_factor(building: Building) -> float:
 	var base: String = BuildingTiers.get_base_type(building.type)
 	var factor: float = 1.0
 	if TownLogistics.is_field(building):
-		factor *= EconomyBalance.FARM_SEASON_YIELD[season]
+		factor *= (EconomyBalance.FARM_GROWTH_YIELD if TownHarvest.is_on(city) and TownHarvest.is_grain_field(building) else EconomyBalance.FARM_SEASON_YIELD)[season]
+		# The soil under it (S12).
+		factor *= get_fertility_at(building.tile, building.size)
 		if season == SEASON_SPRING and is_waterlogged(building):
 			factor *= EconomyBalance.HIGH_WATER_FIELD_YIELD
 	elif base == Building.BUILDING_FISHER:
@@ -83,10 +239,17 @@ func get_output_factor(building: Building) -> float:
 	elif base == Building.BUILDING_HUNTER:
 		factor *= get_reach_factor(building) * EconomyBalance.HUNT_SEASON_YIELD[season]
 	elif base == Building.BUILDING_HERDER:
-		factor *= get_reach_factor(building)
+		# The wool follows the flock, which grows toward what the pasture carries (S14).
+		factor *= get_flock(building) / EconomyBalance.FLOCK_FULL if has_map() else get_reach_factor(building)
 	elif base == Building.BUILDING_WOODCUTTER:
-		# Woods the player keeps send woodcutters farther for their timber (TownWoodland).
+		# The trees it may still fell, and how far it must walk to them (TownWoodland); felling is
+		# winter work.
 		factor *= city.woodland.get_felling_factor(building)
+		if has_map():
+			factor *= EconomyBalance.WOOD_SEASON_YIELD[season]
+	elif TownDeposits.draws_on_deposit(building):
+		# The stone or clay underfoot (TownDeposits).
+		factor *= TownDeposits.get_factor(city, building)
 	if season == SEASON_WINTER and is_wolf_exposed(building):
 		factor *= EconomyBalance.WOLF_WINTER_YIELD
 	return factor
@@ -104,29 +267,54 @@ func is_wolf_exposed(building: Building) -> bool:
 	return exposed and count_near(building.tile, building.size, EconomyBalance.WOLF_WOODS_DISTANCE, "woods") > 0
 
 # The share of a full catch (fisher: water in reach), bag (hunter: woods in reach) or flock (herder:
-# pasture in reach) a workplace can make, from LAND_YIELD_FLOOR up to 1. This is what it really brings
-# in (get_output_factor), and what its family judges it by: land it shares with other workplaces of
-# its kind that families work is shared with them.
+# pasture in reach) a workplace can make, from nothing up to 1, and for a fisher or hunter the stock
+# left in the water or woods (S13). This is what it really brings in (get_output_factor), and what its
+# family judges it by: land it shares with other workplaces of its kind that families work is shared
+# with them.
 func get_reach_factor(building: Building) -> float:
+	return get_land_factor(building) * get_stock(get_stock_kind(building.type))
+
+func get_land_factor(building: Building) -> float:
 	if not has_map():
 		return 1.0
+	# Wood work: the trees it may still fell, which change with every tile felled or kept, so never
+	# cached here (TownWoodland caches its own search).
+	if get_reach_kind(building.type) == TIMBER:
+		return city.woodland.get_felling_factor(building)
+	# Stone or clay work: the deposit left underfoot, which every unit taken changes (TownDeposits).
+	if get_reach_kind(building.type) == STONE or get_reach_kind(building.type) == CLAY:
+		return TownDeposits.get_factor(city, building)
+	# Smelting (C3a): the ore underfoot and the trees it may fell for its charcoal (IronLine).
+	if get_reach_kind(building.type) == IRON:
+		return TownDeposits.get_factor(city, building) * city.woodland.get_felling_factor(building)
 	if is_shared(get_reach_kind(building.type)):
-		var key: int = hash([city.logistics.layout_version, get_rivals_key(Building.BUILDING_FISHER), get_rivals_key(Building.BUILDING_HUNTER), get_rivals_key(Building.BUILDING_HERDER)])
+		var key: int = get_shared_reach_key()
 		if _shared_reach_key != key:
 			_shared_reach_key = key
 			_shared_reach.clear()
 		if not _shared_reach.has(building.id):
-			_shared_reach[building.id] = get_reach_factor_at(building.type, building.tile, building.size, false)
+			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
 		return float(_shared_reach[building.id])
 	if _reach_version != city.logistics.layout_version:
 		_reach_version = city.logistics.layout_version
 		_reach.clear()
 	if not _reach.has(building.id):
-		_reach[building.id] = get_reach_factor_at(building.type, building.tile, building.size, false)
+		_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
 	return float(_reach[building.id])
 
-# What a workplace's yield depends on in its reach ("water", "woods", "pasture"), or "" when the
-# land around it does not matter.
+# What a workplace's yield depends on in its reach ("water", "woods", "pasture", or "timber": the
+# trees a woodcutter may still fell, sprint S2), or "" when the land around it does not matter.
+# Timber is not shared reach: woodcutters compete by felling the same trees (TownWoodland).
+const TIMBER: String = "timber"
+# And "stone": the deposit under a quarry or stone pit (TownDeposits, sprint S4c), not shared either.
+const STONE: String = "stone"
+# And "clay": the clay under a brickworks or clay pit (sprint S5), or a potter's kiln or firing pit
+# (IND1b).
+const CLAY: String = "clay"
+# And "iron": the ore under a bloomery or smelting hearth (C3a, meta "c3_iron"), with the trees in reach
+# that it fells for charcoal, as a woodcutter fells.
+const IRON: String = "iron"
+
 static func get_reach_kind(building_type: String) -> String:
 	match BuildingTiers.get_base_type(building_type):
 		Building.BUILDING_FISHER:
@@ -135,6 +323,14 @@ static func get_reach_kind(building_type: String) -> String:
 			return "woods"
 		Building.BUILDING_HERDER:
 			return "pasture"
+		Building.BUILDING_WOODCUTTER:
+			return TIMBER
+		Building.BUILDING_QUARRY:
+			return STONE
+		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
+			return CLAY
+		Building.BUILDING_BLOOMERY:
+			return IRON
 	return ""
 
 # What a workplace of this type would make at `origin`. Its land is shared: every tile also in reach
@@ -145,9 +341,19 @@ static func get_reach_kind(building_type: String) -> String:
 # with those families work (that is what it brings in); a place still being judged or built shares
 # also with those families are setting up, since those will work there too (`planned`).
 func get_reach_factor_at(building_type: String, origin: Vector2i, size: Vector2i, planned: bool = true) -> float:
+	return get_land_factor_at(building_type, origin, size, planned) * get_stock(get_stock_kind(building_type))
+
+# The land alone, without the stock.
+func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i, planned: bool = true) -> float:
 	var kind: String = get_reach_kind(building_type)
 	if kind == "":
 		return 1.0
+	if kind == TIMBER:
+		return city.woodland.estimate_felling_factor_at(origin, size)
+	if kind == STONE or kind == CLAY:
+		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind)
+	if kind == IRON:
+		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind) * city.woodland.estimate_felling_factor_at(origin, size)
 	var full: int = EconomyBalance.HUNTER_FULL_WOODS_TILES
 	match kind:
 		"water":
@@ -155,7 +361,7 @@ func get_reach_factor_at(building_type: String, origin: Vector2i, size: Vector2i
 		"pasture":
 			full = EconomyBalance.HERDER_FULL_PASTURE_TILES
 	var found: float = count_share(kind, origin, size, get_rival_reaches(building_type, origin, planned))
-	return clampf(found / float(full), EconomyBalance.LAND_YIELD_FLOOR, 1.0)
+	return clampf(found / float(full), 0.0, 1.0)
 
 # --- Shared land (hunting grounds, fishing water, pasture) -----------------------------------------
 
@@ -202,14 +408,18 @@ func get_rival_reaches(building_type: String, origin: Vector2i, planned: bool) -
 				rivals.append(get_reach_rect(project.building_type, project.tile, project.size))
 	return rivals
 
-# Which workplaces of a kind are in use, as one number: a standing one's share changes when it does.
-func get_rivals_key(building_type: String) -> int:
-	var worked: Array = []
-	var kind: String = get_reach_kind(building_type)
+# The shared reach cache's key: the layout, and which fishing huts, lodges and folds are worked (a
+# standing one's share changes when they do), each kind's worked building ids hashed in building
+# order. One pass over the buildings: it is read for every shared-reach workplace's yield, many times
+# a day (each family's view of the town's food reads every one), and was three passes (PERF1).
+func get_shared_reach_key() -> int:
+	var worked: Dictionary = {"water": [], "woods": [], "pasture": []}
 	for building: Building in city.buildings:
-		if building.can_produce() and get_reach_kind(building.type) == kind:
-			worked.append(building.id)
-	return hash(worked)
+		if building.can_produce():
+			var kind: String = get_reach_kind(building.type)
+			if worked.has(kind):
+				(worked[kind] as Array).append(building.id)
+	return hash([city.logistics.layout_version, hash(worked["water"]), hash(worked["woods"]), hash(worked["pasture"])])
 
 # Wooded tiles within a hunter's reach of a footprint, each divided among the lodges whose reach it
 # lies in.

@@ -74,6 +74,30 @@ const OVERSUPPLY: String = "oversupplied"
 const DISTANCE: String = "distance"
 const SHORTAGE: String = "essential_shortage"
 const HUNGER: String = "hungry"
+# Wood work whose trees are running out (sprint S2): half of the best share of a full cut it has had,
+# or less, for a season; with no tree left it may fell, it doesn't wait for its tenure or year.
+const TIMBER: String = "timber_failing"
+# A family whose own hearth went cold for two months running (TownFuel; sprint S3 review): like
+# hunger, it doesn't wait for its tenure or year to try another way to stay warm.
+const COLD: String = "cold"
+# Wood work while the store already holds more than the coming winter needs and the town is short of
+# something else (sprint S5b, FamilyInitiative.get_wood_plenty): the family looks again without
+# waiting for its year; what it then chooses is its own weighing. Only at real plenty (sprint S5d): a
+# little spare still weighs in its yearly look, but isn't cause to look again at once.
+const WOOD_PLENTY: String = "wood_beyond_winter"
+# The town backs the family in work it lacks, answering the family's petition (TownPetitions): it
+# looks at its work now, as in danger.
+const BACKED: String = "backed_by_town"
+const WOOD_PLENTY_TRIGGER: float = 0.5
+const TIMBER_FAILING_SHARE: float = 0.5
+# Woods, water or pasture work whose land has gone (FOOD2, meta "land_failing_review"; FOOD1 fix 3):
+# at or below EconomyBalance.LAND_FAILING_SHARE of its best for a season, as timber's. Like timber's,
+# it doesn't wait for the family's tenure or year. On by default (SprintDefaults); with
+# "no_land_failing_review" only wood work reads its land.
+const LAND_FAILING: String = "land_failing"
+const LAND_FAILING_REVIEW: String = "land_failing_review"
+# Smelting (C3a, "iron") too: ore or trees for charcoal failing.
+const LAND_FAILING_KINDS: Array[String] = ["woods", "water", "pasture", "iron"]
 
 static func is_on(city: City) -> bool:
 	return city.influence.enabled and city.influence.reconsider_work
@@ -85,6 +109,11 @@ static func advance_month(city: City) -> void:
 	var today: int = city.construction.day
 	var changes: int = 0
 	var candidates: Array[Household] = []
+	# The town-wide figures and site searches every family's weighing reads, kept for this pass until
+	# a family changes its work (FamilyInitiative.open_memo; PERF2).
+	var memo: bool = not city.has_meta("no_review_memo")
+	if memo:
+		FamilyInitiative.open_memo(city)
 	for household: Household in city.households:
 		# A plan to change that no longer has a site to build on is dropped.
 		if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
@@ -124,11 +153,15 @@ static func advance_month(city: City) -> void:
 			city.influence.work_triggers[trigger] = int(city.influence.work_triggers.get(trigger, 0)) + 1
 		household.work_review_day = today
 		var changed: bool = bool(decision["change"]) and change_work(city, household, holding, decision)
+		if memo and bool(decision["change"]):
+			FamilyInitiative.clear_memo()
 		if changed:
 			changes += 1
 		else:
 			stay(city, household, holding, decision)
 		city.influence._work_review_log.append({"day": today, "household": household.id, "families": city.households.size(), "from": BuildingTiers.get_base_type(holding.type), "proper": not holding.is_tier0(), "to": decision["activity"], "changed": changed, "triggers": triggers, "margin": float(decision["margin"]), "appeal": float(decision["appeal"]), "stay_appeal": float(decision["stay_appeal"]), "for": FamilyInitiative.get_reasons(decision["alternative_terms"], true, 2), "against": FamilyInitiative.get_reasons(decision["stay_terms"], true, 2)})
+	if memo:
+		FamilyInitiative.close_memo()
 
 # The town's monthly limit; the comparison may lift it (meta "work_change_limit", 0 for none).
 static func get_change_limit(city: City) -> int:
@@ -143,9 +176,22 @@ static func is_due(city: City, household: Household) -> bool:
 		return false
 	return household.work_review_day < 0 or today - household.work_review_day >= REVIEW_INTERVAL_DAYS
 
-# Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger.
+# Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger,
+# wood work whose trees are failing (after a season at half its best, or at once with none left).
 static func is_urgent(triggers: Array[String]) -> bool:
-	return triggers.has(SHORTAGE) or triggers.has(HUNGER)
+	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(LAND_FAILING)
+
+static func is_timber_failing(city: City, holding: Building) -> bool:
+	if TownLand.get_reach_kind(holding.type) != TownLand.TIMBER or city.local_map.is_empty():
+		return false
+	return city.land.get_reach_factor(holding) <= maxf(0.0001, holding.peak_land_yield * TIMBER_FAILING_SHARE)
+
+# A fishing, hunting or grazing holding whose land yields a third less than its best, or worse (stone
+# and clay work out their deposits, and a worked-out pit lets its family go: TownDeposits).
+static func is_land_failing(city: City, holding: Building) -> bool:
+	if not LAND_FAILING_KINDS.has(TownLand.get_reach_kind(holding.type)) or city.local_map.is_empty():
+		return false
+	return city.land.get_reach_factor(holding) <= maxf(0.0001, holding.peak_land_yield * EconomyBalance.LAND_FAILING_SHARE)
 
 # Sooner, when the town is in danger of running out of something essential, or the family goes hungry.
 static func is_due_in_danger(city: City, household: Household) -> bool:
@@ -163,7 +209,11 @@ static func update_strain(city: City, household: Household, holding: Building) -
 		OVERSUPPLY: is_oversupplied(city, holding) and is_short_elsewhere(city, FamilyInitiative.get_activity(holding.type)),
 		DISTANCE: is_far(city, household, holding),
 		HUNGER: household.short_days_this_month >= HUNGRY_DAYS_IN_MONTH and not city.has_meta("no_survival_awareness"),
+		TIMBER: is_timber_failing(city, holding),
+		COLD: household.cold_days_this_month >= HUNGRY_DAYS_IN_MONTH and not city.has_meta("no_survival_awareness"),
 	}
+	if SprintDefaults.is_on(city, LAND_FAILING_REVIEW):
+		holds[LAND_FAILING] = is_land_failing(city, holding)
 	for reason: String in holds.keys():
 		household.work_strain[reason] = int(household.work_strain.get(reason, 0)) + 1 if bool(holds[reason]) else 0
 
@@ -172,18 +222,35 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 	var triggers: Array[String] = []
 	if is_against_calling(city, household, holding):
 		triggers.append(CALLING)
-	for reason: String in [TOOLS, OVERSUPPLY, DISTANCE]:
+	for reason: String in [TOOLS, OVERSUPPLY, DISTANCE, TIMBER]:
 		if int(household.work_strain.get(reason, 0)) >= STRAIN_MONTHS:
 			triggers.append(reason)
+	if TownLand.get_reach_kind(holding.type) == TownLand.TIMBER and not triggers.has(TIMBER) and not city.local_map.is_empty() and city.land.get_reach_factor(holding) <= 0.0:
+		triggers.append(TIMBER)
+	if SprintDefaults.is_on(city, LAND_FAILING_REVIEW) and int(household.work_strain.get(LAND_FAILING, 0)) >= STRAIN_MONTHS:
+		triggers.append(LAND_FAILING)
 	if get_danger(city, FamilyInitiative.get_activity(holding.type)) >= SHORTAGE_TRIGGER:
 		triggers.append(SHORTAGE)
 	if int(household.work_strain.get(HUNGER, 0)) >= HUNGRY_MONTHS:
 		triggers.append(HUNGER)
+	if int(household.work_strain.get(COLD, 0)) >= HUNGRY_MONTHS:
+		triggers.append(COLD)
+	var activity: String = FamilyInitiative.get_activity(holding.type)
+	if activity == TownInfluence.ACTIVITY_WOOD and FamilyInitiative.get_wood_plenty(city, household) >= WOOD_PLENTY_TRIGGER and is_short_elsewhere(city, activity):
+		triggers.append(WOOD_PLENTY)
+	if TownPetitions.is_backed_elsewhere(city, household, holding):
+		triggers.append(BACKED)
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).
+# Under the gathering's view, what families know of it: an urgent ask standing for that good.
 static func get_danger(city: City, own: String) -> float:
 	var worst: float = 0.0
+	if FocusedAppeal.is_gathering_view(city):
+		for good: String in city.influence.appeals.keys():
+			if good != own and FocusedAppeal.is_active(city, good) and float(city.influence.appeals[good].get("weight", 0.0)) >= FocusedAppeal.URGENT_WEIGHT:
+				worst = 1.0
+		return worst
 	for good: String in FamilyInitiative.ACTIVITIES:
 		if good != own:
 			worst = maxf(worst, FamilyInitiative.get_shortage(city, good))
@@ -204,8 +271,15 @@ static func is_against_calling(city: City, household: Household, holding: Buildi
 
 static func is_oversupplied(city: City, holding: Building) -> bool:
 	var activity: String = FamilyInitiative.get_activity(holding.type)
+	# TOOLW (tools_deficit_work): while the workplaces use more tools than are made, a toolmaker is not
+	# one too many, however many others make them (the player's backing is not undone by a review).
+	if activity == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city) and float(ToolOutlook.read(city)["balance"]) < 0.0:
+		return false
 	if activity == TownInfluence.ACTIVITY_FOOD:
 		return FamilyInitiative.get_food_ratio(city) > FOOD_PLENTY_RATIO
+	# A pile no one uses (sprint S4 review) is more than enough, however few make it.
+	if FamilyInitiative.has_no_use(city, activity):
+		return true
 	return FamilyInitiative.count_producers(city, activity) - 1 >= OTHER_PRODUCERS_PLENTY
 
 static func is_short_elsewhere(city: City, activity: String) -> bool:

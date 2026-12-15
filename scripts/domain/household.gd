@@ -37,6 +37,14 @@ var young_children: int = 0
 var older_children: int = 0
 var adult_children: int = 0
 var family_trade: String = "general"
+# The trade a founding family came prepared for ("" its own choice; FoundingPreparation), and whether
+# the town keeps it at the work it does, fed first in a shortage (KeptAtWork).
+var prepared_trade: String = ""
+var kept_at_work: bool = false
+# The work the town backs this family to take up, answering its petition (TownPetitions), and the
+# last day of the backing ("" none).
+var backed_activity: String = ""
+var backed_until: int = -1
 # The parent household whose lineage this family joined (set by the culture's lineage rule).
 var parent_household_id: int = -1
 # The other parent household in a marriage; -1 for founders and for a spouse from outside the town.
@@ -66,7 +74,23 @@ var ambition: String = ""
 var ambition_months: int = 0
 var contentment: int = 0
 var contentment_months: int = 0
+# A proud family taking from the community (TownRelease): days this month, days in all, and months
+# it stays humbled.
+var stores_taken_days_this_month: int = 0
+var stores_taken_days: int = 0
+var humbled_months: int = 0
 var fulfilled_ambitions: int = 0
+# How well the home lives (HomeLadder: 0 settlers, 1 established, 2 prosperous); this month's days
+# counted and the days it had each need; months in a row it had all of the next rung's needs, or
+# lacked one of its own; and what it lacked last month.
+var ladder_rung: int = 0
+var ladder_days: int = 0
+var ladder_met: Dictionary = {}
+var ladder_ready_months: int = 0
+var ladder_short_months: int = 0
+var ladder_wants: Array[String] = []
+# The day the town's store last reached the home with each soft good (HomeLadder.keeps).
+var ladder_supplied: Dictionary = {}
 # The family's latest decision about its own work and why (FamilyInitiative, influence prototype),
 # the day it was made, and the first day it decided to improve its work (-1: never).
 var initiative_note: String = ""
@@ -110,10 +134,55 @@ var garden_land: float = 0.0
 var woods_land: float = 0.0
 var gathered_wood: float = 0.0
 var mending: float = 0.0
+# Spinning and weaving at home toward the next garment (IND1a, meta "ind1_cloth"; HouseholdEconomy).
+var spun_cloth: float = 0.0
+# Water (URB1a, meta "urb1_water"; TownWater): the share of today's day spent fetching water, and the
+# days the family carried less than it needs (past the cap, or with no drinking water in reach).
+var water_share: float = 0.0
+var water_short_days: int = 0
+# A family's own wood plan (WOOD2, meta "wood_reckoning"; FamilyWood), written monthly only with the
+# meta on: "" (not reckoned), "have", "make", "buy" or "draw"; the wood it is short to winter's end;
+# and the reason it gives.
+var wood_plan: String = ""
+var wood_gap: int = 0
+var wood_plan_reason: String = ""
+# Cutting on shares (WOOD4, meta "work_for_wood"; FamilyWood): the camp (building id, -1 none) a family with
+# the plan "work" cuts at, and the share of each haul that is its own. Written monthly with the plans.
+var wood_work_camp: int = -1
+var wood_work_share: float = 0.0
+# The cutter who held the camp when the contract was struck: a camp in other hands lapses it.
+var wood_work_cutter: int = -1
+# The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
+# everything is pooled.
+var stores_share: Dictionary = {}
+# Under a compact (TownCompact): food and fuel eaten or burned from its share but not yet taken as a
+# whole unit, and goods it has given the community beyond the compact.
+var share_food_owed: float = 0.0
+var share_fuel_owed: float = 0.0
+# C1b (meta "community_market"): food its workshop owes the community for inputs bought at market price,
+# not yet paid as a whole unit (FamilyMarket.pay_for_inputs). Always 0 with the meta off.
+var inputs_food_owed: float = 0.0
+var given_to_community: int = 0
+# Units it has sold on market days (TownMarket).
+var market_sales: int = 0
 var larder: float = 0.0
 var larder_target_days: int = 0
 var short_today: bool = false
 var short_days_this_month: int = 0
+# Winter fuel (TownFuel, sprint S3): whether the family's hearth went short today, and on how many
+# days this month.
+var cold_today: bool = false
+var cold_days_this_month: int = 0
+# Where the month's warmth came from, in wood (WinterOptions; count-only, read by the cards): burned from
+# the family's own wood and from the community's store.
+var warmth_own_month: float = 0.0
+var warmth_store_month: float = 0.0
+# Fatal hardship (HouseholdMortality, sprint S3b): severe months running of hunger and of cold, the
+# family's deaths from them, and the cause of the last.
+var severe_hunger_months: int = 0
+var severe_cold_months: int = 0
+var hardship_deaths: int = 0
+var last_death_cause: String = ""
 var economy_note: String = ""
 var economy_note_day: int = -1
 var larder_note: String = ""
@@ -158,6 +227,9 @@ var social_note_day: int = -1
 var long_days: bool = false
 var long_weeks_this_month: int = 0
 var hours_note: String = ""
+# How hard it works its holding and side work (HouseholdEffort.DEDICATED..LAZY), and why.
+var effort_stage: int = 0
+var effort_note: String = ""
 # Peace kept: amends made, land given up or a claim settled by agreement (civic recognition).
 var civic_acts: int = 0
 # An honour it saw as deserved and wants to match: its kind (TownSocial.RECOGNITION_*), whose it

@@ -36,7 +36,7 @@ static func get_requirement_lines(city, building) -> Array[String]:
 			required_inputs = ["wood"]
 		"stonecutter":
 			required_inputs = ["stone_blocks"]
-		"brickworks":
+		"brickworks", "potter":
 			required_inputs = ["wood"]
 		"lime_kiln":
 			required_inputs = ["stone_blocks", "wood"]
@@ -61,6 +61,8 @@ static func get_requirement_lines(city, building) -> Array[String]:
 
 	if not inputs_missing and required_inputs.size() > 0:
 		lines.append("Inputs: satisfied")
+	# The iron line (C3a, under its meta): the smelter's ore and charcoal, the toolmaker's iron.
+	lines.append_array(IronLine.get_building_lines(city, building))
 
 	# Food shortage status
 	if city.resources.has("food_shortage") and city.resources["food_shortage"]:

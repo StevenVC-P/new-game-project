@@ -50,7 +50,22 @@ func run() -> void:
 	await settle(main)
 	await shot("f4_site_chosen")
 
-	main.found_player_city_at_pending_site()
+	# The founding window (a click on a site opens it; here the inspector's button): begin, or choose
+	# the families carefully (owner, 2026-11-19); the first founder to toolmaking, the second to woodcutting.
+	main.apply_region_action({"action": "open_founding_dialog"})
+	await settle(main)
+	await shot("f4b_founding_window")
+	main.apply_region_action({"action": "choose_families_carefully"})
+	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[0].id, "trade": "toolmaker"})
+	main.apply_region_action({"action": "choose_founding_trade", "household": main.pending_founders[1].id, "trade": "woodcutter"})
+	await settle(main)
+	await shot("f4c_founders_prepared")
+	var prepared_ids: Array = main.pending_founders.map(func(h: Household) -> int: return h.id)
+	main.apply_region_action({"action": "found_player_city"})
+	if main.has_player_city():
+		var town: City = main.get_player_city()
+		print("[CAPTURE] founders as previewed: ", town.households.map(func(h: Household) -> int: return h.id) == prepared_ids, "; prepared: ", town.households.map(func(h: Household) -> String: return h.prepared_trade))
+	print("[CAPTURE] founded with the shared compact: ", main.has_player_city(), " ", main.get_player_city().compact if main.has_player_city() else {})
 	await settle(main)
 	await shot("f5_town_view")
 

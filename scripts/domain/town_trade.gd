@@ -82,8 +82,12 @@ func arrive(today: int, link: String) -> void:
 	trader_until_day = today + EconomyBalance.TRADER_STAY_DAYS
 	taken.clear()
 	sold.clear()
-	wants = choose_goods(EconomyBalance.TRADER_WANTS, EconomyBalance.TRADER_WANT_KINDS, {}, "wants")
-	offers = choose_goods(EconomyBalance.TRADER_OFFERS, EconomyBalance.TRADER_OFFER_KINDS, wants, "offers")
+	# Iron joins both pools under the iron line (C3a, IronLine): off, the pools are as before.
+	wants = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_WANTS), EconomyBalance.TRADER_WANT_KINDS, {}, "wants")
+	offers = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_OFFERS), EconomyBalance.TRADER_OFFER_KINDS, wants, "offers")
+	# A trader offering iron carries TRADER_IRON_GRAIN of it.
+	if offers.has(IronLine.IRON):
+		offers[IronLine.IRON] = maxi(1, int(EconomyBalance.TRADER_IRON_GRAIN / get_value(IronLine.IRON)))
 	next_visit_day = trader_until_day + get_visit_interval(link) + roll(0, EconomyBalance.TRADER_INTERVAL_JITTER_DAYS)
 
 func choose_goods(pool: Array[String], count: int, exclude: Dictionary, salt: String) -> Dictionary:
@@ -132,13 +136,19 @@ func get_lots() -> Array[Dictionary]:
 		return lots
 	for give: String in wants.keys():
 		var give_amount: int = mini(int(wants[give]), maxi(1, roundi(EconomyBalance.TRADER_LOT_GRAIN / get_value(give))))
-		if give_amount <= 0 or int(city.resources.get(give, 0)) < give_amount:
+		# The player trades only the community's goods (TownLedger).
+		if give_amount <= 0 or TownLedger.get_community(city, give) < give_amount:
 			continue
 		for get_good: String in offers.keys():
 			var worth: float = float(give_amount) * get_bid(give)
 			var get_amount: int = mini(int(offers[get_good]), int(worth / get_ask(get_good)))
 			if get_amount >= 1:
 				lots.append({"give": give, "give_amount": give_amount, "get": get_good, "get_amount": get_amount})
+			elif get_good == IronLine.IRON:
+				# A bar is worth more than a usual lot (C3a): the lot for iron gives enough for one.
+				var for_bar: int = ceili(get_ask(get_good) / maxf(0.01, get_bid(give)))
+				if for_bar <= int(wants[give]) and TownLedger.get_community(city, give) >= for_bar:
+					lots.append({"give": give, "give_amount": for_bar, "get": get_good, "get_amount": 1})
 	return lots.slice(0, MAX_LOTS)
 
 func accept_lot(index: int) -> bool:
@@ -150,6 +160,8 @@ func accept_lot(index: int) -> bool:
 	var get_good: String = lot["get"]
 	city.resources[give] = int(city.resources[give]) - int(lot["give_amount"])
 	city.resources[get_good] = int(city.resources.get(get_good, 0)) + int(lot["get_amount"])
+	city.record_flow(give, "traded", -int(lot["give_amount"]))
+	city.record_flow(get_good, "traded", int(lot["get_amount"]))
 	wants[give] = int(wants[give]) - int(lot["give_amount"])
 	taken[give] = int(taken.get(give, 0)) + int(lot["give_amount"])
 	offers[get_good] = int(offers[get_good]) - int(lot["get_amount"])

@@ -69,6 +69,10 @@ static func restore(main: Node, state: Dictionary) -> String:
 	# (HomeSites.ensure_starting_land: only once, and never over land the player marked).
 	for city: City in cities:
 		HomeSites.ensure_starting_land(city)
+		# A town saved before towns kept their heart on the planet (Phase 1) gets it from where the
+		# saved neighbourhood puts it.
+		if city.global_site.x < 0 and main.is_continuous_region_map():
+			city.global_site = main.local_to_global_tile(Vector2i(city.tile))
 	main.cities = cities
 	main.roads = state["roads"]
 	# The player's spur road is marked on the neighbourhood's tiles, as founding marked it.
@@ -163,9 +167,12 @@ static func restore_city(data: Dictionary) -> City:
 	SaveCodec.restore(city.influence, data.get("influence", {}))
 	SaveCodec.restore(city.social, data.get("social", {}))
 	# Saves from before the guiding wisdoms: the two expectations they add, and the gathering's
-	# earlier asks taken up as the town's wisdoms.
+	# earlier asks taken up as the town's wisdoms. Only saves without the wisdoms field: a current
+	# town with a promoted ask and no wisdom yet would otherwise gain one on load that the original
+	# never had (DEF-SAVE1).
 	city.social.ensure_norms()
-	GuidingWisdom.adopt_earlier_asks(city)
+	if not (data.get("social", {}) as Dictionary).has("wisdoms"):
+		GuidingWisdom.adopt_earlier_asks(city)
 	# Saves from before errands were saved find their routes again (a month of slightly different wear).
 	city.errands.restore_saved(data.get("errands", {}))
 	var projects: Array[ConstructionProject] = []
@@ -175,6 +182,24 @@ static func restore_city(data: Dictionary) -> City:
 		projects.append(project)
 	city.construction.projects = projects
 	return city
+
+# The player's town's start in a captured state, for main.gd's pending_replay: world, neighbourhood
+# origin, the town's tile in it, its founding seed, and the days played before founding (a town's
+# day counts up from 0 on its founding day, as the calendar does). {} without a player town.
+static func get_replay(state: Dictionary) -> Dictionary:
+	for city_data: Dictionary in state.get("cities", []):
+		var fields: Dictionary = city_data["fields"]
+		if str(fields["role"]) != City.ROLE_PLAYER:
+			continue
+		return {
+			"world_seed": int(state["world_seed"]),
+			"authored_world": bool(state["authored_world"]),
+			"origin": state["neighbourhood_origin"],
+			"tile": Vector2i(fields["tile"]),
+			"founding_seed": int(fields["founding_seed"]),
+			"founding_days": int(state["calendar"]["total_days_elapsed"]) - int(city_data["construction"]["day"]),
+		}
+	return {}
 
 # Changes whenever this build would rebuild a seed's planet differently.
 static func world_fingerprint(world: WorldMapData) -> int:

@@ -85,7 +85,11 @@ func fell(city: City, tile: Vector2i) -> void:
 	city.logistics.mark_layout_changed()
 
 # A day of felling, as TownWoodland.advance_day does it (without the year's spreading).
+# A day's felling: woods marked for clearing, and (since sprint S2) the unmarked trees the woodcutters
+# fell as they cut their wood.
 func fell_a_day(city: City) -> void:
+	for building: Building in city.woodland.get_woodcutters():
+		city.apply_building_production(building)
 	if city.woodland.fell_woods():
 		city.woodland.land_version += 1
 		city.logistics.mark_layout_changed()
@@ -173,7 +177,7 @@ func test_shared_woods_over_time() -> void:
 	for x in range(18, 26):
 		for y in range(14, 20):
 			fell(city, Vector2i(x, y))
-	_check(city.land.get_reach_factor(a) == EconomyBalance.LAND_YIELD_FLOOR, "the woods all felled: the land's floor")
+	_check(city.land.get_reach_factor(a) == 0.0, "the woods all felled: nothing to hunt (no floor, S13)")
 
 # Families judge hunting by the share they would have: a third lodge in woods two already hunt is
 # "little game in reach", and the town's food outlook counts the shares, not the whole woods twice.
@@ -370,6 +374,8 @@ func test_in_the_game() -> void:
 	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1366, 768)]:
 		root.size = window
 		var main: Node2D = MainScript.new()
+		# Families lead in this town, as in every new town.
+		main.families_lead_by_default = true
 		main.use_authored_world = true
 		root.add_child(main)
 		main.rng.seed = FOUNDING_SEED

@@ -36,7 +36,17 @@ func test_pending_site_prompt_guides_confirmation_and_clear() -> void:
 	_check(main.set_pending_founding_tile(Vector2i(35, 35)), "valid tile should become pending")
 	_check(main.get_founding_prompt_text() == "Confirm the chosen site.", "pending site should prompt explicit confirmation")
 	_check(main.can_found_player_city(), "pending valid site should enable founding confirmation")
+	# The required choices come in a window (owner, 2026-11-10); its button founds and opens the town.
+	main.apply_region_action({"action": "open_founding_dialog"})
+	_check(main.founding_dialog.is_open(), "the founding window opens for a pending site")
+	var founder_id: int = main.pending_founders[0].id
+	main.apply_region_action({"action": "choose_founding_trade", "household": founder_id, "trade": "fisher"})
+	_check(main.pending_founding_trades[founder_id] == "fisher", "a trade chip sets that trade directly")
+	main.apply_region_action({"action": "close_founding_dialog"})
+	_check(not main.founding_dialog.is_open() and main.pending_founding_trades[founder_id] == "fisher", "closing the window keeps the choices")
+	main.apply_region_action({"action": "open_founding_dialog"})
 	main.clear_pending_founding_tile()
+	_check(not main.founding_dialog.is_open(), "clearing the site closes the window")
 	_check(main.get_founding_prompt_text() == "Choose a founding site.", "clearing pending site should restore choose prompt")
 	main.free()
 

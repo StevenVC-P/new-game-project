@@ -1,8 +1,10 @@
 # Simulation Scale Model
 
-Firm owner decisions on what the game simulates at each scale, and what it deliberately does not (2026-10-19). Sits under `docs/GAME_VISION.md`; builds on the bands in `docs/map_and_settlement_scale_audit.md`.
+> **Partly superseded (2026-11-07).** Where this model differs, `GAME_VISION.md` (Families At Scale; One World, Many Views) and `docs/MASTER_ROADMAP.md` win. In particular, the district blocks the player places give way to districts that form from families' choices, and grouping follows weighted family records, not Houses. The model is rewritten as roadmap Phases 4–6 decide its parts. `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md` is stale until the Phase 1 scale check replaces it.
 
-Performance numbers are measured in `docs/HOUSEHOLD_SIM_BENCHMARK.md`.
+Firm owner decisions on what the game simulates at each scale, and what it deliberately does not (2026-10-19). Sits under `docs/GAME_VISION.md`; builds on the bands in `docs/archive/map_and_settlement_scale_audit.md`.
+
+Performance numbers are measured in `docs/phase1/P1-5_scale.md` (the older benchmark is `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`).
 
 ## Principle
 
@@ -54,7 +56,7 @@ These are similar in scale to Bannerlord's world.
 ## Performance Budget
 
 - At 10x speed the game advances 10 days per second. With about 4 ms of each frame for simulation, the whole world gets about 20-25 ms per game day.
-- **Measured** (`docs/HOUSEHOLD_SIM_BENCHMARK.md`): a household's own monthly work costs about 0.8 microseconds and scales linearly. The city-level daily tick is quadratic because of repeated full scans, which caps one city at about 250 households today (9 ms per day; 500 households take 31 ms).
+- **Measured** (`docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`): a household's own monthly work costs about 0.8 microseconds and scales linearly. The city-level daily tick is quadratic because of repeated full scans, which caps one city at about 250 households today (9 ms per day; 500 households take 31 ms).
 - The ceiling is algorithmic, not GDScript: lookup tables instead of repeated scans are the first fix, before any language change.
 - Other costs that grow with scale: per-household lifecycle log strings (`ENABLE_HOUSEHOLD_LIFECYCLE_LOGS = true`) and an O(n^2) household sort (`City.sort_households_by_population_desc`).
 

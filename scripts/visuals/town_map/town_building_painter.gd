@@ -12,10 +12,23 @@ extends RefCounted
 
 const SHADOW: Color = RegionMapStyle.COLOR_SHADOW
 const WEATHER_COLOR: Color = Color(0.46, 0.43, 0.39)
+# Walls of a building built of stone (state "material", sprint S4): rough grey fieldstone, or the
+# paler, even grey of dressed stone. Timber keeps its profile's wall.
+const STONE_WALL: Color = Color(0.56, 0.55, 0.52)
+const DRESSED_WALL: Color = Color(0.72, 0.70, 0.66)
+const BRICK_WALL: Color = Color(0.62, 0.34, 0.26)
 
 static func draw(c: CanvasItem, rect: Rect2, profile: Dictionary, state: Dictionary) -> void:
 	var roof: Color = tint(profile["roof"], state, true)
-	var wall: Color = tint(profile["wall"], state, false)
+	var wall_color: Color = profile["wall"]
+	match str(state.get("material", "timber")):
+		"stone":
+			wall_color = STONE_WALL
+		"dressed_stone":
+			wall_color = DRESSED_WALL
+		"brick":
+			wall_color = BRICK_WALL
+	var wall: Color = tint(wall_color, state, false)
 	match str(profile["drawing"]):
 		"house":
 			draw_house(c, rect, state, roof, wall)
@@ -63,6 +76,8 @@ static func draw(c: CanvasItem, rect: Rect2, profile: Dictionary, state: Diction
 			draw_watch_post(c, rect, state, roof, wall)
 		"fold":
 			draw_fold(c, rect, state, roof, wall)
+		"well":
+			draw_well(c, rect, state, roof, wall)
 		_:
 			draw_house(c, rect, state, roof, wall)
 
@@ -315,6 +330,19 @@ static func draw_watch_post(c: CanvasItem, r: Rect2, state: Dictionary, roof: Co
 	c.draw_line(pole, pole + Vector2(0.0, -r.size.y * 0.16), TownMapStyle.COLOR_TIMBER_DARK, 0.3)
 	c.draw_colored_polygon(PackedVector2Array([pole + Vector2(0.0, -r.size.y * 0.16), pole + Vector2(r.size.x * 0.16, -r.size.y * 0.12), pole + Vector2(0.0, -r.size.y * 0.08)]), Color(0.66, 0.22, 0.18))
 	fire_ring(c, at(r, 0.3, 0.8), r.size.x * 0.08, not state.get("idle", false))
+
+# A well (URB1a): a ring of its lining round dark water, under a small windlass roof.
+static func draw_well(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:
+	yard(c, r, state, 1.5)
+	var middle: Vector2 = at(r, 0.5, 0.58)
+	var radius: float = minf(r.size.x, r.size.y) * 0.24
+	blob(c, middle + Vector2(0.6, 0.7), Vector2(radius, radius), SHADOW, 12)
+	blob(c, middle, Vector2(radius, radius), tint(wall, state, false), 12)
+	blob(c, middle, Vector2(radius * 0.62, radius * 0.62), Color(0.16, 0.30, 0.46), 12)
+	for side: float in [-1.0, 1.0]:
+		var post: Vector2 = middle + Vector2(side * radius * 1.05, 0.0)
+		c.draw_line(post, post + Vector2(0.0, -radius * 1.6), TownMapStyle.COLOR_TIMBER_DARK, 0.35)
+	gabled(c, middle + Vector2(0.0, -radius * 1.75), Vector2(radius * 2.6, radius * 0.9), roof, wall, state)
 
 # A hunter's lodge at the woods' edge: a long low lodge, a frame of hides, and a fire.
 static func draw_lodge(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:

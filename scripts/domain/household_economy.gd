@@ -37,17 +37,25 @@ const RELATED: Dictionary = {
 	"quarry": ["stonecutter"],
 	"stonecutter": ["quarry", "mason_yard"],
 	"mason_yard": ["stonecutter"],
-	"brickworks": ["tileworks"],
+	"brickworks": ["tileworks", "potter"],
 	"tileworks": ["brickworks"],
+	# IND1b: only where the meta "ind1_pottery" offers the potter (learn).
+	"potter": ["brickworks"],
 }
 # Work a family can know (watch posts are not a trade).
-const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard"]
+# The weaver (IND1a) and potter (IND1b) are known only where their metas offer them
+# (Industries.is_offered).
+# The bloomery (C3a) only where the meta "c3_iron" offers it.
+const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter", "bloomery"]
 
 # --- Secondary work ---
 const SECONDARY_STEPS: Array[float] = [0.0, 0.1, 0.2, 0.3]
-# The trade each activity practises, and whose hand-work rate it works at.
-const SECONDARY_WORK: Dictionary = {"food": "farm", "wood": "woodcutter", "tools": "toolmaker"}
-const SECONDARY_NAMES: Dictionary = {"food": "a garden", "wood": "gathering wood", "tools": "mending its tools"}
+# The trade each activity practises, and whose hand-work rate it works at. Spinning and weaving at
+# home ("clothing", IND1a) is open only under the meta "ind1_cloth" (get_secondary_activities): it
+# takes a wool for each garment, from the family's own first, and its cloth is the family's own
+# under a compact. Practising it teaches weaving, so a trade grows out of household knowledge.
+const SECONDARY_WORK: Dictionary = {"food": "farm", "wood": "woodcutter", "tools": "toolmaker", "clothing": "weaver"}
+const SECONDARY_NAMES: Dictionary = {"food": "a garden", "wood": "gathering wood", "tools": "mending its tools", "clothing": "spinning and weaving"}
 # A garden takes free ground within reach of home: fertile land in full, plain ground at half.
 const GARDEN_REACH: int = 3
 const GARDEN_TILES: int = 2
@@ -62,6 +70,11 @@ const STEP_SCORES: Array[float] = [0.0, 1.5, 3.0]
 const SECONDARY_COST: float = 1.5
 const TOWN_SHORT_WEIGHT: float = 2.5
 const OWN_NEED_WEIGHT: float = 1.0
+# The danger of cold at its worst, drawing a family to gather firewood (sprint S3 review): as much as
+# hunger draws a family to food work (FamilyInitiative.SURVIVAL_WEIGHT).
+const COLD_SURVIVAL_WEIGHT: float = 4.0
+# Wood in store beyond the coming winter's need, against gathering more at its most (sprint S5b).
+const WOOD_PLENTY_SIDE_WEIGHT: float = 2.0
 const OWN_PLENTY_WEIGHT: float = 1.0
 const KNOWS_WEIGHT: float = 1.0
 const OWN_SKILL_WEIGHT: float = 0.5
@@ -98,9 +111,11 @@ static func describe_level(level: float) -> String:
 	return "learning"
 
 # Work a family knows on arrival: what its calling and its trade are.
-static func get_known_trades(household: Household) -> Array[String]:
+static func get_known_trades(household: Household, city: City = null) -> Array[String]:
 	var known: Array[String] = []
 	for trade: String in TRADES:
+		if not Industries.is_offered(city, trade):
+			continue
 		if household.get_match_quality(trade) == CultureEffects.MATCH_GOOD:
 			known.append(trade)
 	return known
@@ -123,12 +138,12 @@ static func ensure_seeded(city: City, household: Household) -> void:
 				if inherited >= FORGOTTEN_BELOW:
 					household.proficiency[trade] = maxf(float(household.proficiency.get(trade, 0.0)), inherited)
 		return
-	for trade: String in get_known_trades(household):
+	for trade: String in get_known_trades(household, city):
 		household.proficiency[trade] = ESTABLISHED
 
 # A day's practice: {trade: share of the day}. Practice teaches the trade and a little of related
 # ones; a trade not practised at all fades.
-static func learn(household: Household, practice: Dictionary) -> void:
+static func learn(household: Household, practice: Dictionary, city: City = null) -> void:
 	var gained: Dictionary = {}
 	for trade: String in practice.keys():
 		var share: float = float(practice[trade])
@@ -136,6 +151,9 @@ static func learn(household: Household, practice: Dictionary) -> void:
 			continue
 		gained[trade] = float(gained.get(trade, 0.0)) + share
 		for related: String in RELATED.get(trade, []):
+			# A trade the town doesn't offer (the potter off its meta) is learnt of no other.
+			if not Industries.is_offered(city, related):
+				continue
 			gained[related] = float(gained.get(related, 0.0)) + share * TRANSFER_SHARE
 	for trade: String in gained.keys():
 		var level: float = float(household.proficiency.get(trade, 0.0))
@@ -156,6 +174,8 @@ static func learn(household: Household, practice: Dictionary) -> void:
 # at most what is left after travel and building; the holding gets the rest.
 static func plan_day(city: City) -> void:
 	city.influence._secondary_today.clear()
+	# Water first (URB1a, meta "urb1_water"): its time comes out of the day before side work.
+	TownWater.plan_day(city)
 	if not is_on(city):
 		return
 	if city.influence.economy_started_day < 0:
@@ -168,7 +188,7 @@ static func plan_day(city: City) -> void:
 		if holding == null or not holding.can_produce() or city.skips_work_today(household.id) or city.defense.is_called_up(household.id):
 			continue
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
-		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare
+		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
 		if share > 0.0:
 			city.influence._secondary_today[household.id] = share
@@ -205,34 +225,71 @@ static func work_day(city: City) -> void:
 			practice[trade] = float(practice.get(trade, 0.0)) + share
 			influence.secondary_share_days[activity] = float(influence.secondary_share_days.get(activity, 0.0)) + share
 			produce_secondary(city, household, activity, share)
-			# What its holding would have made in that time, before land and season: the cost.
-			var output: String = str((EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {}) as Dictionary).get("output", ""))
+			# What its holding would have made in that time, before land and season: the cost. A family
+			# without a holding gives up no work for it. (Before this guard such a family stopped the
+			# day's loop with an error, so later families skipped their side work and learning.)
+			var output: String = "" if holding == null else str((EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {}) as Dictionary).get("output", ""))
 			if output != "":
 				var lost: float = city.get_base_building_output_amount(holding.type) * city.get_family_labor_factor(household) * get_output_factor(city, household, holding.type) * share
 				influence.lost_primary_output[output] = float(influence.lost_primary_output.get(output, 0.0)) + lost
-		learn(household, practice)
+		learn(household, practice, city)
 
 static func produce_secondary(city: City, household: Household, activity: String, share: float) -> void:
 	var trade: String = str(SECONDARY_WORK[activity])
 	var rate: float = city.get_base_building_output_amount(trade) * EconomyBalance.TIER0_OUTPUT_FRACTION
-	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade)
+	var amount: float = share * rate * city.get_family_labor_factor(household) * get_output_factor(city, household, trade) * HouseholdEffort.get_output_factor(city, household)
 	var influence: TownInfluence = city.influence
 	match activity:
 		"food":
 			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land
 			household.larder += amount
 		"wood":
-			amount *= household.woods_land
-			household.gathered_wood += amount
-			while household.gathered_wood >= 1.0:
-				household.gathered_wood -= 1.0
-				deliver_wood(city, household)
+			if FamilyWood.get_contract_camp(city, household) != null:
+				# WOOD4 (meta "work_for_wood"): cutting on shares at a camp, the haul split as it is cut.
+				amount = FamilyWood.cut_on_shares(city, household, share)
+			else:
+				FamilyWood.lapse_contract(city, household)
+				amount *= household.woods_land
+				household.gathered_wood += amount
+				while household.gathered_wood >= 1.0:
+					# Each unit is cut from the trees nearest the family's home (TownWoodland); with none
+					# left that it may cut, what it gathered comes to nothing.
+					if city.logistics.has_map() and city.woodland.take_timber_near(city.logistics.get_home_tile(household), WOODS_REACH, 1) < 1:
+						household.gathered_wood = 0.0
+						break
+					household.gathered_wood -= 1.0
+					deliver_wood(city, household)
 		"tools":
 			household.mending = minf(MENDING_MAX, household.mending + amount)
+		"clothing":
+			household.spun_cloth += amount
+			while household.spun_cloth >= 1.0:
+				# Each garment takes a wool, the family's own first; with none in reach the time
+				# spent comes to nothing, as gathering does with no trees left.
+				if not weave_garment(city, household):
+					household.spun_cloth = 0.0
+					break
+				household.spun_cloth -= 1.0
 	influence.secondary_output[activity] = float(influence.secondary_output.get(activity, 0.0)) + amount
 
+# A garment woven at home (activity "clothing", IND1a): its wool is charged as a workshop's inputs
+# are (City.apply_input_output_production: the family's own share first, then the community's), and
+# the cloth is the family's own under a compact, the community's while pooled. False without wool.
+static func weave_garment(city: City, household: Household) -> bool:
+	var wool: int = EconomyBalance.WEAVER_WOOL_PER_CLOTHING
+	if TownLedger.get_available(city, household, "wool") < wool:
+		return false
+	city.remove_resource("wool", wool, "used")
+	TownLedger.charge(household, "wool", wool)
+	if TownCompact.is_set(city):
+		TownLedger.credit(city, household, "clothing", 1, "made")
+	else:
+		city.add_resource("clothing", 1, "made")
+	city.cloth_made["side_work"] = int(city.cloth_made.get("side_work", 0)) + 1
+	return true
+
 # Wood a family gathered goes to its own building first, carried straight to the site; else to the
-# common store.
+# store: the community's while pooled, the family's own under a compact.
 static func deliver_wood(city: City, household: Household) -> void:
 	for project: ConstructionProject in city.construction.projects:
 		if project.claimant_household_id != household.id and project.requester_household_id != household.id:
@@ -240,8 +297,14 @@ static func deliver_wood(city: City, household: Household) -> void:
 		if int(project.get_remaining_materials().get("wood", 0)) > 0:
 			project.materials_delivered["wood"] = int(project.materials_delivered.get("wood", 0)) + 1
 			city.influence.wood_to_own_projects += 1
+			# Side work is the family's own under a compact (TownCompact), so the site records it paid.
+			if TownCompact.is_set(city):
+				TownLedger.add_funding(project.funded, "wood", {household.id: 1})
 			return
-	city.add_resource("wood", 1)
+	if TownCompact.is_set(city):
+		TownLedger.credit(city, household, "wood", 1, "gathered")
+	else:
+		city.add_resource("wood", 1, "gathered")
 
 # When its workplace's upkeep falls due, a unit of mending the family did itself takes the place
 # of a tool from the store (City.update_building_maintenance).
@@ -281,14 +344,27 @@ static func feed(city: City, rate: int) -> void:
 		own_total += own
 		from_store[household.id] = need - own
 	city.influence.larder_eaten_own += own_total
+	# Under a compact a family eats its own share in the store next; the common table (the
+	# community's food) feeds what is left, by the commons' rules (TownCommons).
+	if TownCompact.is_set(city):
+		eat_own_shares(city, from_store)
+		TownCommons.feed_from_table(city, from_store)
+		return
 	var demand: int = maxi(0, int(ceil(float(rate) - own_total - 0.000001)))
 	var consumed: int = city.consume_need_bucket(GoodsNeedBucketHelper.BUCKET_FOOD, demand)
 	city.resources["food_shortage"] = consumed < demand
 	if consumed >= demand:
 		return
 	var fed: float = float(consumed) / float(demand)
+	# Families the town keeps at their work eat first (KeptAtWork); the rest share what is left.
+	var shares: Dictionary = {}
+	if KeptAtWork.any_kept(city):
+		var total: float = 0.0
+		for household: Household in city.households:
+			total += float(from_store[household.id])
+		shares = KeptAtWork.get_fed_shares(city, from_store, total * fed)
 	for household: Household in city.households:
-		var unmet: float = float(from_store[household.id]) * (1.0 - fed)
+		var unmet: float = float(from_store[household.id]) * (1.0 - float(shares.get(household.id, fed)))
 		var reserve: float = minf(unmet, household.larder)
 		household.larder -= reserve
 		unmet -= reserve
@@ -298,6 +374,33 @@ static func feed(city: City, rate: int) -> void:
 			household.short_days_this_month += 1
 			city.influence.household_short_days += 1
 
+# What families eat of their own shares in the store (TownCompact), lowering what each still needs
+# from the table. Hoarders eat at the table first and keep their own for after (TownRelease).
+static func eat_own_shares(city: City, from_store: Dictionary) -> float:
+	var eaten: float = 0.0
+	for household: Household in city.households:
+		if TownRelease.get_stance(city, household) == TownRelease.HOARDS:
+			continue
+		var take: float = eat_own_share(city, household, float(from_store[household.id]))
+		from_store[household.id] = float(from_store[household.id]) - take
+		eaten += take
+	return eaten
+
+# Eats up to `wanted` of a family's own share in the store; returns what it ate. Whole units leave
+# the store as the fractions add up (Household.share_food_owed).
+static func eat_own_share(city: City, household: Household, wanted: float) -> float:
+	var own: float = float(TownLedger.get_share(household, "food")) - household.share_food_owed
+	var take: float = clampf(wanted, 0.0, maxf(0.0, own))
+	if take <= 0.0:
+		return 0.0
+	household.share_food_owed += take
+	var whole: int = int(floor(household.share_food_owed + 0.000001))
+	if whole > 0:
+		city.remove_resource("food", whole, "need_food")
+		TownLedger.charge(household, "food", whole)
+		household.share_food_owed = maxf(0.0, household.share_food_owed - float(whole))
+	return take
+
 # --- The month --------------------------------------------------------------------------------
 
 # Monthly (HouseholdMigration.advance_month, after the occupation review): each family weighs its
@@ -305,6 +408,10 @@ static func feed(city: City, rate: int) -> void:
 static func advance_month(city: City) -> void:
 	if not is_on(city):
 		return
+	# WOOD2 (meta "wood_reckoning"): each family's wood plan first, which its side-work choice reads.
+	FamilyWood.advance_month(city)
+	# WOOD2c: then, once a month, what families hold beyond their plans is shared or given.
+	FamilyWood.share_surplus(city)
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
@@ -352,6 +459,10 @@ static func get_woods_land(city: City, household: Household) -> float:
 	if household.residence_building_id < 0:
 		return 0.0
 	var home: Vector2i = city.logistics.get_home_tile(household)
+	# WOOD4 (meta "wood_reckoning"): only trees a family may cut count. Kept woods stood in "woods near
+	# home" while take_timber_near skipped them, so a family beside them planned to gather and got nothing.
+	if FamilyWood.is_on(city):
+		return minf(1.0, float(city.woodland.count_fellable_near(home, WOODS_REACH)) / float(WOODS_FULL_TILES))
 	return minf(1.0, float(city.land.count_near(home, Vector2i.ONE, WOODS_REACH, "woods")) / float(WOODS_FULL_TILES))
 
 # What its holding makes, so it does not take up the same as secondary work.
@@ -371,7 +482,7 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	var best: Dictionary = {}
 	var best_activity: String = ""
 	var best_score: float = -INF
-	for activity: String in SECONDARY_WORK.keys():
+	for activity: String in get_secondary_activities(city):
 		var desire: Dictionary = get_secondary_desire(city, household, holding, activity, claimed)
 		if not bool(desire["possible"]):
 			continue
@@ -419,11 +530,26 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	else:
 		set_note(city, household, "Keeps to its own work rather than %s (%s)" % [SECONDARY_NAMES[best_activity], "; ".join(FamilyInitiative.get_reasons(best["terms"], false))])
 
+# The secondary work open in a town: spinning and weaving only where its trade is offered.
+static func get_secondary_activities(city: City) -> Array[String]:
+	var activities: Array[String] = []
+	for activity: String in SECONDARY_WORK.keys():
+		if Industries.is_offered(city, str(SECONDARY_WORK[activity])):
+			activities.append(activity)
+	return activities
+
 # Drawn from the town, the family and the day, so a loaded game chooses as the original would have.
 static func get_starting_step(city: City, household: Household, wanted: int) -> int:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([city.founding_seed, household.id, city.construction.day, "secondary_start"])
 	return rng.randi_range(1, wanted)
+
+# How far a family is from danger, for what it only goes without: 1 − the greater of hunger and cold
+# as it weighs them choosing work (FamilyInitiative.get_hardship, get_cold_hardship).
+static func get_comfort(city: City, household: Household) -> float:
+	var hunger: float = float(FamilyInitiative.get_hardship(city, household)["level"])
+	var cold: float = float(FamilyInitiative.get_cold_hardship(city, household)["level"])
+	return clampf(1.0 - maxf(hunger, cold), 0.0, 1.0)
 
 # {"possible", "score", "terms", "appeal", "prepare", "pride"}.
 static func get_secondary_desire(city: City, household: Household, holding: Building, activity: String, claimed: Dictionary) -> Dictionary:
@@ -431,21 +557,43 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 	if get_holding_output(holding) == activity:
 		return result
 	var land: float = 1.0
+	var working_on_shares: bool = activity == "wood" and FamilyWood.get_contract_camp(city, household) != null
+	# WOOD4: a family that plans to cut but holds no place yet (still on other side work) is drawn toward wood,
+	# so its other side work winds down and it can ask for a place next month.
+	var waiting_for_a_place: bool = activity == "wood" and not working_on_shares and FamilyWood.is_waiting(city, household)
 	match activity:
 		"food":
 			land = get_garden_land(city, household, claimed, false)
 		"wood":
 			land = get_woods_land(city, household)
+			# WOOD4: a family with a camp's contract cuts there, not from woods near home.
+			if working_on_shares or waiting_for_a_place:
+				land = 1.0
 		"tools":
 			land = 1.0 if holding.needs_maintenance() else 0.0
+		"clothing":
+			# Wool the family can reach: its own share, then the community's (TownLedger).
+			land = 1.0 if TownLedger.get_available(city, household, "wool") >= EconomyBalance.WEAVER_WOOL_PER_CLOTHING else 0.0
 	if land <= 0.0:
 		return result
 	result["possible"] = true
 	var terms: Array = []
-	FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
-	var town_short: bool = GuidingWisdom.is_short_of(city, activity)
-	if town_short:
-		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT, "the town is short of " + activity)
+	# WOOD2: under the meta, gathering costs what its own work would have made in that time (FamilyWood),
+	# not the flat cost every family paid alike.
+	var reckoning: bool = activity == "wood" and FamilyWood.is_on(city)
+	if working_on_shares:
+		FamilyWood.add_work_cost_term(city, household, terms)
+	elif reckoning:
+		FamilyWood.add_make_cost_term(city, household, terms)
+	else:
+		FamilyInitiative.add(terms, -SECONDARY_COST, "it would take time from its own work")
+	# Clothing is short when the town's homes go without it (the need's status), not by a store level.
+	var town_short: bool = FamilyInitiative.get_unmet_need(city, activity) != "" if activity == "clothing" else GuidingWisdom.is_short_of(city, activity)
+	# What a home only goes without (clothing) yields to the dangers of hunger and cold, as its trade's
+	# terms do in FamilyInitiative.get_work_desire: its pulls count for 1 − the greater danger.
+	var comfort: float = get_comfort(city, household) if activity == "clothing" else 1.0
+	if town_short and comfort > 0.0:
+		FamilyInitiative.add(terms, TOWN_SHORT_WEIGHT * comfort, "the town is short of " + activity)
 	var own_need: bool = false
 	match activity:
 		"food":
@@ -458,14 +606,38 @@ static func get_secondary_desire(city: City, household: Household, holding: Buil
 			if land < 1.0:
 				FamilyInitiative.add(terms, -(1.0 - land), "its garden ground is poor or small")
 		"wood":
+			# Survival first (sprint S3 review): the danger of cold, the family's own hearth or the
+			# town's, draws it to gather firewood as hunger draws a family to food work
+			# (FamilyInitiative.get_cold_hardship).
+			var cold: Dictionary = FamilyInitiative.get_cold_hardship(city, household)
+			if float(cold["level"]) > 0.0:
+				own_need = true
+				FamilyInitiative.add(terms, COLD_SURVIVAL_WEIGHT * float(cold["level"]), str(cold["reason"]))
+			# Gathering more for a store that already holds the coming winter's wood (sprint S5b).
+			var plenty: float = FamilyInitiative.get_wood_plenty(city, household)
+			if plenty > 0.0:
+				FamilyInitiative.add(terms, -WOOD_PLENTY_SIDE_WEIGHT * plenty, FamilyInitiative.WOOD_PLENTY_REASON)
 			if land < 1.0:
 				FamilyInitiative.add(terms, -(1.0 - land), "few trees near its home")
+			if reckoning:
+				FamilyWood.add_make_term(city, household, terms)
+				FamilyWood.add_work_term(city, household, terms)
 		"tools":
 			if holding.maintenance_level < 100:
 				own_need = true
 				FamilyInitiative.add(terms, OWN_NEED_WEIGHT, "its workplace needs mending")
 			if household.mending >= 1.0:
 				FamilyInitiative.add(terms, -OWN_NEED_WEIGHT * household.mending, "it has mended enough for now")
+		"clothing":
+			if HomeLadder.is_on(city) and HomeLadder.get_missing(household).has(HomeLadder.CLOTHING) and comfort > 0.0:
+				own_need = true
+				FamilyInitiative.add(terms, OWN_NEED_WEIGHT * comfort, "its home lacks clothing")
+			match city.get_season_index():
+				3:
+					if comfort > 0.0:
+						FamilyInitiative.add(terms, EconomyBalance.SPINNING_WINTER_WEIGHT * comfort, "winter is the time for spinning")
+				2:
+					FamilyInitiative.add(terms, -EconomyBalance.SPINNING_HARVEST_WEIGHT, "the harvest needs it")
 	if OccupationReview.is_oversupplied(city, holding):
 		FamilyInitiative.add(terms, OWN_PLENTY_WEIGHT, "the town has plenty of what it makes")
 	var risk: int = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)
@@ -551,13 +723,24 @@ static func set_note(city: City, household: Household, text: String) -> void:
 
 # --- Sharing ----------------------------------------------------------------------------------
 
-# A donor with food in its larder can give real food: GIFT_DAYS of the recipient's eating.
+# A donor with food of its own can give real food: GIFT_DAYS of the recipient's eating. Its own is
+# its larder and, under a compact, its share of food in the store (TownLedger; nothing while pooled).
 static func can_give_food(household: Household, recipient: Household) -> bool:
-	return household.larder >= GIFT_DAYS * get_daily_need(recipient)
+	return get_own_food(household) >= GIFT_DAYS * get_daily_need(recipient)
 
+static func get_own_food(household: Household) -> float:
+	return household.larder + maxf(0.0, float(TownLedger.get_share(household, "food")) - household.share_food_owed)
+
+# From the larder first; the rest passes from the donor's share in the store to the recipient's
+# (the food stays where it is; whose it is changes).
 static func give_food(city: City, donor: Household, recipient: Household) -> void:
 	var amount: float = GIFT_DAYS * get_daily_need(recipient)
-	donor.larder -= amount
-	recipient.larder += amount
+	var from_larder: float = minf(amount, donor.larder)
+	donor.larder -= from_larder
+	recipient.larder += from_larder
+	var from_share: int = mini(TownLedger.get_share(donor, "food"), int(ceil(amount - from_larder - 0.000001)))
+	if from_share > 0:
+		TownLedger.set_share(donor, "food", TownLedger.get_share(donor, "food") - from_share)
+		TownLedger.set_share(recipient, "food", TownLedger.get_share(recipient, "food") + from_share)
 	city.influence.food_gifts += 1
 	city.influence.food_gift_units += amount

@@ -17,7 +17,21 @@ const TIER0_TO_TIER1: Dictionary = {
 	"tool_mender": "toolmaker",
 	"fish_weir": "fisher",
 	"snare_line": "hunter",
-	"grazing_pen": "herder"
+	"grazing_pen": "herder",
+	# Sprint S4c (owner D6): families take up stone work themselves, prising stone from a deposit by
+	# hand before any quarry is built.
+	"stone_pit": "quarry",
+	# Sprint S5: clay dug and fired in a clamp by hand where it lies, before a brickworks is built.
+	"clay_pit": "brickworks",
+	# IND1a (meta "ind1_cloth"; Industries): spinning and weaving by the home before a weaver's shed.
+	# Families are offered it only under the meta (FamilyInitiative.get_occupations).
+	"hand_loom": "weaver",
+	# IND1b (meta "ind1_pottery"; Industries): coiled pots fired in an open pit on the clay, before a
+	# potter's kiln. Families are offered it only under the meta (FamilyInitiative.get_occupations).
+	"firing_pit": "potter",
+	# C3a (meta "c3_iron"; IronLine): ore dug and smelted with its own charcoal in a pit hearth by the
+	# ore, before a bloomery's shaft furnace. Families are offered it only under the meta.
+	"smelting_hearth": "bloomery"
 }
 
 const DISPLAY_NAMES: Dictionary = {
@@ -28,10 +42,20 @@ const DISPLAY_NAMES: Dictionary = {
 	"fish_weir": "Fish Weir",
 	"snare_line": "Snare Line",
 	"grazing_pen": "Grazing Pen",
+	"stone_pit": "Stone Pit",
+	"clay_pit": "Clay Pit",
 	"fisher": "Fisher's Hut",
 	"hunter": "Hunter's Lodge",
 	"watch_post": "Watch Post",
-	"herder": "Herder's Fold"
+	"herder": "Herder's Fold",
+	"hand_loom": "Hand Loom",
+	"weaver": "Weaver's Shed",
+	"firing_pit": "Firing Pit",
+	"potter": "Potter's Kiln",
+	"smelting_hearth": "Smelting Hearth",
+	"bloomery": "Bloomery",
+	"well": "Well",
+	"meeting_hall": "Meeting Hall"
 }
 
 static func is_tier0(building_type: String) -> bool:

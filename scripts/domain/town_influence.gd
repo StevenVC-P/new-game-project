@@ -27,6 +27,14 @@ const RULE_PRIORITIES: String = "priorities"
 const WORK_GROUND_KEY: String = "work_ground"
 const WORK_GROUND: String = WORK_GROUND_KEY
 
+const VIEW_DIRECT: String = "direct"
+const VIEW_GATHERING: String = "gathering"
+# The view a newly founded town plays under (main.gd; "--town-view=gathering" to compare). Direct, from
+# the matched comparison in docs/PLAYER_AUTHORITY_INVESTIGATION.md (G1): under the gathering's view,
+# unattended towns did worse and good play gained a third as much, the fall-back case set out before
+# the runs. The gathering's view stays a choice in Town rules.
+const PLAYED_VIEW: String = VIEW_DIRECT
+
 var _city_ref: WeakRef = null
 var city: City:
 	get:
@@ -38,6 +46,9 @@ var enabled: bool = false
 var priority: String = ""
 var encouraged: Array[String] = []
 var store_rule: String = RULE_OPEN
+# What the player builds what they plan of (sprint S4; owner D6: the player chooses the material of
+# communal construction, families of their own). Timber unless the player chooses otherwise.
+var build_material: String = EconomyBalance.MATERIAL_TIMBER
 # The town's backing of its priority, worked out once a week (CommunityPriority.get_town_backing).
 var backing: float = 0.5
 var backing_week: int = -1
@@ -83,9 +94,22 @@ var larder_eaten_short: float = 0.0
 var household_short_days: int = 0
 var food_gifts: int = 0
 var food_gift_units: float = 0.0
-# Focused appeals standing (FocusedAppeal): good -> {"day", "producers"}; and for balance tools, how
-# many were made, answered, and decisions they tipped.
+# Focused appeals standing (FocusedAppeal), the community's asks: good -> {"day", "producers",
+# "wanted", "by", "weight", "until", "reason"}; and for balance tools, how many were made, answered,
+# and decisions they tipped.
 var appeals: Dictionary = {}
+# How families learn what the town needs (docs/PLAYER_AUTHORITY_INVESTIGATION.md):
+# VIEW_DIRECT, each family reads the whole town's state itself (the rules before 2026-11-08);
+# VIEW_GATHERING, the town's needs reach a family only as the community's asks, which the gathering
+# raises at its monthly meeting (FocusedAppeal.gather) and the player posts, sizes and withdraws.
+var town_view: String = VIEW_DIRECT
+# The day of the gathering's last meeting, and the asks the player told it to leave: good -> day.
+var gathering_day: int = -1
+var asks_set_aside: Dictionary = {}
+var asks_raised: int = 0
+# How near hunger the gathering judged the town at its last meeting (FocusedAppeal.get_food_danger):
+# under its view, what families weigh as the town's hunger until it meets again.
+var gathering_food_danger: float = 0.0
 var appeals_made: int = 0
 var appeals_answered: int = 0
 var appeals_tipped: int = 0
@@ -138,10 +162,16 @@ func get_protected_reserve() -> Dictionary:
 	for building: Building in city.buildings:
 		if building.needs_maintenance():
 			proper_workplaces += 1
-	return {
+	var reserve: Dictionary = {
 		"wood": EconomyBalance.INFLUENCE_WOOD_RESERVE,
 		"tools": maxi(EconomyBalance.INFLUENCE_TOOL_RESERVE_MIN, proper_workplaces * EconomyBalance.INFLUENCE_TOOL_RESERVE_PER_WORKPLACE),
 	}
+	# What the player's release holds back is kept from families' projects too (TownRelease).
+	for good: String in TownCompact.CATEGORY_OF.keys():
+		var held_back: int = TownRelease.get_held_back(city, good)
+		if held_back > int(reserve.get(good, 0)):
+			reserve[good] = held_back
+	return reserve
 
 # Why the stores will not fund a family's project, or "" when they will. Under the priorities rule
 # a project is funded when any of the activities it serves is encouraged: an improvement serves
@@ -155,7 +185,7 @@ func get_funding_block(cost: Dictionary, activities: Array[String], household: H
 		# First claim given by the Speaker of the Gathering stays within the Elder's rule (TownRegard).
 		if household == null or household.first_claim_until < city.construction.day or TownRegard.is_on(city):
 			return "the stores go to the community's priorities first"
-	if not city.construction.can_supply(cost, get_protected_reserve()):
+	if not city.construction.can_supply(cost, get_protected_reserve(), household):
 		return "the stores hold too little beyond what is kept back"
 	return ""
 

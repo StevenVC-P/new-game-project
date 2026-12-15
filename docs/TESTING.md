@@ -2,7 +2,7 @@
 
 Every test, balance check, and screenshot script, moved from `CLAUDE.md`. Tests extend `SceneTree` and quit with a non-zero code on failure.
 
-The Godot executable path is in the local, untracked `.godot-exe` file.
+The Godot executable path is in the local, untracked `.godot-exe` file. The commands below are the raw forms; `scripts/dev/` wraps them, finding Godot from any worktree, waiting for a process slot and printing a digest (`gate.ps1` for the gate, `godot_run.ps1 <script>` for any one script; see `scripts/dev/README.md`).
 
 ```powershell
 # Validate (headless import pass; the pre-commit gate)
@@ -10,6 +10,48 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # Run one test (tests extend SceneTree and quit with a non-zero code on failure)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_city_validation.gd
+
+# Every rules test in tests/, four at a time; one line each in test-logs/<time>/summary.txt ("-Filter quarry*" for some)
+.\scripts\run_tests.ps1
+
+# Economic foundations (docs/ECONOMIC_FOUNDATIONS_TEST_PLAN.md): the invariant checker's own test, quarries on stone
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/economy_invariants_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/quarry_deposit_validation.gd
+# The ownership ledger (S6): families' shares in the one store, who paid for a building, losses, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_ledger_validation.gd
+# The founding compact (S7): sharing at the rate, the chain rule, eating and warming from one's own, giving more
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_compact_validation.gd
+# The commons (S8): the table's reserve for families in danger, neighbours answering a hungry family, grants
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commons_validation.gd
+# The market day (S9): barter in food at the town's prices, keeps, values, selling for food any day, wealth
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_market_validation.gd
+# The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_market_validation.gd
+# The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its
+# protected reserve, its wood keeps the month it supplies (and buys ahead only under W2), workshops pay the market price for the
+# community's inputs only under their own meta community_inputs_paid (whole units, owed fractions), no trade for nothing, the card
+# names it; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
+# "[C1B] D" every N days and each market day: the community's goods against its keeps and dealings, flows by cause, prices,
+# occupations, each toolmaker family's food, keep and budget)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_market_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/c1b_trace.gd -- --environments=marginal --starts=1 --from=0 --years=1 --meta=family_market,market_work,market_worth,community_market --until=360 --every=3 > c1b.log
+# Taxing and giving back (docs/TAX_AND_RELEASE.md): stances from values, hoarders and proud families at the table and
+# hearth, the shame of taking, the release holding back for danger and from projects (divergence: --release=F, --meta=no_draw_stances)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_release_validation.gd
+# Working to need (docs/WORK_TO_NEED.md): effort stages from need and culture, a stage a month, survival first, stores
+# counted by stance, trading for what a family doesn't make (divergence: --meta=no_work_to_need)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/household_effort_validation.gd
+# Diagnostic: one divergence town under a compact, a line for each family short a day (filter for [CT])
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/compact_trace.gd -- --environment=forested --start=0 --compact=private > trace.log
+# Diagnostic (MKT2): per month, each family's food share, food keep, food budget, offers and wants, and the food paid as price (filter for [MKT2])
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/mkt2_food_probe.gd -- --environment=balanced --start=0 --compact=private --days=720 > probe.log
+# Divergence check: the same founder sets on five kinds of land, daily invariants (filter for [DIV]; "-- --survey" lists
+# the site pool). Batches and tables: run_divergence.ps1 -Label X [-Extra "--commission=quarry@360"], then
+# compare_divergence.ps1 -Base X -New Y. Run batches from a fixed-commit worktree. run.txt's last line says
+# "finished N runs" or "failed K of N runs" (non-zero exit or scripts that didn't load), plus any runs with runtime
+# script errors; the runner exits 1 when a run failed.
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --environments=forested --starts=2 --years=1 > div.log
+.\scripts\run_divergence.ps1 -Label B0 -ProjectRoot ..\ngg-ef-runs
 
 # Opening check: can 20 different towns get off the ground in two years? (filter for [OPEN])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/opening_check.gd
@@ -23,6 +65,121 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Town building: construction, travel, and families building homes on plots, on 20 real town maps
 # (write to a file, then filter for [BUILD]; piping Godot's household log stalls it on Windows)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/town_building_check.gd > building.log
+
+# Petitions and councils (docs/FAMILIES_LEAD_PLAY.md): the rules (six kinds, answers, lapsing, the pace, councils,
+# saves, and a town whose petitions lapse playing exactly as one without them)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_validation.gd
+# FL2: non-urgent petitions wait for the council and open with it, urgent ones still come as they arise, the
+# calling card's cost against a hand computation, the FL1 switches, and what waits surviving a save
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_fl2_validation.gd
+# FL3: newcomers noted on arrival and brought first to the council, the honest card, those not brought staying,
+# fl1_newcomers_on_arrival and fl1_petition_pacing restoring FL2 and FL1, and the waiting surviving a save
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/fl3_newcomers_validation.gd
+# POL1a standing policies (meta pol1a_policies): unlock at Hamlet, each rule answering or passing up, the answer
+# the player's own, institutions pausing a rule, misfires and capped reviews, no rule set playing exactly as
+# without policies, a mid-season save playing on, the Policies section, and (in the real game, about 60 s) the
+# council card's Review policies opening it through main.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_policies_validation.gd
+# POL1b village by-laws: the unlock (title plus a signal, never before Village or with policies off), the meeting
+# hall pausing by-laws when lost, conditions on up to three readings, the no fallback, the quota, the relief budget
+# (drawn down, refusing once spent, new each season), backing, callings by the cost card, misfire and review tallies,
+# a save with a budget part spent playing on, the Policies section's by-laws, and the hall in the build menu
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/village_policies_validation.gd
+# Commissioned commons, C2a (meta c2_commissions; docs/COMMISSIONING_BRIEF.md): off plays and saves as before and the
+# pages change nothing; a storehouse commissioned in an area is sited inside it the next day, the same tile and family
+# for the same town; built by families as REQUESTED_BY_TOWN; a save while it waits or is built never re-picks; no clear
+# ground keeps it open; the cap of two; an old save's player-placed storehouse; the card's text (prints [C2A] lines)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commissions_validation.gd
+# Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, policy_open, policy_closed, with
+# --meta=pol1a_policies (5 years to reach Village; TOWN lines then carry a "policies" block)
+.\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=fertile_valley,forested --starts=1 --years=2 --policies=policy --meta=pol1a_policies --compact=shared --attention-log=test-logs/pol1a" -Filter '^\[DIV\] (TOWN|SUM|INV)'
+# How often a player decides and how much play matters: matched batches with attention logs, players none, careless,
+# led, and the petition players generous, strict, wise, led_wise (divergence_check.gd options); then the tables
+.\scripts\run_divergence.ps1 -Label FLP1 -Conditions ordinary -Policies none,careless,led,generous,strict,wise,led_wise -Starts 3 -Years 5 -Extra "--compact=shared --attention-log=<dir>"
+python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5 --label=FLP1
+
+# Home ladder (docs/archive/BUILDER_DIRECTION.md): the rules, then a builder answering the homes' needs against one
+# building only homes, food, wood and tools, and with the ladder off, on 20 real town maps over three years
+# (write to a file, filter for [LADDER]; "-- --days=N --regions=N")
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_ladder_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/home_ladder_check.gd > ladder.log
+
+# Cloth and honest soft needs (IND1a, docs/INDUSTRIES.md): the rules, then matched arms with the metas
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_cloth_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --meta=ind1_needs,ind1_cloth > div.log
+
+# Pinned-md5 reference tests: a new saved field an experiment adds goes in the one list, tests/support/sprint_added_fields.gd (stripped from every reference capture), not in each test.
+# Pottery (IND1b, docs/INDUSTRIES.md): the rules and "off plays as before" (a 240-day reference town on clay,
+# tests/ind1_pottery_reference_town.gd), then the pottery probe (the growth check plus a yearly "[IND1b] Y" line:
+# pots by source, potters, jars, goods share, food spoiled, kiln wood, bricks) on a clay site with and without
+# the meta; --list-clay prints each start's clay tiles to find one
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ind1_pottery_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --list-clay --environments=balanced --starts=4 > clay.log
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/pottery_probe.gd -- --environments=balanced --starts=1 --years=3 --arrivals=4 --yearly --meta=ind1_needs,ind1_cloth,ind1_pottery,upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > pots.log
+# The growth check scores pottery too (HARN3): a "pottery" block in its YEAR, SNAP, END and SEASON lines (pots by source, wood, clay, jars, furnished homes, kilns and pits, potters, food spoiled); add --meta=ind1_needs,ind1_cloth,ind1_pottery
+
+# The iron line, C3a (IronLine, docs/TOOLS_LINE_BRIEF.md; meta c3_iron): the rules and "off plays as before" (a
+# 240-day reference town with iron by the woods, tests/iron_line_reference_town.gd, pinned on 612f730); the site
+# pool's iron (--survey prints an IRON line per site with iron and the "ore" group's size); then the smoke run on the
+# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/iron_line_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --survey > survey.log
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=iron --starts=4 --years=8 --yearly --meta=c3_iron --targets=20,100 > iron.log
+
+# Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
+# arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd
+
+# Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
+# "all off plays as before" (a 240-day reference town), then growth with the three metas against without
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=4 --arrivals=4 --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer > grow_tools2.log
+
+# The food limit's real causes (FOOD2, docs/sprint/briefs/FOOD1_food_limit.md): the rules per meta and "all off plays as
+# before" (a 240-day reference town, tests/food_limit_reference_town.gd), then a FOOD1 seed with metas 2 and 3 against without
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/food_limit_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --from=3 --years=3 --arrivals=4 --yearly --targets=20,100,500 --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review > grow_food2.log
+
+# A tool reserve for upkeep (TOOLR, meta tool_reserve; docs/sprint/briefs/TOOLR_tool_reserve.md): the rules and "off plays as
+# before" (a 240-day reference town, tests/tool_reserve_reference_town.gd), then the drain probe (a season line "[TOOLR] S":
+# tools by sink, upkeeps paid and missed, toolmakers' days short of wood, community and families' tools and wood) without and with
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tool_reserve_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/tool_drain_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,vacant_not_producer,tool_reserve > toolr.log
+
+# HARN2: add --seasonal for a SEASON line a season (farms and workplaces by hand, firewood, cold family-days, food stores, clothing); a --yearly YEAR line also carries departures and deaths by cause, shelter and clothing, and LIMIT detects a "collapse" (a third of the people gone in a year)
+# The community buys wood (WOOD1, meta community_buys_wood; the WOOD1 section of docs/sprint/briefs/TOOLR_tool_reserve.md): the
+# rules and "off plays as before" (TOOLR's reference town), then the wood market probe (a month line "[WOOD1] M": the toolmakers'
+# wood, keeps, wants and food budgets, families' offers, what cleared) with the TOOLS2 metas and tool_reserve, without and with
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_wood_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/wood_market_probe.gd -- --environments=balanced --starts=1 --from=1 --years=4 --arrivals=4 --yearly --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,tool_reserve,community_buys_wood > wood1.log
+
+# A family's own wood (WOOD2 slices 1-2 and 2c, meta wood_reckoning; docs/sprint/briefs/WOOD2_scarcity_value.md): the gap, make/buy/draw costs and culture terms, saved plans, the side-work, waiting-risk and market wiring, wood's price with no clamp, planning horizons by values, and surplus shared or given
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/wood_reckoning_validation.gd
+
+# Winter wood (FUEL1, metas fuel_card_shows_holders, hearths_warm_in_part, fuel_reserve_ahead; BOOM1 fixes 0, 1, 3, 4 in
+# docs/sprint/briefs/BOOM1_boom_bust.md): the rules, the harness readings, and "off plays as before" (an autumn-and-winter
+# reference town, tests/winter_wood_reference_town.gd, and TOOLR's); then the boom smoke, FIX arm without and with the metas.
+# growth_pressure_check's stores now give wood and fuel days by owner, SEASON lines the tools made, and LIMIT "cold_hearths"
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_wood_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --from=1 --starts=1 --years=6 --arrivals=4 --yearly --seasonal --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review,fuel_card_shows_holders,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood > grow_fuel1.log
+
+# Winter options (WIN1a, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md): W1, W2 and W4 as saved fields (the metas of the same names still turn them on), their unlock signals, locked/off/on/paused states, partial warming by stance (meta hearths_warm_by_stance), warmth counters and cold reasons, the saves, and "off plays as before" (FUEL1's and TOOLR's reference towns)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_options_validation.gd
+
+# The community's wood (WIN1b, WinterOptions and TownMarket; the same brief): the keep, selling beyond it for food (never below it, goods stay in the store, buying wins the month), bartering for a chosen good at the market's relative prices (goods conserved, no food moves), the sell and barter signals, and donating a month of a hearth's wood (judged only with social life on)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_community_wood_validation.gd
+
+# Winter stores card (WIN1c and WOOD2 slice 3, SidebarWinterStores): each option's row state (locked, off, on, paused), what it does and costs now and whether it is working or misfiring, the switches and the actions they send, the unlock notice and fuel card pointer, a family's warmth and cold-home reason, the wood plan lines (only with wood_reckoning on), Give firewood, and that building the pages changes nothing
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_stores_sidebar_validation.gd
+
+# Winter stores screenshots at 1920x1080 and 1366x768: the Overview notice, the Community page's options, a family's page (needs a window; use scripts/dev/godot_run.ps1 -Windowed)
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/winter_stores_capture.gd -- <output_dir>
+
+# Water and wells (URB1a, meta urb1_water; docs/sprint/briefs/URB1_urban_pressures.md): the rules and "off plays as before" (the
+# IND1a reference town), then growth off against on, without wells and with the well-digging stand-in (SNAP's "water" block;
+# its step-0 estimate reads the kept errand routes, "game" what the game charged)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_water_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --starts=1 --years=3 --arrivals=4 --meta=upkeep_tools_reach,workshop_inputs_at_market,vacant_not_producer,urb1_water --wells=dig > grow_water.log
 
 # Family influence prototype (docs/FAMILY_INFLUENCE_PROTOTYPE.md): the rules, then direct building against
 # families developing their own work on 20 real town maps (write to a file, filter for [INFL]; "-- --years=N")
@@ -78,10 +235,22 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # (filter for [OCC]; "-- --years=N --sites=N --from=K --priority=investment"); and a copy of a saved game's town replayed under a
 # mode, every work decision traced with the priority's part ("--no-priority" clears it; filter for [REPLAY])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/autonomous_occupations_validation.gd
-# Player agency (docs/PLAYER_AGENCY_AUDIT.md): the towns under kinds of player acting only on what the game shows, through its
+# Player agency (docs/archive/PLAYER_AGENCY_AUDIT.md): the towns under kinds of player acting only on what the game shows, through its
 # controls (none, informed, informed_priority/_commission/_woods, late, inappropriate); "--seed=N --trace" prints one town's
 # timeline (warnings, the player's acts, every family's choice and review with reasons; filter for [TRACE], else [INT])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/intervention_check.gd -- --conditions=stressed --policies=none,informed > int.log
+
+# The community's asks and the gathering's view (docs/PLAYER_AUTHORITY_INVESTIGATION.md): the rules, then matched
+# batches of the divergence check under each view ("--town-view=direct|gathering"; players leader and overask)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_asks_validation.gd
+.\scripts\run_divergence.ps1 -Label G1-gathering -Conditions ordinary -Policies none,attentive,homes,leader,overask -Starts 3 -Extra "--town-view=gathering"
+# Founding preparation and keeping a family at its work (docs/FOUNDING_AND_LEADERSHIP.md): the rules, then the players
+# careless, prepared and led on the same sites and founders; tests/sim/summarize_authority.py summarizes the batch
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_leadership_validation.gd
+.\scripts\run_divergence.ps1 -Label F1 -Conditions ordinary -Policies none,careless,prepared,led -Starts 3
+# The founding site's assessment (GEO1b; what the land means, against the last site): rules on two hand-built sites, then the window
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/site_assessment_validation.gd
+.\scripts\dev\godot_run.ps1 tests/visual/founding_assessment_capture.gd -Windowed -ScriptArgs "<output_dir>"
 # Gameplay regression: a viable founding (seed 20261102) must come through its year, and the sidebar test's founding
 # (20261101) must fail for hunger, families leaving only after the stores ran out; both stay consistent day by day, and the
 # failing town saved mid-decline loads and plays on identically (own save folder). "-- --probe=1,2,3" prints seeds' years.
@@ -128,6 +297,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Multi-year settlement run, yearly report (filter output for [SIM])
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/settlement_growth_run.gd
 
+# Growth pressure (SCALE1): towns grown toward 20/100/500/2,000 people, a snapshot of what is hard at each size, and the first binding limit (write to a file, filter for [GROW]; "-- --years=N --targets=a,b --arrivals=K --repeat", options in its header). Readings give back the game's caches they fill. YEAR/SNAP report food made against eaten over 90 days (_90d, always winter at a year's end) and over 365 days (_365d); the growth stand-in tills as the steward does unless "--till=none" (TOOLS2), so --targets never changes a town's END line
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=balanced --starts=1 --years=8 --arrivals=4 > grow.log
+
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/benchmarks/household_sim_benchmark.gd
 
@@ -161,6 +333,10 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Town map: generator (determinism, follows the region, floors) and the view in the real flow (fit, coordinates, click/drag/wheel)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_map_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_map_view_validation.gd
+# Map lenses (docs/TOWN_MAP.md, Lenses): each lens's tiles, values and summary on a small town, reading changes nothing,
+# the view reads only on a change or a new day, Z cycles them in the real game and Esc closes; screenshots need a window
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_lenses_validation.gd
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/town_lens_capture.gd -- <output_dir>
 
 # Town sidebar (docs/TOWN_UI.md): layout, every page from a new and a grown town without changing it, attention from state,
 # tabs, wheel, buttons and family focus by real clicks, the footer, every shortcut the Planning page lists, starting land at

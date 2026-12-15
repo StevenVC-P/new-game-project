@@ -25,6 +25,9 @@ const STUCK_WOOD_DAYS: int = 60
 
 # Building kinds that could not find a valid spot on the map at least once.
 var blocked_by_map: Dictionary = {}
+# Time spent in the town's own daily tick, apart from this player's work (microseconds; the
+# divergence check reports it).
+var tick_usec: int = 0
 
 # scenario: see opening_check.gd (prebuild, never, not_before, idle_until, max_count), plus, on a
 # town map, "homes_on_plots" (set aside residential plots and let families build their own homes
@@ -83,7 +86,9 @@ func play(city, scenario: Dictionary, days: int) -> Dictionary:
 		var month_before: int = calendar.current_month
 		var season_before: String = calendar.get_current_season()
 		calendar.advance_day()
+		var tick_started: int = Time.get_ticks_usec()
 		city.tick()
+		tick_usec += Time.get_ticks_usec() - tick_started
 		if calendar.current_month != month_before:
 			city.advance_household_lifecycle_month(0)
 		if calendar.get_current_season() != season_before:
@@ -113,7 +118,9 @@ func play(city, scenario: Dictionary, days: int) -> Dictionary:
 		if scenario.has("each_day"):
 			(scenario["each_day"] as Callable).call(city, day, self)
 		if scenario.get("hard_winter", false) and day == HARD_WINTER_DAY:
-			city.resources["food"] = mini(int(city.resources["food"]), int(city.resources["food_consumption_rate"]) * HARD_WINTER_FOOD_DAYS)
+			var food_before: int = int(city.resources["food"])
+			city.resources["food"] = mini(food_before, int(city.resources["food_consumption_rate"]) * HARD_WINTER_FOOD_DAYS)
+			city.record_flow("food", "disrupted", int(city.resources["food"]) - food_before)
 		if scenario.get("unfair", false) and day >= UNFAIR_FIRST_DAY and (day - UNFAIR_FIRST_DAY) % UNFAIR_INTERVAL_DAYS == 0:
 			if not scenario.get("brief", false) or day < BRIEF_UNFAIR_DAYS:
 				favour_least_deserving(city)
@@ -400,9 +407,49 @@ func choose_build(city, scenario: Dictionary, day: int) -> String:
 	# Once the town has grown past its founders, a fold for the clothing need (wool).
 	if idle_labor and int(counts.get(Building.BUILDING_HERDER, 0)) == 0 and city.households.size() >= HERDER_FROM_HOUSEHOLDS and not city.local_map.is_empty():
 		wants.append(Building.BUILDING_HERDER)
+	# "answer_needs": once the basics above are in hand, a builder answers what the town's homes
+	# lack (HomeLadder).
+	if scenario.get("answer_needs", false) and HomeLadder.is_on(city):
+		var answer: String = answer_home_needs(city, scenario, day, counts, idle_labor)
+		if answer != "":
+			wants.append(answer)
 	for want: String in wants:
 		if allowed(want, scenario, day, counts):
 			return want
+	return ""
+
+# The building that answers the need most homes lack, if one is due: homes on plots, food, more
+# woodcutters for the hearths, a toolmaker or more proper work, a fold for wool, a carver for
+# household goods; workplaces only while a family is free to work them.
+func answer_home_needs(city, scenario: Dictionary, day: int, counts: Dictionary, idle_labor: bool) -> String:
+	var homes: int = city.households.size()
+	for entry: Dictionary in HomeLadder.get_needs(city):
+		match str(entry["need"]):
+			HomeLadder.HOUSED:
+				if int(counts.get("house", 0)) < homes + 1:
+					return "house"
+			HomeLadder.FED:
+				if idle_labor:
+					return choose_food(city, scenario, day, counts)
+			HomeLadder.WARM:
+				# Another woodcutter only when the store won't see the hearths through the coming season.
+				if idle_labor and float(city.resources["wood"]) < TownFuel.get_need_over(city, 90) and int(counts.get("woodcutter", 0)) < 1 + homes / 6:
+					return "woodcutter"
+			HomeLadder.TOOLS:
+				if idle_labor:
+					return "toolmaker" if int(city.resources["tools"]) < 10 and int(counts.get("toolmaker", 0)) < 1 + homes / 10 else choose_food(city, scenario, day, counts)
+			HomeLadder.CLOTHING:
+				if idle_labor and int(counts.get(Building.BUILDING_HERDER, 0)) < 1 + homes / 20:
+					return Building.BUILDING_HERDER
+			HomeLadder.GOODS:
+				# A carver uses a tool for every item (two a day, against a toolmaker's one): a careful
+				# builder keeps two toolmakers for each carver, and a store of tools besides.
+				var carvers: int = int(counts.get(Building.BUILDING_CARVER, 0))
+				if idle_labor and carvers < 1 + homes / 15:
+					if int(counts.get("toolmaker", 0)) < 2 * (carvers + 1) + homes / 10:
+						return "toolmaker"
+					if int(city.resources["tools"]) >= 30:
+						return Building.BUILDING_CARVER
 	return ""
 
 # Food from the land where it is good (docs/FIRST_STAGE_LOOP.md, Geography): a fisher's hut on a

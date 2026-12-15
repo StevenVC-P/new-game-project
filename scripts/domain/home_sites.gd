@@ -23,6 +23,7 @@ extends RefCounted
 # | Room around the home | families wanting a fenced yard, prizing their own holdings, or proud of their hearth |
 # | The land for its calling | a farming family wants fertile land near, and not to build on it; woodcutters woods; fishers water |
 # | Stores and roads | everyone a little: the walk for supplies, a road at the door |
+# | Water at hand | under urb1_water (URB1a, TownWater): everyone, by the walk to drinking water times its daily trips |
 # | Safety | ground beside a river or lake that floods, and woods' edge: cautious families avoid them, daring ones do not mind |
 # | Preferred land | the gathering's hope, heeded by how receptive the family is (FamilyInitiative.get_receptiveness) |
 #
@@ -43,7 +44,7 @@ const TOOL_NAMES: Dictionary = {TOOL_LAND: "Residential land", TOOL_PREFERRED: "
 # What may be planned on residential land (owner, 2026-10-31): homes and huts, plots, roads, and
 # communal infrastructure (COMPATIBLE); never a private workplace. A shared work takes the room a
 # home would have had, as it would anywhere: setting it among homes is a planning trade-off.
-const COMPATIBLE: Array[String] = [Building.BUILDING_STOREHOUSE]
+const COMPATIBLE: Array[String] = [Building.BUILDING_STOREHOUSE, Building.BUILDING_WELL, Building.BUILDING_MEETING_HALL]
 
 static func is_compatible(building_type: String) -> bool:
 	if building_type == TownConstruction.PLOT or building_type == TownConstruction.ROAD:
@@ -54,7 +55,7 @@ static func is_compatible(building_type: String) -> bool:
 const ROUGH_KEEP: int = 64
 const SHORTLIST: int = 8
 # The considerations that depend only on distances (get_rough_score ranks every site by them).
-const DISTANCE_FACTORS: Array[String] = ["work", "kin", "friends", "rivals", "heart", "stores", "preferred"]
+const DISTANCE_FACTORS: Array[String] = ["work", "kin", "friends", "rivals", "heart", "stores", "water", "preferred"]
 const NEIGHBOUR_RADIUS: int = 5
 const MAX_NEIGHBOURS: int = 6
 const RIVAL_RADIUS: float = 6.0
@@ -105,6 +106,33 @@ static func count_room(city: City) -> int:
 			if get_land(city, tile) != LAND_NONE and city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
 				count += 1
 	return count
+
+# The block of 7x7 tiles a player would set aside for homes when room runs short: the most open
+# spots for a home, fewest on fertile land, nearest the stockpile. Vector2i(-1, -1) when no block
+# holds at least 12 spots. Its origin; the block runs to origin + (6, 6).
+static func find_home_block(city: City) -> Vector2i:
+	city.logistics.ensure_ready()
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var size: Vector2i = city.logistics.map_size()
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = -INF
+	for y in range(0, size.y - 6, 2):
+		for x in range(0, size.x - 6, 2):
+			var room: int = 0
+			var fields: int = 0
+			for yy in range(y, y + 7):
+				for xx in range(x, x + 7):
+					var tile: Vector2i = Vector2i(xx, yy)
+					if get_land(city, tile) != LAND_NONE:
+						continue
+					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
+						room += 1
+						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
+			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5
+			if room >= 12 and score > best_score:
+				best_score = score
+				best = Vector2i(x, y)
+	return best
 
 # A new town's modest starting residential land (owner, 2026-10-31: doing nothing must not be fatal
 # for want of land, nor should it get an optimized layout): a square block a few tiles off the
@@ -272,6 +300,10 @@ static func get_context(city: City, household: Household) -> Dictionary:
 		"caution": maxi(0, -HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)),
 		"receptive": float(FamilyInitiative.get_receptiveness(household, city)["factor"]),
 		"stores": logistics.get_store_tiles(),
+		# Under urb1_water only (TownWater): whether the town has any drinking water to weigh, and the
+		# family's trips to it a day; the distance is TownErrands.get_water_distance, a table per layout.
+		"water": TownWater.is_on(city) and not city.errands.get_water_sources().is_empty(),
+		"water_trips": TownWater.get_trips(household.total_population),
 	}
 
 # The distance terms of get_terms (DISTANCE_FACTORS), straight-line, as one number: cheap enough to
@@ -291,6 +323,8 @@ static func get_rough_score(city: City, tile: Vector2i, context: Dictionary) -> 
 		score += -float(context["heart_pull"]) * here.distance_to(Vector2(city.logistics.map_size()) * 0.5)
 	if not (context["stores"] as Array).is_empty():
 		score += -0.2 * nearest(here, context["stores"])
+	if bool(context["water"]):
+		score += -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * city.errands.get_water_distance(tile)
 	if get_land(city, tile) == LAND_PREFERRED:
 		score += FamilyInitiative.ENCOURAGE_WEIGHT * float(context["receptive"])
 	return score
@@ -341,6 +375,8 @@ static func get_terms(city: City, household: Household, tile: Vector2i, context:
 	var stores: Array = context["stores"]
 	if not stores.is_empty():
 		add(terms, "stores", -0.2 * nearest(here, stores), "near the stores", "farther from the stores")
+	if bool(context["water"]):
+		add(terms, "water", -EconomyBalance.WATER_SITE_WEIGHT * float(context["water_trips"]) * city.errands.get_water_distance(tile), "with water at hand", "far from water")
 	if near_kind(city, tile, DOOR_ROAD, "road"):
 		add(terms, "road", 1.0, "on a road", "off the roads")
 	var caution: int = context["caution"]

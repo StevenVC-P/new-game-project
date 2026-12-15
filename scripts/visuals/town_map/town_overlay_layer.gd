@@ -93,6 +93,24 @@ func draw_pennant(city: City, house: Building, index: int) -> void:
 	draw_line(base, top, TownMapStyle.COLOR_TIMBER_DARK, 0.6, true)
 	var color: Color = TownMapStyle.preference_color(city.get_household_preference_for_building(index))
 	draw_colored_polygon(PackedVector2Array([top, top + Vector2(4.6, 1.3), top + Vector2(0.0, 2.8)]), color)
+	if HomeLadder.is_on(city):
+		draw_home_rung(city.get_household_for_building_id(index), rect)
+
+# How the home lives (HomeLadder): a gold pip for each rung above settlers, amber while it slips.
+const COLOR_RUNG: Color = Color(0.98, 0.84, 0.34)
+const COLOR_RUNG_SLIPPING: Color = Color(0.95, 0.52, 0.22)
+const RUNG_PIP_PX: float = 3.2
+
+func draw_home_rung(household: Household, rect: Rect2) -> void:
+	if household == null or household.ladder_rung <= HomeLadder.SETTLERS:
+		return
+	var radius: float = px(RUNG_PIP_PX)
+	var color: Color = COLOR_RUNG_SLIPPING if household.ladder_short_months > 0 else COLOR_RUNG
+	for pip in range(household.ladder_rung):
+		var center: Vector2 = Vector2(rect.end.x - radius * (1.4 + 2.6 * pip), rect.position.y + radius * 1.4)
+		draw_circle(center + Vector2(px(0.8), px(1.0)), radius, RegionMapStyle.COLOR_SHADOW)
+		draw_circle(center, radius, TownMapStyle.COLOR_BADGE_RIM)
+		draw_circle(center, radius * 0.7, color)
 
 func draw_walkers(city: City) -> void:
 	refresh_walker_paths(city)

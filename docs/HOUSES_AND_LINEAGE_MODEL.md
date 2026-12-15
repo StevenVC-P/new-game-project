@@ -1,5 +1,7 @@
 # Houses And Lineage Model
 
+> **Superseded in direction (2026-11-07).** Prominent families that emerge from their influence and the people they represent replace Houses as the general model (`GAME_VISION.md`, Families At Scale). This doc is revised in roadmap Phase 3, when inheritance and estate division are decided. Until then it is history, not a design to build on.
+
 Firm owner decisions on what families become as society scales (2026-10-19). Sits under `docs/GAME_VISION.md`. This model is the foundation that wealth, culture, and influence attach to at town scale and above, and it defines the Grouped simulation level in `docs/SIMULATION_SCALE_MODEL.md`.
 
 Items marked **Default** were set during planning to complete the model; the owner can change them without reopening the rest.
@@ -10,7 +12,7 @@ Items marked **Default** were set during planning to complete the model; the own
 
 - A founding family has children. Those children form households, and their children form more. Together they are a **lineage**.
 - When a lineage is large enough, and the settlement is large enough, its member households **collapse into a House**: one entity that carries the lineage's name, its families' combined values, trades, and wealth.
-- A House is both the social idea and the simulation shortcut. Collapsing lineages is how a growing settlement stays inside the household budget measured in `docs/HOUSEHOLD_SIM_BENCHMARK.md`.
+- A House is both the social idea and the simulation shortcut. Collapsing lineages is how a growing settlement stays inside the household budget measured in `docs/archive/HOUSEHOLD_SIM_BENCHMARK.md`.
 
 Houses rise mainly through **procreation**: families that have many children, whose children found families of their own. Wealth does not decide whether a House exists; it decides how strong the House is. A large, poor farming clan and a small, rich merchant House can exist side by side.
 

@@ -22,7 +22,19 @@ const BUILDING_SCULPTOR: String = "sculptor"
 const BUILDING_CARVER: String = "carver"
 const BUILDING_TILEWORKS: String = "tileworks"
 const BUILDING_PAVER_YARD: String = "paver_yard"
+# IND1a (meta "ind1_cloth"; Industries).
+const BUILDING_WEAVER: String = "weaver"
+# IND1b (meta "ind1_pottery"; Industries).
+const BUILDING_POTTER: String = "potter"
+# C3a (meta "c3_iron"; IronLine): the bloomery, and the smelting hearth it starts as.
+const BUILDING_BLOOMERY: String = "bloomery"
+const BUILDING_SMELTING_HEARTH: String = "smelting_hearth"
 const BUILDING_STOREHOUSE: String = "storehouse"
+# URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
+const BUILDING_WELL: String = "well"
+# POL1b (TownPolicies): the meeting hall, the commons where the village's by-laws are kept. Nobody
+# works it; it holds no goods and has no effect on families of its own.
+const BUILDING_MEETING_HALL: String = "meeting_hall"
 const WORK_PREF_NEUTRAL: String = "neutral"
 const ASSIGNMENT_NONE: String = "none"
 const ASSIGNMENT_AUTO: String = "auto"
@@ -52,19 +64,33 @@ var receives_maintenance: bool = true
 var output_carry: float = 0.5
 # A fence round a field keeps everyone but its own family out (TownLogistics).
 var fenced: bool = false
+# A grain field's crop growing toward harvest, and the harvest's fraction not yet a whole unit
+# (TownHarvest, sprint S11; only under the comparison switch "farming_year").
+var standing_crop: float = 0.0
+var harvest_owed: float = 0.0
+# A herder's fold's flock, in head; -1 until the fold is first worked (TownLand, sprint S14).
+var flock: float = -1.0
 # A proper workplace short of tools keeps its building and works by hand, at tier 0's pace, instead
 # of standing idle (influence prototype; City.set_hand_method_fallback). Off: today's rules.
 var works_by_hand_without_tools: bool = false
 # For work that lives off the land (TownLand): the best share of a full yield its water, woods or
 # pasture has given while worked, so a failing livelihood can be told apart from a poor site.
 var peak_land_yield: float = 0.0
+# What it is built of (EconomyBalance, Building materials; sprint S4): timber, stone or dressed stone.
+# Older saves' buildings are timber.
+var material: String = EconomyBalanceScript.MATERIAL_TIMBER
+# Who paid for its materials, {good: {payer id: amount}} (TownLedger; sprint S6). Empty for
+# everything built before: that was paid from the common store.
+var funded: Dictionary = {}
+# The working family's fraction of a unit of output not yet credited (TownCompact.deliver_output).
+var share_carry: float = 0.0
 
 func _init(building_id: int = -1, building_type: String = BUILDING_HOUSE, tile_pos: Vector2i = Vector2i.ZERO, footprint_size: Vector2i = Vector2i(2, 2)):
 	id = building_id
 	type = building_type
 	tile = tile_pos
 	size = footprint_size
-	if is_house() or is_store():
+	if is_house() or is_store() or is_well() or is_meeting_hall():
 		required_workers = 0
 
 func is_house() -> bool:
@@ -74,8 +100,19 @@ func is_house() -> bool:
 func is_store() -> bool:
 	return type == BUILDING_STOREHOUSE
 
+# A well is drinking water for the families around it (TownWater): nobody works it.
+func is_well() -> bool:
+	return type == BUILDING_WELL
+
+func is_meeting_hall() -> bool:
+	return type == BUILDING_MEETING_HALL
+
+# A common work nobody works or waits for (a well, the meeting hall): no family claims its site.
+static func is_unclaimed_type(building_type: String) -> bool:
+	return building_type == BUILDING_WELL or building_type == BUILDING_MEETING_HALL
+
 func is_production_building() -> bool:
-	return not is_house() and not is_store()
+	return not is_house() and not is_store() and not is_well() and not is_meeting_hall()
 
 func is_tier0() -> bool:
 	return BuildingTiersScript.is_tier0(type)
@@ -132,7 +169,14 @@ func toggle_maintenance():
 	receives_maintenance = not receives_maintenance
 
 func get_maintenance_interval() -> int:
-	return EconomyBalanceScript.get_maintenance_interval(type)
+	var interval: int = EconomyBalanceScript.get_maintenance_interval(type)
+	# Stone lasts longer between repairs.
+	if EconomyBalanceScript.is_stone_material(material):
+		interval = int(round(float(interval) * EconomyBalanceScript.STONE_UPKEEP_FACTOR))
+	return interval
+
+func is_stone() -> bool:
+	return EconomyBalanceScript.is_stone_material(material)
 
 func get_maintenance_tool_cost() -> int:
 	return EconomyBalanceScript.MAINTENANCE_TOOL_COST

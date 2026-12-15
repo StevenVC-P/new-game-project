@@ -18,6 +18,9 @@ const TOOL_KEYS: Dictionary = {
 	"hunter": "U", "watch_post": "O", "herder": "H", "plot": "P", "clear_woods": "C", "protect_woods": "V", "till_land": "F",
 	"road": "G", "work_ground": "K", "residential": "N",
 }
+# The key that cycles the map's lenses (TownLenses), mirroring main.gd's KEY_Z; not a tool, so
+# tests/town_lenses_validation.gd presses it rather than the shortcut test above.
+const LENS_KEY: String = "Z"
 const DESIGNATIONS: Array[String] = [TownConstruction.PLOT, TownInfluence.WORK_GROUND, TownWoodland.CLEAR, TownWoodland.PROTECT, TownFarmland.TILL]
 # Communal infrastructure: what families leading their own work still look to the community for.
 const SHARED_WORKS: Array[String] = [TownConstruction.ROAD, Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]
@@ -34,6 +37,9 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "text", "text": "You plan what the community holds in common. Families build their own homes and choose their own work.", "muted": true})
 	else:
 		blocks.append({"kind": "text", "text": "Classic rules: you plan every building, and families build them.", "muted": true})
+	# Commissioned commons (C2a, TownCommissions): first, so the council's button lands on it.
+	if TownCommissions.is_on(city):
+		blocks.append_array(get_commission_blocks(city))
 
 	blocks.append({"kind": "heading", "text": "Designate", "note": "where things may go"})
 	if city.influence.enabled:
@@ -43,12 +49,17 @@ static func build(context: Dictionary) -> Array:
 			continue
 		blocks.append(get_designation_card(city, designation, placing and tool == designation))
 
+	blocks.append(get_material_card(city))
+
 	if city.influence.enabled:
 		# Families lead: land and what the community holds in common come first; placing a family's
 		# building directly stays possible, folded away as an optional commission.
 		blocks.append({"kind": "heading", "text": "Shared works", "note": "paid from the stores"})
 		blocks.append({"kind": "text", "text": "Roads, stores and the watch serve everyone. Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return SHARED_WORKS.has(id), false))
+		blocks.append_array(get_well_blocks(city, tool, placing))
+		blocks.append_array(get_meeting_hall_blocks(city, tool, placing))
+		blocks.append({"kind": "text", "text": "A storehouse shortens the carrying of workplaces near it, and keeps up to %d food dry: food under its roof spoils at %d%% of the open rate (%d%% of the store is covered now)." % [roundi(EconomyBalance.STOREHOUSE_FOOD_KEPT), roundi(EconomyBalance.STOREHOUSE_SPOIL_FACTOR * 100.0), roundi((1.0 - TownFood.get_kept_factor(city)) / (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR) * 100.0)], "muted": true})
 		var private: Array = [{"kind": "text", "text": "Families build their own homes and choose their own work. Commissioning places a building for them, paid from the stores, for when one is wanted just there.", "muted": true}]
 		private.append_array(get_catalog_rows(city, tool, placing, func(id: String) -> bool: return not SHARED_WORKS.has(id), true))
 		blocks.append({"kind": "gap", "size": 4.0})
@@ -57,6 +68,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "heading", "text": "Commission", "note": "paid from the stores"})
 		blocks.append({"kind": "text", "text": "Families do the building, carrying materials from the stores.", "muted": true})
 		blocks.append_array(get_catalog_rows(city, tool, placing, func(_id: String) -> bool: return true, true))
+		blocks.append_array(get_well_blocks(city, tool, placing))
 	blocks.append({"kind": "text", "text": "A dot: the stores can supply it now. A triangle: it waits for materials.", "muted": true})
 
 	if city.influence.enabled:
@@ -68,11 +80,60 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_project_blocks(city))
 
 	var keys: Array = []
-	for line: String in ["1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", "Space pauses; I switches the town's rules"]:
+	for line: String in ["1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})
 	return blocks
+
+# Commissioned commons (C2a; docs/COMMISSIONING_BRIEF.md): the player names the work and an area,
+# never a tile. Each area's button shows its clear sites today and, pointed at, lights the area on the
+# map (main.gd reads the hovered button's "lens"); commissions waiting to be sited are listed under it,
+# and ones being built are in Underway.
+const COMMISSION_PURPOSE: Dictionary = {Building.BUILDING_STOREHOUSE: "Keeps food dry under its roof, and shortens the carrying of the workplaces near it."}
+
+static func get_commission_blocks(city: City) -> Array:
+	var blocks: Array = []
+	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "families site it"})
+	blocks.append({"kind": "text", "text": "Name the work and roughly where. A family chooses the spot within the area, and builders raise it from the stores as for any site. Point at an area to see it on the map.", "muted": true})
+	var open: int = TownCommissions.count_open(city)
+	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
+	for work: String in TownCommissions.WORKS:
+		var material: String = city.construction.resolve_material(work, ConstructionProject.REQUESTED_BY_PLAYER, "")
+		var cost: Dictionary = EconomyBalance.get_build_cost(work, material)
+		var work_days: float = EconomyBalance.get_build_work_days(work, material)
+		var buttons: Array = []
+		for area: String in TownCommissions.AREAS:
+			var count: int = TownCommissions.get_known_sites(city, work, area).size()
+			buttons.append({"text": "%s (%d)" % [TownCommissions.AREA_BUTTONS[area], count], "enabled": count > 0 and not full, "action": {"action": "commission", "work": work, "area": area, "lens": TownCommissions.get_lens(work, area)}})
+		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "Each area's number is its clear sites today."]
+		if full:
+			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
+		blocks.append({"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
+			str(COMMISSION_PURPOSE.get(work, "")),
+			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2})
+	for record: Dictionary in TownCommissions.get_open(city):
+		if str(record["state"]) != TownCommissions.WAITING:
+			continue
+		var card: Dictionary = TownCommissions.get_card(city, record)
+		blocks.append({"kind": "card", "title": card["title"], "tag": "waiting", "tone": SP.TONE_CAUTION if str(record["obstacle"]) != "" else SP.TONE_INFO, "lines": card["lines"], "buttons": [{"text": "Withdraw it", "action": {"action": "withdraw_commission", "id": int(record["id"])}}]})
+	return blocks
+
+# What the buildings the player plans are built of (sprint S4; owner D6: the player chooses for
+# communal construction, families for their own). Fields and hand work are timber whatever is chosen.
+const MATERIAL_NAMES: Dictionary = {"timber": "Timber", "stone": "Stone", "dressed_stone": "Dressed stone", "brick": "Brick"}
+
+static func get_material_card(city: City) -> Dictionary:
+	var chosen: String = city.influence.build_material
+	var house: Array[String] = []
+	for material: String in EconomyBalance.MATERIALS:
+		house.append("%s %s" % [MATERIAL_NAMES[material], cost_text(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE, material))])
+	var lines: Array = ["What the buildings you plan are built of. Stone takes longer to raise but needs fewer tools to keep up, and a stone home less firewood. Families choose for their own homes and work."]
+	var muted: Array = ["A house: " + "; ".join(house), "In store: %d stone blocks, %d masonry, %d bricks" % [int(city.resources.get("stone_blocks", 0)), int(city.resources.get("masonry", 0)), int(city.resources.get("bricks", 0))]]
+	var buttons: Array = []
+	for material: String in EconomyBalance.MATERIALS:
+		buttons.append({"text": MATERIAL_NAMES[material], "toggle": true, "active": chosen == material, "action": {"action": "set_build_material", "material": material}})
+	return {"kind": "card", "title": "Building material", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
 
 # Land set aside for homes (HomeSites): families choose their own sites on it, by what they value;
 # preferred land is the community's hope, which receptive families heed more. No workplace may be
@@ -107,13 +168,37 @@ static func get_catalog_rows(city: City, tool: String, placing: bool, include: C
 			current_category = category
 			blocks.append({"kind": "gap", "size": 4.0})
 			blocks.append({"kind": "text", "text": category, "muted": true})
-		var cost: Dictionary = EconomyBalance.get_build_cost(id)
-		var ready: bool = city.construction.can_supply(cost)
-		var row: Dictionary = {"kind": "row", "label": str(entry["display_name"]), "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
-		if TOOL_KEYS.has(id):
-			row["key"] = TOOL_KEYS[id]
-		blocks.append(row)
+		blocks.append(get_tool_row(city, id, str(entry["display_name"]), tool, placing))
 	return blocks
+
+# With standing policies on (POL1b, TownPolicies): the meeting hall, the commons the village's by-laws
+# need, which only the player places. Without policies there are no by-laws to keep, so it isn't offered.
+static func get_meeting_hall_blocks(city: City, tool: String, placing: bool) -> Array:
+	if not TownPolicies.is_on(city):
+		return []
+	var standing: bool = TownPolicies.has_meeting_hall(city)
+	return [
+		get_tool_row(city, Building.BUILDING_MEETING_HALL, BuildingTiers.get_display_name(Building.BUILDING_MEETING_HALL), tool, placing),
+		{"kind": "text", "text": "The meeting hall is where the village keeps its by-laws (Community page, Policies): from Village, rules with several conditions, an answer when they don't hold, a newcomer quota, backing work and callings. Without one they pause. %s" % ("The town has one." if standing else "The town has none yet."), "muted": true},
+	]
+
+# One building's row: its cost under the player's material, whether the stores can supply it, its key.
+static func get_tool_row(city: City, id: String, display_name: String, tool: String, placing: bool) -> Dictionary:
+	var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
+	var ready: bool = city.construction.can_supply(cost)
+	var row: Dictionary = {"kind": "row", "label": display_name, "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
+	if TOOL_KEYS.has(id):
+		row["key"] = TOOL_KEYS[id]
+	return row
+
+# Under urb1_water (URB1a, TownWater): the well, a common work only the player places.
+static func get_well_blocks(city: City, tool: String, placing: bool) -> Array:
+	if not TownWater.is_on(city):
+		return []
+	return [
+		get_tool_row(city, Building.BUILDING_WELL, BuildingTiers.get_display_name(Building.BUILDING_WELL), tool, placing),
+		{"kind": "text", "text": "A well is drinking water for the homes around it: each family walks to its nearest water every day, and the walk comes out of its working day. One well serves %d people before they queue; a hill takes twice the digging." % EconomyBalance.WELL_PEOPLE, "muted": true},
+	]
 
 static func get_designation_card(city: City, designation: String, selected: bool) -> Dictionary:
 	var title: String = ""
@@ -156,6 +241,12 @@ static func get_project_blocks(city: City) -> Array:
 		return blocks
 	var cards: Array = []
 	for project: ConstructionProject in construction.projects:
+		# A commissioned common work shows its commission's one card: who sited it, where, why, the cost.
+		var record: Dictionary = TownCommissions.get_record_for(city, project)
+		if not record.is_empty():
+			var card: Dictionary = TownCommissions.get_card(city, record)
+			cards.append({"kind": "card", "title": card["title"], "tag": "commissioned", "lines": card["lines"], "muted": ["Paid from %s" % ConstructionDisplayHelper.get_funder_text(project)]})
+			continue
 		cards.append({"kind": "card", "title": ConstructionDisplayHelper.get_project_title(city, project), "lines": [construction.get_status_text(project)], "muted": ["Asked by %s; paid from %s" % [ConstructionDisplayHelper.get_requester_text(city, project), ConstructionDisplayHelper.get_funder_text(project)]]})
 	blocks.append_array(cards.slice(0, PROJECTS_SHOWN))
 	if cards.size() > PROJECTS_SHOWN:

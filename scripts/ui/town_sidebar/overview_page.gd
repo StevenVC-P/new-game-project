@@ -18,6 +18,10 @@ static func build(context: Dictionary) -> Array:
 	blocks.append(get_stage_card(city))
 	blocks.append({"kind": "heading", "text": "Settlement"})
 	blocks.append_array(get_summary(city))
+	if HomeLadder.is_on(city):
+		blocks.append_array(get_homes(city))
+	if HouseholdEffort.is_on(city) and not city.households.is_empty():
+		blocks.append(get_effort_card(city))
 
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
@@ -25,6 +29,17 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "text", "text": "Nothing needs you right now.", "tone": SP.TONE_GOOD})
 	for card: Dictionary in attention:
 		blocks.append(card)
+	# What standing rules did lately (TownPolicies): notices, not decisions, so they sit apart from
+	# Needs attention and never pause the game; a misfire offers its rule.
+	for notice: Dictionary in TownPolicies.get_notices(city):
+		var block: Dictionary = {"kind": "card", "title": str(notice["text"]), "tag": "rule"}
+		if bool(notice["misfire"]):
+			block["tone"] = SP.TONE_CAUTION
+			block["buttons"] = [{"text": "Open this rule", "action": {"action": "show_policies", "kind": str(notice["kind"])}}]
+		blocks.append(block)
+	# Commissioned commons (TownCommissions): one waiting for clear ground, and one lately finished.
+	for notice: Dictionary in TownCommissions.get_notices(city):
+		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"]})
 
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))
@@ -38,6 +53,56 @@ static func build(context: Dictionary) -> Array:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
 	return blocks
+
+# --- Homes ----------------------------------------------------------------------------------------
+
+# What building answers each need, for its button.
+const NEED_BUTTONS: Dictionary = {
+	HomeLadder.HOUSED: {"text": "Mark a home plot (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}},
+	HomeLadder.FED: {"text": "Plan a farm (2)", "action": {"action": "select_tool", "tool": Building.BUILDING_FARM}},
+	HomeLadder.WARM: {"text": "Plan a woodcutter", "action": {"action": "select_tool", "tool": Building.BUILDING_WOODCUTTER}},
+	HomeLadder.TOOLS: {"text": "Plan a toolmaker", "action": {"action": "select_tool", "tool": Building.BUILDING_TOOLMAKER}},
+	HomeLadder.CLOTHING: {"text": "Plan a herder's fold", "action": {"action": "select_tool", "tool": Building.BUILDING_HERDER}},
+	HomeLadder.GOODS: {"text": "Plan a carver", "action": {"action": "select_tool", "tool": Building.BUILDING_CARVER}},
+}
+const HOME_NEEDS_SHOWN: int = 4
+
+# How families live (HomeLadder): homes on each rung, then what they lack, the homes about to slip
+# first, each with what answers it.
+static func get_homes(city: City) -> Array:
+	var counts: Array[int] = HomeLadder.count_rungs(city)
+	var parts: Array[String] = []
+	for rung in range(HomeLadder.NAMES.size()):
+		if counts[rung] > 0:
+			parts.append("%d %s" % [counts[rung], HomeLadder.NAMES[rung].to_lower()])
+	var blocks: Array = [{"kind": "heading", "text": "How families live", "note": ", ".join(parts)}]
+	var needs: Array[Dictionary] = HomeLadder.get_needs(city)
+	if needs.is_empty():
+		blocks.append({"kind": "text", "text": "Every home has what it needs for now." if counts[HomeLadder.PROSPEROUS] < city.households.size() else "Every home is prosperous.", "tone": SP.TONE_GOOD})
+		return blocks
+	for entry: Dictionary in needs.slice(0, HOME_NEEDS_SHOWN):
+		var homes: int = int(entry["homes"])
+		var slipping: int = int(entry["slipping"])
+		var muted: Array = []
+		if slipping > 0:
+			muted.append("%d home%s will slip back a rung without it." % [slipping, "" if slipping == 1 else "s"])
+		blocks.append({"kind": "card", "title": "%d home%s lack %s" % [homes, "" if homes == 1 else "s", HomeLadder.NEED_NAMES[entry["need"]]], "tone": SP.TONE_CAUTION if slipping > 0 else SP.TONE_INFO, "lines": [entry["answer"]], "muted": muted, "buttons": [NEED_BUTTONS[entry["need"]]]})
+	return blocks
+
+# How hard families work (HouseholdEffort): families at each stage, and a caution when most ease off.
+static func get_effort_card(city: City) -> Dictionary:
+	var counts: Array[int] = HouseholdEffort.count_stages(city)
+	var parts: Array[String] = []
+	for stage in range(HouseholdEffort.STAGE_NAMES.size()):
+		if counts[stage] > 0:
+			parts.append("%d %s" % [counts[stage], HouseholdEffort.STAGE_NAMES[stage].to_lower()])
+	var easing: int = counts[HouseholdEffort.SATISFIED] + counts[HouseholdEffort.LAZY]
+	var lines: Array = [", ".join(parts)]
+	var muted: Array = ["Families work as hard as they need to: short of something, they work harder to make it or to trade for it; with what they need, they ease off. Their values, and the town's wisdom, decide how far."]
+	var tone: String = SP.TONE_CAUTION if easing * 2 > city.households.size() else SP.TONE_INFO
+	if easing > 0:
+		lines.append("%d famil%s easing off: the town makes less than it could." % [easing, "y is" if easing == 1 else "ies are"])
+	return {"kind": "card", "title": "How hard families work", "tone": tone, "lines": lines, "muted": muted, "action": {"action": "show_tab", "tab": "families"}}
 
 # --- Stage ----------------------------------------------------------------------------------------
 
@@ -84,6 +149,8 @@ static func get_summary(city: City) -> Array:
 	if food["severity"] != "danger":
 		food_value += " — %d days stored" % days
 	blocks.append({"kind": "status", "label": "Food", "value": food_value, "tone": severity_tone(food["severity"]), "detail": "Families are going hungry" if food["severity"] == "danger" else ""})
+	if city.influence.enabled:
+		blocks.append_array(get_forecast(city))
 
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])
@@ -133,6 +200,25 @@ static func get_summary(city: City) -> Array:
 	blocks.append({"kind": "status", "label": "Newcomers", "value": HouseholdMigration.get_arrival_blocker_text(HouseholdMigration.get_arrival_blocker(city)), "tone": SP.TONE_NEUTRAL})
 	return blocks
 
+# The season ahead (docs/PLAYER_AUTHORITY_INVESTIGATION.md: the player's edge is foresight): food in
+# store, in larders and coming from the town's work over the next months, and wood to the end of the
+# next winter, each against what the town will use. The same figures families weigh.
+static func get_forecast(city: City) -> Array:
+	var blocks: Array = []
+	var months: int = FamilyInitiative.SURVIVAL_HORIZON_DAYS / Calendar.DAYS_PER_MONTH
+	var coverage: float = FamilyInitiative.get_food_coverage(city)
+	if not is_inf(coverage):
+		var tone: String = SP.TONE_ALERT if coverage < 1.0 else SP.TONE_CAUTION if coverage < 1.25 else SP.TONE_GOOD
+		blocks.append({"kind": "status", "label": "Food ahead", "value": "%d%% of the next %d months" % [roundi(coverage * 100.0), months], "tone": tone, "detail": "in store and coming, against what the town will eat"})
+	var need: float = FamilyInitiative.get_wood_need(city)
+	if need > 0.0:
+		var days: int = Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1) + (Calendar.DAYS_PER_YEAR if city.get_season_index() == 3 else 0)
+		var held: float = float(TownLedger.get_community(city, "wood")) if TownCompact.is_set(city) else float(int(city.resources["wood"]))
+		var wood: float = (held + FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * days) / need
+		var tone: String = SP.TONE_ALERT if wood < 1.0 else SP.TONE_CAUTION if wood < 1.25 else SP.TONE_GOOD
+		blocks.append({"kind": "status", "label": "Wood ahead", "value": "%d%% to the end of winter" % roundi(wood * 100.0), "tone": tone, "detail": "in store and coming, against hearths, upkeep and building"})
+	return blocks
+
 static func get_work_status(city: City, labor: Dictionary) -> Dictionary:
 	var values: Dictionary = labor["values"]
 	var building: int = mini(int(values["idle"]), city.construction.builders_today.size())
@@ -165,7 +251,10 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var pressure: Dictionary = city.get_pressure_summary()
 	var families_lead: bool = city.influence.enabled
 
-	if resources["food_shortage"] == true:
+	var holders: Dictionary = get_food_holders_card(city) if resources["food_shortage"] == true and city.has_meta(FOOD_CARD_SHOWS_HOLDERS) else {}
+	if not holders.is_empty():
+		cards.append(holders)
+	elif resources["food_shortage"] == true:
 		var lines: Array = ["Families are going hungry. Hardship builds and newcomers stay away."]
 		var buttons: Array = [FARM_BUTTON]
 		if families_lead:
@@ -190,6 +279,16 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	if city.trade.is_trader_here():
 		cards.append(get_trader_card(city))
+
+	# The family market (FamilyMarket, M3): what the last market day said about what is short.
+	var market: Dictionary = get_market_card(city)
+	if not market.is_empty():
+		cards.append(market)
+
+	# Families' petitions and the season's council (TownPetitions), where families lead.
+	for petition: Dictionary in TownPetitions.get_cards(city):
+		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
+		cards.append(make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]))
 
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])
@@ -219,6 +318,15 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		cards.append(make_card(85 if unsheltered > 0 else 60, SP.TONE_ALERT if unsheltered > 0 else SP.TONE_CAUTION, "Permanent housing needed", lines, buttons))
 	elif want_plot > 0 and families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families cannot find a home site", [get_home_site_obstacle(city)], [LAND_BUTTON]))
+	# Grown children ready to start families of their own, and no empty home for them (City: a new
+	# family forms only into an empty house). Until now this stopped a town's growth silently
+	# (Player Agency A, 2026-11-08). Homes stand only on land set aside for them.
+	var waiting: int = get_families_waiting_for_a_home(city)
+	if waiting > 0 and families_lead and unsheltered == 0:
+		var room: int = HomeSites.count_room(city)
+		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
+		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
+		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
 	elif want_plot > 0:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))
 
@@ -232,13 +340,27 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			cards.append(make_card(70, SP.TONE_CAUTION, "Food stores are falling", ["%d days of food left at today's rate." % int(floor(float(food["values"]["days_stored"])))], [FARM_BUTTON]))
 
 	var tools: Dictionary = pressure["tools"]
-	if tools["severity"] == "danger" or tools["severity"] == "warning":
+	# TOOLW: with `tools_outlook` the warning level is the outlook's card (below), which reads the balance and
+	# the months the store lasts; the danger card stays as it is.
+	var outlook_card: bool = ToolOutlook.is_on(city)
+	if tools["severity"] == "danger" or (tools["severity"] == "warning" and not outlook_card):
 		var danger: bool = tools["severity"] == "danger"
 		var lines: Array = ["%d tools stored; workplaces use them for upkeep." % int(resources["tools"])]
 		var buttons: Array = [TOOL_MENDER_BUTTON]
 		if families_lead:
 			buttons = get_tool_responses(city, lines)
 		cards.append(make_card(75 if danger else 50, SP.TONE_ALERT if danger else SP.TONE_CAUTION, "Tools are running out" if danger else "Tools are low", lines, buttons))
+	elif outlook_card:
+		var outlook: Dictionary = ToolOutlook.read_cached(city)
+		if ToolOutlook.shows_card(city, outlook):
+			var lines: Array = ToolOutlook.get_lines(outlook)
+			var buttons: Array = get_tool_responses(city, lines, true) if families_lead else [TOOL_MENDER_BUTTON]
+			cards.append(make_card(50, SP.TONE_CAUTION, "Tools will run short", lines, buttons))
+
+	var fuel: Dictionary = get_fuel_card(city)
+	if not fuel.is_empty():
+		cards.append(fuel)
+	cards.append_array(SidebarWinterStores.get_notice_cards(city))
 
 	var upkeep: Dictionary = pressure["maintenance"]
 	if upkeep["severity"] == "danger":
@@ -247,7 +369,20 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var labor: Dictionary = pressure["labor"]
 	if labor["severity"] == "danger" or labor["severity"] == "warning":
 		var unstaffed: int = int(labor["values"]["unassigned_jobs"])
-		cards.append(make_card(45, severity_tone(labor["severity"]), "Workplaces stand empty", ["%d workplace%s no family to work %s." % [unstaffed, " has" if unstaffed == 1 else "s have", "it" if unstaffed == 1 else "them"], "Select one to see who could take it."], []))
+		var lines: Array = ["%d workplace%s no family to work %s." % [unstaffed, " has" if unstaffed == 1 else "s have", "it" if unstaffed == 1 else "them"], "Select one to see who could take it."]
+		var buttons: Array = []
+		if families_lead:
+			var goods: Array[String] = []
+			for building: Building in city.buildings:
+				var good: String = FamilyInitiative.get_activity(building.type)
+				if building.assigned_household_id < 0 and good != "" and not goods.has(good) and FocusedAppeal.get_askable(city).has(good):
+					goods.append(good)
+			for good: String in goods:
+				if FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
+					buttons.append(get_ask_button(city, good))
+			if not buttons.is_empty():
+				lines.append("Families take up empty work when it suits them; the gathering can ask for it.")
+		cards.append(make_card(45, severity_tone(labor["severity"]), "Workplaces stand empty", lines, buttons))
 
 	if city.social.enabled:
 		var open: int = city.social.disputes.filter(func(d: Dictionary) -> bool: return not bool(d["settled"])).size()
@@ -353,6 +488,26 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 					var cause: String = " and ".join(felling)
 					lines.append(cause.substr(0, 1).to_upper() + cause.substr(1) + ".")
 				lines.append("Woodcutters fell woods marked for clearing before any others.")
+				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
+			TownLand.CLAY:
+				title = "Clay is running out"
+				lines.append("The clay under %d brickworks now gives %d%% of what it did." % [count, share])
+				lines.append("Worked-out clay pits let their families go; more clay lies along the water.")
+			TownLand.STONE:
+				title = "Stone is running out"
+				lines.append("The stone under %d quarr%s now gives %d%% of what it did." % [count, "y" if count == 1 else "ies", share])
+				lines.append("A worked-out quarry lets its family go; new stone means a new deposit.")
+			TownLand.TIMBER:
+				title = "Timber is running out"
+				lines.append("The trees round %d woodcutter%s now give %d%% of the wood they did." % [count, plural, share])
+				lines.append("Felled land grows young woods again only slowly; keeping woods saves them for later.")
+				lines.append("Woodcutters fell woods marked for clearing before any others, wherever they are.")
+				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
+			TownLand.IRON:
+				# C3a (meta "c3_iron"): a smelter's ore or its charcoal's trees are going.
+				title = "Smelting is failing"
+				lines.append("The ore and woods round %d smelter%s now give %d%% of what they did." % [count, plural, share])
+				lines.append("A worked-out smelter lets its family go; smelters fell woods marked for clearing first.")
 				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
 			"pasture":
 				title = "Grazing land is being lost"
@@ -532,11 +687,67 @@ static func get_food_causes(city: City) -> Array:
 		causes.append("%d famil%s already going hungry." % [hungry, "y is" if hungry == 1 else "ies are"])
 	return causes
 
-# A focused appeal for a good, with who would likely answer, and its button while none stands.
+# The common table bare while families hold food of their own (FOOD2, meta "food_card_shows_holders";
+# FOOD1 fix 1): under a compact the food stays with the families who grew it. The card says who holds
+# the town's food and offers the levers that bring it to the table, the compact's food rate and the
+# release; it says "Food has run out" only while families actually go short. Empty when families
+# hold no food of their own (the card is then the usual one). Off by default.
+const FOOD_CARD_SHOWS_HOLDERS: String = "food_card_shows_holders"
+
+static func get_food_holders_card(city: City) -> Dictionary:
+	var own: float = 0.0
+	var food_workers_own: float = 0.0
+	var hungry: int = 0
+	for household: Household in city.households:
+		var held: float = HouseholdEconomy.get_own_food(household)
+		own += held
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_FOOD:
+			food_workers_own += held
+		hungry += 1 if household.short_days_this_month > 0 else 0
+	if own < 1.0:
+		return {}
+	var community: float = float(TownLedger.get_community(city, "food"))
+	var total: float = own + community
+	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+	var lines: Array = []
+	if hungry > 0:
+		lines.append("%d famil%s going hungry, though families hold food of their own. Hardship builds and newcomers stay away." % [hungry, "y is" if hungry == 1 else "ies are"])
+	else:
+		lines.append("The community's table is bare, but no family is going hungry: families eat what they hold of their own.")
+	if food_workers_own >= own * 0.5:
+		lines.append("The families who bring in the food hold %d%% of the town's food; the community holds %d%%." % [roundi(100.0 * food_workers_own / total), roundi(100.0 * community / total)])
+	else:
+		lines.append("Families hold %d%% of the town's food as their own; the community holds %d%%." % [roundi(100.0 * own / total), roundi(100.0 * community / total)])
+	lines.append("What families hold would feed the whole town about %d days." % int(floor(own / eats)))
+	var buttons: Array = []
+	if TownCompact.is_set(city) and TownCompact.get_category_rate(city, TownCompact.FOOD) < 1.0:
+		lines.append("The compact gives the community %d%% of the food families bring in. A larger share fills the common table, and families keep less of their own." % roundi(100.0 * TownCompact.get_category_rate(city, TownCompact.FOOD)))
+		buttons.append({"text": "More food to the community", "action": {"action": "change_compact_rate", "category": TownCompact.FOOD, "steps": 1}})
+	if TownRelease.is_on(city) and TownRelease.get_release(city) < 1.0:
+		lines.append("The community opens %d%% of what it holds to families, and keeps %d food back for families in danger; releasing more opens it to all." % [roundi(100.0 * TownRelease.get_release(city)), TownRelease.get_held_back(city, "food")])
+		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
+	if hungry > 0 and city.influence.enabled:
+		lines.append_array(get_food_causes(city))
+		buttons.append_array(get_food_responses(city, lines))
+	if hungry > 0:
+		return make_card(100, SP.TONE_ALERT, "Food has run out", lines, buttons)
+	return make_card(78, SP.TONE_CAUTION, "The common table is empty", lines, buttons)
+
+# A focused appeal for a good, with who would likely answer, and its button while none stands (or,
+# under the gathering's view, a button asking for one family more than the standing ask).
 static func add_appeal_response(city: City, good: String, text: String, lines: Array, buttons: Array) -> void:
 	lines.append_array(FocusedAppeal.describe(city, good))
 	if not FocusedAppeal.is_active(city, good):
 		buttons.append({"text": text, "action": {"action": "make_appeal", "good": good}})
+	elif FocusedAppeal.is_gathering_view(city) and FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
+		buttons.append(get_ask_button(city, good))
+
+# A button asking for one more family at the work making `good` (FocusedAppeal.ask_more).
+static func get_ask_button(city: City, good: String) -> Dictionary:
+	var remaining: int = FocusedAppeal.get_remaining(city, good) if FocusedAppeal.is_active(city, good) else 0
+	var name: String = GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
+	return {"text": "Ask: %d famil%s on %s" % [remaining + 1, "y" if remaining == 0 else "ies", name], "action": {"action": "ask_more", "good": good}}
 
 # What the player could do about food, with what each costs; nothing is prescribed.
 static func get_food_responses(city: City, lines: Array) -> Array:
@@ -554,14 +765,17 @@ static func get_food_responses(city: City, lines: Array) -> Array:
 	return buttons
 
 # What the player could do about tools, with what each costs.
-static func get_tool_responses(city: City, lines: Array) -> Array:
-	var use: int = roundi(FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_TOOLS, FamilyInitiative.SHORTAGE_HORIZON_DAYS))
-	if use > 0:
-		lines.append("The town's workplaces will use about %d in the coming season." % use)
+static func get_tool_responses(city: City, lines: Array, outlook_lines: bool = false) -> Array:
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS)
-	lines.append("No one makes tools." if makers == 0 else "%d famil%s make tools." % [makers, "y" if makers == 1 else "ies"])
+	# The outlook card (TOOLW) has said what is used and made; and it offers the answers while some
+	# families make tools too, since the deficit is the trouble there.
+	if not outlook_lines:
+		var use: int = roundi(FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_TOOLS, FamilyInitiative.SHORTAGE_HORIZON_DAYS))
+		if use > 0:
+			lines.append("The town's workplaces will use about %d in the coming season." % use)
+		lines.append("No one makes tools." if makers == 0 else "%d famil%s make tools." % [makers, "y" if makers == 1 else "ies"])
 	var buttons: Array = []
-	if makers == 0:
+	if makers == 0 or outlook_lines:
 		add_appeal_response(city, TownInfluence.ACTIVITY_TOOLS, "Ask someone to take up toolmaking", lines, buttons)
 		if has_free_family(city):
 			lines.append("A tool mender you plan costs nothing to build; a family free to work may take it.")
@@ -572,6 +786,110 @@ static func get_tool_responses(city: City, lines: Array) -> Array:
 		lines.append("Putting investment first would draw families toward tools and better work, and away from food.")
 	return buttons
 
+# Winter fuel (TownFuel, sprint S3): hearths going cold now, or a cold season ahead that will burn
+# more wood than the store holds and the town's wood work brings in. Empty otherwise.
+const FUEL_COLD_TITLE: String = "Hearths are going cold"
+const FUEL_SHORT_TITLE: String = "Firewood will run short"
+
+static func get_fuel_card(city: City) -> Dictionary:
+	if not TownFuel.is_on(city):
+		return {}
+	var horizon: int = FamilyInitiative.FUEL_RISK_DAYS
+	var need: float = TownFuel.get_need_over(city, horizon)
+	if need <= 0.0:
+		return {}
+	var cold: int = city.households.filter(func(h: Household) -> bool: return h.cold_today).size()
+	var wood: int = int(city.resources.get("wood", 0))
+	var coming: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * horizon
+	if city.has_meta(FUEL_CARD_SHOWS_HOLDERS) and TownCompact.is_set(city):
+		return get_fuel_holders_card(city, horizon, need, cold, coming)
+	if cold == 0 and float(wood) + coming >= need:
+		return {}
+	var lines: Array = []
+	if cold > 0:
+		lines.append("%d famil%s no firewood. A cold hearth costs working days, and hardship builds." % [cold, "y has" if cold == 1 else "ies have"])
+	lines.append("The hearths will burn about %d wood in the coming season; the store holds %d." % [roundi(need), wood])
+	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
+	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
+	var buttons: Array = []
+	add_winter_lines(city, lines, buttons)
+	if city.influence.enabled:
+		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
+	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)
+
+# WIN1c and WOOD2 slice 3 on the fuel card: where homes' wood came from and why homes went cold, how
+# families plan to close their wood gaps (wood_reckoning only), and a pointer to the Winter stores options
+# when one is open while hearths are cold or one that is on is costing.
+static func add_winter_lines(city: City, lines: Array, buttons: Array) -> void:
+	lines.append_array(WinterOptions.get_town_warmth_lines(city))
+	var plans: String = FamilyWood.get_plan_line(city)
+	if plans != "":
+		lines.append(plans)
+	var pointer: Dictionary = WinterOptions.get_pointer(city)
+	if not pointer.is_empty():
+		lines.append(str(pointer["text"]))
+		buttons.append({"text": "Winter stores", "action": {"action": "show_winter_stores"}})
+
+# The hearths' wood, honestly (FUEL1, fix 1 of docs/sprint/briefs/BOOM1_boom_bust.md; meta
+# "fuel_card_shows_holders", off by default; FOOD2's food card is the pattern). Under a compact a
+# family's own wood warms only its own hearth (TownFuel.burn), so the wood that can warm the hearths is
+# the community's and what each family holds for its own hearth, not woodcutters' stock beyond it. The
+# card weighs that, and the community's part of the wood work's coming output, against the hearths'
+# coming need; says who holds the town's wood; and offers the compact's wood rate and the release.
+const FUEL_CARD_SHOWS_HOLDERS: String = "fuel_card_shows_holders"
+
+static func get_fuel_holders_card(city: City, horizon: int, need: float, cold: int, coming: float) -> Dictionary:
+	var season: int = city.get_season_index()
+	# Days of each season in the horizon, as TownFuel.get_need_over counts them.
+	var season_days: Array[int] = [0, 0, 0, 0]
+	for i in range(horizon):
+		season_days[clampi(posmod(city.get_day_of_year() - 1 + i, Calendar.DAYS_PER_YEAR) / Calendar.DAYS_PER_MONTH / 3, 0, 3)] += 1
+	var community: int = TownLedger.get_community(city, "wood")
+	var for_own: float = 0.0
+	var families: int = 0
+	var cutters: int = 0
+	for household: Household in city.households:
+		var own: int = TownLedger.get_share(household, "wood")
+		families += own
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_WOOD:
+			cutters += own
+		var hearth: float = 0.0
+		for s in range(4):
+			if season_days[s] > 0:
+				hearth += TownFuel.get_household_need(city, household, s) * float(season_days[s])
+		for_own += minf(maxf(0.0, float(own) - household.share_fuel_owed), hearth)
+	var rate: float = TownCompact.get_category_rate(city, TownCompact.WOOD)
+	var hearths_wood: float = float(community) + for_own
+	if cold == 0 and hearths_wood + coming * rate >= need:
+		return {}
+	var lines: Array = []
+	if cold > 0:
+		lines.append("%d famil%s no firewood. A cold hearth costs working days, and hardship builds." % [cold, "y has" if cold == 1 else "ies have"])
+	lines.append("The hearths will burn about %d wood in the coming season. What can warm them is %d: the community's %d, and %d families hold for their own hearths." % [roundi(need), roundi(hearths_wood), community, roundi(for_own)])
+	var total: int = community + families
+	if total > 0 and families > community:
+		if cutters >= families / 2:
+			lines.append("The woodcutters' families hold %d of the town's %d wood; the community holds %d. Under the compact a family's own wood warms only its own hearth." % [cutters, total, community])
+		else:
+			lines.append("Families hold %d of the town's %d wood as their own; the community holds %d. Under the compact a family's own wood warms only its own hearth." % [families, total, community])
+	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
+	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
+	var reserve: int = TownFuel.get_reserve(city, "wood")
+	if WinterOptions.is_on(city, WinterOptions.W4) and season >= TownFuel.AHEAD_FROM_SEASON and reserve > 0:
+		lines.append("Workshops leave %d of the community's wood for the winter's hearths, so toolmaking waits on it." % reserve)
+	var buttons: Array = []
+	add_winter_lines(city, lines, buttons)
+	if rate < 1.0:
+		lines.append("The compact gives the community %d%% of the wood families cut. A larger share warms more hearths, and the woodcutters keep less of their own." % roundi(100.0 * rate))
+		buttons.append({"text": "More wood to the community", "action": {"action": "change_compact_rate", "category": TownCompact.WOOD, "steps": 1}})
+	if TownRelease.is_on(city) and TownRelease.get_release(city) < 1.0:
+		lines.append("The community opens %d%% of what it holds to families, and keeps %d wood back for families in danger; releasing more opens it to all." % [roundi(100.0 * TownRelease.get_release(city)), TownRelease.get_held_back(city, "wood")])
+		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
+	if city.influence.enabled:
+		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
+	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)
+
 static func has_free_family(city: City) -> bool:
 	return city.households.any(func(h: Household) -> bool: return h.labor_capacity > 0 and FamilyInitiative.get_holding(city, h) == null and not city.construction.is_promised_to_workplace(h.id))
 
@@ -579,6 +897,17 @@ const LAND_BUTTON: Dictionary = {"text": "Set aside residential land (N)", "acti
 
 # Why families wanting a home last month could not build one, in the words of the latest of them
 # (HomeSites: no land set aside, all of it taken, or none reachable from their work).
+# Households whose grown children have waited past their culture's delay to start a family while no
+# house stands empty (as City.advance_new_family_formation_month finds them).
+static func get_families_waiting_for_a_home(city: City) -> int:
+	if city.find_empty_house_building_id() >= 0:
+		return 0
+	var waiting: int = 0
+	for household: Household in city.households:
+		if household.can_form_new_family() and household.family_formation_wait_months > CultureEffects.get_family_formation_delay_months(household.values):
+			waiting += 1
+	return waiting
+
 static func get_home_site_obstacle(city: City) -> String:
 	var latest: Household = null
 	for household: Household in city.households:
@@ -605,6 +934,18 @@ static func get_trader_card(city: City) -> Dictionary:
 		muted.append("Last trade: " + city.trade.last_trade_text)
 	var card: Dictionary = make_card(80, SP.TONE_INFO, "A trader is in town", lines, buttons)
 	card["muted"] = muted
+	return card
+
+# Under family_market, the goods the last market day found dear, cheap or offered by no one, read
+# from what the market day noted (FamilyMarket.get_card_lines); empty when nothing stood out.
+static func get_market_card(city: City) -> Dictionary:
+	if not FamilyMarket.is_on(city):
+		return {}
+	var lines: Array = FamilyMarket.get_card_lines(city)
+	if lines.is_empty():
+		return {}
+	var card: Dictionary = make_card(60, SP.TONE_CAUTION, "What the market day said", lines, [])
+	card["muted"] = ["Families keep what they need for the months their values plan ahead, and offer the rest. Prices follow what they want against what they offer."]
 	return card
 
 static func make_card(priority: int, tone: String, title: String, lines: Array, buttons: Array) -> Dictionary:
