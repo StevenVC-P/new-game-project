@@ -197,7 +197,7 @@ func run() -> void:
 			wood_readings = false
 		elif argument.begins_with("--wood-trace="):
 			wood_trace_path = argument.trim_prefix("--wood-trace=")
-	var groups: Dictionary = Divergence.classify(Divergence.collect_pool())
+	var groups: Dictionary = Divergence.classify(Divergence.collect_pool(), environments.has(Divergence.ORE_GROUP))
 	var failed: bool = false
 	if prove_till:
 		quit(0 if prove_till_step((groups[environments[0]] as Array)[from]) else 1)
@@ -790,9 +790,37 @@ func measure_iron(town: City, state: Dictionary) -> Dictionary:
 	var building_one: int = 0
 	for project: ConstructionProject in town.construction.projects:
 		building_one += 1 if BuildingTiers.get_base_type(project.building_type) == Building.BUILDING_BLOOMERY else 0
-	return {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
+	var iron: Dictionary = {"smelters": smelters, "projects": building_one, "made": IronLine.get_made_total(town), "worked": int(town.iron_line.get("worked", 0)),
 		"held": int(town.resources.get(IronLine.IRON, 0)), "held_community": TownLedger.get_community(town, IronLine.IRON), "first_smelter_day": int(state.get("first_smelter_day", -1)),
 		"iron_tiles": count_iron_tiles(town)}
+	# C3b (c3_iron_line): the mines and colliers standing and worked by kind, ore and charcoal made, bars of
+	# bought inputs, and last month's line note.
+	if IronLine.is_split(town):
+		var stages: Dictionary = {}
+		for building: Building in town.buildings:
+			if IronLine.is_mine(building) or IronLine.is_collier(building):
+				var key: String = building.type + ("" if building.has_worker() else "_empty")
+				stages[key] = int(stages.get(key, 0)) + 1
+		var last: Dictionary = town.iron_line.get("last_month", {})
+		iron["colliers"] = measure_colliers(town)
+		iron.merge({"stages": stages, "ore_made": int(town.iron_line.get("ore_made", 0)), "charcoal_made": int(town.iron_line.get("charcoal_made", 0)),
+			"made_bought": int(town.iron_line.get("made_bought", 0)), "bought_days": int(last.get("bought_days", 0)), "self_days": int(last.get("self_days", 0)),
+			"waits": {"ore": int(last.get("wait_ore", 0)), "charcoal": int(last.get("wait_charcoal", 0)), "iron": int(last.get("wait_iron", 0)), "smith": int(last.get(IronLine.SMITH_WAITS, 0))}})
+	return iron
+
+# What sets each worked collier's pace (City.apply_building_output_modifiers' factors), and charcoal by
+# owner: whether it is hand work, felling, hands, its learning, its effort or its day.
+static func measure_colliers(town: City) -> Dictionary:
+	var paces: Array = []
+	for building: Building in town.buildings:
+		if not IronLine.is_collier(building) or building.assigned_household_id < 0:
+			continue
+		var family: Household = town.get_household_by_id(building.assigned_household_id)
+		paces.append({"type": building.type, "by_hand": building.is_working_by_hand(), "condition": building.maintenance_level,
+			"felling": snappedf(town.woodland.get_felling_factor(building), 0.01), "hands": snappedf(town.get_family_labor_factor(family), 0.01),
+			"time": snappedf(town.get_work_time_factor(building), 0.01), "skill": snappedf(HouseholdEconomy.get_output_factor(town, family, building.type), 0.01),
+			"effort": snappedf(HouseholdEffort.get_output_factor(town, family), 0.01), "today": town.get_current_building_output_amount(building)})
+	return {"paces": paces, "held": int(town.resources.get(IronLine.CHARCOAL, 0)), "community": TownLedger.get_community(town, IronLine.CHARCOAL)}
 
 static func count_iron_tiles(town: City) -> int:
 	var count: int = 0
@@ -844,6 +872,7 @@ func measure_year(town: City, day: int, state: Dictionary) -> Dictionary:
 	m["stores"] = measure_stores(town)
 	m["cloth"] = measure_cloth(town, state)
 	m["pottery"] = measure_pottery(town, state)
+	m["woods"] = measure_woods(town, state)
 	# C3a (meta "c3_iron"): only when the iron line is on, so other runs' lines are as before.
 	if IronLine.is_on(town):
 		m["iron"] = measure_iron(town, state)

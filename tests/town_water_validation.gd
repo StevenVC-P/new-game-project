@@ -33,6 +33,7 @@ func run_all() -> void:
 	test_switching_water_on_drops_sea_errands()
 	test_the_families_it_serves_dig_the_well()
 	test_the_site_survey_names_a_dry_heart()
+	test_a_commissioned_well()
 	if failure_count > 0:
 		push_error("Town water validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -378,6 +379,49 @@ func test_the_site_survey_names_a_dry_heart() -> void:
 	_check(sea.contains(line), "a sea by the heart is not: " + sea)
 	_check("\n".join(dry_lines).contains(line) and not dry_lines[-1].contains(line) and (dry_lines[-1].begins_with("Likely first hardship") or dry_lines[-1].begins_with("No early hardship")), "a dry heart is named among what the land lacks, before the hardship line")
 	SiteSurvey.water_time_on = false
+
+# Commissioned commons, C2b (TownCommissions; docs/COMMISSIONING_BRIEF.md): families whose water is a
+# long walk are the reading that argues for a well (the council's line, a family's petition); a
+# commissioned well is sited by a family where it saves the most walking, a hill counts against a
+# site, and once dug the families it serves think better of the town.
+func test_a_commissioned_well() -> void:
+	var city: City = town()
+	city.influence.enabled = true
+	city.social.enabled = true
+	city.set_meta(TownCommissions.META, true)
+	for index in range(4):
+		city.households[index].total_population = 5
+		home(city, city.households[index], Vector2i(44 + 2 * index, 20))
+	city.logistics.ensure_ready()
+	TownWater.plan_day(city)
+	var walker: Household = city.households[0]
+	_check(walker.water_share >= EconomyBalance.POLICY_SIGNAL_WATER_SHARE, "24 tiles from the river is a long walk (%.3f of the day)" % walker.water_share)
+	_check(TownCommissions.get_works(city).has(Building.BUILDING_WELL), "with urb1_water a well can be commissioned")
+	var asks: Array = TownCommissions.get_needs(city).filter(func(need: Dictionary) -> bool: return str(need["work"]) == Building.BUILDING_WELL)
+	_check(not asks.is_empty() and str(asks[0]["why"]).contains("no well is near its home"), "the families who walk far would ask for a well: %s" % str(asks))
+	_check(TownCommissions.get_council_lines(city).any(func(line: String) -> bool: return line.begins_with("Water: ")), "and the council reads their walk: %s" % str(TownCommissions.get_council_lines(city)))
+	var record: Dictionary = TownCommissions.commission(city, Building.BUILDING_WELL, TownCommissions.ANYWHERE)
+	_check(not record.is_empty(), "a well is commissioned anywhere in the town")
+	city.construction.day += 1
+	TownCommissions.advance_day(city)
+	_check(str(record["state"]) == TownCommissions.BUILDING, "and sited the next day: %s" % str(record))
+	var site: Vector2i = record["site"]
+	_check(Vector2(site).distance_to(Vector2(47, 20)) <= 4.0, "among the homes it serves, not by the river: %s" % str(site))
+	_check(str(record["note"]).contains("would fetch water nearer") and str(record["note"]).contains("on level ground"), "with the family's reasons: %s" % str(record["note"]))
+	_check(TownWater.has_well_planned_for(city, walker) and TownCommissions.get_needs(city).filter(func(need: Dictionary) -> bool: return str(need["work"]) == Building.BUILDING_WELL).is_empty(), "once planned, no one asks for another")
+	var context: Dictionary = TownCommissions.get_context(city, Building.BUILDING_WELL)
+	var hill: City = town()
+	hill.influence.enabled = true
+	hill.set_meta(TownCommissions.META, true)
+	hill.local_map[site.y][site.x]["is_hill"] = true
+	var terms: Array = TownCommissions.get_terms(hill, Building.BUILDING_WELL, site, context)
+	_check(terms.any(func(term: Dictionary) -> bool: return str(term["factor"]) == "dig" and is_equal_approx(float(term["weight"]), -EconomyBalance.WELL_SITE_HILL_WEIGHT)), "a hill counts against a site: %s" % str(terms))
+	var project: ConstructionProject = city.construction.get_project(int(record["project"]))
+	_check(project != null and project.requested_by == ConstructionProject.REQUESTED_BY_TOWN and project.claimant_household_id < 0, "the well is the town's, claimed by no family")
+	if project == null:
+		return
+	_check(ConstructionTest.run_until_built(city, project, 200) > 0, "families dig it")
+	_check(float(city.social.trust_by_source.get("a well near home", 0.0)) >= 4.0 * EconomyBalance.COMMISSION_SERVED_TRUST - 0.001, "the homes it serves think better of the town: %s" % str(city.social.trust_by_source))
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

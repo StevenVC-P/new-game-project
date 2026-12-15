@@ -32,6 +32,10 @@ func run_all() -> void:
 	test_unanswered_town_plays_as_before()
 	test_unanswered_town_plays_as_before(["fl1_petition_pacing", "no_calling_cost"])
 	test_a_saved_town_plays_on_with_its_petitions()
+	test_a_family_asks_for_a_commons()
+	test_a_commons_refused_or_left_to_lapse()
+	test_no_commons_petition_with_commissions_off()
+	test_a_commons_petition_survives_a_save()
 	if failure_count > 0:
 		push_error("Town petitions validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -412,6 +416,131 @@ func test_a_saved_town_plays_on_with_its_petitions() -> void:
 			if day % Calendar.DAYS_PER_MONTH == 0:
 				city.advance_household_lifecycle_month()
 	_check(GameState.capture_city(loaded) == GameState.capture_city(original), "a loaded town with a backed family and its petitions plays on exactly as the original")
+
+# --- Commons (C2b, TownCommissions) ----------------------------------------------------------------
+
+const HOMES_AT: Array[Vector2i] = [Vector2i(24, 26), Vector2i(26, 26), Vector2i(24, 28), Vector2i(26, 28)]
+const SUMMER_COUNCIL: int = 3 * 30 + 1
+
+# A town with four homes and commissions on (or off); its food all lies in the open (no storehouse).
+func commons_town(on: bool = true) -> City:
+	var city: City = town()
+	city.set_meta("economy_no_proficiency_effects", true)
+	if on:
+		city.set_meta(TownCommissions.META, true)
+	city.logistics.ensure_ready()
+	for index in range(HOMES_AT.size()):
+		var house: Building = Building.new(-1, Building.BUILDING_HOUSE, HOMES_AT[index], Vector2i.ONE)
+		city.add_building(house, city.households[index])
+		city.construction.set_occupied([HOMES_AT[index]] as Array[Vector2i], true)
+	city.logistics.ensure_ready()
+	TownFood.reconcile(city)
+	return city
+
+# The summer council sits and gathers what families bring; the commons petition, or {}.
+func sit_council(city: City) -> Dictionary:
+	city.construction.day = 5
+	TownPetitions.advance_day(city)
+	city.construction.day = SUMMER_COUNCIL
+	TownCommissions.advance_day(city)
+	TownPetitions.advance_day(city)
+	for record: Dictionary in city.petitions:
+		if str(record["kind"]) == TownPetitions.COMMONS:
+			return record
+	return {}
+
+func trust_of(household: Household) -> float:
+	return float(household.trust) + household.trust_progress
+
+# Food lies in the open with nothing under a roof: at the council a family asks for a storehouse near
+# its home. "Commission it" opens the commission there, the family's own; the next day a family sites
+# it within reach of the asker's home, and its card names who asked.
+func test_a_family_asks_for_a_commons() -> void:
+	var city: City = commons_town()
+	var petition: Dictionary = sit_council(city)
+	_check(not petition.is_empty() and str(petition["work"]) == Building.BUILDING_STOREHOUSE and bool(petition.get("council", false)), "the council brings a family's ask for a storehouse: %s" % str(city.petitions))
+	if petition.is_empty():
+		return
+	_check(str(petition["why"]).contains("lies in the open"), "with the reading behind it: %s" % str(petition["why"]))
+	var asker: Household = city.get_household_by_id(int(petition["household"]))
+	_check(asker != null and asker.residence_building_id >= 0, "asked by a family with a home")
+	var card: Dictionary = {}
+	for candidate: Dictionary in TownPetitions.get_cards(city):
+		if str(candidate["title"]).contains("asks for a storehouse near its home"):
+			card = candidate
+	_check(not card.is_empty() and (card["buttons"] as Array).size() == 2 and str(card["buttons"][0]["text"]) == "Commission it" and str(card["buttons"][1]["text"]) == "Not now", "its card offers Commission it and Not now: %s" % str(card))
+	_check(TownPetitions.find_commons(city, city.construction.day).is_empty(), "one commons petition at a time")
+	var trust: float = trust_of(asker)
+	_check(TownPetitions.answer(city, int(petition["id"]), TownPetitions.COMMISSION), "Commission it is an answer")
+	_check(is_equal_approx(trust_of(asker) - trust, 0.5), "the family thinks better of the town for it")
+	_check(city.commissions.size() == 1, "a commission is opened")
+	if city.commissions.is_empty():
+		return
+	var record: Dictionary = city.commissions[0]
+	_check(str(record["area"]) == TownCommissions.NEAR and str(record["source"]) == TownCommissions.SOURCE_PETITION and int(record["household"]) == asker.id, "near the family, asked for by it: %s" % str(record))
+	city.tick()
+	_check(str(record["state"]) == TownCommissions.BUILDING, "a family sites it the next day: %s" % str(record))
+	var home: Vector2i = city.logistics.get_home_tile(asker)
+	_check(Vector2(record["site"]).distance_to(Vector2(home)) <= EconomyBalance.COMMISSION_NEAR_RADIUS + 0.01, "within reach of the asker's home: %s from %s" % [str(record["site"]), str(home)])
+	var text: String = TownCommissions.describe(city, record)
+	_check(text.begins_with("Storehouse (asked for by %s; area: near %s)." % [city.get_household_label(asker.id), city.get_household_label(asker.id)]), "the card names who asked and where: %s" % text)
+	_check(TownCommissions.get_council_lines(city).any(func(line: String) -> bool: return line.begins_with("Commissioned: storehouse being built")), "and the council lists it")
+
+# "Not now" costs a little trust and commissions nothing; one left unanswered lapses and changes nothing.
+func test_a_commons_refused_or_left_to_lapse() -> void:
+	var city: City = commons_town()
+	var petition: Dictionary = sit_council(city)
+	if petition.is_empty():
+		_check(false, "a commons petition to refuse")
+		return
+	var asker: Household = city.get_household_by_id(int(petition["household"]))
+	var trust: float = trust_of(asker)
+	TownPetitions.answer(city, int(petition["id"]), TownPetitions.NOT_NOW)
+	_check(is_equal_approx(trust_of(asker) - trust, -0.25) and city.commissions.is_empty(), "not now: a little trust lost, nothing commissioned")
+	_check(TownPetitions.find_commons(city, city.construction.day).is_empty() or int(TownPetitions.find_commons(city, city.construction.day)["household"]) != asker.id, "and the family doesn't ask again soon")
+	var lapsing: City = commons_town()
+	var left: Dictionary = sit_council(lapsing)
+	if left.is_empty():
+		_check(false, "a commons petition to leave")
+		return
+	lapsing.construction.day += EconomyBalance.PETITION_EXPIRY_DAYS
+	TownPetitions.advance_day(lapsing)
+	_check(not TownPetitions.has_open(lapsing, TownPetitions.COMMONS) and int(lapsing.petition_counts.get("commons:lapsed", 0)) == 1 and lapsing.commissions.is_empty(), "unanswered, it lapses and nothing is commissioned: %s" % str(lapsing.petition_counts))
+
+# With commissions off no family asks for a commons, whatever the town's readings.
+func test_no_commons_petition_with_commissions_off() -> void:
+	var city: City = commons_town(false)
+	_check(sit_council(city).is_empty() and TownPetitions.find_commons(city, city.construction.day).is_empty() and TownCommissions.get_needs(city).is_empty(), "off, no commons petition: %s" % str(city.petitions))
+	_check(not TownCommissions.get_council_lines(city).any(func(line: String) -> bool: return line.contains("under a roof")), "and no commons lines at the council")
+	var on: City = commons_town()
+	sit_council(on)
+	_check(TownCommissions.get_council_lines(on).any(func(line: String) -> bool: return line.begins_with("Food under a roof: 0%")), "on, the council reads the food under a roof")
+
+# A town saved while a commons petition stands, loaded, answered the same in both and played on, plays
+# as the original; a commission whose asking family has left closes.
+func test_a_commons_petition_survives_a_save() -> void:
+	var original: City = commons_town()
+	var petition: Dictionary = sit_council(original)
+	if petition.is_empty():
+		_check(false, "a commons petition to save")
+		return
+	var loaded: City = GameState.restore_city(GameState.capture_city(original))
+	loaded.set_meta("economy_no_proficiency_effects", true)
+	_check(loaded.petitions == original.petitions, "the petition comes back")
+	for city: City in [original, loaded]:
+		TownPetitions.answer(city, int(petition["id"]), TownPetitions.COMMISSION)
+		for _day in range(30):
+			city.tick()
+	_check(GameState.capture_city(loaded) == GameState.capture_city(original), "and the loaded town plays on exactly as the original")
+	var gone: City = commons_town()
+	var asked: Dictionary = sit_council(gone)
+	if asked.is_empty():
+		return
+	TownPetitions.answer(gone, int(asked["id"]), TownPetitions.COMMISSION)
+	gone.households.erase(gone.get_household_by_id(int(asked["household"])))
+	gone.construction.day += 1
+	TownCommissions.advance_day(gone)
+	_check(not gone.commissions.is_empty() and str(gone.commissions[0]["state"]) == TownCommissions.CANCELLED and TownCommissions.get_stage_text(gone, gone.commissions[0]).begins_with("Closed: the family that asked for it has gone"), "a commission whose family has left closes: %s" % str(gone.commissions))
 
 func strip(value: Variant) -> Variant:
 	if value is Dictionary:

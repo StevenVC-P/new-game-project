@@ -32,6 +32,10 @@ func run_all() -> void:
 	test_the_card()
 	test_the_planning_page_and_the_lens()
 	test_an_old_save_finishes_its_storehouse()
+	test_every_commons_kind_where_it_applies()
+	test_a_watch_post_goes_out_toward_the_edge()
+	test_builders_go_to_the_commission_first()
+	test_direct_placement_retires_with_the_switch()
 	if failure_count > 0:
 		push_error("Town commissions validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -110,10 +114,14 @@ func test_on_but_unused_plays_as_off() -> void:
 			SidebarPlanningPage.build({"city": with, "tool": "", "placing": false})
 			SidebarOverviewPage.build({"city": with})
 	_check(with.commissions_enabled and not without.commissions_enabled, "the switch is noted in the town that has it")
+	# C2b: a family may ask for a commons at a council (food lies in the open here); unanswered, it
+	# lapses and changes nothing but the petitions' own records.
+	_check(int(with.petition_counts.get("commons:lapsed", 0)) >= 1 and without.petition_counts.get("commons:lapsed", 0) == 0, "the town with commissions was asked for a commons, which lapsed: %s" % str(with.petition_counts))
 	var a: Dictionary = capture(with)
-	(a["fields"] as Dictionary).erase("commissions_enabled")
 	var b: Dictionary = capture(without)
-	(b["fields"] as Dictionary).erase("commissions_enabled")
+	for data: Dictionary in [a, b]:
+		for field: String in ["commissions_enabled", "petitions", "petition_next_id", "petition_counts", "petition_recent", "decisions_opened"]:
+			(data["fields"] as Dictionary).erase(field)
 	_check(a == b, "and both play exactly the same")
 
 func test_a_commission_is_sited_inside_its_area() -> void:
@@ -298,7 +306,6 @@ func test_the_planning_page_and_the_lens() -> void:
 	until_sited(city, record)
 	blocks = SidebarPlanningPage.build({"city": city, "tool": "", "placing": false})
 	_check(not find_card(blocks, "Storehouse", "commissioned").is_empty(), "and, sited, its one card is in Underway")
-	_check(has_heading(blocks, "Shared works"), "direct placement stays in C2a")
 
 # A save from before commissions: the fields missing, a player-placed storehouse half built. It loads
 # with commissions off and the storehouse is finished as before.
@@ -321,7 +328,119 @@ func test_an_old_save_finishes_its_storehouse() -> void:
 	_check(not loaded.commissions_enabled and loaded.commissions.is_empty() and again != null and again.commission_id == -1 and again.requested_by == ConstructionProject.REQUESTED_BY_PLAYER, "it loads with commissions off and the player's storehouse as it was")
 	_check(ConstructionTest.run_until_built(loaded, again, 300) > 0 and loaded.buildings.any(func(b: Building) -> bool: return b.type == STOREHOUSE and b.tile == site), "and the storehouse is finished")
 
+# --- C2b -----------------------------------------------------------------------------------------
+
+# The storehouse and the watch post anywhere commissions are on; the well only where water costs time
+# (urb1_water), the meeting hall only under standing policies. Each has its card on the Planning page.
+func test_every_commons_kind_where_it_applies() -> void:
+	var plain: City = town()
+	days(plain, 2)
+	var plain_works: Array[String] = [STOREHOUSE, Building.BUILDING_WATCH_POST]
+	_check(TownCommissions.get_works(plain) == plain_works, "a plain town commissions the storehouse and the watch post: %s" % str(TownCommissions.get_works(plain)))
+	_check(TownCommissions.commission(plain, Building.BUILDING_WELL, TownCommissions.HOMES).is_empty() and TownCommissions.commission(plain, Building.BUILDING_MEETING_HALL, TownCommissions.HOMES).is_empty(), "no well without urb1_water, no hall without policies")
+	var full: City = town()
+	full.set_meta(TownWater.META, true)
+	full.set_meta("pol1a_policies", true)
+	days(full, 2)
+	_check(TownCommissions.get_works(full) == TownCommissions.WORKS, "with water and policies, all four: %s" % str(TownCommissions.get_works(full)))
+	var blocks: Array = SidebarPlanningPage.build({"city": full, "tool": "", "placing": false})
+	for title: String in ["Storehouse", "Well", "Watch Post", "Meeting Hall"]:
+		var card: Dictionary = find_card(blocks, title, "commission")
+		_check(not card.is_empty() and (card["buttons"] as Array).size() == TownCommissions.AREAS.size(), "a commission card for the %s" % title)
+	var hall: Dictionary = TownCommissions.commission(full, Building.BUILDING_MEETING_HALL, TownCommissions.HEART)
+	_check(not hall.is_empty() and until_sited(full, hall) == 1, "a hall is sited the next day: %s" % str(hall))
+	_check(str(hall["note"]).contains("from the stockpile") and str(hall["note"]).contains("a mean"), "with the hall's reasons: %s" % str(hall["note"]))
+	var project: ConstructionProject = full.construction.get_project(int(hall["project"]))
+	_check(project != null and project.claimant_household_id < 0 and project.requested_by == ConstructionProject.REQUESTED_BY_TOWN, "nobody claims the hall; it is the town's")
+
+func test_a_watch_post_goes_out_toward_the_edge() -> void:
+	var city: City = town()
+	days(city, 2)
+	var record: Dictionary = TownCommissions.commission(city, Building.BUILDING_WATCH_POST, TownCommissions.ANYWHERE)
+	_check(until_sited(city, record) == 1, "a watch post is sited the next day: %s" % str(record))
+	var heart: Vector2i = TownLogistics.center_tile(city.logistics.stockpile_tile, TownLogistics.STOCKPILE_SIZE)
+	var out: float = Vector2(record["site"]).distance_to(Vector2(heart))
+	_check(out >= EconomyBalance.COMMISSION_EDGE_NEAR, "out toward the edge, away from the stockpile: %.1f tiles" % out)
+	_check(str(record["note"]).contains("out from the stockpile"), "and says so: %s" % str(record["note"]))
+	var context: Dictionary = TownCommissions.get_context(city, Building.BUILDING_WATCH_POST)
+	var sight: int = TownCommissions.count_homes_near(record["site"], context, EconomyBalance.WATCH_SITE_SIGHT)
+	_check(sight > 0 and str(record["note"]).contains("in sight of"), "within sight of the homes: %d" % sight)
+	var again: Dictionary = TownCommissions.choose_site(city, Building.BUILDING_WATCH_POST, TownCommissions.get_area(city, TownCommissions.ANYWHERE), TownCommissions.ANYWHERE)
+	_check((again["tile"] as Vector2i) != (record["site"] as Vector2i), "a second one would go elsewhere (the first is taken)")
+
+# Director, after C2a's measure: a commissioned commons gets the free builders before a family's own
+# project when both wait, and what the family's project gave up is on the record. With the switch off
+# the queue keeps its order.
+func test_builders_go_to_the_commission_first() -> void:
+	for on: bool in [true, false]:
+		var city: City = town(on)
+		days(city, 2)
+		var free: Array[Household] = city.construction.get_free_families()
+		_check(not free.is_empty(), "a family with no holding to build")
+		if free.is_empty():
+			return
+		var builder: Household = free[0]
+		var family_site: Vector2i = TownPetitions.find_site(city, "farm")
+		var own: ConstructionProject = city.construction.request_building("farm", family_site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, builder.id, builder.id)
+		_check(own != null, "a family plans its own farm")
+		var commons: ConstructionProject = null
+		var record: Dictionary = {}
+		if on:
+			record = TownCommissions.commission(city, STOREHOUSE, TownCommissions.HOMES)
+			until_sited(city, record)
+			commons = city.construction.get_project(int(record["project"]))
+		else:
+			# Off, the same storehouse planned by the town after the farm.
+			commons = city.construction.request_building(STOREHOUSE, TownPetitions.find_site(city, STOREHOUSE), ConstructionProject.REQUESTED_BY_TOWN)
+			days(city, 1)
+		if own == null or commons == null:
+			return
+		_check(city.construction.projects.find(own) < city.construction.projects.find(commons), "the family's farm is first in the queue")
+		# One free builder today, and no spare time: the family whose farm it is.
+		for household: Household in city.households:
+			if household != builder:
+				household.labor_capacity = 0
+		city.construction.advance_day()
+		if on:
+			_check(commons.crew_household_ids == [builder.id] and own.crew_household_ids.is_empty() and own.blocked_reason == "no builders free", "on, the commission takes the one builder and the farm waits: %s / %s" % [str(commons.crew_household_ids), str(own.crew_household_ids)])
+			_check(int(record["first_days"]) == 1 and int(record["first_builders"]) == 1 and int(record["families_waited"]) == 1 and int(record["others_waited"]) == 0, "and the record says what the family's building gave up: %s" % str(record))
+		else:
+			_check(own.crew_household_ids == [builder.id] and commons.crew_household_ids.is_empty(), "off, the queue's order holds: the farm gets its builder: %s %s / %s %s; builder %d aw %d; queue %s" % [str(own.crew_household_ids), own.blocked_reason, str(commons.crew_household_ids), commons.blocked_reason, builder.id, builder.assigned_workers, str(city.construction.projects.map(func(p: ConstructionProject) -> String: return "%s:%d" % [p.building_type, p.claimant_household_id]))])
+
+# Brief C2, "What happens to direct placement": with the switch on the Planning page has no rows for the
+# storehouse, watch post, well and hall and no "Commission a building" expander; roads stay. Off, or with
+# the comparison meta c2_direct_placement, they are as before.
+func test_direct_placement_retires_with_the_switch() -> void:
+	for arm: String in ["on", "off", "direct"]:
+		var city: City = town(arm != "off")
+		city.set_meta(TownWater.META, true)
+		city.set_meta("pol1a_policies", true)
+		if arm == "direct":
+			city.set_meta(TownCommissions.DIRECT_PLACEMENT_META, true)
+		days(city, 2)
+		var blocks: Array = SidebarPlanningPage.build({"city": city, "tool": "", "placing": false})
+		var retired: bool = arm == "on"
+		for tool: String in TownCommissions.RETIRED_TOOLS:
+			_check(has_tool(blocks, tool) != retired and TownCommissions.is_retired_tool(city, tool) == retired, "%s: the %s row is %s" % [arm, tool, "gone" if retired else "there"])
+		_check(has_tool(blocks, TownConstruction.ROAD), "%s: roads stay the player's" % arm)
+		_check(has_expander(blocks, "planning_commission") != retired, "%s: the optional commission expander is %s" % [arm, "gone" if retired else "there"])
+		_check(not TownCommissions.is_retired_tool(city, TownConstruction.ROAD) and not TownCommissions.is_retired_tool(city, Building.BUILDING_FARM), "%s: roads and families' buildings are not retired tools" % arm)
+		# The domain API is untouched: petitions, families and tests still request these.
+		_check(city.construction.request_building(STOREHOUSE, TownPetitions.find_site(city, STOREHOUSE)) != null, "%s: TownConstruction still takes a storehouse request" % arm)
+
 # --- Helpers -------------------------------------------------------------------------------------
+
+func has_tool(blocks: Array, tool: String) -> bool:
+	for block: Dictionary in blocks:
+		if str(block.get("kind", "")) == "expander" and has_tool(block["blocks"], tool):
+			return true
+		var action: Dictionary = block.get("action", {})
+		if str(action.get("action", "")) == "select_tool" and str(action.get("tool", "")) == tool:
+			return true
+	return false
+
+func has_expander(blocks: Array, id: String) -> bool:
+	return blocks.any(func(block: Dictionary) -> bool: return str(block.get("kind", "")) == "expander" and str(block.get("id", "")) == id)
 
 func council_cards(city: City) -> Array[Dictionary]:
 	if city.council_day < 0:

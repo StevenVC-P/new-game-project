@@ -56,7 +56,8 @@ static func read(city: City) -> Dictionary:
 # what the smelters bring in over a year, spread over its months.
 static func get_iron_worked(city: City, making_open: float) -> float:
 	var could: float = making_open * IronLine.get_iron_per_work()
-	var held: float = float(int(city.resources.get(IronLine.IRON, 0))) + IronLine.get_iron_coming(city, Calendar.DAYS_PER_YEAR)
+	# Under C3b, as far as the forge's charcoal goes too (IronLine.get_flows).
+	var held: float = float(IronLine.get_flows(city, Calendar.DAYS_PER_YEAR)["for_smiths"])
 	return minf(could, held / float(Calendar.MONTHS_PER_YEAR))
 
 # How much of a winter's toolmaking the community's wood allows. Modelled on the pure TownFuel readers
@@ -101,7 +102,8 @@ static func is_short(outlook: Dictionary, months: float = EconomyBalance.TOOL_OU
 # --- Switches (city metas, off by default; no saved fields) ---
 const OUTLOOK_META: String = "tools_outlook"
 const WORK_META: String = "tools_deficit_work"
-# LEAD3: the calling card says what the new work would draw in tools (off by default).
+# LEAD3: the calling card says what the new work would draw in tools. On by default (SprintDefaults;
+# owner, 2026-12-14); "no_calling_tools_cost" turns it off.
 const CALLING_COST_META: String = "calling_tools_cost"
 
 static func is_on(city: City) -> bool:
@@ -111,7 +113,7 @@ static func is_work_on(city: City) -> bool:
 	return city.has_meta(WORK_META)
 
 static func is_calling_cost_on(city: City) -> bool:
-	return city.has_meta(CALLING_COST_META)
+	return city.has_meta(CALLING_COST_META) or SprintDefaults.is_on(city, CALLING_COST_META)
 
 # --- A calling's tools (calling_tools_cost) ---
 

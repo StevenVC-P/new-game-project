@@ -90,6 +90,11 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # pages change nothing; a storehouse commissioned in an area is sited inside it the next day, the same tile and family
 # for the same town; built by families as REQUESTED_BY_TOWN; a save while it waits or is built never re-picks; no clear
 # ground keeps it open; the cap of two; an old save's player-placed storehouse; the card's text (prints [C2A] lines)
+# C2b: every commons kind where it applies (well under urb1_water, hall under policies), the watch post out toward the edge, a
+# commissioned commons takes the free builders before a family's own site (the record says what that site gave up; off,
+# the queue's order), and the retired rows with the switch on only. The COMMONS petition is in town_petitions_validation,
+# the commissioned well in town_water_validation, the commissioned hall in village_policies_validation, T and O in
+# town_sidebar_validation.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commissions_validation.gd
 # Policy stand-ins (divergence_check.gd): policy, policy_only, careless_policy, policy_open, policy_closed, with
 # --meta=pol1a_policies (5 years to reach Village; TOWN lines then carry a "policies" block)
@@ -122,7 +127,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # The iron line, C3a (IronLine, docs/TOOLS_LINE_BRIEF.md; meta c3_iron): the rules and "off plays as before" (a
 # 240-day reference town with iron by the woods, tests/iron_line_reference_town.gd, pinned on 612f730); the site
 # pool's iron (--survey prints an IRON line per site with iron and the "ore" group's size); then the smoke run on the
-# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta
+# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta.
+# The same test covers C3b (meta c3_iron_line): a C3a-only town pinned on develop 21dd1cd (C3A_REFERENCE_MD5), the
+# mine, collier and bought-input bloomery rates, the smith's charcoal, a split town that breaks when its collier
+# leaves (the Overview card within the month), the work petition for the short stage, and a stage-2 save round trip.
+# C3b's smoke: the same growth check with --meta=c3_iron against --meta=c3_iron,c3_iron_line
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/iron_line_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --survey > survey.log
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=iron --starts=4 --years=8 --yearly --meta=c3_iron --targets=20,100 > iron.log

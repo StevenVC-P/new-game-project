@@ -113,13 +113,14 @@ static func land_allows(city: City, building_type: String) -> bool:
 	match building_type:
 		Building.BUILDING_FISHER:
 			kind = "water"
-		Building.BUILDING_HUNTER, "woodcutter":
+		Building.BUILDING_HUNTER, "woodcutter", Building.BUILDING_COLLIER:
 			kind = "woods"
 		# IND1b (meta "ind1_pottery"): a potter needs clay to stand on.
 		Building.BUILDING_POTTER:
 			kind = TownDeposits.CLAY
 		# C3a (meta "c3_iron"): a smelter needs ore to stand on.
-		Building.BUILDING_BLOOMERY:
+		# C3b (meta "c3_iron_line"): a mine too.
+		Building.BUILDING_BLOOMERY, Building.BUILDING_MINE:
 			kind = TownDeposits.IRON
 	if kind == "" or city.local_map.is_empty():
 		return true

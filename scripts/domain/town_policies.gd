@@ -205,6 +205,17 @@ static func is_bylaw(city: City, kind: String) -> bool:
 static func has_meeting_hall(city: City) -> bool:
 	return city.buildings.any(func(b: Building) -> bool: return b.is_meeting_hall())
 
+# The rules paused for want of a meeting hall, in the Policies order; [] with policies off. Commissioned
+# commons (C2b, TownCommissions) read it for the hall petition and the council's line.
+static func get_waiting_for_hall(city: City) -> Array[String]:
+	var waiting: Array[String] = []
+	if not is_on(city) or has_meeting_hall(city):
+		return waiting
+	for kind: String in get_kinds():
+		if get_state(city, kind) == PAUSED and get_missing_institution(city, kind) == "a meeting hall":
+			waiting.append(kind)
+	return waiting
+
 # Whether a rule stands ready to answer this kind.
 static func answers(city: City, kind: String) -> bool:
 	return is_on(city) and city.policies.has(kind) and get_state(city, kind) == ACTIVE

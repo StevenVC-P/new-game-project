@@ -46,6 +46,10 @@ const PROFILES: Dictionary = {
 	"potter": {"drawing": "brick_clamp", "roof": ROOF_TILE, "wall": WALL_TIMBER},
 	# C3a: a shaft furnace on the ore; the lime kiln's drawing until the bloomery has one of its own.
 	"bloomery": {"drawing": "lime_kiln", "roof": ROOF_TIMBER, "wall": WALL_STONE},
+	# C3b: a shaft on the ore (the quarry's drawing) and a collier's hearth in the woods (the brick
+	# clamp's), until each has one of its own.
+	"mine": {"drawing": "quarry", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
+	"collier": {"drawing": "brick_clamp", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 	# URB1a: a timber-lined well with its windlass roof (stone-lined walls under stone).
 	"well": {"drawing": "well", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	# POL1b: a long timber hall; the storehouse's drawing until the hall has one of its own.

@@ -24,7 +24,8 @@ const IRON: String = "iron"
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
 # The deposit each workplace (by its tier 1 type) stands on and works.
 # The potter (IND1b, meta "ind1_pottery") works the same clay as the brickworks, a unit a pot.
-const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY, "bloomery": IRON}
+# The mine (C3b, meta "c3_iron_line") digs the same ore, a unit a basket.
+const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY, "bloomery": IRON, "mine": IRON}
 
 static func get_units_per_tile(kind: String) -> int:
 	if kind == IRON:

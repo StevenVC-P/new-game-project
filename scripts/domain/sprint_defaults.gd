@@ -14,6 +14,8 @@ const ALL: Array[String] = [
 	HouseholdMigration.ARRIVALS_READ_HUNGER,
 	# Woods, water or pasture work whose land has given out is reviewed, as timber's is (FOOD2).
 	OccupationReview.LAND_FAILING_REVIEW,
+	# The calling card says what the new work would draw in tools; text only (LEAD3; owner, 2026-12-14).
+	ToolOutlook.CALLING_COST_META,
 ]
 
 static func is_on(city: Object, name: String) -> bool:
