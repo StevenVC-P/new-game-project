@@ -261,6 +261,8 @@ func test_prices_prompt_a_review() -> void:
 	city.set_meta(FamilyMarket.META_WORK, true)
 	var farmer: Household = city.households[0]
 	var farm: Building = holding(city, farmer, Building.BUILDING_FARM, HOME)
+	city.resources["food"] = 100000
+	_check(FamilyInitiative.get_food_insecurity(city) <= 0.0, "setup: the town's food is secure")
 	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
 	_check(not OccupationReview.get_triggers(city, farmer, farm).has(OccupationReview.PRICE) and FamilyMarket.reads_price(city, "tools"), "off, dear tools weigh in a choice but prompt no one to look")
 	city.set_meta(FamilyMarket.META_REVIEW, true)
@@ -272,8 +274,12 @@ func test_prices_prompt_a_review() -> void:
 	city.market_prices["tools"] = 1.9 * TownMarket.get_base_price("tools")
 	_check(not FamilyMarket.gets_price_news(city, "food"), "under twice its worth it is no news")
 	city.market_prices["tools"] = 0.4 * TownMarket.get_base_price("tools")
-	_check(FamilyMarket.gets_price_news(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "tools under half their worth are news to a toolmaker only")
+	_check(not FamilyMarket.gets_price_news(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "cheap tools send no toolmaker away: buyers may only be poor")
 	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
+	city.resources["food"] = 0
+	_check(FamilyInitiative.get_food_insecurity(city) >= OccupationReview.SHORTAGE_TRIGGER, "setup: the town's food is insecure")
+	_check(not FamilyMarket.gets_price_news(city, "food") and FamilyMarket.gets_price_news(city, "wood"), "with food insecure, dear tools call a woodcutter but no farmer")
+	city.resources["food"] = 100000
 	var project: ConstructionProject = city.construction.request_building("tool_mender", FamilyInitiative.choose_site(city, city.households[1], "tool_mender"), ConstructionProject.REQUESTED_BY_HOUSEHOLD, city.households[1].id, city.households[1].id)
 	_check(project != null and not FamilyMarket.gets_price_news(city, "food"), "with a family already setting up to make tools, the rest wait to see")
 	city.construction.projects.erase(project)

@@ -122,11 +122,16 @@ static func reads_price(city: City, good: String) -> bool:
 # a shortage. balanced_s0's families would have cut wood by 4 to 9 points from day 240, with wood at 5
 # times its worth, and none reviewed its work between days 180 and 330 (work_choice_trace.gd,
 # docs/market/MARKET_MEASURE.md, C1f). Two rules:
-# - a live price is news (gets_price_news): another good at PRICE_REVIEW_HIGH times its worth or more, or
-#   its own at PRICE_REVIEW_LOW or less, has a family look at its work again (OccupationReview.PRICE). Not
-#   a good some family is already setting up to make: its price can't have answered yet;
+# - a live price is news (gets_price_news): another good at PRICE_REVIEW_HIGH times its worth or more has
+#   a family look at its work again (OccupationReview.PRICE). Not a good some family is already setting up
+#   to make: its price can't have answered yet;
 # - a price no one has paid lately tells nothing (is_live): PRICE_LIVE_DAYS after paying demand last set
 #   it, families judge the work by who else does it, as before there was a price.
+# A dear good calls families in; a cheap one sends none away (C1g). A price falls when buyers can't pay as
+# much as when there is plenty: fertile_valley_2's woodcutters left cheap wood one by one while the town's
+# store ran out, then its tools, then its food (work_change_trace.gd). A cheap good still weighs on a
+# family that looks for another reason. Food has no market price, so dear goods don't call a family from
+# food work while the town's food is insecure: nothing would speak for staying.
 const META_REVIEW: String = "market_review"
 
 static func is_review_on(city: City) -> bool:
@@ -144,8 +149,8 @@ static func note_priced(city: City, good: String) -> void:
 static func gets_price_news(city: City, own: String) -> bool:
 	if not is_review_on(city):
 		return false
-	if reads_price(city, own) and get_price_ratio(city, own) <= EconomyBalance.PRICE_REVIEW_LOW:
-		return true
+	if own == TownInfluence.ACTIVITY_FOOD and FamilyInitiative.get_food_insecurity(city) >= OccupationReview.SHORTAGE_TRIGGER:
+		return false
 	for occupation: String in FamilyInitiative.get_occupations(city):
 		var good: String = FamilyInitiative.get_activity(occupation)
 		if good != own and reads_price(city, good) and get_price_ratio(city, good) >= EconomyBalance.PRICE_REVIEW_HIGH and not is_being_set_up(city, good):

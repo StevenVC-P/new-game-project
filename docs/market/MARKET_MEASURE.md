@@ -286,3 +286,37 @@ A family needs a gap of 2.0 to change. Reviews came of hunger, cold, a calling, 
 1. people at the end of year 6 are not down (paired sign test on changes of 5 or more people, p < 0.05 counts as down);
 2. no more towns empty than in the comparison arm;
 3. M2RW2's median is at or above M2CBW2's.
+
+### Result: C1f misses its mark (2026-12-15)
+
+75 runs at 96328e6, none failed.
+
+| Arm | People, year 6 | Median | Towns alive | Deaths (hunger) | Left |
+|---|---|---|---|---|---|
+| BASE | 663 | 30 | 12 of 15 | 160 (93) | 381 |
+| BASEW2 | 620 | 32 | 12 | 141 (80) | 423 |
+| M2CBW2 | 1,144 | 85 | 12 | 70 (14) | 320 |
+| M2R | 866 | 66 | 12 | 111 (50) | 329 |
+| M2RW2 | 1,145 | 78 | 14 | 91 (41) | 303 |
+
+- **Mark 1 holds:** M2R against BASE is up in 7 towns and down in 6 (p = 1.0); M2RW2 against BASEW2, up in 10 and down in 4 (p = 0.18). Neither gain is firm.
+- **Mark 2 holds:** 12 against 12, and 14 against 12.
+- **Mark 3 fails:** 78 against 85. C1f isn't proposed as the default.
+- **Correction to the plan above:** M2CBW2 is not "before C1f". It runs the same code, so W2 already bids a season ahead there. M2RW2 against M2CBW2 tests the reviews and stale prices alone: up in 6 towns, down in 5, with hunger deaths 41 against 14.
+- Both review arms collapse in fertile_valley_0 (0 and 1 people, against 66) and fertile_valley_2 (11 and 10, against 98).
+
+**Why, traced** (`tests/sim/work_change_trace.gd`, which prints each change of work and what prompted it; the traced towns end as in the measure). The first guess, that dear tools pull farmers off the land, was wrong: no traced farmer left for toolmaking.
+- *fertile_valley_2: a cheap good sent its makers away.* Wood stood at 0.12 to 0.37 (worth 1.50) because families couldn't pay more, while the community's wood fell from 223 to 72. Woodcutters left for farming one after another (days 1439 to 1499, one of them on the price alone), and no one cut wood after. Community wood reached 7, tools made fell from 155 a season to 7, up to half the farms were worked by hand, and hunger followed.
+- *fertile_valley_0: a dear good called a family from food work.* On day 59 one of three fishers left for woodcutting on the price alone, with 0.1 days of food in the town. Food has no market price, so nothing in the comparison spoke for staying.
+
+## C1g: dear goods call, cheap goods don't send away (2026-12-15)
+
+Same meta (`market_review`), one rule removed and one added:
+- A good at half its worth or less no longer has its makers look again. A price falls when buyers are poor as much as when there is plenty. It still weighs on a family that looks for another reason.
+- A dear good doesn't call a family from food work while the town's food is insecure (`FamilyInitiative.get_food_insecurity` at `SHORTAGE_TRIGGER` or more).
+
+**The measure, fixed before running.** C1g was made from the failures of starts 0 to 2, so it is judged on 15 fresh towns: the same five land kinds, starts 3 to 5, 6 years, all five arms.
+- *C1g passes* on the same three marks as C1f: M2R against BASE and M2RW2 against BASEW2 not down in people, no more towns empty in either, and M2RW2's median at or above M2CBW2's.
+- *If C1g fails*, the market without reviews is judged on the same runs: M2CBW2 against BASEW2, marks 1 and 2. If that passes, it is the candidate and `market_review` stays a switch.
+- A gain is called a gain only at p < 0.05 on the fresh towns.
+- M2R and M2RW2 are also rerun on starts 0 to 2, reported apart. They show whether the traced failures are gone and decide nothing.
