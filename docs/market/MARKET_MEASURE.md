@@ -320,3 +320,29 @@ Same meta (`market_review`), one rule removed and one added:
 - *If C1g fails*, the market without reviews is judged on the same runs: M2CBW2 against BASEW2, marks 1 and 2. If that passes, it is the candidate and `market_review` stays a switch.
 - A gain is called a gain only at p < 0.05 on the fresh towns.
 - M2R and M2RW2 are also rerun on starts 0 to 2, reported apart. They show whether the traced failures are gone and decide nothing.
+
+### Result: C1g passes on fresh towns (2026-12-15)
+
+105 runs at d8b17c9, none failed. The 15 fresh towns, which decide:
+
+| Arm | People, year 6 | Median | Towns alive | Deaths (hunger) | Left |
+|---|---|---|---|---|---|
+| BASE | 337 | 6 | 8 of 15 | 106 (32) | 323 |
+| BASEW2 | 350 | 14 | 9 | 135 (30) | 305 |
+| M2CBW2 | 722 | 39 | 8 | 83 (12) | 166 |
+| M2R | 551 | 9 | 8 | 102 (19) | 253 |
+| M2RW2 | 762 | 39 | 10 | 124 (34) | 175 |
+
+- **Mark 1 holds:** M2R against BASE, up in 5 towns and down in 2 (p = 0.45). M2RW2 against BASEW2, up in 8 and down in 2 (p = 0.11).
+- **Mark 2 holds:** 8 towns alive against 8, and 10 against 9.
+- **Mark 3 holds, as a tie:** 39 against 39.
+
+**What it does not show.**
+- No gain is firm at p < 0.05, so this is "no harm, and it leans well", not "towns grow more".
+- The reviews add nothing measurable over the market without them: M2RW2 against M2CBW2 is up in 3 and down in 2. What they add is that families act on the prices the player sees.
+- The fresh towns are harsher than starts 0 to 2. Five empty in every arm (forested_5, marginal_4 and 5, rocky_highland_3 and 5). The market saves none of them.
+- Without the player buying wood, M2R's median is 9: most of the lean comes with W2 on. That is the player's lever mattering.
+
+**Starts 0 to 2 again** (reported apart, decides nothing): the traced collapses are gone. fertile_valley_0 ends at 20 and 66 people (M2R, M2RW2) where it ended at 0 and 1, and fertile_valley_2 at 51 and 55 where it ended at 11 and 10. Two towns C1f had kept alive are lost again: rocky_highland_1 (99 and 135 people to 0 and 0). M2RW2 totals 1,215 people with 15 hunger deaths, against 1,145 with 41 under C1f.
+
+**Decision (director, under the owner's word of 2026-12-14):** the market with reviews (M2R's metas) is the candidate for the default, with W2 left to the player. Before it can be, its switches need a saved field, as the save audit asked (2026-12-13).
