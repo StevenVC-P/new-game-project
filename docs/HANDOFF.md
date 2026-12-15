@@ -2,14 +2,13 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-12-14.* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at af56b74. The owner pushed `develop` on 2026-12-13; the merges since (C2b, ore towns, the token budget, the owner's calls) wait for the owner's next push. The main folder checks out `develop` for the playtest. `main` is unchanged since 2026-11-02 and waits for the owner's review.
+*Last updated: 2026-12-14.* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 6ce7f23 (C3b). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
 
 ## Next Session Starts Here
 
-1. **C3b's two director calls, then merge it.** `feature/c3b-iron-line` (`ngg-c3b`, gate 101/101, off by default) is built and smoked (`docs/TOOLS_LINE_BRIEF.md`). Before the C3 measure: a mine digs only while something uses ore (the potter's rule, `NO_USE_STOCK`), and "no one makes ore" counts only while ore is used. The collier's low output is untraced.
-2. **The market's design question to the owner** (one question, options, no more fix rounds). With W2 on, M2C reaches BASE in 3 of 4 smoke towns and the marginal trap is gone, but the community's bid is for this month, not a season ahead, and no family takes up woodcutting at a high wood price (`docs/market/MARKET_MEASURE.md`, last section, on `feature/c1b-community-market`).
+1. **One matched measure** for C3a+C3b on the ore towns (`--environments=ore`), then C2b's, with its isolating arm and a save test mid-reorder. Watch whether families take up charcoal burning at all: wooded Kessel never did (`docs/TOOLS_LINE_BRIEF.md`, The two director calls).
+2. **The market's design question, put to the owner 2026-12-14, unanswered:** (A, recommended) the player's W2 setting bids a season ahead; (B) the town always does; (C) prices don't steer work. Before building A or B, trace why no family cuts wood at a high price. With W2 on, M2C reaches BASE in 3 of 4 smoke towns and the marginal trap is gone, but the community's bid is for this month, not a season ahead, and no family takes up woodcutting at a high wood price (`docs/market/MARKET_MEASURE.md`, last section, on `feature/c1b-community-market`).
 3. **C2c, opening land,** which also retires the keyboard placement of family buildings (the player never places a building).
-4. **One matched measure** for C3a+C3b on the ore towns (`--environments=ore`), then C2b's, with its isolating arm and a save test mid-reorder.
 
 Work to the token budget (`.claude/rules/tokens.md`): briefs name functions and lines, builders write in large steps, one gate per milestone. Report `scripts/dev/token_budget.py --since <session start>` when a milestone closes.
 
@@ -21,7 +20,7 @@ Work to the token budget (`.claude/rules/tokens.md`): briefs name functions and 
    - **C1b, the community's store at market:** merged, off (metas `community_market`, and `community_inputs_paid` for workshops paying, off in every arm: it stopped all tool-making in the smoke run). The community keeps a month of its hearths' and toolmakers' wood. In the four-town smoke run it is still below BASE.
    - **C1c–C1e, the price from paying demand:** on `feature/c1b-community-market`, after the merged C1b. C1c fixed a 6× tool price but trapped prices at 0.01 where nobody could pay; C1d lets the price move only on paying demand: no town empties now, but M2C is at or above BASE in only 2 of 4 smoke towns, and a price no one pays can stand for years (tools at 26 in marginal_s0, never traded). C1e (`community_buys`: the community keeps a season of wood ahead from sale; each town's own goods at market) failed its smoke (1 of 4 towns at BASE). The W2 premise test is above (Next Session, 2).
    - **C2a, commissioning a storehouse; a family sites it** (`docs/COMMISSIONING_BRIEF.md`): merged, off (`commissions_enabled`, founding flag `--commissions`). Measured over 60 towns: commons built with no placement, the same build time, positive regard, town outcomes unchanged. **C2b** (every commons kind, the petition, commissioned commons first in builders' spare days): merged, off; save audit safe off by default. Next: C2c (opening land).
-   - **C3a, iron comes to town** (`docs/TOOLS_LINE_BRIEF.md`): merged, off (meta `c3_iron`, a Town rules trial). The smoke run: both viable ore towns took up smelting, but iron strands in the smelter's share. Harness ore towns are merged (17 sites, `--environments=ore`). **C3b** (separate families mine and burn charcoal for a bloomery; meta `c3_iron_line`) is built, unmerged: families take up both new stages, but charcoal is short nearly every day from year 3 (Next Session, 1).
+   - **C3a, iron comes to town** (`docs/TOOLS_LINE_BRIEF.md`): merged, off (meta `c3_iron`, a Town rules trial). The smoke run: both viable ore towns took up smelting, but iron strands in the smelter's share. Harness ore towns are merged (17 sites, `--environments=ore`). **C3b** (separate families mine and burn charcoal for a bloomery; meta `c3_iron_line`) is merged, off: mines rest when nothing uses their ore, and charcoal is the short stage (Next Session, 1).
    - **In every matched harness, ten years is mostly collapse** (C2a's measure: 11 of 30 wise towns alive at year 10, the median town empty, the same with every switch off). This is the tools wall the C3 line is for.
    - **C5, grouped families:** the brief is merged (`docs/GROUPED_FAMILIES_BRIEF.md`); its nine calls are decided (owner, 2026-12-14). Built once towns pass about 300 people.
 1. **Playtest the integrated build** (`docs/PLAYTEST_PLAN.md`). The sprint is ended (lock removed) and integrated (`docs/sprint/INTEGRATION_PLAN.md`, steps 0–9 done; step 5, the calling card's tools line, is on by default, owner 2026-12-14). Nothing from the sprint has been played by a person yet. The 2026-11-19 autosave is in `saves_backup_2026-12-12/` beside `saves/` (Godot's user folder), so the playtest starts fresh.
@@ -39,7 +38,7 @@ Work to the token budget (`.claude/rules/tokens.md`): briefs name functions and 
 
 ## Open Owner Decisions
 
-5. **After the playtest:** remove the rejected experiments' code (INTEGRATION_PLAN, step 10) and decide `develop` → `main`. Both wait on the playtest by their nature.
+5. **After the playtest:** remove the rejected experiments' code (INTEGRATION_PLAN, step 10).
 
 Older calls still standing, unchanged since 2026-11-21: working to need in builder towns (retired), living well growing the town, the wisdoms as levers, tax stances, the master roadmap's owner principles, and the families-lead-only list (proficiency's cost, the tool gap, the Speaker, the reconsideration rate). They are in git history at `f372a27:docs/HANDOFF.md`; revisit them after the playtest.
 
@@ -60,7 +59,6 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 
 ## In Flight (unmerged, as of 2026-12-14)
 
-- `feature/c3b-iron-line` (`ngg-c3b`): C3b, built and smoked (Next Session, 1).
 - `feature/c1b-community-market` (`ngg-c1b`): C1c–C1e and the W2 premise test (Next Session, 2).
 - `ngg-budget`: the worktree of the 2026-12-14 chores, all merged; reuse or remove it.
 - Worktrees pruned 2026-12-14 (50 removed, every branch kept). Seven hold uncommitted files and were left: `ngg-auth-runs`, `ngg-authority`, `ngg-market`, `ngg-merge`, `ngg-s-pol1f`, `ngg-s-woodm`, `ngg-sprint`.
