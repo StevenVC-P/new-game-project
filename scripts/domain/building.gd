@@ -29,6 +29,11 @@ const BUILDING_POTTER: String = "potter"
 # C3a (meta "c3_iron"; IronLine): the bloomery, and the smelting hearth it starts as.
 const BUILDING_BLOOMERY: String = "bloomery"
 const BUILDING_SMELTING_HEARTH: String = "smelting_hearth"
+# C3b (meta "c3_iron_line"; IronLine): the mine and its ore pit, the collier's hearth and its clamp.
+const BUILDING_MINE: String = "mine"
+const BUILDING_ORE_PIT: String = "ore_pit"
+const BUILDING_COLLIER: String = "collier"
+const BUILDING_CHARCOAL_CLAMP: String = "charcoal_clamp"
 const BUILDING_STOREHOUSE: String = "storehouse"
 # URB1a (meta "urb1_water"; TownWater): a common well, a source of drinking water nobody works.
 const BUILDING_WELL: String = "well"

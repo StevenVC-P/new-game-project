@@ -247,8 +247,13 @@ func get_output_factor(building: Building) -> float:
 		factor *= city.woodland.get_felling_factor(building)
 		if has_map():
 			factor *= EconomyBalance.WOOD_SEASON_YIELD[season]
-	elif TownDeposits.draws_on_deposit(building):
-		# The stone or clay underfoot (TownDeposits).
+	elif base == Building.BUILDING_COLLIER:
+		# A collier (C3b) fells as a woodcutter does: the trees it may fell and the walk to them. Its
+		# winter is IronLine.burn's.
+		factor *= city.woodland.get_felling_factor(building)
+	elif TownDeposits.draws_on_deposit(building) and not IronLine.buys_inputs(city, building):
+		# The stone, clay or ore underfoot (TownDeposits). A bloomery smelting bought ore (C3b) doesn't
+		# dig its own.
 		factor *= TownDeposits.get_factor(city, building)
 	if season == SEASON_WINTER and is_wolf_exposed(building):
 		factor *= EconomyBalance.WOLF_WINTER_YIELD
@@ -287,6 +292,9 @@ func get_land_factor(building: Building) -> float:
 	# Smelting (C3a): the ore underfoot and the trees it may fell for its charcoal (IronLine).
 	if get_reach_kind(building.type) == IRON:
 		return TownDeposits.get_factor(city, building) * city.woodland.get_felling_factor(building)
+	# A mine (C3b): the ore underfoot.
+	if get_reach_kind(building.type) == ORE:
+		return TownDeposits.get_factor(city, building)
 	if is_shared(get_reach_kind(building.type)):
 		var key: int = get_shared_reach_key()
 		if _shared_reach_key != key:
@@ -314,6 +322,9 @@ const CLAY: String = "clay"
 # And "iron": the ore under a bloomery or smelting hearth (C3a, meta "c3_iron"), with the trees in reach
 # that it fells for charcoal, as a woodcutter fells.
 const IRON: String = "iron"
+# And "ore": the ore under a mine or ore pit (C3b, meta "c3_iron_line"), dug as a quarry digs stone. A
+# collier's hearth or charcoal clamp (C3b) fells as a woodcutter does ("timber").
+const ORE: String = "ore"
 
 static func get_reach_kind(building_type: String) -> String:
 	match BuildingTiers.get_base_type(building_type):
@@ -323,8 +334,10 @@ static func get_reach_kind(building_type: String) -> String:
 			return "woods"
 		Building.BUILDING_HERDER:
 			return "pasture"
-		Building.BUILDING_WOODCUTTER:
+		Building.BUILDING_WOODCUTTER, Building.BUILDING_COLLIER:
 			return TIMBER
+		Building.BUILDING_MINE:
+			return ORE
 		Building.BUILDING_QUARRY:
 			return STONE
 		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
@@ -354,6 +367,8 @@ func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i,
 		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind)
 	if kind == IRON:
 		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind) * city.woodland.estimate_felling_factor_at(origin, size)
+	if kind == ORE:
+		return TownDeposits.get_footprint_factor(city.local_map, origin, size, TownDeposits.IRON)
 	var full: int = EconomyBalance.HUNTER_FULL_WOODS_TILES
 	match kind:
 		"water":

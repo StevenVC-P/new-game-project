@@ -31,7 +31,11 @@ const TIER0_TO_TIER1: Dictionary = {
 	"firing_pit": "potter",
 	# C3a (meta "c3_iron"; IronLine): ore dug and smelted with its own charcoal in a pit hearth by the
 	# ore, before a bloomery's shaft furnace. Families are offered it only under the meta.
-	"smelting_hearth": "bloomery"
+	"smelting_hearth": "bloomery",
+	# C3b (meta "c3_iron_line"; IronLine): ore dug by hand from a pit on the ore before a mine, and wood
+	# burnt under earth in a clamp before a collier's hearth. Offered only under the meta.
+	"ore_pit": "mine",
+	"charcoal_clamp": "collier"
 }
 
 const DISPLAY_NAMES: Dictionary = {
@@ -54,6 +58,10 @@ const DISPLAY_NAMES: Dictionary = {
 	"potter": "Potter's Kiln",
 	"smelting_hearth": "Smelting Hearth",
 	"bloomery": "Bloomery",
+	"ore_pit": "Ore Pit",
+	"mine": "Mine",
+	"charcoal_clamp": "Charcoal Clamp",
+	"collier": "Collier's Hearth",
 	"well": "Well",
 	"meeting_hall": "Meeting Hall"
 }

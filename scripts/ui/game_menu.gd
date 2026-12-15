@@ -19,6 +19,8 @@ signal town_view_chosen(view: String)
 signal auto_pause_chosen(on: bool)
 # The iron line's trial (C3a, IronLine): one way, on.
 signal iron_line_chosen
+# C3b: the line splits; one way, on.
+signal iron_line_split_chosen
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -27,7 +29,8 @@ const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause", "iron_line"};
+# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause", "iron_line",
+# "iron_line_split"};
 # empty before founding.
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
@@ -124,6 +127,10 @@ func show_town_rules() -> void:
 		add_title("Trial rules")
 		add_button(("[x] " if iron else "[  ] ") + "Iron comes to town (trial)", iron_line_chosen.emit).disabled = iron
 		add_note("Iron becomes a good. A family on ore land with woods nearby may take up smelting, digging its own ore and burning its own charcoal, none in winter; toolmakers work iron first, five tools a bar, in winter too. A town without ore gets iron only from traders. Once on, this town keeps it: play the start again for the town without it.")
+		# C3b: the line splits (needs the iron trial; turning it on turns that on too).
+		var split: bool = bool(town_rules.get("iron_line_split", false))
+		add_button(("[x] " if split else "[  ] ") + "The iron line splits (trial)", iron_line_split_chosen.emit).disabled = split
+		add_note("Separate families dig ore at a mine and burn charcoal in the woods; a bloomery with both to draw smelts six times as fast, all year, and falls back to its own when either runs short. The forge takes a charcoal for each bar. When a stage holds up the line, the Overview says which, and a family may ask to take it up. Once on, this town keeps it.")
 	add_button("Back", show_pause)
 	lead_button.grab_focus()
 

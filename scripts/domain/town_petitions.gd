@@ -88,8 +88,10 @@ const COMMISSION: String = "commission"
 # Each kind's answers, the first the generous one.
 const ANSWERS: Dictionary = {RELIEF: [GIVE, REFUSE], LAND: [SET_ASIDE, NOT_NOW], WORK: [BACK, DECLINE], NEWCOMER: [WELCOME, TURN_AWAY], SETTLER: [BUILD_HOME, NOT_NOW], CALLING: [BUILD_IT, NOT_NOW], COMMONS: [COMMISSION, NOT_NOW]}
 # The workplace each essential activity is petitioned for.
-const WORK_OCCUPATIONS: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "toolmaker", TownInfluence.ACTIVITY_WOOD: "woodcutter", TownInfluence.ACTIVITY_FOOD: "farm"}
-const WORK_NAMES: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "tools", TownInfluence.ACTIVITY_WOOD: "wood", TownInfluence.ACTIVITY_FOOD: "food"}
+# The iron line's stages (C3b, under "c3_iron_line"; IronLine.STAGE_WORK): the good a stage makes is the
+# petition's activity, as food, wood and tools are.
+const WORK_OCCUPATIONS: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "toolmaker", TownInfluence.ACTIVITY_WOOD: "woodcutter", TownInfluence.ACTIVITY_FOOD: "farm", "ore": "mine", "charcoal": "collier", "iron": "bloomery"}
+const WORK_NAMES: Dictionary = {TownInfluence.ACTIVITY_TOOLS: "tools", TownInfluence.ACTIVITY_WOOD: "wood", TownInfluence.ACTIVITY_FOOD: "food", "ore": "ore digging", "charcoal": "charcoal burning", "iron": "smelting"}
 # A backed family's pull toward the work it is backed in (as strong as a calling).
 const BACKED_WEIGHT: float = 3.0
 # Relief is looked for weekly, on this day of the week; work and land monthly, on this day.
@@ -404,6 +406,27 @@ static func find_work(city: City, today: int, skip: Array[String] = []) -> Dicti
 		var backer: Household = choose_backer(city, activity, today)
 		if backer != null:
 			return {"kind": WORK, "household": backer.id, "activity": activity}
+	return find_line_work(city, today, skip)
+
+# The iron line (C3b, under "c3_iron_line"; off: nothing): while the tools outlook is short (cover under
+# TOOL_WORK_PETITION_MONTHS) and the toolmakers waited on the line this month or last, a family is asked
+# to take up the stage the line note blames (IronLine.get_short_stages), its occupation from
+# WORK_OCCUPATIONS. Only where that work has somewhere to stand (find_site: ore for an ore pit or a
+# smelting hearth, woods for a clamp): a "yes" must build. The next stage blamed if the first can't.
+static func find_line_work(city: City, today: int, skip: Array[String] = []) -> Dictionary:
+	if not IronLine.smiths_waited(city):
+		return {}
+	var stages: Array[String] = IronLine.get_short_stages(city)
+	if stages.is_empty() or not ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS):
+		return {}
+	for stage: String in stages:
+		if skip.has(stage) or is_backing_pending(city, stage) or has_open(city, WORK, "activity", stage):
+			continue
+		if find_site(city, BuildingTiers.get_hand_work_type(str(WORK_OCCUPATIONS[stage]))).x < 0:
+			continue
+		var backer: Household = choose_backer(city, stage, today)
+		if backer != null:
+			return {"kind": WORK, "household": backer.id, "activity": stage}
 	return {}
 
 # A family backed in this work who hasn't taken it up yet (clear_backing ends it once they do). With
@@ -444,6 +467,9 @@ static func choose_backer(city: City, activity: String, today: int) -> Household
 		if own == activity:
 			continue
 		if own in [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS] and FamilyInitiative.count_producers(city, own) <= 1:
+			continue
+		# Nor the iron line's only family at a stage (C3b): asking it to move only breaks the line elsewhere.
+		if IronLine.is_split(city) and IronLine.is_line_good(own) and FamilyInitiative.count_producers(city, own) <= 1:
 			continue
 		var quality: String = household.get_match_quality(occupation)
 		var score: int = 2 if quality == CultureEffects.MATCH_GOOD else (0 if quality == CultureEffects.MATCH_POOR else 1)
@@ -678,6 +704,10 @@ static func get_reading(city: City, record: Dictionary) -> Dictionary:
 			var work: Dictionary = {"activity": str(record["activity"]), "shortage": FamilyInitiative.get_shortage(city, str(record["activity"])), "own": own, "essential": [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS].has(own)}
 			# Tools while some families make them (tools_deficit_work): the shortage is the share of
 			# the workplaces' use the makers fall short by, and the card says why it was brought.
+			# The iron line (C3b): the share of a month the stage held the line up, so a backing by-law's
+			# "shortage" reads the line's want and not 0 (its goods are never essential shortages).
+			if IronLine.is_line_good(str(record["activity"])):
+				work["shortage"] = clampf(float(IronLine.get_waits(city)[str(record["activity"])]) / float(Calendar.DAYS_PER_MONTH), 0.0, 1.0)
 			var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS)
 			if str(record["activity"]) == TownInfluence.ACTIVITY_TOOLS and ToolOutlook.is_work_on(city) and makers > 0:
 				var outlook: Dictionary = ToolOutlook.read(city)
@@ -987,6 +1017,13 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			var why: String = "No family makes %s, and the town will run short within the season, by about %d%% of what it uses." % [WORK_NAMES[activity], roundi(100.0 * float(work["shortage"]))]
 			if bool(work.get("deficit", false)):
 				why = "%s tools, but the workplaces use about %d a month against %d made; the store lasts about %d months." % [("One family makes" if int(work["makers"]) == 1 else "%d families make" % int(work["makers"])), roundi(float(work["use"])), roundi(float(work["making"])), floori(float(work["cover_months"]))]
+			# The iron line (C3b): which stage held it up, and what taking it up unblocks.
+			var unblocks: String = ""
+			if IronLine.is_line_good(activity):
+				var waits: Dictionary = IronLine.get_waits(city)
+				var outlook: Dictionary = ToolOutlook.read(city)
+				why = "The iron line is short of %s: it held the line up on %d days of a month, and the toolmakers waited on %d. The tools in store last about %d months." % [WORK_NAMES[activity], int(waits[activity]), int(waits[IronLine.SMITH_WAITS]), floori(minf(float(outlook["cover_months"]), EconomyBalance.TOOL_OUTLOOK_READING_CAP))]
+				unblocks = "Taken up, %s." % ("the toolmakers get iron to work, five tools a bar" if activity == IronLine.IRON else "the bloomery smelts bought ore and charcoal at six times its own pace")
 			var cost_line: String = ""
 			# A backer who farms (tools_deficit_work): what the town gives up in food, the calling card's reading.
 			if bool(work.get("deficit", false)) and str(work["own"]) == TownInfluence.ACTIVITY_FOOD:
@@ -994,7 +1031,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "%s would take up %s, if the town backs it" % [name, WORK_NAMES[activity]], "lines": [
 				why,
 				"It makes %s now." % (WORK_NAMES.get(str(work["own"]), str(work["own"])) if str(work["own"]) != "" else "nothing the town counts"),
-				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."] + ([cost_line] if cost_line != "" else []), "answers": ["Back it", "Decline"]}
+				"Backed, it weighs the change as strongly as a calling and looks at its work now. Its present work goes to whoever takes it up."] + ([unblocks] if unblocks != "" else []) + ([cost_line] if cost_line != "" else []), "answers": ["Back it", "Decline"]}
 		NEWCOMER:
 			var reading: Dictionary = get_reading(city, record)
 			var defining: Array[String] = []
@@ -1043,4 +1080,6 @@ static func get_council_lines(city: City) -> Array:
 	lines.append("Wisdoms held: %d." % city.social.wisdoms.size())
 	lines.append_array(TownPolicies.get_council_lines(city))
 	lines.append_array(TownCommissions.get_council_lines(city))
+	# The iron line's month (C3b; nothing off).
+	lines.append_array(IronLine.get_council_lines(city))
 	return lines

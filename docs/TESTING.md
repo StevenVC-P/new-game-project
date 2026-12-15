@@ -126,7 +126,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # The iron line, C3a (IronLine, docs/TOOLS_LINE_BRIEF.md; meta c3_iron): the rules and "off plays as before" (a
 # 240-day reference town with iron by the woods, tests/iron_line_reference_town.gd, pinned on 612f730); the site
 # pool's iron (--survey prints an IRON line per site with iron and the "ore" group's size); then the smoke run on the
-# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta
+# "iron" group (8+ iron tiles, most woods by the iron first), whose YEAR lines carry an "iron" block under the meta.
+# The same test covers C3b (meta c3_iron_line): a C3a-only town pinned on develop 21dd1cd (C3A_REFERENCE_MD5), the
+# mine, collier and bought-input bloomery rates, the smith's charcoal, a split town that breaks when its collier
+# leaves (the Overview card within the month), the work petition for the short stage, and a stage-2 save round trip.
+# C3b's smoke: the same growth check with --meta=c3_iron against --meta=c3_iron,c3_iron_line
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/iron_line_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --survey > survey.log
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=iron --starts=4 --years=8 --yearly --meta=c3_iron --targets=20,100 > iron.log

@@ -18,13 +18,13 @@ const COMMUNITY: int = -1
 # Pottery (IND1b) is made only under the meta "ind1_pottery"; elsewhere it is never held.
 const SHOWN_GOODS: Array[String] = ["food", "wood", "tools", "stone_blocks", "cut_stone", "bricks", "lime", "masonry", "clothing", "pottery"]
 
-# The goods the stores show: SHOWN_GOODS, and iron under the iron line (C3a, IronLine.SHOWN_GOODS),
-# so a town with it off lists and prices nothing new.
+# The goods the stores show: SHOWN_GOODS, and iron under the iron line (C3a), ore and charcoal once it
+# splits (C3b; IronLine.get_shown_goods), so a town with it off lists and prices nothing new.
 static func get_shown_goods(city: City) -> Array[String]:
 	if not IronLine.is_on(city):
 		return SHOWN_GOODS
 	var goods: Array[String] = SHOWN_GOODS.duplicate()
-	goods.append_array(IronLine.SHOWN_GOODS)
+	goods.append_array(IronLine.get_shown_goods(city))
 	return goods
 
 static func get_share(household: Household, good: String) -> int:

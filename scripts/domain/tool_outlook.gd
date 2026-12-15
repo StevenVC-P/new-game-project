@@ -56,7 +56,8 @@ static func read(city: City) -> Dictionary:
 # what the smelters bring in over a year, spread over its months.
 static func get_iron_worked(city: City, making_open: float) -> float:
 	var could: float = making_open * IronLine.get_iron_per_work()
-	var held: float = float(int(city.resources.get(IronLine.IRON, 0))) + IronLine.get_iron_coming(city, Calendar.DAYS_PER_YEAR)
+	# Under C3b, as far as the forge's charcoal goes too (IronLine.get_flows).
+	var held: float = float(IronLine.get_flows(city, Calendar.DAYS_PER_YEAR)["for_smiths"])
 	return minf(could, held / float(Calendar.MONTHS_PER_YEAR))
 
 # How much of a winter's toolmaking the community's wood allows. Modelled on the pure TownFuel readers
