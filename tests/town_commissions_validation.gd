@@ -13,6 +13,7 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const STOREHOUSE: String = Building.BUILDING_STOREHOUSE
 const HOMES_AT: Array[Vector2i] = [Vector2i(24, 26), Vector2i(26, 26), Vector2i(24, 28), Vector2i(26, 28)]
 const FARM_AT: Vector2i = Vector2i(24, 4)
+const WOODCUTTER_AT: Vector2i = Vector2i(36, 34)
 
 var failure_count: int = 0
 
@@ -36,6 +37,10 @@ func run_all() -> void:
 	test_a_watch_post_goes_out_toward_the_edge()
 	test_builders_go_to_the_commission_first()
 	test_direct_placement_retires_with_the_switch()
+	test_opening_land_clears_woods_for_the_work()
+	test_opening_land_leaves_what_it_must()
+	test_a_save_mid_opening_plays_on()
+	test_a_plan_button_becomes_an_ask()
 	if failure_count > 0:
 		push_error("Town commissions validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -424,9 +429,99 @@ func test_direct_placement_retires_with_the_switch() -> void:
 			_check(has_tool(blocks, tool) != retired and TownCommissions.is_retired_tool(city, tool) == retired, "%s: the %s row is %s" % [arm, tool, "gone" if retired else "there"])
 		_check(has_tool(blocks, TownConstruction.ROAD), "%s: roads stay the player's" % arm)
 		_check(has_expander(blocks, "planning_commission") != retired, "%s: the optional commission expander is %s" % [arm, "gone" if retired else "there"])
-		_check(not TownCommissions.is_retired_tool(city, TownConstruction.ROAD) and not TownCommissions.is_retired_tool(city, Building.BUILDING_FARM), "%s: roads and families' buildings are not retired tools" % arm)
+		_check(not TownCommissions.is_retired_tool(city, TownConstruction.ROAD) and not TownCommissions.is_retired_tool(city, TownConstruction.PLOT) and not TownCommissions.is_retired_tool(city, TownWoodland.CLEAR), "%s: roads, plots and the woods stay the player's" % arm)
+		for tool: String in [Building.BUILDING_FARM, Building.BUILDING_HOUSE, "forager_garden", Building.BUILDING_HERDER]:
+			_check(TownCommissions.is_retired_tool(city, tool) == retired, "%s: a family's %s is %s" % [arm, tool, "the family's to build" if retired else "still placed by a tool"])
+		_check(BuildMenuHelper.get_tools(city).any(func(entry: Dictionary) -> bool: return str(entry["id"]) == Building.BUILDING_FARM) != retired, "%s: the catalog %s a farm" % [arm, "drops" if retired else "lists"])
 		# The domain API is untouched: petitions, families and tests still request these.
 		_check(city.construction.request_building(STOREHOUSE, TownPetitions.find_site(city, STOREHOUSE)) != null, "%s: TownConstruction still takes a storehouse request" % arm)
+
+# C2c. The heart all woods but for what stands there, with a woodcutter to fell them.
+func wooded_heart(city: City) -> PackedByteArray:
+	var area: PackedByteArray = TownCommissions.get_area(city, TownCommissions.HEART)
+	var width: int = city.logistics.map_size().x
+	for index in range(area.size()):
+		var data: Dictionary = city.local_map[index / width][index % width]
+		if area[index] == 1 and data["occupied"] != true and data["type"] == "ground" and data.get("has_road", false) != true:
+			data["has_trees"] = true
+	city.woodland.forget_frontier()
+	city.woodland.land_version += 1
+	city.logistics.mark_layout_changed()
+	city.logistics.ensure_ready()
+	return area
+
+func test_opening_land_clears_woods_for_the_work() -> void:
+	var city: City = town()
+	place(city, Building.new(-1, Building.BUILDING_WOODCUTTER, WOODCUTTER_AT, city.construction.get_size(Building.BUILDING_WOODCUTTER)), city.households[1])
+	days(city, 2)
+	var area: PackedByteArray = wooded_heart(city)
+	_check(TownCommissions.get_sites(city, STOREHOUSE, area).is_empty(), "setup: the heart is all woods")
+	var to_fell: int = TownLandOpening.count_offer(city, STOREHOUSE, TownCommissions.HEART)
+	_check(to_fell > 0, "its land can be opened: %d" % to_fell)
+	var page: Array = SidebarPlanningPage.build({"city": city, "tool": "", "placing": false})
+	var row: Dictionary = find_card(page, "Storehouse", "commission")
+	_check((row["buttons"] as Array).any(func(b: Dictionary) -> bool: return str(b["text"]) == "At the heart (fell %d)" % to_fell and bool(b["enabled"]) and bool(b["action"]["open"])), "the Planning page offers it: %s" % str(row["buttons"]))
+	var marks: int = city.woodland.marked.size()
+	var record: Dictionary = TownCommissions.commission(city, STOREHOUSE, TownCommissions.HEART)
+	days(city, 1)
+	_check(str(record["state"]) == TownCommissions.WAITING and TownLandOpening.can_open(city, record), "commissioned without opening, it waits and can be opened: %s" % str(record))
+	_check((TownCommissions.get_notices(city)[0]["buttons"] as Array).size() == 1, "the Overview's notice has the button")
+	_check(TownLandOpening.open(city, int(record["id"])) == to_fell and city.woodland.marked.size() == marks + to_fell, "opening marks just that footprint's trees")
+	_check(TownLandOpening.open(city, int(record["id"])) == 0 and not TownLandOpening.can_open(city, record), "and only once")
+	_check(str(TownCommissions.get_card(city, record)["lines"][2]).begins_with("Opening the land: 0 of %d" % to_fell), "the card tells how it goes: %s" % str(TownCommissions.get_card(city, record)["lines"]))
+	var sited: int = until_sited(city, record, 120)
+	_check(sited > 0 and str(record["state"]) == TownCommissions.BUILDING, "once the trees are down a family sites it: day %d, %s" % [sited, str(record)])
+	_check(TownCommissions.in_area(city, area, record["site"]) and not TownLandOpening.is_opening(record), "inside the area, and the opening is over")
+
+func test_opening_land_leaves_what_it_must() -> void:
+	var city: City = town()
+	days(city, 2)
+	var area: PackedByteArray = wooded_heart(city)
+	var record: Dictionary = TownCommissions.commission(city, STOREHOUSE, TownCommissions.HEART)
+	days(city, 1)
+	var marks: Dictionary = city.woodland.marked.duplicate()
+	_check(TownLandOpening.open(city, int(record["id"])) > 0, "setup: opened")
+	_check(str(TownCommissions.get_card(city, record)["lines"][2]).contains("needs a working woodcutter"), "with no woodcutter the card says what it waits for: %s" % str(TownCommissions.get_card(city, record)["lines"]))
+	TownCommissions.withdraw(city, int(record["id"]))
+	_check(city.woodland.marked == marks, "withdrawn, the marks it made come off")
+	# Woods the player keeps are never opened; nor water, nor ground built on.
+	var width: int = city.logistics.map_size().x
+	for index in range(area.size()):
+		var tile: Vector2i = Vector2i(index % width, index / width)
+		if city.woodland.is_wooded(tile):
+			city.woodland.protected[tile] = true
+	_check(TownLandOpening.find(city, STOREHOUSE, area, Vector2i(20, 20)).is_empty() and TownLandOpening.count_offer(city, STOREHOUSE, TownCommissions.HEART) == 0, "kept woods are never opened")
+	city.woodland.protected.clear()
+	for index in range(area.size()):
+		(city.local_map[index / width][index % width] as Dictionary)["type"] = "rough"
+	_check(TownLandOpening.find(city, STOREHOUSE, area, Vector2i(20, 20)).is_empty(), "nor hill ground")
+
+func test_a_save_mid_opening_plays_on() -> void:
+	var city: City = town()
+	place(city, Building.new(-1, Building.BUILDING_WOODCUTTER, WOODCUTTER_AT, city.construction.get_size(Building.BUILDING_WOODCUTTER)), city.households[1])
+	days(city, 2)
+	wooded_heart(city)
+	var record: Dictionary = TownCommissions.commission(city, STOREHOUSE, TownCommissions.HEART)
+	days(city, 1)
+	_check(TownLandOpening.open(city, int(record["id"])) > 0, "setup: opened")
+	days(city, 1)
+	_check(TownLandOpening.is_opening(record), "setup: still clearing when saved")
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(capture(city))))
+	loaded.set_meta("economy_no_proficiency_effects", true)
+	days(city, 90)
+	days(loaded, 90)
+	_check(str(record["state"]) != TownCommissions.WAITING, "the original was sited: %s" % str(record))
+	_check(capture(loaded) == capture(city), "saved while the trees come down, it plays on as the original")
+
+func test_a_plan_button_becomes_an_ask() -> void:
+	for on: bool in [true, false]:
+		var city: City = town(on)
+		days(city, 1)
+		var blocks: Array = [{"kind": "card", "buttons": [{"text": "Plan a farm (2)", "action": {"action": "select_tool", "tool": Building.BUILDING_FARM}}, {"text": "Keep woods (V)", "action": {"action": "select_tool", "tool": TownWoodland.PROTECT}}]}]
+		if TownCommissions.retires_placement(city):
+			SidebarOverviewPage.ask_instead_of_placing(city, blocks)
+		var buttons: Array = blocks[0]["buttons"]
+		_check(buttons.size() == 2 and str(buttons[0]["action"]["action"]) == ("make_appeal" if on else "select_tool") and str(buttons[1]["action"]["tool"]) == TownWoodland.PROTECT, "%s: planning a farm is %s, and the woods stay: %s" % ["on" if on else "off", "asking for food" if on else "as before", str(buttons)])
 
 # --- Helpers -------------------------------------------------------------------------------------
 

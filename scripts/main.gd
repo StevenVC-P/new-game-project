@@ -1395,7 +1395,11 @@ func apply_city_action(option_data: Dictionary) -> void:
 	elif action == "council_done":
 		TownPetitions.close_council(city)
 	elif action == "commission":
-		TownCommissions.commission(city, str(option_data["work"]), str(option_data["area"]))
+		var commissioned: Dictionary = TownCommissions.commission(city, str(option_data["work"]), str(option_data["area"]))
+		if bool(option_data.get("open", false)) and not commissioned.is_empty():
+			TownLandOpening.open(city, int(commissioned["id"]))
+	elif action == "open_commission_land":
+		TownLandOpening.open(city, int(option_data["id"]))
 	elif action == "withdraw_commission":
 		TownCommissions.withdraw(city, int(option_data["id"]))
 	elif action == "policy":
@@ -1709,8 +1713,8 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 	return true
 
 func select_building_type(building_type: String):
-	# Commissioned commons (C2b): with commissions on, the storehouse, watch post, well and hall are
-	# commissioned, never placed, so their keys (T, O), catalog entries and rows pick up nothing.
+	# With commissions on the player places no building (C2b the commons, C2c families' own): the keys,
+	# catalog entries and rows of a building pick up nothing.
 	if selected_city_index >= 0 and selected_city_index < cities.size() and TownCommissions.is_retired_tool(cities[selected_city_index], building_type):
 		return
 	selected_building_type = building_type
@@ -1757,7 +1761,7 @@ func try_place_selected_building():
 		queue_redraw()
 		return
 
-	# A commons tool picked up before commissions came on places nothing (C2b).
+	# A building's tool picked up before commissions came on places nothing (C2b, C2c).
 	if TownCommissions.is_retired_tool(city, selected_building_type):
 		is_placing_building = false
 		queue_redraw()
@@ -2209,7 +2213,7 @@ func is_placement_ok_message(message: String) -> bool:
 
 # Tall enough for the whole catalog: a header, each category's label, and a row per entry.
 func get_build_menu_rect() -> Rect2:
-	var catalog: Array[Dictionary] = BuildMenuHelper.get_building_catalog()
+	var catalog: Array[Dictionary] = BuildMenuHelper.get_tools(cities[selected_city_index] if selected_city_index >= 0 and selected_city_index < cities.size() else null)
 	var categories: Dictionary = {}
 	for entry: Dictionary in catalog:
 		categories[entry["category"]] = true
@@ -2230,7 +2234,7 @@ func draw_build_menu(font: Font, font_size: int):
 	draw_string(font, Vector2(text_x, y), "Build Menu", HORIZONTAL_ALIGNMENT_LEFT, menu_rect.size.x - 24.0, 16, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 24.0
 
-	for building_data: Dictionary in BuildMenuHelper.get_building_catalog():
+	for building_data: Dictionary in BuildMenuHelper.get_tools(cities[selected_city_index] if selected_city_index >= 0 and selected_city_index < cities.size() else null):
 		var category: String = str(building_data["category"])
 		if category != current_category:
 			current_category = category
