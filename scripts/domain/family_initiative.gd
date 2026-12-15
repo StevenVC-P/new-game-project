@@ -388,7 +388,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			var priced: bool = FamilyMarket.reads_price(city, activity)
 			FamilyMarket.add_price_term(city, activity, terms)
 			if producers == 0 and comfort > 0.0 and reads_town:
-				add(terms, COMFORT_NONE_WEIGHT * comfort, "no one makes " + name)
+				# Ore and charcoal no one would use are not missed (C3b).
+				if not IronLine.lacks_users(city, activity):
+					add(terms, COMFORT_NONE_WEIGHT * comfort, "no one makes " + name)
 			elif unmet == "" and not priced:
 				add(terms, -COMFORT_OTHERS_WEIGHT * producers, "others already make " + name)
 			if unmet != "" and comfort > 0.0 and reads_town:

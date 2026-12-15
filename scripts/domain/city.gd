@@ -1558,6 +1558,9 @@ func apply_building_production(building: Building):
 	# notes which held it up (the line note).
 	var iron_on: bool = IronLine.is_on(self)
 	var smelts: bool = iron_on and IronLine.is_bloomery(building)
+	# A mine digs only while something uses its ore (IronLine.limit_digging).
+	if output_amount > 0 and iron_on and IronLine.is_mine(building):
+		output_amount = IronLine.limit_digging(self, output_amount)
 	if output_amount > 0 and iron_on and IronLine.is_collier(building):
 		output_amount = IronLine.burn(self, building, output_amount)
 	if smelts and not bought and building.can_produce():

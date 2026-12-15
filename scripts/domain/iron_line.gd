@@ -320,6 +320,28 @@ static func get_line_use(city: City, good: String, days: int) -> float:
 			use += city.get_base_building_output_amount(building.type) * get_iron_per_work() * float(EconomyBalance.TOOLMAKER_CHARCOAL_PER_IRON) * float(days)
 	return use
 
+# Whether ore or charcoal has no one to use it: no bloomery at work (nor, for charcoal, a forge). Then
+# "no one makes ore" is no reason to dig (FamilyInitiative): a family mined four tiles out before any
+# bloomery stood (C3b's smoke run; director's call, 2026-12-14). False for any other good or not split.
+static func lacks_users(city: City, good: String) -> bool:
+	return is_split(city) and (good == ORE or good == CHARCOAL) and get_line_use(city, good, 1) <= 0.0
+
+# What a mine digs today of `amount`: the potter's rule (NO_USE_STOCK, City.apply_building_production).
+# With no bloomery at work it stops at NO_USE_STOCK ore in store; with one, at a season of its use and
+# NO_USE_STOCK beyond, counting only the ore the bloomeries can draw (the community's and their own
+# families'), so ore stranded in the miner's share never stops the mine while a bloomery goes short.
+static func limit_digging(city: City, amount: int) -> int:
+	if amount <= 0 or not is_split(city):
+		return amount
+	var use: float = get_line_use(city, ORE, FamilyInitiative.SHORTAGE_HORIZON_DAYS)
+	var held: int = int(city.resources.get(ORE, 0))
+	if use > 0.0:
+		held = TownLedger.get_community(city, ORE)
+		for building: Building in city.buildings:
+			if is_bloomery(building) and building.assigned_household_id >= 0:
+				held += TownLedger.get_share(city.get_household_by_id(building.assigned_household_id), ORE)
+	return clampi(int(ceil(use)) + FamilyInitiative.NO_USE_STOCK - held, 0, amount)
+
 # Iron the town's smelters bring in over `days`, at the pace its readers count (FamilyInitiative.
 # get_working_output), with winter's share of the year making none.
 static func get_iron_coming(city: City, days: int) -> float:
@@ -560,6 +582,8 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 			lines.append("Each bar takes %d charcoal for the forge; %d in store" % [EconomyBalance.TOOLMAKER_CHARCOAL_PER_IRON, int(city.resources.get(CHARCOAL, 0))])
 	elif is_mine(building):
 		lines.append("Digs ore: %d left underfoot" % TownDeposits.get_left_under(city, building))
+		if is_split(city) and limit_digging(city, 1) <= 0:
+			lines.append("Resting: no bloomery is at work to use more ore" if lacks_users(city, ORE) else "Resting: the bloomery has a season's ore to draw")
 	elif is_collier(building):
 		lines.append("Burns charcoal from the trees it fells, %d wood each; none in winter" % EconomyBalance.CHARCOAL_WOOD_PER_UNIT)
 	return lines

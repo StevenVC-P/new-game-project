@@ -44,6 +44,7 @@ func run_all() -> void:
 	# C3b, the line splits (meta "c3_iron_line").
 	test_c3b_off_plays_as_before()
 	test_the_split_offers_the_stages()
+	test_the_mine_rests_without_use()
 	test_the_mine_and_the_collier()
 	test_the_bloomery_buys_or_falls_back()
 	test_the_smith_takes_charcoal()
@@ -116,6 +117,11 @@ func make_over(type: String, days: int, day: int, iron: int, wood: int, on: bool
 	city.resources["wood"] = wood
 	city.resources["iron"] = iron
 	city.resources["tools"] = 0
+	# The ore's user, worked but not played, so a mine doesn't rest (IronLine.limit_digging).
+	if BuildingTiers.get_base_type(type) == Building.BUILDING_MINE:
+		var user: Building = Building.new(2, Building.BUILDING_BLOOMERY)
+		user.assigned_workers = user.required_workers
+		city.buildings.append(user)
 	for good: String in extra.keys():
 		city.resources[good] = int(extra[good])
 	var home: Building = Building.new(0, Building.BUILDING_HOUSE)
@@ -493,7 +499,8 @@ func test_the_split_offers_the_stages() -> void:
 	_check(city.construction.validate(Building.BUILDING_ORE_PIT, MINE_SITE)["is_valid"] == true and city.construction.validate(Building.BUILDING_ORE_PIT, Vector2i(30, 20))["is_valid"] == false, "an ore pit stands on the ore and nowhere else")
 	_check(city.construction.validate(Building.BUILDING_CHARCOAL_CLAMP, COLLIER_SITE)["is_valid"] == true and city.construction.validate(Building.BUILDING_CHARCOAL_CLAMP, Vector2i(10, 36))["is_valid"] == false, "a clamp stands by the woods and not on open ground far from them")
 	var mine: Dictionary = FamilyInitiative.get_work_desire(city, city.households[0], Building.BUILDING_MINE)
-	_check(bool(mine.get("available", true)) and has_reason(mine["terms"], "no one makes ore"), "a family can take up mining on the ore, seeing no one makes ore: %s" % str(mine["terms"]))
+	_check(bool(mine.get("available", true)) and not has_reason(mine["terms"], "no one makes ore") and IronLine.lacks_users(city, IronLine.ORE), "with no bloomery at work a family can mine, but no one misses the ore: %s" % str(mine["terms"]))
+	_check(not IronLine.lacks_users(city, IronLine.IRON) and not IronLine.lacks_users(town(true), IronLine.ORE), "only the split line's own goods are weighed so")
 	var hungry_city: City = split_town()
 	hungry_city.resources["food"] = 0
 	_check(has_reason(FamilyInitiative.get_work_desire(hungry_city, hungry_city.households[0], Building.BUILDING_MINE)["terms"], "the town's food isn't secure yet"), "mining is a deposit trade that weighs the town's food")
@@ -506,12 +513,36 @@ func test_the_split_offers_the_stages() -> void:
 	_check(FamilyInitiative.get_shortage(city, IronLine.ORE) == 0.0 and FamilyInitiative.get_shortage(city, IronLine.CHARCOAL) == 0.0, "ore and charcoal are never essential shortages")
 	give(city, city.households[2], Building.BUILDING_BLOOMERY, SMELTER_SITE)
 	_check(FamilyInitiative.count_use(city, IronLine.ORE, 30) > 0.0 and FamilyInitiative.count_use(city, IronLine.CHARCOAL, 30) > 0.0, "a bloomery is a user of ore and charcoal")
+	var wanted: Dictionary = FamilyInitiative.get_work_desire(city, city.households[0], Building.BUILDING_MINE)
+	_check(has_reason(wanted["terms"], "no one makes ore") and has_reason(FamilyInitiative.get_work_desire(city, city.households[0], Building.BUILDING_COLLIER)["terms"], "no one makes charcoal"), "with a bloomery at work a family sees that no one makes ore, or charcoal: %s" % str(wanted["terms"]))
+
+# The potter's rule for the mine: it digs to NO_USE_STOCK with no bloomery at work, and to a season of a
+# bloomery's use beyond that with one, counting only ore the bloomery can draw.
+func test_the_mine_rests_without_use() -> void:
+	var city: City = split_town()
+	city.day_of_year = SUMMER_DAY
+	var pit: Building = give(city, city.households[0], Building.BUILDING_MINE, MINE_SITE)
+	for _day in range(60):
+		city.apply_building_production(pit)
+	_check(int(city.resources.get("ore", 0)) == FamilyInitiative.NO_USE_STOCK, "with no bloomery the mine stops at %d ore: %d" % [FamilyInitiative.NO_USE_STOCK, int(city.resources.get("ore", 0))])
+	_check(str(IronLine.get_building_lines(city, pit)).contains("no bloomery is at work"), "and says why it rests: %s" % str(IronLine.get_building_lines(city, pit)))
+	var bloomery: Building = give(city, city.households[2], Building.BUILDING_BLOOMERY, SMELTER_SITE)
+	var season: int = int(ceil(IronLine.get_line_use(city, IronLine.ORE, FamilyInitiative.SHORTAGE_HORIZON_DAYS)))
+	for _day in range(300):
+		city.apply_building_production(pit)
+	_check(season > 0 and int(city.resources["ore"]) == season + FamilyInitiative.NO_USE_STOCK, "with one it digs on to a season's use beyond that: %d, season %d" % [int(city.resources["ore"]), season])
+	_check(IronLine.limit_digging(city, 4) == 0, "and then rests")
+	# The same ore, all the miner's own: the bloomery can draw none of it, so the mine digs on.
+	city.households[0].stores_share[IronLine.ORE] = int(city.resources["ore"])
+	_check(TownLedger.get_community(city, IronLine.ORE) == 0 and IronLine.limit_digging(city, 4) == 4, "ore stranded in the miner's share doesn't stop the mine")
+	city.unassign_building_worker(city.buildings.find(bloomery))
+	_check(IronLine.limit_digging(city, 4) == 0, "the bloomery's family gone, it rests again")
 
 func test_the_mine_and_the_collier() -> void:
-	var mine: Dictionary = make_over(Building.BUILDING_MINE, 100, SUMMER_DAY, 0, 0, true, true)
-	_check(near(int(mine["ore"]), EconomyBalance.ORE_PER_DAY * 100.0), "a mine digs four ore a day: %d in 100" % int(mine["ore"]))
-	var pit: Dictionary = make_over(Building.BUILDING_ORE_PIT, 300, SUMMER_DAY, 0, 0, true, true)
-	_check(absf(float(pit["ore"]) / (EconomyBalance.ORE_PER_DAY * 300.0) - EconomyBalance.TIER0_OUTPUT_FRACTION) < 0.02 and not (pit["building"] as Building).needs_maintenance(), "an ore pit digs a third by hand, with no tools: %d" % int(pit["ore"]))
+	var mine: Dictionary = make_over(Building.BUILDING_MINE, 60, SUMMER_DAY, 0, 0, true, true)
+	_check(near(int(mine["ore"]), EconomyBalance.ORE_PER_DAY * 60.0), "a mine digs four ore a day: %d in 60" % int(mine["ore"]))
+	var pit: Dictionary = make_over(Building.BUILDING_ORE_PIT, 200, SUMMER_DAY, 0, 0, true, true)
+	_check(absf(float(pit["ore"]) / (EconomyBalance.ORE_PER_DAY * 200.0) - EconomyBalance.TIER0_OUTPUT_FRACTION) < 0.02 and not (pit["building"] as Building).needs_maintenance(), "an ore pit digs a third by hand, with no tools: %d" % int(pit["ore"]))
 	var collier: Dictionary = make_over(Building.BUILDING_COLLIER, 100, SUMMER_DAY, 0, 0, true, true)
 	_check(near(int(collier["charcoal"]), EconomyBalance.CHARCOAL_PER_DAY * 100.0), "a collier burns two charcoal a day: %d" % int(collier["charcoal"]))
 	var winter: Dictionary = make_over(Building.BUILDING_COLLIER, 60, WINTER_DAY, 0, 0, true, true)
