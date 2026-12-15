@@ -47,6 +47,15 @@ It offers what it holds beyond its keep, and wants what its keep is short of, as
 
 **C1e: the community keeps a season ahead** (meta `community_buys`, needs `community_market`; off by default). The community's wood keep for selling is the larger of this month's target and the coming season's (`FamilyMarket.get_community_wood_sell_keep`; `TownMarket.get_community_wood_target(city, season)`), so it doesn't offer in summer the wood its hearths burn in autumn. Without it, balanced_s0's community offered 51 wood in summer (the summer target is 0). Wood fell to 0.3, every family farmed, and the community ran out of wood in autumn (`docs/market/MARKET_MEASURE.md`, premise test). What the community buys is unchanged. C1b already makes it a buyer in C1d's paying-demand price: of its hearths' reserve, its own sites, and the protected reserve, paid from its food beyond the table's reserve. Buying wood a season ahead stays W2's, a player setting (owner, 2026-12-03).
 
+**C1f and C1g: families act on prices** (meta `market_review`, needs `market_work`; off by default; director's calls, 2026-12-14 and 15).
+- *A dear good calls families in.* At twice its worth or more, families look at their work again, unless one is already setting up to make it. At most one family changes work a month, as before.
+- *A cheap good sends no one away.* A price falls when buyers are poor as much as when there is plenty. Under C1f cheap wood sent a town's last woodcutters off while its store ran out. It still weighs on a family that looks for another reason.
+- *Food work holds while food is insecure.* Food has no market price, so a dear good doesn't call a family from it then.
+- *A price no one has paid for a season tells nothing.*
+- *Buying wood ahead is the player's.* With W2 on, the community bids for winter wood a season early. The town never does so by itself.
+
+Measured on 15 fresh towns: no harm, no firm gain (`docs/market/MARKET_MEASURE.md`, C1g).
+
 ## Not in scope yet
 
 - Clothing and household goods at market as homes' needs (the home ladder hands them out from the community store).
