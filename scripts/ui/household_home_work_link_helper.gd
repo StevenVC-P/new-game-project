@@ -107,7 +107,7 @@ static func _format_building_label(city: City, building_index: int) -> String:
 		return "unknown production"
 
 	var building: Building = city.buildings[building_index]
-	return _capitalize_building_type(building.type) + " " + str(_count_buildings_of_type_through_index(city.buildings, building.type, building_index))
+	return (LineSpecialties.get_building_name(city, building) if ProductLines.get_specialty(city, building) != "" else _capitalize_building_type(building.type)) + " " + str(_count_buildings_of_type_through_index(city.buildings, building.type, building_index))
 
 static func _count_buildings_of_type_through_index(buildings: Array[Building], building_type: String, target_index: int) -> int:
 	var count: int = 0

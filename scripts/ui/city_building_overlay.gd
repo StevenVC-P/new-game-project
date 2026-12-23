@@ -480,6 +480,8 @@ func get_building_label(city: City, building_index: int) -> String:
 
 	var building: Building = buildings[building_index]
 	var building_number: int = count_buildings_of_type_through_index(buildings, building.type, building_index)
+	if ProductLines.get_specialty(city, building) != "":
+		return LineSpecialties.get_building_name(city, building) + " " + str(building_number)
 	return capitalize_building_name(building.type) + " " + str(building_number)
 
 func count_buildings_of_type_through_index(buildings: Array, building_type: String, target_index: int) -> int:

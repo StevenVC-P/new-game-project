@@ -152,12 +152,12 @@ func request_upgrade(building_id: int, requested_by: String = ConstructionProjec
 		project.claimant_household_id = building.assigned_household_id
 	return add_project(project)
 
-# Plans a workshop's growth into large works (ProductLines, level 3): the same building and trade.
-func request_enlarging(building_id: int, requester_household_id: int) -> ConstructionProject:
+# Plans a baseline workshop's turn into a specialised building (LineSpecialties): the same plot and trade.
+func request_specialising(building_id: int, requester_household_id: int, specialty: String) -> ConstructionProject:
 	if building_id < 0 or building_id >= city.buildings.size() or get_upgrade_project(building_id) != null:
 		return null
 	var building: Building = city.buildings[building_id]
-	if ProductLines.get_level(city, building) != ProductLines.WORKSHOP:
+	if ProductLines.get_level(city, building) != ProductLines.WORKSHOP or LineSpecialties.get_entry(BuildingTiers.get_base_type(building.type), specialty).is_empty():
 		return null
 	var project: ConstructionProject = make_project(ConstructionProject.KIND_UPGRADE, building.type, ConstructionProject.REQUESTED_BY_HOUSEHOLD, requester_household_id)
 	project.tile = building.tile
@@ -166,6 +166,7 @@ func request_enlarging(building_id: int, requester_household_id: int) -> Constru
 	project.material = building.material
 	project.materials_needed = EconomyBalance.LINE_WORKS_COST.duplicate()
 	project.work_required = EconomyBalance.LINE_WORKS_DAYS
+	ProductLines.get_table(city, ProductLines.PLANNED)[str(building_id)] = specialty
 	project.claimant_household_id = building.assigned_household_id
 	return add_project(project)
 
@@ -483,7 +484,7 @@ static func get_display_name(project: ConstructionProject) -> String:
 		return "Fence"
 	var name: String = BuildingTiers.get_display_name(project.building_type)
 	if project.kind == ConstructionProject.KIND_UPGRADE:
-		return "Large works: " + name if project.materials_needed == EconomyBalance.LINE_WORKS_COST else "Upgrade to " + name
+		return "Specialising: " + name if project.materials_needed == EconomyBalance.LINE_WORKS_COST else "Upgrade to " + name
 	return name
 
 # --- Daily work --------------------------------------------------------------------------------
@@ -693,7 +694,7 @@ func complete(project: ConstructionProject) -> void:
 					TownLedger.add_funding(upgraded.funded, good, {TownLedger.COMMUNITY: int(EconomyBalance.get_build_cost(upgraded.type, upgraded.material)[good])})
 			TownLedger.merge_funding(upgraded.funded, project.funded)
 			if upgraded.type == project.building_type:
-				ProductLines.enlarge(city, upgraded)
+				ProductLines.specialise(city, upgraded, str(ProductLines.get_table(city, ProductLines.PLANNED).get(str(upgraded.id), "")))
 			city.complete_upgrade(project.target_building_id)
 			upgraded.material = project.material
 			move_claimant_in(project, project.target_building_id)

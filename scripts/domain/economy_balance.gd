@@ -374,16 +374,16 @@ const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
 # year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
 # about half in 115. What leaves the store goes from the most perishable first.
 const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
-const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006, "fruit": 0.004, "bread": 0.003, "cheese": 0.001, "preserves": 0.0008}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006, "salted_fish": 0.0006, "butter": 0.003, "pickles": 0.001, "fruit": 0.004, "bread": 0.003, "cheese": 0.001, "preserves": 0.0008}
 # Food kept under a storehouse's roof, raised and dry, spoils at this share of the open rate, up to
 # STOREHOUSE_FOOD_KEPT a storehouse (judged 2026-11-08, before any comparison: the answer to S10's
 # spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
 const STOREHOUSE_SPOIL_FACTOR: float = 0.4
 const STOREHOUSE_FOOD_KEPT: float = 600.0
-const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "cheese", "preserves", "grain"]
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish", "grain"]
 # The product lines' foods: they join a town's food_mix only once it has some (TownFood.reconcile), so
 # a town with the lines off is saved exactly as before.
-const LINE_FOODS: Array[String] = ["fruit", "bread", "cheese", "preserves"]
+const LINE_FOODS: Array[String] = ["fruit", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish"]
 
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
@@ -1117,36 +1117,48 @@ const FOREST_GROWING_DAYS: int = 270
 # First numbers, not yet measured: the owner asked for the lines first and the tuning after
 # (2026-12-22). Every line good, trade and gear is read only where a town has the lines on.
 # Product families (owner, 2026-12-22): one building makes a family of goods, and its level limits
-# which: 1 hand work, 2 a workshop, 3 large works (LINE_WORKS_COST). Beside a trade's own good
+# which: 1 hand work, 2 a workshop, 3 only a building specialised in it (LineSpecialties). Beside a trade's own good
 # (PRODUCTION: a farm's grain, a toolmaker's tools), a run takes `inputs` and gives `yield` (1 if left
 # out) from `level` up. Better ways come first; a good listed twice has a plain way too, so a missing
 # input never stops it. `food`: food of that kind (TownFood). `land`: what the place must have.
 # `digs`: out of the deposit underfoot. `seasons`: the only ones it is made in.
 const LINE_RECIPES: Dictionary = {
-	"farm": [{"good": "flax", "level": 1, "land": "fertile", "inputs": {}, "seasons": [1, 2]}, {"good": "fruit", "level": 2, "food": true, "inputs": {}, "seasons": [1, 2]}],
-	"herder": [{"good": "cheese", "level": 2, "food": true, "inputs": {"milk": 3, "salt": 1}, "yield": 5}, {"good": "cheese", "level": 1, "food": true, "inputs": {"milk": 3}, "yield": 3}],
-	"woodcutter": [{"good": "potash", "level": 1, "inputs": {"wood": 2}}, {"good": "pitch", "level": 2, "inputs": {"wood": 2}}, {"good": "charcoal", "level": 2, "inputs": {"wood": 4}}],
-	"fisher": [{"good": "preserves", "level": 2, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}, {"good": "salt", "level": 2, "land": "salt", "inputs": {}}],
-	"hunter": [{"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}],
+	"farm": [{"good": "flax", "level": 1, "land": "fertile", "inputs": {}, "seasons": [1, 2]}, {"good": "fruit", "level": 2, "food": true, "inputs": {}, "seasons": [1, 2]},
+		{"good": "cider", "level": 3, "inputs": {"food": 1}, "yield": 2, "seasons": [2, 3]}, {"good": "honey", "level": 3, "inputs": {}, "seasons": [1, 2]}, {"good": "pickles", "level": 3, "food": true, "inputs": {"salt": 1}, "yield": 6}, {"good": "pickles", "level": 3, "food": true, "inputs": {}, "yield": 4}, {"good": "wine", "level": 3, "inputs": {}, "seasons": [2]}],
+	"herder": [{"good": "cheese", "level": 2, "food": true, "inputs": {"milk": 3, "salt": 1}, "yield": 5}, {"good": "cheese", "level": 1, "food": true, "inputs": {"milk": 3}, "yield": 3},
+		{"good": "butter", "level": 3, "food": true, "inputs": {"milk": 3}, "yield": 4}, {"good": "fine_wool", "level": 3, "inputs": {"wool": 2}}, {"good": "felt", "level": 3, "inputs": {"wool": 2}}, {"good": "oxen", "level": 3, "inputs": {"straw": 4}}],
+	"woodcutter": [{"good": "potash", "level": 1, "inputs": {"wood": 2}}, {"good": "pitch", "level": 2, "inputs": {"wood": 2}}, {"good": "charcoal", "level": 2, "inputs": {"wood": 4}},
+		{"good": "resin", "level": 3, "inputs": {"wood": 2}}],
+	"fisher": [{"good": "preserves", "level": 2, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}, {"good": "salt", "level": 2, "land": "salt", "inputs": {}},
+		{"good": "salted_fish", "level": 3, "food": true, "inputs": {"food": 8, "salt": 1, "casks": 1}, "yield": 10}, {"good": "salted_fish", "level": 3, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "lamp_oil", "level": 3, "inputs": {"food": 2}}],
+	"hunter": [{"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4},
+		{"good": "fur_coats", "level": 3, "inputs": {"furs": 2}}, {"good": "bows", "level": 3, "inputs": {"wood": 1, "flax": 1}, "yield": 2}, {"good": "bows", "level": 3, "inputs": {"wood": 2}}],
+	"quarry": [{"good": "sand", "level": 2, "inputs": {}}, {"good": "grindstones", "level": 3, "inputs": {"stone_blocks": 2}}],
 	"mine": [{"good": "coal", "level": 1, "land": "coal", "inputs": {}}, {"good": "copper", "level": 1, "land": "copper", "inputs": {}}, {"good": "tin", "level": 2, "land": "tin", "inputs": {}}],
 	"joiner": [{"good": "baskets", "level": 1, "inputs": {"straw": 2}}, {"good": "baskets", "level": 1, "inputs": {"wood": 1}},
 		{"good": "planks", "level": 2, "inputs": {"logs": 1}, "yield": 2}, {"good": "planks", "level": 2, "inputs": {"wood": 2}}, {"good": "beams", "level": 2, "inputs": {"logs": 1}},
 		{"good": "casks", "level": 2, "inputs": {"planks": 1, "pitch": 1}, "yield": 2}, {"good": "casks", "level": 2, "inputs": {"planks": 1}}, {"good": "furniture", "level": 2, "inputs": {"planks": 2}},
 		{"good": "ploughs", "level": 2, "inputs": {"beams": 1, "iron": 1}, "yield": 2}, {"good": "ploughs", "level": 2, "inputs": {"beams": 1}},
 		{"good": "carts", "level": 3, "inputs": {"planks": 2, "iron": 1}, "yield": 2}, {"good": "carts", "level": 3, "inputs": {"planks": 2}},
-		{"good": "boats", "level": 3, "inputs": {"planks": 2, "pitch": 1}, "yield": 2}, {"good": "boats", "level": 3, "inputs": {"planks": 3}}, {"good": "carved_goods", "level": 3, "inputs": {"wood": 1, "tools": 1}}],
+		{"good": "boats", "level": 3, "inputs": {"planks": 2, "pitch": 1}, "yield": 2}, {"good": "boats", "level": 3, "inputs": {"planks": 3}}, {"good": "carved_goods", "level": 3, "inputs": {"wood": 1, "tools": 1}},
+		{"good": "buckets", "level": 3, "inputs": {"planks": 1, "iron": 1}, "yield": 4}, {"good": "buckets", "level": 3, "inputs": {"planks": 1}, "yield": 2}, {"good": "lacquerware", "level": 3, "inputs": {"planks": 1, "resin": 1}, "yield": 2}, {"good": "treenware", "level": 3, "inputs": {"wood": 1}}, {"good": "mats", "level": 3, "inputs": {"straw": 2}}],
 	"stoneworks": [{"good": "cut_stone", "level": 1, "inputs": {"stone_blocks": 1}}, {"good": "paving_stones", "level": 2, "inputs": {"stone_blocks": 1}, "yield": 2}, {"good": "millstones", "level": 2, "inputs": {"stone_blocks": 3}},
 		{"good": "mortar", "level": 2, "inputs": {"lime": 1, "stone_blocks": 1}, "yield": 2}, {"good": "masonry", "level": 3, "inputs": {"cut_stone": 1, "mortar": 1}}, {"good": "statues", "level": 3, "inputs": {"cut_stone": 1, "tools": 1}}],
 	"potter": [{"good": "bricks", "level": 1, "digs": true, "inputs": {"wood": 1}}, {"good": "lime", "level": 1, "land": "limestone", "inputs": {"stone_blocks": 1, "wood": 1}, "yield": 2},
 		{"good": "tiles", "level": 2, "inputs": {"bricks": 1, "wood": 1}}, {"good": "glazed_ware", "level": 2, "inputs": {"potash": 1, "wood": 1}, "yield": 2},
-		{"good": "glass", "level": 3, "inputs": {"potash": 1, "lime": 1, "wood": 1}, "yield": 3}, {"good": "glass", "level": 3, "inputs": {"potash": 1, "wood": 1}}],
+		{"good": "glass", "level": 3, "inputs": {"sand": 1, "potash": 1, "lime": 1, "wood": 1}, "yield": 4}, {"good": "glass", "level": 3, "inputs": {"potash": 1, "lime": 1, "wood": 1}, "yield": 3}, {"good": "glass", "level": 3, "inputs": {"potash": 1, "wood": 1}},
+		{"good": "fine_ware", "level": 3, "inputs": {"potash": 1, "wood": 2}, "yield": 2}],
 	"bloomery": [{"good": "bronze", "level": 1, "inputs": {"copper": 2, "tin": 1}, "yield": 3}, {"good": "steel", "level": 3, "inputs": {"iron": 1, "charcoal": 2}}, {"good": "steel", "level": 3, "inputs": {"iron": 1, "coal": 2}}],
 	"toolmaker": [{"good": "iron_tools", "level": 3, "inputs": {"steel": 1}, "yield": 2}, {"good": "iron_tools", "level": 2, "inputs": {"iron": 1, "charcoal": 1}}, {"good": "iron_tools", "level": 2, "inputs": {"iron": 1, "coal": 1}}, {"good": "iron_tools", "level": 2, "inputs": {"iron": 1, "wood": 4}},
 		{"good": "bronze_tools", "level": 2, "inputs": {"bronze": 1}}, {"good": "metalware", "level": 2, "inputs": {"copper": 1}, "yield": 2},
-		{"good": "weapons", "level": 3, "inputs": {"steel": 1, "wood": 1}, "yield": 2}, {"good": "weapons", "level": 2, "inputs": {"iron": 1, "wood": 1}}],
-	"weaver": [{"good": "rope", "level": 1, "inputs": {"flax": 1}}, {"good": "linen", "level": 2, "inputs": {"flax": 2}}, {"good": "fine_cloth", "level": 3, "inputs": {"linen": 1, "bark": 1}}, {"good": "fine_cloth", "level": 3, "inputs": {"clothing": 1, "bark": 1}}],
-	"tannery": [{"good": "leather", "level": 2, "inputs": {"hides": 1, "bark": 1}, "yield": 2}, {"good": "leather", "level": 1, "inputs": {"hides": 1}}, {"good": "candles", "level": 1, "inputs": {"tallow": 1}, "yield": 2}, {"good": "soap", "level": 2, "inputs": {"tallow": 1, "potash": 1}, "yield": 2}],
-	"miller": [{"good": "flour", "level": 1, "inputs": {"food": 1}}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "wood": 1}, "yield": 6}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "coal": 1}, "yield": 6}, {"good": "ale", "level": 2, "inputs": {"food": 2}, "yield": 2}],
+		{"good": "weapons", "level": 3, "inputs": {"steel": 1, "wood": 1}, "yield": 2}, {"good": "weapons", "level": 2, "inputs": {"iron": 1, "wood": 1}},
+		{"good": "nails", "level": 3, "inputs": {"iron": 1}, "yield": 8}, {"good": "cutlery", "level": 3, "inputs": {"steel": 1}, "yield": 4}, {"good": "cutlery", "level": 3, "inputs": {"iron": 1}, "yield": 2}, {"good": "jewellery", "level": 3, "inputs": {"copper": 1}}, {"good": "jewellery", "level": 3, "inputs": {"bronze": 1}}],
+	"weaver": [{"good": "rope", "level": 1, "inputs": {"flax": 1}}, {"good": "linen", "level": 2, "inputs": {"flax": 2}}, {"good": "fine_cloth", "level": 3, "inputs": {"linen": 1, "bark": 1}}, {"good": "fine_cloth", "level": 3, "inputs": {"clothing": 1, "bark": 1}},
+		{"good": "blankets", "level": 3, "inputs": {"wool": 2}}, {"good": "sailcloth", "level": 3, "inputs": {"flax": 3}}, {"good": "nets", "level": 3, "inputs": {"rope": 1}}, {"good": "tailored_clothes", "level": 3, "inputs": {"fine_wool": 1, "fine_cloth": 1}, "yield": 3}, {"good": "tailored_clothes", "level": 3, "inputs": {"linen": 1}}, {"good": "tailored_clothes", "level": 3, "inputs": {"clothing": 1}}, {"good": "paper", "level": 3, "inputs": {"linen": 1}, "yield": 4}, {"good": "paper", "level": 3, "inputs": {"flax": 2}}, {"good": "books", "level": 3, "inputs": {"paper": 2, "leather": 1}, "yield": 2}, {"good": "books", "level": 3, "inputs": {"paper": 2}}],
+	"tannery": [{"good": "leather", "level": 2, "inputs": {"hides": 1, "bark": 1}, "yield": 2}, {"good": "leather", "level": 1, "inputs": {"hides": 1}}, {"good": "candles", "level": 1, "inputs": {"tallow": 1}, "yield": 2}, {"good": "soap", "level": 2, "inputs": {"tallow": 1, "potash": 1}, "yield": 2},
+		{"good": "shoes", "level": 3, "inputs": {"leather": 1}, "yield": 2}, {"good": "harness", "level": 3, "inputs": {"leather": 2}}],
+	"miller": [{"good": "flour", "level": 1, "inputs": {"food": 1}}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "wood": 1}, "yield": 6}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "coal": 1}, "yield": 6}, {"good": "ale", "level": 2, "inputs": {"food": 2}, "yield": 2},
+		{"good": "honey_cakes", "level": 3, "inputs": {"flour": 1, "honey": 1}, "yield": 2}, {"good": "lamp_oil", "level": 3, "inputs": {"flax": 1}}],
 }
 # The same family of goods where the land lacks what its usual workplace stands on: a mine on stone
 # where no iron lies, a kiln away from clay, a furnace away from ore. They make only what is listed.
@@ -1160,15 +1172,24 @@ const LINE_RATE: Dictionary = {
 	"cut_stone": 2.0, "paving_stones": 1.0, "millstones": 0.3, "mortar": 1.0, "masonry": 1.5, "statues": 0.5, "bricks": 2.0, "lime": 1.0, "tiles": 2.0, "glazed_ware": 0.7, "glass": 0.7,
 	"bronze": 0.7, "steel": 0.5, "iron_tools": 0.5, "bronze_tools": 0.7, "metalware": 0.7, "weapons": 0.5, "rope": 1.0, "linen": 1.0, "fine_cloth": 1.0,
 	"leather": 1.0, "candles": 1.0, "soap": 1.0, "flour": 8.0, "bread": 2.0, "ale": 1.0,
+	"cider": 1.0, "honey": 1.0, "pickles": 1.0, "wine": 2.0, "butter": 1.0, "fine_wool": 1.0, "felt": 1.0, "oxen": 0.1, "resin": 1.0, "salted_fish": 1.0, "lamp_oil": 1.0, "fur_coats": 0.7, "bows": 0.5, "sand": 3.0, "grindstones": 0.5, "buckets": 0.7, "lacquerware": 0.5, "treenware": 1.0, "mats": 1.0, "fine_ware": 0.5, "nails": 0.5, "cutlery": 0.5, "jewellery": 0.3, "blankets": 0.7, "sailcloth": 0.7, "nets": 1.0, "tailored_clothes": 0.5, "paper": 0.7, "books": 0.3, "shoes": 0.7, "harness": 0.5, "honey_cakes": 1.0,
 }
 # The homes a town needs before families take up a family of goods with no trade of its own.
 const LINE_HOMES: Dictionary = {"joiner": 5, "tannery": 6, "miller": 8, "stoneworks": 8, "limeworks": 8, "coal_mine": 10, "bronze_foundry": 12}
 # Minerals under some towns' stone (percent of towns, by place). Brine also lies by any sea.
 const LINE_MINERAL_CHANCE: Dictionary = {"copper": 35, "tin": 20, "coal": 40, "salt": 15}
-# Large works: what a workshop needs to become one, and the homes the town needs for it.
+# What a workshop needs to become a specialised building (LineSpecialties), and the homes the town needs.
 const LINE_WORKS_COST: Dictionary = {"wood": 16, "tools": 3}
 const LINE_WORKS_DAYS: float = 12.0
-const LINE_WORKS_HOMES: int = 10
+const LINE_WORKS_HOMES: int = 6
+# How much faster a specialised building makes its own goods than a workshop, and as much more a day's
+# pull toward them; then what weighs in choosing what to become.
+const LINE_SPECIALTY_BONUS: float = 0.5
+const LINE_SPECIALTY_LEAN: float = 0.3
+const LINE_SPECIALTY_LACK_WEIGHT: float = 2.0
+const LINE_SPECIALTY_CRAFT_WEIGHT: float = 2.0
+const LINE_SPECIALTY_VALUE_WEIGHT: float = 0.75
+const LINE_SPECIALTY_OTHERS_WEIGHT: float = 1.5
 # A family gets better at the goods it makes most: up to LINE_CRAFT_BONUS more of them, halfway there
 # after LINE_CRAFT_DAYS, and it leans as far toward making them. From LINE_KNOWN_FOR it is known for one.
 const LINE_CRAFT_BONUS: float = 0.3
@@ -1201,6 +1222,13 @@ const LINE_GEAR: Dictionary = {
 	"leather": {"trades": ["farm", "toolmaker", "bloomery", "bronze_foundry"], "bonus": 0.08, "per": 1.0, "wear": 0.4},
 	"beams": {"trades": ["mine", "quarry", "coal_mine"], "bonus": 0.2, "per": 4.0, "wear": 0.5},
 	"weapons": {"trades": ["hunter"], "bonus": 0.15, "per": 1.0, "wear": 0.25},
+	"oxen": {"trades": ["farm"], "bonus": 0.2, "per": 1.0, "wear": 0.1},
+	"harness": {"trades": ["farm"], "bonus": 0.08, "per": 1.0, "wear": 0.3},
+	"bows": {"trades": ["hunter"], "bonus": 0.15, "per": 1.0, "wear": 0.3},
+	"nets": {"trades": ["fisher"], "bonus": 0.15, "per": 1.0, "wear": 0.5},
+	"sailcloth": {"trades": ["fisher"], "bonus": 0.1, "per": 1.0, "wear": 0.3},
+	"grindstones": {"trades": ["toolmaker", "joiner", "stoneworks", "miller"], "bonus": 0.1, "per": 1.0, "wear": 0.3},
+	"nails": {"trades": ["joiner"], "bonus": 0.15, "per": 6.0, "wear": 1.0},
 	"carts": {"trades": [], "bonus": 0.05, "per": 0.5, "wear": 0.2},
 	"paving_stones": {"trades": [], "bonus": 0.05, "per": 6.0, "wear": 0.05},
 }
@@ -1227,10 +1255,11 @@ const LINE_VALUE_IN_GRAIN: Dictionary = {
 	"logs": 2.0, "planks": 3.0, "beams": 4.0, "bark": 1.0, "straw": 0.5, "baskets": 3.0, "casks": 6.0, "furniture": 12.0, "carts": 20.0, "boats": 20.0, "ploughs": 18.0, "pitch": 5.0, "potash": 5.0,
 	"hides": 3.0, "furs": 10.0, "leather": 6.0, "tallow": 2.0, "candles": 4.0, "soap": 6.0, "milk": 1.0, "flour": 1.3, "ale": 3.0, "salt": 5.0, "glass": 14.0, "glazed_ware": 9.0,
 	"flax": 2.0, "linen": 8.0, "rope": 5.0, "fine_cloth": 16.0, "iron_tools": 45.0, "steel": 45.0, "weapons": 45.0, "metalware": 12.0, "copper": 8.0, "tin": 14.0, "coal": 3.0, "bronze": 18.0, "bronze_tools": 28.0, "millstones": 15.0,
+	"cider": 3.0, "honey": 5.0, "wine": 8.0, "fine_wool": 9.0, "felt": 9.0, "oxen": 60.0, "resin": 6.0, "lamp_oil": 4.0, "fur_coats": 24.0, "bows": 15.0, "sand": 0.5, "grindstones": 8.0, "buckets": 4.0, "lacquerware": 16.0, "treenware": 3.0, "mats": 2.0, "fine_ware": 18.0, "nails": 4.0, "cutlery": 16.0, "jewellery": 40.0, "blankets": 10.0, "sailcloth": 12.0, "nets": 7.0, "tailored_clothes": 20.0, "paper": 5.0, "books": 30.0, "shoes": 8.0, "harness": 16.0, "honey_cakes": 5.0,
 }
 # Goods homes use: household goods, or clothing.
-const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass"]
-const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth"]
+const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
+const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]
 
 static func get_fence_cost(size: Vector2i) -> Dictionary:
 	return {"wood": int(ceil(float(2 * (size.x + size.y)) / FENCE_EDGE_TILES_PER_WOOD))}

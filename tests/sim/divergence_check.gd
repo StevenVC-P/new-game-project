@@ -1905,7 +1905,7 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		measure_cloth(city, m)
 	# The product lines (only with them on, so the default line is unchanged).
 	if ProductLines.is_on(city):
-		m["product_lines"] = {"made": ProductLines.get_table(city, ProductLines.MADE), "offered": city.product_lines.get(ProductLines.OFFERED, []), "waits": city.product_lines.get(ProductLines.LAST_WAITS, {})}
+		m["product_lines"] = {"made": ProductLines.get_table(city, ProductLines.MADE), "offered": city.product_lines.get(ProductLines.OFFERED, []), "waits": city.product_lines.get(ProductLines.LAST_WAITS, {}), "specialised": (city.product_lines.get(ProductLines.WORKS, {}) as Dictionary).values()}
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	var total: float = 0.0

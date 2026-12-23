@@ -135,7 +135,7 @@ func show_town_rules() -> void:
 		add_note("Separate families dig ore at a mine and burn charcoal in the woods; a bloomery with both to draw smelts six times as fast, all year, and falls back to its own when either runs short. The forge takes a charcoal for each bar. When a stage holds up the line, the Overview says which, and a family may ask to take it up. Once on, this town keeps it.")
 		var lines: bool = bool(town_rules.get("product_lines", false))
 		add_button(("[x] " if lines else "[  ] ") + "The product lines (trial, not yet balanced)", product_lines_chosen.emit).disabled = lines
-		add_note("One building makes a whole family of goods: a carpenter starts with baskets by hand, saws planks and makes casks in a workshop, and builds carts and boats in large works. Families get better at what they make most. Ordinary work gives by-products, better goods help other trades, and traders bring what this land lacks. It turns on iron, cloth and pottery too. Once on, this town keeps it.")
+		add_note("One building makes a whole family of goods: a carpenter starts with baskets by hand, makes planks, casks and furniture in a workshop, then specialises as a sawmill, cooperage, boatyard or another of nearly seventy buildings. Families get better at what they make most. Ordinary work gives by-products, better goods help other trades, and traders bring what this land lacks. It turns on iron, cloth and pottery too. Once on, this town keeps it.")
 	add_button("Back", show_pause)
 	lead_button.grab_focus()
 

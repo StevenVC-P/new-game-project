@@ -159,7 +159,7 @@ static func advance(city: City) -> Array[ConstructionProject]:
 		elif holding.is_tier0() and get_activity(holding.type) != "":
 			project = consider_improving(city, household, holding)
 		elif ProductLines.is_on(city):
-			project = ProductLines.consider_enlarging(city, household, holding)
+			project = ProductLines.consider_specialising(city, household, holding)
 		if project != null:
 			started.append(project)
 	return started
