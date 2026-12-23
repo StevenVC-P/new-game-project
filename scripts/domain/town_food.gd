@@ -63,6 +63,8 @@ static func reconcile(city: City) -> void:
 	for kind: String in EconomyBalance.FOOD_EATEN_FIRST:
 		if missing <= 0.0:
 			break
+		if EconomyBalance.LINE_FOODS.has(kind) and not city.food_mix.has(kind):
+			continue
 		var amount: float = float(city.food_mix.get(kind, 0.0))
 		var taken: float = minf(amount, missing)
 		city.food_mix[kind] = amount - taken
@@ -87,6 +89,8 @@ static func get_kept_factor(city: City) -> float:
 	var factor: float = 1.0 - covered * (1.0 - EconomyBalance.STOREHOUSE_SPOIL_FACTOR)
 	if not Industries.is_pottery_on(city):
 		return factor
+	# Casks and baskets (ProductLines) keep what roofs and jars don't; nothing off.
+	factor -= ProductLines.get_kept_by_containers(city, total)
 	var jarred: float = minf(maxf(0.0, total - get_roofed(city)), float(get_jars_in_use(city)) * EconomyBalance.JAR_FOOD_KEPT)
 	return factor - jarred / total * (1.0 - EconomyBalance.JAR_SPOIL_FACTOR)
 

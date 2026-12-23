@@ -52,11 +52,14 @@ const SMITH_WAITS: String = "smith_waits"
 const FORGE_CREDIT: String = "forge_credit"
 
 static func is_on(city: City) -> bool:
-	return city != null and (city.iron_line_stage >= STAGE_IRON or city.has_meta(META))
+	return city != null and (city.iron_line_stage >= STAGE_IRON or city.has_meta(META) or ProductLines.is_on(city))
 
 static func get_stage(city: City) -> int:
 	if city == null:
 		return 0
+	# The product lines run on iron, split into its stages.
+	if ProductLines.is_on(city):
+		return STAGE_SPLIT
 	var stage: int = maxi(city.iron_line_stage, STAGE_IRON if city.has_meta(META) else 0)
 	# C3b's meta needs the line on (its own meta or the saved stage).
 	if stage >= STAGE_IRON and city.has_meta(META_LINE):

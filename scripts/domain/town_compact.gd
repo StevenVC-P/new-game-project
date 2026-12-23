@@ -28,6 +28,9 @@ const CATEGORY_OF: Dictionary = {
 	"ore": TOOLS, "charcoal": TOOLS,
 	"stone_blocks": STONE, "cut_stone": STONE, "bricks": STONE, "lime": STONE, "mortar": STONE,
 	"masonry": STONE, "paving_stones": STONE, "tiles": STONE,
+	# The product lines (ProductLines); the rest are crafted goods.
+	"logs": WOOD, "planks": WOOD, "beams": WOOD, "bark": WOOD, "millstones": STONE, "flour": FOOD, "milk": FOOD,
+	"iron_tools": TOOLS, "bronze_tools": TOOLS, "steel": TOOLS, "copper": TOOLS, "tin": TOOLS, "bronze": TOOLS, "coal": TOOLS,
 }
 const CATEGORY_NAMES: Dictionary = {FOOD: "Food", WOOD: "Wood", STONE: "Stone and clay", TOOLS: "Tools", GOODS: "Crafted goods"}
 const PRESET_NAMES: Dictionary = {"communal": "Communal", "shared": "Shared", "private": "Private"}
@@ -77,7 +80,7 @@ static func get_preset(city: City) -> String:
 	return ""
 
 static func get_value(good: String) -> float:
-	return float(EconomyBalance.WORKED_VALUE_IN_GRAIN.get(good, EconomyBalance.VALUE_IN_GRAIN.get(good, 1.0)))
+	return float(EconomyBalance.WORKED_VALUE_IN_GRAIN.get(good, EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0))))
 
 # --- Production ---------------------------------------------------------------------------------
 

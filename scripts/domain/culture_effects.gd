@@ -64,6 +64,31 @@ const BUILDING_CALLINGS: Dictionary = {
 	# C3b (meta "c3_iron_line"; IronLine): the miner works the deep earth; the collier is the forest's.
 	"mine": ["deep_earth"],
 	"collier": ["forest"],
+	# The product lines (ProductLines).
+	"sawyer": ["forest"],
+	"joiner": ["forge_bench", "hearth"],
+	"wainwright": ["road", "water"],
+	"tar_kiln": ["forest"],
+	"tannery": ["forest", "shield"],
+	"chandlery": ["hearth"],
+	"miller": ["soil", "water"],
+	"bakery": ["hearth"],
+	"brewery": ["hearth", "muse"],
+	"dairy": ["soil", "hearth"],
+	"smokehouse": ["water", "forest"],
+	"saltworks": ["water"],
+	"glassworks": ["forge_bench", "muse"],
+	"flax_field": ["soil", "loom"],
+	"linen_works": ["loom", "water"],
+	"dyeworks": ["loom", "muse"],
+	"smithy": ["forge_bench", "shield"],
+	"copper_mine": ["deep_earth"],
+	"tin_mine": ["deep_earth"],
+	"coal_mine": ["deep_earth"],
+	"bronze_foundry": ["forge_bench", "muse"],
+	"orchard": ["soil"],
+	"stoneworks": ["stone"],
+	"limeworks": ["stone"],
 	# Building sites (TownConstruction): masons and carpenters.
 	"construction": ["stone", "forest"]
 }

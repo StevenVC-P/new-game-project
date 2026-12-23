@@ -1903,6 +1903,9 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	# Industries wave 1 (IND1a; only under its metas, so the default line is unchanged).
 	if Industries.is_cloth_on(city) or Industries.is_needs_on(city):
 		measure_cloth(city, m)
+	# The product lines (only with them on, so the default line is unchanged).
+	if ProductLines.is_on(city):
+		m["product_lines"] = {"made": ProductLines.get_table(city, ProductLines.MADE), "offered": city.product_lines.get(ProductLines.OFFERED, []), "waits": city.product_lines.get(ProductLines.LAST_WAITS, {})}
 	var times: Array = (state["day_ms"] as Array).duplicate()
 	times.sort()
 	var total: float = 0.0

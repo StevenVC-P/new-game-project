@@ -33,6 +33,7 @@ func _ready() -> void:
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.iron_line_chosen.connect(choose_iron_line)
 	menu.iron_line_split_chosen.connect(choose_iron_line_split)
+	menu.product_lines_chosen.connect(choose_product_lines)
 	menu.show_start()
 
 func _notification(what: int) -> void:
@@ -122,7 +123,7 @@ func open_menu() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town)}
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town), "product_lines": ProductLines.is_on(town)}
 
 func choose_families_lead(on: bool) -> void:
 	var town: City = game.get_player_city() if game != null else null
@@ -147,6 +148,15 @@ func choose_iron_line_split() -> void:
 	if town == null:
 		return
 	IronLine.turn_on_split(town)
+	refresh_town_rules()
+	menu.show_town_rules()
+
+# The product lines' trial: every line at once, kept in the save (ProductLines).
+func choose_product_lines() -> void:
+	var town: City = game.get_player_city() if game != null else null
+	if town == null:
+		return
+	ProductLines.turn_on(town)
 	refresh_town_rules()
 	menu.show_town_rules()
 

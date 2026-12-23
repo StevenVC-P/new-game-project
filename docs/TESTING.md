@@ -135,6 +135,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/divergence_check.gd -- --survey > survey.log
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=iron --starts=4 --years=8 --yearly --meta=c3_iron --targets=20,100 > iron.log
 
+# The product lines (ProductLines): off offers nothing; on, every input can be had, every good has a use, every recipe
+# works, plain ways never stop, and a 20-family town takes lines up, saves and plays on as the original does
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/product_lines_validation.gd
+
 # Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
 # arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd

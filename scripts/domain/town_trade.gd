@@ -85,6 +85,8 @@ func arrive(today: int, link: String) -> void:
 	# Iron joins both pools under the iron line (C3a, IronLine): off, the pools are as before.
 	wants = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_WANTS), EconomyBalance.TRADER_WANT_KINDS, {}, "wants")
 	offers = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_OFFERS), EconomyBalance.TRADER_OFFER_KINDS, wants, "offers")
+	# The product lines: traders carry what this land lacks and buy what the town makes (off: nothing).
+	ProductLines.add_trader_goods(self, wants, offers)
 	# A trader offering iron carries TRADER_IRON_GRAIN of it.
 	if offers.has(IronLine.IRON):
 		offers[IronLine.IRON] = maxi(1, int(EconomyBalance.TRADER_IRON_GRAIN / get_value(IronLine.IRON)))
@@ -114,7 +116,7 @@ func get_visit_interval(link: String) -> int:
 	return int(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, 0))
 
 static func get_value(good: String) -> float:
-	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, 1.0))
+	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0)))
 
 # What the trader pays, in grain, for one more unit of a good it wants: less the more it has taken.
 func get_bid(good: String) -> float:

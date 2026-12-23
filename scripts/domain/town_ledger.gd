@@ -25,6 +25,7 @@ static func get_shown_goods(city: City) -> Array[String]:
 		return SHOWN_GOODS
 	var goods: Array[String] = SHOWN_GOODS.duplicate()
 	goods.append_array(IronLine.get_shown_goods(city))
+	goods.append_array(ProductLines.get_held_goods(city))
 	return goods
 
 static func get_share(household: Household, good: String) -> int:
