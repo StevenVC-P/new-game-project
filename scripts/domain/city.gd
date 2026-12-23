@@ -1538,6 +1538,10 @@ func apply_building_production(building: Building):
 	if skips_work_today(building.assigned_household_id):
 		return
 
+	# The product lines: a day given to another good of the workplace's family of goods (never off).
+	if ProductLines.take_day(self, building):
+		return
+
 	var building_type: String = building.type
 	# C3b (under "c3_iron_line"; IronLine): a bloomery that can draw a bar's ore and charcoal smelts them
 	# at the bought pace; short of either it supplies itself, as under C3a. False off.
@@ -1581,11 +1585,7 @@ func apply_building_production(building: Building):
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
 		if chain.is_empty():
 			return
-		var made: int = 0
-		if ProductLines.is_line_trade(BuildingTiersScript.get_base_type(building_type)):
-			made = ProductLines.work(self, building, output_amount)
-		else:
-			made = apply_input_output_production(str(chain["output"]), output_amount, EconomyBalanceScript.BLOOMERY_BOUGHT_INPUTS if bought else chain["inputs"], building)
+		var made: int = apply_input_output_production(str(chain["output"]), output_amount, EconomyBalanceScript.BLOOMERY_BOUGHT_INPUTS if bought else chain["inputs"], building)
 		ProductLines.drop_by_products(self, building, made)
 		# A smelter dug its ore already, ORE_PER_IRON a bar (IronLine.self_supply).
 		if TownDeposits.draws_on_deposit(building) and not smelts:
@@ -1714,7 +1714,7 @@ func get_base_building_output_amount(building_type: String) -> float:
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:
 		return EconomyBalanceScript.EXPANDED_GOODS_PER_DAY
 
-	return float(EconomyBalanceScript.LINE_RATE.get(building_type, 0.0))
+	return ProductLines.get_base_output(building_type)
 
 func apply_building_output_modifiers(base_output: float, tick_count: int, building: Building) -> int:
 	var household: Household = get_household_by_id(building.assigned_household_id)

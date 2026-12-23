@@ -44,6 +44,9 @@ static func is_pottery_on(city: City) -> bool:
 # wave's own, and those only under their meta.
 static func is_offered(city: City, building_type: String) -> bool:
 	var base: String = BuildingTiers.get_base_type(building_type)
+	# One building makes a family of goods under the lines, so the trades those took in close.
+	if ProductLines.TAKEN_IN.has(base) and ProductLines.is_on(city):
+		return false
 	if base == Building.BUILDING_BLOOMERY:
 		return city != null and IronLine.is_on(city)
 	# The mine and the collier (C3b) only once the line splits.

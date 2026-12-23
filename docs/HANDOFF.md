@@ -60,7 +60,7 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 
 ## In Flight (unmerged, as of 2026-12-14)
 
-- `feature/product-lines` (`ngg-budget`, 2026-12-22): the owner's product direction (`docs/PRODUCTION_LINES_MAP.md`, `docs/PRODUCTION_LINES_MATERIALS.md`), built as a Town rules trial, off by default (`docs/PRODUCTION_LINES_AS_BUILT.md`). Numbers unmeasured, at the owner's word. Next question: a small town has no spare family, so it never takes a line up.
+- The product lines (merged 2026-12-22) and product families (`feature/product-families`, same day; owner: buildings cover product families, and the building's level limits what it can make): a Town rules trial, off by default (`docs/PRODUCTION_LINES_AS_BUILT.md`). Numbers unmeasured, at the owner's word. Next: a second craft at home (`docs/FAMILY_WORK_PROPOSAL.md`, on `docs/family-work`; its five decisions wait).
 - `feature/c1b-community-market` (`ngg-c1b`): C1c–C1f and the W2 premise test (Next Session, 1).
 - `ngg-budget`: the worktree of the 2026-12-14 chores, all merged; reuse or remove it.
 - Worktrees pruned 2026-12-14 (50 removed, every branch kept). Seven hold uncommitted files and were left: `ngg-auth-runs`, `ngg-authority`, `ngg-market`, `ngg-merge`, `ngg-s-pol1f`, `ngg-s-woodm`, `ngg-sprint`.
