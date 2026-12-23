@@ -255,6 +255,9 @@ func get_output_factor(building: Building) -> float:
 		# The stone, clay or ore underfoot (TownDeposits). A bloomery smelting bought ore (C3b) doesn't
 		# dig its own.
 		factor *= TownDeposits.get_factor(city, building)
+	# The product lines' growing and drying seasons (ProductLines); 1 for every other trade.
+	if EconomyBalance.LINE_SEASON_YIELD.has(base):
+		factor *= float(EconomyBalance.LINE_SEASON_YIELD[base][season])
 	if season == SEASON_WINTER and is_wolf_exposed(building):
 		factor *= EconomyBalance.WOLF_WINTER_YIELD
 	return factor
@@ -338,7 +341,7 @@ static func get_reach_kind(building_type: String) -> String:
 			return TIMBER
 		Building.BUILDING_MINE:
 			return ORE
-		Building.BUILDING_QUARRY:
+		Building.BUILDING_QUARRY, "copper_mine", "tin_mine", "coal_mine":
 			return STONE
 		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
 			return CLAY

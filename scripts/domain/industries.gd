@@ -32,13 +32,13 @@ const TRADE_INPUT: Dictionary = {"weaver": "wool", "potter": "wood"}
 const TRADE_OWN_NEED: Dictionary = {"weaver": "clothing", "potter": "goods"}
 
 static func is_cloth_on(city: City) -> bool:
-	return city.has_meta(META_CLOTH)
+	return city.has_meta(META_CLOTH) or ProductLines.is_on(city)
 
 static func is_needs_on(city: City) -> bool:
-	return city.has_meta(META_NEEDS)
+	return city.has_meta(META_NEEDS) or ProductLines.is_on(city)
 
 static func is_pottery_on(city: City) -> bool:
-	return city.has_meta(META_POTTERY)
+	return city.has_meta(META_POTTERY) or ProductLines.is_on(city)
 
 # Whether a trade (a tier 1 type, or its hand work) is open in this town: every trade but the
 # wave's own, and those only under their meta.
@@ -49,9 +49,12 @@ static func is_offered(city: City, building_type: String) -> bool:
 	# The mine and the collier (C3b) only once the line splits.
 	if base == Building.BUILDING_MINE or base == Building.BUILDING_COLLIER:
 		return city != null and IronLine.is_split(city)
+	if ProductLines.is_line_trade(base):
+		return city != null and ProductLines.is_offered(city, base)
 	if not TRADE_META.has(base):
 		return true
-	return city != null and city.has_meta(str(TRADE_META[base]))
+	# The product lines bring cloth and pottery with them.
+	return city != null and (city.has_meta(str(TRADE_META[base])) or ProductLines.is_on(city))
 
 # A good that must be worked before it meets a need (wool into clothing): under ind1_cloth it
 # meets no need as it is (EconomyBalance.WORKED_BEFORE_USE).

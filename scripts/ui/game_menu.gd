@@ -21,6 +21,8 @@ signal auto_pause_chosen(on: bool)
 signal iron_line_chosen
 # C3b: the line splits; one way, on.
 signal iron_line_split_chosen
+# The product lines' trial (ProductLines): one way, on.
+signal product_lines_chosen
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -131,6 +133,9 @@ func show_town_rules() -> void:
 		var split: bool = bool(town_rules.get("iron_line_split", false))
 		add_button(("[x] " if split else "[  ] ") + "The iron line splits (trial)", iron_line_split_chosen.emit).disabled = split
 		add_note("Separate families dig ore at a mine and burn charcoal in the woods; a bloomery with both to draw smelts six times as fast, all year, and falls back to its own when either runs short. The forge takes a charcoal for each bar. When a stage holds up the line, the Overview says which, and a family may ask to take it up. Once on, this town keeps it.")
+		var lines: bool = bool(town_rules.get("product_lines", false))
+		add_button(("[x] " if lines else "[  ] ") + "The product lines (trial, not yet balanced)", product_lines_chosen.emit).disabled = lines
+		add_note("Families may take up two dozen more trades, from sawing and tanning to milling, smithing and glass, as the town grows and its land allows. Ordinary work gives by-products, better goods help other trades, and traders bring what this land lacks. It turns on iron, cloth and pottery too. Once on, this town keeps it.")
 	add_button("Back", show_pause)
 	lead_button.grab_focus()
 

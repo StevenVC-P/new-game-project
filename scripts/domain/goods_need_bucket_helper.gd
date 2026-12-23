@@ -29,6 +29,19 @@ const CURRENT_GOOD_IDS: Array[String] = [
 	# IND1b: made only under the meta "ind1_pottery", and only then meets a need
 	# (City.get_need_good_amount); a home is furnished by pots or carvings alike, carvings first.
 	"pottery",
+	# The product lines (ProductLines): held only where a town has them on.
+	"baskets",
+	"candles",
+	"ale",
+	"soap",
+	"glazed_ware",
+	"furniture",
+	"metalware",
+	"glass",
+	"leather",
+	"linen",
+	"furs",
+	"fine_cloth",
 ]
 
 const GOOD_TO_NEED_BUCKETS: Dictionary = {
@@ -48,6 +61,18 @@ const GOOD_TO_NEED_BUCKETS: Dictionary = {
 	"clothing": [BUCKET_CLOTHING],
 	"wool": [BUCKET_CLOTHING],
 	"pottery": [BUCKET_HOUSEHOLD_GOODS],
+	"baskets": [BUCKET_HOUSEHOLD_GOODS],
+	"candles": [BUCKET_HOUSEHOLD_GOODS],
+	"ale": [BUCKET_HOUSEHOLD_GOODS],
+	"soap": [BUCKET_HOUSEHOLD_GOODS],
+	"glazed_ware": [BUCKET_HOUSEHOLD_GOODS],
+	"furniture": [BUCKET_HOUSEHOLD_GOODS],
+	"metalware": [BUCKET_HOUSEHOLD_GOODS],
+	"glass": [BUCKET_HOUSEHOLD_GOODS],
+	"leather": [BUCKET_CLOTHING],
+	"linen": [BUCKET_CLOTHING],
+	"furs": [BUCKET_CLOTHING],
+	"fine_cloth": [BUCKET_CLOTHING],
 }
 
 const BUCKET_DISPLAY_NAMES: Dictionary = {

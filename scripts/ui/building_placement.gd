@@ -52,7 +52,7 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 			return make_result(false, "Blocked terrain", footprint)
 		# A quarry stands on stone, rough ground nothing else is built on (TownDeposits); a bloomery or
 		# smelting hearth (C3a) on the iron ore, rough ground too.
-		if rule_type == BUILDING_QUARRY and TownDeposits.is_stone(tile):
+		if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.STONE and TownDeposits.is_stone(tile):
 			has_stone_tile = true
 		elif (rule_type == Building.BUILDING_BLOOMERY or rule_type == Building.BUILDING_MINE) and TownDeposits.is_deposit(tile, TownDeposits.IRON):
 			has_stone_tile = true
@@ -67,9 +67,9 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		if tile["is_fertile"] == true:
 			has_fertile_tile = true
 
-	if rule_type == BUILDING_FARM and not has_fertile_tile:
+	if (rule_type == BUILDING_FARM or EconomyBalanceScript.LINE_LAND.get(rule_type, "") == "fertile") and not has_fertile_tile:
 		return make_result(false, "Requires fertile land", footprint)
-	if rule_type == BUILDING_QUARRY and not has_stone_tile:
+	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.STONE and not has_stone_tile:
 		return make_result(false, "Requires a stone deposit underfoot", footprint)
 	# Smelting (C3a) stands on the ore and burns charcoal from woods in reach, as a woodcutter fells.
 	if rule_type == Building.BUILDING_BLOOMERY and not has_stone_tile:
@@ -147,7 +147,7 @@ func get_building_size(building_type: String) -> Vector2i:
 	# watch post and a well.
 	if building_type == BUILDING_HOUSE or building_type == Building.BUILDING_FISHER or building_type == Building.BUILDING_WATCH_POST or building_type == Building.BUILDING_WELL:
 		return Vector2i.ONE
-	if building_type == BUILDING_FARM or building_type == Building.BUILDING_HERDER:
+	if building_type == BUILDING_FARM or building_type == Building.BUILDING_HERDER or building_type == "flax_field" or building_type == "orchard":
 		return Vector2i(3, 3)
 	if building_type == BUILDING_TOOLMAKER:
 		return Vector2i(3, 3)

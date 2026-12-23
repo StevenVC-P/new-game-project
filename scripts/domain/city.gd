@@ -97,6 +97,9 @@ var pottery: Dictionary = {}
 # "worked" by toolmakers, the "month"'s and "last_month"'s, "last_made_day"). Plain values; an old save
 # loads with the line off and empty.
 var iron_line_stage: int = 0
+# The product lines (ProductLines): empty while they are off; else "on", the trades open to families,
+# and the month's tallies.
+var product_lines: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -1551,6 +1554,7 @@ func apply_building_production(building: Building):
 		output_amount = mini(output_amount, maxi(0, FamilyInitiative.NO_USE_STOCK - get_need_good_amount(Industries.POTTERY)))
 	if output_amount > 0 and BuildingTiersScript.get_base_type(building.type) == Building.BUILDING_WOODCUTTER and not local_map.is_empty():
 		output_amount = woodland.take_timber(building, output_amount)
+		output_amount = ProductLines.set_logs_aside(self, building, output_amount)
 	# The iron line (C3a, under "c3_iron"; IronLine): a smelter digs its own ore and fells its own
 	# charcoal's wood, and makes none in winter; a toolmaker works the iron it can draw first, five tools
 	# a bar, and wood tools with the rest of its day.
@@ -1577,7 +1581,12 @@ func apply_building_production(building: Building):
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
 		if chain.is_empty():
 			return
-		var made: int = apply_input_output_production(str(chain["output"]), output_amount, EconomyBalanceScript.BLOOMERY_BOUGHT_INPUTS if bought else chain["inputs"], building)
+		var made: int = 0
+		if ProductLines.is_line_trade(BuildingTiersScript.get_base_type(building_type)):
+			made = ProductLines.work(self, building, output_amount)
+		else:
+			made = apply_input_output_production(str(chain["output"]), output_amount, EconomyBalanceScript.BLOOMERY_BOUGHT_INPUTS if bought else chain["inputs"], building)
+		ProductLines.drop_by_products(self, building, made)
 		# A smelter dug its ore already, ORE_PER_IRON a bar (IronLine.self_supply).
 		if TownDeposits.draws_on_deposit(building) and not smelts:
 			TownDeposits.extract(self, building, made)
@@ -1705,7 +1714,7 @@ func get_base_building_output_amount(building_type: String) -> float:
 	if building_type in [BUILDING_QUARRY, BUILDING_STONECUTTER, BUILDING_BRICKWORKS, BUILDING_LIME_KILN, BUILDING_MORTAR_YARD, BUILDING_MASON_YARD, BUILDING_SCULPTOR, BUILDING_CARVER, BUILDING_TILEWORKS, BUILDING_PAVER_YARD]:
 		return EconomyBalanceScript.EXPANDED_GOODS_PER_DAY
 
-	return 0.0
+	return float(EconomyBalanceScript.LINE_RATE.get(building_type, 0.0))
 
 func apply_building_output_modifiers(base_output: float, tick_count: int, building: Building) -> int:
 	var household: Household = get_household_by_id(building.assigned_household_id)
@@ -1720,6 +1729,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	# the rest (TownLand).
 	family_output *= 1.0 - logistics.get_field_trample_loss(building)
 	family_output *= land.get_output_factor(building)
+	# Ploughs, boats, carts and the rest of the town's gear (ProductLines; 1 off).
+	family_output *= ProductLines.get_gear_factor(self, building)
 	# A family called up to the militia leaves its work until the band is dealt with.
 	if defense.is_called_up(building.assigned_household_id):
 		family_output = 0.0
@@ -2064,6 +2075,10 @@ func update_building_maintenance(building: Building):
 		return
 
 	building.maintenance_timer = 0
+	# An iron or bronze tool stands for several upkeeps (ProductLines; never off).
+	if building.receives_maintenance and ProductLines.keep_with_better_tool(self, building, interval):
+		building.maintenance_level = min(100, building.maintenance_level + 25)
+		return
 	# Mending its family did itself takes the place of a tool from the store (HouseholdEconomy).
 	if building.receives_maintenance and HouseholdEconomy.mend(self, building):
 		building.maintenance_level = min(100, building.maintenance_level + 25)

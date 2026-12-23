@@ -41,13 +41,18 @@ const RELATED: Dictionary = {
 	"tileworks": ["brickworks"],
 	# IND1b: only where the meta "ind1_pottery" offers the potter (learn).
 	"potter": ["brickworks"],
+	# The product lines (ProductLines), learnt only where a town has them on.
+	"sawyer": ["joiner"], "joiner": ["sawyer", "wainwright"], "wainwright": ["joiner"],
+	"miller": ["bakery"], "bakery": ["miller", "brewery"], "brewery": ["bakery"],
+	"smithy": ["bronze_foundry"], "bronze_foundry": ["smithy"],
+	"linen_works": ["dyeworks"], "dyeworks": ["linen_works"],
 }
 # Work a family can know (watch posts are not a trade).
 # The weaver (IND1a) and potter (IND1b) are known only where their metas offer them
 # (Industries.is_offered).
 # The bloomery (C3a) only where the meta "c3_iron" offers it; the mine and collier (C3b) under
 # "c3_iron_line".
-const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter", "bloomery", "mine", "collier"]
+const TRADES: Array[String] = ["farm", "woodcutter", "toolmaker", "fisher", "hunter", "herder", "quarry", "stonecutter", "brickworks", "lime_kiln", "mortar_yard", "mason_yard", "sculptor", "carver", "tileworks", "paver_yard", "weaver", "potter", "bloomery", "mine", "collier", "sawyer", "joiner", "wainwright", "tar_kiln", "tannery", "chandlery", "miller", "bakery", "brewery", "dairy", "smokehouse", "saltworks", "glassworks", "flax_field", "linen_works", "dyeworks", "smithy", "copper_mine", "tin_mine", "coal_mine", "bronze_foundry", "orchard", "stoneworks", "limeworks"]
 
 # --- Secondary work ---
 const SECONDARY_STEPS: Array[float] = [0.0, 0.1, 0.2, 0.3]

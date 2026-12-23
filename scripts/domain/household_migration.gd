@@ -87,6 +87,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	WinterOptions.advance_month(city)
 	# The iron line's stage and its month's tallies (IronLine, C3a; nothing off).
 	IronLine.advance_month(city)
+	# The product lines: wear, idle workplaces, and the trades open to families (nothing off).
+	ProductLines.advance_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0

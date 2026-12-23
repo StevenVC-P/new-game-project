@@ -421,6 +421,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			# The industries' trades (IND1a, under their metas): whether there is anything to work, and
 			# the family's own home's lack, in the pattern of means_to_build_with.
 			add_industry_terms(city, household, occupation, own, terms, comfort)
+			# The product lines: a workshop waiting for what this trade makes (nothing off).
+			ProductLines.add_terms(city, occupation, terms, comfort)
 	# An essential good running out within the season: the danger competes with everything else.
 	var shortage: float = get_shortage(city, activity) if reads_town else 0.0
 	if shortage > 0.0:
@@ -776,11 +778,13 @@ static func count_use(city: City, good: String, days: int) -> float:
 		use += IronLine.get_toolmaker_use(city, days)
 	# And the bloomery's ore and charcoal, and the forge's charcoal, once the line splits (C3b; 0 else).
 	use += IronLine.get_line_use(city, good, days)
+	# And what the product lines' workshops use (0 off).
+	use += ProductLines.get_use(city, good, days)
 	for building: Building in city.buildings:
 		if good == TownInfluence.ACTIVITY_TOOLS and building.needs_maintenance() and building.receives_maintenance:
 			var working_days: int = days - building.upkeep_grace_days
 			if working_days > 0:
-				use += float((building.maintenance_timer + working_days) / building.get_maintenance_interval() * building.get_maintenance_tool_cost())
+				use += float(maxi(0, building.maintenance_timer + working_days) / building.get_maintenance_interval() * building.get_maintenance_tool_cost())
 		if building.can_produce():
 			var inputs: Dictionary = (EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(building.type), {}) as Dictionary).get("inputs", {})
 			if inputs.has(good):

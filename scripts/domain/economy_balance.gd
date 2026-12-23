@@ -141,7 +141,32 @@ const PRODUCTION: Dictionary = {
 	# collier fells its own wood (IronLine.burn). The bloomery's bought inputs are BLOOMERY_BOUGHT_INPUTS,
 	# drawn only while it can (IronLine.buys_inputs), so its chain above stays C3a's.
 	"mine": {"output": "ore", "inputs": {}},
-	"collier": {"output": "charcoal", "inputs": {}}
+	"collier": {"output": "charcoal", "inputs": {}},
+	# The product lines: the good each trade is known by; what it uses is in LINE_RECIPES.
+	"sawyer": {"output": "planks", "inputs": {}},
+	"joiner": {"output": "baskets", "inputs": {}},
+	"wainwright": {"output": "carts", "inputs": {}},
+	"tar_kiln": {"output": "pitch", "inputs": {}},
+	"tannery": {"output": "leather", "inputs": {}},
+	"chandlery": {"output": "candles", "inputs": {}},
+	"miller": {"output": "flour", "inputs": {}},
+	"bakery": {"output": "bread", "inputs": {}},
+	"brewery": {"output": "ale", "inputs": {}},
+	"dairy": {"output": "cheese", "inputs": {}},
+	"smokehouse": {"output": "preserves", "inputs": {}},
+	"saltworks": {"output": "salt", "inputs": {}},
+	"glassworks": {"output": "glass", "inputs": {}},
+	"flax_field": {"output": "flax", "inputs": {}},
+	"linen_works": {"output": "linen", "inputs": {}},
+	"dyeworks": {"output": "fine_cloth", "inputs": {}},
+	"smithy": {"output": "iron_tools", "inputs": {}},
+	"copper_mine": {"output": "copper", "inputs": {}},
+	"tin_mine": {"output": "tin", "inputs": {}},
+	"coal_mine": {"output": "coal", "inputs": {}},
+	"bronze_foundry": {"output": "bronze", "inputs": {}},
+	"orchard": {"output": "fruit", "inputs": {}},
+	"stoneworks": {"output": "cut_stone", "inputs": {}},
+	"limeworks": {"output": "lime", "inputs": {}}
 }
 # Working adults in the family the output values above assume.
 const FULL_FAMILY_WORKING_ADULTS: float = 2.0
@@ -229,7 +254,56 @@ const BUILD_COSTS: Dictionary = {
 	"well": {"wood": 4, "tools": 0},
 	# POL1b: the meeting hall, the commons where the village's by-laws are kept (TownPolicies). A
 	# timber hall half again a storehouse's timber, and a tool for its door and benches.
-	"meeting_hall": {"wood": 12, "tools": 1}
+	"meeting_hall": {"wood": 12, "tools": 1},
+	# The product lines (ProductLines).
+	"saw_pit": {},
+	"sawyer": {"wood": 8, "tools": 1},
+	"whittling_bench": {},
+	"joiner": {"wood": 8, "tools": 1},
+	"cart_shed": {},
+	"wainwright": {"wood": 8, "tools": 1},
+	"tar_pit": {},
+	"tar_kiln": {"wood": 8, "tools": 1},
+	"hide_rack": {},
+	"tannery": {"wood": 8, "tools": 1},
+	"tallow_pot": {},
+	"chandlery": {"wood": 8, "tools": 1},
+	"hand_quern": {},
+	"miller": {"wood": 8, "tools": 1},
+	"hearth_oven": {},
+	"bakery": {"wood": 8, "tools": 1},
+	"brew_pot": {},
+	"brewery": {"wood": 8, "tools": 1},
+	"churn": {},
+	"dairy": {"wood": 8, "tools": 1},
+	"smoke_rack": {},
+	"smokehouse": {"wood": 8, "tools": 1},
+	"salt_pan": {},
+	"saltworks": {"wood": 8, "tools": 1},
+	"glass_hearth": {},
+	"glassworks": {"wood": 8, "tools": 1},
+	"flax_plot": {},
+	"flax_field": {"wood": 4, "tools": 1},
+	"retting_pit": {},
+	"linen_works": {"wood": 8, "tools": 1},
+	"dye_pot": {},
+	"dyeworks": {"wood": 8, "tools": 1},
+	"open_forge": {},
+	"smithy": {"wood": 8, "tools": 1},
+	"copper_pit": {},
+	"copper_mine": {"wood": 8, "tools": 1},
+	"tin_pit": {},
+	"tin_mine": {"wood": 8, "tools": 1},
+	"coal_pit": {},
+	"coal_mine": {"wood": 8, "tools": 1},
+	"casting_pit": {},
+	"bronze_foundry": {"wood": 8, "tools": 1},
+	"fruit_hedge": {},
+	"orchard": {"wood": 4, "tools": 1},
+	"stone_bench": {},
+	"stoneworks": {"wood": 8, "tools": 1},
+	"lime_clamp": {},
+	"limeworks": {"wood": 8, "tools": 1}
 }
 
 # --- Construction (docs/TOWN_BUILDING_MODEL.md) ---
@@ -264,7 +338,55 @@ const BUILD_WORK_DAYS: Dictionary = {
 	"ore_pit": 3.0,
 	"charcoal_clamp": 2.0,
 	"mine": 8.0,
-	"collier": 6.0
+	"collier": 6.0,
+	"saw_pit": 3.0,
+	"sawyer": 8.0,
+	"whittling_bench": 3.0,
+	"joiner": 8.0,
+	"cart_shed": 3.0,
+	"wainwright": 8.0,
+	"tar_pit": 3.0,
+	"tar_kiln": 8.0,
+	"hide_rack": 3.0,
+	"tannery": 8.0,
+	"tallow_pot": 3.0,
+	"chandlery": 8.0,
+	"hand_quern": 3.0,
+	"miller": 8.0,
+	"hearth_oven": 3.0,
+	"bakery": 8.0,
+	"brew_pot": 3.0,
+	"brewery": 8.0,
+	"churn": 3.0,
+	"dairy": 8.0,
+	"smoke_rack": 3.0,
+	"smokehouse": 8.0,
+	"salt_pan": 3.0,
+	"saltworks": 8.0,
+	"glass_hearth": 3.0,
+	"glassworks": 8.0,
+	"flax_plot": 3.0,
+	"flax_field": 8.0,
+	"retting_pit": 3.0,
+	"linen_works": 8.0,
+	"dye_pot": 3.0,
+	"dyeworks": 8.0,
+	"open_forge": 3.0,
+	"smithy": 8.0,
+	"copper_pit": 3.0,
+	"copper_mine": 8.0,
+	"tin_pit": 3.0,
+	"tin_mine": 8.0,
+	"coal_pit": 3.0,
+	"coal_mine": 8.0,
+	"casting_pit": 3.0,
+	"bronze_foundry": 8.0,
+	"fruit_hedge": 3.0,
+	"orchard": 8.0,
+	"stone_bench": 3.0,
+	"stoneworks": 8.0,
+	"lime_clamp": 3.0,
+	"limeworks": 8.0
 }
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
@@ -337,13 +459,13 @@ const HUNT_SEASON_YIELD: Array[float] = [0.9, 0.8, 1.2, 1.1]
 # year (damp, rodents), vegetables and pulses about half in 230 days, fish and game dried or smoked
 # about half in 115. What leaves the store goes from the most perishable first.
 const FOOD_KIND_OF: Dictionary = {"farm": "grain", "forager_garden": "vegetables", "fisher": "fish", "hunter": "game", "herder": "meat"}
-const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006}
+const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "fish": 0.006, "game": 0.006, "meat": 0.006, "fruit": 0.004, "bread": 0.003, "cheese": 0.001, "preserves": 0.0008}
 # Food kept under a storehouse's roof, raised and dry, spoils at this share of the open rate, up to
 # STOREHOUSE_FOOD_KEPT a storehouse (judged 2026-11-08, before any comparison: the answer to S10's
 # spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
 const STOREHOUSE_SPOIL_FACTOR: float = 0.4
 const STOREHOUSE_FOOD_KEPT: float = 600.0
-const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "vegetables", "grain"]
+const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "cheese", "preserves", "grain"]
 
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
@@ -1072,6 +1194,104 @@ const FOREST_INFLUENCE_DECAY: float = 0.5
 # The year's spread is chosen at the start of spring and grows in a tile at a time, each on its
 # own day between spring and the end of autumn (owner, 2026-10-27): the first three seasons.
 const FOREST_GROWING_DAYS: int = 270
+
+# --- Product lines (ProductLines; docs/PRODUCTION_LINES_AS_BUILT.md) ---
+# First numbers, not yet measured: the owner asked for the lines first and the tuning after
+# (2026-12-22). Every line good, trade and gear is read only where a town has the lines on.
+# What each trade can make, better ways first: a run takes `inputs` and gives `yield` (1 if left
+# out). A good listed twice has a plain way and a better one, so a missing input never stops it.
+# `food` marks food of that kind (TownFood); `goods` is its name everywhere else.
+const LINE_RECIPES: Dictionary = {
+	"sawyer": [{"good": "planks", "inputs": {"logs": 1}, "yield": 2}, {"good": "beams", "inputs": {"logs": 1}}],
+	"joiner": [{"good": "baskets", "inputs": {"straw": 2}}, {"good": "baskets", "inputs": {"wood": 1}}, {"good": "casks", "inputs": {"planks": 1, "pitch": 1}, "yield": 2}, {"good": "casks", "inputs": {"planks": 1}}, {"good": "furniture", "inputs": {"planks": 2}}],
+	"wainwright": [{"good": "carts", "inputs": {"planks": 2, "iron": 1}, "yield": 2}, {"good": "carts", "inputs": {"planks": 2}}, {"good": "boats", "inputs": {"planks": 2, "pitch": 1}, "yield": 2}, {"good": "boats", "inputs": {"logs": 2}}, {"good": "ploughs", "inputs": {"beams": 1, "iron": 1}, "yield": 2}, {"good": "ploughs", "inputs": {"beams": 1}}],
+	"tar_kiln": [{"good": "pitch", "inputs": {"wood": 2}}, {"good": "potash", "inputs": {"wood": 2}}],
+	"tannery": [{"good": "leather", "inputs": {"hides": 1, "bark": 1}, "yield": 2}, {"good": "leather", "inputs": {"hides": 1}}],
+	"chandlery": [{"good": "soap", "inputs": {"tallow": 1, "potash": 1}, "yield": 2}, {"good": "candles", "inputs": {"tallow": 1}, "yield": 2}],
+	"miller": [{"good": "flour", "inputs": {"food": 1}}],
+	"bakery": [{"good": "bread", "food": true, "inputs": {"flour": 4, "wood": 1}, "yield": 6}, {"good": "bread", "food": true, "inputs": {"flour": 4, "coal": 1}, "yield": 6}],
+	"brewery": [{"good": "ale", "inputs": {"food": 2}, "yield": 2}],
+	"dairy": [{"good": "cheese", "food": true, "inputs": {"milk": 3, "salt": 1}, "yield": 5}, {"good": "cheese", "food": true, "inputs": {"milk": 3}, "yield": 3}],
+	"smokehouse": [{"good": "preserves", "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}],
+	"saltworks": [{"good": "salt", "inputs": {}}],
+	"glassworks": [{"good": "glass", "inputs": {"potash": 1, "lime": 1, "wood": 1}, "yield": 3}, {"good": "glass", "inputs": {"potash": 1, "wood": 1}}, {"good": "glazed_ware", "inputs": {"potash": 1, "wood": 1}, "yield": 2}],
+	"flax_field": [{"good": "flax", "inputs": {}}],
+	"linen_works": [{"good": "linen", "inputs": {"flax": 2}}, {"good": "rope", "inputs": {"flax": 1}}],
+	"dyeworks": [{"good": "fine_cloth", "inputs": {"linen": 1, "bark": 1}}, {"good": "fine_cloth", "inputs": {"clothing": 1, "bark": 1}}],
+	"smithy": [{"good": "iron_tools", "inputs": {"steel": 1}, "yield": 2}, {"good": "iron_tools", "inputs": {"iron": 1, "charcoal": 1}}, {"good": "iron_tools", "inputs": {"iron": 1, "coal": 1}}, {"good": "iron_tools", "inputs": {"iron": 1, "wood": 4}}, {"good": "steel", "inputs": {"iron": 1, "charcoal": 2}}, {"good": "steel", "inputs": {"iron": 1, "coal": 2}}, {"good": "weapons", "inputs": {"steel": 1, "wood": 1}, "yield": 2}, {"good": "weapons", "inputs": {"iron": 1, "wood": 1}}, {"good": "metalware", "inputs": {"copper": 1}, "yield": 2}],
+	"copper_mine": [{"good": "copper", "inputs": {}}],
+	"tin_mine": [{"good": "tin", "inputs": {}}],
+	"coal_mine": [{"good": "coal", "inputs": {}}],
+	"bronze_foundry": [{"good": "bronze", "inputs": {"copper": 2, "tin": 1}, "yield": 3}, {"good": "bronze_tools", "inputs": {"bronze": 1}}],
+	"orchard": [{"good": "fruit", "food": true, "inputs": {}}],
+	"stoneworks": [{"good": "cut_stone", "inputs": {"stone_blocks": 1}}, {"good": "millstones", "inputs": {"stone_blocks": 3}}, {"good": "paving_stones", "inputs": {"stone_blocks": 1}, "yield": 2}, {"good": "masonry", "inputs": {"cut_stone": 1, "mortar": 1}}],
+	"limeworks": [{"good": "lime", "inputs": {"stone_blocks": 1, "wood": 1}, "yield": 2}, {"good": "mortar", "inputs": {"lime": 1, "stone_blocks": 1}, "yield": 2}],
+}
+# Runs a day at full work (hand work makes TIER0_OUTPUT_FRACTION of it), and the homes a town needs
+# before families take the trade up.
+const LINE_RATE: Dictionary = {
+	"sawyer": 1.5, "joiner": 1.0, "wainwright": 0.3, "tar_kiln": 1.0, "tannery": 1.0, "chandlery": 1.0, "miller": 8.0, "bakery": 2.0, "brewery": 1.0, "dairy": 1.0, "smokehouse": 1.5, "saltworks": 1.5,
+	"glassworks": 0.7, "flax_field": 2.0, "linen_works": 1.0, "dyeworks": 1.0, "smithy": 0.5, "copper_mine": 1.5, "tin_mine": 1.0, "coal_mine": 3.0, "bronze_foundry": 0.7, "orchard": 3.5, "stoneworks": 1.0, "limeworks": 1.0,
+}
+const LINE_HOMES: Dictionary = {
+	"sawyer": 6, "joiner": 6, "wainwright": 12, "tar_kiln": 8, "tannery": 6, "chandlery": 8, "miller": 8, "bakery": 8, "brewery": 10, "dairy": 6, "smokehouse": 5, "saltworks": 6,
+	"glassworks": 18, "flax_field": 8, "linen_works": 8, "dyeworks": 16, "smithy": 8, "copper_mine": 12, "tin_mine": 12, "coal_mine": 12, "bronze_foundry": 14, "orchard": 6, "stoneworks": 10, "limeworks": 10,
+}
+# The land a trade needs: "fertile" under it, the "sea" (or a brine spring), "limestone" about, or a
+# mineral found under some towns' stone (LINE_MINERAL_CHANCE, percent of towns, by place).
+const LINE_LAND: Dictionary = {"flax_field": "fertile", "saltworks": "salt", "limeworks": "limestone", "copper_mine": "copper", "tin_mine": "tin", "coal_mine": "coal"}
+const LINE_MINERAL_CHANCE: Dictionary = {"copper": 35, "tin": 20, "coal": 40, "salt": 15}
+const LINE_SEASON_YIELD: Dictionary = {"flax_field": [0.4, 1.6, 1.8, 0.2], "orchard": [0.2, 1.0, 2.6, 0.2], "saltworks": [1.0, 1.6, 1.0, 0.4]}
+# What falls out of ordinary work for each unit it makes, with no family of its own.
+const LINE_BY_PRODUCTS: Dictionary = {
+	"woodcutter": {"bark": 0.1}, "farm": {"straw": 0.15}, "hunter": {"hides": 0.12, "furs": 0.05, "tallow": 0.05},
+	"herder": {"milk": 2.0, "hides": 0.3, "tallow": 0.2}, "sawyer": {"wood": 0.25}, "collier": {"potash": 0.1},
+}
+# A proper woodcutter sets this share of its felling aside as logs, while the town has wood for
+# LINE_LOG_WOOD_DAYS and logs are wanted.
+const LINE_LOG_SHARE: float = 0.3
+const LINE_LOG_WOOD_DAYS: int = 180
+# Gear the town keeps: the trades it helps (empty: all), how much more they make when every one has
+# its `per` units, and the share that wears out in a year.
+const LINE_GEAR: Dictionary = {
+	"ploughs": {"trades": ["farm", "flax_field"], "bonus": 0.15, "per": 1.0, "wear": 0.25},
+	"potash": {"trades": ["farm", "flax_field"], "bonus": 0.05, "per": 2.0, "wear": 1.0},
+	"millstones": {"trades": ["miller"], "bonus": 0.5, "per": 1.0, "wear": 0.2},
+	"boats": {"trades": ["fisher"], "bonus": 0.2, "per": 1.0, "wear": 0.2},
+	"rope": {"trades": ["fisher", "wainwright", "mine", "quarry"], "bonus": 0.1, "per": 2.0, "wear": 0.6},
+	"leather": {"trades": ["farm", "toolmaker", "bloomery", "smithy"], "bonus": 0.08, "per": 1.0, "wear": 0.4},
+	"beams": {"trades": ["mine", "quarry", "copper_mine", "tin_mine", "coal_mine"], "bonus": 0.2, "per": 4.0, "wear": 0.5},
+	"weapons": {"trades": ["hunter"], "bonus": 0.15, "per": 1.0, "wear": 0.25},
+	"carts": {"trades": [], "bonus": 0.05, "per": 0.5, "wear": 0.2},
+	"paving_stones": {"trades": [], "bonus": 0.05, "per": 6.0, "wear": 0.05},
+}
+# Better tools: the upkeeps one of them stands for, best first.
+const LINE_TOOL_LIFE: Dictionary = {"iron_tools": 5, "bronze_tools": 3}
+# Casks and baskets keep this much of the store's open food each, at this share of the open rate.
+const LINE_KEEPERS: Dictionary = {"casks": {"holds": 40.0, "rate": 0.4, "wear": 0.2}, "baskets": {"holds": 10.0, "rate": 0.8, "wear": 0.5}}
+# A good beyond this many in store a home (at least LINE_STOCK_MIN) is made no more.
+const LINE_STOCK_PER_HOME: float = 1.5
+const LINE_STOCK_MIN: int = 12
+const LINE_STOCK_FACTOR: Dictionary = {"flour": 6.0, "milk": 2.0, "logs": 2.0, "coal": 2.0}
+# Families take the lines up only while the town's food isn't this insecure, and at most this share
+# of them; a mill or brewery leaves this many days of food in store.
+const LINE_FOOD_INSECURITY_MAX: float = 0.3
+const LINE_FAMILY_SHARE: float = 0.4
+const LINE_FOOD_LEFT_DAYS: float = 60.0
+const LINE_WAITS_WEIGHT: float = 1.0
+const LINE_WAITS_FULL_DAYS: int = 10
+# A workplace with nothing to work for this many days lets its family go.
+const LINE_IDLE_DAYS: int = 60
+const LINE_TRADER_EXTRA_KINDS: int = 2
+# Worth in grain, for dividing work's worth and for traders.
+const LINE_VALUE_IN_GRAIN: Dictionary = {
+	"logs": 2.0, "planks": 3.0, "beams": 4.0, "bark": 1.0, "straw": 0.5, "baskets": 3.0, "casks": 6.0, "furniture": 12.0, "carts": 20.0, "boats": 20.0, "ploughs": 18.0, "pitch": 5.0, "potash": 5.0,
+	"hides": 3.0, "furs": 10.0, "leather": 6.0, "tallow": 2.0, "candles": 4.0, "soap": 6.0, "milk": 1.0, "flour": 1.3, "ale": 3.0, "salt": 5.0, "glass": 14.0, "glazed_ware": 9.0,
+	"flax": 2.0, "linen": 8.0, "rope": 5.0, "fine_cloth": 16.0, "iron_tools": 45.0, "steel": 45.0, "weapons": 45.0, "metalware": 12.0, "copper": 8.0, "tin": 14.0, "coal": 3.0, "bronze": 18.0, "bronze_tools": 28.0, "millstones": 15.0,
+}
+# Goods homes use: household goods, or clothing.
+const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass"]
+const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth"]
 
 static func get_fence_cost(size: Vector2i) -> Dictionary:
 	return {"wood": int(ceil(float(2 * (size.x + size.y)) / FENCE_EDGE_TILES_PER_WOOD))}
