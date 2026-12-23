@@ -60,6 +60,7 @@ Older calls still standing, unchanged since 2026-11-21: working to need in build
 
 ## In Flight (unmerged, as of 2026-12-14)
 
+- `docs/production-lines` (`ngg-budget`, 2026-12-22): the owner's product direction. `docs/PRODUCTION_LINES_MAP.md` (wood, the owner's) and `docs/PRODUCTION_LINES_MATERIALS.md` (every other material; four decisions wait in its section 12). Towns specialise, and different products meet the same need; nothing is authorized to build yet.
 - `feature/c1b-community-market` (`ngg-c1b`): C1c–C1f and the W2 premise test (Next Session, 1).
 - `ngg-budget`: the worktree of the 2026-12-14 chores, all merged; reuse or remove it.
 - Worktrees pruned 2026-12-14 (50 removed, every branch kept). Seven hold uncommitted files and were left: `ngg-auth-runs`, `ngg-authority`, `ngg-market`, `ngg-merge`, `ngg-s-pol1f`, `ngg-s-woodm`, `ngg-sprint`.
