@@ -7,7 +7,8 @@ extends RefCounted
 # line, cloth and pottery with it.
 #
 # - Product families: one building makes a family of goods (LINE_RECIPES), and its level limits which:
-#   hand work, workshop, large works (get_level, consider_enlarging). A workshop out of tools works by
+#   hand work, a baseline workshop, then a specialised building of the family's choosing
+#   (LineSpecialties, consider_specialising). A workshop out of tools works by
 #   hand, at hand work's goods. Each day it makes the one good the town is nearest to lacking that it
 #   can (choose_recipe, take_day), its trade's own good among them. A better input gives more; a
 #   missing one never stops the plain way.
@@ -38,9 +39,11 @@ const PERISHABLE: Array[String] = ["fish", "game", "meat", "fruit"]
 const RAW_LAND: Array[String] = ["salt", "coal", "copper", "tin"]
 const HAND_WORK: int = 1
 const WORKSHOP: int = 2
-const LARGE_WORKS: int = 3
-const LEVEL_NAMES: Array[String] = ["", "hand work", "workshop", "large works"]
+const SPECIALISED: int = 3
+const LEVEL_NAMES: Array[String] = ["", "hand work", "workshop", "specialised"]
+# The specialised buildings, {building id: specialty}, and what those being built will be.
 const WORKS: String = "works"
+const PLANNED: String = "planned"
 const CRAFT: String = "craft"
 const LAND: String = "land"
 # Trades a family of goods took in, by the building that now makes their goods. Standing ones turn
@@ -79,50 +82,53 @@ static func get_base_output(building_type: String) -> float:
 static func get_level(city: City, building: Building) -> int:
 	if building.is_tier0() or building.is_working_by_hand():
 		return HAND_WORK
-	return LARGE_WORKS if (city.product_lines.get(WORKS, {}) as Dictionary).has(str(building.id)) else WORKSHOP
+	return SPECIALISED if get_specialty(city, building) != "" else WORKSHOP
 
-static func enlarge(city: City, building: Building) -> void:
-	get_table(city, WORKS)[str(building.id)] = true
+# What a building specialises in, whether or not it has the tools today ("" for none).
+static func get_specialty(city: City, building: Building) -> String:
+	return str((city.product_lines.get(WORKS, {}) as Dictionary).get(str(building.id), "")) if city != null and not city.product_lines.is_empty() else ""
+
+# Whether a workplace's level allows a recipe: hand work's goods anywhere, a workshop's in a baseline
+# workshop, and in a specialised building only its own and what it works them from.
+static func can_make(city: City, building: Building, recipe: Dictionary) -> bool:
+	var needs: int = int(recipe["level"])
+	var level: int = get_level(city, building)
+	if needs <= HAND_WORK or level <= WORKSHOP:
+		return needs <= level
+	var base: String = BuildingTiers.get_base_type(building.type)
+	return LineSpecialties.get_goods(base, get_specialty(city, building)).has(str(recipe["good"])) or (needs == WORKSHOP and get_recipes(base).any(func(r: Dictionary) -> bool: return r["good"] == recipe["good"] and int(r["level"]) == HAND_WORK))
+
+static func is_specialty_good(city: City, building: Building, good: String) -> bool:
+	return get_level(city, building) == SPECIALISED and (LineSpecialties.get_entry(BuildingTiers.get_base_type(building.type), get_specialty(city, building)).get("goods", []) as Array).has(good)
+
+static func specialise(city: City, building: Building, specialty: String) -> void:
+	get_table(city, PLANNED).erase(str(building.id))
+	get_table(city, WORKS)[str(building.id)] = specialty
 	building.maintenance_level = 100
 	building.maintenance_timer = 0
 
-# The goods large works would add that the town goes short of and could make.
-static func get_goods_beyond(city: City, building: Building) -> Array[String]:
-	var goods: Array[String] = []
-	for recipe: Dictionary in get_recipes(BuildingTiers.get_base_type(building.type)):
-		if int(recipe["level"]) == LARGE_WORKS and not goods.has(str(recipe["good"])) and get_fill(city, recipe) < 1.0 and is_in_reach(city, building, recipe) and has_inputs(city, recipe):
-			goods.append(str(recipe["good"]))
-	return goods
-
-# Whether a family turns its workshop into large works: for goods the town lacks that only those can
-# make, once it knows its trade, by its temperament and what the stores can spare.
-static func consider_enlarging(city: City, household: Household, holding: Building) -> ConstructionProject:
+# Whether and into what a family turns its baseline workshop: once it knows its trade, by what the
+# town lacks, its own craft and values, its temperament and what the stores can spare.
+static func consider_specialising(city: City, household: Household, holding: Building) -> ConstructionProject:
 	if get_level(city, holding) != WORKSHOP or city.households.size() < EconomyBalance.LINE_WORKS_HOMES or city.construction.get_upgrade_project(holding.id) != null:
 		return null
 	if HouseholdEconomy.is_on(city) and HouseholdEconomy.get_level(household, holding.type) < HouseholdEconomy.ESTABLISHED:
 		return null
 	if FamilyInitiative.get_food_insecurity(city) > EconomyBalance.LINE_FOOD_INSECURITY_MAX:
 		return null
-	var goods: Array[String] = get_goods_beyond(city, holding)
-	if goods.is_empty():
+	var choice: Dictionary = LineSpecialties.choose(city, household, holding)
+	if choice.is_empty():
 		return null
-	var wanted: String = GoodsNeedBucketHelper.get_good_display_name(goods[0]).to_lower()
-	var terms: Array = []
-	FamilyInitiative.add(terms, FamilyInitiative.IMPROVE_THRESHOLD + 0.5 * float(goods.size()), "large works could make " + wanted)
-	FamilyInitiative.add(terms, 0.75 * HouseholdCharacter.get_axis(household, HouseholdCharacter.AMBITION), "of its ambition")
-	FamilyInitiative.add(terms, 0.75 * HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK), "of how it takes risks")
-	FamilyInitiative.add(terms, -FamilyInitiative.get_spending_risk(city, EconomyBalance.LINE_WORKS_COST, household), "it would spend scarce wood and tools")
-	var score: float = FamilyInitiative.get_noise(city, household, "enlarge")
-	for term: Dictionary in terms:
-		score += float(term["weight"])
+	var score: float = float(choice["score"]) + 0.75 * HouseholdCharacter.get_axis(household, HouseholdCharacter.AMBITION) + 0.75 * HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)
+	score -= FamilyInitiative.get_spending_risk(city, EconomyBalance.LINE_WORKS_COST, household)
 	if score < FamilyInitiative.IMPROVE_THRESHOLD:
 		return null
 	if city.influence.get_funding_block(EconomyBalance.LINE_WORKS_COST, [FamilyInitiative.get_activity(holding.type), TownInfluence.ACTIVITY_IMPROVE] as Array[String], household) != "":
 		return null
-	var project: ConstructionProject = city.construction.request_enlarging(holding.id, household.id)
+	var project: ConstructionProject = city.construction.request_specialising(holding.id, household.id, str(choice["specialty"]))
 	if project != null:
 		city.influence.improvements_started += 1
-		FamilyInitiative.note(city, household, "Building large works at its %s, to make %s" % [FamilyInitiative.describe_type(holding.type, false), wanted])
+		FamilyInitiative.note(city, household, "Making its %s into a %s (%s)" % [FamilyInitiative.describe_type(holding.type, false), LineSpecialties.get_title(BuildingTiers.get_base_type(holding.type), str(choice["specialty"])).to_lower(), "; ".join(FamilyInitiative.get_reasons(choice["terms"], true))])
 	return project
 
 # --- What a family is good at --------------------------------------------------------------------
@@ -155,10 +161,20 @@ static func forget_gone_families(city: City) -> void:
 		if city.get_household_by_id(int(key)) == null:
 			craft.erase(key)
 
+static func forget_dropped_plans(city: City) -> void:
+	var planned: Dictionary = get_table(city, PLANNED)
+	for key: String in planned.keys():
+		if city.construction.get_upgrade_project(int(key)) == null:
+			planned.erase(key)
+
 # Workplaces of trades a family of goods took in become that family's.
 static func take_in_trades(city: City) -> void:
 	for building: Building in city.buildings:
 		building.type = get_converted(building.type)
+		# Large works from before specialties take up the first of their trade's.
+		var works: Dictionary = city.product_lines.get(WORKS, {})
+		if works.has(str(building.id)) and not works[str(building.id)] is String:
+			works[str(building.id)] = str((LineSpecialties.get_all(BuildingTiers.get_base_type(building.type)).keys() + [""])[0])
 	for project: ConstructionProject in city.construction.projects:
 		project.building_type = get_converted(project.building_type)
 
@@ -199,6 +215,7 @@ static func advance_month(city: City) -> void:
 	# A town whose lines were on before one building made a family of goods.
 	take_in_trades(city)
 	forget_gone_families(city)
+	forget_dropped_plans(city)
 	wear(city)
 	free_idle_families(city)
 	city.product_lines[LAST_WAITS] = get_table(city, WAITS).duplicate()
@@ -283,9 +300,8 @@ static func is_made_here(city: City, good: String) -> bool:
 			return true
 		if good == "logs" and building.type == Building.BUILDING_WOODCUTTER:
 			return true
-		var level: int = get_level(city, building)
 		for recipe: Dictionary in get_recipes(base):
-			if str(recipe["good"]) == good and int(recipe["level"]) <= level and is_in_reach(city, building, recipe):
+			if str(recipe["good"]) == good and can_make(city, building, recipe) and is_in_reach(city, building, recipe):
 				return true
 	return false
 
@@ -376,15 +392,14 @@ static func choose_recipe(city: City, building: Building) -> Dictionary:
 		var fill: float = get_good_fill(city, own)
 		if own in FamilyInitiative.ACTIVITIES and fill < EconomyBalance.LINE_ESSENTIAL_FIRST:
 			return {}
-		best_need = 1.0 if fill >= 1.0 else fill - EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, family, own)
-	var level: int = get_level(city, building)
+		best_need = 1.0 if fill >= 1.0 else fill - EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, family, own) - (EconomyBalance.LINE_SPECIALTY_LEAN if is_specialty_good(city, building, own) else 0.0)
 	for recipe: Dictionary in get_recipes(base):
-		if int(recipe["level"]) > level or (recipe.has("seasons") and not (recipe["seasons"] as Array).has(city.get_season_index())) or not is_in_reach(city, building, recipe):
+		if not can_make(city, building, recipe) or (recipe.has("seasons") and not (recipe["seasons"] as Array).has(city.get_season_index())) or not is_in_reach(city, building, recipe):
 			continue
 		var fill: float = get_fill(city, recipe)
 		if fill >= 1.0:
 			continue
-		var need: float = fill - EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, family, str(recipe["good"]))
+		var need: float = fill - EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, family, str(recipe["good"])) - (EconomyBalance.LINE_SPECIALTY_LEAN if is_specialty_good(city, building, str(recipe["good"])) else 0.0)
 		if need < best_need and get_runs(city, building, recipe, 1) > 0:
 			best = recipe
 			best_need = need
@@ -393,9 +408,8 @@ static func choose_recipe(city: City, building: Building) -> Dictionary:
 static func note_missing(city: City, building: Building) -> void:
 	var waits: Dictionary = get_table(city, WAITS)
 	var noted: Dictionary = {}
-	var level: int = get_level(city, building)
 	for recipe: Dictionary in get_recipes(BuildingTiers.get_base_type(building.type)):
-		if int(recipe["level"]) > level or not is_in_reach(city, building, recipe) or get_fill(city, recipe) >= 1.0:
+		if not can_make(city, building, recipe) or not is_in_reach(city, building, recipe) or get_fill(city, recipe) >= 1.0:
 			continue
 		for good: String in recipe["inputs"]:
 			if get_stock(city, good) < int(recipe["inputs"][good]) and not noted.has(good):
@@ -431,6 +445,8 @@ static func take_day(city: City, building: Building) -> bool:
 static func get_day_runs(city: City, building: Building, recipe: Dictionary) -> int:
 	var good: String = str(recipe["good"])
 	var pace: float = float(EconomyBalance.LINE_RATE[good]) * (1.0 + EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, building.assigned_household_id, good))
+	if is_specialty_good(city, building, good):
+		pace *= 1.0 + EconomyBalance.LINE_SPECIALTY_BONUS
 	if building.is_tier0():
 		pace *= EconomyBalance.TIER0_OUTPUT_FRACTION
 	return city.get_current_building_output_amount(building, pace)
@@ -529,7 +545,10 @@ static func count_gear_wanted(city: City, good: String) -> float:
 static func get_gear_factor(city: City, building: Building) -> float:
 	if not is_on(city):
 		return 1.0
+	# A specialised building at its trade's own good; its other goods have theirs in get_day_runs.
 	var factor: float = 1.0
+	if is_specialty_good(city, building, get_own_good(BuildingTiers.get_base_type(building.type))) and choose_recipe(city, building).is_empty():
+		factor += EconomyBalance.LINE_SPECIALTY_BONUS
 	var base: String = BuildingTiers.get_base_type(building.type)
 	for good: String in EconomyBalance.LINE_GEAR:
 		var stock: int = get_stock(city, good)
@@ -594,7 +613,7 @@ static func get_use(city: City, good: String, days: int) -> float:
 		var level: int = get_level(city, building)
 		var per_good: Dictionary = {} if get_own_good(base) == "" else {get_own_good(base): 0.0}
 		for recipe: Dictionary in get_recipes(base):
-			if int(recipe["level"]) <= level and is_in_reach(city, building, recipe) and get_fill(city, recipe) < 1.0:
+			if can_make(city, building, recipe) and is_in_reach(city, building, recipe) and get_fill(city, recipe) < 1.0:
 				per_good[recipe["good"]] = maxf(float(per_good.get(recipe["good"], 0.0)), float((recipe["inputs"] as Dictionary).get(good, 0)) * float(EconomyBalance.LINE_RATE[recipe["good"]]))
 		for made: String in per_good:
 			use += float(per_good[made]) * (EconomyBalance.TIER0_OUTPUT_FRACTION if level == HAND_WORK else 1.0) / float(per_good.size()) * days
@@ -637,22 +656,26 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 	if not is_on(city) or get_recipes(base).is_empty():
 		return lines
 	var level: int = get_level(city, building)
-	var by_level: Array = [[], [], [], []]
+	var now: Array[String] = []
 	if get_own_good(base) != "":
-		by_level[HAND_WORK].append(name_good(get_own_good(base)))
+		now.append(name_good(get_own_good(base)))
+	var workshop: Array[String] = []
 	for recipe: Dictionary in get_recipes(base):
 		var name: String = name_good(str(recipe["good"]))
-		if is_in_reach(city, building, recipe):
-			var first: int = int(get_recipes(base).filter(func(r: Dictionary) -> bool: return r["good"] == recipe["good"]).map(func(r: Dictionary) -> int: return int(r["level"])).min())
-			if not (by_level[first] as Array).has(name):
-				by_level[first].append(name)
-	var now: Array = []
-	for step in range(HAND_WORK, level + 1):
-		now.append_array(by_level[step])
+		if not is_in_reach(city, building, recipe) or now.has(name):
+			continue
+		if can_make(city, building, recipe):
+			now.append(name)
+		elif int(recipe["level"]) == WORKSHOP and not workshop.has(name):
+			workshop.append(name)
 	lines.append("Level %d of 3, %s. Makes: %s" % [level, LEVEL_NAMES[level], ", ".join(now)])
-	for step in range(level + 1, LARGE_WORKS + 1):
-		if not (by_level[step] as Array).is_empty():
-			lines.append("As %s it could also make: %s" % ["a workshop" if step == WORKSHOP else "large works", ", ".join(by_level[step])])
+	if level == HAND_WORK and not workshop.is_empty():
+		lines.append("As a workshop it could also make: " + ", ".join(workshop))
+	if get_specialty(city, building) == "":
+		var becomes: Array[String] = []
+		for specialty: String in LineSpecialties.get_all(base):
+			becomes.append(LineSpecialties.get_title(base, specialty).to_lower())
+		lines.append("%s it could become: %s" % ["Then" if level == HAND_WORK else "Next", ", ".join(becomes)])
 	if building.assigned_household_id >= 0:
 		var known: String = get_known_for(city, building.assigned_household_id)
 		if known != "":

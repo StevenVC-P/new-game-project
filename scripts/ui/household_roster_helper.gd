@@ -19,7 +19,7 @@ static func get_line(city: City, household: Household) -> String:
 	var parts: Array[String] = []
 	var work: Building = FamilyInitiative.get_holding(city, household)
 	var where: String = "housed" if household.housing_status == Household.RESIDENCE_HOUSED and not city.is_household_in_rough_housing(household) else "in rough shelter"
-	parts.append("%s, %s, %s" % [BuildingTiers.get_display_name(work.type).to_lower() if work != null else "no work yet", where, TownSocial.describe_security(household)])
+	parts.append("%s, %s, %s" % [LineSpecialties.get_building_name(city, work).to_lower() if work != null else "no work yet", where, TownSocial.describe_security(household)])
 	var wants: String = FamilyAmbitions.describe(city, household)
 	if wants != "":
 		parts.append("wants " + wants)

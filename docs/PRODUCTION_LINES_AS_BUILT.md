@@ -1,30 +1,30 @@
 # Production lines, as built
 
-**Status:** built 2026-12-22 behind one switch, off by default. First as 24 separate trades, then the same day as product families (owner: "we need to have buildings cover more than one product, essentially product families", and "the building level should limit what it can make"). Numbers are first guesses and have not been measured.
+**Status:** built 2026-12-22 behind one switch, off by default. First as 24 separate trades, then the same day as product families with specialised buildings (owner: "we need to have buildings cover more than one product, essentially product families", and "the building level should limit what it can make"). Numbers are first guesses and have not been measured.
 **Direction:** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md) (wood) and [PRODUCTION_LINES_MATERIALS.md](PRODUCTION_LINES_MATERIALS.md) (everything else).
 **Turn it on:** Esc, Town rules, "The product lines (trial, not yet balanced)". One way, for that town. It brings the iron line, cloth and pottery with it. In the harness: `--meta=product_lines`.
 
-## Fifteen buildings, three levels
+## Fifteen workshops, 69 specialised buildings
 
-Each building makes a family of goods, and its level limits which. Every level keeps the goods below it.
+Each building makes a family of goods, and its level limits which. The first upgrade gives a baseline workshop, which makes a little of everything. The next turns it into a specialised building (owner, 2026-12-22: "upgrades become specializations"). The list lives in `LineSpecialties`.
 
-| Building | 1. Hand work | 2. Workshop | 3. Large works |
+| Trade | 1. Hand work | 2. Baseline workshop | 3. Becomes one of |
 |---|---|---|---|
-| Farm | grain, flax | fruit | |
-| Pasture | wool, cheese | salted cheese (more of it) | |
-| Woods camp | wood, potash | logs, pitch, charcoal | |
-| Fishery | fish, smoked food | salt, salted food | |
-| Hunter's lodge | game, smoked food | | |
-| Quarry | stone | | |
-| Mine | iron ore, coal, copper | tin | |
-| Carpenter | baskets | planks, beams, casks, furniture, ploughs | carts, boats, carvings |
-| Stone yard | cut stone | paving, millstones, mortar | masonry, statues |
-| Kiln | pottery, bricks, lime | tiles, glazed ware | glass |
-| Furnace | iron, bronze | | steel |
-| Smithy | tools | iron and bronze tools, metalware, weapons | the same from steel, twice as many |
-| Cloth house | clothing, rope | linen | fine cloth |
-| Tannery | leather, candles | tanned leather (more of it), soap | |
-| Mill and bakehouse | flour | bread, ale | |
+| Farm | grain, flax | fruit | **Orchard** (fruit, cider); **Flax Farm** (flax); **Bee Garden** (honey); **Market Garden** (pickles); **Vineyard** (wine) |
+| Pasture | wool, cheese | salted cheese (more of it) | **Dairy** (cheese, butter); **Shearing Barn** (wool, fine wool); **Felt Yard** (felt); **Ox Yard** (oxen) |
+| Woods camp | wood, potash | logs, pitch, charcoal | **Logging Camp** (wood, logs); **Charcoal Yard** (charcoal); **Tar Works** (pitch, resin); **Ash House** (potash) |
+| Fishery | fish, smoked food | salt, salted food | **Fish Smokehouse** (preserves); **Saltworks** (salt); **Salting House** (salted fish); **Fish Oil House** (lamp oil) |
+| Hunter's lodge | game, smoked food |  | **Furrier's Lodge** (fur coats); **Game Smokehouse** (preserves); **Bowyer** (bows) |
+| Quarry | stone | sand | **Block Quarry** (stone blocks); **Sand Pit** (sand); **Grindstone Yard** (grindstones) |
+| Mine | iron ore, coal, copper | tin | **Deep Iron Mine** (ore); **Colliery** (coal); **Copper Mine** (copper); **Tin Mine** (tin) |
+| Carpenter | baskets | planks, beams, casks, furniture, ploughs | **Sawmill** (planks, beams); **Cooperage** (casks, buckets); **Cabinetmaker** (furniture, lacquerware); **Cart and Plough Yard** (carts, ploughs); **Boatyard** (boats); **Turner's Shop** (treenware); **Woodcarver** (carved goods); **Basketry** (baskets, mats) |
+| Stone yard | cut stone | paving, millstones, mortar | **Mason's Lodge** (masonry, mortar); **Stonecutter's Yard** (cut stone, millstones); **Paviour's Yard** (paving stones); **Sculptor's Studio** (statues) |
+| Kiln | pottery, bricks, lime | tiles, glazed ware | **Pottery** (pottery, glazed ware); **Brickyard** (bricks); **Tilery** (tiles); **Lime Kiln** (lime); **Glasshouse** (glass); **Fine Ware Kiln** (fine ware) |
+| Furnace | iron, bronze |  | **Ironworks** (iron); **Steelworks** (steel); **Bronze Foundry** (bronze) |
+| Smithy | tools | iron and bronze tools, metalware, weapons | **Toolsmith** (tools, iron tools, bronze tools); **Armourer** (weapons); **Coppersmith** (metalware); **Nailer** (nails); **Cutler** (cutlery); **Jeweller** (jewellery) |
+| Cloth house | clothing, rope | linen | **Wool Weavers** (clothing, blankets); **Linen House** (linen, sailcloth); **Ropewalk** (rope, nets); **Dyeworks** (fine cloth); **Tailor** (tailored clothes); **Paper and Book House** (paper, books) |
+| Tannery | leather, candles | tanned leather (more of it), soap | **Tanyard** (leather); **Cobbler** (shoes); **Saddler** (harness); **Chandler** (candles); **Soapworks** (soap) |
+| Mill and bakehouse | flour | bread, ale | **Grain Mill** (flour); **Bakehouse** (bread, honey cakes); **Brewhouse** (ale); **Oil Press** (lamp oil) |
 
 By-products need no family: bark from woodcutters, straw from farms, hides, furs and tallow from hunters and herders, milk from herders.
 
@@ -32,7 +32,9 @@ A mine, kiln or furnace usually stands on its ore or clay. Where a town has none
 
 ## How it behaves
 
-- **The level is the limit.** Hand work is free. A workshop is the upgrade the game already had. Large works cost 16 wood and 3 tools, and need a town of ten homes and a family that knows its trade. A family builds them when the town lacks something only they can make.
+- **The level is the limit.** Hand work is free. A workshop is the upgrade the game already had. Specialising costs 16 wood and 3 tools, and needs a town of six homes and a family that knows its trade.
+- **Specialising gives something up.** A specialised building makes its own goods half as fast again as a workshop, and some goods come from nowhere else. It keeps only its trade's hand-work goods and what it works its own from: a cooperage still saws planks, but makes no furniture. It doesn't change again.
+- **The family chooses what to become,** by what the town lacks, what it already makes well, its values, and how many others here do the same.
 - **Tools matter.** A workshop out of tools works by hand, and makes only hand work's goods.
 - **A building picks for itself.** Each day it makes the good the town is nearest to lacking that it can. Food, wood and tools come first: those trades turn to other goods only with half of what the town wants in store.
 - **Enough is enough.** A workshop with plenty of its own good in store uses up no more wood or wool on it.
@@ -44,18 +46,19 @@ A mine, kiln or furnace usually stands on its ore or clay. Where a town has none
 
 ## What the first runs showed
 
-Smoke only: one town per site, three years, nobody leading.
+Smoke only: two towns on each of three sites, five years, nobody leading, lines on.
 
-- **Fertile valley:** 62 people after three years, with a carpenter in large works making carts, boats and carvings. The same site died out with the lines off.
-- **Forested:** survived smaller than with the lines off (20 people against 27) and went shorter of food. Every family was still in food, wood or tools.
-- **Rocky highland:** failed, as with the lines off.
+- All six towns were alive after five years, though two had shrunk to 6 and 10 people.
+- **Towns came out different.** A balanced site of 98 people had 17 specialised buildings, among them a vineyard, a cobbler, a bowyer and a furrier. Fertile valley went for fish smoking and a pottery. Forested towns stayed small, with three to six.
+- Farms and smithies specialise first, because every town has them.
 
-One town each proves nothing about balance. The fruit pace was raised to match grain after these runs, because a farm turning to fruit lost food.
+There were no matched runs with the lines off, so this says nothing about balance.
 
 ## Not built
 
 - Trade between towns that are really simulated. The visiting trader stands in for them.
-- From the maps: new building styles, lacquer, ink, paper, silk, cotton, felt, separate kinds of animals, oil, honey, peat, water power.
-- Drawings of their own, and a different look for large works.
+- From the maps: new building styles, silk, cotton, peat, poultry and pigs, dyes as goods, water and wind power.
+- Drawings of their own. Each specialised building has its own name and mix of existing drawing, roof and wall.
+- Changing or undoing a specialty.
 - A way for the player to steer what a building makes, beyond culture and councils.
 - Balance.

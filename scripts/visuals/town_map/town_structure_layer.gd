@@ -28,7 +28,7 @@ func _draw() -> void:
 	for index: int in order:
 		var building: Building = city.buildings[index]
 		var rect: Rect2 = TownMapStyle.tile_rect(building.tile, building.size)
-		TownBuildingPainter.draw(self, rect, BuildingVisuals.get_profile(building.type), building_state(building))
+		TownBuildingPainter.draw(self, rect, LineSpecialties.get_profile(city, building), building_state(building))
 		var upgrade: ConstructionProject = city.construction.get_upgrade_project(building.id)
 		if upgrade != null:
 			TownConstructionPainter.scaffold(self, rect, upgrade.get_progress())

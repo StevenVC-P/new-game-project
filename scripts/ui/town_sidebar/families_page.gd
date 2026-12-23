@@ -111,7 +111,7 @@ static func describe_now(city: City, household: Household) -> String:
 			return ("helping build " if city.construction.spare_time_today.has(household.id) else "building ") + what
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding != null:
-		return "works its %s%s" % [BuildingTiers.get_display_name(holding.type).to_lower(), ", long days" if household.long_days else ""]
+		return "works its %s%s" % [LineSpecialties.get_building_name(city, holding).to_lower(), ", long days" if household.long_days else ""]
 	return "no work of its own yet"
 
 static func describe_home(city: City, household: Household) -> String:

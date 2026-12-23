@@ -170,7 +170,7 @@ static func camped_households(town: City) -> Array[String]:
 func compute_development_signature() -> int:
 	var parts: Array = [city.buildings.size()]
 	for building: Building in city.buildings:
-		parts.append([building.type, building.tile, upkeep_band(building) if building.needs_maintenance() else 10, building.assigned_workers > 0, building.fenced])
+		parts.append([building.type, building.tile, upkeep_band(building) if building.needs_maintenance() else 10, building.assigned_workers > 0, building.fenced, ProductLines.get_specialty(city, building)])
 	parts.append(camped_households(city))
 	parts.append(construction_signature())
 	return hash(parts)
