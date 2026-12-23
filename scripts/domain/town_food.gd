@@ -63,6 +63,8 @@ static func reconcile(city: City) -> void:
 	for kind: String in EconomyBalance.FOOD_EATEN_FIRST:
 		if missing <= 0.0:
 			break
+		if EconomyBalance.LINE_FOODS.has(kind) and not city.food_mix.has(kind):
+			continue
 		var amount: float = float(city.food_mix.get(kind, 0.0))
 		var taken: float = minf(amount, missing)
 		city.food_mix[kind] = amount - taken

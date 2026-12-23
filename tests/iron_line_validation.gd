@@ -470,7 +470,11 @@ func test_c3b_off_plays_as_before() -> void:
 	c3a.set_meta(IronLine.META, true)
 	Reference.play(c3a)
 	c3a.logistics.ensure_ready()
-	var md5: String = var_to_str(GameState.capture_city(c3a)).md5_text()
+	var saved: Dictionary = GameState.capture_city(c3a)
+	# Saved since the pin; empty while the product lines are off.
+	_check((saved["fields"]["product_lines"] as Dictionary).is_empty(), "the product lines keep nothing in it")
+	(saved["fields"] as Dictionary).erase("product_lines")
+	var md5: String = var_to_str(saved).md5_text()
 	_check(md5 == C3A_REFERENCE_MD5, "with C3b's meta off a C3a town plays exactly as before C3b: %s, expected %s" % [md5, C3A_REFERENCE_MD5])
 	_check(c3a.iron_line_stage == IronLine.STAGE_IRON and not c3a.iron_line.has(IronLine.FORGE_CREDIT), "and nothing of C3b's is written")
 	var alone: City = Reference.make()

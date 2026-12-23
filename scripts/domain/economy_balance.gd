@@ -466,6 +466,9 @@ const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "f
 const STOREHOUSE_SPOIL_FACTOR: float = 0.4
 const STOREHOUSE_FOOD_KEPT: float = 600.0
 const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "cheese", "preserves", "grain"]
+# The product lines' foods: they join a town's food_mix only once it has some (TownFood.reconcile), so
+# a town with the lines off is saved exactly as before.
+const LINE_FOODS: Array[String] = ["fruit", "bread", "cheese", "preserves"]
 
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half

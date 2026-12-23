@@ -60,6 +60,8 @@ func test_off_offers_nothing() -> void:
 		_check(not Industries.is_offered(city, trade), "off: %s is not offered" % trade)
 	ProductLines.advance_month(city)
 	_check(city.product_lines.is_empty() and city.iron_line_stage == 0, "off: nothing is kept")
+	Reference.play(city, 35)
+	_check(not EconomyBalance.LINE_FOODS.any(func(kind: String) -> bool: return city.food_mix.has(kind)), "off: no line food is written into the store's records")
 
 func test_every_input_can_be_had() -> void:
 	var made: Dictionary = {}
