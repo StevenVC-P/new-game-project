@@ -26,8 +26,8 @@ const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i
 # The potter (IND1b, meta "ind1_pottery") works the same clay as the brickworks, a unit a pot.
 # The mine (C3b, meta "c3_iron_line") digs the same ore, a unit a basket.
 const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY, "bloomery": IRON, "mine": IRON,
-	# The product lines' pits (ProductLines): minerals found among some towns' stone.
-	"copper_mine": STONE, "tin_mine": STONE, "coal_mine": STONE}
+	# The product lines' mine on stone (ProductLines): minerals found among some towns' stone.
+	"coal_mine": STONE}
 
 static func get_units_per_tile(kind: String) -> int:
 	if kind == IRON:

@@ -422,7 +422,7 @@ static func find_line_work(city: City, today: int, skip: Array[String] = []) -> 
 	for stage: String in stages:
 		if skip.has(stage) or is_backing_pending(city, stage) or has_open(city, WORK, "activity", stage):
 			continue
-		if find_site(city, BuildingTiers.get_hand_work_type(str(WORK_OCCUPATIONS[stage]))).x < 0:
+		if find_site(city, BuildingTiers.get_hand_work_type(ProductLines.get_trade_for(city, str(WORK_OCCUPATIONS[stage])))).x < 0:
 			continue
 		var backer: Household = choose_backer(city, stage, today)
 		if backer != null:
@@ -452,7 +452,7 @@ static func is_work_wanted(city: City, activity: String) -> bool:
 	return FamilyInitiative.get_shortage(city, activity) >= EconomyBalance.WORK_PETITION_SHORTAGE
 
 static func choose_backer(city: City, activity: String, today: int) -> Household:
-	var occupation: String = WORK_OCCUPATIONS[activity]
+	var occupation: String = ProductLines.get_trade_for(city, str(WORK_OCCUPATIONS[activity]))
 	var best: Household = null
 	var best_score: int = -1
 	var best_rank: int = 99

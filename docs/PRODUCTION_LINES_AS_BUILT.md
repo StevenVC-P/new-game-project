@@ -1,45 +1,61 @@
 # Production lines, as built
 
-**Status:** built 2026-12-22 on the owner's word ("right now I just want the product lines built into the code"), behind one switch, off by default. Numbers are first guesses and have not been measured; tuning comes later, with how families produce work.
+**Status:** built 2026-12-22 behind one switch, off by default. First as 24 separate trades, then the same day as product families (owner: "we need to have buildings cover more than one product, essentially product families", and "the building level should limit what it can make"). Numbers are first guesses and have not been measured.
 **Direction:** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md) (wood) and [PRODUCTION_LINES_MATERIALS.md](PRODUCTION_LINES_MATERIALS.md) (everything else).
 **Turn it on:** Esc, Town rules, "The product lines (trial, not yet balanced)". One way, for that town. It brings the iron line, cloth and pottery with it. In the harness: `--meta=product_lines`.
 
-## What is in
+## Fifteen buildings, three levels
 
-24 trades, each starting as free hand work and growing into a workshop. Recipes, rates and thresholds: `EconomyBalance`, Product lines. Logic: `ProductLines`.
+Each building makes a family of goods, and its level limits which. Every level keeps the goods below it.
 
-| Line | Trades | Goods |
-|---|---|---|
-| Wood | sawyer, joiner, wainwright, tar kiln | planks, beams, baskets, casks, furniture, carts, boats, ploughs, pitch, potash |
-| Stone and lime | stoneworks, limeworks | cut stone, millstones, paving stones, masonry, lime, mortar |
-| Glass | glassworks | glass, glazed ware |
-| Metal | smithy, copper, tin and coal mines, bronze foundry | iron tools, steel, weapons, metalware, bronze, bronze tools |
-| Grain and fruit | mill, bakery, brewery, orchard | flour, bread, ale, fruit |
-| Animals | tannery, chandlery, dairy | leather, candles, soap, cheese |
-| Salt and fish | saltworks, smokehouse | salt, preserves |
-| Fibre | flax field, linen works, dyeworks | flax, linen, rope, fine cloth |
+| Building | 1. Hand work | 2. Workshop | 3. Large works |
+|---|---|---|---|
+| Farm | grain, flax | fruit | |
+| Pasture | wool, cheese | salted cheese (more of it) | |
+| Woods camp | wood, potash | logs, pitch, charcoal | |
+| Fishery | fish, smoked food | salt, salted food | |
+| Hunter's lodge | game, smoked food | | |
+| Quarry | stone | | |
+| Mine | iron ore, coal, copper | tin | |
+| Carpenter | baskets | planks, beams, casks, furniture, ploughs | carts, boats, carvings |
+| Stone yard | cut stone | paving, millstones, mortar | masonry, statues |
+| Kiln | pottery, bricks, lime | tiles, glazed ware | glass |
+| Furnace | iron, bronze | | steel |
+| Smithy | tools | iron and bronze tools, metalware, weapons | the same from steel, twice as many |
+| Cloth house | clothing, rope | linen | fine cloth |
+| Tannery | leather, candles | tanned leather (more of it), soap | |
+| Mill and bakehouse | flour | bread, ale | |
 
-By-products need no family: logs and bark from woodcutters, straw from farms, hides, furs and tallow from hunters and herders, milk from herders, offcuts from sawyers, potash from colliers.
+By-products need no family: bark from woodcutters, straw from farms, hides, furs and tallow from hunters and herders, milk from herders.
+
+A mine, kiln or furnace usually stands on its ore or clay. Where a town has none, the same building stands elsewhere and makes the rest of its family (`LINE_STANDS_FOR`).
 
 ## How it behaves
 
-- **Later stages improve and never block.** A missing better input means the plain way: hides without bark still make leather, only less.
-- **A workshop picks for itself.** Each day it makes the good the town is shortest of, out of what it can.
+- **The level is the limit.** Hand work is free. A workshop is the upgrade the game already had. Large works cost 16 wood and 3 tools, and need a town of ten homes and a family that knows its trade. A family builds them when the town lacks something only they can make.
+- **Tools matter.** A workshop out of tools works by hand, and makes only hand work's goods.
+- **A building picks for itself.** Each day it makes the good the town is nearest to lacking that it can. Food, wood and tools come first: those trades turn to other goods only with half of what the town wants in store.
+- **Enough is enough.** A workshop with plenty of its own good in store uses up no more wood or wool on it.
+- **Families specialise.** A family gets up to 30% better at the goods it makes most and leans toward them. Its building's card says what it is known for.
+- **Better inputs improve and never block.** Hides without bark still make leather, only less.
 - **Goods do jobs.** Homes use household goods and clothing. Ploughs, boats, carts, rope, leather, beams, millstones and weapons make other trades more productive and wear out. Iron and bronze tools last several upkeeps. Casks and baskets keep food.
-- **The land decides.** Flax needs fertile ground and lime needs limestone. Copper, tin, coal and brine lie under some towns and not others, fixed by the town's place. Traders bring the raw goods a town's land lacks and buy what it makes.
-- **Food comes first.** Families take a line up only when food is secure, the town is large enough, the inputs are at hand and the good is wanted; at most four families in ten work in the lines. A workshop with nothing to work for 60 days lets its family go.
+- **The land decides.** Copper, tin, coal and brine lie under some towns and not others. Traders bring the raw goods a town lacks and buy what it makes.
+- **Older workplaces turn over.** When the lines come on, a town's stonecutters, brickworks, carvers and so on become the building that took their goods in.
 
 ## What the first runs showed
 
-Smoke only: one town per site, three years, nobody leading, lines on against off.
+Smoke only: one town per site, three years, nobody leading.
 
-- **A six-family town never takes a line up.** On the forested site all six families already had work, so nobody was free, though four trades were open to them. Fertile valley and rocky highland failed with the lines on and off.
-- A 20-family test town took up eight trades in 240 days and made twelve goods.
-- A day costs about the same with the lines on at 60 families, and 1 to 2 ms more at six.
+- **Fertile valley:** 62 people after three years, with a carpenter in large works making carts, boats and carvings. The same site died out with the lines off.
+- **Forested:** survived smaller than with the lines off (20 people against 27) and went shorter of food. Every family was still in food, wood or tools.
+- **Rocky highland:** failed, as with the lines off.
+
+One town each proves nothing about balance. The fruit pace was raised to match grain after these runs, because a farm turning to fruit lost food.
 
 ## Not built
 
-- Trade between towns that are really simulated. The visiting trader stands in for them, so "what works for one town is met by another's products" is only half there.
+- Trade between towns that are really simulated. The visiting trader stands in for them.
 - From the maps: new building styles, lacquer, ink, paper, silk, cotton, felt, separate kinds of animals, oil, honey, peat, water power.
-- Drawings of their own: the new workshops borrow existing ones.
-- Balance: whether each line is worth a family, and how fast towns climb.
+- Drawings of their own, and a different look for large works.
+- A way for the player to steer what a building makes, beyond culture and councils.
+- Balance.

@@ -67,7 +67,7 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		if tile["is_fertile"] == true:
 			has_fertile_tile = true
 
-	if (rule_type == BUILDING_FARM or EconomyBalanceScript.LINE_LAND.get(rule_type, "") == "fertile") and not has_fertile_tile:
+	if rule_type == BUILDING_FARM and not has_fertile_tile:
 		return make_result(false, "Requires fertile land", footprint)
 	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.STONE and not has_stone_tile:
 		return make_result(false, "Requires a stone deposit underfoot", footprint)
@@ -147,7 +147,7 @@ func get_building_size(building_type: String) -> Vector2i:
 	# watch post and a well.
 	if building_type == BUILDING_HOUSE or building_type == Building.BUILDING_FISHER or building_type == Building.BUILDING_WATCH_POST or building_type == Building.BUILDING_WELL:
 		return Vector2i.ONE
-	if building_type == BUILDING_FARM or building_type == Building.BUILDING_HERDER or building_type == "flax_field" or building_type == "orchard":
+	if building_type == BUILDING_FARM or building_type == Building.BUILDING_HERDER:
 		return Vector2i(3, 3)
 	if building_type == BUILDING_TOOLMAKER:
 		return Vector2i(3, 3)

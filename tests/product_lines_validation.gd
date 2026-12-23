@@ -1,6 +1,7 @@
 extends SceneTree
 
-# The product lines (ProductLines; docs/PRODUCTION_LINES_AS_BUILT.md). Off: no line trade is offered and
+# The product lines (ProductLines; docs/PRODUCTION_LINES_AS_BUILT.md). One building makes a family of
+# goods and its level limits which. Off: no line trade is offered and
 # nothing is held (the pinned reference towns prove play is unchanged). On: every input can be had, every
 # good has a use, every way of making every good works, a better input gives more and a missing one never
 # stops the plain way, by-products fall out of ordinary work, gear helps and wears, better tools last,
@@ -22,6 +23,11 @@ func run_all() -> void:
 	test_every_good_has_a_use()
 	test_every_trade_is_whole()
 	test_every_recipe_works()
+	test_levels_limit_the_goods()
+	test_enough_is_enough()
+	test_families_specialise()
+	test_large_works_are_built()
+	test_taken_in_trades_turn_over()
 	test_plain_ways_never_stop()
 	test_by_products_and_logs()
 	test_food_is_worked_honestly()
@@ -51,12 +57,9 @@ func town(on: bool = true) -> City:
 		ProductLines.turn_on(city)
 	return city
 
-func workshop(city: City, type: String) -> Building:
-	return Reference.place(city, type, Vector2i(10, 10), city.households[4])
-
 func test_off_offers_nothing() -> void:
 	var city: City = town(false)
-	for trade: String in EconomyBalance.LINE_RECIPES:
+	for trade: String in EconomyBalance.LINE_HOMES:
 		_check(not Industries.is_offered(city, trade), "off: %s is not offered" % trade)
 	ProductLines.advance_month(city)
 	_check(city.product_lines.is_empty() and city.iron_line_stage == 0, "off: nothing is kept")
@@ -96,53 +99,136 @@ func test_every_good_has_a_use() -> void:
 	_check(used.has("paving_stones"), "paving stones are a dead end no longer")
 
 func test_every_trade_is_whole() -> void:
-	for trade: String in EconomyBalance.LINE_RECIPES:
+	for trade: String in EconomyBalance.LINE_HOMES:
 		var hand: String = BuildingTiers.get_hand_work_type(trade)
 		_check(hand != "" and EconomyBalance.get_build_cost(hand).is_empty(), "%s starts as free hand work" % trade)
-		_check(EconomyBalance.BUILD_COSTS.has(trade) and EconomyBalance.LINE_RATE.has(trade) and EconomyBalance.LINE_HOMES.has(trade) and CultureEffects.BUILDING_CALLINGS.has(trade) and HouseholdEconomy.TRADES.has(trade) and BuildingVisuals.PROFILES.has(trade), "%s has its cost, pace, callings and look" % trade)
-		_check((EconomyBalance.LINE_RECIPES[trade] as Array).any(func(r: Dictionary) -> bool: return r["good"] == EconomyBalance.PRODUCTION[trade]["output"]), "%s makes what it is known by" % trade)
+		_check(EconomyBalance.BUILD_COSTS.has(trade) and CultureEffects.BUILDING_CALLINGS.has(trade) and HouseholdEconomy.TRADES.has(trade) and BuildingVisuals.PROFILES.has(trade), "%s has its cost, callings and look" % trade)
+		_check(ProductLines.get_recipes(trade).any(func(r: Dictionary) -> bool: return int(r["level"]) == 1), "%s has something to make by hand" % trade)
+	for trade: String in EconomyBalance.LINE_RECIPES:
+		_check(BuildingTiers.get_hand_work_type(trade) != "", "%s is a trade families take up" % trade)
 		for recipe: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
-			var good: String = recipe["good"]
-			_check(EconomyBalance.FOOD_SPOIL_PER_DAY.has(good) if recipe.get("food", false) else TownCompact.get_value(good) != 1.0 or good in ["bark", "milk"], "%s has a worth or a keeping" % good)
+			_check(EconomyBalance.LINE_RATE.has(recipe["good"]) and int(recipe["level"]) in [1, 2, 3], "%s has its pace and level" % recipe["good"])
+	# What each good is made in: one family of goods, but for the plain keeping of fish and game.
+	var home: Dictionary = {}
+	for trade: String in EconomyBalance.LINE_RECIPES:
+		for recipe: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
+			_check(recipe["good"] == "preserves" or home.get(recipe["good"], trade) == trade, "%s belongs to one building" % recipe["good"])
+			home[recipe["good"]] = trade
+	for trade: String in ProductLines.TAKEN_IN:
+		_check(not Industries.is_offered(town(), trade), "%s is taken in" % trade)
+		_check(BuildingTiers.get_hand_work_type(str(ProductLines.TAKEN_IN[trade])) != "", "%s has a new home" % trade)
+
+# A workplace at a level, worked by the fifth family, with only `goods` in store and every land.
+func bench(trade: String, level: int, goods: Dictionary = {}) -> Array:
+	var city: City = town()
+	for good: String in city.resources.keys():
+		if city.resources[good] is int and not good in ["total_labor_capacity", "assigned_workers", "production_tick_count"]:
+			city.resources[good] = 0
+	city.food_mix = {}
+	for good: String in goods:
+		city.resources[good] = goods[good]
+	for kind: String in city.product_lines[ProductLines.LAND]:
+		city.product_lines[ProductLines.LAND][kind] = true
+	city.day_of_year = 120
+	var building: Building = Building.new(city.buildings.size(), BuildingTiers.get_hand_work_type(trade) if level == 1 else trade, Vector2i(22, 31) if trade == "farm" else Vector2i(10, 10), Vector2i(2, 2))
+	city.buildings.append(building)
+	building.assign_household(city.households[4])
+	if level == 3:
+		ProductLines.enlarge(city, building)
+	return [city, building]
 
 func test_every_recipe_works() -> void:
-	var city: City = town()
 	for trade: String in EconomyBalance.LINE_RECIPES:
-		var building: Building = Building.new(500, trade, Vector2i(10, 10), Vector2i(2, 2))
-		building.assign_household(city.households[4])
 		for recipe: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
-			for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
-				city.resources[good] = 0
-			city.resources["wood"] = 0
-			for good: String in ["iron", "charcoal", "lime", "mortar", "clothing", "cut_stone", "stone_blocks", "masonry", "paving_stones"]:
-				city.resources[good] = 0
-			city.resources["food"] = 1500
-			city.food_mix = {"grain": 1400.0, "fish": 100.0}
+			var set_up: Array = bench(trade, int(recipe["level"]), {"food": 1500})
+			var city: City = set_up[0]
+			var building: Building = set_up[1]
+			city.food_mix = {"grain": 1300.0, "fish": 200.0}
+			var own: String = ProductLines.get_own_good(trade)
+			if own != "" and own != "food":
+				city.resources[own] = 5000
+			for other: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
+				if other["good"] != recipe["good"]:
+					if other.get("food", false):
+						city.food_mix[other["good"]] = 5000.0
+					else:
+						city.resources[other["good"]] = 5000
 			for good: String in recipe["inputs"]:
 				if good != "food":
-					city.resources[good] = 100
-			for other: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
-				if other["good"] != recipe["good"] and not other.get("food", false):
-					city.resources[other["good"]] = 1000
-			city.day_of_year = 120
+					city.resources[good] = 5000
+			if recipe.get("digs", false):
+				city.local_map = []
 			var chosen: Dictionary = ProductLines.choose_recipe(city, building)
-			_check(chosen.get("good", "") == recipe["good"], "%s can make %s from %s" % [trade, recipe["good"], recipe["inputs"]])
-			_check(ProductLines.work(city, building, 1) > 0, "and does (%s, %s)" % [trade, recipe["good"]])
+			_check(chosen.get("good", "") == recipe["good"], "%s can make %s from %s (chose %s)" % [trade, recipe["good"], recipe["inputs"], chosen.get("good", "its own")])
+			_check(ProductLines.work(city, building, recipe, 1) > 0, "and does (%s, %s)" % [trade, recipe["good"]])
+
+func test_levels_limit_the_goods() -> void:
+	var goods: Dictionary = {"wood": 5000, "logs": 500, "planks": 500, "baskets": 500, "beams": 500, "casks": 500, "furniture": 500, "ploughs": 500, "tools": 500}
+	for level: int in [1, 2, 3]:
+		var set_up: Array = bench("joiner", level, goods)
+		var chosen: Dictionary = ProductLines.choose_recipe(set_up[0], set_up[1])
+		_check(ProductLines.get_level(set_up[0], set_up[1]) == level, "a building at level %d" % level)
+		_check(chosen.is_empty() if level < 3 else str(chosen["good"]) in ["carts", "boats", "carved_goods"], "carts, boats and carving wait for large works (level %d: %s)" % [level, chosen.get("good", "")])
+	var hand: Array = bench("joiner", 1, {"wood": 5000})
+	_check(ProductLines.choose_recipe(hand[0], hand[1])["good"] == "baskets", "by hand a carpenter makes baskets")
+	var shop: Array = bench("joiner", 2, {"wood": 5000, "baskets": 500})
+	_check(ProductLines.choose_recipe(shop[0], shop[1])["good"] == "planks", "a workshop saws planks")
+	(shop[1] as Building).works_by_hand_without_tools = true
+	(shop[1] as Building).maintenance_level = 0
+	_check(ProductLines.get_level(shop[0], shop[1]) == 1, "and out of tools falls back to hand work's goods")
+	var lines: Array[String] = ProductLines.get_building_lines(hand[0], hand[1])
+	_check(lines[0].begins_with("Level 1 of 3") and lines.any(func(l: String) -> bool: return l.contains("large works") and l.contains("boats")), "its card says so: %s" % [lines])
+
+func test_enough_is_enough() -> void:
+	var set_up: Array = bench("toolmaker", 1, {"wood": 5000, "tools": 5000})
+	var city: City = set_up[0]
+	city.resources["food"] = 5000
+	_check(ProductLines.take_day(city, set_up[1]) and int(city.resources["wood"]) == 5000 and int(city.resources["tools"]) == 5000, "a toolmaker with plenty of tools in store burns no more wood on them")
+	city.resources["tools"] = 0
+	_check(not ProductLines.take_day(city, set_up[1]), "and makes tools first when they are short")
+
+func test_families_specialise() -> void:
+	var set_up: Array = bench("joiner", 2, {"wood": 5000})
+	var city: City = set_up[0]
+	var family: int = (set_up[1] as Building).assigned_household_id
+	for day in range(200):
+		ProductLines.practise(city, family, "beams")
+	city.resources["logs"] = 100
+	_check(ProductLines.get_known_for(city, family) == "beams" and ProductLines.choose_recipe(city, set_up[1])["good"] == "beams", "a family leans to what it makes well and is known for it")
+	_check(ProductLines.get_craft(city, family, "beams") > 0.5 and ProductLines.get_craft(city, family, "planks") == 0.0, "and is better at that alone")
+	ProductLines.practise(city, 9999, "beams")
+	ProductLines.forget_gone_families(city)
+	_check(not (city.product_lines[ProductLines.CRAFT] as Dictionary).has("9999"), "a gone family's craft goes with it")
+
+func test_large_works_are_built() -> void:
+	var city: City = town()
+	var building: Building = Reference.place(city, "joiner", Vector2i(10, 10), city.households[4])
+	building.assign_household(city.households[4])
+	city.resources["wood"] = 2000
+	city.resources["tools"] = 500
+	_check(ProductLines.get_goods_beyond(city, building).has("carved_goods"), "a workshop family sees what large works would add")
+	var project: ConstructionProject = city.construction.request_enlarging(building.id, city.households[4].id)
+	_check(project != null and ConstructionTest.run_until_built(city, project, 200) > 1, "large works take materials and time")
+	_check(ProductLines.get_level(city, building) == 3 and building.type == "joiner", "and the same building stands a level higher")
+	_check(city.construction.request_enlarging(building.id, city.households[4].id) == null, "there is no level beyond")
+
+func test_taken_in_trades_turn_over() -> void:
+	var city: City = town(false)
+	var works: Building = Reference.place(city, "brickworks", Vector2i(10, 10), city.households[4])
+	var clamp_pit: Building = Reference.place(city, "saw_pit", Vector2i(14, 10), city.households[5])
+	ProductLines.turn_on(city)
+	_check(works.type == "potter" and clamp_pit.type == BuildingTiers.get_hand_work_type("joiner"), "workplaces of trades taken in become the family's: %s, %s" % [works.type, clamp_pit.type])
 
 func test_plain_ways_never_stop() -> void:
-	for pair: Array in [["tannery", {"hides": 20}, "bark"], ["wainwright", {"beams": 20, "planks": 0}, "iron"], ["dairy", {"milk": 60}, "salt"]]:
-		var plain: City = town()
-		var better: City = town()
+	for pair: Array in [["tannery", {"hides": 20, "candles": 500, "soap": 500}, "bark", "leather"], ["joiner", {"planks": 500, "beams": 500, "baskets": 500, "furniture": 500, "ploughs": 500}, "pitch", "casks"], ["herder", {"milk": 60, "wool": 500}, "salt", "cheese"]]:
 		var made: Array[int] = []
-		for city: City in [plain, better]:
-			for good: String in pair[1]:
-				city.resources[good] = pair[1][good]
-			city.resources["iron"] = 0
-			if city == better:
-				city.resources[pair[2]] = 20
-			var building: Building = Building.new(500, pair[0], Vector2i(10, 10), Vector2i(2, 2))
-			building.assign_household(city.households[4])
-			made.append(ProductLines.work(city, building, 2))
+		for better: bool in [false, true]:
+			var set_up: Array = bench(pair[0], 2, pair[1])
+			if better:
+				set_up[0].resources[pair[2]] = 20
+			var recipe: Dictionary = ProductLines.choose_recipe(set_up[0], set_up[1])
+			_check(recipe.get("good", "") == pair[3], "%s makes %s (chose %s)" % [pair[0], pair[3], recipe.get("good", "")])
+			made.append(ProductLines.work(set_up[0], set_up[1], recipe, 2) if not recipe.is_empty() else 0)
 		_check(made[0] > 0 and made[1] > made[0], "%s works without %s and makes more with it (%s)" % [pair[0], pair[2], made])
 
 func test_by_products_and_logs() -> void:
@@ -160,20 +246,17 @@ func test_by_products_and_logs() -> void:
 	_check(ProductLines.get_stock(off, "bark") == 0 and ProductLines.set_logs_aside(off, off.buildings[2], 100) == 100, "off, neither")
 
 func test_food_is_worked_honestly() -> void:
-	var city: City = town()
-	city.resources["food"] = 1000
-	city.resources["salt"] = 10
+	var set_up: Array = bench("fisher", 2, {"food": 1000, "salt": 10})
+	var city: City = set_up[0]
 	city.food_mix = {"grain": 900.0, "fish": 100.0}
-	var smoke: Building = Building.new(500, "smokehouse", Vector2i(10, 10), Vector2i(2, 2))
-	smoke.assign_household(city.households[4])
-	ProductLines.work(city, smoke, 2)
-	_check(int(city.resources["food"]) == 1000 and is_equal_approx(float(city.food_mix["fish"]), 84.0) and is_equal_approx(float(city.food_mix["preserves"]), 16.0), "a smokehouse turns fish into food that keeps, no more and no less")
-	var mill: Building = Building.new(501, "miller", Vector2i(10, 10), Vector2i(2, 2))
-	mill.assign_household(city.households[4])
-	ProductLines.work(city, mill, 8)
-	_check(int(city.resources["food"]) == 992 and ProductLines.get_stock(city, "flour") == 8, "a mill turns grain into flour")
-	city.resources["food"] = 20
-	_check(ProductLines.choose_recipe(city, mill).is_empty(), "and leaves a hungry town its grain")
+	ProductLines.work(city, set_up[1], EconomyBalance.LINE_RECIPES["fisher"][0], 2)
+	_check(int(city.resources["food"]) == 1000 and is_equal_approx(float(city.food_mix["fish"]), 84.0) and is_equal_approx(float(city.food_mix["preserves"]), 16.0), "salting turns fish into food that keeps, no more and no less")
+	var mill: Array = bench("miller", 1, {"food": 1000})
+	mill[0].food_mix = {"grain": 1000.0}
+	ProductLines.work(mill[0], mill[1], ProductLines.choose_recipe(mill[0], mill[1]), 8)
+	_check(int(mill[0].resources["food"]) == 992 and ProductLines.get_stock(mill[0], "flour") == 8, "a mill turns grain into flour")
+	mill[0].resources["food"] = 20
+	_check(ProductLines.choose_recipe(mill[0], mill[1]).is_empty(), "and leaves a hungry town its grain")
 
 func test_gear_helps_and_wears() -> void:
 	var city: City = town()
@@ -206,8 +289,9 @@ func test_casks_keep_food() -> void:
 
 func test_the_land_decides() -> void:
 	var city: City = town()
-	_check(not ProductLines.land_allows(city, "limeworks"), "no limestone, no lime")
-	_check(ProductLines.land_allows(city, "flax_field"), "fertile land grows flax")
+	var land: Dictionary = city.product_lines[ProductLines.LAND]
+	_check(not land["limestone"] and land["fertile"] and land["iron"], "the month's look over the land: %s" % land)
+	_check(not ProductLines.land_allows(city, "coal_mine") and not ProductLines.land_allows(city, "bronze_foundry"), "where iron lies, the mine and furnace stand on it")
 	var with_coal: int = 0
 	for x in range(400):
 		city.tile = Vector2(x * 7, 31)
@@ -218,19 +302,19 @@ func test_traders_bring_what_the_land_lacks() -> void:
 	var city: City = town()
 	city.resources["planks"] = 40
 	city.trade.arrive(200, TownTrade.LINK_ROAD)
-	_check(ProductLines.RAW_LAND.keys().any(func(g: String) -> bool: return city.trade.offers.has(g)), "a trader brings a raw good this land lacks: %s" % [city.trade.offers])
+	_check(ProductLines.RAW_LAND.any(func(g: String) -> bool: return city.trade.offers.has(g)), "a trader brings a raw good this land lacks: %s" % [city.trade.offers])
 	_check(city.trade.wants.has("planks"), "and buys what the town makes: %s" % [city.trade.wants])
 	for lot in range(city.trade.get_lots().size()):
 		city.trade.accept_lot(0)
 
 func test_idle_work_frees_the_family() -> void:
-	var city: City = town()
-	var building: Building = workshop(city, "glassworks")
+	var set_up: Array = bench("tannery", 1)
+	var city: City = set_up[0]
 	for day in range(EconomyBalance.LINE_IDLE_DAYS):
-		ProductLines.work(city, building, 1)
+		ProductLines.take_day(city, set_up[1])
 	ProductLines.advance_month(city)
-	_check(building.assigned_household_id < 0, "a workshop with nothing to work lets its family go")
-	_check(int((city.product_lines[ProductLines.LAST_WAITS] as Dictionary).get("potash", 0)) > 0, "and what it waited for was noted")
+	_check((set_up[1] as Building).assigned_household_id < 0, "a workshop with nothing to work lets its family go")
+	_check(int((city.product_lines[ProductLines.LAST_WAITS] as Dictionary).get("hides", 0)) > 0, "and what it waited for was noted")
 
 func grown_town() -> City:
 	var city: City = town(false)
@@ -249,7 +333,7 @@ func test_a_town_takes_them_up_and_saves() -> void:
 	Reference.play(city, 240)
 	var trades: Dictionary = {}
 	for building: Building in city.buildings:
-		if ProductLines.is_line_trade(BuildingTiers.get_base_type(building.type)):
+		if not ProductLines.get_recipes(BuildingTiers.get_base_type(building.type)).is_empty():
 			trades[building.type] = int(trades.get(building.type, 0)) + 1
 	print("Product lines taken up in 240 days: %s; made: %s; offered: %s" % [trades, city.product_lines.get(ProductLines.MADE, {}), city.product_lines[ProductLines.OFFERED]])
 	_check(not trades.is_empty() and not (city.product_lines.get(ProductLines.MADE, {}) as Dictionary).is_empty(), "families take lines up unasked and make their goods")
