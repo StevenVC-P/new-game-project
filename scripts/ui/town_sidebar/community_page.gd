@@ -425,7 +425,7 @@ static func get_nation_card(city: City) -> Dictionary:
 		"%s: worth %s food each." % [str(nation["many"]).capitalize(), String.num(NationCoin.get_value(city), 2)],
 		"Families hold %d and want %d; the community holds %d." % [int(nation["held"]), int(nation["wanted"]), TownLedger.get_community(city, NationCoin.COIN)],
 	]
-	return {"kind": "card", "title": str(nation["name"]), "tag": "your nation", "lines": lines, "muted": ["Coins grow dearer when families want more than there are. The nation strikes the coin and sets its own rules; you decide only for this town."]}
+	return {"kind": "card", "title": str(nation["name"]), "tag": "your nation", "lines": lines, "muted": ["Coins grow dearer when families want more than there are. The nation strikes the coin; you decide only for this town."]}
 
 # A price in food per unit as families would say it: "2 food for 1 wood", "1 food for 2 wool".
 # The fewest units of the good (up to 4) whose price in whole food is within a tenth of it.

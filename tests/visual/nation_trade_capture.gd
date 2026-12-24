@@ -48,6 +48,15 @@ func run() -> void:
 	for step in range(3):
 		main.town_sidebar.scroll_to(620.0 * step)
 		await shot("trade_%d" % step)
+	# The notice a nation gives before its policies change, on both pages.
+	town.nation["event"] = NationPolicy.WAR
+	town.nation["coming"] = {"policy": NationPolicy.decide(town.nation["character"], NationPolicy.WAR), "day": town.construction.day + EconomyBalance.NATION_NOTICE_DAYS}
+	main.town_sidebar.scroll_to(0.0)
+	await shot("policy_notice")
+	main.show_sidebar_tab("overview")
+	for step in range(3):
+		main.town_sidebar.scroll_to(620.0 * step)
+		await shot("policy_overview_%d" % step)
 	main.regional_terrain.wait_for_tasks()
 	quit()
 

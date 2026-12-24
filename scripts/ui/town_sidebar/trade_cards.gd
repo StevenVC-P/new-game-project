@@ -13,7 +13,9 @@ static func build(context: Dictionary) -> Array:
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
 		return []
-	var blocks: Array = [SidebarCommunityPage.get_nation_card(city)]
+	var blocks: Array = [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)]
+	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
+		blocks.append(get_coming_card(city))
 	if city.trade.is_trader_here():
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
 	if NationTrade.is_on(city):
@@ -36,6 +38,16 @@ static func get_town_blocks(city: City) -> Array:
 		towns.append(get_town_card(city, town))
 	blocks.append({"kind": "expander", "id": "nation_towns", "title": "Towns of the nation (%d)" % towns.size(), "blocks": towns})
 	return blocks
+
+# The nation's policies: read-only, the nation's to set (NationPolicy).
+static func get_policy_card(city: City) -> Dictionary:
+	var muted: Array = [str(NationPolicy.EVENT_LINES[city.nation.get("event", NationPolicy.PEACE)]), "The nation sets these and looks at them again each year."]
+	return {"kind": "card", "title": "The nation's policies", "tag": "not yours to set", "lines": [str(NationPolicy.CHARACTER_NAMES[NationPolicy.get_character(city.nation)]) + "."] + NationPolicy.get_lines(NationPolicy.get_policy(city)), "muted": muted}
+
+# What the nation has announced, also shown under Needs attention.
+static func get_coming_card(city: City) -> Dictionary:
+	var coming: Dictionary = city.nation["coming"]
+	return {"kind": "card", "tone": SP.TONE_CAUTION, "title": "%s changes its policies" % city.nation["name"], "tag": "in %d days" % maxi(0, int(coming["day"]) - city.construction.day), "lines": NationPolicy.get_changes(NationPolicy.get_policy(city), coming["policy"]), "muted": [str(NationPolicy.EVENT_LINES[city.nation["event"]])]}
 
 static func get_town_name(city: City, index: int) -> String:
 	return str(NationTrade.get_towns(city)[index]["name"])

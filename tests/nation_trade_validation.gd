@@ -68,6 +68,8 @@ func town() -> City:
 	kingdom.id = 0
 	kingdom.name = "Testmark"
 	NationCoin.join(city, 1, kingdom)
+	# Whatever this nation would choose, these are the rules with no policy leaning on them.
+	city.nation["policy"] = NationPolicy.NEUTRAL.duplicate()
 	NationTrade.meet_towns(city, world(), Vector2(1000, 1000))
 	city.add_resource("wood", 200, "made")
 	city.add_resource("tools", 40, "made")

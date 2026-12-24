@@ -59,7 +59,7 @@ static func get_goods(city: City) -> Array[String]:
 	if ProductLines.is_on(city):
 		for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
 			goods.append(good)
-	return goods
+	return goods.filter(func(good: String) -> bool: return not NationPolicy.is_crown_good(city, good))
 
 # Whether a town has plenty of a good or goes short of it, by its own nature.
 static func get_lean(town: Dictionary, good: String) -> String:
@@ -79,7 +79,7 @@ static func get_wanted(city: City, town: Dictionary, good: String) -> float:
 	return maxf(1.0, EconomyBalance.TRADE_TOWN_WORTH * size / get_worth(city, good))
 
 static func get_settled(city: City, town: Dictionary, good: String) -> float:
-	return get_wanted(city, town, good) * float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)])
+	return get_wanted(city, town, good) * float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]) * (NationPolicy.get_mint(city) if good == COIN else 1.0)
 
 static func get_stock(city: City, town: Dictionary, good: String) -> float:
 	return float((town["stocks"] as Dictionary).get(good, get_settled(city, town, good)))
@@ -89,7 +89,7 @@ static func change_stock(city: City, town: Dictionary, good: String, amount: int
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:
-	return get_worth(city, good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
+	return get_worth(city, good) * NationPolicy.get_eagerness(city, good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
 
 # What some units are worth to the town: each more it takes is worth less, each more it gives costs more.
 static func get_worth_to(city: City, town: Dictionary, good: String, amount: int, taking: bool) -> float:
@@ -98,11 +98,11 @@ static func get_worth_to(city: City, town: Dictionary, good: String, amount: int
 # --- Offers either way ------------------------------------------------------------------------------
 
 # The most of a good the town would part with for what it is given, always gaining a little itself, and
-# never more than part of its stock.
+# never more than part of its stock. The nation's duty comes off what is given back.
 static func get_most(city: City, town: Dictionary, give: String, give_amount: int, wanted: String) -> int:
-	if give == wanted or give_amount <= 0:
+	if give == wanted or give_amount <= 0 or NationPolicy.get_ban(city, give, wanted) != "":
 		return 0
-	var worth: float = get_worth_to(city, town, give, give_amount, true) / EconomyBalance.TRADE_PARTNER_GAIN
+	var worth: float = get_worth_to(city, town, give, give_amount, true) * (1.0 - NationPolicy.get_duty(city)) / EconomyBalance.TRADE_PARTNER_GAIN
 	var low: int = 0
 	var high: int = int(get_stock(city, town, wanted) * EconomyBalance.TRADE_STOCK_PART)
 	while low < high:
@@ -116,7 +116,7 @@ static func get_most(city: City, town: Dictionary, give: String, give_amount: in
 # The goods leave with the cart, and what was agreed comes back with it.
 static func strike(city: City, town_index: int, give: String, give_amount: int, wanted: String, amount: int) -> bool:
 	var town: Dictionary = get_towns(city)[town_index]
-	if give_amount <= 0 or amount <= 0 or TownLedger.get_community(city, give) < give_amount or get_stock(city, town, wanted) < float(amount):
+	if give_amount <= 0 or amount <= 0 or NationPolicy.get_ban(city, give, wanted) != "" or TownLedger.get_community(city, give) < give_amount or get_stock(city, town, wanted) < float(amount):
 		return false
 	city.remove_resource(give, give_amount, "traded")
 	change_stock(city, town, give, give_amount)
@@ -175,6 +175,9 @@ static func get_refusal(city: City) -> String:
 	var town: Dictionary = get_towns(city)[int(draft["town"])]
 	if TownLedger.get_community(city, draft["give"]) < int(draft["give_amount"]):
 		return "The community holds only %s." % name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))
+	var ban: String = NationPolicy.get_ban(city, draft["give"], draft["get"])
+	if ban != "":
+		return ban
 	var most: int = get_most(city, town, draft["give"], int(draft["give_amount"]), draft["get"])
 	if most <= 0:
 		return "%s has no use for that trade." % town["name"]
@@ -255,7 +258,7 @@ static func receive_offer(city: City) -> void:
 	if asks.is_empty():
 		return
 	var give: String = asks[rng.randi_range(0, asks.size() - 1)]
-	var pays: Array[String] = get_goods(city).filter(func(good: String) -> bool: return good != give and get_lean(town, good) == PLENTY)
+	var pays: Array[String] = get_goods(city).filter(func(good: String) -> bool: return good != give and get_lean(town, good) == PLENTY and NationPolicy.get_ban(city, give, good) == "")
 	if give != COIN and (pays.is_empty() or rng.randf() < EconomyBalance.TRADE_OFFER_COIN_CHANCE):
 		pays = [COIN]
 	if pays.is_empty():
@@ -418,6 +421,8 @@ static func get_lots(trade: TownTrade) -> Array[Dictionary]:
 	var barter: Array[Dictionary] = []
 	var coin: float = get_home_price(city, COIN)
 	for give: String in trade.wants:
+		if NationPolicy.is_crown_good(city, give):
+			continue
 		var amount: int = mini(int(trade.wants[give]), get_step(city, give))
 		if amount <= 0 or TownLedger.get_community(city, give) < amount:
 			continue
@@ -426,11 +431,11 @@ static func get_lots(trade: TownTrade) -> Array[Dictionary]:
 		if coins > 0:
 			lots.append({"give": give, "give_amount": amount, "get": COIN, "get_amount": coins})
 		for wanted: String in trade.offers:
-			var units: int = mini(int(trade.offers[wanted]), int(worth / trade.get_ask(wanted))) if wanted != COIN else 0
+			var units: int = mini(int(trade.offers[wanted]), int(worth / trade.get_ask(wanted))) if wanted != COIN and NationPolicy.get_ban(city, give, wanted) == "" else 0
 			if units > 0:
 				barter.append({"give": give, "give_amount": amount, "get": wanted, "get_amount": units})
 	for wanted: String in trade.offers:
-		if wanted == COIN:
+		if wanted == COIN or NationPolicy.is_crown_good(city, wanted):
 			continue
 		var units: int = mini(int(trade.offers[wanted]), get_step(city, wanted))
 		var coins: int = int(ceil(float(units) * trade.get_ask(wanted) / coin))
