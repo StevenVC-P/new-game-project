@@ -67,9 +67,18 @@ static func spend(city: City) -> void:
 	if not ProductLines.is_on(city):
 		return
 	var carried: Dictionary = get_carried_now(city)
-	TownLedger.lose(city, ARROWS, mini(ProductLines.get_stock(city, ARROWS), count_archers(carried) * EconomyBalance.ARMS_ARROWS_A_FIGHT), "fought")
+	lose_in_fight(city, carried, count_archers(carried) * EconomyBalance.ARMS_ARROWS_A_FIGHT)
+
+# Takes the arrows shot and the arms broken out of the store; returns the broken, {good: number}.
+static func lose_in_fight(city: City, carried: Dictionary, arrows: int) -> Dictionary:
+	var broken: Dictionary = {}
+	TownLedger.lose(city, ARROWS, mini(ProductLines.get_stock(city, ARROWS), arrows), "fought")
 	for good: String in carried:
-		TownLedger.lose(city, good, mini(ProductLines.get_stock(city, good), ProductLines.take_whole(city, "fought:" + good, float(carried[good]) * EconomyBalance.ARMS_LOST_A_FIGHT)), "fought")
+		var lost: int = mini(ProductLines.get_stock(city, good), ProductLines.take_whole(city, "fought:" + good, float(carried[good]) * EconomyBalance.ARMS_LOST_A_FIGHT))
+		TownLedger.lose(city, good, lost, "fought")
+		if lost > 0:
+			broken[good] = lost
+	return broken
 
 # --- What the town wants made ------------------------------------------------------------------------------
 

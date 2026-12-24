@@ -105,13 +105,15 @@ static func get_calling(household: Household) -> String:
 static func describe_now(city: City, household: Household) -> String:
 	if city.defense.called_household_ids.has(household.id):
 		return "called up to the militia"
+	if household.is_laid_up():
+		return "laid up: %s" % WarWounds.describe(household)
 	for project: ConstructionProject in city.construction.projects:
 		if project.crew_household_ids.has(household.id) and city.construction.builders_today.has(household.id):
 			var what: String = ConstructionDisplayHelper.get_project_title(city, project).to_lower()
 			return ("helping build " if city.construction.spare_time_today.has(household.id) else "building ") + what
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding != null:
-		return "works its %s%s" % [LineSpecialties.get_building_name(city, holding).to_lower(), ", long days" if household.long_days else ""]
+		return "works its %s%s%s" % [LineSpecialties.get_building_name(city, holding).to_lower(), ", long days" if household.long_days else "", "" if household.wounds.is_empty() else ", short-handed (%s)" % WarWounds.describe(household)]
 	return "no work of its own yet"
 
 static func describe_home(city: City, household: Household) -> String:

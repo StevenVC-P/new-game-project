@@ -36,6 +36,10 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/foreign_coin_validation.gd
 # With the product lines on: homes' separate needs (own, common, bought), and arms, armour and engines in the guard and in war trade
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_needs_and_arms_validation.gd
+# Raids fought by cohort (TownBattle, WarWounds; off by default): roles, soft counters, odds, arms, wounded and killed, lessons, the report, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_battle_validation.gd
+# Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/battle_smoke.gd > smoke.log
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_market_validation.gd
 # The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its

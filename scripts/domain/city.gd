@@ -723,7 +723,8 @@ func end_household(household: Household, reason: String, city_index: int = 0):
 	if house_id >= 0:
 		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))
 	households.erase(household)
-	households_ended_by_hardship += 1
+	if reason.begins_with("hardship"):
+		households_ended_by_hardship += 1
 	log_household_lifecycle_event(city_index, household.id, "HouseholdRemoved", "reason=" + reason)
 	update_shelter_counts()
 
@@ -1757,7 +1758,7 @@ func get_work_time_factor(building: Building) -> float:
 func get_family_labor_factor(household: Household) -> float:
 	if household == null:
 		return 1.0
-	return clampf(float(household.working_adults) / EconomyBalanceScript.FULL_FAMILY_WORKING_ADULTS, 0.0, 1.0)
+	return clampf(float(household.get_fit_adults()) / EconomyBalanceScript.FULL_FAMILY_WORKING_ADULTS, 0.0, 1.0)
 
 # Values decide the percent; families without values (legacy) use the old preference match.
 func get_worker_output_percent(building: Building) -> int:

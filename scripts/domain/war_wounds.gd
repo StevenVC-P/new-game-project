@@ -1,0 +1,135 @@
+class_name WarWounds
+extends RefCounted
+
+# What a battle does to the families who fought it (docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md, Section 8;
+# numbers in EconomyBalance, Battles by cohort). TownBattle counts how many of each cohort fell; here the
+# seed picks whom, and each is killed, badly or lightly wounded, or only battered.
+#
+# - Wounded: the fighter cannot work until healed (Household.wounds), so the family makes less
+#   (Household.get_fit_adults) but eats as much. A bad wound can still kill at mid-recovery if the family is
+#   then in a month of severe hunger or cold.
+# - Killed: the family loses that adult for good. If none is left, a grown child takes over the home; without
+#   one the family ends as any does (City.end_household).
+# - All who fought remember it, and draw their own lesson (HouseholdMemory, kind "battle").
+#
+# A family sends a parent while it has two or more, else a grown child, else its only parent.
+
+static func sends_grown_child(household: Household) -> bool:
+	return household.get_fit_adults() < 2 and household.adult_children > 0
+
+# Whether the family's children would be left alone if its fighter died: called up last.
+static func risks_orphans(household: Household) -> bool:
+	return household.working_adults <= 1 and household.adult_children <= 0 and household.get_total_child_count() > 0
+
+# Gives the cohorts' fallen back to their families and adds the town's rows to the report.
+static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionary, broke: bool, rng: RandomNumberGenerator) -> void:
+	var won: bool = bool(report["won"])
+	var fates: Dictionary = {}
+	for cohort: Dictionary in cohorts:
+		var fallen: int = TownBattle.count_fallen(cohort, rng)
+		var row: Dictionary = {"name": TownBattle.name_cohort(cohort), "sent": int(cohort["count"]), "killed": 0, "wounded": 0, "battered": 0, "routed": int(cohort["count"]) - fallen if broke else 0}
+		var ids: Array = (cohort["household_ids"] as Array).duplicate()
+		for index in range(ids.size()):
+			var pick: int = rng.randi_range(index, ids.size() - 1)
+			var household_id: int = ids[pick]
+			ids[pick] = ids[index]
+			var fate: String = roll_fate(cohort, broke, rng) if index < fallen else ""
+			if fate != "":
+				var column: String = "wounded" if fate == "light" or fate == "severe" else fate
+				row[column] = int(row[column]) + 1
+			if household_id >= 0:
+				fates[household_id] = fate
+		(report["town"] as Array).append(row)
+	for household_id: int in fates:
+		var household: Household = city.get_household_by_id(household_id)
+		if household == null:
+			continue
+		var fate: String = fates[household_id]
+		var grown_child: bool = sends_grown_child(household)
+		var label: String = city.get_household_label(household_id)
+		if fate == "killed":
+			(report["hurt"] as Array).append("%s lost %s." % [label, name_fighter(grown_child)])
+		elif fate == "light" or fate == "severe":
+			var days: int = EconomyBalance.WOUND_SEVERE_DAYS if fate == "severe" else EconomyBalance.WOUND_LIGHT_DAYS
+			household.wounds.append({"days": days, "severe": fate == "severe", "grown_child": grown_child})
+			city.defense.wounded += 1
+			(report["hurt"] as Array).append("%s: %s is %swounded, about %d days from work." % [label, name_fighter(grown_child), "badly " if fate == "severe" else "", days])
+		remember(city, household, won, fate)
+		# Last, since it can end the family.
+		if fate == "killed":
+			kill(city, household, grown_child, "killed fighting bandits")
+	if not fates.is_empty():
+		city.update_worker_counts()
+
+static func roll_fate(cohort: Dictionary, broke: bool, rng: RandomNumberGenerator) -> String:
+	var roll: float = rng.randf()
+	var killed: float = EconomyBalance.BATTLE_KILLED * (1.0 - float(cohort["armour"])) * (EconomyBalance.BATTLE_KILLED_BROKEN if broke else 1.0)
+	if roll < killed:
+		return "killed"
+	if roll < killed + EconomyBalance.BATTLE_SEVERE:
+		return "severe"
+	return "light" if roll < killed + EconomyBalance.BATTLE_SEVERE + EconomyBalance.BATTLE_LIGHT else "battered"
+
+static func name_fighter(grown_child: bool) -> String:
+	return "a grown child" if grown_child else "a parent"
+
+static func remember(city: City, household: Household, won: bool, fate: String) -> void:
+	if not city.social.enabled:
+		return
+	var cost: int = 2 if fate == "killed" else (1 if fate == "severe" or fate == "light" else 0)
+	var text: String = "It stood against the bandits and %s" % ("held" if won else "was beaten")
+	if fate == "killed":
+		text += ", and lost one of its own"
+	HouseholdMemory.experience(city, household, "battle", text, null, {"won": won, "cost": cost, "defensive": true, "fair": 1, "major": fate == "killed" or fate == "severe"})
+
+# One adult dies for good.
+static func kill(city: City, household: Household, grown_child: bool, how: String) -> void:
+	if grown_child and household.adult_children > 0:
+		household.adult_children -= 1
+	else:
+		household.working_adults = maxi(0, household.working_adults - 1)
+		if household.working_adults <= 0 and household.adult_children > 0:
+			household.adult_children -= 1
+			household.working_adults = 1
+	household.total_population = household.working_adults + household.get_total_child_count()
+	household.update_labor_capacity()
+	household.recalculate_succession_pressure()
+	city.defense.killed += 1
+	var whom: String = name_fighter(grown_child)
+	city.log_household_lifecycle_event(0, household.id, "BattleDeath", "who=%s how=%s" % [whom.replace(" ", "_"), how.replace(" ", "_")])
+	city.settlement.record("battle_death_%d_%d" % [household.id, city.construction.day], "%s of %s was %s" % [whom.capitalize(), city.get_household_label(household.id), how])
+	if household.working_adults <= 0:
+		city.end_household(household, "battle")
+
+# Each day the wounded mend.
+static func advance_day(city: City) -> void:
+	var died: Array[Dictionary] = []
+	for household: Household in city.households:
+		if household.wounds.is_empty():
+			continue
+		var still: Array = []
+		for wound: Dictionary in household.wounds:
+			wound["days"] = int(wound["days"]) - 1
+			if bool(wound["severe"]) and int(wound["days"]) == EconomyBalance.WOUND_SEVERE_DAYS / 2 and dies_of_wound(city, household):
+				died.append({"household": household, "grown_child": bool(wound["grown_child"])})
+			elif int(wound["days"]) > 0:
+				still.append(wound)
+		household.wounds = still
+	for death: Dictionary in died:
+		kill(city, death["household"], death["grown_child"], "lost to old wounds in a hard season")
+	if not died.is_empty():
+		city.update_worker_counts()
+
+static func dies_of_wound(city: City, household: Household) -> bool:
+	if not HouseholdMortality.is_on(city) or (household.severe_hunger_months <= 0 and household.severe_cold_months <= 0):
+		return false
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([city.founding_seed, household.id, city.construction.day, "wound"])
+	return rng.randf() < EconomyBalance.WOUND_DEATH_CHANCE
+
+# "1 wounded, back at work in about 18 days"; "" when none is.
+static func describe(household: Household) -> String:
+	if household.wounds.is_empty():
+		return ""
+	var days: int = household.wounds.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
+	return "%d wounded, healed in about %d days" % [household.wounds.size(), days]

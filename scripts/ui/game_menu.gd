@@ -23,6 +23,8 @@ signal iron_line_chosen
 signal iron_line_split_chosen
 # The product lines' trial (ProductLines): one way, on.
 signal product_lines_chosen
+# The battles' trial (TownBattle).
+signal town_battles_chosen(on: bool)
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -136,6 +138,9 @@ func show_town_rules() -> void:
 		var lines: bool = bool(town_rules.get("product_lines", false))
 		add_button(("[x] " if lines else "[  ] ") + "The product lines (trial, not yet balanced)", product_lines_chosen.emit).disabled = lines
 		add_note("One building makes a whole family of goods: a carpenter starts with baskets by hand, makes planks, casks and furniture in a workshop, then specialises as a sawmill, cooperage, boatyard or another of nearly seventy buildings. Families get better at what they make most. Ordinary work gives by-products, better goods help other trades, and traders bring what this land lacks. It turns on iron, cloth and pottery too. Once on, this town keeps it.")
+		var fights: bool = bool(town_rules.get("town_battles", false))
+		add_button(("[x] " if fights else "[  ] ") + "Raids are fought out (trial, not yet balanced)", func() -> void: town_battles_chosen.emit(not fights))
+		add_note("When bandits come, the watch and the militia fight them: volleys, the rush, then hand to hand until one side breaks, with a report of what turned it. Families who fight can have someone wounded, who can't work until healed, or killed. With the product lines on, the arms the town holds decide much of it.")
 	add_button("Back", show_pause)
 	lead_button.grab_focus()
 

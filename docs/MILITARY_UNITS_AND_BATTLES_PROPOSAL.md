@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** proposal (2026-12-24), no gameplay code changed. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 is built**, off by default (Section 11); M2 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -300,13 +300,38 @@ All milestones sit behind a switch (default off) while being tuned and tested, a
 
 ---
 
-## 10. Open Tuning & Design Decisions
+## 10. Tuning and Design Decisions (decided 2026-12-24)
 
-Before implementing M1–M2, these small details can take the recommended defaults unless the owner prefers otherwise:
+The owner left these to the recommended defaults. All six are taken:
 
-1. **Where to store military skill keys:** *(Recommended)* a separate `military_proficiency: Dictionary` on `Household` so trade loops reading `Household.proficiency` never mix combat keys with workshop trades.
-2. **Wounded recovery & escalation:** *(Recommended)* a simple per-household wounded count + recovery days (light ~20 days, severe ~60 days) reducing available labor; severe wounds only risk turning fatal if the family is also in severe hunger/cold hardship.
-3. **Peacetime drill control:** *(Recommended)* one simple town stance (`none`, `light`, `regular`) for standing/watch forces plus optional seasonal muster days for militia — matching the light decision rhythm in `docs/GAME_VISION.md` rather than per-family micromanagement.
-4. **Regional horse availability granularity:** *(Recommended)* reuse `MineralDeposits`'s pure-function-of-position pattern so the founding survey can tell the player *"wild horses nearby"* before settling, with no change to towns that have product lines off.
-5. **Pre-march battle simulator:** *(Recommended)* build alongside M5 (field armies) rather than M1, since village bandit raids already show exact band strength during the 10-day warning window.
-6. **Non-combat roles later:** *(Recommended)* keep scouts/healers/engineers abstracted as `road`/light horse, household care, and `siegecraft` for now rather than adding dedicated support unit classes in M1–M2.
+1. **Military skill** is stored in its own `Household.military_proficiency`, apart from trades (M2).
+2. **Wounds** heal in 20 days (light) or 60 (severe) and take that adult's work meanwhile. A severe wound can kill only at mid-recovery, if the family is then in a month of severe hunger or cold. Built in M1 as a short list on the household, one entry for each wounded fighter, so two wounded heal on their own days.
+3. **Peacetime drill** is one town stance (`none`, `light`, `regular`) for the watch and standing forces, plus optional seasonal musters (M2).
+4. **Horse country** is a pure function of position, as `MineralDeposits` is, shown in the founding survey (M2).
+5. **The pre-march simulator** comes with field armies (M5).
+6. **Scouts, healers and engineers** stay inside existing roles and skills; no support units in M1 or M2.
+
+## 11. M1 as Built (2026-12-24)
+
+Off by default: a saved switch for each town (`TownDefense.battles`; Town rules, "Raids are fought out"), or the meta `town_battles` in harness runs. Off, a raid is the old comparison of guard and strength.
+
+- **`TownBattle`** sums each side into cohorts (role, kit band, practice) and fights the five phases from one seed (town, day, raid number). Roles, kit, soft counters and ground are tables in `EconomyBalance` (Battles by cohort); no matchup moves a blow by more than 35%. The two horse roles are defined, and nothing raises them until M2.
+- **Who fights:** one fighter from each kept post and each called-up family, with the best arms the town holds. Up to half shoot if there are arrows. Families without arms bring farm tools (a `hearth_levy` role, added to the roster above). A band of strength N is N raiders.
+- **Loot** is the old share, scaled by the raiders still standing and limited to what they can carry (130 each), so a very rich store loses less than before.
+- **`WarWounds`** gives the fallen back to their families: killed, wounded or battered. A grown child goes in a last parent's place, and a lone parent of children is called up last. A family left with no adult ends, as any does.
+- **Memory:** each family that fought draws its own lesson (`HouseholdMemory`, kind `battle`), in towns with the social model on.
+- **The report** is on the Overview for 30 days: who fought, what turned it, what was spent, and which families paid. The last five are saved.
+
+**Holding against a band** (300 seeded fights each, open ground):
+
+| Guard | Band of 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Three militia, farm tools | 100% | 100% | 65% | 1% | 0% |
+| One post | 100% | 85% | 0% | 0% | 0% |
+| One post and three militia | 100% | 100% | 100% | 100% | 86% |
+| Three militia, spears and shields | 100% | 100% | 100% | 83% | 18% |
+| Three militia, swords, mail, shields | 100% | 100% | 100% | 100% | 100% |
+
+**Smoke run** (`tests/sim/battle_smoke.gd`: six small road towns, six years, militia called every time; not a measure): 19 raids, 12 driven off, 9 killed, 11 wounded, and one family fewer than with battles off (115 people against 124). Nearly every fight was with farm tools: those small towns made almost no arms. Whether raids cost a small town too much is for the matched measure to say.
+
+**Left for later:** practice beyond keeper and militia (M2), culture in the fight itself (M3), grouped records (`GROUPED_FAMILIES_BRIEF.md`, not built), and rams or catapults on the attack: bands bring none.

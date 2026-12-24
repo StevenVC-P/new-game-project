@@ -183,6 +183,9 @@ var severe_hunger_months: int = 0
 var severe_cold_months: int = 0
 var hardship_deaths: int = 0
 var last_death_cause: String = ""
+# Fighters wounded in battle (WarWounds): {"days" until healed, "severe", "grown_child"} each. Empty in a
+# town that fights no battles, and in older saves.
+var wounds: Array = []
 var economy_note: String = ""
 var economy_note_day: int = -1
 var larder_note: String = ""
@@ -276,6 +279,15 @@ func unassign_from_building(building_id: int, workers: int = 1):
 func update_labor_capacity():
 	labor_capacity = 1 if working_adults >= 1 else 0
 	worker_capacity = labor_capacity
+
+# Working adults able to work today: all but the wounded.
+func get_fit_adults() -> int:
+	if wounds.is_empty():
+		return working_adults
+	return maxi(0, working_adults - wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound["grown_child"])).size())
+
+func is_laid_up() -> bool:
+	return not wounds.is_empty() and get_fit_adults() <= 0
 
 func get_compatibility_working_adults_for_population(population: int) -> int:
 	if population <= 1:
