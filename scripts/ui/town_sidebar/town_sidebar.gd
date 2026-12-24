@@ -17,6 +17,9 @@ const TAB_OVERVIEW: String = "overview"
 const TAB_FAMILIES: String = "families"
 const TAB_PLANNING: String = "planning"
 const TAB_COMMUNITY: String = "community"
+# Shown only for a town of a nation (NationCoin).
+const TAB_TRADE: String = "trade"
+const TRADE_ENTRY: Dictionary = {"id": TAB_TRADE, "title": "Trade", "page": preload("res://scripts/ui/town_sidebar/trade_cards.gd")}
 const TABS: Array[Dictionary] = [
 	{"id": TAB_OVERVIEW, "title": "Overview", "page": preload("res://scripts/ui/town_sidebar/overview_page.gd")},
 	{"id": TAB_FAMILIES, "title": "Families", "page": preload("res://scripts/ui/town_sidebar/families_page.gd")},
@@ -100,6 +103,10 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")
 	if city == null or city.influence.enabled or city.social.enabled or TownCompact.is_set(city):
+		if city != null and NationCoin.is_on(city):
+			var with_trade: Array[Dictionary] = TABS.duplicate()
+			with_trade.append(TRADE_ENTRY)
+			return with_trade
 		return TABS
 	var tabs: Array[Dictionary] = []
 	for entry: Dictionary in TABS:

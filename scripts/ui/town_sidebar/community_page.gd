@@ -27,7 +27,7 @@ static func build(context: Dictionary) -> Array:
 	if not city.influence.enabled and not city.social.enabled and TownCompact.is_set(city):
 		# A town the player builds: only the tax and what the community gives back (owner, 2026-11-19).
 		blocks.append({"kind": "heading", "text": "Shared resources"})
-		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city)] + ([get_nation_card(city)] if NationCoin.is_on(city) else []))
+		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city)])
 		blocks.append_array(SidebarWinterStores.get_blocks(city))
 		blocks.append(get_treasury_card(city))
 		return blocks
@@ -347,7 +347,7 @@ static func get_stores(city: City) -> Array:
 	return [
 		{"kind": "heading", "text": "Shared resources"},
 		get_compact_card(city),
-	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + ([get_nation_card(city)] if NationCoin.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
+	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
 		get_treasury_card(city),
 		{"kind": "card", "title": "Common stores", "tag": "priorities first" if priorities else "open", "lines": lines, "muted": muted, "columns": 2, "buttons": [
 			{"text": "Open", "toggle": true, "active": not priorities, "action": {"action": "set_store_rule", "rule": TownInfluence.RULE_OPEN}},

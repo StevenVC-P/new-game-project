@@ -36,8 +36,8 @@ static func describe(world_seed: int, kingdom: WorldMapData.Kingdom) -> Dictiona
 # What founding on a site means for coin, for the founding window.
 static func describe_site(world_seed: int, kingdom: WorldMapData.Kingdom) -> String:
 	if kingdom == null:
-		return "No nation holds this land: families will barter, with no coin."
-	return "Land of %s: families will use its %s beside barter. The nation's rules are not yours to set." % [kingdom.name, describe(world_seed, kingdom)["many"]]
+		return "No nation: barter, no coin"
+	return "%s land: uses %s" % [kingdom.name, describe(world_seed, kingdom)["many"]]
 
 # The town joins the nation that holds its land: its founders bring purses, and the community a chest.
 static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> void:

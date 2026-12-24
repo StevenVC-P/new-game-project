@@ -81,6 +81,13 @@ static func get_offers(city: City, household: Household) -> Dictionary:
 static func get_food(household: Household) -> float:
 	return float(TownLedger.get_share(household, FOOD)) + household.larder
 
+static func is_hungry(household: Household) -> bool:
+	return get_food(household) < HouseholdEconomy.get_daily_need(household) * float(EconomyBalance.COIN_HUNGRY_DAYS)
+
+# What a family asks against a good's price.
+static func get_ask(household: Household) -> float:
+	return 1.0 + EconomyBalance.COIN_HAGGLE_PER_POINT * float(HouseholdCharacter.get_strength(household, "hagglers") - HouseholdCharacter.get_strength(household, "fair_dealers"))
+
 # --- Prices ----------------------------------------------------------------------------------------
 
 static func get_price(worth: float, wanted: float, held: float, last: float) -> float:
@@ -140,9 +147,9 @@ static func hold(city: City, ordered: Array[Household]) -> void:
 	for index in range(ordered.size()):
 		var household: Household = ordered[index]
 		day.taste[household.id] = NationCoin.get_taste(household)
-		day.asks[household.id] = 1.0 + EconomyBalance.COIN_HAGGLE_PER_POINT * float(HouseholdCharacter.get_strength(household, "hagglers") - HouseholdCharacter.get_strength(household, "fair_dealers"))
+		day.asks[household.id] = get_ask(household)
 		day.wanted_coins[household.id] = get_wanted_coins(city, household)
-		day.hungry[household.id] = get_food(household) < HouseholdEconomy.get_daily_need(household) * float(EconomyBalance.COIN_HUNGRY_DAYS)
+		day.hungry[household.id] = is_hungry(household)
 		for good: String in day.offers[household.id]:
 			if not day.sellers.has(good):
 				day.sellers[good] = [] as Array[Household]
@@ -241,7 +248,7 @@ static func get_most(day: Day, buyer: Household, seller: Household, good: String
 # What a payment is worth to the seller against its price.
 static func get_welcome(day: Day, seller: Household, payment: String) -> float:
 	if payment == COIN:
-		return get_coin_feeling(day, seller)
+		return get_coin_feeling(day, seller) * CommunityLevers.get_after_toll(day.city)
 	if payment == FOOD:
 		return 1.0 if int(day.wants[seller.id].get(FOOD, 0)) > 0 else EconomyBalance.COIN_UNWANTED_FOOD
 	return 1.0
@@ -269,6 +276,8 @@ static func strike(day: Day, buyer: Household, deal: Dictionary) -> void:
 	var paid: int = int(deal["paid"])
 	move(seller, buyer, good, units)
 	move(buyer, seller, payment, paid)
+	if payment == COIN:
+		CommunityLevers.take_toll(day.city, seller, paid)
 	lower(day.offers[seller.id], good, units)
 	lower(day.wants[buyer.id], good, units)
 	if payment != COIN:

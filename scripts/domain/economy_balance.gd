@@ -594,6 +594,43 @@ const COIN_INPUT_DAYS: int = 15
 const COIN_MARKET_ROUNDS: int = 3
 const COIN_STALLS_VISITED: int = 8
 
+# --- Trade inside a nation (NationTrade, CommunityLevers; docs/COINS_AND_NATIONS.md) ---
+# The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
+const TRADE_TOWNS_KNOWN: int = 6
+const TRADE_TILES_PER_DAY: float = 30.0
+# Days between traders on foot to a town with no road or river out.
+const TRADE_PEDLAR_INTERVAL_DAYS: int = 60
+# What a town of TRADE_USUAL_PEOPLE wants in stock of each good, in food's worth; it settles at more of
+# what it makes and less of what it lacks, and drifts back by a share each month.
+const TRADE_USUAL_PEOPLE: float = 2000.0
+const TRADE_TOWN_WORTH: float = 600.0
+const TRADE_PLENTY_PERCENT: int = 30
+const TRADE_SCARCE_PERCENT: int = 30
+const TRADE_STOCK_BY_LEAN: Dictionary = {"plenty": 2.5, "usual": 1.0, "scarce": 0.35}
+const TRADE_STOCK_DRIFT: float = 0.25
+# The most of its stock a town parts with at once, and what it must gain on a deal.
+const TRADE_STOCK_PART: float = 0.5
+const TRADE_PARTNER_GAIN: float = 1.1
+const TRADE_STEP_WORTH: float = 15.0
+# Offers that come in: how many stand at once, the monthly chance of one, how long it stands, what it is
+# for at most (food's worth, and the share of the community's holding), and how mean it can be.
+const TRADE_OFFERS_STANDING: int = 3
+const TRADE_OFFER_CHANCE: float = 0.6
+const TRADE_OFFER_DAYS: int = 45
+const TRADE_OFFER_WORTH: float = 90.0
+const TRADE_OFFER_PART: float = 0.34
+const TRADE_OFFER_COIN_CHANCE: float = 0.5
+const TRADE_OFFER_MEANEST: float = 0.8
+# Independent traders: kinds of goods each way, the price gap worth a journey, and the purse they carry.
+const TRADE_TRADER_KINDS: int = 5
+const TRADE_TRADER_MARGIN: float = 1.2
+const TRADE_TRADER_PURSE: float = 150.0
+const TRADE_LOTS_SHOWN: int = 8
+# What the community may buy or levy at once of what families can spare; a levy's wait and its cost in trust.
+const LEVY_SHARE: float = 0.25
+const LEVY_WAIT_DAYS: int = 90
+const LEVY_GRUDGE: float = 0.5
+
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from
 # TRADER_WANTS and offers TRADER_OFFER_KINDS from TRADER_OFFERS, about TRADER_GRAIN_PER_GOOD grain

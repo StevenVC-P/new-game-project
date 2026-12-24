@@ -69,7 +69,8 @@ func advance_day() -> void:
 		next_visit_day = -1
 		return
 	var link: String = get_link()
-	if link == LINK_NONE or is_trader_here():
+	# In a nation, pedlars come on foot where there is no road or river, though seldom.
+	if (link == LINK_NONE and not NationTrade.is_on(city)) or is_trader_here():
 		return
 	if next_visit_day < 0:
 		next_visit_day = today + int(roll(0, 9999) % maxi(1, get_visit_interval(link)))
@@ -82,6 +83,11 @@ func arrive(today: int, link: String) -> void:
 	trader_until_day = today + EconomyBalance.TRADER_STAY_DAYS
 	taken.clear()
 	sold.clear()
+	next_visit_day = trader_until_day + get_visit_interval(link) + roll(0, EconomyBalance.TRADER_INTERVAL_JITTER_DAYS)
+	# In a nation, traders come from its towns with its coin (NationTrade).
+	if NationTrade.is_on(city):
+		NationTrade.trader_arrives(self)
+		return
 	# Iron joins both pools under the iron line (C3a, IronLine): off, the pools are as before.
 	wants = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_WANTS), EconomyBalance.TRADER_WANT_KINDS, {}, "wants")
 	offers = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_OFFERS), EconomyBalance.TRADER_OFFER_KINDS, wants, "offers")
@@ -90,7 +96,6 @@ func arrive(today: int, link: String) -> void:
 	# A trader offering iron carries TRADER_IRON_GRAIN of it.
 	if offers.has(IronLine.IRON):
 		offers[IronLine.IRON] = maxi(1, int(EconomyBalance.TRADER_IRON_GRAIN / get_value(IronLine.IRON)))
-	next_visit_day = trader_until_day + get_visit_interval(link) + roll(0, EconomyBalance.TRADER_INTERVAL_JITTER_DAYS)
 
 func choose_goods(pool: Array[String], count: int, exclude: Dictionary, salt: String) -> Dictionary:
 	var candidates: Array[String] = []
@@ -113,22 +118,26 @@ func roll(low: int, high: int) -> int:
 	return make_rng("visit").randi_range(low, high)
 
 func get_visit_interval(link: String) -> int:
-	return int(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, 0))
+	return int(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, EconomyBalance.TRADE_PEDLAR_INTERVAL_DAYS if NationTrade.is_on(city) else 0))
 
 static func get_value(good: String) -> float:
 	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0)))
+
+# What a good is worth where the trader comes from.
+func get_home_value(good: String) -> float:
+	return NationTrade.get_home_price(city, good) if NationTrade.is_on(city) else get_value(good)
 
 # What the trader pays, in grain, for one more unit of a good it wants: less the more it has taken.
 func get_bid(good: String) -> float:
 	var capacity: float = float(int(wants.get(good, 0)) + int(taken.get(good, 0)))
 	var share: float = float(taken.get(good, 0)) / maxf(1.0, capacity)
-	return get_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # What the trader asks, in grain, for one more unit it offers: more the more it has sold.
 func get_ask(good: String) -> float:
 	var capacity: float = float(int(offers.get(good, 0)) + int(sold.get(good, 0)))
 	var share: float = float(sold.get(good, 0)) / maxf(1.0, capacity)
-	return get_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # The lots on offer now: give a lot of a good the trader wants and the town holds, get as much of
 # an offered good as it is worth to the trader. Each lot is worth about TRADER_LOT_GRAIN.
@@ -136,6 +145,8 @@ func get_lots() -> Array[Dictionary]:
 	var lots: Array[Dictionary] = []
 	if not is_trader_here():
 		return lots
+	if NationTrade.is_on(city):
+		return NationTrade.get_lots(self)
 	for give: String in wants.keys():
 		var give_amount: int = mini(int(wants[give]), maxi(1, roundi(EconomyBalance.TRADER_LOT_GRAIN / get_value(give))))
 		# The player trades only the community's goods (TownLedger).
@@ -164,14 +175,17 @@ func accept_lot(index: int) -> bool:
 	city.resources[get_good] = int(city.resources.get(get_good, 0)) + int(lot["get_amount"])
 	city.record_flow(give, "traded", -int(lot["give_amount"]))
 	city.record_flow(get_good, "traded", int(lot["get_amount"]))
-	wants[give] = int(wants[give]) - int(lot["give_amount"])
-	taken[give] = int(taken.get(give, 0)) + int(lot["give_amount"])
-	offers[get_good] = int(offers[get_good]) - int(lot["get_amount"])
-	sold[get_good] = int(sold.get(get_good, 0)) + int(lot["get_amount"])
-	if int(wants[give]) <= 0:
-		wants.erase(give)
-	if int(offers[get_good]) <= 0:
-		offers.erase(get_good)
+	if NationTrade.is_on(city):
+		NationTrade.settle(self, give, int(lot["give_amount"]), get_good, int(lot["get_amount"]))
+	else:
+		wants[give] = int(wants[give]) - int(lot["give_amount"])
+		taken[give] = int(taken.get(give, 0)) + int(lot["give_amount"])
+		offers[get_good] = int(offers[get_good]) - int(lot["get_amount"])
+		sold[get_good] = int(sold.get(get_good, 0)) + int(lot["get_amount"])
+		if int(wants[give]) <= 0:
+			wants.erase(give)
+		if int(offers[get_good]) <= 0:
+			offers.erase(get_good)
 	trades_made += 1
 	if first_trade_day < 0:
 		first_trade_day = city.construction.day
@@ -182,6 +196,8 @@ static func describe_lot(lot: Dictionary) -> String:
 	return "%d %s for %d %s" % [int(lot["give_amount"]), get_good_name(lot["give"]), int(lot["get_amount"]), get_good_name(lot["get"])]
 
 static func get_good_name(good: String) -> String:
+	if good == NationCoin.COIN:
+		return "coins"
 	return str(GoodsNeedBucketHelper.GOOD_DISPLAY_NAMES.get(good, good)).to_lower()
 
 # How traders reach the town, worked out again whenever roads change.
@@ -254,7 +270,7 @@ func get_notices() -> Array[String]:
 	if not is_trader_here():
 		match get_link():
 			LINK_NONE:
-				lines.append("No road out: traders cannot reach the town (build a road (G) from the town to the map's edge)")
+				lines.append("No road out: traders come seldom, on foot, in summer and autumn (build a road (G) to the map's edge)" if NationTrade.is_on(city) else "No road out: traders cannot reach the town (build a road (G) from the town to the map's edge)")
 			LINK_RIVER:
 				lines.append("Traders come by river in summer and autumn")
 			_:
@@ -266,6 +282,8 @@ func get_notices() -> Array[String]:
 # Prices in grain at the trader, for the panel: what it pays for what it wants, and what it asks
 # for what it offers.
 func get_price_lines() -> Array[String]:
+	if NationTrade.is_on(city):
+		return ["Prices follow its own town's needs, and fall as it buys more of one good.", "It carries %s." % NationCoin.name_amount(city, int(offers.get(NationCoin.COIN, 0)))]
 	var pays: Array[String] = []
 	for good: String in wants.keys():
 		pays.append("%s %.1f" % [get_good_name(good), get_bid(good)])
