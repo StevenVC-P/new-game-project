@@ -18,7 +18,7 @@ Coin spreads inward from trade as the settlement grows, because it makes life si
 ### 1. Money is metal plus an issuer
 
 - Precious metal is a **real mined good** with deposits on the map.
-- **The first version is built** (owner, 2026-12-23; `docs/COINS_AND_NATIONS.md`): one coin a nation, of any metal, valued by supply and demand. It stands over this section for now; trust, debasement and the player's own mint come later.
+- **The first version is built** (owner, 2026-12-23; `docs/COINS_AND_NATIONS.md`): one coin a nation, of any metal, valued by supply and demand. It stands over this section for now; nations can lighten their coin (a policy they set themselves); trust and the player's own mint come later.
 - A **coin** is metal stamped by an issuer. Its value is its metal content plus trust in the issuer.
 - Each established civilization has its own coin at game start. There is no universal gold.
 - **Debasement** (less metal per coin) is a policy: short-term treasury gain, long-term loss of trust in that coin.

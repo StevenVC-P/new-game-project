@@ -630,6 +630,14 @@ const TRADE_LOTS_SHOWN: int = 8
 const LEVY_SHARE: float = 0.25
 const LEVY_WAIT_DAYS: int = 90
 const LEVY_GRUDGE: float = 0.5
+# A nation's policies (NationPolicy): the metal left in a light coin, the coin its towns hold against what
+# they want by how much is struck, how much longer between traders when they need licences, what towns pay
+# over the usual for a good the nation seeks, and the notice given before a change.
+const NATION_LIGHT_COIN: float = 0.75
+const NATION_MINT_STOCK: Dictionary = {"scarce": 0.6, "steady": 1.0, "plentiful": 1.6}
+const NATION_LICENCE_WAIT: float = 1.75
+const NATION_SOUGHT_PRICE: float = 1.4
+const NATION_NOTICE_DAYS: int = 30
 
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from

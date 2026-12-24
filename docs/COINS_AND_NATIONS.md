@@ -38,7 +38,31 @@ The owner's rules: only within one nation; by independent traders and by offers 
 - **Carts take days** there and back, twice as many while the town has no road or river out. What was agreed comes back with the cart. Nothing is lost on the way yet.
 - **Raising goods.** The share of production on the Community page is the standing tax. The Trade page adds a **market toll** (0, 5, 10 or 20% of coin families are paid), **buying** from families with the community's coin (nobody minds), and a **levy** (a quarter of what families can spare of one good, unpaid, once a season, at a cost in trust that is heaviest with families who keep to their own). None touches what a family keeps for itself.
 
+## The nation's policies
+
+Owner, 2026-12-24: nations set policies on currency and trade. The nation sets them itself; the player sees them, gets notice, and works around them.
+
+| Policy | Choices | What it does to the town |
+|---|---|---|
+| Coin's weight | full, light | a light coin holds three quarters of the metal and is worth that much less |
+| Coin struck | little, steady, much | how many coins the other towns hold, so what they pay in coin |
+| Payment | coin or goods, coin only | coin only: offers between towns must have coin on one side |
+| Duty | 0, 5, 10, 20, 30% | taken from every deal with another town or its traders |
+| Traders | free, licensed | licensed traders come a little over half as often |
+| Crown good | none, or one good | that good can't be traded between towns |
+| Sought good | none, or one good | towns pay 40% more for it |
+
+- **Every nation has a character**, fixed by the world. A *trading nation* strikes much coin and asks 5%. A *hard-money nation* strikes little, asks 5% and takes only coin. A *grasping crown* has light coin, a 20% duty, and keeps carved goods to itself. A *guarded nation* asks 10% and licenses traders.
+- **Once a year the nation looks at how things stand.** War: a higher duty, light and plentiful coin (a hard-money nation keeps its coin whole), and it buys up tools. Failed harvests: a lower duty, goods accepted, and it buys up food. Good years: a lower duty and free traders. Peace: back to its character. These years are rolled for the nation; nothing the town does changes them, and war has no other effect yet.
+- **Thirty days' notice.** A change is announced under Needs attention and on the Trade page before it takes force. Then offers the new law forbids are withdrawn; carts on the road finish what was agreed.
+- **Before founding,** the site panel names the nation's character and duty, so choosing a nation is a choice.
+
+Trade among a town's own families is untouched, apart from what the coin is worth.
+
 ## Code
+
+Policies: `scripts/domain/nation_policy.gd` (`NationPolicy`), numbers under Nation in `economy_balance.gd`, saved in `City.nation`. Test: `tests/nation_policy_validation.gd`.
+
 
 `scripts/domain/nation_coin.gd` (`NationCoin`: the coin, joining, purses), `scripts/domain/coin_market.gd` (`CoinMarket`: worth, wants, deals), saved in `City.nation`; numbers under Coin in `economy_balance.gd`. `TownMarket.hold` hands over to `CoinMarket.hold` in a nation's town. Test: `tests/coin_validation.gd`.
 
@@ -61,9 +85,11 @@ Without coin those towns traded little or nothing: families had no spare food to
 
 **Traders** (the same day, before half their business was kept for the community): twelve worlds, five years, no product lines, nobody leading. 697 people in all without traders and 697 with them. Single towns swing widely either way by chance (70 against 32 in one, 0 against 28 in another), so no one town proves anything. A rule that families keep back half a year of the town's own needs from traders was tried and dropped: it helped nothing.
 
+**Policies** (the same day): eight worlds, five years, no product lines, nobody leading, every offer accepted by a stand-in. 365 people in all under their nations' policies, 366 with no policies. Single towns differ either way; one that was starving in both runs died out under policies. Four nations were guarded, one grasping and three trading; no hard-money nation came up, so that one is only covered by the test.
+
 ## Not built yet
 
-- Trade beyond the nation, other nations' coins and exchange between them; a nation's own policies.
+- Trade beyond the nation, other nations' coins and exchange between them. A nation's policies don't answer to its towns: no petitions, no trust in a coin, no smuggling.
 - Danger on the road; carts and drivers taken from the town's work.
 - The player's own second town as a partner (only one settlement can be founded today).
 - Numbers are first guesses; nobody has played this yet.

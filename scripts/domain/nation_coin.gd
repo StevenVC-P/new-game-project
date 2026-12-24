@@ -4,7 +4,7 @@ extends RefCounted
 # Each nation's coin, and what belonging to a nation means for a town (owner, 2026-12-23;
 # docs/COINS_AND_NATIONS.md). Every kingdom strikes one coin, of one metal. A town on a kingdom's land
 # belongs to it and uses its coin; a town on land no kingdom holds has no coin and only barters.
-# The player decides for the town, never for the nation: nothing here can be set in play.
+# The player decides for the town, never for the nation, which sets its own policies (NationPolicy).
 #
 # City.nation is empty for a town of no nation (every town before this, so those play and save as they
 # did), else plain values: "id", "name", "metal", "one" and "many" (the coin's name), "value" (a coin's
@@ -34,16 +34,18 @@ static func describe(world_seed: int, kingdom: WorldMapData.Kingdom) -> Dictiona
 	return {"id": kingdom.id, "name": kingdom.name, "metal": metal, "one": "%s %s" % [metal, NAMES[metal][0]], "many": "%s %s" % [metal, NAMES[metal][1]]}
 
 # What founding on a site means for coin, for the founding window.
-static func describe_site(world_seed: int, kingdom: WorldMapData.Kingdom) -> String:
+static func describe_site(world_seed: int, kingdom: WorldMapData.Kingdom) -> Array[String]:
 	if kingdom == null:
-		return "No nation: barter, no coin"
-	return "%s land: uses %s" % [kingdom.name, describe(world_seed, kingdom)["many"]]
+		return ["No nation: barter, no coin"]
+	var nation: Dictionary = describe(world_seed, kingdom)
+	return ["%s land: uses %s" % [kingdom.name, nation["many"]], NationPolicy.describe_nation(nation)]
 
 # The town joins the nation that holds its land: its founders bring purses, and the community a chest.
 static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> void:
 	if kingdom == null or is_on(city):
 		return
 	city.nation = describe(world_seed, kingdom)
+	NationPolicy.adopt(city)
 	city.nation["value"] = get_metal_worth(city)
 	city.nation["month"] = {}
 	for household: Household in city.households:
@@ -53,7 +55,7 @@ static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> 
 
 # What a coin's metal is worth, in food: where its value starts before supply and demand.
 static func get_metal_worth(city: City) -> float:
-	return TownCompact.get_value(str(city.nation["metal"])) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL)
+	return TownCompact.get_value(str(city.nation["metal"])) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL) * NationPolicy.get_weight(city)
 
 # What a coin buys in food, as of the last market day.
 static func get_value(city: City) -> float:

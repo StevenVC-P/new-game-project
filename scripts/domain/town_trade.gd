@@ -118,7 +118,7 @@ func roll(low: int, high: int) -> int:
 	return make_rng("visit").randi_range(low, high)
 
 func get_visit_interval(link: String) -> int:
-	return int(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, EconomyBalance.TRADE_PEDLAR_INTERVAL_DAYS if NationTrade.is_on(city) else 0))
+	return int(float(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, EconomyBalance.TRADE_PEDLAR_INTERVAL_DAYS if NationTrade.is_on(city) else 0)) * NationPolicy.get_trader_wait(city))
 
 static func get_value(good: String) -> float:
 	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0)))
@@ -131,13 +131,13 @@ func get_home_value(good: String) -> float:
 func get_bid(good: String) -> float:
 	var capacity: float = float(int(wants.get(good, 0)) + int(taken.get(good, 0)))
 	var share: float = float(taken.get(good, 0)) / maxf(1.0, capacity)
-	return get_home_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - NationPolicy.get_duty(city)) * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # What the trader asks, in grain, for one more unit it offers: more the more it has sold.
 func get_ask(good: String) -> float:
 	var capacity: float = float(int(offers.get(good, 0)) + int(sold.get(good, 0)))
 	var share: float = float(sold.get(good, 0)) / maxf(1.0, capacity)
-	return get_home_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + NationPolicy.get_duty(city)) * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # The lots on offer now: give a lot of a good the trader wants and the town holds, get as much of
 # an offered good as it is worth to the trader. Each lot is worth about TRADER_LOT_GRAIN.

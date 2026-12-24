@@ -308,6 +308,12 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	if city.trade.is_trader_here():
 		cards.append(get_trader_card(city))
+	# A change of policy the nation has announced (NationPolicy).
+	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
+		var coming: Dictionary = SidebarTradeCards.get_coming_card(city)
+		coming["priority"] = 82
+		coming["buttons"] = [{"text": "See trade", "action": {"action": "show_tab", "tab": "trade"}}]
+		cards.append(coming)
 	# Offers from the nation's other towns (NationTrade).
 	if NationTrade.is_on(city):
 		for offer: Dictionary in city.nation["offers"]:
