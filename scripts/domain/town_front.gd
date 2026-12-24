@@ -36,10 +36,14 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 		if is_new:
 			front.merge({"since": year, "from": year, "region": place["region"], "fates": {}, "help": {}, "siege": {}, "envoy": {}, "was": {}, "unrest": 0.0, "can_rise": false, "refused": 0, "news": []})
 		front["year"] = year
+		front["region_name"] = world.get_region(int(place["region"])).name
 		on.append(place)
 	if on.is_empty():
 		return
 	var fallen: Array[Dictionary] = on.filter(func(place: Dictionary) -> bool: return (place["city"] as City).defense.front.has("fell"))
+	for place: Dictionary in fallen:
+		if int((place["city"] as City).defense.front["fell"]) == OwnNation.FREE:
+			(place["city"] as City).defense.front["fell"] = OwnNation.found(world, on, place["city"], year)
 	# The land goes with it, and any other of the player's towns on it.
 	for place: Dictionary in on:
 		for lost: Dictionary in fallen.duplicate():
@@ -53,6 +57,7 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 	var opening: bool = on.any(func(place: Dictionary) -> bool: return not (place["city"] as City).defense.front.has("met"))
 	if month == 1 or opening or not fallen.is_empty():
 		turn(world, on, fallen, year)
+	OwnNation.share_laws(on)
 	if month == EconomyBalance.WAR_CAMPAIGN_MONTH:
 		var threats: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["threats"]
 		for place: Dictionary in on:
@@ -65,12 +70,15 @@ static func get_since(places: Array[Dictionary]) -> int:
 
 # What all the player's towns know and did, for WorldWars.
 static func gather(places: Array[Dictionary]) -> Dictionary:
-	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}}
+	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": []}
 	for place: Dictionary in places:
 		var front: Dictionary = (place["city"] as City).defense.front
 		var region: int = int(front["region"])
 		facts["guarded"][region] = mini(int(front["from"]), int(facts["guarded"].get(region, 1 << 30)))
 		facts["fates"].merge(front["fates"])
+		facts["plans"].merge(front.get("plans", {}))
+		if front.has("own"):
+			facts["founded"].append(front["own"])
 		for key: String in front["help"]:
 			facts["help"][key] = int(facts["help"].get(key, 0)) + int(front["help"][key])
 	return facts
@@ -84,6 +92,9 @@ static func get_owners(world: WorldMapData, places: Array[Dictionary], year: int
 # A loaded game's map, before its first month (GameState.restore).
 static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) -> void:
 	var on: Array[Dictionary] = places.filter(func(place: Dictionary) -> bool: return not (place["city"] as City).defense.front.is_empty())
+	for place: Dictionary in on:
+		if (place["city"] as City).defense.front.has("own"):
+			OwnNation.add_kingdom(world, (place["city"] as City).defense.front["own"])
 	WorldWars.draw(world, WorldWars.get_founding_owners(world) if on.is_empty() else get_owners(world, on, year)["owners"])
 
 # The year turns, or a town has fallen: the map, the news, and whom each nation fights this year.
@@ -111,7 +122,11 @@ static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dicti
 			var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))
 			city.nation["foe"] = {} if foe == null else {"id": foe.id, "name": foe.name}
 		var was: int = int((front["was"] as Dictionary).get("id", -1))
-		front["can_rise"] = was >= 0 and WorldWars.get_border(world, state["owners"], was, own).has(int(front["region"]))
+		front["can_rise"] = was >= 0 and (OwnNation.is_own(world.get_kingdom(was)) or WorldWars.get_border(world, state["owners"], was, own).has(int(front["region"])))
+		if OwnNation.is_ruled(city):
+			front["neighbours"] = world.kingdoms.filter(func(other: WorldMapData.Kingdom) -> bool: return other.id != own and not WorldWars.get_border(world, state["owners"], own, other.id).is_empty()).map(func(other: WorldMapData.Kingdom) -> Dictionary: return {"id": other.id, "name": other.name, "might": WorldWars.get_strength(state, other.id, year) * EconomyBalance.WAR_HOME_GROUND / OwnNation.get_bare_strength(state, own, year)})
+			front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()
+			front["lands"] = (state["owners"] as PackedInt32Array).count(own) - 1
 		NationTrade.redraw_towns(city, world)
 
 # --- The front reaches the town ------------------------------------------------------------------------------
@@ -137,8 +152,15 @@ static func threaten(city: City, world: WorldMapData, threat: Dictionary) -> voi
 static func besiege(city: City, by: int, by_name: String, character: String, rising: bool) -> void:
 	var defense: TownDefense = city.defense
 	var families: int = city.households.size()
-	# Its own crown sends men, more to a town it thinks well of. A rising has what its old crown can slip in.
-	var relief: int = 2 if rising else (clampi(1 + ceili(float(families) / 8.0) + NationArms.get_standing(city), 0, EconomyBalance.WAR_RELIEF_MOST) if NationCoin.is_on(city) else 0)
+	# Its own crown sends men, more to a town it thinks well of. A rising has what its friends can slip in, and the
+	# player's own nation a man from each land it holds.
+	var relief: int = 0
+	if rising:
+		relief = 2
+	elif OwnNation.is_ruled(city):
+		relief = mini(int(defense.front.get("lands", 0)), EconomyBalance.WAR_RELIEF_MOST)
+	elif NationCoin.is_on(city):
+		relief = clampi(1 + ceili(float(families) / 8.0) + NationArms.get_standing(city), 0, EconomyBalance.WAR_RELIEF_MOST)
 	defense.front["siege"] = {"by": by, "name": by_name, "relief": relief, "rising": rising, "conduct": NationArms.BY_CHARACTER[character]["conduct"]}
 	defense.end_raid()
 	defense.raid_kind = ARMY
@@ -171,7 +193,15 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 	var front: Dictionary = city.defense.front
 	var siege: Dictionary = front["siege"]
 	front["siege"] = {}
-	if bool(siege["rising"]):
+	if bool(siege.get("founding", false)):
+		if held:
+			front["fell"] = OwnNation.FREE
+		else:
+			front.erase("founding")
+			front["unrest"] = EconomyBalance.WAR_UNREST_CRUSHED
+			NationArms.change_standing(city, -EconomyBalance.NATION_STANDING_MOST)
+			city.settlement.record("nation_crushed_%d" % city.construction.day, "The town declared itself free of %s, and was beaten down" % siege["name"])
+	elif bool(siege["rising"]):
 		if held:
 			front["fell"] = int(front["was"]["id"])
 			city.settlement.record("rose_%d" % city.construction.day, "The town rose against %s, and won its old crown back" % siege["name"])
@@ -239,12 +269,13 @@ static func change_crown(city: City, world: WorldMapData, kingdom: WorldMapData.
 	var home_again: bool = int((front["was"] as Dictionary).get("id", -1)) == kingdom.id
 	NationCoin.change_nation(city, world, kingdom, position)
 	front["envoy"] = {}
-	front["was"] = {} if home_again else before
-	front["unrest"] = 0.0 if home_again or before.is_empty() and willing else (EconomyBalance.WAR_UNREST_OPENED if willing else EconomyBalance.WAR_UNREST_TAKEN)
+	var ruled: bool = OwnNation.is_ruled(city)
+	front["was"] = {} if home_again or ruled else before
+	front["unrest"] = 0.0 if home_again or ruled or before.is_empty() and willing else (EconomyBalance.WAR_UNREST_OPENED if willing else EconomyBalance.WAR_UNREST_TAKEN)
 	for household: Household in city.households:
 		if home_again:
 			household.contentment = mini(EconomyBalance.MAX_CONTENTMENT, household.contentment + 1)
-		elif not willing and is_sore(household):
+		elif not willing and not ruled and is_sore(household):
 			household.contentment = maxi(0, household.contentment - 1)
 
 static func is_sore(household: Household) -> bool:
@@ -282,7 +313,7 @@ static func get_siege_lines(city: City) -> Array[String]:
 	var siege: Dictionary = get_siege(city)
 	var lines: Array[String] = []
 	if bool(siege["rising"]):
-		lines.append("The garrison of %s is coming to put the rising down." % siege["name"])
+		lines.append("The garrison of %s is coming to put the town down." % siege["name"])
 	else:
 		lines.append("If the town falls, or opens its gates, it will belong to %s. %s" % [siege["name"], "Its soldiers keep what they take." if siege["conduct"] == "plunder" else "Its soldiers leave stores alone."])
 	if int(siege["relief"]) > 0:

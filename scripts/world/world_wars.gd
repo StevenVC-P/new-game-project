@@ -9,7 +9,8 @@ extends RefCounted
 # always has the same wars, so a loaded game finds its borders where it left them. What the player's towns
 # change is handed in as facts, which the towns keep (TownFront): regions that are theirs, and so never change
 # hands without them ("guarded", {region: the year they came}); those that did ("fates", {"year:region": the
-# new holder}); and fighters they sent ("help", {"year:kingdom": how many}).
+# new holder}); fighters they sent ("help", {"year:kingdom": how many}); nations of the player's own ("founded",
+# OwnNation) and what each does in a year ("plans", {"year:kingdom": a foe, or OwnNation.SETTLE}).
 #
 # Years are the world's own, from 0. A kingdom is at war in the years NationPolicy says it is.
 
@@ -71,6 +72,10 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 	for year in range(since, until):
 		state["threats"] = {}
 		state["foes"] = {}
+		# Home to the player's nation only once it is founded, or the wars before it would come out differently.
+		for own: Dictionary in facts.get("founded", []):
+			if int(own["year"]) < year:
+				state["founding"][int(own["region"])] = int(own["id"])
 		fight_year(world, state, year)
 		apply_fates(state, year)
 	return state
@@ -81,7 +86,16 @@ static func apply_fates(state: Dictionary, year: int) -> void:
 			state["owners"][int(key.get_slice(":", 1))] = int(state["facts"]["fates"][key])
 
 static func fight_year(world: WorldMapData, state: Dictionary, year: int) -> void:
+	# The player's own nation does what the player said, before the others choose.
 	for kingdom: WorldMapData.Kingdom in world.kingdoms:
+		var plan: Variant = (state["facts"].get("plans", {}) as Dictionary).get("%d:%d" % [year, kingdom.id], null) if OwnNation.is_own(kingdom) else null
+		if plan != null and int(plan) == OwnNation.SETTLE:
+			settle(world, state, kingdom, year)
+		elif plan != null:
+			campaign(world, state, kingdom, year, int(plan))
+	for kingdom: WorldMapData.Kingdom in world.kingdoms:
+		if OwnNation.is_own(kingdom):
+			continue
 		match NationPolicy.get_event(state["nations"][kingdom.id], year):
 			NationPolicy.WAR:
 				if not state["foes"].has(kingdom.id):
@@ -98,10 +112,10 @@ static func get_border(world: WorldMapData, owners: PackedInt32Array, kingdom_id
 			border.append(region)
 	return border
 
-static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapData.Kingdom, year: int) -> void:
+static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapData.Kingdom, year: int, chosen: int = -1) -> void:
 	var foes: Array[int] = []
 	for other: WorldMapData.Kingdom in world.kingdoms:
-		if other != kingdom and not state["foes"].has(other.id) and not get_border(world, state["owners"], kingdom.id, other.id).is_empty():
+		if other != kingdom and (chosen < 0 or other.id == chosen) and not state["foes"].has(other.id) and not get_border(world, state["owners"], kingdom.id, other.id).is_empty():
 			foes.append(other.id)
 	if foes.is_empty():
 		return
@@ -137,17 +151,24 @@ static func get_strength(state: Dictionary, kingdom_id: int, year: int) -> float
 			taken += 0 if is_home else 1
 		elif is_home:
 			lost += 1
+	var own: bool = OwnNation.is_own_id(state, kingdom_id)
+	if own:
+		people += EconomyBalance.OWN_PEOPLE
 	var help: int = int((state["facts"].get("help", {}) as Dictionary).get("%d:%d" % [year, kingdom_id], 0))
-	return pow(maxf(1.0, people), EconomyBalance.WAR_PEOPLE_WEIGHT) * maxf(EconomyBalance.WAR_STRETCHED_LEAST, 1.0 + EconomyBalance.WAR_REVENGE * float(lost) - EconomyBalance.WAR_STRETCH * float(taken)) * float(EconomyBalance.WAR_CHARACTER[NationPolicy.get_character(state["nations"][kingdom_id])]) * (1.0 + EconomyBalance.WAR_HELP * float(help))
+	return pow(maxf(1.0, people), EconomyBalance.WAR_PEOPLE_WEIGHT) * maxf(EconomyBalance.WAR_STRETCHED_LEAST, 1.0 + EconomyBalance.WAR_REVENGE * float(lost) - EconomyBalance.WAR_STRETCH * float(taken)) * float(EconomyBalance.WAR_CHARACTER[NationPolicy.get_character(state["nations"][kingdom_id])]) * (1.0 + (EconomyBalance.OWN_HELP if own else EconomyBalance.WAR_HELP) * float(help))
+
+# Land no one holds beside the kingdom, that people could live on.
+static func get_open_land(world: WorldMapData, owners: PackedInt32Array, kingdom_id: int) -> Array[int]:
+	return get_border(world, owners, kingdom_id, -1).filter(func(region: int) -> bool: return not world.is_frozen_region(world.get_region(region)))
 
 static func settle(world: WorldMapData, state: Dictionary, kingdom: WorldMapData.Kingdom, year: int) -> void:
 	var founding: PackedInt32Array = state["founding"]
 	var held: int = (state["owners"] as PackedInt32Array).count(kingdom.id)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([world.world_seed, kingdom.id, kingdom.name, year, "settle"])
-	if rng.randf() >= EconomyBalance.WAR_SETTLE_CHANCE or float(held) >= maxf(float(founding.count(kingdom.id)) * EconomyBalance.WAR_SETTLE_MOST, 2.0):
+	if not OwnNation.is_own(kingdom) and (rng.randf() >= EconomyBalance.WAR_SETTLE_CHANCE or float(held) >= maxf(float(founding.count(kingdom.id)) * EconomyBalance.WAR_SETTLE_MOST, 2.0)):
 		return
-	var open: Array[int] = get_border(world, state["owners"], kingdom.id, -1).filter(func(region: int) -> bool: return not world.is_frozen_region(world.get_region(region)))
+	var open: Array[int] = get_open_land(world, state["owners"], kingdom.id)
 	var claimed: Array[int] = open.filter(func(region: int) -> bool: return world.get_region(region).claimant_kingdom_ids.has(kingdom.id))
 	var entry: Dictionary = {"year": year, "kind": "settled", "by": kingdom.id, "from": -1, "region": -1, "attacker": kingdom.id}
 	take(state, entry, claimed if not claimed.is_empty() else open, rng, year)

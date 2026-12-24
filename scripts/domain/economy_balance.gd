@@ -1808,6 +1808,27 @@ const WAR_UNREST_OPENED: float = 40.0
 const WAR_UNREST_CRUSHED: float = 25.0
 const WAR_UNREST_FADES: float = 1.0
 const WAR_UNREST_RISES: float = 30.0
+# A nation of the player's own (OwnNation): the families it takes to found one; what a land held beyond the first
+# pays the chest a month, and duty for each person in town, in food's worth; what settlers take with them; how
+# much more its own fighters weigh in its wars; and the people it counts for beside a great crown's.
+const OWN_NATION_FAMILIES: int = 8
+const OWN_LAND_INCOME: float = 60.0
+const OWN_DUTY_INCOME: float = 8.0
+const OWN_SETTLE_COST: Dictionary = {"food": 400, "tools": 8, "wood": 60}
+const OWN_HELP: float = 0.3
+const OWN_PEOPLE: float = 8000.0
+# How families take each law as it comes into force, and a war of the nation's own making, by value.
+const OWN_LAWS_FELT: Dictionary = {
+	"weight:light": {"hard_money": -2, "fair_dealers": -1, "hagglers": 1}, "weight:full": {"hard_money": 2, "fair_dealers": 1},
+	"mint:plentiful": {"hard_money": -1, "lavish": 1}, "mint:scarce": {"thrifty": 1, "hard_money": 1, "coin_minded": -1},
+	"payment:coin": {"coin_minded": 1, "old_ways": -2}, "payment:any": {"old_ways": 1},
+	"duty:up": {"coin_minded": -1, "cosmopolitan": -1, "common_stores": 1, "insular": 1}, "duty:down": {"coin_minded": 1, "cosmopolitan": 1, "road": 1},
+	"traders:licensed": {"insular": 1, "clannish": 1, "cosmopolitan": -1, "road": -1}, "traders:free": {"cosmopolitan": 1, "road": 1, "insular": -1},
+	"foreign:barred": {"insular": 1, "cosmopolitan": -2}, "foreign:changed": {"cosmopolitan": -1}, "foreign:free": {"cosmopolitan": 1, "insular": -1},
+	"arming:crown_steel": {"hierarchical": 1, "self_governing": -2, "forge_bench": -1}, "arming:self_armed": {"self_governing": 1, "free_spirited": 1}, "arming:town_standard": {"lawful": 1, "shield": 1, "free_spirited": -1},
+	"conduct:plunder": {"conquerors": 1, "mercenary": 1, "honor_bound": -2, "peaceable": -1, "fair_dealers": -1}, "conduct:protected_trade": {"fair_dealers": 1, "peaceable": 1, "coin_minded": 1}, "conduct:ransom_treaty": {"honor_bound": 1, "peaceable": 1},
+}
+const OWN_WAR_FELT: Dictionary = {"peaceable": -2, "defenders": -1, "conquerors": 2, "martial": 1, "daring": 1}
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

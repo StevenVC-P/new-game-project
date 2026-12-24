@@ -61,6 +61,10 @@ Owner, 2026-12-24: nations set policies on currency and trade. The nation sets t
 
 Trade among a town's own families is untouched, apart from what the coin is worth.
 
+## A nation of your own
+
+With battles on, a town of eight families can found its own nation, choose its coin's metal and set the laws above. Under another crown the player still sets none of them. Details: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md`, Section 17.
+
 ## Foreign money
 
 Owner, 2026-12-24: foreign currency exchange, and demand for different kinds of currency.

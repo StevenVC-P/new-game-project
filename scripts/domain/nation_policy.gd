@@ -151,6 +151,9 @@ static func advance_month(city: City) -> void:
 	if not city.nation.has("policy"):
 		adopt(city)
 		clear_unlawful(city)
+	if OwnNation.is_ruled(city):
+		OwnNation.advance_month(city)
+		return
 	var month: int = int(city.resources.get("migration_month_index", 0))
 	if month % 12 != roll(city.nation, "month", 12):
 		return
@@ -166,6 +169,8 @@ static func advance_day(city: City) -> void:
 	if not NationCoin.is_on(city) or (city.nation.get("coming", {}) as Dictionary).is_empty():
 		return
 	if city.construction.day >= int(city.nation["coming"]["day"]):
+		if OwnNation.is_ruled(city):
+			OwnNation.feel_change(city, get_policy(city), city.nation["coming"]["policy"])
 		city.nation["policy"] = city.nation["coming"]["policy"]
 		city.nation["coming"] = {}
 		clear_unlawful(city)

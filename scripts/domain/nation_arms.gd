@@ -93,7 +93,7 @@ static func advance_day(city: City) -> void:
 		# No answer is an answer: the crown takes its money, or its offence.
 		if not answer(city, PAY):
 			answer(city, REFUSE)
-	elif summons.is_empty():
+	elif summons.is_empty() and not OwnNation.is_ruled(city):
 		call_for_men(city)
 
 # Once in a war year, when its laws are in force.
@@ -280,6 +280,8 @@ static func get_changes(from: Dictionary, to: Dictionary) -> Array[String]:
 	return lines
 
 static func describe_standing(city: City) -> String:
+	if OwnNation.is_ruled(city):
+		return "The town answers to no crown but its own."
 	var standing: int = get_standing(city)
 	if standing == 0:
 		return "The crown thinks no better or worse of this town than another."

@@ -163,7 +163,8 @@ func is_called_up(household_id: int) -> bool:
 
 # The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
 # {"pays": bool}, {"buy_off": true} {"summons": answer}
-# (NationArms), {"march": who} (TownMarch) or {"front": answer} (TownFront).
+# (NationArms), {"march": who} (TownMarch) {"front": answer} (TownFront) or a nation's own
+# "declare", "law" and "plan" (OwnNation).
 func set_training(change: Dictionary) -> void:
 	if MilitarySkill.STANCES.has(change.get("drill", "")):
 		drill = change["drill"]
@@ -175,6 +176,7 @@ func set_training(change: Dictionary) -> void:
 		buy_off()
 	if change.has("march"):
 		TownMarch.set_out(city, str(change["march"]))
+	OwnNation.answer(city, change)
 	if change.has("front"):
 		TownFront.answer(city, str(change["front"]))
 	if change.has("summons"):

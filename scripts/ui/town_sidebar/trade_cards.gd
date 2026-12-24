@@ -93,6 +93,8 @@ static func get_table_card(city: City) -> Dictionary:
 
 # The nation's policies: read-only, the nation's to set (NationPolicy).
 static func get_policy_card(city: City) -> Dictionary:
+	if OwnNation.is_seat(city):
+		return OwnNation.get_law_card(city)
 	var muted: Array = [str(NationPolicy.EVENT_LINES[city.nation.get("event", NationPolicy.PEACE)]), "The nation sets these and looks at them again each year."]
 	return {"kind": "card", "title": "The nation's policies", "tag": "not yours to set", "lines": [str(NationPolicy.CHARACTER_NAMES[NationPolicy.get_character(city.nation)]) + "."] + NationPolicy.get_lines(NationPolicy.get_policy(city)), "muted": muted}
 

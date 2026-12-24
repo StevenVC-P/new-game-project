@@ -15,7 +15,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_the_worlds_wars", "test_a_generated_world", "test_guarded_land", "test_an_army_comes", "test_the_town_falls", "test_held_and_paid", "test_an_envoy", "test_a_rising", "test_saves"]:
+	for test: String in ["test_the_worlds_wars", "test_a_generated_world", "test_guarded_land", "test_an_army_comes", "test_the_town_falls", "test_held_and_paid", "test_an_envoy", "test_a_rising", "test_a_nation_founded", "test_its_years", "test_saves"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("World wars validation failed: %d failure(s)" % failure_count)
@@ -204,6 +204,81 @@ func test_a_rising() -> bool:
 	city.defense.resolve_raid()
 	TownFront.advance_month(world, places, 1, 7)
 	_check(int(city.nation["id"]) == old and float(city.defense.front["unrest"]) == 0.0, "and win its old crown back")
+	return true
+
+func rule(places: Array[Dictionary]) -> City:
+	var city: City = places[0]["city"]
+	while city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
+		var more: City = town()
+		var household: Household = more.households[0]
+		household.id = 900 + city.households.size()
+		city.households.append(household)
+	return city
+
+func test_a_nation_founded() -> bool:
+	world = FixedWorldDefinition.build()
+	var places: Array[Dictionary] = border_town("Tarrow Plain", ["peaceable"])
+	var city: City = places[0]["city"]
+	_check(OwnNation.get_bar(city) != "", "six families are no nation")
+	rule(places)
+	_check(OwnNation.declare(city, "bronze") and TownFront.is_besieged(city), "under a crown, declaring brings its garrison")
+	TownFront.end_siege(city, true, true)
+	city.defense.end_raid()
+	var worth: float = float(city.resources[NationCoin.COIN]) * NationCoin.get_metal_worth(city)
+	TownFront.advance_month(world, places, 1, 6)
+	var region: WorldMapData.Region = world.get_region(int(places[0]["region"]))
+	_check(OwnNation.is_ruled(city) and city.nation["metal"] == "bronze" and region.owner_kingdom_id == int(city.nation["id"]) and city.nation["name"] == "Free Tarrow Plain", "held off, the nation is founded: %s" % city.nation["name"])
+	_check(absf(float(city.resources[NationCoin.COIN]) * NationCoin.get_metal_worth(city) - worth) < worth * 0.1, "and the old coin struck again at its worth")
+	var duty: float = float(NationPolicy.get_policy(city)["duty"])
+	_check(OwnNation.change_law(city, "duty") and float(NationPolicy.get_policy(city)["duty"]) == duty, "a law is announced first")
+	city.construction.day += EconomyBalance.NATION_NOTICE_DAYS
+	NationPolicy.advance_day(city)
+	_check(float(NationPolicy.get_policy(city)["duty"]) != duty, "and then in force")
+	# A second town of the player's on the same land follows it.
+	var second: City = border_town("Tarrow Plain", ["peaceable"])[0]["city"]
+	places.append({"city": second, "region": places[0]["region"], "position": places[0]["position"]})
+	second.defense.front = city.defense.front.duplicate(true)
+	second.defense.front.erase("own")
+	second.nation = city.nation.duplicate(true)
+	second.nation["policy"]["duty"] = duty
+	OwnNation.share_laws(places)
+	_check(OwnNation.is_seat(city) and not OwnNation.is_seat(second) and not OwnNation.change_law(second, "duty") and NationPolicy.get_policy(second)["duty"] == NationPolicy.get_policy(city)["duty"], "one town is the seat, and the others keep its laws")
+	var pages: String = str(SidebarCommunityPage.build({"city": city})) + str(SidebarTradeCards.build({"city": city}))
+	_check(pages.contains("your nation") and pages.contains("yours to set"), "the pages hand it over")
+	return true
+
+func test_its_years() -> bool:
+	world = FixedWorldDefinition.build()
+	var places: Array[Dictionary] = border_town("Tarrow Plain", ["peaceable"])
+	var city: City = rule(places)
+	for household: Household in city.households:
+		household.contentment = 3
+	OwnNation.declare(city, "iron")
+	TownFront.end_siege(city, true, true)
+	city.defense.end_raid()
+	TownFront.advance_month(world, places, 1, 6)
+	_check(not (city.defense.front["neighbours"] as Array).is_empty(), "it has neighbours")
+	var foe: int = int(city.defense.front["neighbours"][0]["id"])
+	city.households[0].contentment = 3
+	_check(OwnNation.plan(city, "war:%d" % foe) and city.households[0].contentment < 3, "a war of choice, which the peaceable hate")
+	_check(OwnNation.is_at_war(city) and OwnNation.plan(city, "fighters") and int(city.defense.front["help"][OwnNation.get_key(city)]) > 0, "its fighters go")
+	var won: int = 0
+	for year in range(2, 14):
+		TownFront.advance_month(world, places, year, 1)
+		city.defense.front["siege"] = {}
+		OwnNation.plan(city, "war:%d" % foe)
+		city.defense.front["help"][OwnNation.get_key(city)] = 4
+		won = maxi(won, int(city.defense.front["lands"]))
+	var strong: Dictionary = city.defense.front["neighbours"][0]
+	_check(OwnNation.describe_odds(strong, 0) != OwnNation.describe_odds(strong, 8), "fighters change how a war looks: %s, %s" % [OwnNation.describe_odds(strong, 0), OwnNation.describe_odds(strong, 8)])
+	_check(won > 0, "over the years it wins land: %d" % won)
+	_check(OwnNation.get_income(city) > 0.0 or int(city.defense.front["lands"]) == 0, "which pays")
+	var restored: City = GameState.restore_city(str_to_var(var_to_str(GameState.capture_city(city))))
+	var shown: Array = world.regions.map(func(region: WorldMapData.Region) -> int: return region.owner_kingdom_id)
+	world = FixedWorldDefinition.build()
+	places[0]["city"] = restored
+	TownFront.redraw(world, places, 13)
+	_check(shown == world.regions.map(func(region: WorldMapData.Region) -> int: return region.owner_kingdom_id) and world.get_kingdom(int(restored.nation["id"])) != null, "a loaded game has the nation and its borders again")
 	return true
 
 func test_saves() -> bool:
