@@ -480,6 +480,7 @@ func test_c3b_off_plays_as_before() -> void:
 	var defense: Dictionary = saved["defense"]
 	_check(not bool(defense["battles"]) and (defense["battle_reports"] as Array).is_empty() and int(defense["wounded"]) + int(defense["killed"]) == 0, "nor do battles, off")
 	_check(defense["drill"] == "none" and not bool(defense["musters"]) and (defense["mustered_household_ids"] as Array).is_empty() and (defense["drilling_household_ids"] as Array).is_empty(), "and no one drills")
+	_check(not bool(defense["pays"]) and defense["raid_kind"] == "" and int(defense["tribute_day"]) == -1 and (defense["tradition"] as Dictionary).is_empty(), "nor is anyone paid, or known for a way of fighting")
 	for key: String in Reference.SprintAddedFields.DEFENSE:
 		defense.erase(key)
 	for household: Dictionary in saved["households"]:

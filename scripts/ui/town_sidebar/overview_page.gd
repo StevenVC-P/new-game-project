@@ -313,11 +313,18 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			lines.append("The militia is called: %d families have left their work." % city.defense.called_household_ids.size())
 		if TownBattle.is_on(city):
 			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and the band takes what it can carry.")
+			lines.append(str(EconomyBalance.BATTLE_BANDS[city.defense.get_kind()]["says"]))
+			var tribute: Dictionary = city.defense.get_tribute()
+			if tribute.is_empty():
+				lines.append("The community has too little food or coin of its own to pay them to go.")
+			else:
+				buttons.append({"text": "Pay them to go: %d %s" % [int(tribute["amount"]), tribute["good"]], "action": {"action": "train", "buy_off": true}})
+				lines.append("Paid, they go and no one is hurt. Other bands will hear of it for a year, and proud families will be ashamed.")
 		cards.append(make_card(95, SP.TONE_ALERT, "Bandits on the road", lines, buttons))
 	if not city.defense.battle_reports.is_empty():
 		var report: Dictionary = city.defense.battle_reports.back()
 		if city.construction.day - int(report["day"]) <= EconomyBalance.BATTLE_CARD_DAYS:
-			cards.append(make_card(60, SP.TONE_GOOD if bool(report["won"]) else SP.TONE_CAUTION, "Bandits driven off" if bool(report["won"]) else "Bandits raided the town", TownBattle.get_lines(report), []))
+			cards.append(make_card(60, SP.TONE_GOOD if bool(report["won"]) else SP.TONE_CAUTION, TownBattle.name_band(report) + (" driven off" if bool(report["won"]) else " raided the town"), TownBattle.get_lines(report), []))
 
 	var leaving: int = int(resources.get("households_considering_departure", 0))
 	if leaving > 0:

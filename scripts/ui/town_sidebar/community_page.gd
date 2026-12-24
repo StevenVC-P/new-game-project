@@ -46,6 +46,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_stores(city))
 	if TownBattle.is_on(city) and city.defense.has_map():
 		blocks.append({"kind": "heading", "text": "Watch and militia"})
+		blocks.append({"kind": "card", "title": "How this town fights", "lines": FightingTradition.get_lines(city) + WarCulture.get_lines(city), "muted": ["Families fight as they live. A way of fighting that shows itself for three years or fights earns a name."]})
 		blocks.append(get_training_card(city))
 	if city.social.enabled:
 		blocks.append_array(get_customs(city))
@@ -61,13 +62,17 @@ static func get_training_card(city: City) -> Dictionary:
 	for stance: String in MilitarySkill.STANCES:
 		buttons.append({"text": "Watch: %s" % ("no drill" if stance == MilitarySkill.NO_DRILL else stance), "toggle": true, "active": defense.drill == stance, "action": {"action": "train", "drill": stance}})
 	buttons.append({"text": "Militia musters: %s" % ("on" if defense.musters else "off"), "toggle": true, "active": defense.musters, "action": {"action": "train", "musters": not defense.musters}})
+	if NationCoin.is_on(city):
+		buttons.append({"text": "Pay those who serve: %s" % ("yes" if defense.pays else "no"), "toggle": true, "active": defense.pays, "action": {"action": "train", "pays": not defense.pays}})
 	var posts: int = defense.get_watch_posts_kept()
 	var lines: Array = [MilitarySkill.describe_stance(defense.drill) if posts > 0 else "No family keeps a watch post, so there is no watch to drill."]
 	lines.append("The %d militia families leave their work for the first %d days of each season." % [EconomyBalance.MILITIA_FAMILIES, EconomyBalance.MILITARY_MUSTER_DAYS] if defense.musters else "The militia does not muster in peace.")
+	if defense.pays and NationCoin.is_on(city):
+		lines.append("The community's chest pays %s to each who fights, and %s for a muster." % [NationCoin.name_amount(city, NationCoin.to_coins(city, EconomyBalance.WAR_PAY_FIGHT)), NationCoin.name_amount(city, NationCoin.to_coins(city, EconomyBalance.WAR_PAY_MUSTER))])
 	for household: Household in city.households:
 		if MilitarySkill.is_trained(household):
 			lines.append("%s knows %s." % [city.get_household_label(household.id), MilitarySkill.describe(city, household)])
-	return {"kind": "card", "title": "Training", "lines": lines.slice(0, 8), "buttons": buttons, "columns": 2, "muted": ["Drill uses up arrows and wears arms. Without arms, families only learn to hold a line. Hard-working and leisure-loving families resent musters."]}
+	return {"kind": "card", "title": "Training", "lines": lines.slice(0, 8), "buttons": buttons, "columns": 2, "muted": ["Drill uses up arrows and wears arms. Without arms, families only learn to hold a line. Hard-working and leisure-loving families resent musters they aren't paid for; peaceable ones resent them all."]}
 
 # --- Policies (TownPolicies, POL1a) ---------------------------------------------------------------
 

@@ -14,6 +14,9 @@ extends RefCounted
 # A town's fighters are one from each family on guard: the watch posts' keepers and the called-up militia.
 # They take up the best arms the town holds (assign), each what it is best with (MilitarySkill). The fallen are given back to their
 # families by WarWounds.
+#
+# Each of the town's fighters brings its family's ways (WarCulture), averaged over its cohort as a "temper".
+# Bands come in kinds (EconomyBalance.BATTLE_BANDS).
 
 const META: String = "town_battles"
 const STATS: Array[String] = ["attack", "volley", "def_melee", "def_ranged", "def_charge", "armour_pierce", "siege", "speed", "carry", "ammo_use", "charge"]
@@ -27,7 +30,7 @@ static func is_on(city: City) -> bool:
 
 # One fighter: its role from the arm in its hand, its stats from the role, the rest of its kit and its practice.
 static func make_fighter(role: String, kit: Array[String], household_id: int = -1, skill: float = 1.0, band: String = "") -> Dictionary:
-	var fighter: Dictionary = {"role": role, "household_id": household_id, "armour": 0.0, "shield": kit.has("shields"), "skill": band if band != "" else MilitarySkill.BANDS[1 if skill > 1.0 else 0], "gear": kit, "bareback": false}
+	var fighter: Dictionary = {"role": role, "household_id": household_id, "armour": 0.0, "shield": kit.has("shields"), "skill": band if band != "" else MilitarySkill.BANDS[1 if skill > 1.0 else 0], "gear": kit, "bareback": false, "temper": {}}
 	for stat: String in STATS:
 		fighter[stat] = float(EconomyBalance.BATTLE_ROLES[role][stat])
 	for good: String in kit:
@@ -45,7 +48,7 @@ static func make_cohorts(fighters: Array[Dictionary]) -> Array[Dictionary]:
 	for fighter: Dictionary in fighters:
 		var key: String = "%s|%s|%s" % [fighter["role"], fighter["kit"], fighter["skill"]]
 		if not by_key.has(key):
-			var cohort: Dictionary = {"role": fighter["role"], "kit": fighter["kit"], "skill": fighter["skill"], "count": 0, "shields": 0, "household_ids": [], "armour": 0.0}
+			var cohort: Dictionary = {"role": fighter["role"], "kit": fighter["kit"], "skill": fighter["skill"], "count": 0, "shields": 0, "household_ids": [], "armour": 0.0, "temper": WarCulture.make_temper()}
 			for stat: String in STATS:
 				cohort[stat] = 0.0
 			by_key[key] = cohort
@@ -55,6 +58,9 @@ static func make_cohorts(fighters: Array[Dictionary]) -> Array[Dictionary]:
 		(into["household_ids"] as Array).append(fighter["household_id"])
 		for stat: String in STATS + (["armour"] as Array[String]):
 			into[stat] = float(into[stat]) + float(fighter[stat])
+		# A factor's average, one fighter at a time: exactly 1.0 where no one has a temper.
+		for part: String in WarCulture.PARTS:
+			into["temper"][part] = float(into["temper"][part]) + (float((fighter["temper"] as Dictionary).get(part, 1.0)) - float(into["temper"][part])) / float(into["count"])
 	var cohorts: Array[Dictionary] = []
 	for cohort: Dictionary in by_key.values():
 		for stat: String in STATS + (["armour"] as Array[String]):
@@ -70,29 +76,33 @@ static func make_cohorts(fighters: Array[Dictionary]) -> Array[Dictionary]:
 static func make_side(fighters: Array[Dictionary], defence: float, breaks_at: float, arrows: int) -> Dictionary:
 	return {"cohorts": make_cohorts(fighters), "defence": defence, "breaks_at": breaks_at, "arrows": arrows, "arrows_spent": 0, "broke": false, "fortune": 1.0}
 
-# A gang of so many, in the shares of BATTLE_BAND_ROLES (the largest remainders first).
-static func make_band(strength: int) -> Dictionary:
-	var roles: Array = EconomyBalance.BATTLE_BAND_ROLES.keys()
+# A gang of so many, in the shares of its kind's roles (the largest remainders first).
+static func make_band(strength: int, kind: String = "outlaws") -> Dictionary:
+	var gang: Dictionary = EconomyBalance.BATTLE_BANDS[kind]
+	var shares: Dictionary = gang["roles"]
+	var kit: Array[String] = []
+	kit.assign(gang["kit"])
+	var roles: Array = shares.keys()
 	var counts: Dictionary = {}
 	var left: int = strength
 	for role: String in roles:
-		counts[role] = int(floor(float(EconomyBalance.BATTLE_BAND_ROLES[role]) * strength))
+		counts[role] = int(floor(float(shares[role]) * strength))
 		left -= int(counts[role])
 	while left > 0:
 		var most: String = roles[0]
 		for role: String in roles:
-			if float(EconomyBalance.BATTLE_BAND_ROLES[role]) * strength - float(counts[role]) > float(EconomyBalance.BATTLE_BAND_ROLES[most]) * strength - float(counts[most]) + 0.0001:
+			if float(shares[role]) * strength - float(counts[role]) > float(shares[most]) * strength - float(counts[most]) + 0.0001:
 				most = role
 		counts[most] = int(counts[most]) + 1
 		left -= 1
 	var fighters: Array[Dictionary] = []
 	for role: String in roles:
 		for _one in range(int(counts[role])):
-			fighters.append(make_fighter(role, []))
-	return make_side(fighters, 1.0, EconomyBalance.BATTLE_BAND_BREAKS, strength * EconomyBalance.ARMS_ARROWS_A_FIGHT)
+			fighters.append(make_fighter(role, kit, -1, float(gang["skill"])))
+	return make_side(fighters, 1.0, float(gang["breaks"]), strength * EconomyBalance.ARMS_ARROWS_A_FIGHT)
 
 # The town's own: a fighter for each kept post and each family called up.
-static func make_defenders(city: City) -> Dictionary:
+static func make_defenders(city: City, paid: bool = false) -> Dictionary:
 	var militia: Array[int] = []
 	for household_id: int in city.defense.called_household_ids:
 		var household: Household = city.get_household_by_id(household_id)
@@ -100,16 +110,19 @@ static func make_defenders(city: City) -> Dictionary:
 			militia.append(household_id)
 	var arrows: int = ProductLines.get_stock(city, TownArms.ARROWS) if ProductLines.is_on(city) else 0
 	var fighters: Array[Dictionary] = assign(city, city.defense.get_keepers(), militia)
+	var culture: Dictionary = WarCulture.prepare(city, fighters, paid)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
 		steady += MilitarySkill.get_level(city, city.get_household_by_id(fighter["household_id"]), MilitarySkill.FORMATION) / float(fighters.size())
-	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, EconomyBalance.BATTLE_HOME_BREAKS + EconomyBalance.MILITARY_STEADY * steady, arrows)
+	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, EconomyBalance.BATTLE_HOME_BREAKS + EconomyBalance.MILITARY_STEADY * steady + float(culture["steady"]), arrows)
+	side["told"] = culture["told"]
+	side["shown"] = FightingTradition.find(city, fighters)
 	side["carried"] = get_gear(fighters)
 	side["idle_bows"] = arrows <= 0 and ProductLines.is_on(city) and TownArms.get_kind("bow").any(func(bow: String) -> bool: return ProductLines.get_stock(city, bow) > 0)
 	return side
 
-# Who takes up what, of the best the town holds. Posts man the engines. Up to half shoot, more where there are
-# not hand weapons for the rest: the best shots. The others make the line and have first pick of arms and
+# Who takes up what, of the best the town holds. Posts man the engines. Up to half shoot, two in three in a
+# town known for its shooting, more where there are not hand weapons for the rest: the best shots. The others make the line and have first pick of arms and
 # armour, and those of them who can ride take the horses. A keeper always has at least the post's own spear.
 static func assign(city: City, keepers: Array[int], militia: Array[int]) -> Array[Dictionary]:
 	var number: int = keepers.size() + militia.size()
@@ -133,7 +146,7 @@ static func assign(city: City, keepers: Array[int], militia: Array[int]) -> Arra
 			crew.append(person)
 		else:
 			others.append(person)
-	var shooters: Array[Dictionary] = pick_best(city, others, [MilitarySkill.ARCHERY, MilitarySkill.CROSSBOW], mini((hands["bow"] as Array).size(), maxi(number / 2, number - (hands["weapon"] as Array).size())), false)
+	var shooters: Array[Dictionary] = pick_best(city, others, [MilitarySkill.ARCHERY, MilitarySkill.CROSSBOW], mini((hands["bow"] as Array).size(), maxi(number * 2 / 3 if ["bowmen", "crossbows"].has(FightingTradition.get_id(city)) else number / 2, number - (hands["weapon"] as Array).size())), false)
 	for index in range(shooters.size()):
 		shooters[index]["tool"] = hands["bow"][index]
 	var line: Array[Dictionary] = others.filter(func(person: Dictionary) -> bool: return not shooters.has(person))
@@ -229,7 +242,7 @@ static func fight(attackers: Dictionary, defenders: Dictionary, posts: int, grou
 	var had_cover: bool = cover > 0.0
 	# Each side has its day, good or bad: blow by blow, luck would even out and the odds decide every fight.
 	for side: Dictionary in [attackers, defenders]:
-		side["fortune"] = 1.0 + rng.randf_range(-EconomyBalance.BATTLE_FORTUNE, EconomyBalance.BATTLE_FORTUNE)
+		side["fortune"] = 1.0 + rng.randf_range(-EconomyBalance.BATTLE_FORTUNE, EconomyBalance.BATTLE_FORTUNE) * get_temper(side, "luck")
 
 	# 1. The volley.
 	defenders["defence"] = home * (1.0 + cover)
@@ -265,8 +278,9 @@ static func fight(attackers: Dictionary, defenders: Dictionary, posts: int, grou
 	# gives up if it has lost the larger share.
 	var rounds: int = 0
 	while rounds < EconomyBalance.BATTLE_ROUNDS and not check_break(attackers) and not check_break(defenders):
-		on_town = strike(attackers, defenders, "melee", "attack", "def_melee", EconomyBalance.BATTLE_MELEE_PACE, ground, rng)
-		on_band = strike(defenders, attackers, "melee", "attack", "def_melee", EconomyBalance.BATTLE_MELEE_PACE, ground, rng)
+		var blow: String = "clash" if rounds == 0 else "grind"
+		on_town = strike(attackers, defenders, "melee", "attack", "def_melee", EconomyBalance.BATTLE_MELEE_PACE, ground, rng, blow)
+		on_band = strike(defenders, attackers, "melee", "attack", "def_melee", EconomyBalance.BATTLE_MELEE_PACE, ground, rng, blow)
 		fall(attackers, on_band)
 		fall(defenders, on_town)
 		rounds += 1
@@ -284,6 +298,7 @@ static func fight(attackers: Dictionary, defenders: Dictionary, posts: int, grou
 	# 5. The pursuit: the broken side loses a few more to whoever is faster.
 	var broken: Dictionary = attackers if won else defenders
 	var speed: float = get_mean(defenders if won else attackers, "speed") / maxf(0.1, get_mean(broken, "speed"))
+	speed *= get_temper(defenders if won else attackers, "pursuit") / get_temper(broken, "escape")
 	for cohort: Dictionary in broken["cohorts"]:
 		cohort["standing"] = float(cohort["standing"]) * (1.0 - EconomyBalance.BATTLE_PURSUIT * clampf(speed, 0.0, 2.0))
 	defenders["defence"] = home
@@ -294,6 +309,13 @@ static func get_mean(side: Dictionary, stat: String) -> float:
 	for cohort: Dictionary in side["cohorts"]:
 		total += float(cohort["standing"]) * float(cohort[stat])
 	return total / maxf(0.001, get_standing(side))
+
+# The mean over those standing of one part of their temper.
+static func get_temper(side: Dictionary, part: String) -> float:
+	var shift: float = 0.0
+	for cohort: Dictionary in side["cohorts"]:
+		shift += float(cohort["standing"]) * (float(cohort["temper"][part]) - 1.0)
+	return 1.0 + shift / maxf(0.001, get_standing(side))
 
 static func check_break(side: Dictionary) -> bool:
 	if get_lost_share(side) >= float(side["breaks_at"]):
@@ -311,8 +333,9 @@ static func loose(side: Dictionary) -> float:
 	side["arrows_spent"] = spent
 	return float(spent) / float(wanted)
 
-# What each of the other side's cohorts loses to this one's blows, spread over them by how many stand.
-static func strike(by: Dictionary, on: Dictionary, phase: String, attack: String, defence: String, pace: float, ground: String, rng: RandomNumberGenerator) -> Array[float]:
+# What each of the other side's cohorts loses to this one's blows, spread over them by how many stand. `blow` is
+# the part of the strikers' temper it calls on, the phase itself when "".
+static func strike(by: Dictionary, on: Dictionary, phase: String, attack: String, defence: String, pace: float, ground: String, rng: RandomNumberGenerator, blow: String = "") -> Array[float]:
 	var luck: float = float(by["fortune"]) * (1.0 + rng.randf_range(-EconomyBalance.BATTLE_LUCK, EconomyBalance.BATTLE_LUCK))
 	var losses: Array[float] = []
 	var standing: float = maxf(0.001, get_standing(on))
@@ -321,8 +344,8 @@ static func strike(by: Dictionary, on: Dictionary, phase: String, attack: String
 		for cohort: Dictionary in by["cohorts"]:
 			var power: float = float(cohort["standing"]) * float(cohort[attack]) * (float(cohort["charge"]) if phase == "charge" and attack == "attack" else 1.0)
 			var turned: float = float(target["armour"]) * (1.0 - float(cohort["armour_pierce"]))
-			loss += power * get_factor(phase, cohort, target, ground) * (1.0 - turned)
-		losses.append(loss * float(target["standing"]) / standing / (float(target[defence]) * float(on["defence"])) * pace * luck)
+			loss += power * get_factor(phase, cohort, target, ground) * float(cohort["temper"][blow if blow != "" else phase]) * (1.0 - turned)
+		losses.append(loss * float(target["standing"]) / standing / (float(target[defence]) * float(on["defence"]) * float(target["temper"]["guard"])) * pace * luck)
 	return losses
 
 static func get_factor(phase: String, by: Dictionary, on: Dictionary, ground: String) -> float:
@@ -363,13 +386,14 @@ static func make_rng(city: City) -> RandomNumberGenerator:
 
 # The band against whoever stands guard. Spends the town's arms, wounds and kills its fighters, takes the loot
 # if the town is beaten, and returns the report, which is plain data and is saved (TownDefense.battle_reports).
-static func resolve_raid(city: City, strength: int) -> Dictionary:
+static func resolve_raid(city: City, strength: int, kind: String = "outlaws") -> Dictionary:
 	var rng: RandomNumberGenerator = make_rng(city)
 	var ground: String = get_ground(city)
 	var posts: int = city.defense.get_keepers().size()
-	var town: Dictionary = make_defenders(city)
-	var band: Dictionary = make_band(strength)
-	var report: Dictionary = {"day": city.construction.day, "strength": strength, "sent": count(town), "ground": ground, "posts": posts, "cover_held": false, "won": false, "why": [], "town": [], "band": [], "arrows": 0, "broken": {}, "loot": {}, "hurt": []}
+	var paid: bool = WarCulture.pay(city, FightingTradition.get_fighting_ids(city) if not city.defense.called_household_ids.is_empty() else city.defense.get_keepers(), EconomyBalance.WAR_PAY_FIGHT)
+	var town: Dictionary = make_defenders(city, paid)
+	var band: Dictionary = make_band(strength, kind)
+	var report: Dictionary = {"day": city.construction.day, "strength": strength, "sent": count(town), "ground": ground, "posts": posts, "cover_held": false, "won": false, "why": [], "town": [], "band": [], "arrows": 0, "broken": {}, "loot": {}, "hurt": [], "kind": kind, "paid": paid, "culture": town["told"] if count(town) > 0 else []}
 	var why: Array[String] = ["No one stood guard."]
 	if count(town) > 0:
 		var outcome: Dictionary = fight(band, town, posts, ground, rng)
@@ -384,7 +408,8 @@ static func resolve_raid(city: City, strength: int) -> Dictionary:
 		(report["band"] as Array).append({"name": name_cohort(cohort), "sent": int(cohort["count"]), "fallen": fallen})
 	if count(town) > 0:
 		report["arrows"] = int(town["arrows_spent"])
-		report["broken"] = TownArms.lose_in_fight(city, town["carried"], int(town["arrows_spent"]))
+		report["broken"] = TownArms.lose_in_fight(city, town["carried"], int(town["arrows_spent"]), EconomyBalance.ARMS_LOST_A_FIGHT * get_temper(town, "gear"))
+		FightingTradition.review(city, town["shown"], false)
 	if not bool(report["won"]):
 		# No more than the raiders still on their feet can bear, or want for their number.
 		report["loot"] = city.defense.take_loot(EconomyBalance.RAID_TAKE_SHARE * float(raiders) / float(maxi(1, strength)), int(float(raiders) * get_mean(band, "carry")))
@@ -400,8 +425,13 @@ static func name_cohort(cohort: Dictionary) -> String:
 
 static func get_headline(report: Dictionary) -> String:
 	if bool(report["won"]):
-		return "Bandits driven off on day %d (band %d, %d on guard)" % [report["day"], report["strength"], report["sent"]]
-	return "Bandits raided on day %d: took %s" % [report["day"], TownDefense.list_loot(report["loot"])]
+		return "%s driven off on day %d (band %d, %d on guard)" % [name_band(report), report["day"], report["strength"], report["sent"]]
+	return "%s raided on day %d: took %s" % [name_band(report), report["day"], TownDefense.list_loot(report["loot"])]
+
+# "Bandits", or whoever they were.
+static func name_band(report: Dictionary) -> String:
+	var kind: String = str(report.get("kind", "outlaws"))
+	return "Bandits" if kind == "outlaws" else str(EconomyBalance.BATTLE_BANDS[kind]["name"]).capitalize()
 
 # The report in a few plain lines: who fought, why it turned, what it cost, and whom.
 static func get_lines(report: Dictionary) -> Array[String]:
@@ -418,6 +448,9 @@ static func get_lines(report: Dictionary) -> Array[String]:
 		lines.append("The town sent %d %s: %s." % [row["sent"], row["name"], ", ".join(fates) if not fates.is_empty() else "all unhurt"])
 	for reason: String in report["why"]:
 		lines.append(reason)
+	lines.append_array(report.get("culture", []))
+	if bool(report.get("paid", false)):
+		lines.append("Those who fought were paid from the community's chest.")
 	var spent: Array[String] = []
 	if int(report["arrows"]) > 0:
 		spent.append("%d arrows shot" % int(report["arrows"]))

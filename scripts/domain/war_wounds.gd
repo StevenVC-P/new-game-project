@@ -66,7 +66,7 @@ static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionar
 
 static func roll_fate(cohort: Dictionary, broke: bool, rng: RandomNumberGenerator) -> String:
 	var roll: float = rng.randf()
-	var killed: float = EconomyBalance.BATTLE_KILLED * (1.0 - float(cohort["armour"])) * (EconomyBalance.BATTLE_KILLED_BROKEN if broke else 1.0)
+	var killed: float = EconomyBalance.BATTLE_KILLED * (1.0 - float(cohort["armour"])) * float(cohort["temper"]["killed"]) * (EconomyBalance.BATTLE_KILLED_BROKEN if broke else 1.0)
 	if roll < killed:
 		return "killed"
 	if roll < killed + EconomyBalance.BATTLE_SEVERE:

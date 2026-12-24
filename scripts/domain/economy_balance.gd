@@ -1623,6 +1623,91 @@ const MILITARY_MUSTER_DAYS: int = 3
 const MILITARY_DRILL_ARROWS: int = 4
 const MILITARY_DRILL_WEAR: float = 0.01
 const MILITARY_MUSTER_RESENTED: int = 1
+# Culture in a fight (WarCulture; M3). What each value makes of a family's fighter: factors on its blows by
+# phase ("volley", "charge", the first round's "clash", the later rounds' "grind"), on what it withstands
+# ("guard"), on its pace after a broken foe and away from a victor ("pursuit", "escape"), on its chance to be
+# killed when it falls ("killed"), on arms broken ("gear") and on how much luck sways it ("luck"); and what it
+# adds to the loss at which its side breaks ("steady"). "when" holds more of the same for a condition
+# (WarCulture.get_conditions). Every value costs something as well as gives it. "ways" says it to the player,
+# "told" in a report.
+const WAR_VALUES: Dictionary = {
+	"martial": {"charge": 1.08, "clash": 1.08, "grind": 1.05, "steady": 0.03, "ways": "strike harder, and grow restless in a long peace", "told": "Martial families met the band blow for blow."},
+	"peaceable": {"charge": 0.92, "clash": 0.92, "grind": 0.95, "steady": -0.03, "killed": 0.85, "ways": "strike softly, and bring their wounded home alive", "told": "Peaceable families had no heart for the fight, but left few dead."},
+	"defenders": {"charge": 0.95, "when": {"home": {"guard": 1.1, "steady": 0.04}, "away": {"clash": 0.9, "grind": 0.9, "steady": -0.05}}, "ways": "stand firm before their own homes, and march out unwillingly", "told": "They fought for their own doors, and stood firm."},
+	"conquerors": {"charge": 1.08, "guard": 0.94, "when": {"away": {"clash": 1.1, "grind": 1.05}}, "ways": "fight best on others' land, and guard their own carelessly", "told": "Would-be conquerors ran out to meet the band and left their cover."},
+	"honor_bound": {"steady": 0.08, "killed": 1.2, "escape": 0.8, "ways": "will not give ground, and die for it", "told": "Honor-bound families would not give ground."},
+	"pragmatic": {"steady": -0.05, "killed": 0.85, "escape": 1.3, "ways": "leave a lost fight early, and live", "told": "Pragmatic families would not die for a store."},
+	"mercenary": {"when": {"paid": {"charge": 1.08, "clash": 1.08, "grind": 1.08, "steady": 0.03}, "unpaid": {"clash": 0.94, "grind": 0.94, "steady": -0.08}}, "ways": "fight well for pay, and poorly without it", "told": "Mercenary families fought for what they were paid."},
+	"shield": {"when": {"together": {"guard": 1.06, "steady": 0.03}, "alone": {"charge": 0.96}}, "ways": "hold a tight line together, and are lost alone", "told": "Families of the shield held the line together."},
+	"communal_labor": {"when": {"together": {"guard": 1.08}, "alone": {"clash": 0.94, "steady": -0.02}}, "ways": "cover each other in a line, and falter alone", "told": "They worked as one, shield by shield."},
+	"solitary": {"charge": 1.08, "volley": 1.04, "grind": 0.94, "ways": "start fiercely, and tire of a long fight", "told": "Each fought alone: fierce at first, then tiring."},
+	"surging": {"charge": 1.12, "clash": 1.1, "grind": 0.9, "ways": "win in the first rush or not at all", "told": "They threw all they had into the first rush."},
+	"steady": {"luck": 0.7, "gear": 0.8, "grind": 1.05, "charge": 0.94, "ways": "are slow to strike, sure to last, and careful of their arms", "told": "Steady hands wore the band down."},
+	"perfectionist": {"volley": 1.05, "gear": 0.7, "luck": 0.85, "charge": 0.94, "ways": "are exact, slow, and keep their arms whole", "told": "Every blow was placed with care."},
+	"expedient": {"charge": 1.05, "gear": 1.25, "ways": "are quick, and hard on their arms", "told": "They fought with whatever came to hand, and broke much of it."},
+	"forest": {"when": {"woods": {"volley": 1.12, "charge": 1.08, "guard": 1.05}, "open": {"grind": 0.95}}, "ways": "ambush among trees, and dislike open ground", "told": "The band was met among the trees by people who knew them."},
+	"open_country": {"when": {"open": {"charge": 1.06, "pursuit": 1.15}, "woods": {"volley": 0.94, "clash": 0.95}}, "ways": "fight best where they can see far", "told": "On open ground they saw the band coming and ran it down."},
+	"road": {"pursuit": 1.3, "escape": 1.2, "guard": 0.96, "ways": "chase and slip away well, and hold a place badly", "told": "People of the road ran the fight, rather than stood it."},
+	"forge_bench": {"gear": 0.75, "when": {"engines": {"volley": 1.1}, "ill_armed": {"steady": -0.03}}, "ways": "keep arms and engines sound, and scorn to fight ill-armed", "told": "Makers of arms kept theirs whole."},
+	"cautious": {"guard": 1.06, "charge": 0.92, "killed": 0.9, "pursuit": 0.8, "ways": "keep under cover, and never chase", "told": "They kept to cover and let the band come."},
+	"daring": {"charge": 1.14, "clash": 1.04, "killed": 1.2, "pursuit": 1.2, "ways": "rush in, chase hard, and lose more lives", "told": "Daring families rushed the band."},
+	"omen_watchers": {"when": {"won_last": {"steady": 0.06}, "lost_last": {"steady": -0.07}}, "ways": "take heart from a victory, and lose it after a defeat", "told": "They remembered how the last fight went, and read this one by it."},
+}
+# A value held strongly counts this much more; the most all of a family's values change one thing, and the most
+# they and its neighbours change where a side breaks; what each point of friendship or grudge between those
+# standing together adds to that; the share of a side that must stand together to fight as one.
+const WAR_VALUE_STRONG: float = 1.5
+const WAR_VALUE_CAP: Array[float] = [0.75, 1.3]
+const WAR_STEADY_CAP: float = 0.15
+const WAR_BOND: float = 0.02
+const WAR_TOGETHER: float = 0.5
+# Long peace: days after which a town that has neither fought nor mustered bores its martial families, each season.
+const WAR_PEACE_DAYS: int = 1080
+# Pay for each fighter, in food's worth: for a fight, and for a season's muster.
+const WAR_PAY_FIGHT: float = 30.0
+const WAR_PAY_MUSTER: float = 10.0
+# Who a band is (TownDefense.raid_kind): what it is called, how often it comes against the others and how much
+# oftener in a year of that nation's trouble, its roles, kit and practice, where it breaks, and what it takes
+# to send it off for each of its number, in food. "herds" bands come only in horse country.
+const BATTLE_BANDS: Dictionary = {
+	"outlaws": {"name": "outlaws", "odds": 5, "event": "", "roles": BATTLE_BAND_ROLES, "kit": [], "skill": 1.0, "breaks": BATTLE_BAND_BREAKS, "tribute": 50, "says": "Outlaws: quick and lightly armed."},
+	"hungry": {"name": "hungry folk", "odds": 2, "event": "poor_harvest", "roles": {"hearth_levy": 0.75, "skirmishers": 0.25}, "kit": [], "skill": 0.9, "breaks": 0.3, "tribute": 20, "says": "Hungry folk with farm tools: they break easily, and little would send them off."},
+	"deserters": {"name": "deserters", "odds": 1, "event": "war", "roles": {"spear_levy": 0.5, "footmen": 0.25, "archers": 0.25}, "kit": ["shields"], "skill": 1.2, "breaks": 0.45, "tribute": 80, "says": "Deserters from a war: shielded, drilled and stubborn."},
+	"riders": {"name": "raiding riders", "odds": 2, "event": "", "herds": true, "roles": {"light_horse": 0.6, "skirmishers": 0.4}, "kit": [], "skill": 1.0, "breaks": 0.35, "tribute": 60, "says": "Riders: fast on open ground, and helpless against spears."},
+}
+const BATTLE_BAND_EVENT_ODDS: int = 5
+# A town that paid a band off is thought soft: bands come this much oftener for so many days. What the families
+# who hold with it, or are shamed by it, gain or lose in contentment.
+const TRIBUTE_TEMPTS: float = 1.5
+const TRIBUTE_DAYS: int = 360
+const TRIBUTE_FELT: int = 1
+const TRIBUTE_SHAMES: Array[String] = ["honor_bound", "martial", "proud", "vindication"]
+const TRIBUTE_SUITS: Array[String] = ["peaceable", "pragmatic", "cautious"]
+# Fighting traditions (FightingTradition): the name a town's way of fighting earns. "roles" and "values" are
+# what its fighters must be and hold, "skill" what they must be practised in, "ground" where. "arms" are what
+# it goes on keeping spare. A name only describes: it changes no blow.
+const WAR_TRADITIONS: Dictionary = {
+	"shieldwall": {"name": "the Hearth Shieldwall", "roles": ["spear_levy"], "kit": "shields", "values": ["communal_labor", "defenders", "shield"], "skill": "formation", "ground": [], "arms": ["spears", "shields"], "says": "neighbours behind one wall of shields"},
+	"bowmen": {"name": "the Woodland Bowmen", "roles": ["archers"], "values": ["forest", "cautious", "solitary"], "skill": "archery", "ground": ["woods", "hills"], "arms": ["bows", "arrows"], "says": "hunters who fight from the trees"},
+	"lancers": {"name": "the Road Lancers", "roles": ["light_horse", "heavy_horse"], "values": ["road", "daring", "open_country"], "skill": "riding", "ground": ["open"], "arms": ["horses", "harness"], "says": "riders who meet trouble far from home"},
+	"ironline": {"name": "the Ironline", "roles": ["footmen"], "kit": "armour", "values": ["forge_bench", "perfectionist", "steady"], "skill": "bladework", "ground": [], "arms": ["weapons", "mail"], "says": "smiths' families in their own iron"},
+	"crossbows": {"name": "the Guild Crossbows", "roles": ["crossbowmen"], "values": ["town_loving", "perfectionist", "lettered", "steady"], "skill": "crossbow", "ground": [], "arms": ["crossbows", "arrows"], "says": "townsfolk who shoot by rule and count"},
+	"engineers": {"name": "the Engine Wardens", "roles": ["engine_crew"], "values": ["forge_bench", "curious", "lettered"], "skill": "siegecraft", "ground": [], "arms": ["ballistas"], "says": "makers who guard the town with machines"},
+	"company": {"name": "the Free Company", "roles": [], "values": ["mercenary", "coin_minded"], "skill": "", "ground": [], "paid": true, "arms": ["weapons"], "says": "fighters who serve for pay"},
+	"rush": {"name": "the Red Rush", "roles": ["hearth_levy", "footmen", "spear_levy"], "values": ["daring", "surging", "martial", "conquerors"], "skill": "formation", "ground": [], "arms": ["weapons"], "says": "families who win in the first rush"},
+	"oath": {"name": "the Oathkept", "roles": ["hearth_levy", "footmen", "spear_levy"], "values": ["honor_bound", "ancestral", "proud"], "skill": "formation", "ground": [], "arms": ["shields"], "says": "families sworn never to give ground"},
+	"hillfolk": {"name": "the Hill Watch", "roles": ["archers", "spear_levy", "hearth_levy"], "values": ["rooted", "defenders", "cautious"], "skill": "formation", "ground": ["hills"], "arms": ["bows", "spears"], "says": "rooted families on ground they know"},
+}
+# The share of a town's fighters who must have the role, and hold one of the values, and the mean skill of those
+# in the role. Years, and fights, that show it, until it is named; the most that count, so that a strong one
+# takes as many to be forgotten; spare arms of its kind the town keeps; the pride of the fighters' families.
+const TRADITION_ROLE: float = 0.3
+const TRADITION_VALUE: float = 0.5
+const TRADITION_SKILL: float = 0.15
+const TRADITION_NAMED: int = 3
+const TRADITION_MOST: int = 6
+const TRADITION_SPARES: int = 3
+const TRADITION_PRIDE: int = 1
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

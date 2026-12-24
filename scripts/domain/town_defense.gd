@@ -50,6 +50,13 @@ var drill: String = MilitarySkill.NO_DRILL
 var musters: bool = false
 var mustered_household_ids: Array[int] = []
 var drilling_household_ids: Array[int] = []
+# Whether the community pays those who fight and muster, in the nation's coin (WarCulture.pay); who the band on
+# the road is ("" plain bandits; EconomyBalance.BATTLE_BANDS); the day the town last paid one off, -1 never; and
+# what the town is known for in a fight (FightingTradition).
+var pays: bool = false
+var raid_kind: String = ""
+var tribute_day: int = -1
+var tradition: Dictionary = {}
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -68,6 +75,8 @@ func advance_day() -> void:
 	WarWounds.advance_day(city)
 	if TownBattle.is_on(city):
 		MilitarySkill.advance_day(city)
+		WarCulture.advance_day(city)
+		FightingTradition.advance_day(city)
 	var today: int = city.construction.day
 	if is_band_coming():
 		if today >= raid_day:
@@ -79,15 +88,35 @@ func advance_day() -> void:
 	if rng.randf() < get_monthly_chance():
 		raid_day = today + EconomyBalance.BANDIT_WARNING_DAYS
 		raid_strength = clampi(roundi(EconomyBalance.BANDIT_BASE_STRENGTH * get_temptation()) + rng.randi_range(0, 1), 1, EconomyBalance.BANDIT_MAX_STRENGTH)
+		raid_kind = choose_kind(today) if TownBattle.is_on(city) else ""
 
 func make_rng(today: int) -> RandomNumberGenerator:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), today, "bandits"])
 	return rng
 
-# A band's monthly chance: by how the town is reached, times how tempting its stores are.
+# Who the band is, from its own seed: hunger and war in the nation send their own kinds, and riders come only
+# through horse country.
+func choose_kind(today: int) -> String:
+	var odds: Dictionary = {}
+	var total: int = 0
+	for kind: String in EconomyBalance.BATTLE_BANDS:
+		var gang: Dictionary = EconomyBalance.BATTLE_BANDS[kind]
+		if bool(gang.get("herds", false)) and (HorseCountry.get_level(city) != HorseCountry.HERDS or TownBattle.get_ground(city) != "open"):
+			continue
+		odds[kind] = int(gang["odds"]) + (EconomyBalance.BATTLE_BAND_EVENT_ODDS if gang["event"] != "" and str(city.nation.get("event", "")) == gang["event"] else 0)
+		total += int(odds[kind])
+	var pick: int = posmod(hash([city.founding_seed, int(city.tile.x), int(city.tile.y), today, "band"]), total)
+	for kind: String in odds:
+		pick -= int(odds[kind])
+		if pick < 0:
+			return kind
+	return ""
+
+# A band's monthly chance: by how the town is reached, times how tempting its stores are, and more for a while
+# after it has paid one off.
 func get_monthly_chance() -> float:
-	return float(EconomyBalance.BANDIT_MONTHLY_CHANCE.get(city.trade.get_link(), 0.0)) * get_temptation()
+	return float(EconomyBalance.BANDIT_MONTHLY_CHANCE.get(city.trade.get_link(), 0.0)) * get_temptation() * (EconomyBalance.TRIBUTE_TEMPTS if tribute_day >= 0 and city.construction.day - tribute_day < EconomyBalance.TRIBUTE_DAYS else 1.0)
 
 # The stores' worth in grain against TEMPTING_STORE_GRAIN, within limits.
 func get_temptation() -> float:
@@ -116,12 +145,50 @@ func get_guard() -> int:
 func is_called_up(household_id: int) -> bool:
 	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id))
 
-# The player's training policy, from the Community page: {"drill": stance} or {"musters": bool}.
+# The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
+# {"pays": bool} or {"buy_off": true}.
 func set_training(change: Dictionary) -> void:
 	if MilitarySkill.STANCES.has(change.get("drill", "")):
 		drill = change["drill"]
 	if change.has("musters"):
 		musters = bool(change["musters"])
+	if change.has("pays"):
+		pays = bool(change["pays"])
+	if change.has("buy_off"):
+		buy_off()
+
+# What would send the band off, from the community's own goods: food if it has enough, else coin. {} when it
+# has neither.
+func get_tribute() -> Dictionary:
+	var worth: int = raid_strength * int(EconomyBalance.BATTLE_BANDS[get_kind()]["tribute"])
+	if TownLedger.get_community(city, "food") >= worth:
+		return {"good": "food", "amount": worth}
+	if NationCoin.is_on(city):
+		var coins: int = NationCoin.to_coins(city, float(worth))
+		if TownLedger.get_community(city, NationCoin.COIN) >= coins:
+			return {"good": NationCoin.COIN, "amount": coins}
+	return {}
+
+func get_kind() -> String:
+	return raid_kind if raid_kind != "" else "outlaws"
+
+# Pays the band to go. No one is hurt; the word gets round, and families take it by their values.
+func buy_off() -> bool:
+	var tribute: Dictionary = get_tribute() if is_band_coming() and TownBattle.is_on(city) else {}
+	if tribute.is_empty():
+		return false
+	city.remove_resource(tribute["good"], int(tribute["amount"]), "tribute")
+	for household: Household in city.households:
+		var felt: int = 0
+		for value: String in EconomyBalance.TRIBUTE_SHAMES:
+			felt -= 1 if HouseholdCharacter.get_strength(household, value) > 0 else 0
+		for value: String in EconomyBalance.TRIBUTE_SUITS:
+			felt += 1 if HouseholdCharacter.get_strength(household, value) > 0 else 0
+		household.contentment = clampi(household.contentment + signi(felt) * EconomyBalance.TRIBUTE_FELT, 0, EconomyBalance.MAX_CONTENTMENT)
+	tribute_day = city.construction.day
+	last_raid_text = "Paid %s to go on day %d: %d %s" % [EconomyBalance.BATTLE_BANDS[get_kind()]["name"], tribute_day, int(tribute["amount"]), tribute["good"]]
+	end_raid()
+	return true
 
 # The player calls up the militia while a band is coming: up to MILITIA_FAMILIES families, those of
 # the shield first, then those with time to spare, then the rest; never the watch post's keepers.
@@ -181,7 +248,7 @@ func resolve_raid() -> void:
 # The raid as a battle (TownBattle).
 func fight_raid() -> void:
 	raids += 1
-	var report: Dictionary = TownBattle.resolve_raid(city, raid_strength)
+	var report: Dictionary = TownBattle.resolve_raid(city, raid_strength, get_kind())
 	if bool(report["won"]):
 		raids_driven_off += 1
 	else:
@@ -227,6 +294,7 @@ func lose_contentment() -> void:
 func end_raid() -> void:
 	raid_day = -1
 	raid_strength = 0
+	raid_kind = ""
 	called_household_ids.clear()
 
 # Sidebar lines: the guard and the last raid. A band on the road is an alert in the top bar
@@ -241,6 +309,8 @@ func get_notices() -> Array[String]:
 		pass
 	elif get_watch_posts_kept() > 0:
 		lines.append("Watch kept: %d post%s" % [get_watch_posts_kept(), "" if get_watch_posts_kept() == 1 else "s"])
+	if FightingTradition.get_id(city) != "":
+		lines.append("Home of %s" % EconomyBalance.WAR_TRADITIONS[FightingTradition.get_id(city)]["name"])
 	if last_raid_text != "":
 		lines.append(last_raid_text)
 	return lines
