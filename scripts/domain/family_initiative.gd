@@ -42,7 +42,7 @@ const SHORTAGE_WEIGHT: float = 4.0
 # deters where the land is poor or the work yields less by nature.
 const LAND_WEIGHT: float = 3.0
 const LAND_SITE_TILES: float = 8.0
-const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot", "iron": "little good ore underfoot, or the trees to burn for it are far off", "ore": "little good ore underfoot"}
+const LAND_REASONS: Dictionary = {"water": "little water in reach to fish", "woods": "little game in reach", "pasture": "little pasture in reach", "timber": "the trees it could fell are far off or few", "stone": "little good stone underfoot", "clay": "little good clay underfoot", "iron": "little good ore underfoot, or the trees to burn for it are far off", "ore": "little good ore underfoot", "mineral": "little to dig underfoot"}
 # A good the town only goes without (wool, for clothing; goods to come) pulls less than what it
 # lives on (the food, wood and tools terms of get_work_desire, 1.5 to 3 each): no one making it,
 # the need it meets going unmet, and each other family already making it.
@@ -808,6 +808,12 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 		if hard_times:
 			GuidingWisdom.record_if_at_stake(city, household, GuidingWisdom.PREPARE, true, score, IMPROVE_THRESHOLD, float(desire["prepare"]))
 		note(city, household, "Keeps to hand work at its %s (%s)" % [name, "; ".join(get_reasons(desire["terms"], false))])
+		return null
+	# The product lines: a workshop built with goods other trades make waits until the town can get them.
+	var needs: Array = LineNeeds.get_options(proper)
+	if LineNeeds.is_locked(city, needs):
+		LineNeeds.note_waiting(city, needs)
+		note(city, household, "Wants to improve its %s, but the town can't get %s" % [name, LineNeeds.describe(needs)])
 		return null
 	# What it builds the proper workplace of (MaterialChoice, sprint S4).
 	var material_choice: Dictionary = MaterialChoice.choose(city, household, proper)

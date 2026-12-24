@@ -37,7 +37,7 @@ const LEGENDS: Dictionary = {
 	SOIL: [["fertile", "Farmland open"], ["field", "Field soil"], ["tired", "Tired soil"]],
 	WATER: [["river", "River"], ["lake", "Lake"], ["sea", "Sea"], ["fished", "Fishers' water"], ["well", "Well (red: crowded)"], ["dry", "Far from water"]],
 	WOODS: [["woods", "Timber"], ["kept", "Kept"], ["clearing", "Marked to clear"], ["felling", "Being felled"]],
-	DEPOSITS: [["stone", "Stone"], ["limestone", "Limestone"], ["clay", "Clay"]],
+	DEPOSITS: [["stone", "Stone"], ["limestone", "Limestone"], ["clay", "Clay"], ["iron", "Iron"], ["copper", "Copper"], ["tin", "Tin"], ["coal", "Coal"], ["salt", "Salt"], ["sand", "Sand"]],
 	PASTURE: [["pasture", "Open pasture"], ["grazed", "Grazed by a fold"]],
 }
 
@@ -402,16 +402,21 @@ static func get_woods_summary(city: City) -> String:
 
 # --- Stone and clay ----------------------------------------------------------------------------
 
-# A deposit tile's kind for the lens: clay, limestone, or other stone; "" for none.
+const OTHER_DEPOSITS: Array[String] = ["iron", "copper", "tin", "coal", "salt", "sand"]
+
+# A deposit tile's kind for the lens; "" for none.
 static func get_deposit_kind(tile: Dictionary) -> String:
 	if TownDeposits.is_deposit(tile, TownDeposits.CLAY):
 		return "clay"
 	if TownDeposits.is_stone(tile):
 		return "limestone" if str(tile.get("stone_kind", "")) == TownDeposits.LIMESTONE else "stone"
+	for kind: String in OTHER_DEPOSITS:
+		if TownDeposits.is_deposit(tile, kind):
+			return kind
 	return ""
 
 static func get_deposit_left(tile: Dictionary, kind: String) -> int:
-	return TownDeposits.get_left(tile, TownDeposits.CLAY if kind == "clay" else TownDeposits.STONE)
+	return TownDeposits.get_left(tile, TownDeposits.STONE if kind == "limestone" else kind)
 
 static func get_deposit_tiles(city: City) -> Dictionary:
 	var tiles: Dictionary = {}
@@ -420,7 +425,7 @@ static func get_deposit_tiles(city: City) -> Dictionary:
 		for x in range(row.size()):
 			var kind: String = get_deposit_kind(row[x])
 			if kind != "":
-				var full: int = TownDeposits.get_units_per_tile(TownDeposits.CLAY if kind == "clay" else TownDeposits.STONE)
+				var full: int = TownDeposits.get_units_per_tile(TownDeposits.STONE if kind == "limestone" else kind)
 				tiles[Vector2i(x, y)] = entry(kind, float(get_deposit_left(row[x], kind)) / float(full))
 	return tiles
 
@@ -436,7 +441,7 @@ static func get_deposit_summary(city: City) -> String:
 	if counts.is_empty():
 		return "Stone & clay: no deposits on this land"
 	var parts: Array[String] = []
-	for kind: String in ["stone", "limestone", "clay"]:
+	for kind: String in ["stone", "limestone", "clay"] + OTHER_DEPOSITS:
 		if counts.has(kind):
 			parts.append("%s %s left in %d tile%s" % [kind, thousands(int(left[kind])), int(counts[kind]), "" if int(counts[kind]) == 1 else "s"])
 	return "Stone & clay: " + "; ".join(parts)

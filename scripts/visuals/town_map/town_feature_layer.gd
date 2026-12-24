@@ -66,6 +66,9 @@ func is_tree_tile(x: int, y: int) -> bool:
 		return true
 	return tile_at(x, y)["has_trees"] == true
 
+# The product lines' deposits show as scattered stones of their own colour (MineralDeposits).
+const DEPOSIT_TINTS: Dictionary = {"coal": Color(0.17, 0.17, 0.19), "copper": Color(0.80, 0.42, 0.20), "tin": Color(0.55, 0.53, 0.66), "salt": Color(0.93, 0.92, 0.90), "sand": Color(0.86, 0.74, 0.46)}
+
 # --- Trees and boulders -----------------------------------------------------------------------
 
 func _draw() -> void:
@@ -95,6 +98,10 @@ func _draw() -> void:
 					elif hash01(h.x, h.y, 30 + k) < float(tree_style["conifer_share"]):
 						kind = 1.0
 					items.append(PackedFloat32Array([kind, position.x, position.y, lerpf(radius.x, radius.y, hash01(h.x, h.y, 40 + k)), hash01(h.x, h.y, 50 + k)]))
+			elif DEPOSIT_TINTS.has(tile.get("resource", "none")) and not tile["occupied"]:
+				for k in range(3):
+					var position: Vector2 = origin + Vector2(0.2 + hash01(h.x, h.y, 61 + k) * 0.6, 0.25 + hash01(h.x, h.y, 71 + k) * 0.55) * unit
+					items.append(PackedFloat32Array([5.0 + DEPOSIT_TINTS.keys().find(tile["resource"]), position.x, position.y, 1.0 + hash01(h.x, h.y, 81 + k) * 1.2, hash01(h.x, h.y, 91 + k)]))
 			elif tile["type"] == "rough":
 				var resource: String = tile.get("resource", "none")
 				var kind: float = 4.0 if resource == "iron" else 3.0
@@ -117,6 +124,8 @@ func _draw() -> void:
 				LandscapePainter.add_scrub(batch, tree_style, position, item[3], item[4])
 			3, 4:
 				LandscapePainter.add_boulder(batch, position, item[3], item[4], int(item[0]) == 4)
+			_:
+				LandscapePainter.add_boulder(batch, position, item[3], item[4], false, DEPOSIT_TINTS.values()[int(item[0]) - 5])
 	batch.flush(self)
 
 # --- Ground details -------------------------------------------------------------------------

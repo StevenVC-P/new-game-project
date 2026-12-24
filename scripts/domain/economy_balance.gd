@@ -1121,7 +1121,7 @@ const FOREST_GROWING_DAYS: int = 270
 # (PRODUCTION: a farm's grain, a toolmaker's tools), a run takes `inputs` and gives `yield` (1 if left
 # out) from `level` up. Better ways come first; a good listed twice has a plain way too, so a missing
 # input never stops it. `food`: food of that kind (TownFood). `land`: what the place must have.
-# `digs`: out of the deposit underfoot. `seasons`: the only ones it is made in.
+# `digs`: that deposit, underfoot; `gathers`: that deposit, from anywhere on the town's land. `seasons`: the only ones it is made in.
 const LINE_RECIPES: Dictionary = {
 	"farm": [{"good": "flax", "level": 1, "land": "fertile", "inputs": {}, "seasons": [1, 2]}, {"good": "fruit", "level": 2, "food": true, "inputs": {}, "seasons": [1, 2]},
 		{"good": "cider", "level": 3, "inputs": {"food": 1}, "yield": 2, "seasons": [2, 3]}, {"good": "honey", "level": 3, "inputs": {}, "seasons": [1, 2]}, {"good": "pickles", "level": 3, "food": true, "inputs": {"salt": 1}, "yield": 6}, {"good": "pickles", "level": 3, "food": true, "inputs": {}, "yield": 4}, {"good": "wine", "level": 3, "inputs": {}, "seasons": [2]}],
@@ -1129,12 +1129,12 @@ const LINE_RECIPES: Dictionary = {
 		{"good": "butter", "level": 3, "food": true, "inputs": {"milk": 3}, "yield": 4}, {"good": "fine_wool", "level": 3, "inputs": {"wool": 2}}, {"good": "felt", "level": 3, "inputs": {"wool": 2}}, {"good": "oxen", "level": 3, "inputs": {"straw": 4}}],
 	"woodcutter": [{"good": "potash", "level": 1, "inputs": {"wood": 2}}, {"good": "pitch", "level": 2, "inputs": {"wood": 2}}, {"good": "charcoal", "level": 2, "inputs": {"wood": 4}},
 		{"good": "resin", "level": 3, "inputs": {"wood": 2}}],
-	"fisher": [{"good": "preserves", "level": 2, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}, {"good": "salt", "level": 2, "land": "salt", "inputs": {}},
+	"fisher": [{"good": "preserves", "level": 2, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}, {"good": "salt", "level": 2, "land": "sea", "inputs": {}},
 		{"good": "salted_fish", "level": 3, "food": true, "inputs": {"food": 8, "salt": 1, "casks": 1}, "yield": 10}, {"good": "salted_fish", "level": 3, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "lamp_oil", "level": 3, "inputs": {"food": 2}}],
 	"hunter": [{"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4},
 		{"good": "fur_coats", "level": 3, "inputs": {"furs": 2}}, {"good": "bows", "level": 3, "inputs": {"wood": 1, "flax": 1}, "yield": 2}, {"good": "bows", "level": 3, "inputs": {"wood": 2}}],
-	"quarry": [{"good": "sand", "level": 2, "inputs": {}}, {"good": "grindstones", "level": 3, "inputs": {"stone_blocks": 2}}],
-	"mine": [{"good": "coal", "level": 1, "land": "coal", "inputs": {}}, {"good": "copper", "level": 1, "land": "copper", "inputs": {}}, {"good": "tin", "level": 2, "land": "tin", "inputs": {}}],
+	"quarry": [{"good": "sand", "level": 2, "land": "sand", "gathers": "sand", "inputs": {}}, {"good": "grindstones", "level": 3, "inputs": {"stone_blocks": 2}}],
+	"mine": [{"good": "coal", "level": 1, "land": "coal", "digs": "coal", "inputs": {}}, {"good": "copper", "level": 1, "land": "copper", "digs": "copper", "inputs": {}}, {"good": "tin", "level": 2, "land": "tin", "digs": "tin", "inputs": {}}, {"good": "salt", "level": 2, "land": "salt", "digs": "salt", "inputs": {}}],
 	"joiner": [{"good": "baskets", "level": 1, "inputs": {"straw": 2}}, {"good": "baskets", "level": 1, "inputs": {"wood": 1}},
 		{"good": "planks", "level": 2, "inputs": {"logs": 1}, "yield": 2}, {"good": "planks", "level": 2, "inputs": {"wood": 2}}, {"good": "beams", "level": 2, "inputs": {"logs": 1}},
 		{"good": "casks", "level": 2, "inputs": {"planks": 1, "pitch": 1}, "yield": 2}, {"good": "casks", "level": 2, "inputs": {"planks": 1}}, {"good": "furniture", "level": 2, "inputs": {"planks": 2}},
@@ -1144,7 +1144,7 @@ const LINE_RECIPES: Dictionary = {
 		{"good": "buckets", "level": 3, "inputs": {"planks": 1, "iron": 1}, "yield": 4}, {"good": "buckets", "level": 3, "inputs": {"planks": 1}, "yield": 2}, {"good": "lacquerware", "level": 3, "inputs": {"planks": 1, "resin": 1}, "yield": 2}, {"good": "treenware", "level": 3, "inputs": {"wood": 1}}, {"good": "mats", "level": 3, "inputs": {"straw": 2}}],
 	"stoneworks": [{"good": "cut_stone", "level": 1, "inputs": {"stone_blocks": 1}}, {"good": "paving_stones", "level": 2, "inputs": {"stone_blocks": 1}, "yield": 2}, {"good": "millstones", "level": 2, "inputs": {"stone_blocks": 3}},
 		{"good": "mortar", "level": 2, "inputs": {"lime": 1, "stone_blocks": 1}, "yield": 2}, {"good": "masonry", "level": 3, "inputs": {"cut_stone": 1, "mortar": 1}}, {"good": "statues", "level": 3, "inputs": {"cut_stone": 1, "tools": 1}}],
-	"potter": [{"good": "bricks", "level": 1, "digs": true, "inputs": {"wood": 1}}, {"good": "lime", "level": 1, "land": "limestone", "inputs": {"stone_blocks": 1, "wood": 1}, "yield": 2},
+	"potter": [{"good": "bricks", "level": 1, "digs": "clay", "inputs": {"wood": 1}}, {"good": "lime", "level": 1, "land": "limestone", "inputs": {"stone_blocks": 1, "wood": 1}, "yield": 2},
 		{"good": "tiles", "level": 2, "inputs": {"bricks": 1, "wood": 1}}, {"good": "glazed_ware", "level": 2, "inputs": {"potash": 1, "wood": 1}, "yield": 2},
 		{"good": "glass", "level": 3, "inputs": {"sand": 1, "potash": 1, "lime": 1, "wood": 1}, "yield": 4}, {"good": "glass", "level": 3, "inputs": {"potash": 1, "lime": 1, "wood": 1}, "yield": 3}, {"good": "glass", "level": 3, "inputs": {"potash": 1, "wood": 1}},
 		{"good": "fine_ware", "level": 3, "inputs": {"potash": 1, "wood": 2}, "yield": 2}],
@@ -1160,10 +1160,10 @@ const LINE_RECIPES: Dictionary = {
 	"miller": [{"good": "flour", "level": 1, "inputs": {"food": 1}}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "wood": 1}, "yield": 6}, {"good": "bread", "level": 2, "food": true, "inputs": {"flour": 4, "coal": 1}, "yield": 6}, {"good": "ale", "level": 2, "inputs": {"food": 2}, "yield": 2},
 		{"good": "honey_cakes", "level": 3, "inputs": {"flour": 1, "honey": 1}, "yield": 2}, {"good": "lamp_oil", "level": 3, "inputs": {"flax": 1}}],
 }
-# The same family of goods where the land lacks what its usual workplace stands on: a mine on stone
-# where no iron lies, a kiln away from clay, a furnace away from ore. They make only what is listed.
+# The same family of goods where the land lacks what its usual workplace stands on: a mine on other
+# minerals than iron, a kiln away from clay, a furnace away from ore. They make only what is listed.
 const LINE_STANDS_FOR: Dictionary = {"coal_mine": "mine", "limeworks": "potter", "bronze_foundry": "bloomery"}
-const LINE_STANDS_WITHOUT: Dictionary = {"coal_mine": "iron", "limeworks": "clay", "bronze_foundry": "iron"}
+const LINE_STANDS_WITHOUT: Dictionary = {"limeworks": "clay", "bronze_foundry": "iron"}
 # Runs a day at full work (hand work makes TIER0_OUTPUT_FRACTION of it). Fruit feeds as many as the
 # grain it takes the day from (FARM_FOOD_PER_DAY), so an orchard never costs a town food.
 const LINE_RATE: Dictionary = {
@@ -1176,8 +1176,111 @@ const LINE_RATE: Dictionary = {
 }
 # The homes a town needs before families take up a family of goods with no trade of its own.
 const LINE_HOMES: Dictionary = {"joiner": 5, "tannery": 6, "miller": 8, "stoneworks": 8, "limeworks": 8, "coal_mine": 10, "bronze_foundry": 12}
-# Minerals under some towns' stone (percent of towns, by place). Brine also lies by any sea.
-const LINE_MINERAL_CHANCE: Dictionary = {"copper": 35, "tin": 20, "coal": 40, "salt": 15}
+# The deposits laid on the town map (MineralDeposits), rarest first: each takes tiles the ones before it
+# left. One chance per LINE_DEPOSIT_CELL square of town tiles, times LINE_DEPOSIT_RICH in the share of
+# the planet that is that kind's own country (LINE_DISTRICT_SHARE) and LINE_DEPOSIT_THIN elsewhere.
+# `land`: hill (hillside and rock) or open (level ground). `radius`: smallest and largest, in tiles.
+const LINE_DEPOSIT_CELL: int = 24
+const LINE_DISTRICT_SHARE: float = 0.35
+const LINE_DISTRICT_FREQUENCY: float = 0.006
+const LINE_DEPOSIT_RICH: float = 2.2
+const LINE_DEPOSIT_THIN: float = 0.2
+const LINE_DEPOSITS: Dictionary = {
+	"tin": {"chance": 0.18, "radius": [1.5, 2.5], "land": "hill"},
+	"copper": {"chance": 0.3, "radius": [1.5, 3.0], "land": "hill"},
+	"iron": {"chance": 0.2, "radius": [2.0, 3.5], "land": "hill"},
+	"salt": {"chance": 0.05, "radius": [1.0, 2.0], "land": "open"},
+	"coal": {"chance": 0.05, "radius": [2.0, 4.0], "land": "open"},
+	"stone": {"chance": 0.25, "radius": [2.0, 3.5], "land": "hill"},
+	"clay": {"chance": 0.06, "radius": [2.0, 3.5], "land": "open"},
+	"sand": {"chance": 0.05, "radius": [1.5, 3.0], "land": "open"},
+}
+# What a tile of the lines' own deposits holds (stone, clay and iron have theirs above).
+const LINE_DEPOSIT_UNITS: Dictionary = {"coal": 600, "copper": 300, "tin": 200, "salt": 400, "sand": 400}
+# What a trade needs from others before its hand work becomes a workshop (LineNeeds): ways to meet it,
+# best first. Growing food, felling, fishing, hunting, carpentry and toolmaking need nothing, so there is
+# always somewhere to start.
+const LINE_BUILD_NEEDS: Dictionary = {
+	"mine": [{"beams": 6, "rope": 2}],
+	"coal_mine": [{"beams": 6, "rope": 2}],
+	"quarry": [{"beams": 2, "rope": 2}],
+	"bloomery": [{"bricks": 8}, {"stone_blocks": 8}],
+	"bronze_foundry": [{"bricks": 8}, {"stone_blocks": 8}],
+	"potter": [{"bricks": 6}, {"stone_blocks": 6}],
+	"limeworks": [{"stone_blocks": 6}, {"bricks": 6}],
+	"miller": [{"millstones": 1}, {"cut_stone": 4}, {"stone_blocks": 6}],
+	"tannery": [{"casks": 2}],
+	"weaver": [{"planks": 4}],
+	"stoneworks": [{"beams": 2}],
+}
+# And before a workshop becomes a specialised building (LineSpecialties), over LINE_WORKS_COST. Growing and
+# keeping food is never locked (orchards, market gardens, dairies, smokehouses): towns live on it. A deep
+# mine wants tools of metal beside its timber.
+const LINE_SPECIALTY_NEEDS: Dictionary = {
+	"iron_mine": [{"beams": 12, "rope": 4, "iron_tools": 2}, {"beams": 12, "rope": 4, "bronze_tools": 2}],
+	"colliery": [{"beams": 12, "rope": 4, "iron_tools": 2}, {"beams": 12, "rope": 4, "bronze_tools": 2}],
+	"copper_mine": [{"beams": 12, "rope": 4, "iron_tools": 2}, {"beams": 12, "rope": 4, "bronze_tools": 2}],
+	"tin_mine": [{"beams": 12, "rope": 4, "iron_tools": 2}, {"beams": 12, "rope": 4, "bronze_tools": 2}],
+	"salt_mine": [{"beams": 12, "rope": 4, "iron_tools": 2}, {"beams": 12, "rope": 4, "bronze_tools": 2}],
+	"bee_garden": [{"baskets": 4}],
+	"vineyard": [{"casks": 4}],
+	"shearing_barn": [{"planks": 6}],
+	"ox_yard": [{"beams": 2}],
+	"logging_camp": [{"rope": 2}],
+	"tar_works": [{"bricks": 4}, {"stone_blocks": 4}],
+	"ash_house": [{"casks": 1}],
+	"saltworks": [{"metalware": 2}, {"bricks": 6}, {"stone_blocks": 6}],
+	"salting_house": [{"casks": 4}],
+	"fish_oil_house": [{"pottery": 4}, {"casks": 2}],
+	"furriers_lodge": [{"leather": 2}],
+	"block_quarry": [{"beams": 4, "rope": 4}],
+	"sand_pit": [{"baskets": 4}],
+	"grindstone_yard": [{"beams": 2}],
+	"sawmill": [{"iron": 2}, {"bronze": 2}, {"stone_blocks": 4}, {"rope": 4}],
+	"cooperage": [{"iron": 2}, {"rope": 2}],
+	"cabinetmaker": [{"planks": 6}],
+	"cartwright": [{"beams": 4}],
+	"boatyard": [{"beams": 4, "rope": 2}],
+	"turners_shop": [{"rope": 1}],
+	"masons_lodge": [{"beams": 4, "rope": 2}],
+	"stonecutters_yard": [{"beams": 4, "rope": 2}],
+	"paviours_yard": [{"carts": 1}, {"rope": 2}],
+	"sculptors_studio": [{"iron_tools": 1}, {"bronze_tools": 1}, {"tools": 6}],
+	"pottery_house": [{"bricks": 8}, {"stone_blocks": 8}],
+	"brickyard": [{"planks": 6}],
+	"tilery": [{"bricks": 8}, {"stone_blocks": 8}],
+	"lime_kiln": [{"stone_blocks": 8}, {"bricks": 8}],
+	"glasshouse": [{"bricks": 10}, {"stone_blocks": 10}],
+	"fine_ware_kiln": [{"bricks": 10}, {"stone_blocks": 10}],
+	"ironworks": [{"leather": 2, "bricks": 8}, {"leather": 2, "stone_blocks": 8}],
+	"steelworks": [{"leather": 2, "bricks": 12}, {"leather": 2, "stone_blocks": 12}],
+	"bronze_foundry": [{"leather": 2, "bricks": 8}, {"leather": 2, "stone_blocks": 8}],
+	"toolsmith": [{"leather": 1}],
+	"armourer": [{"leather": 2, "iron": 2}],
+	"coppersmith": [{"copper": 2}],
+	"nailer": [{"iron": 2}],
+	"cutler": [{"grindstones": 1}, {"cut_stone": 2}],
+	"jeweller": [{"copper": 2}, {"bronze": 2}],
+	"wool_weavers": [{"planks": 6}],
+	"linen_house": [{"planks": 6}],
+	"ropewalk": [{"planks": 6}],
+	"dyeworks": [{"casks": 4}],
+	"tailor": [{"linen": 2}, {"leather": 2}],
+	"paper_house": [{"casks": 2}],
+	"tanyard": [{"casks": 4}],
+	"cobbler": [{"leather": 2}],
+	"saddler": [{"leather": 4}],
+	"chandler": [{"metalware": 1}, {"pottery": 2}, {"casks": 1}],
+	"soapworks": [{"metalware": 1}, {"casks": 2}],
+	"grain_mill": [{"millstones": 2}, {"cut_stone": 8}, {"stone_blocks": 12}],
+	"bakehouse": [{"bricks": 8}, {"stone_blocks": 8}],
+	"brewhouse": [{"casks": 4}],
+	"oil_press": [{"beams": 2}],
+}
+# The good that holds a dug mine's roof up; without any it falls to a hand-dug pit's pace.
+const LINE_PROPS: Dictionary = {"mine": "beams", "coal_mine": "beams"}
+# What a good a lock waits for counts as, in days waited that month, however many families are held up.
+const LINE_LOCK_WAIT_DAYS: int = 4
 # What a workshop needs to become a specialised building (LineSpecialties), and the homes the town needs.
 const LINE_WORKS_COST: Dictionary = {"wood": 16, "tools": 3}
 const LINE_WORKS_DAYS: float = 12.0

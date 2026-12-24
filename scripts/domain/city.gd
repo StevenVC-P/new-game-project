@@ -1937,7 +1937,7 @@ func get_upgrade_cost(building_index: int) -> Dictionary:
 	var upgrade_type: String = BuildingTiersScript.get_upgrade_type(buildings[building_index].type)
 	if upgrade_type == "":
 		return {}
-	return EconomyBalanceScript.get_build_cost(upgrade_type)
+	return LineNeeds.add_to_cost(self, upgrade_type, EconomyBalanceScript.get_build_cost(upgrade_type))
 
 func can_upgrade_building(building_index: int) -> bool:
 	if building_index < 0 or building_index >= buildings.size():

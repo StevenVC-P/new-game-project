@@ -85,13 +85,16 @@ static func add_peak(batch: RegionMapLayer.TriangleBatch, base_center: Vector2, 
 		batch.add_polygon(PackedVector2Array([apex.lerp(left, cap), apex, notch, apex.lerp(left, cap * 0.7).lerp(notch, 0.5)]), RegionMapStyle.COLOR_SNOW)
 		batch.add_polygon(PackedVector2Array([apex, apex.lerp(right, cap), apex.lerp(right, cap * 0.65).lerp(notch, 0.5), notch]), RegionMapStyle.COLOR_SNOW_SHADE)
 
-static func add_boulder(batch: RegionMapLayer.TriangleBatch, center: Vector2, r: float, variant: float, is_iron: bool) -> void:
+static func add_boulder(batch: RegionMapLayer.TriangleBatch, center: Vector2, r: float, variant: float, is_iron: bool, tint: Color = Color.TRANSPARENT) -> void:
 	var outline: PackedVector2Array = PackedVector2Array()
 	for i in range(7):
 		var angle: float = TAU * i / 7.0 + variant * 2.0
 		outline.append(center + Vector2(cos(angle), sin(angle) * 0.8) * r * (0.8 + 0.35 * hash01(i, int(variant * 1000.0), 7)))
 	var body: Color = RegionMapStyle.COLOR_IRON_DARK if is_iron else RegionMapStyle.COLOR_STONE
 	var top: Color = RegionMapStyle.COLOR_IRON_RUST if is_iron else RegionMapStyle.COLOR_STONE_LIGHT
+	if tint.a > 0.0:
+		body = tint.darkened(0.25)
+		top = tint.lightened(0.15)
 	batch.add_blob(center + Vector2(r * 0.4, r * 0.5), Vector2(r * 1.05, r * 0.7), RegionMapStyle.COLOR_SHADOW, 8)
 	batch.add_fan(center, outline, body)
 	batch.add_blob(center + Vector2(-r * 0.25, -r * 0.25), Vector2(r * 0.5, r * 0.4), top, 6)

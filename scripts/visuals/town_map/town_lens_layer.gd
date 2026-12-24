@@ -35,6 +35,12 @@ const TINTS: Dictionary = {
 	"stone": [Color(0.70, 0.72, 0.78, 0.25), Color(0.80, 0.82, 0.90, 0.72)],
 	"limestone": [Color(0.96, 0.94, 0.78, 0.25), Color(0.98, 0.96, 0.82, 0.75)],
 	"clay": [Color(0.82, 0.46, 0.30, 0.25), Color(0.86, 0.42, 0.24, 0.75)],
+	"iron": [Color(0.55, 0.22, 0.16, 0.25), Color(0.58, 0.18, 0.12, 0.80)],
+	"copper": [Color(0.95, 0.50, 0.18, 0.25), Color(0.98, 0.48, 0.14, 0.80)],
+	"tin": [Color(0.62, 0.56, 0.86, 0.25), Color(0.62, 0.54, 0.92, 0.80)],
+	"coal": [Color(0.10, 0.10, 0.12, 0.30), Color(0.08, 0.08, 0.10, 0.85)],
+	"salt": [Color(1.0, 0.86, 0.92, 0.25), Color(1.0, 0.84, 0.92, 0.85)],
+	"sand": [Color(0.95, 0.80, 0.38, 0.25), Color(0.96, 0.80, 0.34, 0.80)],
 	"pasture": [Color(0.78, 0.88, 0.42, 0.22), Color(0.78, 0.88, 0.42, 0.50)],
 	"grazed": [Color(0.98, 0.82, 0.30, 0.50), Color(0.98, 0.78, 0.22, 0.85)],
 	# A commission's area (TownCommissions): the area faintly, its clear sites strongly.

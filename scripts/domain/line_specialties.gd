@@ -52,6 +52,7 @@ const BY_TRADE: Dictionary = {
 		"colliery": {"name": "Colliery", "goods": ["coal"], "values": ["deep_earth", "communal_labor"], "look": {"drawing": "quarry", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
 		"copper_mine": {"name": "Copper Mine", "goods": ["copper"], "values": ["deep_earth", "curious"], "look": {"drawing": "quarry", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_STONE}},
 		"tin_mine": {"name": "Tin Mine", "goods": ["tin"], "values": ["deep_earth", "coin_minded"], "look": {"drawing": "quarry", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_STONE}},
+		"salt_mine": {"name": "Salt Mine", "goods": ["salt"], "values": ["deep_earth", "thrifty"], "look": {"drawing": "quarry", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 	},
 	"joiner": {
 		"sawmill": {"name": "Sawmill", "goods": ["planks", "beams"], "values": ["forest", "industrious"], "look": {"drawing": "woodshed", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_STONE}},
@@ -171,6 +172,10 @@ static func choose(city: City, household: Household, building: Building) -> Dict
 		var entry: Dictionary = get_entry(base, specialty)
 		var wanted: Array[String] = get_wanted(city, building, specialty)
 		if wanted.is_empty():
+			continue
+		var needs: Array = LineNeeds.get_options(base, specialty)
+		if LineNeeds.is_locked(city, needs):
+			LineNeeds.note_waiting(city, needs)
 			continue
 		var terms: Array = []
 		var lack: float = 0.0

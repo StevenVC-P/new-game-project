@@ -21,29 +21,41 @@ const LIMESTONE: String = "limestone"
 # Iron (C3a, meta "c3_iron"; IronLine): the ore on rough ground the town maps already hold; a
 # bloomery or smelting hearth must take in at least one tile and digs ORE_PER_IRON a bar.
 const IRON: String = "iron"
+# What the product lines' deposits hold beside these (MineralDeposits). A mining pit stands on any of
+# MINERALS and digs what lies under it; a quarry's family carries sand from anywhere on the town's land.
+const SAND: String = "sand"
+const MINERAL: String = "mineral"
+const MINERALS: Array[String] = ["coal", "copper", "tin", "salt"]
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
 # The deposit each workplace (by its tier 1 type) stands on and works.
 # The potter (IND1b, meta "ind1_pottery") works the same clay as the brickworks, a unit a pot.
 # The mine (C3b, meta "c3_iron_line") digs the same ore, a unit a basket.
 const DEPOSIT_OF: Dictionary = {"quarry": STONE, "brickworks": CLAY, "potter": CLAY, "bloomery": IRON, "mine": IRON,
-	# The product lines' mine on stone (ProductLines): minerals found among some towns' stone.
-	"coal_mine": STONE}
+	# The product lines' mine (ProductLines).
+	"coal_mine": MINERAL}
+
+# Whether a tile's resource is of a kind; MINERAL is any of MINERALS.
+static func matches(resource: String, kind: String) -> bool:
+	return resource == kind or (kind == MINERAL and MINERALS.has(resource))
 
 static func get_units_per_tile(kind: String) -> int:
 	if kind == IRON:
 		return EconomyBalance.IRON_DEPOSIT_UNITS_PER_TILE
+	if EconomyBalance.LINE_DEPOSIT_UNITS.has(kind):
+		return int(EconomyBalance.LINE_DEPOSIT_UNITS[kind])
 	return EconomyBalance.CLAY_DEPOSIT_UNITS_PER_TILE if kind == CLAY else EconomyBalance.STONE_DEPOSIT_UNITS_PER_TILE
 
 static func is_deposit(tile: Dictionary, kind: String) -> bool:
-	return str(tile.get("resource", "none")) == kind and get_left(tile, kind) > 0
+	return matches(str(tile.get("resource", "none")), kind) and get_left(tile, kind) > 0
 
 static func is_stone(tile: Dictionary) -> bool:
 	return is_deposit(tile, STONE)
 
 static func get_left(tile: Dictionary, kind: String = STONE) -> int:
-	if str(tile.get("resource", "none")) != kind:
+	var resource: String = str(tile.get("resource", "none"))
+	if not matches(resource, kind):
 		return 0
-	return int(tile.get("deposit_left", get_units_per_tile(kind)))
+	return int(tile.get("deposit_left", get_units_per_tile(resource)))
 
 # The deposit a workplace works, or "".
 static func get_deposit_kind(building_type: String) -> String:
@@ -58,7 +70,7 @@ static func get_grade(local_map: Array, pos: Vector2i, kind: String = STONE) -> 
 	for offset: Vector2i in NEIGHBOURS:
 		var at: Vector2i = pos + offset
 		if at.y >= 0 and at.y < local_map.size() and at.x >= 0 and at.x < (local_map[at.y] as Array).size():
-			around += 1 if str((local_map[at.y][at.x] as Dictionary).get("resource", "none")) == kind else 0
+			around += 1 if matches(str((local_map[at.y][at.x] as Dictionary).get("resource", "none")), kind) else 0
 	return EconomyBalance.DEPOSIT_GRADE_FLOOR + (1.0 - EconomyBalance.DEPOSIT_GRADE_FLOOR) * float(around) / float(NEIGHBOURS.size())
 
 # The share of a full workplace's output a footprint gives: the grades of the deposit under it,
@@ -82,9 +94,10 @@ static func get_quarry_factor(city: City, building: Building) -> float:
 	return get_factor(city, building)
 
 # Takes what a workplace got out of the deposit under it, from the fullest tile first, so it works
-# its deposit down evenly. A tile worked out becomes plain ground or rock.
-static func extract(city: City, building: Building, amount: int) -> void:
-	var kind: String = get_deposit_kind(building.type)
+# its deposit down evenly. A tile worked out becomes plain ground or rock. `of`: one kind of what lies
+# there (a mine's coal, not its copper), else whatever the workplace stands on.
+static func extract(city: City, building: Building, amount: int, of: String = "") -> void:
+	var kind: String = of if of != "" else get_deposit_kind(building.type)
 	if city.local_map.is_empty() or kind == "":
 		return
 	for _unit in range(amount):
@@ -102,8 +115,23 @@ static func extract(city: City, building: Building, amount: int) -> void:
 			fullest.erase("stone_kind")
 			city.logistics.mark_layout_changed()
 
-static func get_left_under(city: City, building: Building) -> int:
-	var kind: String = get_deposit_kind(building.type)
+# Takes a loose deposit from anywhere on the town's land, tile by tile.
+static func gather(city: City, amount: int, kind: String) -> void:
+	for row: Array in city.local_map:
+		for tile: Dictionary in row:
+			if amount <= 0:
+				return
+			if not is_deposit(tile, kind):
+				continue
+			var taken: int = mini(amount, get_left(tile, kind))
+			amount -= taken
+			tile["deposit_left"] = get_left(tile, kind) - taken
+			if int(tile["deposit_left"]) <= 0:
+				tile["resource"] = "none"
+				city.logistics.mark_layout_changed()
+
+static func get_left_under(city: City, building: Building, of: String = "") -> int:
+	var kind: String = of if of != "" else get_deposit_kind(building.type)
 	var left: int = 0
 	if city.local_map.is_empty() or kind == "":
 		return left

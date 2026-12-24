@@ -287,7 +287,7 @@ func get_land_factor(building: Building) -> float:
 	if get_reach_kind(building.type) == TIMBER:
 		return city.woodland.get_felling_factor(building)
 	# Stone or clay work: the deposit left underfoot, which every unit taken changes (TownDeposits).
-	if get_reach_kind(building.type) == STONE or get_reach_kind(building.type) == CLAY:
+	if get_reach_kind(building.type) in [STONE, CLAY, TownDeposits.MINERAL]:
 		return TownDeposits.get_factor(city, building)
 	# Smelting (C3a): the ore underfoot and the trees it may fell for its charcoal (IronLine).
 	if get_reach_kind(building.type) == IRON:
@@ -338,8 +338,10 @@ static func get_reach_kind(building_type: String) -> String:
 			return TIMBER
 		Building.BUILDING_MINE:
 			return ORE
-		Building.BUILDING_QUARRY, "coal_mine":
+		Building.BUILDING_QUARRY:
 			return STONE
+		"coal_mine":
+			return TownDeposits.MINERAL
 		Building.BUILDING_BRICKWORKS, Building.BUILDING_POTTER:
 			return CLAY
 		Building.BUILDING_BLOOMERY:
@@ -363,7 +365,7 @@ func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i,
 		return 1.0
 	if kind == TIMBER:
 		return city.woodland.estimate_felling_factor_at(origin, size)
-	if kind == STONE or kind == CLAY:
+	if kind in [STONE, CLAY, TownDeposits.MINERAL]:
 		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind)
 	if kind == IRON:
 		return TownDeposits.get_footprint_factor(city.local_map, origin, size, kind) * city.woodland.estimate_felling_factor_at(origin, size)
