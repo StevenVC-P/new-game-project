@@ -13,7 +13,8 @@ extends RefCounted
 #
 # Kept in TownDefense.front: "own" ({id, name, region, year, metal}), "founding" (the metal chosen, until the
 # month turns), "plans" ({"year:id": a foe's id, or SETTLE}), "neighbours" ([{id, name, might}]: how it compares with the nation before any fighters go), "open" (whether open
-# land lies beside it), "lands" (regions held beyond the first), "region_name", "seat" (the one of the
+# land lies beside it), "lands" (regions held beyond the first), "region_name", "joined" (the year it
+# last changed crowns), "seat" (the one of the
 # player's towns that sets the laws and is paid for the land). City.nation["own"] is true under it.
 
 const KEY: String = "own:"
@@ -174,12 +175,17 @@ static func feel_change(city: City, before: Dictionary, after: Dictionary) -> vo
 static func get_key(city: City) -> String:
 	return "%d:%d" % [int(city.defense.front.get("year", 0)), int(city.nation["id"])]
 
+# The land counts as the nation's in the world's wars from the year after (WorldWars), so nothing it set out to do
+# before then would happen.
+static func is_new(city: City) -> bool:
+	return int(city.defense.front.get("joined", -1)) == int(city.defense.front.get("year", 0))
+
 # This year's plan: a foe's id, SETTLE, or null for peace.
 static func get_plan(city: City) -> Variant:
 	return (city.defense.front.get("plans", {}) as Dictionary).get(get_key(city), null)
 
 static func plan(city: City, what: String) -> bool:
-	if not is_ruled(city) or (what != "fighters" and not is_seat(city)):
+	if not is_ruled(city) or is_new(city) or (what != "fighters" and not is_seat(city)):
 		return false
 	var front: Dictionary = city.defense.front
 	var plans: Dictionary = front.get("plans", {})
@@ -188,6 +194,8 @@ static func plan(city: City, what: String) -> bool:
 		return false
 	if what == "peace":
 		plans.erase(get_key(city))
+		if now != null:
+			city.nation["foe"] = {}
 	elif what == "settle":
 		if not bool(front.get("open", false)) or not can_pay_settlers(city):
 			return false
@@ -205,6 +213,9 @@ static func plan(city: City, what: String) -> bool:
 					felt += int(EconomyBalance.OWN_WAR_FELT[value]) if HouseholdCharacter.get_strength(household, value) > 0 else 0
 				household.contentment = clampi(household.contentment + signi(felt), 0, EconomyBalance.MAX_CONTENTMENT)
 		plans[get_key(city)] = foe
+		for one: Dictionary in front["neighbours"]:
+			if int(one["id"]) == foe:
+				city.nation["foe"] = {"id": foe, "name": one["name"]}
 	elif what == "fighters":
 		return send_fighters(city)
 	else:
@@ -233,16 +244,8 @@ static func get_fighters(city: City) -> int:
 
 # Each month (NationPolicy.advance_month): what its lands and its duty bring the chest, and the state it is in.
 static func advance_month(city: City) -> void:
-	var now: Variant = get_plan(city)
-	var foe: Dictionary = city.nation.get("foe", {})
-	if now != null and int(now) >= 0:
-		for one: Dictionary in city.defense.front.get("neighbours", []):
-			if int(one["id"]) == int(now):
-				city.nation["foe"] = one.duplicate()
 	var event: String = NationPolicy.get_event(city.nation, int(city.resources.get("migration_month_index", 0)) / 12)
 	city.nation["event"] = NationPolicy.WAR if is_at_war(city) else (event if event != NationPolicy.WAR else NationPolicy.PEACE)
-	if now == null and foe.is_empty():
-		city.nation["foe"] = {}
 	var worth: float = get_income(city)
 	if worth > 0.0:
 		city.add_resource(NationCoin.COIN, NationCoin.to_coins(city, worth), "crown_income")
@@ -279,7 +282,9 @@ static func get_card(city: City) -> Dictionary:
 	var foe: Dictionary = city.nation.get("foe", {})
 	words.append("This year it is at peace." if now == null and foe.is_empty() else ("This year its people are settling open land." if now != null and int(now) == SETTLE else "This year it is at war with %s. The year's end decides it." % foe.get("name", "its neighbour")))
 	var buttons: Array = []
-	if not is_seat(city):
+	if is_new(city):
+		words.append("Its first year goes to setting itself up. From the next it can settle open land or go to war.")
+	elif not is_seat(city):
 		if is_at_war(city) and (city.nation.get("serving", []) as Array).is_empty():
 			buttons.append({"text": "Send %d fighters" % get_fighters(city), "action": {"action": "train", "plan": "fighters"}})
 	elif now == null or int(now) != SETTLE:
@@ -295,11 +300,11 @@ static func get_card(city: City) -> Dictionary:
 				words.append("Settling the open land beside it would take %s from the community." % TownDefense.list_loot(EconomyBalance.OWN_SETTLE_COST))
 		if is_at_war(city) and (city.nation.get("serving", []) as Array).is_empty():
 			buttons.append({"text": "Send %d fighters" % get_fighters(city), "action": {"action": "train", "plan": "fighters"}})
-	return {"kind": "card", "title": str(city.nation["name"]), "tag": "your nation", "lines": words, "buttons": buttons, "columns": 2, "muted": ["Its laws are on the Trade page." if is_seat(city) else "Its laws and wars are decided in the town that is its seat."]}
+	return {"kind": "card", "title": str(city.nation["name"]), "tag": "your nation", "lines": words, "buttons": buttons, "columns": 1, "muted": ["Its laws are on the Trade page." if is_seat(city) else "Its laws and wars are decided in the town that is its seat."]}
 
 # The Trade page's laws card, when they are the player's: a button steps each law on.
 static func get_law_card(city: City) -> Dictionary:
 	var coming: Dictionary = city.nation.get("coming", {})
 	var policy: Dictionary = coming["policy"] if not coming.is_empty() else NationPolicy.get_policy(city)
 	var buttons: Array = LAWS.keys().map(func(part: String) -> Dictionary: return {"text": "%s: %s" % [LAW_NAMES[part], "%d%%" % roundi(float(policy[part]) * 100.0) if part == "duty" else str(policy[part]).replace("_", " ")], "action": {"action": "train", "law": part}})
-	return {"kind": "card", "title": "Your nation's laws", "tag": "yours to set", "lines": NationPolicy.get_lines(NationPolicy.get_policy(city)), "buttons": buttons, "columns": 2, "muted": ["Changes are announced, and hold from %d days after the last one." % EconomyBalance.NATION_NOTICE_DAYS, "Families welcome or resent each change by their values."]}
+	return {"kind": "card", "title": "Your nation's laws", "tag": "yours to set", "lines": NationPolicy.get_lines(NationPolicy.get_policy(city)), "buttons": buttons, "columns": 1, "muted": ["Changes are announced, and hold from %d days after the last one." % EconomyBalance.NATION_NOTICE_DAYS, "Families welcome or resent each change by their values."]}

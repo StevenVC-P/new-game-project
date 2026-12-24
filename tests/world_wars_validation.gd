@@ -260,10 +260,15 @@ func test_its_years() -> bool:
 	_check(not (city.defense.front["neighbours"] as Array).is_empty(), "it has neighbours")
 	var foe: int = int(city.defense.front["neighbours"][0]["id"])
 	city.households[0].contentment = 3
+	_check(not OwnNation.plan(city, "war:%d" % foe), "its first year goes to setting itself up")
+	TownFront.advance_month(world, places, 2, 1)
+	city.defense.front["siege"] = {}
+	city.households[0].contentment = 3
 	_check(OwnNation.plan(city, "war:%d" % foe) and city.households[0].contentment < 3, "a war of choice, which the peaceable hate")
 	_check(OwnNation.is_at_war(city) and OwnNation.plan(city, "fighters") and int(city.defense.front["help"][OwnNation.get_key(city)]) > 0, "its fighters go")
+	_check(OwnNation.plan(city, "peace") and not OwnNation.is_at_war(city), "a war can be called off")
 	var won: int = 0
-	for year in range(2, 14):
+	for year in range(3, 14):
 		TownFront.advance_month(world, places, year, 1)
 		city.defense.front["siege"] = {}
 		OwnNation.plan(city, "war:%d" % foe)

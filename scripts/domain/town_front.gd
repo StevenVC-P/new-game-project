@@ -54,6 +54,7 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 	for place: Dictionary in fallen:
 		var front: Dictionary = (place["city"] as City).defense.front
 		front["fates"]["%d:%d" % [year, int(front["region"])]] = int(front["fell"])
+		front["joined"] = year
 	var opening: bool = on.any(func(place: Dictionary) -> bool: return not (place["city"] as City).defense.front.has("met"))
 	if month == 1 or opening or not fallen.is_empty():
 		turn(world, on, fallen, year)

@@ -312,7 +312,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		else:
 			lines.append("The militia is called: %d families have left their work." % city.defense.called_household_ids.size())
 		if TownBattle.is_on(city):
-			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and the band takes what it can carry.")
+			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and %s." % ("the town is lost" if TownFront.is_besieged(city) else "the band takes what it can carry"))
 			lines.append(str(EconomyBalance.BATTLE_BANDS[city.defense.get_kind()]["says"]))
 			var called: Array[int] = city.defense.called_household_ids
 			lines.append("%s, the town %s." % ["If the militia is called" if called.is_empty() else "As it stands", TownBattle.describe_forecast(TownBattle.get_forecast(city, city.defense.choose_militia() if called.is_empty() else called))])

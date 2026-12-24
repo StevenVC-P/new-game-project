@@ -36,6 +36,8 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Town rules (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
+	if OwnNation.is_ruled(city) and TownBattle.is_on(city):
+		blocks.append(OwnNation.get_card(city))
 	if TownPetitions.is_on(city):
 		blocks.append(get_policies(city))
 	if city.social.enabled:
@@ -49,7 +51,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "How this town fights", "lines": FightingTradition.get_lines(city) + WarCulture.get_lines(city), "muted": ["Families fight as they live. A way of fighting that shows itself for three years or fights earns a name."]})
 		blocks.append(get_training_card(city))
 		var own: Dictionary = OwnNation.get_card(city)
-		if not own.is_empty():
+		if not own.is_empty() and not OwnNation.is_ruled(city):
 			blocks.append(own)
 		if NationArms.is_on(city):
 			var news: String = str(city.nation.get("war_news", ""))
@@ -458,7 +460,7 @@ static func get_nation_card(city: City) -> Dictionary:
 		"%s: worth %s food each." % [str(nation["many"]).capitalize(), String.num(NationCoin.get_value(city), 2)],
 		"Families hold %d and want %d; the community holds %d." % [int(nation["held"]), int(nation["wanted"]), TownLedger.get_community(city, NationCoin.COIN)],
 	]
-	return {"kind": "card", "title": str(nation["name"]), "tag": "your nation", "lines": lines, "muted": ["Coins grow dearer when families want more than there are. The nation strikes the coin; you decide only for this town."]}
+	return {"kind": "card", "title": str(nation["name"]), "tag": "your nation", "lines": lines, "muted": ["Coins grow dearer when families want more than there are. The nation strikes the coin; you decide only for this town." if not OwnNation.is_ruled(city) else "Coins grow dearer when families want more than there are. How much is struck, and its weight, are laws of yours."]}
 
 # A price in food per unit as families would say it: "2 food for 1 wood", "1 food for 2 wool".
 # The fewest units of the good (up to 4) whose price in whole food is within a tenth of it.

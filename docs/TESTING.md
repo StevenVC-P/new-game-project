@@ -387,6 +387,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # the map, families building their own homes on it, choosing a priority, a family's reasons, answering a warning, save/load
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_play_validation.gd
 
+# Founding a nation in the real game, screenshots of its cards (needs a window)
+.\scripts\dev\godot_run.ps1 tests/visual/own_nation_capture.gd -Windowed -ScriptArgs "<output_dir>"
+
 # Town interface screenshots at 1920x1080 and 1366x768: each page, a family selected, a tool placed, the community priority,
 # residential land, alerts, families finding nowhere to build (needs a window)
 & (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/town_ui_capture.gd -- <output_dir>

@@ -55,7 +55,7 @@ static func get_chips(city: City) -> Array[Dictionary]:
 			chips.append({"icon": "tools", "text": ("Tools %d mo" % floori(float(outlook["cover_months"])) if float(outlook["balance"]) < 0.0 else "Tools: winter"), "color": COLOR_CAUTION, "tooltip": tooltip})
 	if city.defense.is_band_coming():
 		var days: int = maxi(0, city.defense.raid_day - city.construction.day)
-		chips.append({"icon": "bandits", "text": "Bandits %dd" % days, "color": COLOR_ALERT, "tooltip": ["Bandits on the road: here in %d days" % days, "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})
+		chips.append({"icon": "bandits", "text": "%s %dd" % ["Army" if TownFront.is_besieged(city) else "Bandits", days], "color": COLOR_ALERT, "tooltip": ["%s: here in %d days" % ["An army marches on the town" if TownFront.is_besieged(city) else "Bandits on the road", days], "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})
 	if city.trade.is_trader_here():
 		var stay: int = city.trade.trader_until_day - city.construction.day + 1
 		chips.append({"icon": "trader", "text": "Trader %dd" % stay, "color": COLOR_GOOD, "tooltip": ["A trader from %s is in town for %d more days" % [city.trade.partner_name, stay], "Trade from Needs attention in the sidebar"]})
