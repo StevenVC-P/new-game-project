@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 and M2 are built**, off by default (Sections 11 and 12); M3 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M4 are built**, off by default (Sections 11 to 14); M5 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -359,3 +359,21 @@ Horses come with the product lines. Skill and drill come with "Raids are fought 
 Three militia with spears and shields hold against five raiders in 26 of 150 fights when green, and in all 150 as veterans.
 
 **Not balanced or measured.** Bandits still bring no horses, `harness` has only its small effect in a fight, and archers' skill does not save arrows.
+
+## 13. M3 as Built (2026-12-24)
+
+- **`WarCulture`** turns a family's values into its fighter's "temper": factors on each phase's blows, on staying power, pursuit, casualties, broken arms and luck, and a shift in where the side breaks. The table is `EconomyBalance.WAR_VALUES`; every value costs something. Conditions (ground, home or away, standing together, the last fight, paid or not) switch some on. `water` waits for river and coast fights.
+- **Trust:** ties between those who stand together move the breaking point; kin and friends hold, grudges don't.
+- **Pay** (a town choice, in the nation's coin) steadies mercenary families and takes the sting out of musters. A long peace without musters bores martial families.
+- **Bands come in kinds** (outlaws, hungry folk, deserters, riders), swayed by the nation's year, and can be **paid off** from the community's goods: no one is hurt, more bands come for a year, proud families are ashamed.
+- **`FightingTradition`:** ten names in `WAR_TRADITIONS`. Roles, values, skill and ground must all fit; three years or fights earn a name, and it fades as slowly. A name changes no blow. The town keeps spare arms of its kind, and more shoot in a town known for shooting.
+- Of 200 fights, three militia with spears and shields against four outlaws hold 164 with no values, 200 as communal, honor-bound defenders and 108 as peaceable pragmatists.
+
+## 14. M4 as Built (2026-12-24)
+
+- **`NationArms`** adds `levy`, `doctrine`, `arming` and `conduct` to the nation's policy, by character and year, with the usual notice. They exist only where battles are on.
+- **The summons:** once in a war year, for one fighter in 6 to 10 families. The player sends them (gone 90 days with the town's best arms; back with skill, coin, wounds, or not), pays, or refuses. No answer pays if the chest can, else refuses.
+- **Standing** with the crown (-3 to 3) moves the duty on trade by 2 points each. A crown with a town standard inspects the town's arms yearly.
+- **Doctrine** makes its arms dearer in the nation's towns and its skill quicker to drill. Crown steel bars towns from trading steel, mail and plate.
+- **Enemy soldiers** raid in war, from a neighbouring nation. The band's card gives a **forecast** from the same fight run 40 times on its own seeds.
+- Left out: laws the player sets when ruling a nation, since no one can yet.
