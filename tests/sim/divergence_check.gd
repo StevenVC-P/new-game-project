@@ -1890,6 +1890,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		trust += household.trust
 	m["trust"] = snappedf(trust / maxf(1.0, city.households.size()), 0.01)
 	m["value_changes"] = city.social.value_changes
+	if WayOfLife.is_on(city):
+		m["ways"] = {"needs": HomeNeeds.count(city), "ways": WayOfLife.count_ways(city), "name": WayOfLife.get_known_as(city), "ill": WayOfLife.count_ill(city), "fever_deaths": int(city.hardship_deaths.get(HouseholdMortality.FEVER, 0)), "value_changes": city.social.value_changes}
 	if c2_watch:
 		m["c2"] = c2_report(city, state)
 	if TownCompact.is_set(city):

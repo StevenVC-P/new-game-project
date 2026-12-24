@@ -11,8 +11,8 @@ extends RefCounted
 # coin where the town has a coin and else in food, and only where that costs it a small part of what it
 # has. So a home may be lit and have no soap, and a poor one goes without wine.
 #
-# For now a home counts as having household goods (HomeLadder) with any HOME_NEEDS_FOR_GOODS of them. What
-# else each need should do is still the owner's to decide.
+# A home counts as having household goods (HomeLadder) with any HOME_NEEDS_FOR_GOODS of them. What
+# each need does besides, and what families want of them, is WayOfLife.
 #
 # Kept in Household.ladder_supplied under "home:<need>": the day until which the home has it.
 
@@ -58,7 +58,7 @@ static func resolve_day(city: City) -> Dictionary:
 	homes.sort_custom(func(a: Household, b: Household) -> bool: return a.ladder_rung > b.ladder_rung or (a.ladder_rung == b.ladder_rung and a.id < b.id))
 	var furnished: int = 0
 	for household: Household in homes:
-		for need: String in get_needs():
+		for need: String in WayOfLife.get_order(city, household):
 			if not has(city, household, need):
 				var good: String = take(city, household, need)
 				if good != "":
@@ -81,7 +81,7 @@ static func take(city: City, household: Household, need: String) -> String:
 			use(city, null, good, need)
 			return good
 	for good: String in goods:
-		if city.get_need_good_amount(good) > 0 and buy(city, household, good):
+		if city.get_need_good_amount(good) > 0 and buy(city, household, good, WayOfLife.get_spending(city, household, need)):
 			use(city, household, good, need)
 			return good
 	return ""
@@ -92,7 +92,7 @@ static func use(city: City, owner: Household, good: String, need: String) -> voi
 		TownLedger.set_share(owner, good, TownLedger.get_share(owner, good) - 1)
 
 # One of a good from the family with the most of it, more than the one it keeps for its own home.
-static func buy(city: City, household: Household, good: String) -> bool:
+static func buy(city: City, household: Household, good: String, spending: float = EconomyBalance.HOME_NEED_SPENDING) -> bool:
 	var seller: Household = null
 	for other: Household in city.households:
 		if other != household and TownLedger.get_share(other, good) > (1 if seller == null else TownLedger.get_share(seller, good)):
@@ -105,10 +105,10 @@ static func buy(city: City, household: Household, good: String) -> bool:
 	var budget: float = TownMarket.get_food_budget(city, household)
 	if NationCoin.is_on(city) and NationCoin.get_value(city) > 0.0:
 		var coins: int = int(ceil(price / NationCoin.get_value(city)))
-		if float(coins) <= float(NationCoin.get_purse(household)) * EconomyBalance.HOME_NEED_SPENDING:
+		if float(coins) <= float(NationCoin.get_purse(household)) * spending:
 			payment = NationCoin.COIN
 			paid = coins
-	if payment == "food" and float(paid) > budget * EconomyBalance.HOME_NEED_SPENDING:
+	if payment == "food" and float(paid) > budget * spending:
 		return false
 	if TownLedger.get_share(household, payment) < paid:
 		return false

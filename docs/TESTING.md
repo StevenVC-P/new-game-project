@@ -165,6 +165,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # The product lines (ProductLines): off offers nothing; on, every input can be had, every good has a use, every recipe
 # works, plain ways never stop, and a 20-family town takes lines up, saves and plays on as the original does
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/product_lines_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/way_of_life_validation.gd
+# With --meta=product_lines the divergence check's TOWN lines carry a "ways" block (WayOfLife); --meta=product_lines,no_ways turns ways of life off
 
 # Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
 # arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)

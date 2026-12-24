@@ -21,6 +21,8 @@ extends RefCounted
 
 const HUNGER: String = "hunger"
 const COLD: String = "cold"
+# In a town where homes live close (WayOfLife).
+const FEVER: String = "fever"
 
 static func is_on(city: City) -> bool:
 	return not city.has_meta("no_hardship_deaths")
@@ -91,7 +93,7 @@ static func die(city: City, household: Household, cause: String, city_index: int
 	var doing: String = "gathering %s" % household.secondary_activity if household.secondary_activity != "" else "no side work"
 	city.log_household_lifecycle_event(city_index, household.id, "HardshipDeath", "cause=%s who=%s months=%d larder=%.1f side_work=%s hardship=%d" % [cause, who.replace(" ", "_"), months, household.larder, doing.replace(" ", "_"), household.hardship_points])
 	var whom: String = who.substr(0, 1).to_upper() + who.substr(1)
-	city.settlement.record("death_%d_%d" % [household.id, city.construction.day], "%s of Household %d died of %s" % [whom, household.id, "hunger" if cause == HUNGER else "cold"])
-	household.economy_note = "%s died of %s after %d hard months" % [whom, "hunger" if cause == HUNGER else "the cold", months]
+	city.settlement.record("death_%d_%d" % [household.id, city.construction.day], "%s of Household %d died of %s" % [whom, household.id, cause])
+	household.economy_note = "%s died of fever" % whom if cause == FEVER else "%s died of %s after %d hard months" % [whom, "hunger" if cause == HUNGER else "the cold", months]
 	household.economy_note_day = city.construction.day
 	return household.working_adults <= 0

@@ -200,6 +200,25 @@ Smoke only, five years, nobody leading, one run a town. On eight towns (three fe
 
 Six five-year towns on nation land, lines on, played by a simple stand-in: 288 people with the change and 246 before it, but one town that collapsed only before accounts for more than the whole gap (225 and 237 without it). Fewer homes were prosperous (21 against 29). Homes had comfort and treats almost everywhere, light and washing in a few towns, learning in hardly any, and nobody's table was set. None of these towns had a road, so no band came: arms in a fight are covered only by the test.
 
+## Ways of life
+
+Built 2026-12-24 (`WayOfLife`), from the owner's "figure out later what we can do with those to make culture more dynamic". On with the product lines.
+
+| Need | What it does |
+|---|---|
+| Light | Families learn their trades faster, by lamplight |
+| Washing | Fewer fevers, which come to towns of twelve families and more |
+| Comfort | More children |
+| Table | Neighbours are fed at it and become friends |
+| Treats | Grudges are dropped over them, and most homes having some makes a harvest feast |
+| Beauty | Standing in the town |
+| Learning | Children take more of the family's trades with them |
+
+- **Wants:** a family's values say which two needs matter most. It spends more on them, is content with them and unhappy to lose them. The austere and plain-living take no part in some.
+- **Becoming:** after a year of living with a need it can become the family's way, and slowly teaches one of its values. A year with a full larder and an empty shelf makes plain living a way too.
+- **A name:** when a third of homes share a way for three years, the town is known for it ("Ashford the Lamplit"). Families who live so set out for it, and its things fetch a fifth more elsewhere.
+- **The player** chooses what the town honours, once a year (Community page). It makes more of that, and some families are glad and some are not. Honouring plain living makes less for homes.
+
 ## Not built
 
 - Trade between towns that are really simulated. The visiting trader stands in for them.

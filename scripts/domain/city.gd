@@ -958,7 +958,7 @@ func get_birth_roll_chance(household: Household) -> int:
 		return 0
 
 	var chance: int = household.get_birth_base_chance()
-	chance += CultureEffectsScript.get_birth_chance_bonus(household.values)
+	chance += CultureEffectsScript.get_birth_chance_bonus(household.values) + WayOfLife.get_birth_bonus(self, household)
 	if HouseholdMigrationScript.is_household_crowded(household, self):
 		chance += CultureEffectsScript.get_crowding_birth_penalty(household.values)
 	if get_food_days_stored() >= BIRTH_FOOD_SURPLUS_DAYS:

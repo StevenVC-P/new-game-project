@@ -1846,6 +1846,80 @@ const HOME_NEED_GOODS: Dictionary = {
 }
 const HOME_NEEDS_FOR_GOODS: int = 1
 const HOME_NEED_SPENDING: float = 0.2
+# Ways of life (WayOfLife): the values that want each home need and those that spurn it; what living with it
+# teaches (none of the values that are temperament, HouseholdCharacter.MIGRATED_VALUES); and how a way reads.
+const WAY_WANTS: Dictionary = {
+	"table": ["welcoming", "sharing", "charitable", "hearth", "hagglers"],
+	"light": ["perfectionist", "keepers_of_craft", "forge_bench", "loom", "devout"],
+	"washing": ["lawful", "devout", "hearth_proud", "many_children", "steady"],
+	"comfort": ["close_knit", "elder_reverence", "hearth_proud", "many_children", "rooted"],
+	"treats": ["festive", "lavish", "free_spirited", "worldly", "surging"],
+	"beauty": ["muse", "proud", "monument_makers", "acquisitive", "lavish", "ancestral"],
+	"learning": ["lettered", "word", "curious", "teachers", "reformist"],
+}
+const WAY_SPURNS: Dictionary = {
+	"treats": ["austere", "simple_living"], "beauty": ["simple_living", "thrifty", "austere"], "comfort": ["austere"], "learning": ["hands_on", "old_ways"],
+}
+const WAY_TEACHES: Dictionary = {
+	"table": ["welcoming", "sharing", "charitable"], "light": ["keepers_of_craft", "perfectionist"], "washing": ["hearth_proud", "lawful"],
+	"comfort": ["close_knit", "rooted"], "treats": ["festive", "lavish"], "beauty": ["proud", "monument_makers", "muse"],
+	"learning": ["lettered", "curious", "teachers"], "plain": ["simple_living", "thrifty", "austere"],
+}
+const WAY_PLAIN_RESENTED: Array[String] = ["lavish", "festive", "hearth_proud", "acquisitive"]
+const WAY_PHRASES: Dictionary = {
+	"table": "an open table", "light": "work by lamplight", "washing": "a clean house", "comfort": "a warm hearth and a soft bed",
+	"treats": "good cheer", "beauty": "fine things", "learning": "books and letters", "plain": "plain living",
+}
+const WAY_TITLES: Dictionary = {
+	"table": "the Open-Handed", "light": "the Lamplit", "washing": "the Clean", "comfort": "the Snug",
+	"treats": "the Merry", "beauty": "the Fair", "learning": "the Lettered", "plain": "the Plain",
+}
+const WAY_WANTS_MOST: int = 2
+const WAY_SPENDS_MORE: float = 2.0
+# What the town honours: the least days between changes, and how much of it, or with plain living of
+# everything for homes, the town sets out to make.
+const WAY_HONOUR_DAYS: int = 360
+const WAY_HONOURED_MAKES: float = 1.6
+const WAY_PLAIN_MAKES: float = 0.4
+# Months lived with a need before it can be a way of life, the most counted, and months had before it is missed.
+const WAY_LIVED: int = 12
+const WAY_LIVED_MOST: int = 36
+const WAY_MISSED: int = 6
+# What draws a family to one way over another: each strength of a value, honour, admired friends, and habit.
+const WAY_TASTE: float = 0.3
+const WAY_HONOURED: float = 0.6
+const WAY_ADMIRED: float = 0.4
+const WAY_KEPT: float = 0.25
+# Evidence a month (HouseholdMemory.EVIDENCE_TO_CHANGE moves a value), and the strength daily life can bring it to.
+const WAY_EVIDENCE: float = 0.2
+const WAY_TEACHES_MOST: int = 2
+# Having what it wants keeps a family this content at most.
+const WAY_CONTENT: int = 2
+# What each need does.
+const WAY_LIGHT_PRACTICE: float = 1.25
+const WAY_LEARNING_TEACHES: float = 0.25
+const WAY_COMFORT_BIRTHS: int = 2
+const WAY_BEAUTY_STANDING: float = 0.05
+const WAY_TABLE_FRIENDS: int = 2
+const WAY_FEAST_MONTH: int = 8
+# Fever: the families a town has before it takes hold, a home's chance a month there, how far crowding raises
+# it, how it spreads, how washing guards, the days lost, a young child's chance of dying, and homes to be told of.
+const WAY_FEVER_FAMILIES: int = 12
+const WAY_FEVER: float = 0.012
+const WAY_FEVER_CROWD: float = 4.0
+const WAY_FEVER_SPREADS: float = 6.0
+const WAY_FEVER_WASHED: float = 0.35
+const WAY_FEVER_DAYS: int = 14
+const WAY_FEVER_KILLS: float = 0.05
+const WAY_FEVER_TOLD: int = 3
+# A town's name: the least homes and share of homes living a way, the years to earn it and the most counted, how
+# many more who live so set out for it, and what its things fetch elsewhere.
+const WAY_NAME_HOMES: int = 4
+const WAY_NAME_SHARE: float = 0.34
+const WAY_NAMED: int = 3
+const WAY_NAME_MOST: int = 6
+const WAY_DRAWS: int = 3
+const WAY_RENOWN: float = 1.2
 # Goods homes use: household goods, or clothing.
 const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
 const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]

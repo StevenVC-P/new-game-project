@@ -42,6 +42,8 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(get_policies(city))
 	if city.social.enabled:
 		blocks.append_array(get_wisdom(city))
+	if WayOfLife.is_on(city):
+		blocks.append(WayOfLife.get_card(city))
 	if city.influence.enabled:
 		blocks.append_array(get_asks(city))
 		blocks.append_array(get_priorities(city))

@@ -177,6 +177,8 @@ func set_training(change: Dictionary) -> void:
 	if change.has("march"):
 		TownMarch.set_out(city, str(change["march"]))
 	OwnNation.answer(city, change)
+	if change.has("honour"):
+		WayOfLife.honour(city, str(change["honour"]))
 	if change.has("front"):
 		TownFront.answer(city, str(change["front"]))
 	if change.has("summons"):
