@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M4 are built**, off by default (Sections 11 to 14); M5 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M4 and M5a are built**, off by default (Sections 11 to 15); M5b is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -377,3 +377,12 @@ Three militia with spears and shields hold against five raiders in 26 of 150 fig
 - **Doctrine** makes its arms dearer in the nation's towns and its skill quicker to drill. Crown steel bars towns from trading steel, mail and plate.
 - **Enemy soldiers** raid in war, from a neighbouring nation. The band's card gives a **forecast** from the same fight run 40 times on its own seeds.
 - Left out: laws the player sets when ruling a nation, since no one can yet.
+
+## 15. M5a as Built: Marching Out (2026-12-24)
+
+- **`TownMarch`:** raiders go back to a camp one to three days off with what they took. While it stands it grows and bands come oftener. The town can leave it, scout it, or march on it with three or six families' fighters.
+- **A march costs** the fighters' work there and back, food from the community, arms and lives; those away can't guard the town. They fight as the attackers, away from home, and break sooner. An unscouted camp is a day further and surprises them. Scouted, the card forecasts the fight.
+- **A burned camp** gives the stolen goods back to the community and keeps most bands away for 540 days.
+- **Scaled to the town:** a band is at most one raider for every two families, a camp two more, and the crown summons no one from a town under six families. Without this, small towns were wiped out in the smoke run.
+- **Smoke run** (six unled road towns, six years, now with the monthly turn): 52 people with battles off, 43 with them on; 22 raids, all driven off. The M1 and M2 smoke runs above never ran the monthly turn, so their population comparisons mean little.
+- **M5b, not built:** armies between nations on the world map, supply lines, taking and holding towns.

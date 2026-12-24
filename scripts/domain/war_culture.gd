@@ -58,13 +58,13 @@ static func get_effects(value: String, conditions: Array[String]) -> Dictionary:
 # Gives each of the town's fighters its temper, and returns what they are as a body: {"steady": how much more
 # they lose before they break, "bond": how they feel about each other, -3 to 3, "told": what their culture did,
 # for the report}.
-static func prepare(city: City, fighters: Array[Dictionary], paid: bool) -> Dictionary:
+static func prepare(city: City, fighters: Array[Dictionary], paid: bool, away: bool = false) -> Dictionary:
 	var families: Array[Household] = []
 	for fighter: Dictionary in fighters:
 		var household: Household = city.get_household_by_id(fighter["household_id"])
 		if household != null:
 			families.append(household)
-	var shared: Array[String] = get_conditions(city, families, paid)
+	var shared: Array[String] = get_conditions(city, families, paid, away)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
 		var conditions: Array[String] = shared.duplicate()
@@ -80,7 +80,7 @@ static func prepare(city: City, fighters: Array[Dictionary], paid: bool) -> Dict
 # How things stand for the whole side: the ground, whose land it is, whether it stands together, how its last
 # fight went, and whether those who fight for pay are paid. Without coin no one expects any.
 static func get_conditions(city: City, families: Array[Household], paid: bool, away: bool = false) -> Array[String]:
-	var conditions: Array[String] = ["away" if away else "home", TownBattle.get_ground(city)]
+	var conditions: Array[String] = ["away" if away else "home", str(city.defense.camp["ground"]) if away and not city.defense.camp.is_empty() else TownBattle.get_ground(city)]
 	var close: int = families.filter(func(household: Household) -> bool: return TOGETHER_VALUES.any(func(value: String) -> bool: return get_weight(household, value) > 0.0)).size()
 	conditions.append("together" if close >= 2 and float(close) >= EconomyBalance.WAR_TOGETHER * float(families.size()) else "alone")
 	if not city.defense.battle_reports.is_empty():
@@ -105,7 +105,8 @@ static func tell(families: Array[Household], conditions: Array[String], bond: fl
 	var lines: Array[String] = []
 	var leading: Array[Dictionary] = get_leading(families, conditions)
 	if not leading.is_empty():
-		lines.append(str(EconomyBalance.WAR_VALUES[leading[0]["value"]]["told"]))
+		var row: Dictionary = EconomyBalance.WAR_VALUES[leading[0]["value"]]
+		lines.append(str(row.get("told_away", row["told"]) if conditions.has("away") else row["told"]))
 	if bond >= 1.0:
 		lines.append("Those on guard trusted each other, and stood longer for it.")
 	elif bond <= -1.0:

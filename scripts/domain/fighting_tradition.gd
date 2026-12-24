@@ -103,7 +103,7 @@ static func name_way(city: City, id: String) -> void:
 	city.defense.tradition["name"] = id
 	city.defense.tradition["since"] = city.construction.day
 	if id == "":
-		city.settlement.record("tradition_lost_%d" % city.construction.day, "%s were remembered, and no longer seen" % before.capitalize())
+		city.settlement.record("tradition_lost_%d" % city.construction.day, "%s were remembered, and no longer seen" % (before.left(1).to_upper() + before.substr(1)))
 		return
 	city.settlement.record("tradition_%s_%d" % [id, city.construction.day], "Travellers began to speak of %s: %s" % [get_title(city), EconomyBalance.WAR_TRADITIONS[id]["says"]])
 	for household_id: int in get_fighting_ids(city):

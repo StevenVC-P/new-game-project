@@ -105,19 +105,23 @@ static func make_band(strength: int, kind: String = "outlaws") -> Dictionary:
 static func make_defenders(city: City, paid: bool = false) -> Dictionary:
 	return make_guard(city, city.defense.called_household_ids, paid)
 
-static func make_guard(city: City, called: Array[int], paid: bool) -> Dictionary:
+# The watch and these families, or with `away` these families alone, on a march (TownMarch).
+static func make_guard(city: City, called: Array[int], paid: bool, away: bool = false) -> Dictionary:
+	var keepers: Array[int] = []
+	if not away:
+		keepers = city.defense.get_keepers()
 	var militia: Array[int] = []
 	for household_id: int in called:
 		var household: Household = city.get_household_by_id(household_id)
 		if household != null and not household.is_laid_up():
 			militia.append(household_id)
 	var arrows: int = ProductLines.get_stock(city, TownArms.ARROWS) if ProductLines.is_on(city) else 0
-	var fighters: Array[Dictionary] = assign(city, city.defense.get_keepers(), militia)
-	var culture: Dictionary = WarCulture.prepare(city, fighters, paid)
+	var fighters: Array[Dictionary] = assign(city, keepers, militia)
+	var culture: Dictionary = WarCulture.prepare(city, fighters, paid, away)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
 		steady += MilitarySkill.get_level(city, city.get_household_by_id(fighter["household_id"]), MilitarySkill.FORMATION) / float(fighters.size())
-	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, EconomyBalance.BATTLE_HOME_BREAKS + EconomyBalance.MILITARY_STEADY * steady + float(culture["steady"]), arrows)
+	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, (EconomyBalance.MARCH_BREAKS if away else EconomyBalance.BATTLE_HOME_BREAKS) + EconomyBalance.MILITARY_STEADY * steady + float(culture["steady"]), arrows)
 	side["told"] = culture["told"]
 	side["shown"] = FightingTradition.find(city, fighters)
 	side["carried"] = get_gear(fighters)
@@ -458,14 +462,23 @@ static func describe_forecast(odds: float) -> String:
 # --- For the player ----------------------------------------------------------------------------------------
 
 static func get_headline(report: Dictionary) -> String:
+	if bool(report.get("march", false)):
+		return "The company burned the raiders' camp on day %d" % report["day"] if bool(report["won"]) else "The company was beaten back from the raiders' camp on day %d" % report["day"]
 	if bool(report["won"]):
 		return "%s driven off on day %d (band %d, %d on guard)" % [name_band(report), report["day"], report["strength"], report["sent"]]
 	return "%s raided on day %d: took %s" % [name_band(report), report["day"], TownDefense.list_loot(report["loot"])]
 
+# A card's title for it.
+static func get_title(report: Dictionary) -> String:
+	if bool(report.get("march", false)):
+		return "The raiders' camp is burned" if bool(report["won"]) else "The company was beaten back"
+	return name_band(report) + (" driven off" if bool(report["won"]) else " raided the town")
+
 # "Bandits", or whoever they were.
 static func name_band(report: Dictionary) -> String:
 	var kind: String = str(report.get("kind", "outlaws"))
-	return "Bandits" if kind == "outlaws" else str(EconomyBalance.BATTLE_BANDS[kind]["name"]).capitalize()
+	var words: String = str(EconomyBalance.BATTLE_BANDS[kind]["name"])
+	return "Bandits" if kind == "outlaws" else words.left(1).to_upper() + words.substr(1)
 
 # The report in a few plain lines: who fought, why it turned, what it cost, and whom.
 static func get_lines(report: Dictionary) -> Array[String]:
@@ -492,7 +505,10 @@ static func get_lines(report: Dictionary) -> Array[String]:
 		spent.append("%s broken or lost" % TownArms.list(report["broken"]))
 	if not spent.is_empty():
 		lines.append("%s." % "; ".join(spent))
-	if not bool(report["won"]):
+	if bool(report.get("march", false)):
+		if bool(report["won"]):
+			lines.append("Brought home for the community: %s." % TownDefense.list_loot(report["loot"]))
+	elif not bool(report["won"]):
 		lines.append("The band took %s." % TownDefense.list_loot(report["loot"]))
 	for line: String in report["hurt"]:
 		lines.append(line)

@@ -326,10 +326,13 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():
 		cards.append(make_card(92, SP.TONE_ALERT, "The crown calls for fighters", summons["lines"], summons["buttons"]))
+	var camp: Dictionary = TownMarch.get_card(city)
+	if not camp.is_empty():
+		cards.append(make_card(55, SP.TONE_CAUTION, "The raiders' camp", camp["lines"], camp["buttons"]))
 	if not city.defense.battle_reports.is_empty():
 		var report: Dictionary = city.defense.battle_reports.back()
 		if city.construction.day - int(report["day"]) <= EconomyBalance.BATTLE_CARD_DAYS:
-			cards.append(make_card(60, SP.TONE_GOOD if bool(report["won"]) else SP.TONE_CAUTION, TownBattle.name_band(report) + (" driven off" if bool(report["won"]) else " raided the town"), TownBattle.get_lines(report), []))
+			cards.append(make_card(60, SP.TONE_GOOD if bool(report["won"]) else SP.TONE_CAUTION, TownBattle.get_title(report), TownBattle.get_lines(report), []))
 
 	var leaving: int = int(resources.get("households_considering_departure", 0))
 	if leaving > 0:

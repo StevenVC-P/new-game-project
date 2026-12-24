@@ -64,7 +64,7 @@ func test_the_table() -> bool:
 		_check(CultureValues.get_category_of(value) != "", "%s is a value families hold" % value)
 		var row: Dictionary = EconomyBalance.WAR_VALUES[value]
 		for key: String in row:
-			_check(key in ["steady", "when", "ways", "told"] or WarCulture.PARTS.has(key), "%s: %s is a part" % [value, key])
+			_check(key in ["steady", "when", "ways", "told", "told_away"] or WarCulture.PARTS.has(key), "%s: %s is a part" % [value, key])
 		_check(row.has("ways") and row.has("told"), "%s is told" % value)
 	for id: String in EconomyBalance.WAR_TRADITIONS:
 		for role: String in EconomyBalance.WAR_TRADITIONS[id]["roles"]:

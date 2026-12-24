@@ -57,6 +57,10 @@ var pays: bool = false
 var raid_kind: String = ""
 var tribute_day: int = -1
 var tradition: Dictionary = {}
+# The raiders' camp, whoever has marched out, and until when a burned camp keeps bands away (TownMarch).
+var camp: Dictionary = {}
+var march: Dictionary = {}
+var quiet_until: int = 0
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -78,6 +82,7 @@ func advance_day() -> void:
 		WarCulture.advance_day(city)
 		FightingTradition.advance_day(city)
 		NationArms.advance_day(city)
+		TownMarch.advance_day(city)
 	var today: int = city.construction.day
 	if is_band_coming():
 		if today >= raid_day:
@@ -89,12 +94,18 @@ func advance_day() -> void:
 	if rng.randf() < get_monthly_chance():
 		raid_day = today + EconomyBalance.BANDIT_WARNING_DAYS
 		raid_strength = clampi(roundi(EconomyBalance.BANDIT_BASE_STRENGTH * get_temptation()) + rng.randi_range(0, 1), 1, EconomyBalance.BANDIT_MAX_STRENGTH)
-		raid_kind = choose_kind(today) if TownBattle.is_on(city) else ""
+		if TownBattle.is_on(city):
+			raid_kind = choose_kind(today)
+			raid_strength = mini(raid_strength, get_most_raiders())
 
 func make_rng(today: int) -> RandomNumberGenerator:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), today, "bandits"])
 	return rng
+
+# The most raiders a town this size draws, where they are fought.
+func get_most_raiders() -> int:
+	return maxi(1, ceili(float(city.households.size()) / EconomyBalance.BATTLE_BAND_FAMILIES))
 
 # Who the band is, from its own seed: hunger and war in the nation send their own kinds, and riders come only
 # through horse country.
@@ -119,7 +130,7 @@ func choose_kind(today: int) -> String:
 # A band's monthly chance: by how the town is reached, times how tempting its stores are, and more for a while
 # after it has paid one off.
 func get_monthly_chance() -> float:
-	return float(EconomyBalance.BANDIT_MONTHLY_CHANCE.get(city.trade.get_link(), 0.0)) * get_temptation() * (EconomyBalance.TRIBUTE_TEMPTS if tribute_day >= 0 and city.construction.day - tribute_day < EconomyBalance.TRIBUTE_DAYS else 1.0)
+	return float(EconomyBalance.BANDIT_MONTHLY_CHANCE.get(city.trade.get_link(), 0.0)) * get_temptation() * (EconomyBalance.TRIBUTE_TEMPTS if tribute_day >= 0 and city.construction.day - tribute_day < EconomyBalance.TRIBUTE_DAYS else 1.0) * TownMarch.get_pull(city)
 
 # The stores' worth in grain against TEMPTING_STORE_GRAIN, within limits.
 func get_temptation() -> float:
@@ -149,7 +160,8 @@ func is_called_up(household_id: int) -> bool:
 	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id))
 
 # The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
-# {"pays": bool}, {"buy_off": true} or {"summons": answer} (NationArms).
+# {"pays": bool}, {"buy_off": true} {"summons": answer}
+# (NationArms) or {"march": who} (TownMarch).
 func set_training(change: Dictionary) -> void:
 	if MilitarySkill.STANCES.has(change.get("drill", "")):
 		drill = change["drill"]
@@ -159,6 +171,8 @@ func set_training(change: Dictionary) -> void:
 		pays = bool(change["pays"])
 	if change.has("buy_off"):
 		buy_off()
+	if change.has("march"):
+		TownMarch.set_out(city, str(change["march"]))
 	if change.has("summons"):
 		NationArms.answer(city, str(change["summons"]))
 
@@ -210,7 +224,7 @@ func choose_militia() -> Array[int]:
 			keepers.append(building.assigned_household_id)
 	var candidates: Array[Household] = []
 	for household: Household in city.households:
-		if not keepers.has(household.id) and not household.is_laid_up():
+		if not keepers.has(household.id) and not household.is_laid_up() and not WarWounds.is_away(household):
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
 	var chosen: Array[int] = []
@@ -258,11 +272,15 @@ func fight_raid() -> void:
 		raids_driven_off += 1
 	else:
 		lose_contentment()
+	add_report(report)
+	TownMarch.settle_band(city, report)
+	end_raid()
+
+func add_report(report: Dictionary) -> void:
 	last_raid_text = TownBattle.get_headline(report)
 	battle_reports.append(report)
 	while battle_reports.size() > EconomyBalance.BATTLE_REPORTS_KEPT:
 		battle_reports.pop_front()
-	end_raid()
 
 # Takes this share of the raided goods, leaving RAID_FOOD_KEPT_DAYS of food, and no more in all than `carry`
 # (-1: no limit). Returns {good: amount}.

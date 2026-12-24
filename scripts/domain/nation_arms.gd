@@ -100,7 +100,7 @@ static func call_for_men(city: City) -> void:
 		return
 	city.nation["summons_year"] = year
 	var every: int = int(EconomyBalance.NATION_LEVY_FAMILIES[get_law(city, "levy")])
-	if every > 0:
+	if every > 0 and city.households.size() >= EconomyBalance.NATION_LEVY_FROM:
 		city.nation["summons"] = {"men": clampi(roundi(float(city.households.size()) / float(every)), 1, EconomyBalance.NATION_LEVY_MOST), "day": city.construction.day + EconomyBalance.NATION_NOTICE_DAYS}
 
 # The crown's yearly look at the town's arms, in its own month (NationPolicy.advance_month).
@@ -123,7 +123,7 @@ static func choose(city: City) -> Array[int]:
 	var keepers: Array[int] = city.defense.get_keepers()
 	var ranks: Dictionary = {}
 	for household: Household in city.households:
-		if keepers.has(household.id) or city.defense.called_household_ids.has(household.id) or household.get_fit_adults() + household.adult_children < 2:
+		if keepers.has(household.id) or city.defense.called_household_ids.has(household.id) or WarWounds.is_away(household) or household.get_fit_adults() + household.adult_children < 2:
 			continue
 		var skill: float = 0.0
 		for level: float in household.military_proficiency.values():
@@ -185,7 +185,7 @@ static func send(city: City, ids: Array[int]) -> void:
 				TownLedger.lose(city, good, 1, "went_to_war")
 				gear.append(good)
 		var grown_child: bool = WarWounds.sends_grown_child(household)
-		household.wounds.append({"days": EconomyBalance.NATION_SERVICE_DAYS, "severe": false, "grown_child": grown_child, "serving": true})
+		WarWounds.send_away(household, EconomyBalance.NATION_SERVICE_DAYS)
 		if get_mood(household) < 0:
 			household.contentment = maxi(0, household.contentment - 1)
 		serving.append({"household_id": household.id, "back": city.construction.day + EconomyBalance.NATION_SERVICE_DAYS, "role": fighter["role"], "gear": gear, "armour": fighter["armour"], "grown_child": grown_child})
@@ -243,7 +243,7 @@ static func welcome(city: City, household: Household, one: Dictionary, won: bool
 	if fate != "":
 		household.wounds.append({"days": EconomyBalance.WOUND_SEVERE_DAYS if fate == "severe" else EconomyBalance.WOUND_LIGHT_DAYS, "severe": fate == "severe", "grown_child": bool(one["grown_child"])})
 		city.defense.wounded += 1
-	return "%s's came home %s%s." % [label, "sound" if fate == "" else ("badly hurt" if fate == "severe" else "hurt"), purse]
+	return "%s's fighter came home %s%s." % [label, "sound" if fate == "" else ("badly hurt" if fate == "severe" else "hurt"), purse]
 
 # --- For the player ----------------------------------------------------------------------------------------
 

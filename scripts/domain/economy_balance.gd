@@ -1633,8 +1633,8 @@ const MILITARY_MUSTER_RESENTED: int = 1
 const WAR_VALUES: Dictionary = {
 	"martial": {"charge": 1.08, "clash": 1.08, "grind": 1.05, "steady": 0.03, "ways": "strike harder, and grow restless in a long peace", "told": "Martial families met the band blow for blow."},
 	"peaceable": {"charge": 0.92, "clash": 0.92, "grind": 0.95, "steady": -0.03, "killed": 0.85, "ways": "strike softly, and bring their wounded home alive", "told": "Peaceable families had no heart for the fight, but left few dead."},
-	"defenders": {"charge": 0.95, "when": {"home": {"guard": 1.1, "steady": 0.04}, "away": {"clash": 0.9, "grind": 0.9, "steady": -0.05}}, "ways": "stand firm before their own homes, and march out unwillingly", "told": "They fought for their own doors, and stood firm."},
-	"conquerors": {"charge": 1.08, "guard": 0.94, "when": {"away": {"clash": 1.1, "grind": 1.05}}, "ways": "fight best on others' land, and guard their own carelessly", "told": "Would-be conquerors ran out to meet the band and left their cover."},
+	"defenders": {"charge": 0.95, "when": {"home": {"guard": 1.1, "steady": 0.04}, "away": {"clash": 0.9, "grind": 0.9, "steady": -0.05}}, "ways": "stand firm before their own homes, and march out unwillingly", "told": "They fought for their own doors, and stood firm.", "told_away": "They were far from their own doors, and their hearts were not in it."},
+	"conquerors": {"charge": 1.08, "guard": 0.94, "when": {"away": {"clash": 1.1, "grind": 1.05}}, "ways": "fight best on others' land, and guard their own carelessly", "told": "Would-be conquerors ran out to meet the band and left their cover.", "told_away": "They took the fight to the enemy, as they like it best."},
 	"honor_bound": {"steady": 0.08, "killed": 1.2, "escape": 0.8, "ways": "will not give ground, and die for it", "told": "Honor-bound families would not give ground."},
 	"pragmatic": {"steady": -0.05, "killed": 0.85, "escape": 1.3, "ways": "leave a lost fight early, and live", "told": "Pragmatic families would not die for a store."},
 	"mercenary": {"when": {"paid": {"charge": 1.08, "clash": 1.08, "grind": 1.08, "steady": 0.03}, "unpaid": {"clash": 0.94, "grind": 0.94, "steady": -0.08}}, "ways": "fight well for pay, and poorly without it", "told": "Mercenary families fought for what they were paid."},
@@ -1677,6 +1677,8 @@ const BATTLE_BANDS: Dictionary = {
 	"riders": {"name": "raiding riders", "odds": 2, "event": "", "herds": true, "roles": {"light_horse": 0.6, "skirmishers": 0.4}, "kit": [], "skill": 1.0, "breaks": 0.35, "tribute": 60, "says": "Riders: fast on open ground, and helpless against spears."},
 }
 const BATTLE_BAND_EVENT_ODDS: int = 5
+# Families for each raider, at least, in a band that is fought out: a hamlet draws a few, not a troop.
+const BATTLE_BAND_FAMILIES: float = 2.0
 # A town that paid a band off is thought soft: bands come this much oftener for so many days. What the families
 # who hold with it, or are shamed by it, gain or lose in contentment.
 const TRIBUTE_TEMPTS: float = 1.5
@@ -1728,6 +1730,8 @@ const NATION_CROWN_STEEL: Array[String] = ["steel", "plate_armour", "mail"]
 # standing twice over.
 const NATION_LEVY_FAMILIES: Dictionary = {"militia_only": 0, "shield_families": 10, "house_quotas": 6, "paid_companies": 8}
 const NATION_LEVY_MOST: int = 4
+# A smaller town than this is asked for no one.
+const NATION_LEVY_FROM: int = 6
 const NATION_SERVICE_DAYS: int = 90
 const NATION_SCUTAGE: float = 120.0
 # How a campaign goes: the chance it is won; a fighter's chances to be killed, badly and lightly wounded, eased
@@ -1748,6 +1752,27 @@ const NATION_STANDING_MOST: int = 3
 const NATION_STANDING_DUTY: float = 0.02
 # Fights the forecast fights in its head (TownBattle.get_forecast).
 const BATTLE_FORECAST: int = 40
+# The band's camp and marching out (TownMarch; M5a). Where a raid came from there is a camp, so many days off;
+# it gains a raider each season up to its most, and while it stands bands come this much oftener.
+const CAMP_DAYS: Array[int] = [1, 3]
+const CAMP_MOST: int = 8
+const CAMP_OVER_BAND: int = 2
+const CAMP_TEMPTS: float = 1.25
+# How hard its own ground makes a camp to take, and the food's worth of goods each raider has put by.
+const CAMP_DEFENCE: float = 1.1
+const CAMP_HOARD: float = 25.0
+# Days one scout is gone. A camp not scouted takes the company a day longer to find, and can surprise it.
+const MARCH_SCOUT_DAYS: int = 4
+const MARCH_LOST_DAYS: int = 1
+const MARCH_SURPRISE: float = 0.85
+# The companies a town may send, by families, and the food each fighter eats a day on the way.
+const MARCH_COMPANIES: Dictionary = {"company": 3, "host": 6}
+const MARCH_FOOD: int = 2
+# Away from home a side breaks sooner. After a camp is burned, bands stay away: this share as many come for so
+# many days.
+const MARCH_BREAKS: float = 0.42
+const CAMP_QUIET: float = 0.35
+const CAMP_QUIET_DAYS: int = 540
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

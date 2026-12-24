@@ -46,6 +46,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # The nation's military laws, the summons and its answers, standing, the forecast, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_arms_validation.gd
+
+# Raiders' camps, scouts and marching out, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_march_validation.gd
 # Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/battle_smoke.gd > smoke.log
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card

@@ -104,6 +104,17 @@ static func kill(city: City, household: Household, grown_child: bool, how: Strin
 	if household.working_adults <= 0:
 		city.end_household(household, "battle")
 
+# Away for a time, by this many days: at war for the nation, or on a march (Household.wounds, "serving"), so the
+# family is short its fighter as it would be of a wounded one.
+static func send_away(household: Household, days: int) -> void:
+	household.wounds.append({"days": days, "severe": false, "grown_child": sends_grown_child(household), "serving": true})
+
+static func is_away(household: Household) -> bool:
+	return household.wounds.any(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
+
+static func call_home(household: Household) -> void:
+	household.wounds = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
+
 # Each day the wounded mend.
 static func advance_day(city: City) -> void:
 	var died: Array[Dictionary] = []
@@ -135,6 +146,6 @@ static func describe(household: Household) -> String:
 	var away: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
 	var hurt: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
 	if hurt.is_empty():
-		return "" if away.is_empty() else "%d away at the nation's war, back in about %d days" % [away.size(), int(away[0]["days"])]
+		return "" if away.is_empty() else "%d away with the fighters, back in about %d days" % [away.size(), int(away[0]["days"])]
 	var days: int = hurt.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
 	return "%d wounded, healed in about %d days" % [hurt.size(), days]
