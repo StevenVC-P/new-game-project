@@ -382,6 +382,8 @@ static func describe_ground(city: City, tile: Vector2i) -> String:
 			if data.get("has_trees", false):
 				parts.append("woods")
 			parts.append("fertile land" if data.get("is_fertile", false) else "open land")
+			if TownDeposits.MINERALS.has(str(data.get("resource", "none"))) or str(data.get("resource", "none")) in [TownDeposits.SAND, TownDeposits.IRON]:
+				parts.append(str(data["resource"]) + " underfoot")
 	if data.get("is_hill", false):
 		parts.append("hillside")
 	if data.get("has_road", false):

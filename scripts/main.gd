@@ -1174,6 +1174,7 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_profile = analyze_site(tile_pos)
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
 	pending_site_survey = SiteSurvey.get_lines(pending_local_map, pending_site_profile)
+	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos)))
 	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
 	pending_founders = FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
 	pending_founding_trades.clear()

@@ -44,6 +44,8 @@ const LEVEL_NAMES: Array[String] = ["", "hand work", "workshop", "specialised"]
 # The specialised buildings, {building id: specialty}, and what those being built will be.
 const WORKS: String = "works"
 const PLANNED: String = "planned"
+# Whether the lines' deposits have been laid on the town map.
+const MAPPED: String = "mapped"
 const CRAFT: String = "craft"
 const LAND: String = "land"
 # Trades a family of goods took in, by the building that now makes their goods. Standing ones turn
@@ -193,7 +195,25 @@ static func turn_on(city: City) -> void:
 	IronLine.turn_on_split(city)
 	city.product_lines[ON] = true
 	take_in_trades(city)
+	lay_deposits(city)
 	refresh_offered(city)
+
+# The land's deposits, laid once (MineralDeposits). A mine from before they were on the map keeps its
+# place: what lies under it is coal.
+static func lay_deposits(city: City) -> void:
+	if bool(city.product_lines.get(MAPPED, false)) or city.local_map.is_empty():
+		return
+	city.product_lines[MAPPED] = true
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) != "coal_mine":
+			continue
+		for y in range(building.tile.y, building.tile.y + building.size.y):
+			for x in range(building.tile.x, building.tile.x + building.size.x):
+				city.local_map[y][x]["resource"] = "coal"
+				city.local_map[y][x].erase("stone_kind")
+				city.local_map[y][x].erase("deposit_left")
+	MineralDeposits.lay(city.local_map, city.global_site if city.global_site.x >= 0 else Vector2i(city.tile))
+	city.logistics.mark_layout_changed()
 
 static func is_offered(city: City, base_type: String) -> bool:
 	return is_on(city) and (city.product_lines.get(OFFERED, []) as Array).has(base_type)
@@ -214,6 +234,7 @@ static func advance_month(city: City) -> void:
 	turn_on(city)
 	# A town whose lines were on before one building made a family of goods.
 	take_in_trades(city)
+	lay_deposits(city)
 	forget_gone_families(city)
 	forget_dropped_plans(city)
 	wear(city)
@@ -276,7 +297,19 @@ static func refresh_offered(city: City) -> void:
 # Whether a family starting the trade by hand would have something to make: a good that is wanted,
 # whose inputs are held or being made here.
 static func has_work(city: City, trade: String) -> bool:
-	return get_recipes(trade).any(func(recipe: Dictionary) -> bool: return int(recipe["level"]) == HAND_WORK and has_land(city, recipe) and get_fill(city, recipe) < 1.0 and has_inputs(city, recipe) and not recipe.get("digs", false))
+	return get_recipes(trade).any(func(recipe: Dictionary) -> bool: return int(recipe["level"]) == HAND_WORK and has_land(city, recipe) and get_fill(city, recipe) < 1.0 and has_inputs(city, recipe) and (not recipe.has("digs") or (TownDeposits.matches(str(recipe["digs"]), TownDeposits.get_deposit_kind(trade)) and has_taker(city, str(recipe["good"])))))
+
+# Whether anyone here could work a raw good: a family's workplace at its level, or hand work the town could
+# start, with the recipe's other inputs at hand and its good wanted. Nobody digs for a heap: without this a
+# family left the woods for coal no one could burn, and its town ran out of wood, then tools, then food.
+static func has_taker(city: City, good: String) -> bool:
+	var could_use: Callable = func(recipe: Dictionary) -> bool:
+		var inputs: Dictionary = (recipe["inputs"] as Dictionary).duplicate()
+		return inputs.erase(good) and get_fill(city, recipe) < 1.0 and has_inputs(city, {"inputs": inputs})
+	for building: Building in city.buildings:
+		if building.assigned_household_id >= 0 and get_recipes(BuildingTiers.get_base_type(building.type)).any(func(r: Dictionary) -> bool: return can_make(city, building, r) and could_use.call(r)):
+			return true
+	return EconomyBalance.LINE_RECIPES.values().any(func(recipes: Array) -> bool: return recipes.any(func(r: Dictionary) -> bool: return int(r["level"]) == HAND_WORK and could_use.call(r)))
 
 static func has_inputs(city: City, recipe: Dictionary) -> bool:
 	return (recipe["inputs"] as Dictionary).keys().all(func(good: String) -> bool: return get_stock(city, good) >= int(recipe["inputs"][good]) or is_made_here(city, good))
@@ -286,8 +319,11 @@ static func has_land(city: City, recipe: Dictionary) -> bool:
 
 # Whether this workplace could make it, its level aside: the land has it, and a deposit underfoot.
 static func is_in_reach(city: City, building: Building, recipe: Dictionary) -> bool:
-	if recipe.get("digs", false) and TownDeposits.get_deposit_kind(building.type) != TownDeposits.CLAY:
-		return false
+	if recipe.has("digs"):
+		if city.local_map.is_empty():
+			return TownDeposits.matches(str(recipe["digs"]), TownDeposits.get_deposit_kind(building.type))
+		if TownDeposits.get_left_under(city, building, str(recipe["digs"])) <= 0:
+			return false
 	return has_land(city, recipe)
 
 # Whether a family's work here makes a good, as its own good, one of its family, or a by-product.
@@ -305,17 +341,15 @@ static func is_made_here(city: City, good: String) -> bool:
 				return true
 	return false
 
-# What the town's land holds, looked over once a month.
+# What the town's land holds, looked over once a month. Without a town map it holds everything.
 static func survey_land(city: City) -> void:
 	var land: Dictionary = {}
-	var stone: bool = city.local_map.is_empty() or has_tile(city, func(tile: Dictionary) -> bool: return TownDeposits.is_stone(tile))
-	for mineral: String in ["coal", "copper", "tin"]:
-		land[mineral] = stone and has_mineral(city, mineral)
-	land["salt"] = has_mineral(city, "salt") or has_tile(city, func(tile: Dictionary) -> bool: return str(tile.get("water_kind", "")) == "sea")
-	land["limestone"] = has_tile(city, func(tile: Dictionary) -> bool: return str(tile.get("stone_kind", "")) == TownDeposits.LIMESTONE)
-	land["fertile"] = has_tile(city, func(tile: Dictionary) -> bool: return tile.get("is_fertile", false) == true)
-	for kind: String in [TownDeposits.IRON, TownDeposits.CLAY]:
-		land[kind] = has_tile(city, func(tile: Dictionary) -> bool: return TownDeposits.is_deposit(tile, kind))
+	var anywhere: bool = city.local_map.is_empty()
+	var counts: Dictionary = MineralDeposits.count(city.local_map)
+	for kind: String in TownDeposits.MINERALS + [TownDeposits.SAND, TownDeposits.LIMESTONE, TownDeposits.IRON, TownDeposits.CLAY, TownDeposits.STONE]:
+		land[kind] = anywhere or counts.has(kind)
+	land["sea"] = anywhere or has_tile(city, func(tile: Dictionary) -> bool: return str(tile.get("water_kind", "")) == "sea")
+	land["fertile"] = anywhere or has_tile(city, func(tile: Dictionary) -> bool: return tile.get("is_fertile", false) == true)
 	city.product_lines[LAND] = land
 
 # A workplace that stands for another is opened only where the land lacks what the other needs.
@@ -328,10 +362,6 @@ static func has_tile(city: City, test: Callable) -> bool:
 			if test.call(tile):
 				return true
 	return false
-
-# Which minerals lie under a town follows from its place alone, so it is never saved and never rolled.
-static func has_mineral(city: City, mineral: String) -> bool:
-	return absi(hash([int(city.tile.x), int(city.tile.y), mineral])) % 100 < int(EconomyBalance.LINE_MINERAL_CHANCE.get(mineral, 0))
 
 # --- The day's work ------------------------------------------------------------------------------
 
@@ -456,9 +486,9 @@ static func work(city: City, building: Building, recipe: Dictionary, runs: int) 
 	get_table(city, IDLE).erase(str(building.id))
 	practise(city, building.assigned_household_id, str(recipe["good"]))
 	runs = get_runs(city, building, recipe, runs)
-	var digs: bool = bool(recipe.get("digs", false)) and not city.local_map.is_empty()
+	var digs: bool = recipe.has("digs") and not city.local_map.is_empty()
 	if digs:
-		runs = mini(runs, TownDeposits.get_left_under(city, building))
+		runs = mini(runs, TownDeposits.get_left_under(city, building, str(recipe["digs"])))
 	if runs <= 0:
 		return 0
 	var is_food: bool = bool(recipe.get("food", false))
@@ -467,7 +497,9 @@ static func work(city: City, building: Building, recipe: Dictionary, runs: int) 
 	if done <= 0:
 		return 0
 	if digs:
-		TownDeposits.extract(city, building, done)
+		TownDeposits.extract(city, building, done, str(recipe["digs"]))
+	elif recipe.has("gathers"):
+		TownDeposits.gather(city, done, str(recipe["gathers"]))
 	var made: int = done * int(recipe.get("yield", 1))
 	TownCompact.deliver_output(city, building, good, made - done, {})
 	var food_used: float = float(done * int((recipe["inputs"] as Dictionary).get("food", 0)))
@@ -550,6 +582,8 @@ static func get_gear_factor(city: City, building: Building) -> float:
 	if is_specialty_good(city, building, get_own_good(BuildingTiers.get_base_type(building.type))) and choose_recipe(city, building).is_empty():
 		factor += EconomyBalance.LINE_SPECIALTY_BONUS
 	var base: String = BuildingTiers.get_base_type(building.type)
+	if LineNeeds.lacks_props(city, building):
+		factor *= EconomyBalance.TIER0_OUTPUT_FRACTION
 	for good: String in EconomyBalance.LINE_GEAR:
 		var stock: int = get_stock(city, good)
 		if stock > 0 and helps(EconomyBalance.LINE_GEAR[good], base):
@@ -637,7 +671,8 @@ static func add_trader_goods(trade: TownTrade, wants: Dictionary, offers: Dictio
 	var held: Array[String] = get_held_goods(city)
 	var lacked: Array[String] = []
 	for good: String in RAW_LAND:
-		if not bool((city.product_lines.get(LAND, {}) as Dictionary).get(good, false)) and not offers.has(good):
+		var land: Dictionary = city.product_lines.get(LAND, {})
+		if not bool(land.get(good, false)) and not (good == "salt" and bool(land.get("sea", false))) and not offers.has(good):
 			lacked.append(good)
 	var made_elsewhere: Array[String] = []
 	for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
@@ -676,6 +711,11 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 		for specialty: String in LineSpecialties.get_all(base):
 			becomes.append(LineSpecialties.get_title(base, specialty).to_lower())
 		lines.append("%s it could become: %s" % ["Then" if level == HAND_WORK else "Next", ", ".join(becomes)])
+	var needs: Array = LineNeeds.get_options(base)
+	if building.is_tier0() and not needs.is_empty():
+		lines.append("To build the workshop it needs %s%s" % [LineNeeds.describe(needs), " (the town can't get these yet)" if LineNeeds.is_locked(city, needs) else ""])
+	if LineNeeds.lacks_props(city, building):
+		lines.append("No beams to hold the roof up: it digs only as a hand pit does")
 	if building.assigned_household_id >= 0:
 		var known: String = get_known_for(city, building.assigned_household_id)
 		if known != "":

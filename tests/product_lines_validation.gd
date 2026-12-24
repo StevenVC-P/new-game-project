@@ -36,6 +36,11 @@ const TESTS: Array[String] = [
 	"test_better_tools_last",
 	"test_casks_keep_food",
 	"test_the_land_decides",
+	"test_deposits_lie_on_the_map",
+	"test_a_mine_digs_what_lies_under_it",
+	"test_every_lock_opens_from_hand_work",
+	"test_a_workshop_waits_for_what_it_is_built_of",
+	"test_a_mine_needs_its_roof_held_up",
 	"test_traders_bring_what_the_land_lacks",
 	"test_idle_work_frees_the_family",
 	"test_a_town_takes_them_up_and_saves",
@@ -121,7 +126,7 @@ func test_every_trade_is_whole() -> bool:
 	var home: Dictionary = {}
 	for trade: String in EconomyBalance.LINE_RECIPES:
 		for recipe: Dictionary in EconomyBalance.LINE_RECIPES[trade]:
-			_check(recipe["good"] in ["preserves", "lamp_oil"] or home.get(recipe["good"], trade) == trade, "%s belongs to one building" % recipe["good"])
+			_check(recipe["good"] in ["preserves", "lamp_oil", "salt"] or home.get(recipe["good"], trade) == trade, "%s belongs to one building" % recipe["good"])
 			home[recipe["good"]] = trade
 	for trade: String in ProductLines.TAKEN_IN:
 		_check(not Industries.is_offered(town(), trade), "%s is taken in" % trade)
@@ -157,7 +162,8 @@ func test_every_recipe_works() -> bool:
 					if (LineSpecialties.get_entry(trade, candidate)["goods"] as Array).has(recipe["good"]):
 						specialty = candidate
 				_check(specialty != "", "%s has a building specialised in it" % recipe["good"])
-			var set_up: Array = bench(trade, int(recipe["level"]), {"food": 1500}, specialty)
+			# Minerals other than iron are dug by the mine that stands on them.
+			var set_up: Array = bench("coal_mine" if trade == "mine" else trade, int(recipe["level"]), {"food": 1500, "beams": 20 if trade == "mine" else 0}, specialty)
 			var city: City = set_up[0]
 			var building: Building = set_up[1]
 			city.food_mix = {"grain": 1300.0, "fish": 200.0}
@@ -173,7 +179,7 @@ func test_every_recipe_works() -> bool:
 			for good: String in recipe["inputs"]:
 				if good != "food":
 					city.resources[good] = 5000
-			if recipe.get("digs", false):
+			if recipe.has("digs"):
 				city.local_map = []
 			if recipe.has("seasons"):
 				city.day_of_year = int(recipe["seasons"][0]) * 90 + 30
@@ -231,7 +237,7 @@ func test_specialties() -> bool:
 	return true
 
 func test_families_choose_what_to_become() -> bool:
-	var set_up: Array = bench("joiner", 2, {"wood": 5000, "tools": 500})
+	var set_up: Array = bench("joiner", 2, {"wood": 5000, "tools": 500, "rope": 50, "beams": 50})
 	var city: City = set_up[0]
 	var family: Household = city.households[4]
 	for day in range(2000):
@@ -274,6 +280,8 @@ func test_specialised_buildings_are_built() -> bool:
 	building.assign_household(city.households[4])
 	city.resources["wood"] = 2000
 	city.resources["tools"] = 500
+	city.resources["beams"] = 20
+	city.resources["rope"] = 20
 	_check(city.construction.request_specialising(building.id, city.households[4].id, "bakehouse") == null, "a carpenter's shop can't become a bakehouse")
 	var project: ConstructionProject = city.construction.request_specialising(building.id, city.households[4].id, "boatyard")
 	_check(project != null and ConstructionTest.run_until_built(city, project, 200) > 1, "specialising takes materials and time")
@@ -367,13 +375,158 @@ func test_casks_keep_food() -> bool:
 func test_the_land_decides() -> bool:
 	var city: City = town()
 	var land: Dictionary = city.product_lines[ProductLines.LAND]
-	_check(not land["limestone"] and land["fertile"] and land["iron"], "the month's look over the land: %s" % land)
-	_check(not ProductLines.land_allows(city, "coal_mine") and not ProductLines.land_allows(city, "bronze_foundry"), "where iron lies, the mine and furnace stand on it")
-	var with_coal: int = 0
-	for x in range(400):
-		city.tile = Vector2(x * 7, 31)
-		with_coal += 1 if ProductLines.has_mineral(city, "coal") else 0
-	_check(with_coal > 100 and with_coal < 220, "some towns have coal and most don't (%d of 400)" % with_coal)
+	_check(land["fertile"] and land["iron"] and not land["sea"], "the month's look over the land: %s" % land)
+	for y in range(city.local_map.size()):
+		for x in range((city.local_map[y] as Array).size()):
+			if TownDeposits.MINERALS.has(str(city.local_map[y][x]["resource"])) or str(city.local_map[y][x]["resource"]) == TownDeposits.SAND:
+				city.local_map[y][x]["resource"] = "none"
+	ProductLines.survey_land(city)
+	_check(not ProductLines.land_allows(city, "bronze_foundry") and not ProductLines.has_work(city, "coal_mine"), "no mining pit where nothing lies, and the furnace stands on its ore")
+	city.local_map[5][5]["resource"] = "copper"
+	ProductLines.survey_land(city)
+	for building: Building in city.buildings:
+		if BuildingTiers.get_base_type(building.type) == "toolmaker":
+			building.assigned_household_id = -1
+	_check(not ProductLines.has_work(city, "coal_mine"), "nobody digs copper no one can work")
+	Reference.place(city, "toolmaker", Vector2i(14, 10), city.households[5]).assign_household(city.households[5])
+	_check(ProductLines.has_work(city, "coal_mine"), "with a smith to work it, copper on the map gives a pit work")
+	return true
+
+func test_deposits_lie_on_the_map() -> bool:
+	var seen: Dictionary = {}
+	var towns: int = 0
+	for site in range(60):
+		# Half hillside, half level, a sea along the south.
+		var maps: Array = []
+		for again in range(2):
+			var map: Array = Reference.land()
+			for y in range(map.size()):
+				for x in range((map[y] as Array).size()):
+					map[y][x]["resource"] = "none"
+					map[y][x]["is_hill"] = x < 32
+					if y >= map.size() - 2:
+						map[y][x]["type"] = "water"
+						map[y][x]["water_kind"] = "sea"
+			MineralDeposits.lay(map, Vector2i(400 + site * 61, 300 + site * 17))
+			maps.append(map)
+		_check(maps[0] == maps[1], "the same place always holds the same")
+		towns += 1
+		for kind: String in MineralDeposits.count(maps[0]):
+			seen[kind] = int(seen.get(kind, 0)) + 1
+		for y in range(maps[0].size()):
+			for x in range((maps[0][y] as Array).size()):
+				var tile: Dictionary = maps[0][y][x]
+				if tile["type"] == "water" and tile["resource"] != "none":
+					_check(false, "nothing lies under water")
+				if str(tile["resource"]) in ["tin", "copper", "iron", "stone"] and not tile["is_hill"] and tile["type"] != "rough":
+					_check(false, "metals and stone lie in the hills")
+	for kind: String in EconomyBalance.LINE_DEPOSITS:
+		_check(int(seen.get(kind, 0)) > 0 and (int(seen.get(kind, 0)) < towns or kind == "sand"), "some towns have %s and some don't (%d of %d)" % [kind, int(seen.get(kind, 0)), towns])
+	var plain: City = town(false)
+	var before: String = var_to_str(plain.local_map)
+	MineralDeposits.describe_site(plain.local_map, Vector2i(500, 400))
+	_check(var_to_str(plain.local_map) == before, "a survey leaves the map alone")
+	ProductLines.turn_on(plain)
+	var laid: String = var_to_str(plain.local_map)
+	ProductLines.advance_month(plain)
+	_check(var_to_str(plain.local_map) == laid, "deposits are laid once")
+	return true
+
+func test_a_mine_digs_what_lies_under_it() -> bool:
+	var set_up: Array = bench("coal_mine", 2, {"beams": 50})
+	var city: City = set_up[0]
+	var mine: Building = set_up[1]
+	var recipes: Array = ProductLines.get_recipes("coal_mine")
+	for y in range(10, 12):
+		for x in range(10, 12):
+			city.local_map[y][x]["resource"] = "copper"
+			city.local_map[y][x]["deposit_left"] = 5
+	_check(recipes.filter(func(r: Dictionary) -> bool: return ProductLines.is_in_reach(city, mine, r)).map(func(r: Dictionary) -> String: return r["good"]) == ["copper"], "a mine on copper digs copper alone")
+	var dug: int = 0
+	for day in range(60):
+		dug += ProductLines.work(city, mine, recipes[1], 1)
+	_check(dug == 20 and int(city.resources["copper"]) == 20, "and no more than lies there (%d)" % dug)
+	_check(TownDeposits.is_worked_out(city, mine), "then it is worked out")
+	city.local_map[3][3]["resource"] = "sand"
+	TownDeposits.gather(city, 150, TownDeposits.SAND)
+	_check(TownDeposits.get_left(city.local_map[3][3], TownDeposits.SAND) <= int(EconomyBalance.LINE_DEPOSIT_UNITS["sand"]), "sand carried off is gone")
+	return true
+
+# From hand work alone, with every kind of land, all goods and buildings come within reach: no lock waits on
+# something behind itself.
+func test_every_lock_opens_from_hand_work() -> bool:
+	var have: Dictionary = {"wood": true, "tools": true, "food": true}
+	var level_of: Dictionary = {}
+	var open: Dictionary = {}
+	var trades: Array = EconomyBalance.LINE_RECIPES.keys()
+	trades.append_array(["coal_mine", "limeworks", "bronze_foundry"])
+	var met: Callable = func(options: Array) -> bool: return options.is_empty() or options.any(func(needs: Dictionary) -> bool: return needs.keys().all(func(g: String) -> bool: return have.has(g)))
+	var grew: bool = true
+	while grew:
+		grew = false
+		for trade: String in trades:
+			if not level_of.has(trade):
+				level_of[trade] = 1
+				grew = true
+			if level_of[trade] == 1 and met.call(LineNeeds.get_options(trade)):
+				level_of[trade] = 2
+				grew = true
+			for specialty: String in LineSpecialties.get_all(trade):
+				if level_of[trade] == 2 and not open.has(specialty) and met.call(LineNeeds.get_options(trade, specialty)):
+					open[specialty] = true
+					grew = true
+			var gives: Array[String] = []
+			var chain: Dictionary = EconomyBalance.PRODUCTION.get(trade, {})
+			if ProductLines.get_own_good(trade) != "" and (chain["inputs"] as Dictionary).keys().all(func(g: String) -> bool: return have.has(g)):
+				gives.append(ProductLines.get_own_good(trade))
+				gives.assign(gives + (EconomyBalance.LINE_BY_PRODUCTS.get(trade, {}) as Dictionary).keys())
+			if trade == "woodcutter" and level_of[trade] == 2:
+				gives.append("logs")
+			for recipe: Dictionary in ProductLines.get_recipes(trade):
+				var allowed: bool = int(recipe["level"]) <= int(level_of[trade]) or (int(recipe["level"]) == 3 and LineSpecialties.get_all(trade).keys().any(func(k: String) -> bool: return open.has(k) and LineSpecialties.get_goods(trade, k).has(recipe["good"])))
+				if allowed and (recipe["inputs"] as Dictionary).keys().all(func(g: String) -> bool: return have.has(g)):
+					gives.append(str(recipe["good"]))
+			for good: String in gives:
+				if not have.has(good):
+					have[good] = true
+					grew = true
+	for trade: String in trades:
+		_check(level_of[trade] == 2, "%s can become a workshop" % trade)
+		for specialty: String in LineSpecialties.get_all(trade):
+			_check(open.has(specialty), "%s can be built" % specialty)
+		for recipe: Dictionary in ProductLines.get_recipes(trade):
+			_check(have.has(recipe["good"]), "%s can be made" % recipe["good"])
+	for specialty: String in EconomyBalance.LINE_SPECIALTY_NEEDS:
+		_check(trades.any(func(t: String) -> bool: return LineSpecialties.get_all(t).has(specialty)), "%s is a building" % specialty)
+	return true
+
+func test_a_workshop_waits_for_what_it_is_built_of() -> bool:
+	var set_up: Array = bench("coal_mine", 1, {"wood": 5000, "tools": 500})
+	var city: City = set_up[0]
+	var options: Array = LineNeeds.get_options("coal_mine")
+	_check(LineNeeds.is_locked(city, options), "no mine without beams and rope")
+	LineNeeds.note_waiting(city, options)
+	_check(not ProductLines.get_table(city, ProductLines.WAITS).has("beams"), "a hungry town has nobody to spare for them")
+	city.resources["food"] = 20000
+	LineNeeds.note_waiting(city, options)
+	_check(int(ProductLines.get_table(city, ProductLines.WAITS).get("beams", 0)) > 0, "and what it waits for is noted")
+	_check(ProductLines.get_building_lines(city, set_up[1]).any(func(l: String) -> bool: return l.contains("beams") and l.contains("can't get")), "its card says so")
+	city.resources["beams"] = 10
+	city.resources["rope"] = 10
+	_check(not LineNeeds.is_locked(city, options), "with them in store it can be built")
+	var project: ConstructionProject = city.construction.request_upgrade((set_up[1] as Building).id)
+	_check(int(project.materials_needed["beams"]) == 6 and int(project.materials_needed["rope"]) == 2, "and takes them: %s" % project.materials_needed)
+	var plain: City = town(false)
+	_check(not LineNeeds.is_locked(plain, options) and LineNeeds.add_to_cost(plain, "coal_mine", {"wood": 1}) == {"wood": 1}, "nothing is locked with the lines off")
+	return true
+
+func test_a_mine_needs_its_roof_held_up() -> bool:
+	var pace: Array[float] = []
+	for beams: int in [0, 1]:
+		var set_up: Array = bench("coal_mine", 2, {"beams": beams})
+		pace.append(ProductLines.get_gear_factor(set_up[0], set_up[1]))
+	_check(pace[0] <= pace[1] * EconomyBalance.TIER0_OUTPUT_FRACTION + 0.001, "a mine out of beams digs at a pit's pace (%s)" % [pace])
+	_check(LineNeeds.lacks_props(bench("coal_mine", 2)[0], bench("coal_mine", 2)[1]) and not LineNeeds.lacks_props(bench("coal_mine", 1)[0], bench("coal_mine", 1)[1]), "a pit dug by hand needs none")
 	return true
 
 func test_traders_bring_what_the_land_lacks() -> bool:

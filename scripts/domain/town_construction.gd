@@ -142,7 +142,7 @@ func request_upgrade(building_id: int, requested_by: String = ConstructionProjec
 	project.size = building.size
 	project.target_building_id = building_id
 	project.material = resolve_material(upgrade_type, requested_by, material)
-	project.materials_needed = EconomyBalance.get_build_cost(upgrade_type, project.material)
+	project.materials_needed = LineNeeds.add_to_cost(city, upgrade_type, EconomyBalance.get_build_cost(upgrade_type, project.material))
 	project.work_required = EconomyBalance.get_build_work_days(upgrade_type, project.material) * EconomyBalance.UPGRADE_WORK_FRACTION
 	# The family living or working there takes the upgrade on as its own.
 	if building.is_house():
@@ -164,7 +164,7 @@ func request_specialising(building_id: int, requester_household_id: int, special
 	project.size = building.size
 	project.target_building_id = building_id
 	project.material = building.material
-	project.materials_needed = EconomyBalance.LINE_WORKS_COST.duplicate()
+	project.materials_needed = LineNeeds.add_to_cost(city, BuildingTiers.get_base_type(building.type), EconomyBalance.LINE_WORKS_COST, specialty).duplicate()
 	project.work_required = EconomyBalance.LINE_WORKS_DAYS
 	ProductLines.get_table(city, ProductLines.PLANNED)[str(building_id)] = specialty
 	project.claimant_household_id = building.assigned_household_id

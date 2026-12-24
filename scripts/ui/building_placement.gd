@@ -54,6 +54,8 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		# smelting hearth (C3a) on the iron ore, rough ground too.
 		if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.STONE and TownDeposits.is_stone(tile):
 			has_stone_tile = true
+		elif TownDeposits.get_deposit_kind(rule_type) == TownDeposits.MINERAL and TownDeposits.is_deposit(tile, TownDeposits.MINERAL):
+			has_stone_tile = true
 		elif (rule_type == Building.BUILDING_BLOOMERY or rule_type == Building.BUILDING_MINE) and TownDeposits.is_deposit(tile, TownDeposits.IRON):
 			has_stone_tile = true
 		elif tile["type"] == "rough":
@@ -71,6 +73,8 @@ func validate(city: City, local_map: Array, building_type: String, origin: Vecto
 		return make_result(false, "Requires fertile land", footprint)
 	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.STONE and not has_stone_tile:
 		return make_result(false, "Requires a stone deposit underfoot", footprint)
+	if TownDeposits.get_deposit_kind(rule_type) == TownDeposits.MINERAL and not has_stone_tile:
+		return make_result(false, "Requires coal, copper, tin or salt underfoot", footprint)
 	# Smelting (C3a) stands on the ore and burns charcoal from woods in reach, as a woodcutter fells.
 	if rule_type == Building.BUILDING_BLOOMERY and not has_stone_tile:
 		return make_result(false, "Requires iron ore underfoot", footprint)
