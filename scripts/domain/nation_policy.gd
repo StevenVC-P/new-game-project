@@ -61,7 +61,8 @@ static func get_policy(city: City) -> Dictionary:
 	return policy
 
 static func get_duty(city: City) -> float:
-	return float(get_policy(city)["duty"])
+	var duty: float = float(get_policy(city)["duty"])
+	return maxf(0.0, duty - float(NationArms.get_standing(city)) * EconomyBalance.NATION_STANDING_DUTY)
 
 # The metal in a coin against a full one.
 static func get_weight(city: City) -> float:
@@ -77,10 +78,10 @@ static func get_trader_wait(city: City) -> float:
 const ARMING: String = "tools"
 
 static func get_eagerness(policy: Dictionary, good: String) -> float:
-	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and (good == str(policy["sought"]) or (policy["sought"] == ARMING and TownArms.is_arms(good))) else 1.0
+	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and (good == str(policy["sought"]) or (policy["sought"] == ARMING and TownArms.is_arms(good))) else NationArms.get_eagerness(policy, good)
 
 static func is_crown_good(city: City, good: String) -> bool:
-	return good != "" and good == str(get_policy(city)["crown_good"])
+	return good != "" and (good == str(get_policy(city)["crown_good"]) or NationArms.is_crown_steel(get_policy(city), good))
 
 # Why the law forbids a deal between towns, "" when it doesn't.
 static func get_ban(city: City, give: String, wanted: String) -> String:
@@ -156,6 +157,9 @@ static func advance_month(city: City) -> void:
 	var event: String = get_event(city.nation, month / 12)
 	city.nation["event"] = event
 	var policy: Dictionary = decide(city.nation["character"], event)
+	if NationArms.is_on(city):
+		policy.merge(NationArms.decide(city.nation["character"], event))
+		NationArms.inspect(city)
 	city.nation["coming"] = {} if policy == get_policy(city) else {"policy": policy, "day": city.construction.day + EconomyBalance.NATION_NOTICE_DAYS}
 
 static func advance_day(city: City) -> void:
@@ -205,6 +209,7 @@ static func get_lines(policy: Dictionary) -> Array[String]:
 		# The two that are usually "none" are only worth a line when they aren't.
 		if not (part in ["crown_good", "sought"] and policy[part] == ""):
 			lines.append(describe_part(part, policy))
+	lines.append_array(NationArms.get_lines(policy))
 	return lines
 
 # Only what will change.
@@ -213,6 +218,7 @@ static func get_changes(from: Dictionary, to: Dictionary) -> Array[String]:
 	for part: String in NEUTRAL:
 		if from.get(part, NEUTRAL[part]) != to.get(part, NEUTRAL[part]):
 			lines.append(describe_part(part, to))
+	lines.append_array(NationArms.get_changes(from, to))
 	return lines
 
 # For the founding window: the nation's character and duty, before the player commits to its land.

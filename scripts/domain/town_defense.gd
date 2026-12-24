@@ -77,6 +77,7 @@ func advance_day() -> void:
 		MilitarySkill.advance_day(city)
 		WarCulture.advance_day(city)
 		FightingTradition.advance_day(city)
+		NationArms.advance_day(city)
 	var today: int = city.construction.day
 	if is_band_coming():
 		if today >= raid_day:
@@ -103,6 +104,8 @@ func choose_kind(today: int) -> String:
 	for kind: String in EconomyBalance.BATTLE_BANDS:
 		var gang: Dictionary = EconomyBalance.BATTLE_BANDS[kind]
 		if bool(gang.get("herds", false)) and (HorseCountry.get_level(city) != HorseCountry.HERDS or TownBattle.get_ground(city) != "open"):
+			continue
+		if bool(gang.get("abroad", false)) and NationArms.get_enemy(city).is_empty():
 			continue
 		odds[kind] = int(gang["odds"]) + (EconomyBalance.BATTLE_BAND_EVENT_ODDS if gang["event"] != "" and str(city.nation.get("event", "")) == gang["event"] else 0)
 		total += int(odds[kind])
@@ -146,7 +149,7 @@ func is_called_up(household_id: int) -> bool:
 	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id))
 
 # The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
-# {"pays": bool} or {"buy_off": true}.
+# {"pays": bool}, {"buy_off": true} or {"summons": answer} (NationArms).
 func set_training(change: Dictionary) -> void:
 	if MilitarySkill.STANCES.has(change.get("drill", "")):
 		drill = change["drill"]
@@ -156,6 +159,8 @@ func set_training(change: Dictionary) -> void:
 		pays = bool(change["pays"])
 	if change.has("buy_off"):
 		buy_off()
+	if change.has("summons"):
+		NationArms.answer(city, str(change["summons"]))
 
 # What would send the band off, from the community's own goods: food if it has enough, else coin. {} when it
 # has neither.

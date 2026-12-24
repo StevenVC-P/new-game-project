@@ -314,6 +314,8 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		if TownBattle.is_on(city):
 			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and the band takes what it can carry.")
 			lines.append(str(EconomyBalance.BATTLE_BANDS[city.defense.get_kind()]["says"]))
+			var called: Array[int] = city.defense.called_household_ids
+			lines.append("%s, the town %s." % ["If the militia is called" if called.is_empty() else "As it stands", TownBattle.describe_forecast(TownBattle.get_forecast(city, city.defense.choose_militia() if called.is_empty() else called))])
 			var tribute: Dictionary = city.defense.get_tribute()
 			if tribute.is_empty():
 				lines.append("The community has too little food or coin of its own to pay them to go.")
@@ -321,6 +323,9 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 				buttons.append({"text": "Pay them to go: %d %s" % [int(tribute["amount"]), tribute["good"]], "action": {"action": "train", "buy_off": true}})
 				lines.append("Paid, they go and no one is hurt. Other bands will hear of it for a year, and proud families will be ashamed.")
 		cards.append(make_card(95, SP.TONE_ALERT, "Bandits on the road", lines, buttons))
+	var summons: Dictionary = NationArms.get_summons(city)
+	if not summons.is_empty():
+		cards.append(make_card(92, SP.TONE_ALERT, "The crown calls for fighters", summons["lines"], summons["buttons"]))
 	if not city.defense.battle_reports.is_empty():
 		var report: Dictionary = city.defense.battle_reports.back()
 		if city.construction.day - int(report["day"]) <= EconomyBalance.BATTLE_CARD_DAYS:

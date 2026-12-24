@@ -76,14 +76,14 @@ static func roll_fate(cohort: Dictionary, broke: bool, rng: RandomNumberGenerato
 static func name_fighter(grown_child: bool) -> String:
 	return "a grown child" if grown_child else "a parent"
 
-static func remember(city: City, household: Household, won: bool, fate: String) -> void:
+static func remember(city: City, household: Household, won: bool, fate: String, foe: String = "the bandits", defensive: bool = true) -> void:
 	if not city.social.enabled:
 		return
 	var cost: int = 2 if fate == "killed" else (1 if fate == "severe" or fate == "light" else 0)
-	var text: String = "It stood against the bandits and %s" % ("held" if won else "was beaten")
+	var text: String = "It stood against %s and %s" % [foe, "held" if won else "was beaten"]
 	if fate == "killed":
 		text += ", and lost one of its own"
-	HouseholdMemory.experience(city, household, "battle", text, null, {"won": won, "cost": cost, "defensive": true, "fair": 1, "major": fate == "killed" or fate == "severe"})
+	HouseholdMemory.experience(city, household, "battle", text, null, {"won": won, "cost": cost, "defensive": defensive, "fair": 1, "major": fate == "killed" or fate == "severe"})
 
 # One adult dies for good.
 static func kill(city: City, household: Household, grown_child: bool, how: String) -> void:
@@ -132,7 +132,9 @@ static func dies_of_wound(city: City, household: Household) -> bool:
 
 # "1 wounded, back at work in about 18 days"; "" when none is.
 static func describe(household: Household) -> String:
-	if household.wounds.is_empty():
-		return ""
-	var days: int = household.wounds.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
-	return "%d wounded, healed in about %d days" % [household.wounds.size(), days]
+	var away: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
+	var hurt: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
+	if hurt.is_empty():
+		return "" if away.is_empty() else "%d away at the nation's war, back in about %d days" % [away.size(), int(away[0]["days"])]
+	var days: int = hurt.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
+	return "%d wounded, healed in about %d days" % [hurt.size(), days]

@@ -1673,6 +1673,7 @@ const BATTLE_BANDS: Dictionary = {
 	"outlaws": {"name": "outlaws", "odds": 5, "event": "", "roles": BATTLE_BAND_ROLES, "kit": [], "skill": 1.0, "breaks": BATTLE_BAND_BREAKS, "tribute": 50, "says": "Outlaws: quick and lightly armed."},
 	"hungry": {"name": "hungry folk", "odds": 2, "event": "poor_harvest", "roles": {"hearth_levy": 0.75, "skirmishers": 0.25}, "kit": [], "skill": 0.9, "breaks": 0.3, "tribute": 20, "says": "Hungry folk with farm tools: they break easily, and little would send them off."},
 	"deserters": {"name": "deserters", "odds": 1, "event": "war", "roles": {"spear_levy": 0.5, "footmen": 0.25, "archers": 0.25}, "kit": ["shields"], "skill": 1.2, "breaks": 0.45, "tribute": 80, "says": "Deserters from a war: shielded, drilled and stubborn."},
+	"enemy": {"name": "enemy soldiers", "odds": 0, "event": "war", "abroad": true, "roles": {"spear_levy": 0.4, "footmen": 0.3, "archers": 0.3}, "kit": ["shields", "padded_armour"], "skill": 1.2, "breaks": 0.45, "tribute": 100, "says": "Soldiers of the nation's enemy: armed, armoured and drilled."},
 	"riders": {"name": "raiding riders", "odds": 2, "event": "", "herds": true, "roles": {"light_horse": 0.6, "skirmishers": 0.4}, "kit": [], "skill": 1.0, "breaks": 0.35, "tribute": 60, "says": "Riders: fast on open ground, and helpless against spears."},
 }
 const BATTLE_BAND_EVENT_ODDS: int = 5
@@ -1708,6 +1709,45 @@ const TRADITION_NAMED: int = 3
 const TRADITION_MOST: int = 6
 const TRADITION_SPARES: int = 3
 const TRADITION_PRIDE: int = 1
+# The nation at arms (NationArms; M4). What each doctrine buys up in every one of its towns, and the skill its
+# drill teaches best; how much dearer those goods are, and how much faster that skill is learned.
+const NATION_DOCTRINES: Dictionary = {
+	"border_watch": {"name": "a border watch of archers", "goods": ["bows", "crossbows", "arrows"], "skill": "archery"},
+	"shieldwall": {"name": "the shield wall", "goods": ["spears", "shields"], "skill": "spear_drill"},
+	"skirmish_raid": {"name": "fast raiding", "goods": ["horses", "harness", "bows"], "skill": "riding"},
+	"heavy_steel": {"name": "armoured foot", "goods": ["weapons", "helmets", "mail", "plate_armour"], "skill": "bladework"},
+	"siegecraft": {"name": "engines and sieges", "goods": ["rams", "catapults", "ballistas"], "skill": "siegecraft"},
+	"caravan_escort": {"name": "guarding the roads", "goods": ["crossbows", "horses", "padded_armour"], "skill": "crossbow"},
+}
+const NATION_DOCTRINE_PRICE: float = 1.2
+const NATION_DOCTRINE_DRILL: float = 1.25
+# What only a crown that keeps steel to itself may trade.
+const NATION_CROWN_STEEL: Array[String] = ["steel", "plate_armour", "mail"]
+# The summons in a war year: one fighter for so many families under each levy law (0: none are asked), the most
+# asked, the days they are gone, and what a fighter not sent costs, in food's worth. An unpaid refusal costs
+# standing twice over.
+const NATION_LEVY_FAMILIES: Dictionary = {"militia_only": 0, "shield_families": 10, "house_quotas": 6, "paid_companies": 8}
+const NATION_LEVY_MOST: int = 4
+const NATION_SERVICE_DAYS: int = 90
+const NATION_SCUTAGE: float = 120.0
+# How a campaign goes: the chance it is won; a fighter's chances to be killed, badly and lightly wounded, eased
+# by armour and by treaties that ransom captives; the fights it teaches as much as; the arms that come home.
+const NATION_WAR_WON: float = 0.55
+const NATION_WAR_KILLED: float = 0.1
+const NATION_WAR_SEVERE: float = 0.1
+const NATION_WAR_LIGHT: float = 0.2
+const NATION_WAR_RANSOM: float = 0.6
+const NATION_WAR_FIGHTS: int = 3
+const NATION_WAR_ARMS_HOME: float = 0.75
+# What a fighter brings home, in food's worth: wages from a paying crown, plunder from a won war.
+const NATION_WAR_WAGES: float = 90.0
+const NATION_WAR_PLUNDER: float = 120.0
+# The town's standing with the crown, either way at most; and what each point takes off the duty on its trade,
+# or adds to it.
+const NATION_STANDING_MOST: int = 3
+const NATION_STANDING_DUTY: float = 0.02
+# Fights the forecast fights in its head (TownBattle.get_forecast).
+const BATTLE_FORECAST: int = 40
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

@@ -154,7 +154,7 @@ static func drill(city: City, household_ids: Array[int]) -> void:
 	var archers: int = 0
 	for fighter: Dictionary in fighters:
 		var household: Household = city.get_household_by_id(fighter["household_id"])
-		learn(city, household, str(ROLE_SKILLS.get(fighter["role"], "")), gain)
+		learn(city, household, str(ROLE_SKILLS.get(fighter["role"], "")), gain * NationArms.get_drill_pace(city, str(ROLE_SKILLS.get(fighter["role"], ""))))
 		learn(city, household, FORMATION, gain)
 		archers += 1 if int(fighter["ammo_use"]) > 0 else 0
 	TownArms.lose_in_fight(city, TownBattle.get_gear(fighters), archers * EconomyBalance.MILITARY_DRILL_ARROWS, EconomyBalance.MILITARY_DRILL_WEAR, "drilled")

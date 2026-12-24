@@ -103,8 +103,11 @@ static func make_band(strength: int, kind: String = "outlaws") -> Dictionary:
 
 # The town's own: a fighter for each kept post and each family called up.
 static func make_defenders(city: City, paid: bool = false) -> Dictionary:
+	return make_guard(city, city.defense.called_household_ids, paid)
+
+static func make_guard(city: City, called: Array[int], paid: bool) -> Dictionary:
 	var militia: Array[int] = []
-	for household_id: int in city.defense.called_household_ids:
+	for household_id: int in called:
 		var household: Household = city.get_household_by_id(household_id)
 		if household != null and not household.is_laid_up():
 			militia.append(household_id)
@@ -420,6 +423,37 @@ static func name_cohort(cohort: Dictionary) -> String:
 	var kit: String = "" if cohort["kit"] == KIT_NAMES[0] else " in %s armour" % cohort["kit"]
 	var role: Dictionary = EconomyBalance.BATTLE_ROLES[cohort["role"]]
 	return "%s%s%s" % ["" if cohort["skill"] == MilitarySkill.BANDS[0] else str(cohort["skill"]) + " ", role.get("one", role["name"]) if int(cohort["count"]) == 1 else role["name"], kit]
+
+# --- The forecast -------------------------------------------------------------------------------------------
+
+# How often the town would hold against the band on the road, 0-1, with this militia: the same fight, fought many
+# times over from seeds of its own, so that it tells nothing of the luck to come. Kept until something changes,
+# as the pages ask again and again.
+static var _forecast: Dictionary = {}
+
+static func get_forecast(city: City, called: Array[int]) -> float:
+	var paid: bool = city.defense.pays and NationCoin.is_on(city)
+	var key: Array = [city.get_instance_id(), city.construction.day, city.defense.raid_strength, city.defense.get_kind(), called.duplicate(), city.defense.get_keepers(), paid, TownArms.get_held(city) if ProductLines.is_on(city) else {}]
+	if _forecast.get("key", []) == key:
+		return float(_forecast["odds"])
+	var held: int = 0
+	var guard: Dictionary = make_guard(city, called, paid)
+	if count(guard) > 0:
+		for index in range(EconomyBalance.BATTLE_FORECAST):
+			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			rng.seed = hash([index, "forecast"])
+			held += 1 if bool(fight(make_band(city.defense.raid_strength, city.defense.get_kind()), guard.duplicate(true), city.defense.get_keepers().size(), get_ground(city), rng)["won"]) else 0
+	_forecast = {"key": key, "odds": float(held) / float(EconomyBalance.BATTLE_FORECAST)}
+	return float(_forecast["odds"])
+
+static func describe_forecast(odds: float) -> String:
+	if odds >= 0.9:
+		return "would almost surely hold"
+	if odds >= 0.65:
+		return "would likely hold"
+	if odds >= 0.35:
+		return "might hold or be beaten"
+	return "would likely be beaten" if odds >= 0.1 else "would almost surely be beaten"
 
 # --- For the player ----------------------------------------------------------------------------------------
 
