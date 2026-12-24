@@ -1395,6 +1395,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommunityLevers.act(city, option_data)
 	elif action == "call_militia":
 		city.defense.call_militia()
+	elif action == "train":
+		city.defense.set_training(option_data)
 	elif action == "petition":
 		TownPetitions.answer(city, int(option_data["id"]), str(option_data["answer"]))
 	elif action == "council_done":

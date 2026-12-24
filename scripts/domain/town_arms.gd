@@ -4,7 +4,7 @@ extends RefCounted
 # Arms, armour and engines of war (owner, 2026-12-24; docs/PRODUCTION_LINES_AS_BUILT.md, Military craft).
 # Made by the product lines' own trades: smiths, bowyers, joiners, weavers and tanners. What they are for:
 # - the watch and the militia carry the best the town holds, families' own among it, one of each kind
-#   (weapon, bow, body armour, shield, helmet), and guard the town the better for it (TownDefense);
+#   (weapon, bow, body armour, shield, helmet, horse), and guard the town the better for it (TownDefense);
 #   a kept watch post can also man a ballista;
 # - some is lost or spent in every fight;
 # - a nation at war buys them up (NationPolicy "sought"), engines for sieges among them.
@@ -14,7 +14,9 @@ extends RefCounted
 
 const ENGINE: String = "engine"
 const ARROWS: String = "arrows"
-const KIT: Array[String] = ["weapon", "bow", "body", "shield", "helmet"]
+const MOUNT: String = "mount"
+const HARNESS: String = "harness"
+const KIT: Array[String] = ["weapon", "bow", "body", "shield", "helmet", MOUNT]
 
 static func is_arms(good: String) -> bool:
 	return EconomyBalance.LINE_ARMS.has(good)
@@ -69,13 +71,14 @@ static func spend(city: City) -> void:
 	var carried: Dictionary = get_carried_now(city)
 	lose_in_fight(city, carried, count_archers(carried) * EconomyBalance.ARMS_ARROWS_A_FIGHT)
 
-# Takes the arrows shot and the arms broken out of the store; returns the broken, {good: number}.
-static func lose_in_fight(city: City, carried: Dictionary, arrows: int) -> Dictionary:
+# Takes the arrows shot and the arms broken out of the store; returns the broken, {good: number}. Drill uses
+# them up too, less (MilitarySkill).
+static func lose_in_fight(city: City, carried: Dictionary, arrows: int, share: float = EconomyBalance.ARMS_LOST_A_FIGHT, cause: String = "fought") -> Dictionary:
 	var broken: Dictionary = {}
-	TownLedger.lose(city, ARROWS, mini(ProductLines.get_stock(city, ARROWS), arrows), "fought")
+	TownLedger.lose(city, ARROWS, mini(ProductLines.get_stock(city, ARROWS), arrows), cause)
 	for good: String in carried:
-		var lost: int = mini(ProductLines.get_stock(city, good), ProductLines.take_whole(city, "fought:" + good, float(carried[good]) * EconomyBalance.ARMS_LOST_A_FIGHT))
-		TownLedger.lose(city, good, lost, "fought")
+		var lost: int = mini(ProductLines.get_stock(city, good), ProductLines.take_whole(city, "fought:" + good, float(carried[good]) * share))
+		TownLedger.lose(city, good, lost, cause)
 		if lost > 0:
 			broken[good] = lost
 	return broken
@@ -102,11 +105,17 @@ static func get_wanted(city: City, good: String) -> int:
 	if float(arm["guard"]) <= 0.0:
 		return wanted
 	var need: int = city.defense.get_watch_posts_kept() if arm["kind"] == ENGINE and defenders > 0 else defenders
+	if arm["kind"] == MOUNT:
+		need = ceili(float(defenders) * EconomyBalance.HORSE_DEFENDERS)
 	for better: String in get_kind(str(arm["kind"])):
 		if better == good:
 			break
 		need -= ProductLines.get_stock(city, better)
 	return wanted + maxi(0, need)
+
+# Horses held that defenders could ride: each wants harness.
+static func get_riders(city: City) -> int:
+	return mini(get_defenders(city), ProductLines.get_stock(city, "horses"))
 
 # --- For the player ----------------------------------------------------------------------------------------
 

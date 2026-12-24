@@ -184,6 +184,10 @@ func test_every_recipe_works() -> bool:
 					city.resources[good] = 5000
 			if recipe.has("digs"):
 				city.local_map = []
+			# Horse country, or a pair to breed from where there is none.
+			ProductLines.get_table(city, ProductLines.LAND)["horses"] = recipe.get("land", "") == "horses"
+			for good: String in recipe.get("keeps", {}):
+				city.resources[good] = int(recipe["keeps"][good])
 			if recipe.has("seasons"):
 				city.day_of_year = int(recipe["seasons"][0]) * 90 + 30
 			var chosen: Dictionary = ProductLines.choose_recipe(city, building)

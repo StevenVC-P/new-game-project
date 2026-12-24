@@ -105,6 +105,8 @@ static func get_calling(household: Household) -> String:
 static func describe_now(city: City, household: Household) -> String:
 	if city.defense.called_household_ids.has(household.id):
 		return "called up to the militia"
+	if city.defense.drilling_household_ids.has(household.id):
+		return "at drill"
 	if household.is_laid_up():
 		return "laid up: %s" % WarWounds.describe(household)
 	for project: ConstructionProject in city.construction.projects:
@@ -148,6 +150,8 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 			known.append("%s (%s)" % [FamilyInitiative.describe_type(trade, false), HouseholdEconomy.describe_level(float(household.proficiency[trade]))])
 		if not known.is_empty():
 			lines.append("Knows: " + ", ".join(known))
+	if TownBattle.is_on(city) and MilitarySkill.describe(city, household) != "":
+		lines.append("In a fight: " + MilitarySkill.describe(city, household))
 	if city.influence.enabled:
 		var outlook: Dictionary = FamilyInitiative.predict_improvement(city, household, true)
 		if str(outlook["outlook"]) != "":

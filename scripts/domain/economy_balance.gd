@@ -1220,7 +1220,8 @@ const LINE_RECIPES: Dictionary = {
 	"farm": [{"good": "flax", "level": 1, "land": "fertile", "inputs": {}, "seasons": [1, 2]}, {"good": "fruit", "level": 2, "food": true, "inputs": {}, "seasons": [1, 2]},
 		{"good": "cider", "level": 3, "inputs": {"food": 1}, "yield": 2, "seasons": [2, 3]}, {"good": "honey", "level": 3, "inputs": {}, "seasons": [1, 2]}, {"good": "pickles", "level": 3, "food": true, "inputs": {"salt": 1}, "yield": 6}, {"good": "pickles", "level": 3, "food": true, "inputs": {}, "yield": 4}, {"good": "wine", "level": 3, "inputs": {}, "seasons": [2]}],
 	"herder": [{"good": "cheese", "level": 2, "food": true, "inputs": {"milk": 3, "salt": 1}, "yield": 5}, {"good": "cheese", "level": 1, "food": true, "inputs": {"milk": 3}, "yield": 3},
-		{"good": "butter", "level": 3, "food": true, "inputs": {"milk": 3}, "yield": 4}, {"good": "fine_wool", "level": 3, "inputs": {"wool": 2}}, {"good": "felt", "level": 3, "inputs": {"wool": 2}}, {"good": "oxen", "level": 3, "inputs": {"straw": 4}}],
+		{"good": "butter", "level": 3, "food": true, "inputs": {"milk": 3}, "yield": 4}, {"good": "fine_wool", "level": 3, "inputs": {"wool": 2}}, {"good": "felt", "level": 3, "inputs": {"wool": 2}}, {"good": "oxen", "level": 3, "inputs": {"straw": 4}},
+		{"good": "horses", "level": 3, "land": "horses", "inputs": {"straw": 4, "food": 2}}, {"good": "horses", "level": 3, "keeps": {"horses": 2}, "pace": 0.4, "inputs": {"straw": 4, "food": 2}}],
 	"woodcutter": [{"good": "potash", "level": 1, "inputs": {"wood": 2}}, {"good": "pitch", "level": 2, "inputs": {"wood": 2}}, {"good": "charcoal", "level": 2, "inputs": {"wood": 4}},
 		{"good": "resin", "level": 3, "inputs": {"wood": 2}}],
 	"fisher": [{"good": "preserves", "level": 2, "food": true, "inputs": {"food": 8, "salt": 1}, "yield": 8}, {"good": "preserves", "level": 1, "food": true, "inputs": {"food": 4, "wood": 1}, "yield": 4}, {"good": "salt", "level": 2, "land": "sea", "inputs": {}},
@@ -1272,7 +1273,7 @@ const LINE_RATE: Dictionary = {
 	"cut_stone": 2.0, "paving_stones": 1.0, "millstones": 0.3, "mortar": 1.0, "masonry": 1.5, "statues": 0.5, "bricks": 2.0, "lime": 1.0, "tiles": 2.0, "glazed_ware": 0.7, "glass": 0.7,
 	"bronze": 0.7, "steel": 0.5, "iron_tools": 0.5, "bronze_tools": 0.7, "metalware": 0.7, "weapons": 0.5, "rope": 1.0, "linen": 1.0, "fine_cloth": 1.0,
 	"leather": 1.0, "candles": 1.0, "soap": 1.0, "flour": 8.0, "bread": 2.0, "ale": 1.0,
-	"cider": 1.0, "honey": 1.0, "pickles": 1.0, "wine": 2.0, "butter": 1.0, "fine_wool": 1.0, "felt": 1.0, "oxen": 0.1, "resin": 1.0, "salted_fish": 1.0, "lamp_oil": 1.0, "fur_coats": 0.7, "bows": 0.5, "sand": 3.0, "grindstones": 0.5, "buckets": 0.7, "lacquerware": 0.5, "treenware": 1.0, "mats": 1.0, "fine_ware": 0.5, "nails": 0.5, "cutlery": 0.5, "jewellery": 0.3, "blankets": 0.7, "sailcloth": 0.7, "nets": 1.0, "tailored_clothes": 0.5, "paper": 0.7, "books": 0.3, "shoes": 0.7, "harness": 0.5, "honey_cakes": 1.0,
+	"cider": 1.0, "honey": 1.0, "pickles": 1.0, "wine": 2.0, "butter": 1.0, "fine_wool": 1.0, "felt": 1.0, "oxen": 0.1, "horses": 0.08, "resin": 1.0, "salted_fish": 1.0, "lamp_oil": 1.0, "fur_coats": 0.7, "bows": 0.5, "sand": 3.0, "grindstones": 0.5, "buckets": 0.7, "lacquerware": 0.5, "treenware": 1.0, "mats": 1.0, "fine_ware": 0.5, "nails": 0.5, "cutlery": 0.5, "jewellery": 0.3, "blankets": 0.7, "sailcloth": 0.7, "nets": 1.0, "tailored_clothes": 0.5, "paper": 0.7, "books": 0.3, "shoes": 0.7, "harness": 0.5, "honey_cakes": 1.0,
 	"spears": 0.7, "shields": 0.7, "arrows": 1.0, "crossbows": 0.3, "padded_armour": 0.5, "leather_armour": 0.5, "helmets": 0.4, "mail": 0.3, "plate_armour": 0.15, "ballistas": 0.1, "catapults": 0.1, "rams": 0.15,
 }
 # The homes a town needs before families take up a family of goods with no trade of its own.
@@ -1327,6 +1328,7 @@ const LINE_SPECIALTY_NEEDS: Dictionary = {
 	"vineyard": [{"casks": 4}],
 	"shearing_barn": [{"planks": 6}],
 	"ox_yard": [{"beams": 2}],
+	"horse_yard": [{"beams": 2, "rope": 2}],
 	"logging_camp": [{"rope": 2}],
 	"tar_works": [{"bricks": 4}, {"stone_blocks": 4}],
 	"ash_house": [{"casks": 1}],
@@ -1464,7 +1466,7 @@ const LINE_VALUE_IN_GRAIN: Dictionary = {
 	"logs": 2.0, "planks": 3.0, "beams": 4.0, "bark": 1.0, "straw": 0.5, "baskets": 3.0, "casks": 6.0, "furniture": 12.0, "carts": 20.0, "boats": 20.0, "ploughs": 18.0, "pitch": 5.0, "potash": 5.0,
 	"hides": 3.0, "furs": 10.0, "leather": 6.0, "tallow": 2.0, "candles": 4.0, "soap": 6.0, "milk": 1.0, "flour": 1.3, "ale": 3.0, "salt": 5.0, "glass": 14.0, "glazed_ware": 9.0,
 	"flax": 2.0, "linen": 8.0, "rope": 5.0, "fine_cloth": 16.0, "iron_tools": 45.0, "steel": 45.0, "weapons": 45.0, "metalware": 12.0, "copper": 8.0, "tin": 14.0, "coal": 3.0, "bronze": 18.0, "bronze_tools": 28.0, "millstones": 15.0,
-	"cider": 3.0, "honey": 5.0, "wine": 8.0, "fine_wool": 9.0, "felt": 9.0, "oxen": 60.0, "resin": 6.0, "lamp_oil": 4.0, "fur_coats": 24.0, "bows": 15.0, "sand": 0.5, "grindstones": 8.0, "buckets": 4.0, "lacquerware": 16.0, "treenware": 3.0, "mats": 2.0, "fine_ware": 18.0, "nails": 4.0, "cutlery": 16.0, "jewellery": 40.0, "blankets": 10.0, "sailcloth": 12.0, "nets": 7.0, "tailored_clothes": 20.0, "paper": 5.0, "books": 30.0, "shoes": 8.0, "harness": 16.0, "honey_cakes": 5.0,
+	"cider": 3.0, "honey": 5.0, "wine": 8.0, "fine_wool": 9.0, "felt": 9.0, "oxen": 60.0, "horses": 90.0, "resin": 6.0, "lamp_oil": 4.0, "fur_coats": 24.0, "bows": 15.0, "sand": 0.5, "grindstones": 8.0, "buckets": 4.0, "lacquerware": 16.0, "treenware": 3.0, "mats": 2.0, "fine_ware": 18.0, "nails": 4.0, "cutlery": 16.0, "jewellery": 40.0, "blankets": 10.0, "sailcloth": 12.0, "nets": 7.0, "tailored_clothes": 20.0, "paper": 5.0, "books": 30.0, "shoes": 8.0, "harness": 16.0, "honey_cakes": 5.0,
 	"spears": 13.0, "shields": 8.0, "arrows": 1.5, "crossbows": 35.0, "padded_armour": 22.0, "leather_armour": 22.0, "helmets": 18.0, "mail": 75.0, "plate_armour": 120.0, "ballistas": 110.0, "catapults": 125.0, "rams": 65.0,
 }
 # Arms, armour and engines (TownArms): the kind of each, what one adds to the guard of whoever carries it
@@ -1486,6 +1488,7 @@ const LINE_ARMS: Dictionary = {
 	"ballistas": {"kind": "engine", "guard": 1.0, "wear": 0.08, "war_stock": 1},
 	"catapults": {"kind": "engine", "guard": 0.0, "wear": 0.1, "war_stock": 1},
 	"rams": {"kind": "engine", "guard": 0.0, "wear": 0.1, "war_stock": 2},
+	"horses": {"kind": "mount", "guard": 0.5, "wear": 0.08, "war_stock": 3},
 }
 const ARMS_ARROWS_A_FIGHT: int = 12
 const ARMS_LOST_A_FIGHT: float = 0.15
@@ -1493,7 +1496,8 @@ const ARMS_LOST_A_FIGHT: float = 0.15
 # What one fighter of each role is worth with its main arm in hand: "attack" in the clash and the melee,
 # "volley" before it, the three defences, the share of armour it gets through, "siege" against posts and
 # gates, "speed", what it can "carry" off, and arrows shot in a volley. "charge" multiplies an attacker's
-# opening rush. The horse roles wait for horses (M2): nothing raises them yet.
+# opening rush. The horse roles are for families who can
+# ride, on the town's horses.
 const BATTLE_ROLES: Dictionary = {
 	"hearth_levy": {"name": "levy with farm tools", "tags": [], "attack": 0.85, "volley": 0.0, "def_melee": 0.85, "def_ranged": 0.7, "def_charge": 0.7, "armour_pierce": 0.0, "siege": 0.05, "speed": 1.0, "carry": 40.0, "ammo_use": 0, "charge": 1.0},
 	"spear_levy": {"name": "spear levy", "tags": ["reach"], "attack": 0.9, "volley": 0.0, "def_melee": 1.1, "def_ranged": 0.8, "def_charge": 1.5, "armour_pierce": 0.1, "siege": 0.05, "speed": 1.0, "carry": 130.0, "ammo_use": 0, "charge": 1.0},
@@ -1517,6 +1521,7 @@ const BATTLE_KIT: Dictionary = {
 	"mail": {"armour": 0.3, "speed": -0.1},
 	"plate_armour": {"armour": 0.42, "speed": -0.15},
 	"helmets": {"armour": 0.06},
+	"harness": {"attack": 0.1, "def_melee": 0.1, "def_charge": 0.1},
 	"shields": {"def_melee": 0.2, "def_ranged": 0.3, "def_charge": 0.15, "speed": -0.05},
 }
 # Armour from which a kit is medium, and heavy.
@@ -1573,6 +1578,51 @@ const BATTLE_KILLED_BROKEN: float = 1.25
 const WOUND_LIGHT_DAYS: int = 20
 const WOUND_SEVERE_DAYS: int = 60
 const WOUND_DEATH_CHANCE: float = 0.3
+# Horses (HorseCountry): the share of the planet that is horse country, how slowly it changes from place to
+# place, and how open a site must be for herds there, for a few there, and for a few anywhere. How fast a
+# horse yard fills from only a few. A town keeps horses for this share of its defenders.
+const HORSE_DISTRICT_SHARE: float = 0.35
+const HORSE_DISTRICT_FREQUENCY: float = 0.003
+const HORSE_OPEN_HERDS: float = 0.5
+const HORSE_OPEN_FEW: float = 0.3
+const HORSE_OPEN_ANYWHERE: float = 0.75
+const HORSE_FEW_PACE: float = 0.5
+const HORSE_DEFENDERS: float = 0.5
+# Families who ride at least this well fight mounted; a horse without harness carries its rider less well,
+# and is lost this much more often.
+const HORSE_RIDE_FROM: float = 0.15
+const HORSE_BAREBACK: float = 0.85
+const HORSE_BAREBACK_LOST: float = 1.5
+# Military skill (MilitarySkill): the levels from which a fighter is drilled, seasoned and a veteran; how much
+# better full skill in the role, and in holding a line, makes one; and how much more a side that holds its
+# line loses before it breaks.
+const MILITARY_BANDS: Array[float] = [0.15, 0.45, 0.75]
+const MILITARY_SKILL_BONUS: float = 0.5
+const MILITARY_FORMATION_BONUS: float = 0.25
+const MILITARY_STEADY: float = 0.15
+# The trades, and the goods made well, that give a head start in a skill, and how much of one.
+const MILITARY_FROM_TRADES: Dictionary = {"archery": ["hunter"], "riding": ["herder"], "siegecraft": ["toolmaker", "joiner", "stoneworks"]}
+const MILITARY_FROM_CRAFTS: Dictionary = {"riding": ["horses", "harness", "carts"]}
+const MILITARY_HEAD_START: float = 0.25
+# Learned of what is left to learn: in a fight, in a day on watch, in a day's drill (more beside a family of
+# teachers). Days in which unused skill would fade, the least worth telling the
+# player and the least kept (well under one day's gain on watch), and what children learn of it.
+const MILITARY_FIGHT_GAIN: float = 0.08
+const MILITARY_WATCH_GAIN: float = 0.001
+const MILITARY_DRILL_GAIN: float = 0.012
+const MILITARY_TAUGHT: float = 1.25
+const MILITARY_RUST_DAYS: float = 1080.0
+const MILITARY_WORTH_NAMING: float = 0.02
+const MILITARY_FORGOTTEN: float = 0.0005
+const MILITARY_INHERITED: float = 0.5
+# The watch's drill: one day in so many. The militia's musters: the first days of each season. What a day's
+# drill uses: arrows for each archer, and the part of each arm it wears out. What a resented muster costs.
+const MILITARY_DRILL_EVERY: Dictionary = {"none": 0, "light": 10, "regular": 4}
+const MILITARY_SEASON_DAYS: int = 90
+const MILITARY_MUSTER_DAYS: int = 3
+const MILITARY_DRILL_ARROWS: int = 4
+const MILITARY_DRILL_WEAR: float = 0.01
+const MILITARY_MUSTER_RESENTED: int = 1
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

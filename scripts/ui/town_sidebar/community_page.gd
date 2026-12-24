@@ -44,11 +44,30 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_asks(city))
 		blocks.append_array(get_priorities(city))
 		blocks.append_array(get_stores(city))
+	if TownBattle.is_on(city) and city.defense.has_map():
+		blocks.append({"kind": "heading", "text": "Watch and militia"})
+		blocks.append(get_training_card(city))
 	if city.social.enabled:
 		blocks.append_array(get_customs(city))
 		blocks.append_array(get_regard(city))
 		blocks.append_array(get_gathering(city))
 	return blocks
+
+# --- Watch and militia (MilitarySkill) ---------------------------------------------------------------------
+
+static func get_training_card(city: City) -> Dictionary:
+	var defense: TownDefense = city.defense
+	var buttons: Array = []
+	for stance: String in MilitarySkill.STANCES:
+		buttons.append({"text": "Watch: %s" % ("no drill" if stance == MilitarySkill.NO_DRILL else stance), "toggle": true, "active": defense.drill == stance, "action": {"action": "train", "drill": stance}})
+	buttons.append({"text": "Militia musters: %s" % ("on" if defense.musters else "off"), "toggle": true, "active": defense.musters, "action": {"action": "train", "musters": not defense.musters}})
+	var posts: int = defense.get_watch_posts_kept()
+	var lines: Array = [MilitarySkill.describe_stance(defense.drill) if posts > 0 else "No family keeps a watch post, so there is no watch to drill."]
+	lines.append("The %d militia families leave their work for the first %d days of each season." % [EconomyBalance.MILITIA_FAMILIES, EconomyBalance.MILITARY_MUSTER_DAYS] if defense.musters else "The militia does not muster in peace.")
+	for household: Household in city.households:
+		if MilitarySkill.is_trained(household):
+			lines.append("%s knows %s." % [city.get_household_label(household.id), MilitarySkill.describe(city, household)])
+	return {"kind": "card", "title": "Training", "lines": lines.slice(0, 8), "buttons": buttons, "columns": 2, "muted": ["Drill uses up arrows and wears arms. Without arms, families only learn to hold a line. Hard-working and leisure-loving families resent musters."]}
 
 # --- Policies (TownPolicies, POL1a) ---------------------------------------------------------------
 

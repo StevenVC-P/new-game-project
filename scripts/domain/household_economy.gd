@@ -134,6 +134,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 	if not parents.is_empty():
 		for parent: Household in parents:
 			ensure_seeded(city, parent)
+			MilitarySkill.inherit(parent, household)
 			for trade: String in parent.proficiency.keys():
 				var inherited: float = float(parent.proficiency[trade]) * INHERITED_SHARE
 				if inherited >= FORGOTTEN_BELOW:

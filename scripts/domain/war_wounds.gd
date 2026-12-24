@@ -25,6 +25,7 @@ static func risks_orphans(household: Household) -> bool:
 static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionary, broke: bool, rng: RandomNumberGenerator) -> void:
 	var won: bool = bool(report["won"])
 	var fates: Dictionary = {}
+	var roles: Dictionary = {}
 	for cohort: Dictionary in cohorts:
 		var fallen: int = TownBattle.count_fallen(cohort, rng)
 		var row: Dictionary = {"name": TownBattle.name_cohort(cohort), "sent": int(cohort["count"]), "killed": 0, "wounded": 0, "battered": 0, "routed": int(cohort["count"]) - fallen if broke else 0}
@@ -39,6 +40,7 @@ static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionar
 				row[column] = int(row[column]) + 1
 			if household_id >= 0:
 				fates[household_id] = fate
+				roles[household_id] = cohort["role"]
 		(report["town"] as Array).append(row)
 	for household_id: int in fates:
 		var household: Household = city.get_household_by_id(household_id)
@@ -55,6 +57,7 @@ static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionar
 			city.defense.wounded += 1
 			(report["hurt"] as Array).append("%s: %s is %swounded, about %d days from work." % [label, name_fighter(grown_child), "badly " if fate == "severe" else "", days])
 		remember(city, household, won, fate)
+		MilitarySkill.learn_fighting(city, household, roles[household_id])
 		# Last, since it can end the family.
 		if fate == "killed":
 			kill(city, household, grown_child, "killed fighting bandits")

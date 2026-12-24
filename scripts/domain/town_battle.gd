@@ -12,15 +12,13 @@ extends RefCounted
 # day and the raid, so a loaded game fights the battle the original would have.
 #
 # A town's fighters are one from each family on guard: the watch posts' keepers and the called-up militia.
-# They take up the best arms the town holds (TownArms.get_carried). The fallen are given back to their
+# They take up the best arms the town holds (assign), each what it is best with (MilitarySkill). The fallen are given back to their
 # families by WarWounds.
 
 const META: String = "town_battles"
 const STATS: Array[String] = ["attack", "volley", "def_melee", "def_ranged", "def_charge", "armour_pierce", "siege", "speed", "carry", "ammo_use", "charge"]
 const KIT_NAMES: Array[String] = ["light", "medium", "heavy"]
 const SHIELDED: String = "shielded"
-const GREEN: String = "green"
-const DRILLED: String = "drilled"
 
 static func is_on(city: City) -> bool:
 	return city.defense.battles or city.has_meta(META)
@@ -28,8 +26,8 @@ static func is_on(city: City) -> bool:
 # --- Fighters and cohorts ----------------------------------------------------------------------------------
 
 # One fighter: its role from the arm in its hand, its stats from the role, the rest of its kit and its practice.
-static func make_fighter(role: String, kit: Array[String], household_id: int = -1, skill: float = 1.0) -> Dictionary:
-	var fighter: Dictionary = {"role": role, "household_id": household_id, "armour": 0.0, "shield": kit.has("shields"), "skill": DRILLED if skill > 1.0 else GREEN}
+static func make_fighter(role: String, kit: Array[String], household_id: int = -1, skill: float = 1.0, band: String = "") -> Dictionary:
+	var fighter: Dictionary = {"role": role, "household_id": household_id, "armour": 0.0, "shield": kit.has("shields"), "skill": band if band != "" else MilitarySkill.BANDS[1 if skill > 1.0 else 0], "gear": kit, "bareback": false}
 	for stat: String in STATS:
 		fighter[stat] = float(EconomyBalance.BATTLE_ROLES[role][stat])
 	for good: String in kit:
@@ -93,53 +91,121 @@ static func make_band(strength: int) -> Dictionary:
 			fighters.append(make_fighter(role, []))
 	return make_side(fighters, 1.0, EconomyBalance.BATTLE_BAND_BREAKS, strength * EconomyBalance.ARMS_ARROWS_A_FIGHT)
 
-# The town's own: a fighter for each kept post and each family called up, armed with the best it holds.
-# Posts man the engines; up to half shoot, more where there are not hand weapons for the rest; the line has
-# first pick of armour and shields. A keeper always has at least the post's spear.
+# The town's own: a fighter for each kept post and each family called up.
 static func make_defenders(city: City) -> Dictionary:
-	var keepers: Array[int] = city.defense.get_keepers()
 	var militia: Array[int] = []
 	for household_id: int in city.defense.called_household_ids:
 		var household: Household = city.get_household_by_id(household_id)
 		if household != null and not household.is_laid_up():
 			militia.append(household_id)
-	var ids: Array[int] = keepers + militia
 	var arrows: int = ProductLines.get_stock(city, TownArms.ARROWS) if ProductLines.is_on(city) else 0
-	var carried: Dictionary = TownArms.get_carried(city, ids.size(), keepers.size()) if ProductLines.is_on(city) else {}
+	var fighters: Array[Dictionary] = assign(city, city.defense.get_keepers(), militia)
+	var steady: float = 0.0
+	for fighter: Dictionary in fighters:
+		steady += MilitarySkill.get_level(city, city.get_household_by_id(fighter["household_id"]), MilitarySkill.FORMATION) / float(fighters.size())
+	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, EconomyBalance.BATTLE_HOME_BREAKS + EconomyBalance.MILITARY_STEADY * steady, arrows)
+	side["carried"] = get_gear(fighters)
+	side["idle_bows"] = arrows <= 0 and ProductLines.is_on(city) and TownArms.get_kind("bow").any(func(bow: String) -> bool: return ProductLines.get_stock(city, bow) > 0)
+	return side
+
+# Who takes up what, of the best the town holds. Posts man the engines. Up to half shoot, more where there are
+# not hand weapons for the rest: the best shots. The others make the line and have first pick of arms and
+# armour, and those of them who can ride take the horses. A keeper always has at least the post's own spear.
+static func assign(city: City, keepers: Array[int], militia: Array[int]) -> Array[Dictionary]:
+	var number: int = keepers.size() + militia.size()
 	var hands: Dictionary = {}
+	var carried: Dictionary = TownArms.get_carried(city, number, keepers.size()) if ProductLines.is_on(city) else {}
 	for kind: String in TownArms.KIT + ([TownArms.ENGINE] as Array[String]):
 		var items: Array[String] = []
 		for good: String in TownArms.get_kind(kind):
 			for _one in range(int(carried.get(good, 0))):
 				items.append(good)
 		hands[kind] = items
-	var bows: Array = hands["bow"]
-	var shooters: int = mini(bows.size(), maxi(ids.size() / 2, ids.size() - (hands["weapon"] as Array).size())) if arrows > 0 else 0
-	var line: int = ids.size() - shooters
+	if not ProductLines.is_on(city) or ProductLines.get_stock(city, TownArms.ARROWS) <= 0:
+		(hands["bow"] as Array).clear()
+	var crew: Array[Dictionary] = []
+	var others: Array[Dictionary] = []
+	for household_id: int in keepers + militia:
+		var index: int = crew.size() + others.size()
+		var person: Dictionary = {"id": household_id, "index": index, "keeper": index < keepers.size(), "household": city.get_household_by_id(household_id), "gear": [] as Array[String], "arm": "", "tool": ""}
+		if index < (hands[TownArms.ENGINE] as Array).size():
+			person["tool"] = hands[TownArms.ENGINE][index]
+			crew.append(person)
+		else:
+			others.append(person)
+	var shooters: Array[Dictionary] = pick_best(city, others, [MilitarySkill.ARCHERY, MilitarySkill.CROSSBOW], mini((hands["bow"] as Array).size(), maxi(number / 2, number - (hands["weapon"] as Array).size())), false)
+	for index in range(shooters.size()):
+		shooters[index]["tool"] = hands["bow"][index]
+	var line: Array[Dictionary] = others.filter(func(person: Dictionary) -> bool: return not shooters.has(person))
+	line = pick_best(city, line, [MilitarySkill.BLADE, MilitarySkill.SPEAR], line.size(), true)
+	for person: Dictionary in line + crew + shooters:
+		person["arm"] = take(hands["weapon"], person["gear"])
+		for kind: String in ["body", "helmet"] + ([] if shooters.has(person) else ["shield"]):
+			take(hands[kind], person["gear"])
+	var riders: Array[Dictionary] = line.filter(func(person: Dictionary) -> bool: return not bool(person["keeper"]) and person["arm"] != "" and MilitarySkill.get_level(city, person["household"], MilitarySkill.RIDING) >= EconomyBalance.HORSE_RIDE_FROM)
+	riders = pick_best(city, riders, [MilitarySkill.RIDING], (hands[TownArms.MOUNT] as Array).size(), false)
+	var harness: int = ProductLines.get_stock(city, TownArms.HARNESS) if not riders.is_empty() else 0
 	var fighters: Array[Dictionary] = []
-	for index in range(ids.size()):
-		var keeper: bool = index < keepers.size()
-		var kit: Array[String] = []
-		for kind: String in ["weapon", "body", "helmet", "shield"]:
-			if index < (hands[kind] as Array).size() and (kind != "shield" or index < line):
-				kit.append(hands[kind][index])
-		var arm: String = kit.pop_front() if not (hands["weapon"] as Array).is_empty() and index < (hands["weapon"] as Array).size() else ("spears" if keeper else "")
-		var role: String = str(EconomyBalance.BATTLE_ARM_ROLES.get(arm, "hearth_levy"))
-		var other: String = ""
-		if keeper and index < (hands[TownArms.ENGINE] as Array).size():
-			other = hands[TownArms.ENGINE][index]
-		elif index >= line:
-			other = bows[index - line]
-		if other != "":
+	for person: Dictionary in line + crew + shooters:
+		var gear: Array[String] = person["gear"]
+		var arm: String = person["arm"]
+		var kit: Array[String] = gear.duplicate()
+		var role: String = str(EconomyBalance.BATTLE_ARM_ROLES.get(arm, "spear_levy" if bool(person["keeper"]) else "hearth_levy"))
+		var bareback: bool = false
+		if person["tool"] != "":
 			# Shooters and crews keep the hand weapon for when the band closes.
-			role = str(EconomyBalance.BATTLE_ARM_ROLES[other])
-			if arm != "":
-				kit.append(arm)
-		fighters.append(make_fighter(role, kit, ids[index], EconomyBalance.BATTLE_KEEPER_SKILL if keeper else 1.0))
-	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, EconomyBalance.BATTLE_HOME_BREAKS, arrows)
-	side["carried"] = carried
-	side["idle_bows"] = arrows <= 0 and not bows.is_empty()
-	return side
+			role = str(EconomyBalance.BATTLE_ARM_ROLES[person["tool"]])
+			gear.append(person["tool"])
+		else:
+			kit.erase(arm)
+		if riders.has(person):
+			gear.append(take(hands[TownArms.MOUNT], []))
+			role = "heavy_horse" if gear.any(func(good: String) -> bool: return float((EconomyBalance.BATTLE_KIT.get(good, {}) as Dictionary).get("armour", 0.0)) >= EconomyBalance.BATTLE_KIT_BANDS[1]) else "light_horse"
+			bareback = harness <= 0
+			if not bareback:
+				harness -= 1
+				gear.append(TownArms.HARNESS)
+				kit.append(TownArms.HARNESS)
+		var skill: float = MilitarySkill.get_factor(city, person["household"], role)
+		var band: String = MilitarySkill.get_band(MilitarySkill.get_level(city, person["household"], str(MilitarySkill.ROLE_SKILLS.get(role, MilitarySkill.FORMATION))))
+		if bool(person["keeper"]):
+			# The watch's own practice, until the family's is better.
+			skill = maxf(skill, EconomyBalance.BATTLE_KEEPER_SKILL)
+			band = MilitarySkill.BANDS[maxi(1, MilitarySkill.BANDS.find(band))]
+		var fighter: Dictionary = make_fighter(role, kit, person["id"], skill * (EconomyBalance.HORSE_BAREBACK if bareback else 1.0), band)
+		fighter["gear"] = gear
+		fighter["bareback"] = bareback
+		fighters.append(fighter)
+	return fighters
+
+# Takes the best of a kind that is left into someone's gear; "" when there is none.
+static func take(items: Array, gear: Array) -> String:
+	if items.is_empty():
+		return ""
+	gear.append(items[0])
+	return items.pop_front()
+
+# The `number` best at any of these skills, best first. Keepers come first, or last, before skill; those equal
+# in all keep a fixed order, the militia's last called shooting first.
+static func pick_best(city: City, people: Array[Dictionary], skills: Array[String], number: int, keepers_first: bool) -> Array[Dictionary]:
+	var ranks: Dictionary = {}
+	for person: Dictionary in people:
+		var best: float = 0.0
+		for skill: String in skills:
+			best = maxf(best, MilitarySkill.get_level(city, person["household"], skill))
+		ranks[person["index"]] = [0 if bool(person["keeper"]) == keepers_first else 1, -best, int(person["index"]) * (1 if keepers_first else -1)]
+	var sorted: Array[Dictionary] = people.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ranks[a["index"]] < ranks[b["index"]])
+	return sorted.slice(0, number)
+
+# All that these fighters carry, {good: number}. A horse ridden without harness counts for more, as it is
+# likelier lost.
+static func get_gear(fighters: Array[Dictionary]) -> Dictionary:
+	var gear: Dictionary = {}
+	for fighter: Dictionary in fighters:
+		for good: String in fighter["gear"]:
+			gear[good] = float(gear.get(good, 0.0)) + (EconomyBalance.HORSE_BAREBACK_LOST if bool(fighter["bareback"]) and TownArms.get_kind(TownArms.MOUNT).has(good) else 1.0)
+	return gear
 
 static func count(side: Dictionary) -> int:
 	return (side["cohorts"] as Array).reduce(func(total: int, cohort: Dictionary) -> int: return total + int(cohort["count"]), 0)
@@ -206,6 +272,8 @@ static func fight(attackers: Dictionary, defenders: Dictionary, posts: int, grou
 		rounds += 1
 	var won: bool = bool(attackers["broke"]) or (not bool(defenders["broke"]) and get_lost_share(attackers) >= get_lost_share(defenders))
 	(defenders if not won else attackers)["broke"] = true
+	if (defenders["cohorts"] as Array).any(func(cohort: Dictionary) -> bool: return (cohort["tags"] as Array).has("mounted")) and won:
+		why.append("The town's riders broke into the band.")
 	if count(attackers) >= count(defenders) * 2 and not won:
 		why.append("The defenders were badly outnumbered.")
 	elif count(defenders) > count(attackers) and won:
@@ -326,7 +394,7 @@ static func resolve_raid(city: City, strength: int) -> Dictionary:
 static func name_cohort(cohort: Dictionary) -> String:
 	var kit: String = "" if cohort["kit"] == KIT_NAMES[0] else " in %s armour" % cohort["kit"]
 	var role: Dictionary = EconomyBalance.BATTLE_ROLES[cohort["role"]]
-	return "%s%s%s" % ["drilled " if cohort["skill"] == DRILLED else "", role.get("one", role["name"]) if int(cohort["count"]) == 1 else role["name"], kit]
+	return "%s%s%s" % ["" if cohort["skill"] == MilitarySkill.BANDS[0] else str(cohort["skill"]) + " ", role.get("one", role["name"]) if int(cohort["count"]) == 1 else role["name"], kit]
 
 # --- For the player ----------------------------------------------------------------------------------------
 

@@ -65,7 +65,7 @@ func test_the_tables() -> bool:
 		for tag: String in EconomyBalance.BATTLE_ROLES[role]["tags"]:
 			tags[tag] = true
 	for good: String in EconomyBalance.LINE_ARMS:
-		_check(good == TownArms.ARROWS or EconomyBalance.BATTLE_ARM_ROLES.has(good) or EconomyBalance.BATTLE_KIT.has(good), "%s has a place in a fight" % good)
+		_check(good == TownArms.ARROWS or EconomyBalance.LINE_ARMS[good]["kind"] == TownArms.MOUNT or EconomyBalance.BATTLE_ARM_ROLES.has(good) or EconomyBalance.BATTLE_KIT.has(good), "%s has a place in a fight" % good)
 	for counter: Dictionary in EconomyBalance.BATTLE_COUNTERS:
 		_check(tags.has(counter["by"]) and tags.has(counter["on"]), "a counter names known tags: %s" % counter)
 		_check(float(counter["factor"]) >= 0.65 and float(counter["factor"]) <= 1.35, "and is soft")
