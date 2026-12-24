@@ -53,6 +53,10 @@ static func get_wants(city: City, household: Household, on_sale: Dictionary) -> 
 	for good: String in inputs:
 		if on_sale.has(good):
 			wants[good] = maxi(int(wants.get(good, 0)), int(inputs[good]) - TownLedger.get_share(household, good))
+	for good: String in ForeignCoin.get_goods(city):
+		var short: int = ForeignCoin.get_wanted(city, household, good) - TownLedger.get_share(household, good)
+		if short > 0:
+			wants[good] = short
 	var food: int = int(ceil(HouseholdEconomy.get_daily_need(household) * float(EconomyBalance.COIN_WANTS_FOOD_DAYS) - get_food(household)))
 	wants[FOOD] = maxi(0, food)
 	if ProductLines.is_on(city):
@@ -74,6 +78,10 @@ static func get_offers(city: City, household: Household) -> Dictionary:
 		# Its own one of a thing for the home, or of gear it could use, is not for sale.
 		var kept: int = int(inputs.get(good, 0)) + (1 if is_for_home(good) else 0)
 		offers[good] = int(offers[good]) - kept
+	for good: String in ForeignCoin.get_goods(city):
+		var spare: int = ForeignCoin.get_spare(city, household, good)
+		if spare > 0:
+			offers[good] = spare
 	offers[FOOD] = int(floor(TownMarket.get_food_budget(city, household)))
 	return offers
 
@@ -137,12 +145,15 @@ static func hold(city: City, ordered: Array[Household]) -> void:
 		for good: String in day.wants[household.id]:
 			day.demand[good] = int(day.demand.get(good, 0)) + int(day.wants[household.id][good])
 			# Only what is on sale: nobody saves for what no one offers.
-			if day.supply.has(good):
+			if day.supply.has(good) and not ForeignCoin.is_foreign(good):
 				worth += float(day.wants[household.id][good]) * TownMarket.get_base_price(good)
 		spending[household.id] = worth
 	city.market_last = {}
 	day.prices[COIN] = read_coin(city, spending)
 	day.prices[FOOD] = get_food_price(city)
+	ForeignCoin.read(city, float(day.prices[FOOD]))
+	for good: String in ForeignCoin.get_goods(city):
+		day.prices[good] = TownMarket.get_price(city, good) * float(day.prices[FOOD])
 	set_prices(day)
 	for index in range(ordered.size()):
 		var household: Household = ordered[index]
@@ -163,6 +174,7 @@ static func hold(city: City, ordered: Array[Household]) -> void:
 				var want: int = int(day.wants[buyer.id].get(good, 0))
 				if want > 0 and day.sellers.has(good):
 					buy(day, buyer, good, int(ceil(float(want) / float(round_left))), first + step)
+	ForeignCoin.hold_table(day, ordered)
 	record(day)
 
 # Prices in the yardstick for all goods brought or wanted; and in food, for the rest of the game.
@@ -173,7 +185,7 @@ static func set_prices(day: Day) -> void:
 	if FamilyMarket.is_on(city):
 		FamilyMarket.clear_reading(city)
 	for good: String in goods:
-		if good == FOOD:
+		if good == FOOD or ForeignCoin.is_foreign(good):
 			continue
 		var wanted: int = int(day.demand.get(good, 0))
 		var offered: int = int(day.supply.get(good, 0))
@@ -192,6 +204,8 @@ static func get_buying_order(day: Day, buyer: Household) -> Array:
 	var rank: Callable = func(good: String) -> int:
 		if good == FOOD:
 			return 0 if day.hungry[buyer.id] else 3
+		if ForeignCoin.is_foreign(good):
+			return 5
 		return 1 if good == "wood" else (4 if is_for_home(good) else 2)
 	goods.sort_custom(func(a: String, b: String) -> bool: return a < b if rank.call(a) == rank.call(b) else rank.call(a) < rank.call(b))
 	return goods
@@ -218,7 +232,7 @@ static func buy(day: Day, buyer: Household, good: String, units: int, walk: int)
 static func get_payments(day: Day, buyer: Household, seller: Household, good: String) -> Array[String]:
 	var payments: Array[String] = [COIN]
 	for spare: String in day.offers[buyer.id]:
-		if spare != good and int(day.offers[buyer.id][spare]) > 0 and (spare == FOOD or int(day.wants[seller.id].get(spare, 0)) > 0):
+		if spare != good and ForeignCoin.may_swap(day.city, good, spare) and int(day.offers[buyer.id][spare]) > 0 and (spare == FOOD or int(day.wants[seller.id].get(spare, 0)) > 0):
 			payments.append(spare)
 	return payments
 
@@ -226,6 +240,8 @@ static func get_payments(day: Day, buyer: Household, seller: Household, good: St
 # worth. Empty when the buyer can't pay for even one.
 static func weigh(day: Day, buyer: Household, seller: Household, good: String, units: int, payment: String) -> Dictionary:
 	var ask: float = float(day.prices[good]) * float(day.asks[seller.id])
+	if ForeignCoin.is_foreign(good):
+		ask /= ForeignCoin.get_after_fee(ForeignCoin.get_law(day.city))
 	var taken_at: float = float(day.prices[payment]) * get_welcome(day, seller, payment)
 	var most: int = get_most(day, buyer, seller, good, payment)
 	var paid: int = maxi(1, int(ceil(float(units) * ask / taken_at - 0.0001)))
@@ -240,8 +256,8 @@ static func weigh(day: Day, buyer: Household, seller: Household, good: String, u
 static func get_most(day: Day, buyer: Household, seller: Household, good: String, payment: String) -> int:
 	if payment == COIN:
 		var purse: int = NationCoin.get_purse(buyer)
-		# Things for the home come out of what a family has beyond half its usual purse.
-		return maxi(0, purse - int(day.wanted_coins[buyer.id]) / 2) if is_for_home(good) else purse
+		# Things for the home and foreign coin come out of what a family has beyond half its usual purse.
+		return maxi(0, purse - int(day.wanted_coins[buyer.id]) / 2) if is_for_home(good) or ForeignCoin.is_foreign(good) else purse
 	var spare: int = int(day.offers[buyer.id].get(payment, 0))
 	return spare if payment == FOOD else mini(spare, int(day.wants[seller.id].get(payment, 0)))
 
@@ -276,22 +292,28 @@ static func strike(day: Day, buyer: Household, deal: Dictionary) -> void:
 	var paid: int = int(deal["paid"])
 	move(seller, buyer, good, units)
 	move(buyer, seller, payment, paid)
-	if payment == COIN:
+	if ForeignCoin.is_foreign(good):
+		# Money for money, or goods for a foreign coin: an exchange, not a sale.
+		ForeignCoin.take_fee(day.city, seller, paid if payment == COIN else 0)
+		note(day.deals, "changed", 1)
+	elif payment == COIN:
 		CommunityLevers.take_toll(day.city, seller, paid)
 	lower(day.offers[seller.id], good, units)
 	lower(day.wants[buyer.id], good, units)
 	if payment != COIN:
 		lower(day.offers[buyer.id], payment, paid)
 		lower(day.wants[seller.id], payment, paid)
+	if ForeignCoin.is_foreign(good):
+		return
 	seller.market_sales += units
 	note(day.traded, good, units)
 	if good == "wood":
 		note(day.wood_bought, buyer.id, units)
-	if payment != COIN and payment != FOOD:
+	if payment != FOOD and not ForeignCoin.is_coin(payment):
 		note(day.traded, payment, paid)
 		buyer.market_sales += paid
 	var way: String = BY_COIN if payment == COIN else (BY_FOOD if payment == FOOD else BY_GOODS)
-	note(day.deals, way, 1)
+	note(day.deals, "foreign" if ForeignCoin.is_foreign(payment) else way, 1)
 	if payment == COIN:
 		note(day.deals, "coins", paid)
 	elif payment == FOOD:

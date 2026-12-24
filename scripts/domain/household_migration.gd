@@ -66,6 +66,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	# The market day: families barter what they hold beyond their needs (TownMarket).
 	TownMarket.hold(city)
 	NationPolicy.advance_month(city)
+	ForeignCoin.advance_month(city)
 	NationTrade.advance_month(city)
 	# Families leaning toward the community give more than the compact asks (TownCompact).
 	TownCompact.advance_month(city)

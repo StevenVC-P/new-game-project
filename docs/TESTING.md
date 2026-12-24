@@ -32,6 +32,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_trade_validation.gd
 # The nation's policies: characters, yearly review and notice, coin weight and mint, duty, licences, bans, sought goods, older saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_policy_validation.gd
+# Foreign money: neighbours, rates, what makes a coin wanted, the laws, carts and traders from abroad, the changing table, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/foreign_coin_validation.gd
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_market_validation.gd
 # The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its

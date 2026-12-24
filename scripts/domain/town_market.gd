@@ -176,7 +176,7 @@ static func get_offers(city: City, household: Household) -> Dictionary:
 	var offers: Dictionary = {}
 	for good: String in household.stores_share.keys():
 		# Food and coin are what goods are paid in.
-		if good == "food" or good == NationCoin.COIN:
+		if good == "food" or ForeignCoin.is_coin(good):
 			continue
 		var spare: int = TownLedger.get_share(household, good) - get_keep(city, household, good)
 		if spare > 0:
@@ -781,8 +781,11 @@ static func sell_for_food(city: City, household: Household, wanted: float) -> fl
 static func get_wealth(household: Household, city: City = null) -> float:
 	var wealth: float = household.larder
 	for good: String in household.stores_share.keys():
-		wealth += float(household.stores_share[good]) * (NationCoin.get_value(city) if good == NationCoin.COIN and city != null else get_base_price(good))
+		wealth += float(household.stores_share[good]) * (get_coin_value(city, good) if ForeignCoin.is_coin(good) and city != null else get_base_price(good))
 	return wealth
+
+static func get_coin_value(city: City, good: String) -> float:
+	return NationCoin.get_value(city) if good == NationCoin.COIN else get_price(city, good)
 
 # Under a compact, a family whose wealth is well above the town's middle reads as prosperous.
 static func is_wealthy(city: City, household: Household) -> bool:

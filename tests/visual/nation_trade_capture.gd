@@ -57,6 +57,20 @@ func run() -> void:
 	for step in range(3):
 		main.town_sidebar.scroll_to(620.0 * step)
 		await shot("policy_overview_%d" % step)
+	# Foreign money, with a trader from abroad and some of every coin in the chest.
+	for good: String in ForeignCoin.get_goods(town):
+		town.add_resource(good, 40, "made")
+	town.nation["policy"]["foreign"] = ForeignCoin.FREE
+	town.nation["coming"] = {}
+	while not NationTrade.is_abroad(NationTrade.get_trader_town(town)):
+		town.trade.arrive(town.construction.day, TownTrade.LINK_ROAD)
+	ForeignCoin.set_margin(town, 0.05)
+	main.town_sidebar.expanded["nation_towns"] = false
+	main.town_sidebar.expanded["towns_abroad"] = true
+	main.show_sidebar_tab("trade")
+	for step in range(5):
+		main.town_sidebar.scroll_to(620.0 * step)
+		await shot("money_%d" % step)
 	main.regional_terrain.wait_for_tasks()
 	quit()
 

@@ -6,6 +6,9 @@ extends RefCounted
 # families and with the community; and the player and those towns make each other offers, only ever of
 # the community's goods. Everyone may refuse.
 #
+# A few towns abroad stand beside them, one for each neighbour nation ("coin" names its coin): the same
+# trade, under two nations' laws and duties, with two coins (ForeignCoin).
+#
 # The other towns are not played out family by family. Each is a stock of every good against what a town
 # its size wants, so its prices follow supply and demand as they do at home: some goods it makes (plenty,
 # cheap), some it lacks (scarce, dear), by its own nature, which never changes. Trade moves its stocks,
@@ -37,14 +40,60 @@ static func meet_towns(city: City, world: WorldMapData, position: Vector2) -> vo
 	for settlement: WorldMapData.Settlement in world.settlements:
 		if settlement.kingdom_id != int(city.nation["id"]):
 			continue
-		var tiles: float = world.wrapped_distance(position, settlement.position) / RegionalTerrain.TILE_WORLD_UNITS
-		var days: int = maxi(1, int(ceil(tiles / EconomyBalance.TRADE_TILES_PER_DAY)))
-		found.append({"id": settlement.id, "name": settlement.name, "people": settlement.population, "days": days, "stocks": {}})
+		found.append(describe_town(settlement, world.wrapped_distance(position, settlement.position)))
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) < int(b["id"]) if int(a["days"]) == int(b["days"]) else int(a["days"]) < int(b["days"]))
-	city.nation["towns"] = found.slice(0, EconomyBalance.TRADE_TOWNS_KNOWN)
+	city.nation["towns"] = found.slice(0, EconomyBalance.TRADE_TOWNS_KNOWN) + ForeignCoin.meet(city, world, position)
 	city.nation["offers"] = []
 	city.nation["journeys"] = []
 	city.nation["news"] = ""
+
+static func describe_town(settlement: WorldMapData.Settlement, distance: float) -> Dictionary:
+	var days: int = maxi(1, int(ceil(distance / RegionalTerrain.TILE_WORLD_UNITS / EconomyBalance.TRADE_TILES_PER_DAY)))
+	return {"id": settlement.id, "name": settlement.name, "people": settlement.population, "days": days, "stocks": {}}
+
+static func is_abroad(town: Dictionary) -> bool:
+	return town.has("coin")
+
+# The policies a town lives under: its own nation's.
+static func get_policy(city: City, town: Dictionary) -> Dictionary:
+	return ForeignCoin.get_nation(city, town["coin"])["policy"] if is_abroad(town) else NationPolicy.get_policy(city)
+
+# Why either nation's law forbids a deal, "" when neither does. "Give" goes to the town, "wanted" comes here.
+static func get_ban(city: City, town: Dictionary, give: String, wanted: String) -> String:
+	var ban: String = NationPolicy.get_ban(city, give, wanted)
+	if ban != "":
+		return ban
+	if ForeignCoin.is_foreign(wanted) and ForeignCoin.get_law(city) == ForeignCoin.BARRED:
+		return "The nation's law: no foreign coin may come in."
+	var policy: Dictionary = get_policy(city, town)
+	if ForeignCoin.is_coin(give) and give != str(town.get("coin", COIN)) and policy["foreign"] == ForeignCoin.BARRED:
+		return "Their law: no foreign coin may come in." if is_abroad(town) else "The nation's law: foreign coin can only go abroad."
+	if is_abroad(town):
+		for good: String in [give, wanted]:
+			if good == str(policy["crown_good"]):
+				return "There, only the crown may trade %s." % NationPolicy.name_good(good)
+		if policy["payment"] == "coin" and not ForeignCoin.is_coin(give) and not ForeignCoin.is_coin(wanted):
+			return "Their law: one side must be paid in coin."
+	return ""
+
+# What the nations' duties leave of a deal in goods, and their exchange fees of one in foreign coin.
+# Money changed for money pays no duty.
+static func get_after_crowns(city: City, town: Dictionary, give: String, wanted: String) -> float:
+	var kept: float = 1.0 if ForeignCoin.is_coin(give) and ForeignCoin.is_coin(wanted) else 1.0 - get_duty(city, town)
+	if ForeignCoin.is_foreign(wanted) or (ForeignCoin.is_foreign(give) and not is_abroad(town)):
+		kept *= ForeignCoin.get_after_fee(ForeignCoin.get_law(city))
+	if is_abroad(town) and ForeignCoin.is_coin(give) and give != str(town["coin"]):
+		kept *= ForeignCoin.get_after_fee(get_policy(city, town)["foreign"])
+	return kept
+
+# The duty on trade with a town: the nation's, and abroad the other nation's on top.
+static func get_duty(city: City, town: Dictionary) -> float:
+	var duty: float = NationPolicy.get_duty(city)
+	return 1.0 - (1.0 - duty) * (1.0 - float(get_policy(city, town)["duty"])) if is_abroad(town) else duty
+
+# The same on a visiting trader's deals (TownTrade).
+static func get_visit_duty(city: City) -> float:
+	return get_duty(city, get_trader_town(city)) if is_on(city) and city.nation.has("trader") else NationPolicy.get_duty(city)
 
 # The days to a town: twice as long over open country, until a road or river links this one.
 static func get_days(city: City, town: Dictionary) -> int:
@@ -71,15 +120,17 @@ static func get_lean(town: Dictionary, good: String) -> String:
 	return SCARCE if roll < EconomyBalance.TRADE_PLENTY_PERCENT + EconomyBalance.TRADE_SCARCE_PERCENT else USUAL
 
 static func get_worth(city: City, good: String) -> float:
+	if ForeignCoin.is_foreign(good):
+		return ForeignCoin.get_metal_worth(ForeignCoin.get_nation(city, good))
 	return NationCoin.get_metal_worth(city) if good == COIN else TownMarket.get_base_price(good)
 
 # What a town its size wants to have of a good, and what it settles at.
 static func get_wanted(city: City, town: Dictionary, good: String) -> float:
 	var size: float = clampf(sqrt(float(town["people"]) / EconomyBalance.TRADE_USUAL_PEOPLE), 0.5, 3.0)
-	return maxf(1.0, EconomyBalance.TRADE_TOWN_WORTH * size / get_worth(city, good))
+	return maxf(1.0, EconomyBalance.TRADE_TOWN_WORTH * size / get_worth(city, good) * (ForeignCoin.get_town_want(city, town, good) if ForeignCoin.is_coin(good) else 1.0))
 
 static func get_settled(city: City, town: Dictionary, good: String) -> float:
-	return get_wanted(city, town, good) * float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]) * (NationPolicy.get_mint(city) if good == COIN else 1.0)
+	return get_wanted(city, town, good) * (ForeignCoin.get_town_fill(city, town, good) if ForeignCoin.is_coin(good) else float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]))
 
 static func get_stock(city: City, town: Dictionary, good: String) -> float:
 	return float((town["stocks"] as Dictionary).get(good, get_settled(city, town, good)))
@@ -89,7 +140,7 @@ static func change_stock(city: City, town: Dictionary, good: String, amount: int
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:
-	return get_worth(city, good) * NationPolicy.get_eagerness(city, good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
+	return get_worth(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
 
 # What some units are worth to the town: each more it takes is worth less, each more it gives costs more.
 static func get_worth_to(city: City, town: Dictionary, good: String, amount: int, taking: bool) -> float:
@@ -98,11 +149,11 @@ static func get_worth_to(city: City, town: Dictionary, good: String, amount: int
 # --- Offers either way ------------------------------------------------------------------------------
 
 # The most of a good the town would part with for what it is given, always gaining a little itself, and
-# never more than part of its stock. The nation's duty comes off what is given back.
+# never more than part of its stock. Duties and exchange fees come off what is given back.
 static func get_most(city: City, town: Dictionary, give: String, give_amount: int, wanted: String) -> int:
-	if give == wanted or give_amount <= 0 or NationPolicy.get_ban(city, give, wanted) != "":
+	if give == wanted or give_amount <= 0 or get_ban(city, town, give, wanted) != "":
 		return 0
-	var worth: float = get_worth_to(city, town, give, give_amount, true) * (1.0 - NationPolicy.get_duty(city)) / EconomyBalance.TRADE_PARTNER_GAIN
+	var worth: float = get_worth_to(city, town, give, give_amount, true) * get_after_crowns(city, town, give, wanted) / EconomyBalance.TRADE_PARTNER_GAIN
 	var low: int = 0
 	var high: int = int(get_stock(city, town, wanted) * EconomyBalance.TRADE_STOCK_PART)
 	while low < high:
@@ -116,13 +167,14 @@ static func get_most(city: City, town: Dictionary, give: String, give_amount: in
 # The goods leave with the cart, and what was agreed comes back with it.
 static func strike(city: City, town_index: int, give: String, give_amount: int, wanted: String, amount: int) -> bool:
 	var town: Dictionary = get_towns(city)[town_index]
-	if give_amount <= 0 or amount <= 0 or NationPolicy.get_ban(city, give, wanted) != "" or TownLedger.get_community(city, give) < give_amount or get_stock(city, town, wanted) < float(amount):
+	if give_amount <= 0 or amount <= 0 or get_ban(city, town, give, wanted) != "" or TownLedger.get_community(city, give) < give_amount or get_stock(city, town, wanted) < float(amount):
 		return false
 	city.remove_resource(give, give_amount, "traded")
 	change_stock(city, town, give, give_amount)
 	change_stock(city, town, wanted, -amount)
 	var journeys: Array = city.nation["journeys"]
 	journeys.append({"town": town_index, "get": wanted, "get_amount": amount, "arrives": city.construction.day + 2 * get_days(city, town)})
+	ForeignCoin.note_dealt(city, town)
 	city.trade.trades_made += 1
 	if city.trade.first_trade_day < 0:
 		city.trade.first_trade_day = city.construction.day
@@ -158,6 +210,7 @@ static func get_givable(city: City) -> Array[String]:
 
 static func get_askable(city: City) -> Array[String]:
 	var goods: Array[String] = [COIN]
+	goods.append_array(ForeignCoin.get_goods(city))
 	goods.append_array(get_goods(city))
 	return goods
 
@@ -175,7 +228,7 @@ static func get_refusal(city: City) -> String:
 	var town: Dictionary = get_towns(city)[int(draft["town"])]
 	if TownLedger.get_community(city, draft["give"]) < int(draft["give_amount"]):
 		return "The community holds only %s." % name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))
-	var ban: String = NationPolicy.get_ban(city, draft["give"], draft["get"])
+	var ban: String = get_ban(city, town, draft["give"], draft["get"])
 	if ban != "":
 		return ban
 	var most: int = get_most(city, town, draft["give"], int(draft["give_amount"]), draft["get"])
@@ -254,13 +307,15 @@ static func receive_offer(city: City) -> void:
 		return
 	var index: int = rng.randi_range(0, get_towns(city).size() - 1)
 	var town: Dictionary = get_towns(city)[index]
-	var asks: Array[String] = get_givable(city).filter(func(good: String) -> bool: return get_offer_amount(city, good) > 0 and (good == COIN or get_price(city, town, good) > get_worth(city, good)))
+	var asks: Array[String] = get_givable(city).filter(func(good: String) -> bool: return get_offer_amount(city, good) > 0 and ((good == COIN and not is_abroad(town)) or get_price(city, town, good) > get_worth(city, good)))
 	if asks.is_empty():
 		return
 	var give: String = asks[rng.randi_range(0, asks.size() - 1)]
-	var pays: Array[String] = get_goods(city).filter(func(good: String) -> bool: return good != give and get_lean(town, good) == PLENTY and NationPolicy.get_ban(city, give, good) == "")
-	if give != COIN and (pays.is_empty() or rng.randf() < EconomyBalance.TRADE_OFFER_COIN_CHANCE):
-		pays = [COIN]
+	var pays: Array[String] = get_goods(city).filter(func(good: String) -> bool: return good != give and get_lean(town, good) == PLENTY and get_ban(city, town, give, good) == "")
+	# A town abroad pays in its own coin where that may come in; money for money, if it wants its own back.
+	var coin: String = str(town["coin"]) if is_abroad(town) and give != str(town["coin"]) and get_ban(city, town, give, town["coin"]) == "" else COIN
+	if give != coin and (pays.is_empty() or rng.randf() < EconomyBalance.TRADE_OFFER_COIN_CHANCE):
+		pays = [coin]
 	if pays.is_empty():
 		return
 	var wanted: String = pays[rng.randi_range(0, pays.size() - 1)]
@@ -279,7 +334,8 @@ static func get_offer_amount(city: City, good: String) -> int:
 # --- Independent traders -------------------------------------------------------------------------------
 
 # A trader from one of the nation's towns (TownTrade.arrive): it carries what is cheap there and dear
-# here, looks for what is dear there and cheap here, and has a purse of the nation's coin. It deals with
+# here, looks for what is dear there and cheap here, and has a purse of the nation's coin (one from abroad
+# has some of that and more of its own, unless the nation's law stands in the way). It deals with
 # the families first, each on its own terms, then stays some days for the community's trade.
 static func trader_arrives(trade: TownTrade) -> void:
 	var city: City = trade.city
@@ -291,6 +347,8 @@ static func trader_arrives(trade: TownTrade) -> void:
 	trade.offers = {}
 	var gains: Dictionary = {}
 	for good: String in get_goods(city):
+		if get_ban(city, town, good, COIN) != "":
+			continue
 		gains[good] = TownMarket.get_price(city, good) / get_home_price(city, good)
 	var by_gain: Array = gains.keys()
 	by_gain.sort_custom(func(a: String, b: String) -> bool: return a < b if is_equal_approx(gains[a], gains[b]) else float(gains[a]) > float(gains[b]))
@@ -301,7 +359,8 @@ static func trader_arrives(trade: TownTrade) -> void:
 	for good: String in by_gain:
 		if trade.wants.size() < EconomyBalance.TRADE_TRADER_KINDS and float(gains[good]) * EconomyBalance.TRADE_TRADER_MARGIN <= 1.0 and int(city.resources.get(good, 0)) > 0:
 			trade.wants[good] = maxi(1, int(EconomyBalance.TRADER_GRAIN_PER_GOOD / get_worth(city, good)))
-	trade.offers[COIN] = maxi(1, int(EconomyBalance.TRADE_TRADER_PURSE / get_worth(city, COIN)))
+	fill_purse(trade, town)
+	ForeignCoin.note_dealt(city, town)
 	# Half of what it would buy and sell, and half its purse, waits for the community.
 	var kept: Dictionary = {}
 	for goods: Dictionary in [trade.wants, trade.offers]:
@@ -309,6 +368,21 @@ static func trader_arrives(trade: TownTrade) -> void:
 			kept[good] = int(goods[good]) / 2
 	city.nation["trader"]["kept"] = kept
 	deal_with_families(trade)
+
+static func fill_purse(trade: TownTrade, town: Dictionary) -> void:
+	var city: City = trade.city
+	var local: float = EconomyBalance.TRADE_TRADER_PURSE
+	if is_abroad(town):
+		match ForeignCoin.get_law(city):
+			ForeignCoin.FREE:
+				local *= EconomyBalance.FOREIGN_TRADER_LOCAL_PART
+				trade.offers[town["coin"]] = maxi(1, int((EconomyBalance.TRADE_TRADER_PURSE - local) / get_worth(city, town["coin"])))
+			ForeignCoin.CHANGED:
+				# It changed its money on the way in, and paid for it.
+				local *= ForeignCoin.get_after_fee(ForeignCoin.CHANGED)
+			_:
+				local *= EconomyBalance.FOREIGN_TRADER_LOCAL_PART
+	trade.offers[COIN] = maxi(1, int(local / get_worth(city, COIN)))
 
 # What of a good (or of its purse) the trader still has for the families.
 static func get_for_families(trade: TownTrade, goods: Dictionary, good: String) -> int:
@@ -323,7 +397,8 @@ static func get_home_price(city: City, good: String) -> float:
 	return get_price(city, town, good) / get_price(city, town, "food")
 
 # Each family sells the trader what it has to spare and buys what it lacks, where a price suits both:
-# they meet halfway between the least the seller takes and the most the buyer gives, in coin.
+# they meet halfway between the least the seller takes and the most the buyer gives, in whichever coin
+# suits the family best.
 static func deal_with_families(trade: TownTrade) -> void:
 	var city: City = trade.city
 	if not TownMarket.is_on(city):
@@ -342,21 +417,25 @@ static func sell_to_trader(trade: TownTrade, household: Household) -> void:
 		var units: int = mini(int(spare.get(good, 0)), get_for_families(trade, trade.wants, good))
 		if units <= 0:
 			continue
-		var most: float = trade.get_bid(good) / get_home_price(city, COIN)
-		var least: float = get_local_price(city, good) * CoinMarket.get_ask(household) / (get_coin_worth(city, household) * CommunityLevers.get_after_toll(city))
+		var coin: String = get_best_coin(trade, household, good, true)
+		if coin == "":
+			continue
+		var most: float = trade.get_bid(good) / get_home_price(city, coin)
+		var least: float = get_local_price(city, good) * CoinMarket.get_ask(household) / (get_coin_worth(city, household, coin) * (CommunityLevers.get_after_toll(city) if coin == COIN else 1.0))
 		if least > most:
 			continue
 		var price: float = 0.5 * (least + most)
-		units = mini(units, int(floor(float(get_for_families(trade, trade.offers, COIN)) / price)))
+		units = mini(units, int(floor(float(get_for_families(trade, trade.offers, coin)) / price)))
 		var coins: int = int(round(float(units) * price))
 		if units <= 0 or coins <= 0 or float(coins) > float(units) * most + 0.0001:
 			continue
 		city.remove_resource(good, units, "traded")
 		TownLedger.set_share(household, good, TownLedger.get_share(household, good) - units)
-		TownLedger.credit(city, household, COIN, coins, "traded")
-		CommunityLevers.take_toll(city, household, coins)
+		TownLedger.credit(city, household, coin, coins, "traded")
+		if coin == COIN:
+			CommunityLevers.take_toll(city, household, coins)
 		household.market_sales += units
-		settle(trade, good, units, COIN, coins)
+		settle(trade, good, units, coin, coins)
 		CoinMarket.note(city.nation["trader"]["bought"], good, units)
 
 static func buy_from_trader(trade: TownTrade, household: Household) -> void:
@@ -364,35 +443,58 @@ static func buy_from_trader(trade: TownTrade, household: Household) -> void:
 	var wants: Dictionary = CoinMarket.get_wants(city, household, trade.offers)
 	var hungry: bool = CoinMarket.is_hungry(household)
 	for good: String in trade.offers.keys():
-		if good == COIN:
+		if ForeignCoin.is_coin(good):
 			continue
 		var units: int = mini(int(wants.get(good, 0)), get_for_families(trade, trade.offers, good))
 		if units <= 0:
 			continue
-		var least: float = trade.get_ask(good) / get_home_price(city, COIN)
+		var coin: String = get_best_coin(trade, household, good, false)
+		if coin == "":
+			continue
+		var least: float = trade.get_ask(good) / get_home_price(city, coin)
 		var limit: float = EconomyBalance.COIN_HUNGRY_LIMIT if good == "food" and hungry else EconomyBalance.COIN_WORTH_LIMIT
-		var most: float = get_local_price(city, good) * limit / get_coin_worth(city, household)
+		var most: float = get_local_price(city, good) * limit / get_coin_worth(city, household, coin)
 		if least > most:
 			continue
 		var price: float = 0.5 * (least + most)
-		var purse: int = NationCoin.get_purse(household)
-		if CoinMarket.is_for_home(good):
+		var purse: int = TownLedger.get_share(household, coin)
+		if CoinMarket.is_for_home(good) and coin == COIN:
 			purse -= CoinMarket.get_wanted_coins(city, household) / 2
 		units = mini(units, int(floor(float(purse) / price)))
 		var coins: int = int(ceil(float(units) * price - 0.0001))
 		if units <= 0 or coins > purse or float(coins) > float(units) * most + 0.0001:
 			continue
-		city.remove_resource(COIN, coins, "traded")
-		TownLedger.set_share(household, COIN, NationCoin.get_purse(household) - coins)
+		city.remove_resource(coin, coins, "traded")
+		TownLedger.set_share(household, coin, TownLedger.get_share(household, coin) - coins)
 		TownLedger.credit(city, household, good, units, "traded")
-		settle(trade, COIN, coins, good, units)
+		settle(trade, coin, coins, good, units)
 		CoinMarket.note(city.nation["trader"]["sold"], good, units)
 
 static func get_local_price(city: City, good: String) -> float:
 	return 1.0 if good == "food" else TownMarket.get_price(city, good)
 
+# The coin a family would rather be paid in, or pay with, dealing with the trader: the one worth most to
+# it, or least, against what the trader reckons it at. "" when there is none they can both use.
+static func get_best_coin(trade: TownTrade, household: Household, good: String, selling: bool) -> String:
+	var city: City = trade.city
+	var town: Dictionary = get_trader_town(city)
+	var best: String = ""
+	var best_gain: float = 0.0
+	for coin: String in [COIN, str(town.get("coin", COIN))]:
+		var usable: bool = get_for_families(trade, trade.offers, coin) > 0 if selling else TownLedger.get_share(household, coin) > 0
+		if not usable or (ForeignCoin.is_foreign(coin) and ForeignCoin.get_law(city) != ForeignCoin.FREE) or get_ban(city, town, good if selling else coin, coin if selling else good) != "":
+			continue
+		var gain: float = get_coin_worth(city, household, coin) / get_home_price(city, coin)
+		gain = gain * (CommunityLevers.get_after_toll(city) if coin == COIN else 1.0) if selling else 1.0 / maxf(0.0001, gain)
+		if gain > best_gain:
+			best = coin
+			best_gain = gain
+	return best
+
 # A coin's worth in food to this family today.
-static func get_coin_worth(city: City, household: Household) -> float:
+static func get_coin_worth(city: City, household: Household, coin: String = COIN) -> float:
+	if ForeignCoin.is_foreign(coin):
+		return maxf(0.0001, TownMarket.get_price(city, coin) * ForeignCoin.get_feeling(city, household, coin))
 	return maxf(0.0001, NationCoin.get_value(city)) * CoinMarket.feel(NationCoin.get_taste(household), NationCoin.get_purse(household), CoinMarket.get_wanted_coins(city, household))
 
 # The trader's own books after a deal, with a family or the community: what it took and what it gave.
@@ -400,13 +502,13 @@ static func settle(trade: TownTrade, took: String, took_amount: int, gave: Strin
 	var town: Dictionary = get_trader_town(trade.city)
 	change_stock(trade.city, town, took, took_amount)
 	change_stock(trade.city, town, gave, -gave_amount)
-	if took == COIN:
-		trade.offers[COIN] = int(trade.offers.get(COIN, 0)) + took_amount
+	if ForeignCoin.is_coin(took):
+		trade.offers[took] = int(trade.offers.get(took, 0)) + took_amount
 	else:
 		trade.wants[took] = maxi(0, int(trade.wants.get(took, 0)) - took_amount)
 		trade.taken[took] = int(trade.taken.get(took, 0)) + took_amount
 	trade.offers[gave] = maxi(0, int(trade.offers.get(gave, 0)) - gave_amount)
-	if gave != COIN:
+	if not ForeignCoin.is_coin(gave):
 		trade.sold[gave] = int(trade.sold.get(gave, 0)) + gave_amount
 	for goods: Dictionary in [trade.wants, trade.offers]:
 		for good: String in goods.keys():
@@ -414,42 +516,55 @@ static func settle(trade: TownTrade, took: String, took_amount: int, gave: Strin
 				goods.erase(good)
 
 # What the community may trade with the trader: a lot of what it wants for coin, coin for a lot of what
-# it carries, and then goods for goods.
+# it carries, one money for another with a trader from abroad, and then goods for goods.
 static func get_lots(trade: TownTrade) -> Array[Dictionary]:
 	var city: City = trade.city
+	var town: Dictionary = get_trader_town(city)
 	var lots: Array[Dictionary] = []
 	var barter: Array[Dictionary] = []
-	var coin: float = get_home_price(city, COIN)
-	for give: String in trade.wants:
-		if NationPolicy.is_crown_good(city, give):
-			continue
-		var amount: int = mini(int(trade.wants[give]), get_step(city, give))
-		if amount <= 0 or TownLedger.get_community(city, give) < amount:
-			continue
-		var worth: float = float(amount) * trade.get_bid(give)
-		var coins: int = mini(int(floor(worth / coin)), int(trade.offers.get(COIN, 0)))
-		if coins > 0:
-			lots.append({"give": give, "give_amount": amount, "get": COIN, "get_amount": coins})
+	var coins: Array[String] = [COIN]
+	if is_abroad(town):
+		coins.append(str(town["coin"]))
+		for pair: Array in [[coins[1], COIN], [COIN, coins[1]]]:
+			var amount: int = mini(get_step(city, pair[0]), TownLedger.get_community(city, pair[0]))
+			var worth: float = float(amount) * get_home_price(city, pair[0]) * EconomyBalance.FOREIGN_TRADER_CHANGE * get_after_crowns(city, town, pair[0], pair[1])
+			add_lot(trade, lots, pair[0], amount, pair[1], int(floor(worth / get_home_price(city, pair[1]))))
+	for coin: String in coins:
+		for give: String in trade.wants:
+			var amount: int = mini(int(trade.wants[give]), get_step(city, give))
+			add_lot(trade, lots, give, amount, coin, int(floor(float(amount) * trade.get_bid(give) * get_after_changing(city, coin) / get_home_price(city, coin))))
 		for wanted: String in trade.offers:
-			var units: int = mini(int(trade.offers[wanted]), int(worth / trade.get_ask(wanted))) if wanted != COIN and NationPolicy.get_ban(city, give, wanted) == "" else 0
-			if units > 0:
-				barter.append({"give": give, "give_amount": amount, "get": wanted, "get_amount": units})
-	for wanted: String in trade.offers:
-		if wanted == COIN or NationPolicy.is_crown_good(city, wanted):
-			continue
-		var units: int = mini(int(trade.offers[wanted]), get_step(city, wanted))
-		var coins: int = int(ceil(float(units) * trade.get_ask(wanted) / coin))
-		if units > 0 and TownLedger.get_community(city, COIN) >= coins:
-			lots.append({"give": COIN, "give_amount": coins, "get": wanted, "get_amount": units})
+			if not ForeignCoin.is_coin(wanted):
+				var units: int = mini(int(trade.offers[wanted]), get_step(city, wanted))
+				add_lot(trade, lots, coin, int(ceil(float(units) * trade.get_ask(wanted) / get_home_price(city, coin))), wanted, units)
+	for give: String in trade.wants:
+		var amount: int = mini(int(trade.wants[give]), get_step(city, give))
+		for wanted: String in trade.offers:
+			if not ForeignCoin.is_coin(wanted):
+				add_lot(trade, barter, give, amount, wanted, int(float(amount) * trade.get_bid(give) / trade.get_ask(wanted)))
 	lots.append_array(barter)
-	return lots.slice(0, EconomyBalance.TRADE_LOTS_SHOWN)
+	return lots.slice(0, EconomyBalance.FOREIGN_LOTS_SHOWN if is_abroad(town) else EconomyBalance.TRADE_LOTS_SHOWN)
+
+# What is left of foreign coin the community is paid, once the crown has had its part.
+static func get_after_changing(city: City, coin: String) -> float:
+	return ForeignCoin.get_after_fee(ForeignCoin.get_law(city)) if ForeignCoin.is_foreign(coin) else 1.0
+
+# A lot the community can pay, the trader can meet and the law allows.
+static func add_lot(trade: TownTrade, lots: Array[Dictionary], give: String, give_amount: int, wanted: String, amount: int) -> void:
+	amount = mini(amount, int(trade.offers.get(wanted, 0)))
+	if give_amount > 0 and amount > 0 and TownLedger.get_community(trade.city, give) >= give_amount and get_ban(trade.city, get_trader_town(trade.city), give, wanted) == "":
+		lots.append({"give": give, "give_amount": give_amount, "get": wanted, "get_amount": amount})
 
 # --- Words ----------------------------------------------------------------------------------------------
 
 static func name_good(city: City, good: String) -> String:
+	if ForeignCoin.is_foreign(good):
+		return str(ForeignCoin.get_nation(city, good)["many"])
 	return str(city.nation["many"]) if good == COIN else GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
 
 static func name_amount(city: City, good: String, amount: int) -> String:
+	if ForeignCoin.is_foreign(good) and amount == 1:
+		return "1 %s" % ForeignCoin.get_nation(city, good)["one"]
 	return NationCoin.name_amount(city, amount) if good == COIN else "%d %s" % [amount, name_good(city, good)]
 
 static func list_amounts(city: City, goods: Dictionary) -> String:
@@ -457,6 +572,13 @@ static func list_amounts(city: City, goods: Dictionary) -> String:
 	for good: String in goods:
 		parts.append(name_amount(city, good, int(goods[good])))
 	return ", ".join(parts)
+
+static func list_purse(trade: TownTrade) -> String:
+	var purse: Dictionary = {COIN: int(trade.offers.get(COIN, 0))}
+	for good: String in trade.offers:
+		if ForeignCoin.is_foreign(good):
+			purse[good] = trade.offers[good]
+	return list_amounts(trade.city, purse)
 
 # The player's choices on the Trade page (main.apply_city_action).
 static func act(city: City, option: Dictionary) -> void:

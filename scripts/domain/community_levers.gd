@@ -58,7 +58,8 @@ static func get_goods(city: City) -> Array[String]:
 	for household: Household in city.households:
 		var offers: Dictionary = CoinMarket.get_offers(city, household)
 		for good: String in offers:
-			if int(offers[good]) > 0:
+			# Foreign coin is changed at its own table (ForeignCoin).
+			if int(offers[good]) > 0 and not ForeignCoin.is_foreign(good):
 				totals[good] = int(totals.get(good, 0)) + int(offers[good])
 	var goods: Array[String] = []
 	goods.assign(totals.keys())
@@ -155,6 +156,8 @@ static func act(city: City, option: Dictionary) -> void:
 	match str(option["do"]):
 		"toll":
 			set_toll(city, float(option["rate"]))
+		"table":
+			ForeignCoin.set_margin(city, float(option["margin"]))
 		"good":
 			choose_good(city, int(option["steps"]))
 		"buy":

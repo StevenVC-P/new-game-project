@@ -20,6 +20,8 @@ static func get_blocks(city: City) -> Array:
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
 	if NationTrade.is_on(city):
 		blocks.append_array(get_town_blocks(city))
+	if not ForeignCoin.get_nations(city).is_empty():
+		blocks.append_array(get_money_blocks(city))
 	if TownCompact.is_set(city):
 		blocks.append_array([{"kind": "heading", "text": "Raising goods to trade"}, {"kind": "text", "text": "The share of what families make is set on the Community page. These bring in more.", "muted": true}, get_raise_card(city), get_toll_card(city)])
 	return blocks
@@ -34,10 +36,60 @@ static func get_town_blocks(city: City) -> Array:
 	for journey: Dictionary in city.nation["journeys"]:
 		blocks.append({"kind": "text", "text": "On the road: %s from %s, in %d days." % [NationTrade.name_amount(city, journey["get"], int(journey["get_amount"])), get_town_name(city, int(journey["town"])), maxi(0, int(journey["arrives"]) - city.construction.day)], "muted": true})
 	var towns: Array = []
+	var abroad: Array = []
 	for town: Dictionary in NationTrade.get_towns(city):
-		towns.append(get_town_card(city, town))
+		(abroad if NationTrade.is_abroad(town) else towns).append(get_town_card(city, town))
 	blocks.append({"kind": "expander", "id": "nation_towns", "title": "Towns of the nation (%d)" % towns.size(), "blocks": towns})
+	if not abroad.is_empty():
+		blocks.append({"kind": "expander", "id": "towns_abroad", "title": "Towns abroad (%d)" % abroad.size(), "blocks": abroad})
 	return blocks
+
+# --- Foreign money --------------------------------------------------------------------------------------
+
+# Each neighbour's coin: its rate here, who wants and holds it, and where it is dear and cheap; and the
+# community's changing table (ForeignCoin).
+static func get_money_blocks(city: City) -> Array:
+	var blocks: Array = [{"kind": "heading", "text": "Foreign money"}, {"kind": "text", "text": NationPolicy.describe_part("foreign", NationPolicy.get_policy(city)), "muted": true}]
+	if str(city.nation.get("money_news", "")) != "":
+		blocks.append({"kind": "text", "text": str(city.nation["money_news"]), "tone": SP.TONE_INFO})
+	for nation: Dictionary in ForeignCoin.get_nations(city):
+		blocks.append(get_money_card(city, nation))
+	blocks.append(get_table_card(city))
+	return blocks
+
+static func get_money_card(city: City, nation: Dictionary) -> Dictionary:
+	var good: String = nation["good"]
+	var policy: Dictionary = nation["policy"]
+	var dear: Dictionary = {}
+	var cheap: Dictionary = {}
+	for town: Dictionary in NationTrade.get_towns(city):
+		# Only towns that would take it, for the dearest; and only where it could be brought from, for the cheapest.
+		var rate: float = ForeignCoin.get_rate_in(city, town, good)
+		if NationTrade.get_ban(city, town, good, NationCoin.COIN) == "" and (dear.is_empty() or rate > float(dear["rate"])):
+			dear = {"name": town["name"], "rate": rate}
+		if NationTrade.get_ban(city, town, NationCoin.COIN, good) == "" and (cheap.is_empty() or rate < float(cheap["rate"])):
+			cheap = {"name": town["name"], "rate": rate}
+	var lines: Array = ["Families hold %d and want %d; the community holds %d." % [int(nation["held"]), int(nation["wanted"]), TownLedger.get_community(city, good)]]
+	if not dear.is_empty():
+		lines.append("Fetches most in %s: %s." % [dear["name"], name_rate(dear["rate"])])
+	if not cheap.is_empty():
+		lines.append("Cheapest in %s: %s." % [cheap["name"], name_rate(cheap["rate"])])
+	var struck: String = {"scarce": "little struck", "steady": "steadily struck", "plentiful": "much struck"}[policy["mint"]]
+	return {"kind": "card", "title": str(nation["many"]), "tag": name_rate(ForeignCoin.get_rate(city, good)) + " here", "lines": lines, "muted": ["%s, %s, %s. %s" % [str(nation["metal"]).capitalize(), "light" if policy["weight"] == "light" else "full weight", struck, {"peace": "At peace.", "war": "At war.", "poor_harvest": "Its harvests failed.", "good_years": "Its trade is thriving."}[nation["event"]]]]}
+
+# One foreign coin in the nation's own.
+static func name_rate(rate: float) -> String:
+	return "1 = %s" % String.num(rate, 2)
+
+static func get_table_card(city: City) -> Dictionary:
+	var buttons: Array = []
+	for margin: float in ForeignCoin.MARGINS:
+		buttons.append({"text": "%d%%" % roundi(margin * 100.0) if margin > 0.0 else "Closed", "toggle": true, "active": is_equal_approx(ForeignCoin.get_margin(city), margin), "action": {"action": "community_lever", "do": "table", "margin": margin}})
+	var muted: Array = ["It uses up to half the community's coin each market day. A wide margin earns more on each coin and finds fewer takers."]
+	if ForeignCoin.get_margin(city) > 0.0 and str(city.nation.get("table_news", "")) != "":
+		muted.append(str(city.nation["table_news"]))
+	var barred: bool = ForeignCoin.get_law(city) == ForeignCoin.BARRED
+	return {"kind": "card", "title": "The changing table", "lines": ["The nation bars foreign coin: the table stays shut." if barred else "The community buys and sells families' foreign coin, for a margin."], "muted": muted, "buttons": buttons, "columns": 2}
 
 # The nation's policies: read-only, the nation's to set (NationPolicy).
 static func get_policy_card(city: City) -> Dictionary:
@@ -102,7 +154,12 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 		var lean: String = NationTrade.get_lean(town, good)
 		if by_lean.has(lean):
 			(by_lean[lean] as Array).append(NationTrade.name_good(city, good))
-	return {"kind": "card", "title": str(town["name"]), "tag": "%d days" % NationTrade.get_days(city, town), "lines": [
+	var lines: Array = []
+	if NationTrade.is_abroad(town):
+		var nation: Dictionary = ForeignCoin.get_nation(city, town["coin"])
+		lines.append("Of %s. Its duty and ours: %d%%." % [nation["name"], roundi(NationTrade.get_duty(city, town) * 100.0)])
+		lines.append(NationPolicy.describe_part("foreign", nation["policy"]))
+	return {"kind": "card", "title": str(town["name"]), "tag": "%d days" % NationTrade.get_days(city, town), "lines": lines + [
 		"Plenty of: " + (", ".join(by_lean[NationTrade.PLENTY]) if not (by_lean[NationTrade.PLENTY] as Array).is_empty() else "nothing much"),
 		"Short of: " + (", ".join(by_lean[NationTrade.SCARCE]) if not (by_lean[NationTrade.SCARCE] as Array).is_empty() else "nothing much"),
 	]}

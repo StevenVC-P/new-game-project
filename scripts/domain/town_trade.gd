@@ -131,13 +131,13 @@ func get_home_value(good: String) -> float:
 func get_bid(good: String) -> float:
 	var capacity: float = float(int(wants.get(good, 0)) + int(taken.get(good, 0)))
 	var share: float = float(taken.get(good, 0)) / maxf(1.0, capacity)
-	return get_home_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - NationPolicy.get_duty(city)) * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_BID_SHARE * (1.0 - NationTrade.get_visit_duty(city)) * (1.0 - EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # What the trader asks, in grain, for one more unit it offers: more the more it has sold.
 func get_ask(good: String) -> float:
 	var capacity: float = float(int(offers.get(good, 0)) + int(sold.get(good, 0)))
 	var share: float = float(sold.get(good, 0)) / maxf(1.0, capacity)
-	return get_home_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + NationPolicy.get_duty(city)) * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
+	return get_home_value(good) * EconomyBalance.TRADER_ASK_SHARE * (1.0 + NationTrade.get_visit_duty(city)) * (1.0 + EconomyBalance.TRADER_PRICE_SLOPE * share)
 
 # The lots on offer now: give a lot of a good the trader wants and the town holds, get as much of
 # an offered good as it is worth to the trader. Each lot is worth about TRADER_LOT_GRAIN.
@@ -189,10 +189,12 @@ func accept_lot(index: int) -> bool:
 	trades_made += 1
 	if first_trade_day < 0:
 		first_trade_day = city.construction.day
-	last_trade_text = describe_lot(lot)
+	last_trade_text = describe_lot(lot, city)
 	return true
 
-static func describe_lot(lot: Dictionary) -> String:
+static func describe_lot(lot: Dictionary, town: City = null) -> String:
+	if town != null and (ForeignCoin.is_foreign(lot["give"]) or ForeignCoin.is_foreign(lot["get"])):
+		return "%s for %s" % [NationTrade.name_amount(town, lot["give"], int(lot["give_amount"])), NationTrade.name_amount(town, lot["get"], int(lot["get_amount"]))]
 	return "%d %s for %d %s" % [int(lot["give_amount"]), get_good_name(lot["give"]), int(lot["get_amount"]), get_good_name(lot["get"])]
 
 static func get_good_name(good: String) -> String:
@@ -283,7 +285,7 @@ func get_notices() -> Array[String]:
 # for what it offers.
 func get_price_lines() -> Array[String]:
 	if NationTrade.is_on(city):
-		return ["Prices follow its own town's needs, and fall as it buys more of one good.", "It carries %s." % NationCoin.name_amount(city, int(offers.get(NationCoin.COIN, 0)))]
+		return ["Prices follow its own town's needs, and fall as it buys more of one good.", "It carries %s." % NationTrade.list_purse(self)]
 	var pays: Array[String] = []
 	for good: String in wants.keys():
 		pays.append("%s %.1f" % [get_good_name(good), get_bid(good)])
