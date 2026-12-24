@@ -4,14 +4,14 @@
 **Direction:** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md) (wood) and [PRODUCTION_LINES_MATERIALS.md](PRODUCTION_LINES_MATERIALS.md) (everything else).
 **Turn it on:** Esc, Town rules, "The product lines (trial, not yet balanced)". One way, for that town. It brings the iron line, cloth and pottery with it. In the harness: `--meta=product_lines`.
 
-## Fifteen workshops, 75 specialised buildings
+## Fifteen workshops, 76 specialised buildings
 
 Each building makes a family of goods, and its level limits which. The first upgrade gives a baseline workshop, which makes a little of everything. The next turns it into a specialised building (owner, 2026-12-22: "upgrades become specializations"). The list lives in `LineSpecialties`.
 
 | Trade | 1. Hand work | 2. Baseline workshop | 3. Becomes one of |
 |---|---|---|---|
 | Farm | grain, flax | fruit | **Orchard** (fruit, cider); **Flax Farm** (flax); **Bee Garden** (honey); **Market Garden** (pickles); **Vineyard** (wine) |
-| Pasture | wool, cheese | salted cheese (more of it) | **Dairy** (cheese, butter); **Shearing Barn** (wool, fine wool); **Felt Yard** (felt); **Ox Yard** (oxen) |
+| Pasture | wool, cheese | salted cheese (more of it) | **Dairy** (cheese, butter); **Shearing Barn** (wool, fine wool); **Felt Yard** (felt); **Ox Yard** (oxen); **Horse Yard** (horses) |
 | Woods camp | wood, potash | logs, pitch, charcoal | **Logging Camp** (wood, logs); **Charcoal Yard** (charcoal); **Tar Works** (pitch, resin); **Ash House** (potash) |
 | Fishery | fish, smoked food | salt, salted food | **Fish Smokehouse** (preserves); **Saltworks** (salt); **Salting House** (salted fish); **Fish Oil House** (lamp oil) |
 | Hunter's lodge | game, smoked food |  | **Furrier's Lodge** (fur coats); **Game Smokehouse** (preserves); **Bowyer** (bows) |
@@ -82,6 +82,7 @@ Owner, 2026-12-23: a mine can't be built without lumber to hold it up. Raising h
 | Vineyard | 4 casks |
 | Shearing Barn | 6 planks |
 | Ox Yard | 2 beams |
+| Horse Yard | 2 beams and 2 rope |
 | Logging Camp | 2 rope |
 | Tar Works | 4 bricks or 4 stone blocks |
 | Ash House | 1 casks |
@@ -161,6 +162,7 @@ Owner, 2026-12-24: armour, weapons, siege (`TownArms`).
 | Shield Maker, Siege Yard (joiner) | shields; ballistas, catapults, battering rams |
 | Quilter (weaver) | padded armour |
 | Leather Armourer (tanner) | leather armour |
+| Horse Yard (pasture) | horses, where wild horses run or from a pair kept (`HorseCountry`) |
 
 Spears, swords, shields and arrows can be made at a baseline workshop. The watch and the called militia carry the best the town holds, one of each kind, and guard the better for it; bows need arrows, and a kept watch post can man a ballista. A fight spends arrows and breaks part of the rest. A town makes what its defenders lack where bands can reach it, and stock to sell while its nation is at war, when towns pay 40% more for arms. Catapults and rams are only for sale: no town besieges anyone yet.
 

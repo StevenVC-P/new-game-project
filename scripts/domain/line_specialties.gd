@@ -24,6 +24,7 @@ const BY_TRADE: Dictionary = {
 		"shearing_barn": {"name": "Shearing Barn", "goods": ["wool", "fine_wool"], "values": ["loom", "perfectionist"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 		"felt_yard": {"name": "Felt Yard", "goods": ["felt"], "values": ["wanderlust", "communal_labor"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 		"ox_yard": {"name": "Ox Yard", "goods": ["oxen"], "values": ["soil", "road"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_STONE}},
+		"horse_yard": {"name": "Horse Yard", "goods": ["horses"], "values": ["road", "shield"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
 	},
 	"woodcutter": {
 		"logging_camp": {"name": "Logging Camp", "goods": ["wood", "logs"], "values": ["forest", "industrious"], "look": {"drawing": "woodshed", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},

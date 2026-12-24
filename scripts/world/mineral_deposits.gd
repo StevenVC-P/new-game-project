@@ -102,4 +102,4 @@ static func describe_site(local_map: Array, global_site: Vector2i) -> String:
 	for kind: String in ["iron", "copper", "tin", "coal", "salt", "stone", "limestone", "clay", "sand"]:
 		if counts.has(kind):
 			found.append(kind)
-	return "With the product lines on: " + (", ".join(found) if not found.is_empty() else "no deposits")
+	return "With the product lines on: %s; %s" % [", ".join(found) if not found.is_empty() else "no deposits", HorseCountry.describe(HorseCountry.get_level_at(local_map, global_site))]

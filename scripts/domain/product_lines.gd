@@ -327,6 +327,10 @@ static func is_in_reach(city: City, building: Building, recipe: Dictionary) -> b
 			return TownDeposits.matches(str(recipe["digs"]), TownDeposits.get_deposit_kind(building.type))
 		if TownDeposits.get_left_under(city, building, str(recipe["digs"])) <= 0:
 			return false
+	# Stock it breeds from, which it does not use up.
+	for good: String in recipe.get("keeps", {}):
+		if get_stock(city, good) < int(recipe["keeps"][good]):
+			return false
 	return has_land(city, recipe)
 
 # Whether a family's work here makes a good, as its own good, one of its family, or a by-product.
@@ -353,6 +357,7 @@ static func survey_land(city: City) -> void:
 		land[kind] = anywhere or counts.has(kind)
 	land["sea"] = anywhere or has_tile(city, func(tile: Dictionary) -> bool: return str(tile.get("water_kind", "")) == "sea")
 	land["fertile"] = anywhere or has_tile(city, func(tile: Dictionary) -> bool: return tile.get("is_fertile", false) == true)
+	land[HorseCountry.LAND] = HorseCountry.get_level(city) > HorseCountry.NONE
 	city.product_lines[LAND] = land
 
 # A workplace that stands for another is opened only where the land lacks what the other needs.
@@ -372,7 +377,7 @@ static func has_tile(city: City, test: Callable) -> bool:
 static func get_target(city: City, good: String) -> float:
 	var arms: float = float(TownArms.get_wanted(city, good)) if TownArms.is_arms(good) else 0.0
 	if EconomyBalance.LINE_GEAR.has(good):
-		return get_gear_wanted(city, good) + 2.0 + arms
+		return get_gear_wanted(city, good) + 2.0 + arms + (TownArms.get_riders(city) if good == TownArms.HARNESS else 0)
 	if TownArms.is_arms(good):
 		return arms
 	if EconomyBalance.LINE_TOOL_LIFE.has(good):
@@ -481,7 +486,9 @@ static func take_day(city: City, building: Building) -> bool:
 
 static func get_day_runs(city: City, building: Building, recipe: Dictionary) -> int:
 	var good: String = str(recipe["good"])
-	var pace: float = float(EconomyBalance.LINE_RATE[good]) * (1.0 + EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, building.assigned_household_id, good))
+	var pace: float = float(EconomyBalance.LINE_RATE[good]) * (1.0 + EconomyBalance.LINE_CRAFT_BONUS * get_craft(city, building.assigned_household_id, good)) * float(recipe.get("pace", 1.0))
+	if str(recipe.get("land", "")) == HorseCountry.LAND:
+		pace *= HorseCountry.get_pace(city)
 	if is_specialty_good(city, building, good):
 		pace *= 1.0 + EconomyBalance.LINE_SPECIALTY_BONUS
 	if building.is_tier0():

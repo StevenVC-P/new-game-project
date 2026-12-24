@@ -186,6 +186,8 @@ var last_death_cause: String = ""
 # Fighters wounded in battle (WarWounds): {"days" until healed, "severe", "grown_child"} each. Empty in a
 # town that fights no battles, and in older saves.
 var wounds: Array = []
+# What it knows of fighting, skill -> 0-1 (MilitarySkill): empty where raids aren't fought out.
+var military_proficiency: Dictionary = {}
 var economy_note: String = ""
 var economy_note_day: int = -1
 var larder_note: String = ""

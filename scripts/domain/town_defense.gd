@@ -44,6 +44,12 @@ var battles: bool = false
 var battle_reports: Array = []
 var wounded: int = 0
 var killed: int = 0
+# The town's training (MilitarySkill; only with battles on): how often the watch drills, whether the militia
+# musters each season, who is mustered now, and who drills instead of working today.
+var drill: String = MilitarySkill.NO_DRILL
+var musters: bool = false
+var mustered_household_ids: Array[int] = []
+var drilling_household_ids: Array[int] = []
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -60,6 +66,8 @@ func advance_day() -> void:
 	if not battles and city.has_meta(TownBattle.META):
 		battles = true
 	WarWounds.advance_day(city)
+	if TownBattle.is_on(city):
+		MilitarySkill.advance_day(city)
 	var today: int = city.construction.day
 	if is_band_coming():
 		if today >= raid_day:
@@ -104,14 +112,26 @@ func get_keepers() -> Array[int]:
 func get_guard() -> int:
 	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD + TownArms.get_guard(city)
 
+# Away from its work, with the militia or at drill.
 func is_called_up(household_id: int) -> bool:
-	return household_id >= 0 and called_household_ids.has(household_id)
+	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id))
+
+# The player's training policy, from the Community page: {"drill": stance} or {"musters": bool}.
+func set_training(change: Dictionary) -> void:
+	if MilitarySkill.STANCES.has(change.get("drill", "")):
+		drill = change["drill"]
+	if change.has("musters"):
+		musters = bool(change["musters"])
 
 # The player calls up the militia while a band is coming: up to MILITIA_FAMILIES families, those of
 # the shield first, then those with time to spare, then the rest; never the watch post's keepers.
 func call_militia() -> bool:
 	if not is_band_coming() or not called_household_ids.is_empty():
 		return false
+	called_household_ids = choose_militia()
+	return not called_household_ids.is_empty()
+
+func choose_militia() -> Array[int]:
 	var keepers: Array[int] = []
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == WATCH_POST and building.assigned_household_id >= 0:
@@ -121,9 +141,10 @@ func call_militia() -> bool:
 		if not keepers.has(household.id) and not household.is_laid_up():
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
+	var chosen: Array[int] = []
 	for household: Household in candidates.slice(0, EconomyBalance.MILITIA_FAMILIES):
-		called_household_ids.append(household.id)
-	return not called_household_ids.is_empty()
+		chosen.append(household.id)
+	return chosen
 
 func militia_rank(household: Household) -> int:
 	var rank: int = 0
@@ -132,8 +153,11 @@ func militia_rank(household: Household) -> int:
 	if household.is_available():
 		rank += 1
 	# Where fighters can die, a lone parent of children is called last.
-	if TownBattle.is_on(city) and WarWounds.risks_orphans(household):
-		rank -= 4
+	if TownBattle.is_on(city):
+		if WarWounds.risks_orphans(household):
+			rank -= 4
+		if MilitarySkill.is_trained(household):
+			rank += 1
 	return rank
 
 # The band comes: driven off by enough guard, or it takes its share of the stores.

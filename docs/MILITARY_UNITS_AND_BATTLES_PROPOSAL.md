@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 is built**, off by default (Section 11); M2 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 and M2 are built**, off by default (Sections 11 and 12); M3 is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -335,3 +335,27 @@ Off by default: a saved switch for each town (`TownDefense.battles`; Town rules,
 **Smoke run** (`tests/sim/battle_smoke.gd`: six small road towns, six years, militia called every time; not a measure): 19 raids, 12 driven off, 9 killed, 11 wounded, and one family fewer than with battles off (115 people against 124). Nearly every fight was with farm tools: those small towns made almost no arms. Whether raids cost a small town too much is for the matched measure to say.
 
 **Left for later:** practice beyond keeper and militia (M2), culture in the fight itself (M3), grouped records (`GROUPED_FAMILIES_BRIEF.md`, not built), and rams or catapults on the attack: bands bring none.
+
+## 12. M2 as Built (2026-12-24)
+
+Horses come with the product lines. Skill and drill come with "Raids are fought out". Both stay off by default.
+
+- **Horse country** (`HorseCountry`): a pure function of place, told in the site survey ("herds of wild horses", "a few", "no wild horses"). About a third of the planet is horse country, and a site must also be open enough. A town keeps its first answer, since felling changes the map.
+- **The Horse Yard**, a pasture's specialised building, breeds horses on straw and spare grain: from wild herds, at half pace where there are only a few, and elsewhere only from a pair the town bought, slower still. It costs 2 beams and 2 rope over the usual price.
+- **Horses** are an arm of a new kind (`LINE_ARMS`, "mount"): towns on a road want them for half their defenders, towns trade in them, and a nation at war buys them. They also add to the old guard number when battles are off.
+- **Who takes up what** now goes by skill: the best shots shoot, the best hands get the swords, and those who can ride take the horses. Mail or plate makes a rider heavy horse. Riding without harness is worse, and loses more horses.
+- **Skill** (`MilitarySkill`): seven skills in `Household.military_proficiency`, banded green, drilled, seasoned, veteran. Head starts come from trades and are not stored. Full skill makes a fighter up to 75% better, and a side that can hold a line breaks later. A keeper's flat 50% from M1 is now the least a keeper has.
+- **Learning:** most in a fight, a little each day on watch, and by drill; children learn half of what their parents know; unused skill rusts, a veteran's fastest.
+- **Drill** is the town's policy, on the Community page: the watch drills never, one day in 10, or one in 4; and the militia musters, or not, for the first 3 days of each season. The cost is those days' work, 4 arrows a day for each archer, and wear on arms. Hard-working and leisure-loving families lose contentment at each muster. With no arms, families only learn to hold a line.
+
+**One keeper with a bow, a year of each policy** (level 0 to 1):
+
+| Drill | The bow | Holding a line | Days | Arrows |
+|---|---|---|---|---|
+| None | 0.00 | 0.26 | 0 | 0 |
+| Light | 0.30 | 0.46 | 36 | 140 |
+| Regular | 0.56 | 0.64 | 90 | 356 |
+
+Three militia with spears and shields hold against five raiders in 26 of 150 fights when green, and in all 150 as veterans.
+
+**Not balanced or measured.** Bandits still bring no horses, `harness` has only its small effect in a fight, and archers' skill does not save arrows.
