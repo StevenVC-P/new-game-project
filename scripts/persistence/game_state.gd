@@ -74,6 +74,8 @@ static func restore(main: Node, state: Dictionary) -> String:
 		if city.global_site.x < 0 and main.is_continuous_region_map():
 			city.global_site = main.local_to_global_tile(Vector2i(city.tile))
 	main.cities = cities
+	# The borders are worked out again from the world and what the towns did (WorldWars): none are saved.
+	TownFront.redraw(main.world_map_data, main.get_town_places(), main.world_calendar.get_elapsed_years())
 	main.roads = state["roads"]
 	# The player's spur road is marked on the neighbourhood's tiles, as founding marked it.
 	var generator: RegionMapGenerator = main.make_region_map_generator()

@@ -1674,6 +1674,7 @@ const BATTLE_BANDS: Dictionary = {
 	"hungry": {"name": "hungry folk", "odds": 2, "event": "poor_harvest", "roles": {"hearth_levy": 0.75, "skirmishers": 0.25}, "kit": [], "skill": 0.9, "breaks": 0.3, "tribute": 20, "says": "Hungry folk with farm tools: they break easily, and little would send them off."},
 	"deserters": {"name": "deserters", "odds": 1, "event": "war", "roles": {"spear_levy": 0.5, "footmen": 0.25, "archers": 0.25}, "kit": ["shields"], "skill": 1.2, "breaks": 0.45, "tribute": 80, "says": "Deserters from a war: shielded, drilled and stubborn."},
 	"enemy": {"name": "enemy soldiers", "odds": 0, "event": "war", "abroad": true, "roles": {"spear_levy": 0.4, "footmen": 0.3, "archers": 0.3}, "kit": ["shields", "padded_armour"], "skill": 1.2, "breaks": 0.45, "tribute": 100, "says": "Soldiers of the nation's enemy: armed, armoured and drilled."},
+	"army": {"name": "a crown's army", "odds": 0, "event": "", "roles": {"spear_levy": 0.4, "footmen": 0.25, "archers": 0.25, "siege_crew": 0.1}, "kit": ["shields", "padded_armour"], "skill": 1.15, "breaks": 0.42, "tribute": 150, "says": "An army: armed, drilled, and with rams for a watch post."},
 	"riders": {"name": "raiding riders", "odds": 2, "event": "", "herds": true, "roles": {"light_horse": 0.6, "skirmishers": 0.4}, "kit": [], "skill": 1.0, "breaks": 0.35, "tribute": 60, "says": "Riders: fast on open ground, and helpless against spears."},
 }
 const BATTLE_BAND_EVENT_ODDS: int = 5
@@ -1773,6 +1774,40 @@ const MARCH_FOOD: int = 2
 const MARCH_BREAKS: float = 0.42
 const CAMP_QUIET: float = 0.35
 const CAMP_QUIET_DAYS: int = 540
+# The world's wars (WorldWars; M5b): how far luck and people decide a campaign, what each character is worth in
+# one, the defender's edge, how much stronger wins land, and what each fighter a player's town sends adds.
+const WAR_FORTUNE: float = 0.45
+const WAR_PEOPLE_WEIGHT: float = 0.35
+const WAR_CHARACTER: Dictionary = {"trading": 0.95, "hard_money": 1.1, "grasping": 1.15, "guarded": 1.0}
+const WAR_HOME_GROUND: float = 1.05
+const WAR_WON_FROM: float = 1.15
+const WAR_HELP: float = 0.04
+# What taken land's people count for against its own, how much each such region stretches a kingdom (to a least),
+# and how much harder it fights for each region lost.
+const WAR_TAKEN_PEOPLE: float = 0.3
+const WAR_STRETCH: float = 0.09
+const WAR_STRETCHED_LEAST: float = 0.5
+const WAR_REVENGE: float = 0.2
+# In good years, the chance a kingdom settles open land beside it, and how many times its first land it may hold.
+const WAR_SETTLE_CHANCE: float = 0.35
+const WAR_SETTLE_MOST: float = 1.6
+# The month armies reach a town, the days it has to answer, and the army's size: some at least, more for more
+# families, up to a most. The crown's men who may come to help, and their practice. What plunder takes.
+const WAR_CAMPAIGN_MONTH: int = 5
+const WAR_ARMY_DAYS: int = 30
+const WAR_ARMY_LEAST: int = 4
+const WAR_ARMY_FAMILIES: float = 0.35
+const WAR_ARMY_MOST: int = 14
+const WAR_RELIEF_MOST: int = 6
+const WAR_RELIEF_SKILL: float = 1.2
+const WAR_PLUNDER: float = 0.35
+# Unrest (0-100) in a town taken, or that opened its gates, and after a failed rising; how much fades a month; and
+# from how much it may rise.
+const WAR_UNREST_TAKEN: float = 65.0
+const WAR_UNREST_OPENED: float = 40.0
+const WAR_UNREST_CRUSHED: float = 25.0
+const WAR_UNREST_FADES: float = 1.0
+const WAR_UNREST_RISES: float = 30.0
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30

@@ -117,6 +117,8 @@ static func make_guard(city: City, called: Array[int], paid: bool, away: bool = 
 			militia.append(household_id)
 	var arrows: int = ProductLines.get_stock(city, TownArms.ARROWS) if ProductLines.is_on(city) else 0
 	var fighters: Array[Dictionary] = assign(city, keepers, militia)
+	if not away:
+		fighters.append_array(TownFront.get_relief(city))
 	var culture: Dictionary = WarCulture.prepare(city, fighters, paid, away)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
@@ -400,7 +402,7 @@ static func resolve_raid(city: City, strength: int, kind: String = "outlaws") ->
 	var paid: bool = WarCulture.pay(city, FightingTradition.get_fighting_ids(city) if not city.defense.called_household_ids.is_empty() else city.defense.get_keepers(), EconomyBalance.WAR_PAY_FIGHT)
 	var town: Dictionary = make_defenders(city, paid)
 	var band: Dictionary = make_band(strength, kind)
-	var report: Dictionary = {"day": city.construction.day, "strength": strength, "sent": count(town), "ground": ground, "posts": posts, "cover_held": false, "won": false, "why": [], "town": [], "band": [], "arrows": 0, "broken": {}, "loot": {}, "hurt": [], "kind": kind, "paid": paid, "culture": town["told"] if count(town) > 0 else []}
+	var report: Dictionary = {"day": city.construction.day, "strength": strength, "sent": count(town), "ground": ground, "posts": posts, "cover_held": false, "won": false, "why": [], "town": [], "band": [], "arrows": 0, "broken": {}, "loot": {}, "hurt": [], "kind": kind, "paid": paid, "culture": town["told"] if count(town) > 0 else [], "from": TownFront.get_siege(city).get("name", "")}
 	var why: Array[String] = ["No one stood guard."]
 	if count(town) > 0:
 		var outcome: Dictionary = fight(band, town, posts, ground, rng)
@@ -419,7 +421,7 @@ static func resolve_raid(city: City, strength: int, kind: String = "outlaws") ->
 		FightingTradition.review(city, town["shown"], false)
 	if not bool(report["won"]):
 		# No more than the raiders still on their feet can bear, or want for their number.
-		report["loot"] = city.defense.take_loot(EconomyBalance.RAID_TAKE_SHARE * float(raiders) / float(maxi(1, strength)), int(float(raiders) * get_mean(band, "carry")))
+		report["loot"] = city.defense.take_loot((TownFront.get_plunder(city) if kind == TownFront.ARMY else EconomyBalance.RAID_TAKE_SHARE) * float(raiders) / float(maxi(1, strength)), int(float(raiders) * get_mean(band, "carry")))
 	WarWounds.bring_home(city, town["cohorts"], report, bool(town["broke"]), rng)
 	return report
 
@@ -472,11 +474,13 @@ static func get_headline(report: Dictionary) -> String:
 static func get_title(report: Dictionary) -> String:
 	if bool(report.get("march", false)):
 		return "The raiders' camp is burned" if bool(report["won"]) else "The company was beaten back"
-	return name_band(report) + (" driven off" if bool(report["won"]) else " raided the town")
+	return name_band(report) + (" driven off" if bool(report["won"]) else (" took the town" if report.get("kind", "") == TownFront.ARMY else " raided the town"))
 
 # "Bandits", or whoever they were.
 static func name_band(report: Dictionary) -> String:
 	var kind: String = str(report.get("kind", "outlaws"))
+	if kind == TownFront.ARMY:
+		return "The army of %s" % report["from"]
 	var words: String = str(EconomyBalance.BATTLE_BANDS[kind]["name"])
 	return "Bandits" if kind == "outlaws" else words.left(1).to_upper() + words.substr(1)
 

@@ -53,6 +53,52 @@ static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> 
 	city.add_resource(COIN, to_coins(city, EconomyBalance.COIN_CHEST_PER_FAMILY * float(city.households.size())), "brought")
 	CoinMarket.read_coin(city, {})
 
+# The land changed hands (TownFront): the town is another nation's, with its coin, laws and neighbours. What
+# carts were bringing is counted in first. Each family keeps the money it had: the old nation's is foreign now,
+# the new one's is its own, and any that no one here knows is changed for its metal.
+static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData.Kingdom, position: Vector2) -> void:
+	if not is_on(city):
+		join(city, world.world_seed, kingdom)
+		NationTrade.meet_towns(city, world, position)
+		return
+	for journey: Dictionary in city.nation.get("journeys", []):
+		city.add_resource(journey["get"], int(journey["get_amount"]), "traded")
+	var serving: Array = city.nation.get("serving", [])
+	# {the coin's good: {"id" of its nation, "worth", "held", "shares"}}, from before.
+	var money: Dictionary = {COIN: {"id": int(city.nation["id"]), "worth": get_metal_worth(city)}}
+	for nation: Dictionary in ForeignCoin.get_nations(city):
+		money[nation["good"]] = {"id": int(nation["id"]), "worth": ForeignCoin.get_metal_worth(nation)}
+	for good: String in money:
+		var shares: Dictionary = {}
+		for household: Household in city.households:
+			shares[household.id] = TownLedger.get_share(household, good)
+			TownLedger.set_share(household, good, 0)
+		money[good]["shares"] = shares
+		money[good]["held"] = int(city.resources.get(good, 0))
+		city.resources[good] = 0
+		city.market_prices.erase(good)
+	city.nation = describe(world.world_seed, kingdom)
+	NationPolicy.adopt(city)
+	city.nation["value"] = get_metal_worth(city)
+	city.nation["month"] = {}
+	NationTrade.meet_towns(city, world, position)
+	if not serving.is_empty():
+		city.nation["serving"] = serving
+	for good: String in money:
+		var purse: Dictionary = money[good]
+		var now: String = COIN if int(purse["id"]) == kingdom.id else ForeignCoin.PREFIX + str(purse["id"])
+		var rate: float = 1.0
+		if now != COIN and ForeignCoin.get_nation(city, now).is_empty():
+			now = COIN
+			rate = float(purse["worth"]) / get_metal_worth(city)
+		var given: int = 0
+		for household: Household in city.households:
+			var coins: int = int(float(purse["shares"][household.id]) * rate)
+			TownLedger.set_share(household, now, TownLedger.get_share(household, now) + coins)
+			given += coins
+		city.resources[now] = int(city.resources.get(now, 0)) + maxi(given, int(float(purse["held"]) * rate))
+	CoinMarket.read_coin(city, {})
+
 # What a coin's metal is worth, in food: where its value starts before supply and demand.
 static func get_metal_worth(city: City) -> float:
 	return get_worth_of(str(city.nation["metal"]), NationPolicy.get_weight(city))

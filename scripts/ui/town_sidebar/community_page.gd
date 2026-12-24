@@ -50,7 +50,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(get_training_card(city))
 		if NationArms.is_on(city):
 			var news: String = str(city.nation.get("war_news", ""))
-			blocks.append({"kind": "card", "title": "The town and the crown", "lines": [NationArms.describe_standing(city)] + ([news] if news != "" else []) + NationArms.get_lines(NationPolicy.get_policy(city)), "muted": ["The nation makes these laws. How the town answers a summons is yours to decide."]})
+			blocks.append({"kind": "card", "title": "The town and the crown", "lines": [NationArms.describe_standing(city)] + ([news] if news != "" else []) + TownFront.get_lines(city) + NationArms.get_lines(NationPolicy.get_policy(city)), "muted": ["The nation makes these laws. How the town answers a summons is yours to decide."]})
 	if city.social.enabled:
 		blocks.append_array(get_customs(city))
 		blocks.append_array(get_regard(city))

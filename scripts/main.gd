@@ -1873,9 +1873,20 @@ func on_calendar_month_changed(_calendar: Calendar):
 		var city: City = cities[city_index]
 		if city.should_tick_simulation():
 			city.advance_household_lifecycle_month(city_index)
+	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
 		notify_region_map_changed()
+
+# Where the player's towns stand in the world, for its wars (TownFront).
+func get_town_places() -> Array[Dictionary]:
+	var places: Array[Dictionary] = []
+	if regional_terrain == null:
+		return places
+	for city: City in cities:
+		if city.is_player_city() and city.global_site.x >= 0:
+			places.append({"city": city, "position": regional_terrain.tile_center_to_world(city.global_site), "region": regional_terrain.region_id_at_tile(city.global_site)})
+	return places
 
 func on_calendar_season_changed(calendar: Calendar):
 	for city_index in range(cities.size()):

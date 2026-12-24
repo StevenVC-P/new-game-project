@@ -308,7 +308,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		var buttons: Array = []
 		if city.defense.called_household_ids.is_empty():
 			buttons.append({"text": "Call the militia (M)", "action": {"action": "call_militia"}})
-			lines.append("Calling the militia takes %d families from their work until the band is dealt with." % EconomyBalance.MILITIA_FAMILIES)
+			lines.append("Calling the militia takes %d families from their work until the band is dealt with." % city.defense.get_militia_size())
 		else:
 			lines.append("The militia is called: %d families have left their work." % city.defense.called_household_ids.size())
 		if TownBattle.is_on(city):
@@ -322,7 +322,15 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			else:
 				buttons.append({"text": "Pay them to go: %d %s" % [int(tribute["amount"]), tribute["good"]], "action": {"action": "train", "buy_off": true}})
 				lines.append("Paid, they go and no one is hurt. Other bands will hear of it for a year, and proud families will be ashamed.")
-		cards.append(make_card(95, SP.TONE_ALERT, "Bandits on the road", lines, buttons))
+		var besieged: bool = TownFront.is_besieged(city)
+		if besieged:
+			lines[0] = "%d soldiers of %s will be here in %d day%s." % [city.defense.raid_strength, TownFront.get_siege(city)["name"], days, "" if days == 1 else "s"]
+			lines.append_array(TownFront.get_siege_lines(city))
+			if not bool(TownFront.get_siege(city)["rising"]):
+				buttons.append({"text": "Open the gates", "action": {"action": "train", "front": "surrender"}})
+		cards.append(make_card(95, SP.TONE_ALERT, "An army marches on the town" if besieged else "Bandits on the road", lines, buttons))
+	for word: Dictionary in TownFront.get_cards(city):
+		cards.append(make_card(int(word["priority"]), SP.TONE_ALERT if int(word["priority"]) > 90 else SP.TONE_CAUTION, word["title"], word["lines"], word["buttons"]))
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():
 		cards.append(make_card(92, SP.TONE_ALERT, "The crown calls for fighters", summons["lines"], summons["buttons"]))

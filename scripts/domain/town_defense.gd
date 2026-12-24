@@ -61,6 +61,8 @@ var tradition: Dictionary = {}
 var camp: Dictionary = {}
 var march: Dictionary = {}
 var quiet_until: int = 0
+# The world's wars where they touch this town (TownFront).
+var front: Dictionary = {}
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -161,7 +163,7 @@ func is_called_up(household_id: int) -> bool:
 
 # The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
 # {"pays": bool}, {"buy_off": true} {"summons": answer}
-# (NationArms) or {"march": who} (TownMarch).
+# (NationArms), {"march": who} (TownMarch) or {"front": answer} (TownFront).
 func set_training(change: Dictionary) -> void:
 	if MilitarySkill.STANCES.has(change.get("drill", "")):
 		drill = change["drill"]
@@ -173,6 +175,8 @@ func set_training(change: Dictionary) -> void:
 		buy_off()
 	if change.has("march"):
 		TownMarch.set_out(city, str(change["march"]))
+	if change.has("front"):
+		TownFront.answer(city, str(change["front"]))
 	if change.has("summons"):
 		NationArms.answer(city, str(change["summons"]))
 
@@ -206,6 +210,8 @@ func buy_off() -> bool:
 		household.contentment = clampi(household.contentment + signi(felt) * EconomyBalance.TRIBUTE_FELT, 0, EconomyBalance.MAX_CONTENTMENT)
 	tribute_day = city.construction.day
 	last_raid_text = "Paid %s to go on day %d: %d %s" % [EconomyBalance.BATTLE_BANDS[get_kind()]["name"], tribute_day, int(tribute["amount"]), tribute["good"]]
+	if TownFront.is_besieged(city):
+		TownFront.end_siege(city, true, false)
 	end_raid()
 	return true
 
@@ -228,9 +234,13 @@ func choose_militia() -> Array[int]:
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
 	var chosen: Array[int] = []
-	for household: Household in candidates.slice(0, EconomyBalance.MILITIA_FAMILIES):
+	for household: Household in candidates.slice(0, get_militia_size()):
 		chosen.append(household.id)
 	return chosen
+
+# An army is met by twice as many as a band.
+func get_militia_size() -> int:
+	return EconomyBalance.MILITIA_FAMILIES * (2 if TownFront.is_besieged(city) else 1)
 
 func militia_rank(household: Household) -> int:
 	var rank: int = 0
@@ -274,6 +284,8 @@ func fight_raid() -> void:
 		lose_contentment()
 	add_report(report)
 	TownMarch.settle_band(city, report)
+	if TownFront.is_besieged(city):
+		TownFront.end_siege(city, bool(report["won"]), true)
 	end_raid()
 
 func add_report(report: Dictionary) -> void:
