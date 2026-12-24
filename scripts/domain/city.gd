@@ -1420,11 +1420,11 @@ func consume_need_bucket(bucket_id: String, amount: int) -> int:
 func resolve_soft_needs() -> Dictionary:
 	var results: Dictionary = {}
 	if Industries.is_needs_on(self):
-		results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS, get_household_goods_need_rate())
+		results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = HomeNeeds.resolve_day(self) if HomeNeeds.is_on(self) else resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS, get_household_goods_need_rate())
 		results[GoodsNeedBucketHelperScript.BUCKET_CLOTHING] = resolve_honest_soft_need(GoodsNeedBucketHelperScript.BUCKET_CLOTHING, get_clothing_need_rate())
 		soft_need_results = results
 		return results
-	results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = resolve_soft_need_bucket(
+	results[GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS] = HomeNeeds.resolve_day(self) if HomeNeeds.is_on(self) else resolve_soft_need_bucket(
 		GoodsNeedBucketHelperScript.BUCKET_HOUSEHOLD_GOODS,
 		get_household_goods_need_demand()
 	)

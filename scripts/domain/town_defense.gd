@@ -16,7 +16,8 @@ extends RefCounted
 # A band that meets enough guard is driven off. Otherwise it takes a share of the food, tools, and
 # wood, less the more guard it met, and never so much food that the town cannot eat for a month;
 # no raid alone ends a town. A town that failed to defend its families loses some of their
-# contentment. Numbers in EconomyBalance (Defense).
+# contentment. Both guard the better for the arms the town holds (TownArms). Numbers in EconomyBalance
+# (Defense).
 
 const WATCH_POST: String = "watch_post"
 const SEASON_WINTER: int = 3
@@ -83,7 +84,7 @@ func get_watch_posts_kept() -> int:
 	return kept
 
 func get_guard() -> int:
-	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD
+	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD + TownArms.get_guard(city)
 
 func is_called_up(household_id: int) -> bool:
 	return household_id >= 0 and called_household_ids.has(household_id)
@@ -118,6 +119,7 @@ func militia_rank(household: Household) -> int:
 func resolve_raid() -> void:
 	var guard: int = get_guard()
 	raids += 1
+	TownArms.spend(city)
 	if guard >= raid_strength:
 		raids_driven_off += 1
 		last_raid_text = "Bandits driven off on day %d (band %d, guard %d)" % [city.construction.day, raid_strength, guard]

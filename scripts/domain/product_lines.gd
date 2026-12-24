@@ -248,6 +248,9 @@ static func wear(city: City) -> void:
 	var rates: Dictionary = {}
 	for good: String in EconomyBalance.LINE_GEAR:
 		rates[good] = float(EconomyBalance.LINE_GEAR[good]["wear"])
+	for good: String in EconomyBalance.LINE_ARMS:
+		if not rates.has(good):
+			rates[good] = float(EconomyBalance.LINE_ARMS[good]["wear"])
 	for good: String in EconomyBalance.LINE_KEEPERS:
 		rates[good] = float(EconomyBalance.LINE_KEEPERS[good]["wear"])
 	for good: String in rates:
@@ -367,8 +370,11 @@ static func has_tile(city: City, test: Callable) -> bool:
 
 # How much of a good the town wants in store.
 static func get_target(city: City, good: String) -> float:
+	var arms: float = float(TownArms.get_wanted(city, good)) if TownArms.is_arms(good) else 0.0
 	if EconomyBalance.LINE_GEAR.has(good):
-		return get_gear_wanted(city, good) + 2.0
+		return get_gear_wanted(city, good) + 2.0 + arms
+	if TownArms.is_arms(good):
+		return arms
 	if EconomyBalance.LINE_TOOL_LIFE.has(good):
 		return maxf(4.0, get_gear_wanted(city, good))
 	var building: float = float(((city.product_lines.get(WANTED, {}) as Dictionary).get("building", {}) as Dictionary).get(good, 0))
@@ -383,7 +389,8 @@ static func get_fill(city: City, recipe: Dictionary) -> float:
 	return get_good_fill(city, str(recipe["good"]))
 
 static func get_good_fill(city: City, good: String) -> float:
-	return clampf(float(get_stock(city, good)) / maxf(1.0, get_target(city, good)), 0.0, 1.0)
+	var target: float = get_target(city, good)
+	return clampf(float(get_stock(city, good)) / maxf(1.0, target), 0.0, 1.0) if target > 0.0 else 1.0
 
 # Runs of a recipe the inputs in the family's reach allow: its own share and the community's beyond
 # the hearths' reserve, as for every workshop (City.apply_input_output_production).

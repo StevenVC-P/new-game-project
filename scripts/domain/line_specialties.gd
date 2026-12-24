@@ -40,7 +40,7 @@ const BY_TRADE: Dictionary = {
 	"hunter": {
 		"furriers_lodge": {"name": "Furrier's Lodge", "goods": ["fur_coats"], "values": ["forest", "lavish"], "look": {"drawing": "lodge", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 		"game_smokehouse": {"name": "Game Smokehouse", "goods": ["preserves"], "values": ["forest", "hearth"], "look": {"drawing": "lodge", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
-		"bowyer": {"name": "Bowyer", "goods": ["bows"], "values": ["shield", "forest"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
+		"bowyer": {"name": "Bowyer", "goods": ["bows", "arrows", "crossbows"], "values": ["shield", "forest"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 	},
 	"quarry": {
 		"block_quarry": {"name": "Block Quarry", "goods": ["stone_blocks"], "values": ["stone", "monument_makers"], "look": {"drawing": "quarry", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
@@ -62,6 +62,8 @@ const BY_TRADE: Dictionary = {
 		"boatyard": {"name": "Boatyard", "goods": ["boats"], "values": ["water", "daring"], "look": {"drawing": "fisher", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 		"turners_shop": {"name": "Turner's Shop", "goods": ["treenware"], "values": ["simple_living", "hands_on"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 		"woodcarver": {"name": "Woodcarver", "goods": ["carved_goods"], "values": ["muse", "devout"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_TIMBER}},
+		"shield_maker": {"name": "Shield Maker", "goods": ["shields"], "values": ["shield", "hands_on"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
+		"siege_yard": {"name": "Siege Yard", "goods": ["ballistas", "catapults", "rams"], "values": ["martial", "curious"], "look": {"drawing": "woodshed", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
 		"basketry": {"name": "Basketry", "goods": ["baskets", "mats"], "values": ["hearth", "self_reliant"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 	},
 	"stoneworks": {
@@ -85,7 +87,8 @@ const BY_TRADE: Dictionary = {
 	},
 	"toolmaker": {
 		"toolsmith": {"name": "Toolsmith", "goods": ["tools", "iron_tools", "bronze_tools"], "values": ["forge_bench", "industrious"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_STONE}},
-		"armourer": {"name": "Armourer", "goods": ["weapons"], "values": ["shield", "martial"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
+		"weaponsmith": {"name": "Weaponsmith", "goods": ["weapons", "spears"], "values": ["martial", "forge_bench"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
+		"armourer": {"name": "Armourer", "goods": ["helmets", "mail", "plate_armour"], "values": ["shield", "perfectionist"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
 		"coppersmith": {"name": "Coppersmith", "goods": ["metalware"], "values": ["hearth_proud", "forge_bench"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_TIMBER}},
 		"nailer": {"name": "Nailer", "goods": ["nails"], "values": ["steady", "expedient"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 		"cutler": {"name": "Cutler", "goods": ["cutlery"], "values": ["perfectionist", "hearth_proud"], "look": {"drawing": "forge", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_STONE}},
@@ -97,12 +100,14 @@ const BY_TRADE: Dictionary = {
 		"ropewalk": {"name": "Ropewalk", "goods": ["rope", "nets"], "values": ["water", "industrious"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_TIMBER}},
 		"dyeworks": {"name": "Dyeworks", "goods": ["fine_cloth"], "values": ["muse", "lavish"], "look": {"drawing": "tileworks", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_TIMBER}},
 		"tailor": {"name": "Tailor", "goods": ["tailored_clothes"], "values": ["perfectionist", "town_loving"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_TIMBER}},
+		"quilter": {"name": "Quilter", "goods": ["padded_armour"], "values": ["loom", "shield"], "look": {"drawing": "storehouse", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_TIMBER}},
 		"paper_house": {"name": "Paper and Book House", "goods": ["paper", "books"], "values": ["word", "lettered"], "look": {"drawing": "storehouse", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_STONE}},
 	},
 	"tannery": {
 		"tanyard": {"name": "Tanyard", "goods": ["leather"], "values": ["forest", "industrious"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_TIMBER, "wall": BuildingVisuals.WALL_STONE}},
 		"cobbler": {"name": "Cobbler", "goods": ["shoes"], "values": ["road", "steady"], "look": {"drawing": "carver", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 		"saddler": {"name": "Saddler", "goods": ["harness"], "values": ["road", "soil"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_TILE, "wall": BuildingVisuals.WALL_TIMBER}},
+		"leather_armourer": {"name": "Leather Armourer", "goods": ["leather_armour"], "values": ["shield", "forest"], "look": {"drawing": "fold", "roof": BuildingVisuals.ROOF_SLATE, "wall": BuildingVisuals.WALL_STONE}},
 		"chandler": {"name": "Chandler", "goods": ["candles"], "values": ["hearth", "devout"], "look": {"drawing": "storehouse", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_STONE}},
 		"soapworks": {"name": "Soapworks", "goods": ["soap"], "values": ["town_loving", "hearth_proud"], "look": {"drawing": "lime_kiln", "roof": BuildingVisuals.ROOF_THATCH, "wall": BuildingVisuals.WALL_TIMBER}},
 	},

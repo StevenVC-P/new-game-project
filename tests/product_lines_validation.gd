@@ -101,7 +101,7 @@ func test_every_good_has_a_use() -> bool:
 		for recipe: Dictionary in recipes:
 			for good: String in recipe["inputs"]:
 				used[good] = true
-	for table: Dictionary in [EconomyBalance.LINE_GEAR, EconomyBalance.LINE_KEEPERS, EconomyBalance.LINE_TOOL_LIFE]:
+	for table: Dictionary in [EconomyBalance.LINE_GEAR, EconomyBalance.LINE_KEEPERS, EconomyBalance.LINE_TOOL_LIFE, EconomyBalance.LINE_ARMS]:
 		for good: String in table:
 			used[good] = true
 	for good: String in EconomyBalance.LINE_HOME_GOODS + EconomyBalance.LINE_CLOTHING:
@@ -167,6 +167,9 @@ func test_every_recipe_works() -> bool:
 			var city: City = set_up[0]
 			var building: Building = set_up[1]
 			city.food_mix = {"grain": 1300.0, "fish": 200.0}
+			if TownArms.is_arms(recipe["good"]):
+				# Somebody wants every kind of arms while the nation is at war.
+				city.nation = {"event": NationPolicy.WAR}
 			var own: String = ProductLines.get_own_good(trade)
 			if own != "" and own != "food":
 				city.resources[own] = 5000
@@ -189,7 +192,7 @@ func test_every_recipe_works() -> bool:
 	return true
 
 func test_levels_limit_the_goods() -> bool:
-	var goods: Dictionary = {"wood": 5000, "logs": 500, "planks": 500, "baskets": 500, "beams": 500, "casks": 500, "furniture": 500, "ploughs": 500, "tools": 500}
+	var goods: Dictionary = {"wood": 5000, "logs": 500, "planks": 500, "baskets": 500, "beams": 500, "casks": 500, "furniture": 500, "ploughs": 500, "shields": 500, "tools": 500}
 	for level: int in [1, 2, 3]:
 		var set_up: Array = bench("joiner", level, goods, "boatyard")
 		var chosen: Dictionary = ProductLines.choose_recipe(set_up[0], set_up[1])
@@ -246,7 +249,7 @@ func test_families_choose_what_to_become() -> bool:
 	for i in range(4):
 		ProductLines.get_table(city, ProductLines.WORKS)[str(900 + i)] = "cooperage"
 	_check(LineSpecialties.choose(city, family, set_up[1])["specialty"] != "cooperage", "but not where four others are")
-	for good: String in ["casks", "buckets", "planks", "beams", "furniture", "lacquerware", "carts", "ploughs", "boats", "treenware", "carved_goods", "baskets", "mats"]:
+	for good: String in ["casks", "buckets", "planks", "beams", "furniture", "lacquerware", "carts", "ploughs", "boats", "treenware", "carved_goods", "baskets", "mats", "shields", "ballistas"]:
 		city.resources[good] = 5000
 	_check(LineSpecialties.choose(city, family, set_up[1]).is_empty(), "and with all of it in store there is nothing to become")
 	return true
