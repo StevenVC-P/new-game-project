@@ -1489,6 +1489,93 @@ const LINE_ARMS: Dictionary = {
 }
 const ARMS_ARROWS_A_FIGHT: int = 12
 const ARMS_LOST_A_FIGHT: float = 0.15
+# Battles by cohort (TownBattle; docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md, M1; off until a town's switch).
+# What one fighter of each role is worth with its main arm in hand: "attack" in the clash and the melee,
+# "volley" before it, the three defences, the share of armour it gets through, "siege" against posts and
+# gates, "speed", what it can "carry" off, and arrows shot in a volley. "charge" multiplies an attacker's
+# opening rush. The horse roles wait for horses (M2): nothing raises them yet.
+const BATTLE_ROLES: Dictionary = {
+	"hearth_levy": {"name": "levy with farm tools", "tags": [], "attack": 0.85, "volley": 0.0, "def_melee": 0.85, "def_ranged": 0.7, "def_charge": 0.7, "armour_pierce": 0.0, "siege": 0.05, "speed": 1.0, "carry": 40.0, "ammo_use": 0, "charge": 1.0},
+	"spear_levy": {"name": "spear levy", "tags": ["reach"], "attack": 0.9, "volley": 0.0, "def_melee": 1.1, "def_ranged": 0.8, "def_charge": 1.5, "armour_pierce": 0.1, "siege": 0.05, "speed": 1.0, "carry": 130.0, "ammo_use": 0, "charge": 1.0},
+	"footmen": {"name": "footmen", "one": "footman", "tags": ["line"], "attack": 1.2, "volley": 0.0, "def_melee": 1.15, "def_ranged": 0.8, "def_charge": 0.9, "armour_pierce": 0.2, "siege": 0.05, "speed": 1.0, "carry": 130.0, "ammo_use": 0, "charge": 1.1},
+	"archers": {"name": "archers", "one": "archer", "tags": ["shooter", "light"], "attack": 0.5, "volley": 1.0, "def_melee": 0.7, "def_ranged": 0.8, "def_charge": 0.6, "armour_pierce": 0.0, "siege": 0.0, "speed": 1.1, "carry": 130.0, "ammo_use": 12, "charge": 1.0},
+	"crossbowmen": {"name": "crossbowmen", "one": "crossbowman", "tags": ["shooter"], "attack": 0.5, "volley": 0.95, "def_melee": 0.75, "def_ranged": 0.9, "def_charge": 0.6, "armour_pierce": 0.5, "siege": 0.0, "speed": 0.95, "carry": 130.0, "ammo_use": 12, "charge": 1.0},
+	"skirmishers": {"name": "skirmishers", "one": "skirmisher", "tags": ["light"], "attack": 0.8, "volley": 0.3, "def_melee": 0.8, "def_ranged": 1.0, "def_charge": 0.7, "armour_pierce": 0.0, "siege": 0.05, "speed": 1.3, "carry": 130.0, "ammo_use": 0, "charge": 1.1},
+	"light_horse": {"name": "light horse", "tags": ["mounted", "light"], "attack": 1.1, "volley": 0.3, "def_melee": 0.95, "def_ranged": 0.9, "def_charge": 1.0, "armour_pierce": 0.1, "siege": 0.0, "speed": 2.0, "carry": 200.0, "ammo_use": 0, "charge": 1.3},
+	"heavy_horse": {"name": "heavy horse", "tags": ["mounted", "line"], "attack": 1.6, "volley": 0.0, "def_melee": 1.4, "def_ranged": 1.0, "def_charge": 1.2, "armour_pierce": 0.3, "siege": 0.0, "speed": 1.6, "carry": 160.0, "ammo_use": 0, "charge": 1.6},
+	"engine_crew": {"name": "engine crew", "tags": ["engine"], "attack": 0.7, "volley": 2.0, "def_melee": 0.9, "def_ranged": 1.0, "def_charge": 0.8, "armour_pierce": 0.6, "siege": 0.1, "speed": 0.6, "carry": 20.0, "ammo_use": 0, "charge": 1.0},
+	"siege_crew": {"name": "siege crew", "tags": ["engine"], "attack": 0.5, "volley": 0.0, "def_melee": 0.7, "def_ranged": 0.9, "def_charge": 0.6, "armour_pierce": 0.0, "siege": 1.0, "speed": 0.6, "carry": 60.0, "ammo_use": 0, "charge": 1.0},
+}
+# The role each arm in hand makes of a fighter.
+const BATTLE_ARM_ROLES: Dictionary = {"weapons": "footmen", "spears": "spear_levy", "bows": "archers", "crossbows": "crossbowmen", "ballistas": "engine_crew", "catapults": "siege_crew", "rams": "siege_crew"}
+# What each thing carried besides the main arm adds to its bearer; "armour" is the share of a blow it turns.
+const BATTLE_KIT: Dictionary = {
+	"weapons": {"attack": 0.4},
+	"spears": {"attack": 0.3, "def_charge": 0.3},
+	"padded_armour": {"armour": 0.12},
+	"leather_armour": {"armour": 0.15},
+	"mail": {"armour": 0.3, "speed": -0.1},
+	"plate_armour": {"armour": 0.42, "speed": -0.15},
+	"helmets": {"armour": 0.06},
+	"shields": {"def_melee": 0.2, "def_ranged": 0.3, "def_charge": 0.15, "speed": -0.05},
+}
+# Armour from which a kit is medium, and heavy.
+const BATTLE_KIT_BANDS: Array[float] = [0.1, 0.28]
+# Soft counters: in a phase, what fighters of one tag do to those of another ("" anyone). Tags are the
+# role's, with "shielded" where at least half the cohort has shields. They multiply, within the cap.
+const BATTLE_COUNTERS: Array[Dictionary] = [
+	{"phase": "volley", "by": "shooter", "on": "shielded", "factor": 0.8},
+	{"phase": "volley", "by": "shooter", "on": "light", "factor": 1.15},
+	{"phase": "charge", "by": "mounted", "on": "", "factor": 1.25},
+	{"phase": "charge", "by": "mounted", "on": "reach", "factor": 0.65},
+	{"phase": "charge", "by": "", "on": "shielded", "factor": 0.9},
+	{"phase": "melee", "by": "reach", "on": "mounted", "factor": 1.2},
+	{"phase": "melee", "by": "light", "on": "line", "factor": 0.85},
+	{"phase": "melee", "by": "line", "on": "light", "factor": 1.1},
+]
+const BATTLE_COUNTER_CAP: Array[float] = [0.65, 1.35]
+# The ground: what it does to the blows of each tag, and to the defenders' own staying power. A site this
+# wooded or this rough counts as woods or hills.
+const BATTLE_GROUND: Dictionary = {
+	"open": {"name": "open ground", "by": {"mounted": 1.1}, "defence": 1.0},
+	"woods": {"name": "the woods' edge", "by": {"mounted": 0.75, "light": 1.1, "shooter": 0.9}, "defence": 1.0},
+	"hills": {"name": "broken, hilly ground", "by": {"mounted": 0.75}, "defence": 1.1},
+}
+const BATTLE_WOODS_FROM: float = 0.4
+const BATTLE_HILLS_FROM: float = 0.4
+# The share of a side a fair match loses to a volley, a charge and a round of melee; the most rounds; the
+# luck of each blow, and of a side's whole day, either way; and the loss at which a band, and families before their own homes, break.
+const BATTLE_VOLLEY_PACE: float = 0.25
+const BATTLE_CHARGE_PACE: float = 0.12
+const BATTLE_MELEE_PACE: float = 0.22
+const BATTLE_ROUNDS: int = 6
+const BATTLE_LUCK: float = 0.2
+const BATTLE_FORTUNE: float = 0.25
+const BATTLE_BAND_BREAKS: float = 0.4
+const BATTLE_HOME_BREAKS: float = 0.5
+# Fighting at home; a keeper's practice; and each post's cover while it stands (up to two count), which
+# engines and rams wear away.
+const BATTLE_HOME_DEFENCE: float = 1.15
+const BATTLE_KEEPER_SKILL: float = 1.5
+const BATTLE_POST_COVER: float = 0.35
+const BATTLE_POSTS_COUNTED: int = 2
+# The most of a broken side its pursuers catch, by how much faster they are.
+const BATTLE_PURSUIT: float = 0.1
+# A bandit gang, by role; it carries off no more than its own can bear.
+const BATTLE_BAND_ROLES: Dictionary = {"skirmishers": 0.5, "spear_levy": 0.25, "archers": 0.25}
+# What becomes of a fallen defender: killed or badly or lightly wounded, else only battered. Armour lowers
+# the first, and being broken raises it. Days until each wound heals. A bad wound can kill a family's fighter
+# at mid-recovery if the family is then in a month of severe hunger or cold.
+const BATTLE_KILLED: float = 0.2
+const BATTLE_SEVERE: float = 0.25
+const BATTLE_LIGHT: float = 0.35
+const BATTLE_KILLED_BROKEN: float = 1.25
+const WOUND_LIGHT_DAYS: int = 20
+const WOUND_SEVERE_DAYS: int = 60
+const WOUND_DEATH_CHANCE: float = 0.3
+# Reports a town keeps, and the days the last stays on the Overview.
+const BATTLE_REPORTS_KEPT: int = 5
+const BATTLE_CARD_DAYS: int = 30
 # What answers each need of a home (HomeNeeds) and how many days one lasts a home, plainest first; how many
 # of the needs a home must have met to count as having household goods; and the most of its spare food or
 # its purse a home gives for one thing.

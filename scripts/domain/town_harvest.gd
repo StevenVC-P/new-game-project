@@ -32,7 +32,7 @@ static func take(city: City, building: Building, amount: int) -> int:
 	var household: Household = city.get_household_by_id(building.assigned_household_id)
 	if household == null:
 		return 0
-	var hands: float = EconomyBalance.HARVEST_PER_WORKER_DAY * household.working_adults * HouseholdEconomy.get_output_factor(city, household, building.type)
+	var hands: float = EconomyBalance.HARVEST_PER_WORKER_DAY * household.get_fit_adults() * HouseholdEconomy.get_output_factor(city, household, building.type)
 	var brought: float = minf(building.standing_crop, hands) + building.harvest_owed
 	building.standing_crop = maxf(0.0, building.standing_crop - minf(building.standing_crop, hands))
 	var whole: int = int(floor(brought + 0.000001))

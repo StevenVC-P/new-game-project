@@ -18,6 +18,9 @@ extends RefCounted
 # no raid alone ends a town. A town that failed to defend its families loses some of their
 # contentment. Both guard the better for the arms the town holds (TownArms). Numbers in EconomyBalance
 # (Defense).
+#
+# With `battles` on (a Town rules trial, off by default), the raid is fought by TownBattle instead of
+# compared as two numbers, and the families who fight can be wounded or killed (WarWounds).
 
 const WATCH_POST: String = "watch_post"
 const SEASON_WINTER: int = 3
@@ -35,6 +38,12 @@ var called_household_ids: Array[int] = []
 var raids: int = 0
 var raids_driven_off: int = 0
 var last_raid_text: String = ""
+# The battles trial: the town's switch, the last few reports (TownBattle.resolve_raid; plain data), and how
+# many of its fighters have been wounded and killed.
+var battles: bool = false
+var battle_reports: Array = []
+var wounded: int = 0
+var killed: int = 0
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
@@ -48,6 +57,9 @@ func is_band_coming() -> bool:
 func advance_day() -> void:
 	if not has_map():
 		return
+	if not battles and city.has_meta(TownBattle.META):
+		battles = true
+	WarWounds.advance_day(city)
 	var today: int = city.construction.day
 	if is_band_coming():
 		if today >= raid_day:
@@ -77,11 +89,17 @@ func get_temptation() -> float:
 	return clampf(worth / EconomyBalance.TEMPTING_STORE_GRAIN, EconomyBalance.TEMPTATION_MIN, EconomyBalance.TEMPTATION_MAX)
 
 func get_watch_posts_kept() -> int:
-	var kept: int = 0
+	return get_keepers().size()
+
+# The family keeping each kept post (-1: a hired hand). A family whose adults are all laid up keeps none.
+func get_keepers() -> Array[int]:
+	var keepers: Array[int] = []
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == WATCH_POST and building.assigned_workers > 0:
-			kept += 1
-	return kept
+			var household: Household = city.get_household_by_id(building.assigned_household_id)
+			if household == null or not household.is_laid_up():
+				keepers.append(building.assigned_household_id)
+	return keepers
 
 func get_guard() -> int:
 	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD + TownArms.get_guard(city)
@@ -100,7 +118,7 @@ func call_militia() -> bool:
 			keepers.append(building.assigned_household_id)
 	var candidates: Array[Household] = []
 	for household: Household in city.households:
-		if not keepers.has(household.id):
+		if not keepers.has(household.id) and not household.is_laid_up():
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
 	for household: Household in candidates.slice(0, EconomyBalance.MILITIA_FAMILIES):
@@ -113,10 +131,16 @@ func militia_rank(household: Household) -> int:
 		rank += 2
 	if household.is_available():
 		rank += 1
+	# Where fighters can die, a lone parent of children is called last.
+	if TownBattle.is_on(city) and WarWounds.risks_orphans(household):
+		rank -= 4
 	return rank
 
 # The band comes: driven off by enough guard, or it takes its share of the stores.
 func resolve_raid() -> void:
+	if TownBattle.is_on(city):
+		fight_raid()
+		return
 	var guard: int = get_guard()
 	raids += 1
 	TownArms.spend(city)
@@ -125,18 +149,58 @@ func resolve_raid() -> void:
 		last_raid_text = "Bandits driven off on day %d (band %d, guard %d)" % [city.construction.day, raid_strength, guard]
 	else:
 		var share: float = EconomyBalance.RAID_TAKE_SHARE * (1.0 - float(guard) / float(raid_strength))
-		var taken: Array[String] = []
-		for good: String in RAIDED_GOODS:
-			var keep: int = 0
-			if good == "food":
-				keep = int(float(city.resources["food_consumption_rate"]) * EconomyBalance.RAID_FOOD_KEPT_DAYS)
-			var amount: int = mini(int(float(city.resources.get(good, 0)) * share), maxi(0, int(city.resources.get(good, 0)) - keep))
-			if amount > 0:
-				TownLedger.lose(city, good, amount, "raided")
-				taken.append("%d %s" % [amount, good])
-		for household: Household in city.households:
-			household.contentment = maxi(0, household.contentment - EconomyBalance.RAID_CONTENTMENT_LOSS)
-		last_raid_text = "Bandits raided on day %d: took %s" % [city.construction.day, ", ".join(taken) if not taken.is_empty() else "little"]
+		var taken: Dictionary = take_loot(share)
+		lose_contentment()
+		last_raid_text = "Bandits raided on day %d: took %s" % [city.construction.day, list_loot(taken)]
+	end_raid()
+
+# The raid as a battle (TownBattle).
+func fight_raid() -> void:
+	raids += 1
+	var report: Dictionary = TownBattle.resolve_raid(city, raid_strength)
+	if bool(report["won"]):
+		raids_driven_off += 1
+	else:
+		lose_contentment()
+	last_raid_text = TownBattle.get_headline(report)
+	battle_reports.append(report)
+	while battle_reports.size() > EconomyBalance.BATTLE_REPORTS_KEPT:
+		battle_reports.pop_front()
+	end_raid()
+
+# Takes this share of the raided goods, leaving RAID_FOOD_KEPT_DAYS of food, and no more in all than `carry`
+# (-1: no limit). Returns {good: amount}.
+func take_loot(share: float, carry: int = -1) -> Dictionary:
+	var taken: Dictionary = {}
+	var total: int = 0
+	for good: String in RAIDED_GOODS:
+		var keep: int = 0
+		if good == "food":
+			keep = int(float(city.resources["food_consumption_rate"]) * EconomyBalance.RAID_FOOD_KEPT_DAYS)
+		var amount: int = mini(int(float(city.resources.get(good, 0)) * share), maxi(0, int(city.resources.get(good, 0)) - keep))
+		if amount > 0:
+			taken[good] = amount
+			total += amount
+	for good: String in taken.keys():
+		if carry >= 0 and total > carry:
+			taken[good] = int(float(taken[good]) * float(carry) / float(total))
+		if int(taken[good]) <= 0:
+			taken.erase(good)
+			continue
+		TownLedger.lose(city, good, int(taken[good]), "raided")
+	return taken
+
+static func list_loot(taken: Dictionary) -> String:
+	var parts: Array[String] = []
+	for good: String in taken:
+		parts.append("%d %s" % [int(taken[good]), good])
+	return ", ".join(parts) if not parts.is_empty() else "little"
+
+func lose_contentment() -> void:
+	for household: Household in city.households:
+		household.contentment = maxi(0, household.contentment - EconomyBalance.RAID_CONTENTMENT_LOSS)
+
+func end_raid() -> void:
 	raid_day = -1
 	raid_strength = 0
 	called_household_ids.clear()

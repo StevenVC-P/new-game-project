@@ -82,6 +82,8 @@ Reactions depend on **culture** and **trade relationships**.
 3. **Armies and capture:** forming and sending armies; strategic battle resolution with reports; capture and integration of cities.
 4. **Houses at war:** House contributions by culture and law; levies; casualties affecting lineages; war weariness by culture and trade.
 
+The roles, battles and milestones that carry this out: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md` (approved 2026-12-24).
+
 ## Open Questions
 
 - How are leaders chosen for an army: a soldier family, a House head, or abstract?

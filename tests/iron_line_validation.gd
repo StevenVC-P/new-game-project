@@ -476,6 +476,14 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("product_lines")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
+	# The battles trial (TownBattle), off.
+	var defense: Dictionary = saved["defense"]
+	_check(not bool(defense["battles"]) and (defense["battle_reports"] as Array).is_empty() and int(defense["wounded"]) + int(defense["killed"]) == 0, "nor do battles, off")
+	for key: String in ["battles", "battle_reports", "wounded", "killed"]:
+		defense.erase(key)
+	for household: Dictionary in saved["households"]:
+		_check((household["wounds"] as Array).is_empty(), "no one is wounded")
+		household.erase("wounds")
 	var md5: String = var_to_str(saved).md5_text()
 	_check(md5 == C3A_REFERENCE_MD5, "with C3b's meta off a C3a town plays exactly as before C3b: %s, expected %s" % [md5, C3A_REFERENCE_MD5])
 	_check(c3a.iron_line_stage == IronLine.STAGE_IRON and not c3a.iron_line.has(IronLine.FORGE_CREDIT), "and nothing of C3b's is written")

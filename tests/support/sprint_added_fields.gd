@@ -19,13 +19,17 @@ const CITY: Array[String] = [
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]
-const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "wood_work_camp", "wood_work_share", "wood_work_cutter", "warmth_own_month", "warmth_store_month", "inputs_food_owed"]
+const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "wood_work_camp", "wood_work_share", "wood_work_cutter", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds"]
+# The battles trial (TownBattle), on the town's defense.
+const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed"]
 
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:
 	var stripped: Dictionary = data.duplicate(true)
 	for key: String in CITY:
 		(stripped["fields"] as Dictionary).erase(key)
+	for key: String in DEFENSE:
+		(stripped.get("defense", {}) as Dictionary).erase(key)
 	for household: Dictionary in stripped.get("households", []):
 		for key: String in HOUSEHOLD:
 			household.erase(key)
