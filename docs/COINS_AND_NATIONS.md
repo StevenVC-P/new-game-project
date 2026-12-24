@@ -1,6 +1,6 @@
 # Coins And Nations
 
-Owner, 2026-12-23. Built in two steps: coins inside a nation's town (this page, below), then trade between towns of one nation. Where this differs from `docs/ECONOMY_MODEL.md` and `docs/GAME_VISION.md`, it is the first, simpler version of them, not a reversal: no debasement, no trust in the issuer, no mint for the player yet.
+Owner, 2026-12-23. Built in two steps: coins inside a nation's town, then trade between towns of one nation. Where this differs from `docs/ECONOMY_MODEL.md` and `docs/GAME_VISION.md`, it is the first, simpler version of them, not a reversal: no debasement, no trust in the issuer, no mint for the player yet.
 
 ## The owner's rules
 
@@ -25,11 +25,24 @@ Families trade only under a compact, as before: in a pooled town they own nothin
 
 ## Where the player sees it
 
-The world map and the founding window name the nation and its coin. The Community page has the nation's card (what a coin is worth, how many families hold and want, the community's chest), and the market card says how deals were paid.
+The world map and the founding window name the nation and its coin. A nation's town has a **Trade** page: what a coin is worth, how many families hold and want, the community's chest, and everything under Trade below. The Community page's market card says how deals were paid.
+
+## Trade between a nation's towns
+
+The owner's rules: only within one nation; by independent traders and by offers the player makes or receives; the player trades only what the community holds; and the player can tax or levy families' goods into the community's hands.
+
+- **The other towns.** A town deals with its nation's six nearest. They aren't played out family by family: each is a stock of every good against what a town its size wants, so prices there follow supply and demand too. By its nature each has plenty of some goods and is short of others. Selling one town the same good again and again pays less each time; its stocks recover by a quarter a month.
+- **Independent traders** come from those towns in summer and autumn, every 20 to 45 days by road or river, and about every 60 on foot where there is neither. They bring what is cheap at home and dear here, and buy the reverse. Families deal with them for coin, each on its own terms; half of the trader's business and purse is left for the community, which trades by the lot, for coin or goods.
+- **Offers that come in** (up to three standing, each for 45 days) also show under Needs attention. The player accepts or declines.
+- **The player's own offer:** a town, a good and amount to give, a good and amount to ask, coin among them. The page says at once whether they would take it and the most they'd give. They always want to gain a tenth.
+- **Carts take days** there and back, twice as many while the town has no road or river out. What was agreed comes back with the cart. Nothing is lost on the way yet.
+- **Raising goods.** The share of production on the Community page is the standing tax. The Trade page adds a **market toll** (0, 5, 10 or 20% of coin families are paid), **buying** from families with the community's coin (nobody minds), and a **levy** (a quarter of what families can spare of one good, unpaid, once a season, at a cost in trust that is heaviest with families who keep to their own). None touches what a family keeps for itself.
 
 ## Code
 
 `scripts/domain/nation_coin.gd` (`NationCoin`: the coin, joining, purses), `scripts/domain/coin_market.gd` (`CoinMarket`: worth, wants, deals), saved in `City.nation`; numbers under Coin in `economy_balance.gd`. `TownMarket.hold` hands over to `CoinMarket.hold` in a nation's town. Test: `tests/coin_validation.gd`.
+
+Trade: `scripts/domain/nation_trade.gd` (`NationTrade`: towns, prices, offers, carts, traders; `TownTrade` keeps the visits and calls it), `scripts/domain/community_levers.gd` (`CommunityLevers`: toll, buying, levy), `scripts/ui/town_sidebar/trade_cards.gd` (the page). All of it is saved in `City.nation`. Test: `tests/nation_trade_validation.gd`; screenshots: `tests/visual/nation_trade_capture.gd`.
 
 ## First runs (2026-12-24)
 
@@ -44,4 +57,13 @@ Six five-year towns left to themselves on nation land, the same town with coin a
 | 1, off | 70 | 43 |
 | 2, off | 73 | 55 |
 
-Without coin those towns traded little or nothing: families had no spare food to pay with. A first version let coin pile up with two farming families while the rest had none; the pull of an empty purse fixed it. Coin still grows dear as a town grows (to 3 to 5 times its metal in worlds 2 and 4), because none comes in until there is trade.
+Without coin those towns traded little or nothing: families had no spare food to pay with. A first version let coin pile up with two farming families while the rest had none; the pull of an empty purse fixed it. Coin still grows dear as a town grows (to 3 to 5 times its metal in worlds 2 and 4), because none comes in without trade.
+
+**Traders** (the same day, before half their business was kept for the community): twelve worlds, five years, no product lines, nobody leading. 697 people in all without traders and 697 with them. Single towns swing widely either way by chance (70 against 32 in one, 0 against 28 in another), so no one town proves anything. A rule that families keep back half a year of the town's own needs from traders was tried and dropped: it helped nothing.
+
+## Not built yet
+
+- Trade beyond the nation, other nations' coins and exchange between them; a nation's own policies.
+- Danger on the road; carts and drivers taken from the town's work.
+- The player's own second town as a partner (only one settlement can be founded today).
+- Numbers are first guesses; nobody has played this yet.

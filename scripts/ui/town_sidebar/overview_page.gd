@@ -308,6 +308,12 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	if city.trade.is_trader_here():
 		cards.append(get_trader_card(city))
+	# Offers from the nation's other towns (NationTrade).
+	if NationTrade.is_on(city):
+		for offer: Dictionary in city.nation["offers"]:
+			var offered: Dictionary = SidebarTradeCards.get_offer_card(city, offer)
+			offered["priority"] = 78
+			cards.append(offered)
 
 	# The family market (FamilyMarket, M3): what the last market day said about what is short.
 	var market: Dictionary = get_market_card(city)
@@ -987,6 +993,11 @@ static func get_trader_card(city: City) -> Dictionary:
 		lines.append("Nothing the town holds is wanted.")
 	var muted: Array = []
 	muted.append_array(city.trade.get_price_lines())
+	if NationTrade.is_on(city):
+		var dealt: Dictionary = city.nation["trader"]
+		for side: Array in [["bought", "Bought from families: "], ["sold", "Sold to families: "]]:
+			if not (dealt[side[0]] as Dictionary).is_empty():
+				muted.append(str(side[1]) + NationTrade.list_amounts(city, dealt[side[0]]) + ".")
 	if city.trade.last_trade_text != "":
 		muted.append("Last trade: " + city.trade.last_trade_text)
 	var card: Dictionary = make_card(80, SP.TONE_INFO, "A trader is in town", lines, buttons)

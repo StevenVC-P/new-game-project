@@ -1126,6 +1126,7 @@ func tick():
 	woodland.advance_day()
 	farmland.advance_day()
 	trade.advance_day()
+	NationTrade.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
 

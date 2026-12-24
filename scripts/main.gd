@@ -1265,6 +1265,8 @@ func found_player_city_at_pending_site() -> bool:
 		TownCompact.set_preset(founded_city, pending_founding_compact)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
+	if regional_terrain != null:
+		NationTrade.meet_towns(founded_city, world_map_data, regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(founded_city.tile))))
 	clear_pending_founding_tile()
 	founded_city.trade.partner_name = get_nearest_neutral_town_name(founded_city)
 	generate_roads()
@@ -1387,6 +1389,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 	var city: City = cities[selected_city_index]
 	if action == "trade_lot":
 		city.trade.accept_lot(int(option_data["lot"]))
+	elif action == "nation_trade":
+		NationTrade.act(city, option_data)
+	elif action == "community_lever":
+		CommunityLevers.act(city, option_data)
 	elif action == "call_militia":
 		city.defense.call_militia()
 	elif action == "petition":
