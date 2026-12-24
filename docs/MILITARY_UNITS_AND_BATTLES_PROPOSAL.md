@@ -1,0 +1,312 @@
+# Military Units, Cultural Variety, and Simulated Battles — Proposal
+
+**Status:** proposal (2026-12-24), no gameplay code changed. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+
+This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
+
+---
+
+## Owner Decisions (2026-12-24)
+
+1. **Mounted units via a `horses` good:** bred at a Pasture (`herder`) specialty, backed by regional wild/open-country availability (deterministic from geography, like `MineralDeposits`), and tradable between towns.
+2. **Soft counters and tactical advantages**, not hard rock-paper-scissors triangles.
+3. **Military skill proficiencies**, using the same household pattern as industries (`Household.proficiency` / `ProductLines.get_craft`).
+4. **Peacetime drill has a real cost:** keeping proficiency sharp takes household days and worn training gear/arrows from the town's stores.
+5. **Emergent unique units/styles** from **culture + resources + doctrine** — adopted, not unlocked, with no hard-locked faction rosters.
+6. **Wounded tracked separately from killed:** wounded fighters mean temporary labor loss and recovery; killed fighters mean permanent loss, lineage impact, and a memory shock.
+7. **Demographics from day one, households feel the loss:** every battle resolves over demographic cohorts (fast at any scale), while casualties map back to real households (`HouseholdMemory.experience`) and roll per member inside grouped records (`docs/GROUPED_FAMILIES_BRIEF.md`).
+
+---
+
+## Audit: What Already Exists
+
+| System | Where it lives | What it already gives us |
+| --- | --- | --- |
+| **Military craft goods** | `scripts/domain/town_arms.gd`, `scripts/domain/economy_balance.gd` (`LINE_ARMS`), `scripts/domain/line_specialties.gd` | `weapons` (swords), `spears`, `bows`, `crossbows`, `arrows`, `padded_armour`, `leather_armour`, `mail`, `plate_armour`, `shields`, `helmets`, `ballistas`, `catapults`, `rams`. |
+| **Draft & saddlery hooks** | `scripts/domain/line_specialties.gd` | `ox_yard` (`oxen`, under `herder`), `saddler` (`harness`, under `tannery`), `cartwright` (`carts`), `boatyard` (`boats`), `linen_house` (`sailcloth`). **No `horses` good yet.** |
+| **Village defense** | `scripts/domain/town_defense.gd` | Road-linked bandit raids with warning days, `watch_post` keepers, emergency militia call-up (`MILITIA_FAMILIES`), scalar guard check, `TownArms.spend`, contentment loss. |
+| **Culture & values** | `scripts/domain/culture_values.gd`, `scripts/domain/culture_effects.gd` | All 12 categories live on households, including Conflict & Honor (`martial`/`peaceable`, `honor_bound`/`pragmatic`, `defenders`/`conquerors`, `mercenary`), Calling (`shield`, `forest`, `road`, `water`, `forge_bench`), Work Ethic (`steady`/`surging`, `communal_labor`/`solitary`, `perfectionist`/`expedient`), Change & Risk (`cautious`/`daring`), Trade & Coin (`coin_minded`, `fair_dealers`). |
+| **Nation policies** | `scripts/domain/nation_policy.gd` | Four characters (`trading`, `hard_money`, `grasping`, `guarded`), annual events (`peace`, `war`, `poor_harvest`, `good_years`), 30 days' notice, `crown_good`, and `sought` (already pays +40% for `tools` and all `TownArms.is_arms` goods during `WAR`). |
+| **Household skill & memory** | `scripts/domain/household.gd`, `scripts/domain/product_lines.gd`, `scripts/domain/household_memory.gd` | `Household.proficiency` (`0–1` by trade), `ProductLines.get_craft` (per-good mastery), `HouseholdMemory.experience` (bounded memories + lessons filtered by values + slow value drift). |
+| **Mortality & scaling** | `scripts/domain/household_mortality.gd`, `scripts/domain/town_demographics.gd`, `docs/GROUPED_FAMILIES_BRIEF.md` | Seeded mortality removing real household members; `TownDemographics.group(...)` grouping by labour/stage; approved `GROUPED_FAMILIES_BRIEF` design (`Household.weight` + per-member rows + non-folding roles, including active militia). |
+
+**Gaps this proposal bridges:**
+- `TownDefense.resolve_raid` compares one scalar `guard` against `raid_strength`; it does not distinguish roles, ammo, fortifications, morale, or retreat.
+- `TownArms.get_carried` always hands out the best single item of each kind — ideal for an emergency militia, not for organized role-based forces.
+- No `horses` good or wild/regional horse availability.
+- No military skill keys, peacetime drill, wounded state, or battle loss memories.
+- `NationPolicy` has currency and trade laws, but no military doctrine, levy law, arming rule, or conduct of war.
+
+---
+
+## 1. Horses and Logistics Goods
+
+### Adding `horses`
+
+- **Product family (`herder` / Pasture):** add a **`horse_yard` (Stud Yard / Horse Yard)** specialty under `herder` in `LineSpecialties`, alongside `ox_yard`. Baseline pasture stays unchanged; breeding horses requires `horse_yard` (consuming grain/fodder and optionally `harness` from `saddler` for trained mounts).
+- **Regional wild / open-country availability:** follow `MineralDeposits`'s contract — a pure deterministic function of planet coordinates (never rolled, never saved) indicating whether a region holds wild/open-country horse stock (steppes, plains, dry meadows rich; deep forest, high mountain, marsh thin or absent). Towns with no local horse stock can still buy `horses` through `NationTrade` or breed slowly from traded breeding stock.
+- **No rescue injection:** consistent with `docs/GAME_VISION.md` (*Land And Founding*), rocky or wooded frontier towns do not get free horses; geography shapes what armies they naturally raise.
+- **Gear synergy:** `harness` (`saddler`) turns raw horses into properly outfitted riding/draft stock (missing harness lowers riding effectiveness and increases horse loss/exhaustion without hard-blocking emergency mounts).
+
+### Existing logistics goods reused
+
+- **Provisions:** preserved foods (`smoked`/`salted`, `bread`, `cheese`, `pickles`) feed armies away from home.
+- **Haul & supply:** `oxen` and `carts` carry army supply and post-battle loot (plugging directly into the Tribal Wars–style haul cap).
+- **Water mobility:** `boats` and `sailcloth` support river/coastal crossing and raiding.
+
+---
+
+## 2. Unit Model: Role + Kit + Proficiency + Culture
+
+Units are **never unlocked from a tech tree**. A unit cohort is defined by four orthogonal pieces:
+
+1. **Role** — how the fighters are organized and employed on the field.
+2. **Kit band** — the actual goods from `TownLedger` / `TownArms` equipping them (light, medium, heavy).
+3. **Proficiency band** — practiced combat skill (`0–1`, banded for cohorts).
+4. **Culture slice** — the dominant relevant values of the families filling the cohort.
+
+So the same role automatically plays and looks differently when filled by iron-poor foresters versus wealthy steel-working burghers.
+
+### Starter role roster (all using `LINE_ARMS` + `horses`)
+
+| Role | Primary arm | Secondary / armour | Mount / engine | Role niche |
+| --- | --- | --- | --- | --- |
+| **Spear Levy** | `spears` | `shields`, any body, optional `helmets` | — | Cheap, steady defense, braces against charges |
+| **Footmen** | `weapons` (swords) | `shields`, `helmets`, `padded`–`plate_armour` | — | Sustained melee power; scales strongly with metal |
+| **Archers** | `bows` + `arrows` | light body (`padded`/`leather`) | — | Fast early volley, strong vs. light targets; needs `arrows` |
+| **Crossbowmen** | `crossbows` + `arrows` | `padded`–`mail`, optional `helmets` | — | Slower volley, better armour penetration, strong on walls/posts |
+| **Skirmishers** | `bows` or `spears` | light only, no heavy shields | — | Fast, strong scouting/ambush/harassment; fragile in grind |
+| **Light Horse** | `spears` or `bows` (+ `arrows`) | `padded`/`leather`, optional `shields` | `horses` (+ `harness`) | Scouting, flanking, raiding, pursuit, fast march |
+| **Heavy Horse** | `spears` or `weapons` | `mail`/`plate_armour`, `helmets`, `shields` | `horses` (+ `harness`) | High-impact charge & melee shock; costly to arm & supply |
+| **Field Engine Crew** | — | light kit | `ballistas` | Anti-approach volley in open defense and watch posts |
+| **Siege Crew** | — | light kit | `catapults`, `rams` | `rams` breach gates/posts; `catapults` weaken walls & morale |
+
+### Tribal Wars–style stat block
+
+Every cohort computes a small, readable stat sheet from its **Role** base values modified by its **Kit**, **Proficiency**, and **Culture**:
+
+- `attack` — raw offensive pressure in clash/melee (or volley for ranged).
+- `def_melee` — staying power in close grind.
+- `def_ranged` — mitigation against incoming volleys (boosted by `shields` and armour).
+- `def_charge` — ability to blunt opening shock/mounted charges (boosted by `spears` and formation).
+- `armour_pierce` — fraction of enemy armour mitigation ignored (`crossbows`, steel weapons).
+- `siege` — effectiveness against fortifications/gates/watch posts (`rams`, `catapults`).
+- `speed` — map travel, skirmish disengagement, and pursuit.
+- `carry` — loot and supply haul capacity (scaled by `carts`/`oxen` and mounted pack).
+- `ammo_use` — `arrows` consumed per volley phase.
+
+**Militia vs. organized musters:**
+- Emergency town call-ups (`TownDefense.call_militia`) keep `TownArms.get_carried`'s simple "best available of each kind" assignment and form mixed cohorts automatically from what families grab.
+- Standing shield-families and field armies use explicit **muster templates** (target role counts/shares), pulling only the kit assigned to each role so archers don't steal plate meant for footmen.
+
+---
+
+## 3. Tactical Advantages and Soft Counters
+
+Rather than hard RPS multipliers (like "spears deal 3× to cavalry"), each battlefield **situation** applies modest, stackable modifiers (generally ±10% to ±35%, capped per phase like `CULTURE_AND_VALUES_MODEL.md`):
+
+| Condition / Interaction | Tactical effect (soft) |
+| --- | --- |
+| **Reach & brace** (`spears`, intact formation) vs. **opening charge** (horse, `surging`) | Reduces charge bonus on open ground; fades once melee tangles or in broken terrain. |
+| **Mobility & flank** (mounted, `skirmishers`, `road`) | Bonus on open plains, screening, and pursuit/raiding; penalized in forest, steep hills, mud, and against walls. |
+| **Armour vs. penetration** | `mail`/`plate_armour` strongly dampen `bows` and plain melee; `crossbows` and heavy melee retain higher share of damage. |
+| **Cohesion / shieldwall** (`shields`, `communal_labor`, `steady`) | Blunts ranged volleys and shock charges when fighting in line; trades away speed and flanking. |
+| **Terrain** | Open plains favor riders & formations; forests favor archers/skirmishers & ambushes; hills/rivers favor defenders; rivers penalize crossing without `water` skill/`boats`. |
+| **Fortifications** | Watch posts, palisades, and walls multiply defender staying power and ranged cover until `rams`/`catapults` wear them down. |
+| **Supply & ammo** | Running out of `arrows` drops bows/crossbows to weak emergency melee; short food/provisions drains morale and endurance before the fight even starts. |
+
+A well-supplied, drilled, or well-positioned army can defeat a "better matchup" force — just at a higher cost in wounded, killed, arrows, or broken gear.
+
+---
+
+## 4. Cultural Variety and Emergent Traditions
+
+Every modifier uses **existing** values from `scripts/domain/culture_values.gd`, always pairing an upside with a downside:
+
+| Values | Military effect (upside / downside) |
+| --- | --- |
+| `martial` / `conquerors` | Stronger offense & slower morale break / restless in long peace, higher war appetite |
+| `defenders` | Strong defense on home ground / reluctant on offensive marches |
+| `honor_bound` | Fierce vs. raids & insults; hold the line longer / take heavier casualties rather than retreat |
+| `pragmatic` | Disengage earlier to preserve families; better siege flexibility / morale breaks sooner |
+| `mercenary` | High fighting effectiveness when paid in coin (`NationCoin`) / loyalty and morale collapse if unpaid |
+| `shield` + `communal_labor` | Tighter shieldwall cohesion bonus when cohorts hold together / weaker in scattered skirmish |
+| `solitary` / `surging` | Harder round-1 shock charge / weaker in extended attrition grind |
+| `steady` / `perfectionist` | Lower variance, less gear breakage (`ARMS_LOST_A_FIGHT`) / slower readiness and refit |
+| `forest` | Ambush, bow, and skirmisher bonus in woods / weaker on open plains |
+| `road` | Faster march speed, better scouting & loot haul / restless guarding one spot |
+| `water` | Better river/coastal crossings & boat raids / less suited to dry inland marches |
+| `forge_bench` | Better field maintenance of arms & engines / resent poorly equipped levies |
+| `cautious` / `daring` | Lower ambush losses & cleaner retreat / slower pursuit (`cautious`); fiercer charge & higher losses (`daring`) |
+| `omen_watchers` | Boost after clear victories / extra morale hit and unrest after defeats |
+
+### Emergent traditions (descriptive, never hard-locked)
+
+When a town's cohorts consistently meet simple thresholds across **(1) dominant values, (2) recurring kit/resources, (3) proficiency, and (4) active doctrine**, the game assigns a readable tradition label — following *Settlement Identity* in `docs/CULTURE_AND_VALUES_MODEL.md`. Examples:
+
+- *Steppe Riders / Road-Lancers:* open country + `horses` + `road`/`daring` + Raiding doctrine.
+- *Guild-Forged Foot / Ironline:* iron/coal + `mail`/`plate_armour` + `forge_bench`/`perfectionist` + Heavy Steel doctrine.
+- *Woodland Bowmen:* timber + `bows` + `forest`/`cautious` + Border Watch doctrine.
+- *Free Companies:* trade hub + `coin_minded`/`mercenary` + Paid Companies doctrine.
+- *Hearth Shieldwall:* `spears` + `shields` + `communal_labor`/`defenders` + Shieldwall doctrine.
+
+Labels change **no hidden stats** — they simply name what the families' actual choices, land, and practice have produced. Because values and proficiencies travel through migration, trade, and conquest, neighbors can adopt or hire another people's style over time.
+
+---
+
+## 5. Military Skill Proficiencies and Peacetime Drill
+
+### Skill keys (mirroring `Household.proficiency`)
+
+Store combat skills in the same `0–1` dictionary pattern already used for trades (`Household.proficiency`, or a sibling `Household.military_proficiency` dictionary so trade scans stay untouched — see Open Decisions below):
+
+- `spear_drill` — spear bracing, reach, levy discipline
+- `bladework` — melee weapon attack & parry
+- `archery` — bow volley accuracy, arrow economy
+- `crossbow` — loading steadiness, penetration, wall firing
+- `riding` — mounted control, flanking, charge recovery
+- `siegecraft` — operating/protecting `ballistas`, `catapults`, `rams`
+- `formation` — shared cohesion, morale steadiness, resisting panic
+
+At grouped/demographic scale, skills stay **banded distributions** (e.g., *green*, *drilled*, *seasoned*, *veteran*) exactly as planned in `docs/GROUPED_FAMILIES_BRIEF.md`.
+
+### Industry cross-pollination
+
+Existing livelihoods provide a modest starting edge (head start, never a hard gate):
+- `hunter` → `archery`
+- `herder`, `saddler`, `cartwright` → `riding`, haul/animal care
+- `toolmaker`, `joiner`, `stoneworks` → `siegecraft`, field repair
+- `watch_post` keepers / `shield` calling → `formation` + their armed kit's skill
+
+### Growth, decay, and real peacetime drill cost
+
+- **Combat & patrols:** active service raises the skills used most sharply (largest real-world gain).
+- **Peacetime drill:** settlements can assign a light drill burden to standing soldier families and/or scheduled seasonal militia musters:
+  - **Time cost:** real fraction of household working days spent drilling (reducing civilian/secondary output while drilling).
+  - **Supply cost:** modest wear on training kit and expended practice `arrows` routed through `TownLedger` (if stores lack arrows or arms, drill still helps `formation` slightly, not `archery`/kit skill).
+  - **Who drills:** `Of the Shield` / standing forces drill willingly; `Leisurely` or `Industrious` militia families resent peacetime call-ups that pull them from rest or peak harvest.
+- **Rust / decay:** unused military skills drift slowly downward over seasons without drill or service (faster above seasoned level, slower for baseline muscle memory).
+- **Inheritance & spread:** grown children inherit a partial share from parents (mirroring trade inheritance); `Teachers` spread drill faster to cohorts training together.
+
+---
+
+## 6. Nation Military Choices (Extending `NationPolicy`)
+
+Extend `scripts/domain/nation_policy.gd` with four military axes, using the exact same **character defaults, annual event shifts, and 30 days' notice** already built for currency and trade:
+
+| Axis | Example choices | Economic & political link | Battlefield effect |
+| --- | --- | --- | --- |
+| **Levy law** (`levy`) | `militia_only`, `shield_families`, `house_quotas`, `paid_companies` | Civilian output loss vs. food/coin upkeep vs. `Egalitarian`/`Free-Spirited` pushback | Available force mix, readiness speed, starting morale |
+| **Doctrine** (`doctrine`) | `border_watch`, `shieldwall`, `skirmish_raid`, `heavy_steel`, `siegecraft`, `caravan_escort` | Drives which goods the nation marks `sought` in `NationPolicy.get_eagerness` (pulling town industry & trade!) | Modest bonus to aligned roles/phases; shapes AI army mixes |
+| **Arming rule** (`arming`) | `self_armed`, `town_standard`, `crown_steel` | Ties into `TownCompact` & `crown_good` (e.g., crown restricts `steel`/`plate_armour` trade) | Uniform kit quality vs. household-wealth spread |
+| **Conduct of war** (`conduct`) | `plunder`, `protected_trade`, `ransom_treaty`, `harsh_conquest` | Loot vs. trade reputation, `Fair Dealers`/`Honor-Bound` pushback, post-capture loyalty | Haul share, ransom coin income, captured-town unrest |
+
+**Character defaults (starting sketch, aligned with existing `NationPolicy` characters):**
+- *Trading nation:* `paid_companies` + `caravan_escort` + `self_armed` + `protected_trade`
+- *Hard-money nation:* `shield_families` + `heavy_steel` + `town_standard` + `ransom_treaty`
+- *Grasping crown:* `house_quotas` + `siegecraft` + `crown_steel` + `plunder`
+- *Guarded nation:* `militia_only` (shifting to `shield_families` in war) + `border_watch` + `town_standard` + `protected_trade`
+
+**Authority rule preserved:** while a town belongs to an AI nation, the **nation** sets these laws (announcing changes 30 days ahead so the player can stockpile, trade, or pivot industry around them). When independent or ruling a nation of their own, the **player** sets them directly — and culture pushes back if the law conflicts with widely held values.
+
+---
+
+## 7. Phased Battle Simulation (Tribal Wars–Style)
+
+All battles run through one **deterministic, seeded** cohort resolver (`hash([seed, location, day, battle_id])` — safe for save/load and replays) and take two army summaries (even bandit raids become a tiny army of cohorts).
+
+### Five phases
+
+1. **Approach / Ranged Volley**
+   - `bows`, `crossbows`, and `ballistas` fire; `arrows` spent from carried supply.
+   - Reduced by enemy `shields`, armour (less so for `crossbows`), terrain cover, and intact fortifications.
+2. **Wall / Siege Phase**
+   - `rams` wear down gates/watch posts; `catapults` reduce wall level and apply morale pressure to defenders.
+   - Skipped when neither side has fortifications or siege engines.
+3. **Charge / Clash**
+   - Mounted cohorts and `surging`/offensive shock units strike with opening momentum.
+   - Blunted by enemy `spears` (`def_charge`), shieldwall cohesion, and bad terrain (forest/hills/mud).
+4. **Melee Grind**
+   - One or more exchange rounds comparing remaining `attack` vs. `def_melee` (plus armour mitigation vs. `armour_pierce`, `formation` proficiency, supply penalty, and culture modifiers).
+   - After each round, check **morale break**: affected by losses taken, leadership/formation, `honor_bound` vs. `pragmatic`, `omen_watchers`, unpaid `mercenary`, and home defense (`defenders`). Breaking ends the grind and triggers pursuit.
+5. **Pursuit, Loot, Gear Wear, and Aftermath**
+   - Faster side (especially `light_horse`, `skirmishers`, `road`) inflicts limited pursuit losses on a broken foe (higher chance of capture/wounded vs. killed).
+   - Winning raiders/attackers haul up to their remaining `carry` capacity (`oxen`/`carts`/pack horses) while keeping the food safety floor for village raids (`RAID_FOOD_KEPT_DAYS`).
+   - `TownArms.spend` breaks/loses carried gear, reduced slightly by `perfectionist`/`steady`/`forge_bench`.
+   - Casualties split into **wounded** and **killed**, then map back to households/demographics.
+
+### Battle report format
+
+Every battle emits a compact, readable report answering:
+- **Outcome & headline:** winner, defender/attacker, day, terrain, fortification state.
+- **Cohort table:** sent / wounded / killed / routed, by role + kit band.
+- **Why it turned:** 2–4 plain sentences naming the decisive factors (e.g., *"Defenders' arrows ran dry in the volley"*, *"Spears blunted the horse charge"*, *"Watch post held until the ram cracked the gate"*, *"Pragmatic levies broke after losing a third of their line"*).
+- **Supply, gear & haul:** arrows spent, arms lost/broken, horses lost, loot carried.
+- **Who paid the price:** named households affected (at hamlet/village scale or for non-folded/prominent lines) alongside demographic totals (*"9 Spear Levy lost across 8 families — 4 wounded, 5 killed"*).
+
+*(Later quality-of-life tool: a **pre-march estimate** running the exact same resolver against approximate scouted strength, giving fuzzy bounds when scouting is weak — keeping Tribal Wars' planning thrill without revealing hidden intel.)*
+
+---
+
+## 8. Wounded vs. Killed, Lived Experience, and Scaling
+
+### Three casualty outcomes
+
+For each cohort's total losses, split deterministically (shifted by armour, `shields`, pursuit vs. holding, and medicine/care later):
+1. **Lightly battered / retreated** — returns to work soon after the force stands down (minimal effect).
+2. **Wounded** — fighter returns home unable to work for a recovery window (e.g., 15–90 days depending on severity). The household's effective labor capacity drops temporarily (`Household.working_adults` stays intact; a wounded count/recovery timer subtracts from available labor), while food need stays the same — making war hurt production *without* immediately ending lineages. Unresolved severe wounds while starving/cold can escalate (connecting naturally to `HouseholdMortality`).
+3. **Killed** — permanent loss of an adult using the same removal and succession/extinction mechanics as `HouseholdMortality.die` (`working_adults` / `adult_children` decremented, `update_labor_capacity()`, `recalculate_succession_pressure()`, ending the household if no adult remains).
+
+### Lived household experience (`HouseholdMemory`)
+
+When a household suffers a **killed** member, a **severe wound**, or fights in a decisive raid/battle, call `HouseholdMemory.experience(...)` with facets (`cost`, `fair`, `defensive`, `won`, `major`). Their **own values** filter what lesson they draw:
+- `defenders` / `honor_bound` defending home may draw resolve or grudge (*"We stood for our own"*).
+- `peaceable` / `pragmatic` taking heavy losses drift toward war weariness and peace demands.
+- `omen_watchers` read defeats harshly; `mercenary` families tie bitterness to unpaid coin.
+- `Industrious` / `Leisurely` militia pulled from harvest remember the lost season.
+
+Because `HouseholdMemory.add_evidence` moves values slowly (at most once a year, capped evidence), a costly war shifts a town's culture organically over a generation instead of flipping a label overnight.
+
+### Scaling seamlessly across representation bands
+
+| Scale | How forces enter the battle | How casualties & loss land |
+| --- | --- | --- |
+| **Hamlet / Village (`weight = 1`)** | Exact households summed into cohorts by `(role, kit, skill_band, culture_slice)`. | Losses pick specific member households (seeded). Named in report; wounded timers & deaths applied directly; `HouseholdMemory.experience` runs on each affected family. |
+| **Town / City (`weight > 1`, `GROUPED_FAMILIES_BRIEF`)** | Same cohort summary (`TownDemographics` + record weights). Non-folded families (founders, keystones, leaders, active militia) stay individual. | Losses roll **per member row** (no smoothing away extinction of a small group). Report leads with demographic counts plus named non-folded/prominent lines. Affected members unfold as needed and carry wounded timers & loss memory. |
+| **Summary (distant AI nations / late empire)** | Cohort distributions directly from settlement summary stats. | Cohort counts, aggregate veterancy, wounded/recovery pool, and nation-level war weariness update with zero per-family objects. |
+
+---
+
+## 9. Smallest Build Order
+
+All milestones sit behind a switch (default off) while being tuned and tested, and follow matched runs before becoming default (`AGENTS.md`):
+
+1. **M1 — Cohort resolver & battle report (village defense):**
+   - Pure-data role definitions + soft-counter table in `economy_balance.gd` and a new `scripts/domain/town_battle.gd`.
+   - Convert `TownDefense.resolve_raid` to build cohorts for town defenders and bandit gangs, resolve the 5 phases, and produce a readable battle report (keeping `horses` optional at 0).
+   - Add wounded tracking on `Household` (save-safe default 0) and `HouseholdMemory.experience` battle loss hooks.
+2. **M2 — Horses, military proficiencies, and peacetime drill:**
+   - Add `horses` good, `horse_yard` specialty under `herder`, deterministic regional horse availability (mirroring `MineralDeposits`), and `harness` synergy.
+   - Add military skill keys (`0–1`), industry cross-pollination, decay, and paid peacetime drill (days + training wear via `TownLedger`).
+3. **M3 — Cultural modifiers & emergent traditions:**
+   - Wire existing `CultureValues` modifiers into the 5 battle phases and morale breaks.
+   - Generate descriptive emergent tradition labels for qualifying cohorts.
+4. **M4 — Nation military policies:**
+   - Add `levy`, `doctrine`, `arming`, `conduct` to `NationPolicy` with 30 days' notice, linking `doctrine` into `sought` arms and `arming` into `crown_good`.
+5. **M5 — Field armies, world-map movement, capture & pre-march simulator:**
+   - Explicit muster templates, army map agents, supply lines, city capture/integration loyalty, and the scouted pre-march battle estimator.
+
+**High-risk files expected across M1–M2:** `scripts/domain/household.gd` (wounded count/timer, military proficiency), `scripts/domain/city.gd` (drill tick, battle log hooks), `scripts/persistence/` (save fields with old-save defaults), `scripts/domain/nation_policy.gd` (M4), and map/region data if regional wild horse density is added alongside `MineralDeposits`. Keep each milestone strictly scoped and run `scripts/dev/gate.ps1` after each.
+
+---
+
+## 10. Open Tuning & Design Decisions
+
+Before implementing M1–M2, these small details can take the recommended defaults unless the owner prefers otherwise:
+
+1. **Where to store military skill keys:** *(Recommended)* a separate `military_proficiency: Dictionary` on `Household` so trade loops reading `Household.proficiency` never mix combat keys with workshop trades.
+2. **Wounded recovery & escalation:** *(Recommended)* a simple per-household wounded count + recovery days (light ~20 days, severe ~60 days) reducing available labor; severe wounds only risk turning fatal if the family is also in severe hunger/cold hardship.
+3. **Peacetime drill control:** *(Recommended)* one simple town stance (`none`, `light`, `regular`) for standing/watch forces plus optional seasonal muster days for militia — matching the light decision rhythm in `docs/GAME_VISION.md` rather than per-family micromanagement.
+4. **Regional horse availability granularity:** *(Recommended)* reuse `MineralDeposits`'s pure-function-of-position pattern so the founding survey can tell the player *"wild horses nearby"* before settling, with no change to towns that have product lines off.
+5. **Pre-march battle simulator:** *(Recommended)* build alongside M5 (field armies) rather than M1, since village bandit raids already show exact band strength during the 10-day warning window.
+6. **Non-combat roles later:** *(Recommended)* keep scouts/healers/engineers abstracted as `road`/light horse, household care, and `siegecraft` for now rather than adding dedicated support unit classes in M1–M2.
