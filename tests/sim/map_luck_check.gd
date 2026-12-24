@@ -89,8 +89,8 @@ func _play_continuous_map(world: WorldMapData) -> Array[Dictionary]:
 		for pair: Array in terrain.settlements_in_window(origin, size):
 			cities.append(City.new((pair[0] as WorldMapData.Settlement).name, Vector2((pair[1] as Vector2i) - origin), City.ROLE_NEUTRAL))
 			town_tiles.append(Vector2((pair[1] as Vector2i) - origin))
-		# The game's own rules: the tile rules, no frozen ground, no kingdom land.
-		var valid_sites: Array[Vector2i] = MainScript.scan_founding_sites(tiles, town_tiles, terrain.region_ids_in_window(origin, size), terrain.frozen_in_window(origin, size), world, size)
+		# The game's own rules: the tile rules, no frozen ground.
+		var valid_sites: Array[Vector2i] = MainScript.scan_founding_sites(tiles, town_tiles, terrain.frozen_in_window(origin, size), size)
 		_report("%s (%s): %d valid founding sites in the neighbourhood" % [region.name, region.climate, valid_sites.size()])
 		if valid_sites.is_empty():
 			continue

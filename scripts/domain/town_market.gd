@@ -175,7 +175,8 @@ static func get_want(city: City, household: Household, good: String) -> int:
 static func get_offers(city: City, household: Household) -> Dictionary:
 	var offers: Dictionary = {}
 	for good: String in household.stores_share.keys():
-		if good == "food":
+		# Food and coin are what goods are paid in.
+		if good == "food" or good == NationCoin.COIN:
 			continue
 		var spare: int = TownLedger.get_share(household, good) - get_keep(city, household, good)
 		if spare > 0:
@@ -186,6 +187,10 @@ static func get_offers(city: City, household: Household) -> Dictionary:
 # community for inputs (C1b; 0 with the meta off).
 static func get_food_budget(city: City, household: Household) -> float:
 	return maxf(0.0, float(TownLedger.get_share(household, "food")) - household.share_food_owed - household.inputs_food_owed - float(get_keep(city, household, "food")))
+
+# What a family can pay, in food: its spare food, and in a nation's town its coin.
+static func get_buying_power(city: City, household: Household) -> float:
+	return get_food_budget(city, household) + float(NationCoin.get_purse(household)) * NationCoin.get_value(city)
 
 # What a family could buy of a good at the market as it stands: its own want, what the others
 # would bring, and what its food would pay for at the last price, each as the market day limits it
@@ -206,7 +211,7 @@ static func get_obtainable(city: City, household: Household, good: String) -> in
 			offered += int(floor(float(maxi(0, TownLedger.get_share(other, good) - get_keep(city, other, good))) * get_market_share(other)))
 	# Not the community's offers under C1b: its goods are counted whole by every caller (own +
 	# community's + obtainable, FamilyInitiative.get_reachable).
-	return mini(mini(want, offered), int(floor(get_food_budget(city, household) / get_price(city, good))))
+	return mini(mini(want, offered), int(floor(get_buying_power(city, household) / get_price(city, good))))
 
 # How much of what it would deal an Insular family brings to market.
 static func get_market_share(household: Household) -> float:
@@ -227,6 +232,11 @@ static func hold(city: City) -> void:
 		return
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	# A nation's town has coin: families strike their own deals, in coin or barter (CoinMarket).
+	if NationCoin.is_on(city):
+		CoinMarket.hold(city, ordered)
+		hold_community_wood(city, ordered)
+		return
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
 	var budget: Dictionary = {}
@@ -367,6 +377,14 @@ static func hold(city: City) -> void:
 				(by_id[id] as Household).market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
+	hold_community_wood(city, ordered)
+
+# The wood each family bought today, for the community's sale after it.
+static func note_wood_bought(city: City, bought: Dictionary) -> void:
+	_wood_bought_today[city.get_instance_id()] = bought
+
+# The community's own dealings in wood, after the families' market, by the player's winter options.
+static func hold_community_wood(city: City, ordered: Array[Household]) -> void:
 	# Buying wins the month: while W2 is on and the community still wants wood (before today's purchase),
 	# it neither sells nor trades its own.
 	var buying: bool = WinterOptions.is_on(city, WinterOptions.W2) and get_community_wood_want(city) > 0
@@ -760,10 +778,10 @@ static func sell_for_food(city: City, household: Household, wanted: float) -> fl
 # --- Wealth -------------------------------------------------------------------------------------
 
 # A family's wealth, in food: its larder and its own goods at their worth.
-static func get_wealth(household: Household) -> float:
+static func get_wealth(household: Household, city: City = null) -> float:
 	var wealth: float = household.larder
 	for good: String in household.stores_share.keys():
-		wealth += float(household.stores_share[good]) * get_base_price(good)
+		wealth += float(household.stores_share[good]) * (NationCoin.get_value(city) if good == NationCoin.COIN and city != null else get_base_price(good))
 	return wealth
 
 # Under a compact, a family whose wealth is well above the town's middle reads as prosperous.
@@ -772,7 +790,7 @@ static func is_wealthy(city: City, household: Household) -> bool:
 		return false
 	var levels: Array[float] = []
 	for other: Household in city.households:
-		levels.append(get_wealth(other))
+		levels.append(get_wealth(other, city))
 	levels.sort()
 	var middle: float = levels[levels.size() / 2]
-	return get_wealth(household) > maxf(1.0, middle * EconomyBalance.PROSPEROUS_WEALTH_SHARE)
+	return get_wealth(household, city) > maxf(1.0, middle * EconomyBalance.PROSPEROUS_WEALTH_SHARE)

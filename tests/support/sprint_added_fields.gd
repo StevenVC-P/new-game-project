@@ -14,6 +14,8 @@ const CITY: Array[String] = [
 	"iron_line_stage", "iron_line",
 	# The product lines (ProductLines).
 	"product_lines",
+	# Coins (NationCoin).
+	"nation",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

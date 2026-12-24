@@ -224,7 +224,7 @@ static func get_buy(city: City, household: Household, gap: int, context: Diction
 	# An insular family brings less to market, so its trade costs more; hagglers' trade costs less.
 	var cost: float = price / maxf(0.01, TownMarket.get_market_share(household) * TownMarket.get_haggle_weight(household))
 	result["price"] = cost
-	var afford: int = int(floor(TownMarket.get_food_budget(city, household) / maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)))
+	var afford: int = int(floor(TownMarket.get_buying_power(city, household) / maxf(price, EconomyBalance.WOOD_PRICE_EPSILON)))
 	if afford <= 0:
 		result["out"] = "it has no food to spare to buy wood"
 		return result
@@ -1059,7 +1059,7 @@ static func count_unclosed(city: City, context: Dictionary = {}) -> int:
 		if household.wood_plan == BUY:
 			buying += household.wood_gap
 			# A buyer's gap is covered only as far as its food buys at the price.
-			payable += mini(household.wood_gap, int(floor(TownMarket.get_food_budget(city, household) / price)))
+			payable += mini(household.wood_gap, int(floor(TownMarket.get_buying_power(city, household) / price)))
 		elif household.wood_plan == DRAW:
 			# The share of its gap the community cannot cover over its own horizon (the figure its cover
 			# reads): a drawer is short what the store and the intake do not reach, not what a calendar

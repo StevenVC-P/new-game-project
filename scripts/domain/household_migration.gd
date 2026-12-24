@@ -198,6 +198,7 @@ static func resolve_departure(city, city_index: int) -> void:
 # leaves the workplace open to auto-assignment: a family that leaves in hard times should not
 # leave its farm idle while neighbors have labor to spare.
 static func release_departing_household_work(city, household: Household, city_index: int) -> void:
+	NationCoin.take_purse_away(city, household)
 	for building: Building in city.buildings:
 		if building.assigned_household_id != household.id:
 			continue
@@ -356,6 +357,7 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	household.move_to_house(house_id)
 	household.update_labor_capacity()
 	city.households.append(household)
+	NationCoin.give_purse(city, household)
 
 	city.resources["regional_migrant_families"] = int(city.resources["regional_migrant_families"]) - 1
 	city.resources["arrived_households"] = int(city.resources["arrived_households"]) + 1

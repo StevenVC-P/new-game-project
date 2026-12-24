@@ -40,5 +40,5 @@ It offers what it holds beyond its keep, and wants what its keep is short of, as
 ## Not in scope yet
 
 - Clothing and household goods at market as homes' needs (the home ladder hands them out from the community store).
-- Coin, debasement and trust in an issuer (`docs/ECONOMY_MODEL.md`, later phases).
+- Debasement and trust in an issuer (`docs/ECONOMY_MODEL.md`, later phases). Coin itself is built for towns on a nation's land: `docs/COINS_AND_NATIONS.md`.
 - Trade between towns.

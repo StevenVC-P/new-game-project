@@ -291,7 +291,7 @@ func region_focus(region: WorldMapData.Region) -> Vector2:
 				best = center
 	return best
 
-# Frontier land (no kingdom holds it) is where the player may settle.
+# Frontier land: no kingdom holds it.
 func is_frontier_region(region_id: int) -> bool:
 	var region: WorldMapData.Region = world.get_region(region_id)
 	return region != null and region.owner_kingdom_id == -1

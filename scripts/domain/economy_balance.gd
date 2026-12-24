@@ -564,6 +564,36 @@ const LADDER_GOODS_DAYS_PER_HOME: float = 30.0
 # A home supplied with clothing or household goods has them this many days.
 const LADDER_SOFT_GOODS_KEEP_DAYS: int = 30
 
+# --- Coin (NationCoin, CoinMarket; docs/COINS_AND_NATIONS.md) ---
+# Coins struck from one unit of metal: a copper penny's metal is worth 0.4 food, a steel crown's 2.25.
+const COINS_PER_METAL: int = 20
+# The worth, in food, of the coin a family keeps by it for each person, and of the community's chest at
+# founding for each family.
+const COIN_PURSE_PER_PERSON: float = 15.0
+const COIN_CHEST_PER_FAMILY: float = 20.0
+# Part of a month's intended buying a family wants in coin beside its usual purse.
+const COIN_SPENDING_SHARE: float = 0.5
+const COIN_DOWRY_SHARE: float = 0.25
+# How far each point of a value moves a family's liking for coin, and the least it can like it.
+const COIN_TASTE_PER_POINT: float = 0.1
+const COIN_TASTE_MIN: float = 0.3
+# How strongly a purse's fullness moves what a coin is worth to its family (the power its wanted coins
+# over its purse is raised to), and the share of what it wants below which a purse counts as empty.
+const COIN_PURSE_PULL: float = 0.25
+const COIN_EMPTY_PURSE: float = 0.1
+const COIN_HAGGLE_PER_POINT: float = 0.05
+# Food to a seller with plenty, and a good its owner has no use for, against their price.
+const COIN_UNWANTED_FOOD: float = 0.85
+const COIN_SPARE_GOOD: float = 0.95
+# The most a deal may cost a buyer over the goods' price, and for food when hungry.
+const COIN_WORTH_LIMIT: float = 1.25
+const COIN_HUNGRY_LIMIT: float = 2.0
+const COIN_WANTS_FOOD_DAYS: int = 30
+const COIN_HUNGRY_DAYS: int = 7
+const COIN_INPUT_DAYS: int = 15
+const COIN_MARKET_ROUNDS: int = 3
+const COIN_STALLS_VISITED: int = 8
+
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from
 # TRADER_WANTS and offers TRADER_OFFER_KINDS from TRADER_OFFERS, about TRADER_GRAIN_PER_GOOD grain

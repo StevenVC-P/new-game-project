@@ -27,7 +27,7 @@ static func build(context: Dictionary) -> Array:
 	if not city.influence.enabled and not city.social.enabled and TownCompact.is_set(city):
 		# A town the player builds: only the tax and what the community gives back (owner, 2026-11-19).
 		blocks.append({"kind": "heading", "text": "Shared resources"})
-		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city)])
+		blocks.append_array([get_compact_card(city), get_release_card(city), get_market_card(city)] + ([get_nation_card(city)] if NationCoin.is_on(city) else []))
 		blocks.append_array(SidebarWinterStores.get_blocks(city))
 		blocks.append(get_treasury_card(city))
 		return blocks
@@ -347,7 +347,7 @@ static func get_stores(city: City) -> Array:
 	return [
 		{"kind": "heading", "text": "Shared resources"},
 		get_compact_card(city),
-	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
+	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + ([get_nation_card(city)] if NationCoin.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
 		get_treasury_card(city),
 		{"kind": "card", "title": "Common stores", "tag": "priorities first" if priorities else "open", "lines": lines, "muted": muted, "columns": 2, "buttons": [
 			{"text": "Open", "toggle": true, "active": not priorities, "action": {"action": "set_store_rule", "rule": TownInfluence.RULE_OPEN}},
@@ -404,8 +404,28 @@ static func get_market_card(city: City) -> Dictionary:
 		lines.append("%d families want wood." % FamilyWood.count_wanting(city))
 	if lines.is_empty():
 		lines.append("Nothing changed hands at the last market day.")
-	var muted: Array = ["Families trade what they hold beyond their own needs, paying in food; prices follow what the town wants and has.", "Sold for food on hungry days: %d goods." % city.market_emergency_sales]
+	if NationCoin.is_on(city):
+		lines.append_array(get_coin_lines(city))
+	var muted: Array = [("Each family looks for its best deal, in coin, food or goods; prices follow what the town wants and has." if NationCoin.is_on(city) else "Families trade what they hold beyond their own needs, paying in food; prices follow what the town wants and has."), "Sold for food on hungry days: %d goods." % city.market_emergency_sales]
 	return {"kind": "card", "title": "Market day", "lines": lines, "muted": muted}
+
+# The nation's coin here (NationCoin): how the last market day was paid.
+static func get_coin_lines(city: City) -> Array:
+	var month: Dictionary = city.nation["month"]
+	var ways: Array[String] = []
+	for way: Array in [["coin", "for coin"], ["food", "for food"], ["goods", "goods for goods"]]:
+		if int(month.get(way[0], 0)) > 0:
+			ways.append("%d %s" % [int(month[way[0]]), way[1]])
+	return [] if ways.is_empty() else ["Deals: " + ", ".join(ways) + "."]
+
+# The nation the town belongs to and its coin, whose worth follows supply and demand like any good's.
+static func get_nation_card(city: City) -> Dictionary:
+	var nation: Dictionary = city.nation
+	var lines: Array = [
+		"%s: worth %s food each." % [str(nation["many"]).capitalize(), String.num(NationCoin.get_value(city), 2)],
+		"Families hold %d and want %d; the community holds %d." % [int(nation["held"]), int(nation["wanted"]), TownLedger.get_community(city, NationCoin.COIN)],
+	]
+	return {"kind": "card", "title": str(nation["name"]), "tag": "your nation", "lines": lines, "muted": ["Coins grow dearer when families want more than there are. The nation strikes the coin and sets its own rules; you decide only for this town."]}
 
 # A price in food per unit as families would say it: "2 food for 1 wood", "1 food for 2 wool".
 # The fewest units of the good (up to 4) whose price in whole food is within a tenth of it.

@@ -161,9 +161,9 @@ static func is_below_middle(city: City, household: Household) -> bool:
 		return false
 	var wealth: Array[float] = []
 	for other: Household in city.households:
-		wealth.append(TownMarket.get_wealth(other))
+		wealth.append(TownMarket.get_wealth(other, city))
 	wealth.sort()
-	return TownMarket.get_wealth(household) < wealth[wealth.size() / 2]
+	return TownMarket.get_wealth(household, city) < wealth[wealth.size() / 2]
 
 static func has_waiting_site(city: City, household: Household) -> bool:
 	for good: String in TownLedger.SHOWN_GOODS:

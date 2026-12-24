@@ -106,7 +106,7 @@ Revised 2026-12-12 (owner, `docs/CITIES_DIRECTION.md`). The settlement builder o
 
 ## Starting Situation
 
-**Independent frontier.** The player's founding families are free settlers on unclaimed land at the edge of established powers, independent from day one.
+**Independent frontier.** The player's founding families are free settlers on unclaimed land at the edge of established powers, independent from day one. (For testing coins and trade, a town may also be founded on a nation's land and then belongs to it: owner, 2026-12-23, `docs/COINS_AND_NATIONS.md`.)
 
 ## Expansion And Acknowledgement
 
