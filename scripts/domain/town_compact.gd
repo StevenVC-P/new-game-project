@@ -136,6 +136,8 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 		keep += TownFuel.get_household_need(city, household, 3) * float(EconomyBalance.GIVE_KEEPS_FUEL_DAYS)
 	elif good == NationCoin.COIN:
 		keep += float(CoinMarket.get_wanted_coins(city, household))
+	elif ForeignCoin.is_foreign(good):
+		keep += float(ForeignCoin.get_wanted(city, household, good))
 	for project: ConstructionProject in city.construction.projects:
 		if project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD and project.requester_household_id == household.id:
 			keep += float(project.get_remaining_materials().get(good, 0))

@@ -26,6 +26,7 @@ static func get_shown_goods(city: City) -> Array[String]:
 	var goods: Array[String] = SHOWN_GOODS.duplicate()
 	if NationCoin.is_on(city):
 		goods.push_front(NationCoin.COIN)
+		goods.append_array(ForeignCoin.get_goods(city).filter(func(good: String) -> bool: return int(city.resources.get(good, 0)) > 0))
 	if not IronLine.is_on(city):
 		return goods
 	goods.append_array(IronLine.get_shown_goods(city))

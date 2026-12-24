@@ -51,7 +51,9 @@ Owner, 2026-12-24: nations set policies on currency and trade. The nation sets t
 | Traders | free, licensed | licensed traders come a little over half as often |
 | Crown good | none, or one good | that good can't be traded between towns |
 | Sought good | none, or one good | towns pay 40% more for it |
+| Foreign coin | free, changed, barred | see Foreign money |
 
+- **Foreign coin:** trading nations leave it free, hard-money and grasping ones make it be changed, guarded ones bar it. War tightens the law a step; failed harvests and good years ease it one.
 - **Every nation has a character**, fixed by the world. A *trading nation* strikes much coin and asks 5%. A *hard-money nation* strikes little, asks 5% and takes only coin. A *grasping crown* has light coin, a 20% duty, and keeps carved goods to itself. A *guarded nation* asks 10% and licenses traders.
 - **Once a year the nation looks at how things stand.** War: a higher duty, light and plentiful coin (a hard-money nation keeps its coin whole), and it buys up tools. Failed harvests: a lower duty, goods accepted, and it buys up food. Good years: a lower duty and free traders. Peace: back to its character. These years are rolled for the nation; nothing the town does changes them, and war has no other effect yet.
 - **Thirty days' notice.** A change is announced under Needs attention and on the Trade page before it takes force. Then offers the new law forbids are withdrawn; carts on the road finish what was agreed.
@@ -59,7 +61,23 @@ Owner, 2026-12-24: nations set policies on currency and trade. The nation sets t
 
 Trade among a town's own families is untouched, apart from what the coin is worth.
 
+## Foreign money
+
+Owner, 2026-12-24: foreign currency exchange, and demand for different kinds of currency.
+
+- **Neighbours.** A nation's town knows its three nearest other nations: each one's coin, policies, and nearest town. A foreign coin goes by its nation's name ("Kesh marks").
+- **Rates are never set.** A coin's worth starts from its metal and moves with what families want of it against what they hold; every other town has its own rate, moved by what is bought and sold there. Coins within a cart's reach count for a little, so a rare coin is dear but not priceless.
+- **What makes a coin wanted:** full weight, little struck, a nation doing well (less in war or bad harvests), and having dealt with that nation in the past year. When a family's own nation lightens its coin, it saves in heavier foreign ones; hard-money families do so most.
+- **How it comes in.** Traders from abroad (about a third or more of visits) carry their own coin beside some of ours, families sell to them for whichever suits them better, and pay with either. Carts can go to the towns abroad, under both nations' duties and laws.
+- **Changing money.** Families change it with each other on the market day. The community changes it with any town by cart (coin for coin on the offer card, no duty), with a trader from abroad, or at its own **changing table**: closed, or open at a margin of 5, 10 or 20%, using up to half its coin each market day.
+- **The nation's law.** *Free*: any coin may be spent. *Changed*: it must be changed for the nation's coin first, and the crown keeps 10% of each exchange. *Barred*: none may come in, and what a town holds can only be spent abroad. Neighbours have the same laws about ours.
+
+The Trade page shows each coin's rate here, who holds and wants it, the towns where it fetches most and least, and news when a neighbour's money changes. The market toll takes no part of foreign coin.
+
 ## Code
+
+Foreign money: `scripts/domain/foreign_coin.gd` (`ForeignCoin`), numbers under Other nations' coins in `economy_balance.gd`, saved in `City.nation`. Test: `tests/foreign_coin_validation.gd`. A town saved before this knows no neighbours and plays on without them.
+
 
 Policies: `scripts/domain/nation_policy.gd` (`NationPolicy`), numbers under Nation in `economy_balance.gd`, saved in `City.nation`. Test: `tests/nation_policy_validation.gd`.
 
@@ -87,9 +105,11 @@ Without coin those towns traded little or nothing: families had no spare food to
 
 **Policies** (the same day): eight worlds, five years, no product lines, nobody leading, every offer accepted by a stand-in. 365 people in all under their nations' policies, 366 with no policies. Single towns differ either way; one that was starving in both runs died out under policies. Four nations were guarded, one grasping and three trading; no hard-money nation came up, so that one is only covered by the test.
 
+**Foreign money** (the same day): the same eight worlds, played by the same stand-in with the table open at 5%. 401 people in all with neighbours, 365 without; single towns swing more than that by chance, so this shows no harm, not a benefit. Foreign coin stayed a small part of trade. Rates between towns were narrowed after these runs, because one coin could be worth six times as much in one town as in another.
+
 ## Not built yet
 
-- Trade beyond the nation, other nations' coins and exchange between them. A nation's policies don't answer to its towns: no petitions, no trust in a coin, no smuggling.
+- Lending, banks, and the player's own mint. A nation's policies don't answer to its towns: no petitions, no trust in a coin, no smuggling.
 - Danger on the road; carts and drivers taken from the town's work.
 - The player's own second town as a partner (only one settlement can be founded today).
 - Numbers are first guesses; nobody has played this yet.

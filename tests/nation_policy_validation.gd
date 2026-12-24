@@ -174,7 +174,7 @@ func test_the_words() -> void:
 	city.nation["event"] = NationPolicy.WAR
 	city.nation["coming"] = {"policy": NationPolicy.decide(NationPolicy.TRADING, NationPolicy.WAR), "day": city.construction.day + 12}
 	var card: Dictionary = SidebarTradeCards.get_coming_card(city)
-	_check((card["lines"] as Array).size() == 4 and str(card["tag"]) == "in 12 days", "the announcement lists only what changes: %s" % [card["lines"]])
+	_check((card["lines"] as Array).size() == 5 and str(card["tag"]) == "in 12 days", "the announcement lists only what changes: %s" % [card["lines"]])
 	var titles: Array = SidebarTradeCards.get_blocks(city).map(func(b: Dictionary) -> String: return str(b.get("title", "")))
 	_check(titles.has("The nation's policies") and titles.has(card["title"]), "the Trade page shows both")
 	var kingdom: WorldMapData.Kingdom = WorldMapData.Kingdom.new()

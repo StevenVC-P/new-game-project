@@ -355,6 +355,9 @@ static func get_stores(city: City) -> Array:
 		]},
 	]
 
+static func name_held(city: City, good: String) -> String:
+	return NationTrade.name_good(city, good) if ForeignCoin.is_foreign(good) else good.replace("_", " ")
+
 # Whose the goods in the store are (TownLedger), read-only: the community's, families' own, and
 # what building sites still wait for.
 static func get_treasury_card(city: City) -> Dictionary:
@@ -363,10 +366,10 @@ static func get_treasury_card(city: City) -> Dictionary:
 	for good: String in TownLedger.get_shown_goods(city):
 		var held: int = TownLedger.get_community(city, good)
 		if held > 0:
-			community.append("%d %s" % [held, good.replace("_", " ")])
+			community.append("%d %s" % [held, name_held(city, good)])
 		var families: int = TownLedger.get_shares_total(city, good)
 		if families > 0:
-			own.append("%d %s" % [families, good.replace("_", " ")])
+			own.append("%d %s" % [families, name_held(city, good)])
 	var waiting: Dictionary = {}
 	for project: ConstructionProject in city.construction.projects:
 		var remaining: Dictionary = project.get_remaining_materials()
@@ -413,7 +416,7 @@ static func get_market_card(city: City) -> Dictionary:
 static func get_coin_lines(city: City) -> Array:
 	var month: Dictionary = city.nation["month"]
 	var ways: Array[String] = []
-	for way: Array in [["coin", "for coin"], ["food", "for food"], ["goods", "goods for goods"]]:
+	for way: Array in [["coin", "for coin"], ["food", "for food"], ["goods", "goods for goods"], ["foreign", "for foreign coin"], ["changed", "money for money"]]:
 		if int(month.get(way[0], 0)) > 0:
 			ways.append("%d %s" % [int(month[way[0]]), way[1]])
 	return [] if ways.is_empty() else ["Deals: " + ", ".join(ways) + "."]

@@ -993,7 +993,7 @@ static func get_trader_card(city: City) -> Dictionary:
 	var buttons: Array = []
 	var lots: Array[Dictionary] = city.trade.get_lots()
 	for index in range(lots.size()):
-		buttons.append({"text": "Give " + TownTrade.describe_lot(lots[index]), "action": {"action": "trade_lot", "lot": index}})
+		buttons.append({"text": "Give " + TownTrade.describe_lot(lots[index], city), "action": {"action": "trade_lot", "lot": index}})
 	var lines: Array = ["A trader from %s is here for %d more day%s." % [city.trade.partner_name, stay, "" if stay == 1 else "s"]]
 	if lots.is_empty():
 		lines.append("Nothing the town holds is wanted.")

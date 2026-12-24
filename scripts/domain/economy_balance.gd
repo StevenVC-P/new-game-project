@@ -638,6 +638,25 @@ const NATION_MINT_STOCK: Dictionary = {"scarce": 0.6, "steady": 1.0, "plentiful"
 const NATION_LICENCE_WAIT: float = 1.75
 const NATION_SOUGHT_PRICE: float = 1.4
 const NATION_NOTICE_DAYS: int = 30
+# Other nations' coins (ForeignCoin): how many neighbours a town knows; the part of a family's usual purse
+# it wants of each one's coin, how much more within so many days of dealing with that nation; the coins
+# counted as within reach against what is wanted; how well a coin is thought of by how much is struck and
+# by its nation's year; the part of a town's want of coin that goes to a foreign one, and how much of it
+# towns settle at; and the crown's part of an exchange under the "changed" law.
+const FOREIGN_NATIONS_KNOWN: int = 3
+const FOREIGN_PURSE_SHARE: float = 0.1
+const FOREIGN_TRADE_PULL: float = 2.0
+const FOREIGN_TRADE_DAYS: int = 360
+const FOREIGN_WITHIN_REACH: float = 0.25
+const FOREIGN_TRUST_BY_MINT: Dictionary = {"scarce": 1.2, "steady": 1.0, "plentiful": 0.85}
+const FOREIGN_DEMAND_BY_EVENT: Dictionary = {"peace": 1.0, "war": 0.7, "poor_harvest": 0.8, "good_years": 1.3}
+const FOREIGN_TOWN_SHARE: float = 0.3
+const FOREIGN_TOWN_FILL: Array[float] = [0.7, 1.0, 1.4]
+const FOREIGN_CHANGE_FEE: float = 0.1
+# A foreign trader's purse: the part of it in this nation's coin, and what it gives up changing money.
+const FOREIGN_TRADER_LOCAL_PART: float = 0.4
+const FOREIGN_TRADER_CHANGE: float = 0.93
+const FOREIGN_LOTS_SHOWN: int = 12
 
 # --- Trade (docs/FIRST_STAGE_LOOP.md, The Way To Trade; TownTrade) ---
 # What goods are worth in grain at the neutral town. A trader wants TRADER_WANT_KINDS goods from

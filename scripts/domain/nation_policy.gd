@@ -12,7 +12,11 @@ extends RefCounted
 # fewer come), "crown_good" (a good only the crown may trade between towns, "" for none) and "sought"
 # (a good the nation is buying up, dearer in all its towns, "" for none).
 #
-# They hold between towns. Inside the town, families trade as they like; there only a coin's weight is felt.
+# Foreign money: "foreign" (free, changed: only through an exchange the crown takes a part of, or barred;
+# ForeignCoin).
+#
+# They hold between towns. Inside the town, families trade as they like; there only a coin's weight and
+# the law on foreign money are felt.
 #
 # Kept in City.nation as plain values: "character", "event" (this year's), "policy" (in force) and
 # "coming" ({policy, day}, announced; empty when nothing is). A town that joined before nations had
@@ -37,36 +41,40 @@ const EVENT_LINES: Dictionary = {
 }
 
 const DUTIES: Array[float] = [0.0, 0.05, 0.1, 0.2, 0.3]
-const NEUTRAL: Dictionary = {"weight": "full", "mint": "steady", "payment": "any", "duty": 0.0, "traders": "free", "crown_good": "", "sought": ""}
+const NEUTRAL: Dictionary = {"weight": "full", "mint": "steady", "payment": "any", "duty": 0.0, "traders": "free", "crown_good": "", "sought": "", "foreign": "free"}
 # What each character does in a quiet year, over NEUTRAL.
 const BY_CHARACTER: Dictionary = {
 	TRADING: {"mint": "plentiful", "duty": 0.05},
-	HARD_MONEY: {"mint": "scarce", "payment": "coin", "duty": 0.05},
-	GRASPING: {"weight": "light", "duty": 0.2, "crown_good": "carved_goods"},
-	GUARDED: {"duty": 0.1, "traders": "licensed"},
+	HARD_MONEY: {"mint": "scarce", "payment": "coin", "duty": 0.05, "foreign": "changed"},
+	GRASPING: {"weight": "light", "duty": 0.2, "crown_good": "carved_goods", "foreign": "changed"},
+	GUARDED: {"duty": 0.1, "traders": "licensed", "foreign": "barred"},
 }
 
 # --- What is in force --------------------------------------------------------------------------------
 
 static func get_policy(city: City) -> Dictionary:
-	return city.nation.get("policy", NEUTRAL)
+	var policy: Dictionary = city.nation.get("policy", NEUTRAL)
+	if not policy.has("foreign"):
+		# A town saved before nations had laws on foreign money.
+		policy = policy.duplicate()
+		policy["foreign"] = NEUTRAL["foreign"]
+	return policy
 
 static func get_duty(city: City) -> float:
 	return float(get_policy(city)["duty"])
 
 # The metal in a coin against a full one.
 static func get_weight(city: City) -> float:
-	return EconomyBalance.NATION_LIGHT_COIN if str(get_policy(city)["weight"]) == "light" else 1.0
+	return get_weight_of(get_policy(city))
 
-# How much coin the nation's towns hold against what they want.
-static func get_mint(city: City) -> float:
-	return float(EconomyBalance.NATION_MINT_STOCK[get_policy(city)["mint"]])
+static func get_weight_of(policy: Dictionary) -> float:
+	return EconomyBalance.NATION_LIGHT_COIN if str(policy["weight"]) == "light" else 1.0
 
 static func get_trader_wait(city: City) -> float:
 	return EconomyBalance.NATION_LICENCE_WAIT if NationCoin.is_on(city) and str(get_policy(city)["traders"]) == "licensed" else 1.0
 
-static func get_eagerness(city: City, good: String) -> float:
-	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and good == str(get_policy(city)["sought"]) else 1.0
+static func get_eagerness(policy: Dictionary, good: String) -> float:
+	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and good == str(policy["sought"]) else 1.0
 
 static func is_crown_good(city: City, good: String) -> bool:
 	return good != "" and good == str(get_policy(city)["crown_good"])
@@ -76,7 +84,7 @@ static func get_ban(city: City, give: String, wanted: String) -> String:
 	for good: String in [give, wanted]:
 		if is_crown_good(city, good):
 			return "Only the crown may trade %s." % name_good(good)
-	if str(get_policy(city)["payment"]) == "coin" and give != NationCoin.COIN and wanted != NationCoin.COIN:
+	if str(get_policy(city)["payment"]) == "coin" and not ForeignCoin.is_coin(give) and not ForeignCoin.is_coin(wanted):
 		return "The nation's law: one side must be paid in coin."
 	return ""
 
@@ -104,14 +112,23 @@ static func decide(character: String, event: String) -> Dictionary:
 				policy["mint"] = "plentiful"
 			policy["duty"] = step_duty(policy["duty"], 1)
 			policy["sought"] = "tools"
+			policy["foreign"] = step_foreign(policy["foreign"], 1)
 		POOR_HARVEST:
 			policy["duty"] = step_duty(policy["duty"], -1)
 			policy["payment"] = "any"
 			policy["sought"] = "food"
+			policy["foreign"] = step_foreign(policy["foreign"], -1)
 		GOOD_YEARS:
 			policy["duty"] = step_duty(policy["duty"], -1)
 			policy["traders"] = "free"
+			policy["foreign"] = step_foreign(policy["foreign"], -1)
 	return policy
+
+const FOREIGN_LAWS: Array[String] = ["free", "changed", "barred"]
+
+# War tightens the law on foreign money a step; hunger and good years ease it one.
+static func step_foreign(law: String, steps: int) -> String:
+	return FOREIGN_LAWS[clampi(FOREIGN_LAWS.find(law) + steps, 0, FOREIGN_LAWS.size() - 1)]
 
 static func step_duty(duty: float, steps: int) -> float:
 	return DUTIES[clampi(DUTIES.find(duty) + steps, 0, DUTIES.size() - 1)]
@@ -150,7 +167,7 @@ static func advance_day(city: City) -> void:
 static func clear_unlawful(city: City) -> void:
 	city.nation["draft"] = {}
 	if city.nation.has("offers"):
-		city.nation["offers"] = (city.nation["offers"] as Array).filter(func(offer: Dictionary) -> bool: return get_ban(city, offer["give"], offer["get"]) == "")
+		city.nation["offers"] = (city.nation["offers"] as Array).filter(func(offer: Dictionary) -> bool: return NationTrade.get_ban(city, NationTrade.get_towns(city)[int(offer["town"])], offer["give"], offer["get"]) == "")
 
 # --- Words -----------------------------------------------------------------------------------------------
 
@@ -159,7 +176,7 @@ static func name_good(good: String) -> String:
 
 # One line for each policy, and what it means for the town.
 static func describe_part(part: String, policy: Dictionary) -> String:
-	var value: Variant = policy[part]
+	var value: Variant = policy.get(part, NEUTRAL[part])
 	match part:
 		"weight":
 			return "Light coin: each holds less metal and is worth less." if value == "light" else "Full-weight coin."
@@ -173,6 +190,8 @@ static func describe_part(part: String, policy: Dictionary) -> String:
 			return "Traders need a licence: fewer come." if value == "licensed" else "Traders come freely."
 		"crown_good":
 			return "Only the crown may trade %s." % name_good(value) if value != "" else "No good is kept to the crown."
+		"foreign":
+			return {"free": "Any nation's coin may be spent.", "changed": "Foreign coin must be changed first: the crown keeps %d%%." % roundi(EconomyBalance.FOREIGN_CHANGE_FEE * 100.0), "barred": "No foreign coin may come in."}[value]
 		"sought":
 			return "The nation is buying up %s: towns pay more for it." % name_good(value) if value != "" else "The nation seeks no good above others."
 	return ""
@@ -189,7 +208,7 @@ static func get_lines(policy: Dictionary) -> Array[String]:
 static func get_changes(from: Dictionary, to: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	for part: String in NEUTRAL:
-		if from[part] != to[part]:
+		if from.get(part, NEUTRAL[part]) != to.get(part, NEUTRAL[part]):
 			lines.append(describe_part(part, to))
 	return lines
 

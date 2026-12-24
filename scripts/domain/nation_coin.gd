@@ -55,7 +55,10 @@ static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> 
 
 # What a coin's metal is worth, in food: where its value starts before supply and demand.
 static func get_metal_worth(city: City) -> float:
-	return TownCompact.get_value(str(city.nation["metal"])) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL) * NationPolicy.get_weight(city)
+	return get_worth_of(str(city.nation["metal"]), NationPolicy.get_weight(city))
+
+static func get_worth_of(metal: String, weight: float) -> float:
+	return TownCompact.get_value(metal) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL) * weight
 
 # What a coin buys in food, as of the last market day.
 static func get_value(city: City) -> float:
@@ -89,6 +92,7 @@ static func give_purse(city: City, household: Household) -> void:
 
 # A family that moves away takes its purse; one that dies out leaves it to the community, as its goods.
 static func take_purse_away(city: City, household: Household) -> void:
+	ForeignCoin.take_away(city, household)
 	var purse: int = get_purse(household)
 	if purse > 0:
 		city.remove_resource(COIN, purse, "taken_away")
