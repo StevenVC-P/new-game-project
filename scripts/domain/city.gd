@@ -100,6 +100,8 @@ var iron_line_stage: int = 0
 # The product lines (ProductLines): empty while they are off; else "on", the trades open to families,
 # and the month's tallies.
 var product_lines: Dictionary = {}
+# The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
+var nation: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -617,6 +619,7 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 	new_household.move_to_house(house_id)
 	new_household.update_labor_capacity()
 	households.append(new_household)
+	NationCoin.give_dowry(lineage_parent, new_household)
 	log_household_lifecycle_event(city_index, new_household.id, "NewFamilyFormed", "lineage_parent=" + str(lineage_parent.id) + " other_parent=" + str(new_household.second_parent_household_id) + " outside_spouse=" + str(new_household.spouse_from_outside) + " house=" + str(house_id))
 	log_household_lifecycle_event(city_index, new_household.id, "LineageAssigned", "origin=" + str(new_household.origin_household_id) + " generation=" + str(new_household.generation) + " family_trade=" + new_household.family_trade)
 

@@ -109,6 +109,9 @@ static func feed_from_table(city: City, from_store: Dictionary) -> void:
 		city.influence.larder_eaten_short += reserve_food
 		if unmet > 0.001:
 			unmet -= ask_for_food(city, household, unmet)
+		# In a nation's town, coin buys food any day (CoinMarket).
+		if unmet > 0.001 and NationCoin.is_on(city):
+			unmet -= CoinMarket.buy_food(city, household, unmet)
 		# Still short: it may sell what it holds for food, any day (TownMarket, sprint S9).
 		if unmet > 0.001:
 			unmet -= TownMarket.sell_for_food(city, household, unmet)

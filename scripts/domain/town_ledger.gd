@@ -21,9 +21,13 @@ const SHOWN_GOODS: Array[String] = ["food", "wood", "tools", "stone_blocks", "cu
 # The goods the stores show: SHOWN_GOODS, and iron under the iron line (C3a), ore and charcoal once it
 # splits (C3b; IronLine.get_shown_goods), so a town with it off lists and prices nothing new.
 static func get_shown_goods(city: City) -> Array[String]:
-	if not IronLine.is_on(city):
+	if not IronLine.is_on(city) and not NationCoin.is_on(city):
 		return SHOWN_GOODS
 	var goods: Array[String] = SHOWN_GOODS.duplicate()
+	if NationCoin.is_on(city):
+		goods.push_front(NationCoin.COIN)
+	if not IronLine.is_on(city):
+		return goods
 	goods.append_array(IronLine.get_shown_goods(city))
 	goods.append_array(ProductLines.get_held_goods(city))
 	return goods

@@ -401,7 +401,7 @@ func refresh_founding_sites() -> void:
 		var town_tiles: PackedVector2Array = PackedVector2Array()
 		for city: City in cities:
 			town_tiles.append(city.tile)
-		region_founding_sites = scan_founding_sites(tiles, town_tiles, neighbourhood_regions, neighbourhood_frozen, world_map_data, region_map_size)
+		region_founding_sites = scan_founding_sites(tiles, town_tiles, neighbourhood_frozen, region_map_size)
 		return
 	for y in range(region_map_size.y):
 		for x in range(region_map_size.x):
@@ -691,13 +691,13 @@ static func prepare_neighbourhood(terrain: RegionalTerrain, world: WorldMapData,
 		"regions": regions,
 		"frozen": frozen,
 		"settlements": settlements,
-		"sites": scan_founding_sites(window_tiles, town_tiles, regions, frozen, world, NEIGHBOURHOOD_SIZE),
+		"sites": scan_founding_sites(window_tiles, town_tiles, frozen, NEIGHBOURHOOD_SIZE),
 		"region_id": world.region_id_at(terrain.tile_center_to_world(center)),
 	}
 
-# Tiles where a town may be founded: the founding rules, the ground is not frozen, and no
-# kingdom holds the land.
-static func scan_founding_sites(window_tiles: Array, town_tiles: PackedVector2Array, regions: PackedInt32Array, frozen: PackedByteArray, world: WorldMapData, size: Vector2i) -> Array[Vector2i]:
+# Tiles where a town may be founded: the founding rules, and the ground is not frozen. Land a kingdom
+# holds is open too: the town belongs to it (NationCoin).
+static func scan_founding_sites(window_tiles: Array, town_tiles: PackedVector2Array, frozen: PackedByteArray, size: Vector2i) -> Array[Vector2i]:
 	var sites: Array[Vector2i] = []
 	for y in range(size.y):
 		for x in range(size.x):
@@ -705,9 +705,7 @@ static func scan_founding_sites(window_tiles: Array, town_tiles: PackedVector2Ar
 				continue
 			if frozen.size() == size.x * size.y and frozen[y * size.x + x] != 0:
 				continue
-			var region: WorldMapData.Region = world.get_region(regions[y * size.x + x]) if regions.size() == size.x * size.y else null
-			if region == null or region.owner_kingdom_id == -1:
-				sites.append(Vector2i(x, y))
+			sites.append(Vector2i(x, y))
 	return sites
 
 # Before founding: makes a prepared neighbourhood the one the game's rules run on, with the
@@ -775,7 +773,7 @@ func is_frozen_tile(tile_pos: Vector2i) -> bool:
 		return false
 	return neighbourhood_frozen[tile_pos.y * region_map_size.x + tile_pos.x] != 0
 
-# Free settlers may not found towns on land a kingdom holds; null where none does.
+# The kingdom that holds a tile's land, which a town founded there belongs to; null where none does.
 func get_kingdom_holding_tile(tile_pos: Vector2i) -> WorldMapData.Kingdom:
 	if regional_terrain == null:
 		return null
@@ -1150,16 +1148,13 @@ func get_region_tile_at_position(mouse_pos: Vector2) -> Vector2i:
 func is_valid_founding_tile(tile_pos: Vector2i) -> bool:
 	if not FoundingSiteHelper.is_valid_founding_tile(tiles, cities, tile_pos, MIN_CITY_DISTANCE):
 		return false
-	return not is_frozen_tile(tile_pos) and get_kingdom_holding_tile(tile_pos) == null
+	return not is_frozen_tile(tile_pos)
 
 func get_founding_tile_invalid_reason(tile_pos: Vector2i) -> String:
 	var reason: String = FoundingSiteHelper.get_founding_tile_invalid_reason(tiles, cities, tile_pos, MIN_CITY_DISTANCE)
 	if reason == FoundingSiteHelper.VALID_FOUNDING_SITE:
 		if is_frozen_tile(tile_pos):
 			return FoundingSiteHelper.REASON_FROZEN
-		var kingdom: WorldMapData.Kingdom = get_kingdom_holding_tile(tile_pos)
-		if kingdom != null:
-			return FoundingSiteHelper.kingdom_land_reason(kingdom.name)
 	return reason
 
 func set_pending_founding_tile(tile_pos: Vector2i) -> bool:
@@ -1175,6 +1170,7 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
 	pending_site_survey = SiteSurvey.get_lines(pending_local_map, pending_site_profile)
 	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos)))
+	pending_site_survey.append(NationCoin.describe_site(world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(tile_pos)))
 	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
 	pending_founders = FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
 	pending_founding_trades.clear()
@@ -1267,6 +1263,8 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
+	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
+	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	clear_pending_founding_tile()
 	founded_city.trade.partner_name = get_nearest_neutral_town_name(founded_city)
 	generate_roads()

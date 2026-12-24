@@ -1,0 +1,100 @@
+class_name NationCoin
+extends RefCounted
+
+# Each nation's coin, and what belonging to a nation means for a town (owner, 2026-12-23;
+# docs/COINS_AND_NATIONS.md). Every kingdom strikes one coin, of one metal. A town on a kingdom's land
+# belongs to it and uses its coin; a town on land no kingdom holds has no coin and only barters.
+# The player decides for the town, never for the nation: nothing here can be set in play.
+#
+# City.nation is empty for a town of no nation (every town before this, so those play and save as they
+# did), else plain values: "id", "name", "metal", "one" and "many" (the coin's name), "value" (a coin's
+# worth in food at the last market day), "wanted" and "held" (coins), and "month" (how deals were paid).
+#
+# Coin is a good like any other: City.resources["coin"] is all of it in town, each family's purse is its
+# share (TownLedger), and the rest is the community's. What a coin is worth starts from its metal and
+# moves with the town's want of coin against the coin there is, as every price does (CoinMarket).
+
+const COIN: String = "coin"
+const METALS: Array[String] = ["copper", "bronze", "tin", "iron", "steel"]
+const NAMES: Dictionary = {
+	"copper": ["penny", "pennies"], "bronze": ["mark", "marks"], "tin": ["bit", "bits"],
+	"iron": ["groat", "groats"], "steel": ["crown", "crowns"],
+}
+
+static func is_on(city: City) -> bool:
+	return not city.nation.is_empty()
+
+# The metal a kingdom strikes: its own by the world and its place in it, so neighbours differ and the
+# same world always gives the same coins.
+static func get_metal(world_seed: int, kingdom_id: int) -> String:
+	return METALS[posmod(hash([world_seed, "coin"]) + kingdom_id, METALS.size())]
+
+static func describe(world_seed: int, kingdom: WorldMapData.Kingdom) -> Dictionary:
+	var metal: String = get_metal(world_seed, kingdom.id)
+	return {"id": kingdom.id, "name": kingdom.name, "metal": metal, "one": "%s %s" % [metal, NAMES[metal][0]], "many": "%s %s" % [metal, NAMES[metal][1]]}
+
+# What founding on a site means for coin, for the founding window.
+static func describe_site(world_seed: int, kingdom: WorldMapData.Kingdom) -> String:
+	if kingdom == null:
+		return "No nation holds this land: families will barter, with no coin."
+	return "Land of %s: families will use its %s beside barter. The nation's rules are not yours to set." % [kingdom.name, describe(world_seed, kingdom)["many"]]
+
+# The town joins the nation that holds its land: its founders bring purses, and the community a chest.
+static func join(city: City, world_seed: int, kingdom: WorldMapData.Kingdom) -> void:
+	if kingdom == null or is_on(city):
+		return
+	city.nation = describe(world_seed, kingdom)
+	city.nation["value"] = get_metal_worth(city)
+	city.nation["month"] = {}
+	for household: Household in city.households:
+		give_purse(city, household)
+	city.add_resource(COIN, to_coins(city, EconomyBalance.COIN_CHEST_PER_FAMILY * float(city.households.size())), "brought")
+	CoinMarket.read_coin(city, {})
+
+# What a coin's metal is worth, in food: where its value starts before supply and demand.
+static func get_metal_worth(city: City) -> float:
+	return TownCompact.get_value(str(city.nation["metal"])) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL)
+
+# What a coin buys in food, as of the last market day.
+static func get_value(city: City) -> float:
+	return float(city.nation.get("value", 0.0))
+
+# How many coins of this metal carry a worth in food.
+static func to_coins(city: City, worth: float) -> int:
+	return maxi(1, int(round(worth / get_metal_worth(city))))
+
+static func get_purse(household: Household) -> int:
+	return TownLedger.get_share(household, COIN)
+
+static func name_amount(city: City, coins: int) -> String:
+	return "%d %s" % [coins, str(city.nation["one"] if coins == 1 else city.nation["many"])]
+
+# --- Purses come and go with families --------------------------------------------------------------
+
+# How warmly a family takes to coin: above 1 it likes to hold it, below 1 it would rather have goods.
+static func get_taste(household: Household) -> float:
+	var likes: int = HouseholdCharacter.get_strength(household, "coin_minded") + HouseholdCharacter.get_strength(household, "hard_money")
+	var doubts: int = HouseholdCharacter.get_strength(household, "old_ways")
+	return maxf(EconomyBalance.COIN_TASTE_MIN, 1.0 + EconomyBalance.COIN_TASTE_PER_POINT * float(likes - doubts))
+
+# The worth, in food, of the coin a family likes to keep by it before this month's buying.
+static func get_purse_worth(household: Household) -> float:
+	return float(household.total_population) * EconomyBalance.COIN_PURSE_PER_PERSON * get_taste(household)
+
+static func give_purse(city: City, household: Household) -> void:
+	if is_on(city):
+		TownLedger.credit(city, household, COIN, to_coins(city, get_purse_worth(household)), "brought")
+
+# A family that moves away takes its purse; one that dies out leaves it to the community, as its goods.
+static func take_purse_away(city: City, household: Household) -> void:
+	var purse: int = get_purse(household)
+	if purse > 0:
+		city.remove_resource(COIN, purse, "taken_away")
+		TownLedger.set_share(household, COIN, 0)
+
+# A new family sets up with part of its parents' purse.
+static func give_dowry(parent: Household, child: Household) -> void:
+	var dowry: int = int(float(get_purse(parent)) * EconomyBalance.COIN_DOWRY_SHARE)
+	if dowry > 0:
+		TownLedger.set_share(parent, COIN, get_purse(parent) - dowry)
+		TownLedger.set_share(child, COIN, get_purse(child) + dowry)

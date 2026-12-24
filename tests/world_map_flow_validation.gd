@@ -22,7 +22,7 @@ func run_all() -> void:
 
 	test_game_opens_on_world_map(main)
 	test_calendar_waits_until_a_region_is_entered(main)
-	test_kingdom_land_is_view_only(main)
+	test_kingdom_land_can_be_settled(main)
 	test_frozen_land_refuses_founding(main)
 	var frontier: WorldMapData.Region = test_entering_frontier_shows_its_land(main)
 	test_same_region_gives_same_map(main, frontier)
@@ -52,23 +52,20 @@ func test_calendar_waits_until_a_region_is_entered(main: Node2D) -> void:
 	main._process(30.0)
 	_check(main.world_calendar.get_formatted_date() == date_before, "the calendar should not advance before any region exists")
 
-func test_kingdom_land_is_view_only(main: Node2D) -> void:
+# A town may be founded on a kingdom's land, and belongs to it (owner, 2026-12-23).
+func test_kingdom_land_can_be_settled(main: Node2D) -> void:
 	var held: WorldMapData.Region = main.world_map_data.find_region_by_name("Highmoor")
 	var status: Dictionary = main.world_map_view.get_region_entry_status(held)
-	_check(bool(status["allowed"]) and not bool(status["can_settle"]), "kingdom land should be viewable but not settleable")
+	_check(bool(status["allowed"]) and bool(status["can_settle"]), "kingdom land should be open to settle")
 	_enter(main, held)
-	_check(main.current_view == MainScript.VIEW_REGION, "viewing kingdom land should open the regional map")
-	var center: Vector2i = main.NEIGHBOURHOOD_SIZE / 2
-	var refused: int = 0
-	var checked: int = 0
-	for y in range(center.y - 10, center.y + 10):
-		for x in range(center.x - 10, center.x + 10):
-			if main.get_kingdom_holding_tile(Vector2i(x, y)) == null:
-				continue
-			checked += 1
-			if not main.is_valid_founding_tile(Vector2i(x, y)) and (FoundingSiteHelper.VALID_FOUNDING_SITE != main.get_founding_tile_invalid_reason(Vector2i(x, y))):
-				refused += 1
-	_check(checked > 0 and refused == checked, "no town may be founded on land a kingdom holds (%d of %d refused)" % [refused, checked])
+	_check(main.current_view == MainScript.VIEW_REGION, "entering kingdom land should open the regional map")
+	var on_held_land: int = 0
+	for site: Vector2i in main.region_founding_sites:
+		if main.get_kingdom_holding_tile(site) != null:
+			on_held_land += 1
+			if on_held_land == 1:
+				_check(main.is_valid_founding_tile(site), "a listed site on kingdom land should be accepted")
+	_check(on_held_land > 0, "kingdom land should offer founding sites")
 	main.open_world_map()
 
 # The southern ice shelf is frontier, but its ground is frozen: no town may be founded there.

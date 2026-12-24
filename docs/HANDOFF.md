@@ -6,6 +6,8 @@ What is true right now. Durable detail lives in the linked docs, and past milest
 
 ## Next Session Starts Here
 
+0. **Coins and nations** (owner, 2026-12-23; `docs/COINS_AND_NATIONS.md`): a town may be founded on a nation's land, uses its one coin, and families trade in coin beside barter. Trade between the nation's towns follows.
+
 1. **The market (C1f), being measured.** The director chose option A under the owner's word below: the player's W2 setting bids for winter wood a season ahead. A trace also found why no family cut wood at a high price: price never prompted a family to reconsider its work. C1f (meta `market_review`) makes it one, and ignores a price no one has paid for a season. The 15-town, 6-year measure and its pass mark, written beforehand, are in `docs/market/MARKET_MEASURE.md` (C1f) on `feature/c1b-community-market`.
 2. **One matched measure** for C3a+C3b on the ore towns (`--environments=ore`), with the market on if C1f passes. Watch whether families take up charcoal burning at all: wooded Kessel never did (`docs/TOOLS_LINE_BRIEF.md`, The two director calls).
 3. **C2b's measure,** with its isolating arm and a save test mid-reorder; C2c (opening land) goes in the same batch.

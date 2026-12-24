@@ -415,21 +415,22 @@ func refresh_highlights() -> void:
 
 # --- Entering regions ------------------------------------------------------
 
-# Every region can be looked at on the regional map. The player starts as free settlers, so
-# only land no kingdom holds can be settled, and only one settlement is supported today.
+# Every region can be looked at on the regional map. A town may be founded on a kingdom's land, and
+# then belongs to it (owner, 2026-12-23), or on land no kingdom holds. Only one settlement is
+# supported today.
 func get_region_entry_status(region: WorldMapData.Region) -> Dictionary:
 	if region == null:
 		return {"allowed": false, "button": "Enter region", "reason": "", "can_settle": false}
 	if region.id == home_region_id and other_regions_locked:
 		return {"allowed": true, "button": "Return to region", "reason": "Your people live here.", "can_settle": false}
-	var kingdom: WorldMapData.Kingdom = data.get_kingdom(region.owner_kingdom_id)
-	if kingdom != null:
-		return {"allowed": true, "button": "View region", "reason": "Held by " + kingdom.name + ". Free settlers can only found towns on land no kingdom holds.", "can_settle": false}
 	if other_regions_locked and home_region_id >= 0:
 		var home: WorldMapData.Region = data.get_region(home_region_id)
 		return {"allowed": true, "button": "View region", "reason": "Your settlement is in " + home.name + ". Settling a second region is not possible yet.", "can_settle": false}
 	if data.is_frozen_region(region):
 		return {"allowed": true, "button": "View region", "reason": "Frozen land: too cold for free settlers to found a town.", "can_settle": false}
+	var kingdom: WorldMapData.Kingdom = data.get_kingdom(region.owner_kingdom_id)
+	if kingdom != null:
+		return {"allowed": true, "button": "Enter region", "reason": "Held by %s. A town founded here belongs to it and uses its coin, the %s." % [kingdom.name, NationCoin.describe(data.world_seed, kingdom)["one"]], "can_settle": true}
 	var reason: String = "Open frontier. Enter to survey founding sites."
 	if region.is_contested():
 		reason = "Contested frontier: claimed by kingdoms but held by none. Enter to survey founding sites."

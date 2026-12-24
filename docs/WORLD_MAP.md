@@ -65,7 +65,7 @@ The rules live in `WorldMapStyle`, shared by drawing and label collision.
 `scripts/main.gd` has a third view, `VIEW_WORLD`, and opens on it. Its input and drawing return early in that view; the atlas handles its own input.
 
 - The regional map is the atlas magnified: one regional tile is 1.2 world units, and regional zoom 0.4 equals the atlas's closest zoom (4.0). `WorldMapView.zoom_in_past_max` and `RegionMapView.zoom_out_past_min` hand the view over at that scale, keeping the point under the cursor in place. Details: `docs/REGIONAL_MAP.md`.
-- Every region can be viewed. Only land no kingdom holds can be settled: the player starts as free settlers on frontier land (`docs/GAME_VISION.md`), so kingdom regions show **View region** and founding there is refused.
+- Every region can be viewed, and any that isn't frozen can be settled. A town founded on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23; `docs/COINS_AND_NATIONS.md`); on land no kingdom holds it is independent.
 - Entering a region looks at its main settlement. Before founding, the founding neighbourhood moves there; after founding, other regions are view-only because only one player settlement is supported.
 - The calendar does not advance on the atlas before the regional map has been shown.
 

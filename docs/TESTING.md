@@ -25,6 +25,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_commons_validation.gd
 # The market day (S9): barter in food at the town's prices, keeps, values, selling for food any day, wealth
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_market_validation.gd
+# Coins (docs/COINS_AND_NATIONS.md): one coin a nation, its worth by want and supply, deals in coin, food or goods, hungry families
+# buying food, purses, saves, founding on nation land
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/coin_validation.gd
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_market_validation.gd
 # The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its

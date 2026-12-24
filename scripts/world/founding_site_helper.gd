@@ -14,11 +14,6 @@ const REASON_TOO_CLOSE_TOWN: String = "Too close to existing town"
 # Checked by the owner of the continuous regional map, which knows the climate.
 const REASON_FROZEN: String = "Frozen ground: too cold to settle"
 
-# Free settlers may not found towns on land a kingdom holds (checked by the owner of the
-# continuous regional map, which knows the political map).
-static func kingdom_land_reason(kingdom_name: String) -> String:
-	return "Held by %s: free settlers cannot found here" % kingdom_name
-
 static func is_valid_founding_tile(tiles: Array, cities: Array[City], tile_pos: Vector2i, min_city_distance: int) -> bool:
 	var town_tiles: PackedVector2Array = PackedVector2Array()
 	for city: City in cities:
