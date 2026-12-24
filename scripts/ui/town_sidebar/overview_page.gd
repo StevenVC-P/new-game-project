@@ -105,6 +105,9 @@ static func get_homes(city: City) -> Array:
 		if counts[rung] > 0:
 			parts.append("%d %s" % [counts[rung], HomeLadder.NAMES[rung].to_lower()])
 	var blocks: Array = [{"kind": "heading", "text": "How families live", "note": ", ".join(parts)}]
+	if HomeNeeds.is_on(city):
+		var answers: Array = HomeNeeds.get_needs().map(func(need: String) -> String: return HomeNeeds.get_answer(need))
+		blocks.append({"kind": "expander", "id": "home_needs", "title": "What homes have", "blocks": [{"kind": "card", "title": "Need by need", "lines": HomeNeeds.get_lines(city), "muted": answers}]})
 	var needs: Array[Dictionary] = HomeLadder.get_needs(city)
 	if needs.is_empty():
 		blocks.append({"kind": "text", "text": "Every home has what it needs for now." if counts[HomeLadder.PROSPEROUS] < city.households.size() else "Every home is prosperous.", "tone": SP.TONE_GOOD})
@@ -221,6 +224,11 @@ static func get_summary(city: City) -> Array:
 		var value: String = "Enough" if status == "met" else ("Short" if status == "low" else "None to be had")
 		blocks.append({"kind": "status", "label": str(need.get("display_name", bucket)).replace("Household Goods", "House goods"), "value": value, "tone": tone, "detail": "%d in store, %d wanted" % [int(need.get("available", 0)), int(need.get("demand", 0))]})
 
+	# Arms in the town, families' own among them (TownArms).
+	if ProductLines.is_on(city) and (TownArms.get_defenders(city) > 0 or not TownArms.get_held(city).is_empty()):
+		var arms: Dictionary = TownArms.get_held(city)
+		blocks.append({"kind": "status", "label": "Arms", "value": "None" if arms.is_empty() else TownArms.list(arms), "tone": SP.TONE_CAUTION if arms.is_empty() else SP.TONE_NEUTRAL})
+
 	var construction: TownConstruction = city.construction
 	if construction.projects.is_empty():
 		blocks.append({"kind": "status", "label": "Building", "value": "No projects underway", "tone": SP.TONE_NEUTRAL})
@@ -294,6 +302,9 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	if city.defense.is_band_coming():
 		var days: int = maxi(0, city.defense.raid_day - city.construction.day)
 		var lines: Array = ["A band of %d is on the road, here in %d day%s. The town's guard is %d." % [city.defense.raid_strength, days, "" if days == 1 else "s", city.defense.get_guard()]]
+		var carried: Dictionary = TownArms.get_carried_now(city) if ProductLines.is_on(city) else {}
+		if not carried.is_empty():
+			lines.append("Those on guard carry %s." % TownArms.list(carried))
 		var buttons: Array = []
 		if city.defense.called_household_ids.is_empty():
 			buttons.append({"text": "Call the militia (M)", "action": {"action": "call_militia"}})

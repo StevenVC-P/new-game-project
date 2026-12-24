@@ -85,7 +85,7 @@ static func record_day(city: City) -> void:
 			WARM: not household.cold_today,
 			TOOLS: has_proper_work(city, household),
 			CLOTHING: wear_own(city, household) or keeps(city, household, CLOTHING, clothed.has(household.id)),
-			GOODS: keeps(city, household, GOODS, furnished.has(household.id)),
+			GOODS: keeps(city, household, GOODS, HomeNeeds.is_furnished(city, household) if HomeNeeds.is_on(city) else furnished.has(household.id)),
 		}
 		for need: String in had:
 			if had[need]:

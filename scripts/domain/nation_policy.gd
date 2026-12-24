@@ -36,7 +36,7 @@ const GOOD_YEARS: String = "good_years"
 # In ten: how often each kind of year comes.
 const EVENT_ODDS: Array[String] = [PEACE, PEACE, PEACE, PEACE, WAR, WAR, POOR_HARVEST, POOR_HARVEST, GOOD_YEARS, GOOD_YEARS]
 const EVENT_LINES: Dictionary = {
-	PEACE: "The nation is at peace.", WAR: "The nation is at war: it needs coin and tools.",
+	PEACE: "The nation is at peace.", WAR: "The nation is at war: it needs coin, tools and arms.",
 	POOR_HARVEST: "Harvests failed across the nation: it eases duties and buys up food.", GOOD_YEARS: "Good years: the nation's trade is thriving.",
 }
 
@@ -73,8 +73,11 @@ static func get_weight_of(policy: Dictionary) -> float:
 static func get_trader_wait(city: City) -> float:
 	return EconomyBalance.NATION_LICENCE_WAIT if NationCoin.is_on(city) and str(get_policy(city)["traders"]) == "licensed" else 1.0
 
+# What a nation at war seeks: tools, and arms of every kind with them.
+const ARMING: String = "tools"
+
 static func get_eagerness(policy: Dictionary, good: String) -> float:
-	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and good == str(policy["sought"]) else 1.0
+	return EconomyBalance.NATION_SOUGHT_PRICE if good != "" and (good == str(policy["sought"]) or (policy["sought"] == ARMING and TownArms.is_arms(good))) else 1.0
 
 static func is_crown_good(city: City, good: String) -> bool:
 	return good != "" and good == str(get_policy(city)["crown_good"])
@@ -193,7 +196,7 @@ static func describe_part(part: String, policy: Dictionary) -> String:
 		"foreign":
 			return {"free": "Any nation's coin may be spent.", "changed": "Foreign coin must be changed first: the crown keeps %d%%." % roundi(EconomyBalance.FOREIGN_CHANGE_FEE * 100.0), "barred": "No foreign coin may come in."}[value]
 		"sought":
-			return "The nation is buying up %s: towns pay more for it." % name_good(value) if value != "" else "The nation seeks no good above others."
+			return "The nation is buying up %s: towns pay more for it." % ("tools and arms" if value == ARMING else name_good(value)) if value != "" else "The nation seeks no good above others."
 	return ""
 
 static func get_lines(policy: Dictionary) -> Array[String]:

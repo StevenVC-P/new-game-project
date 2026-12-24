@@ -139,6 +139,8 @@ const GOOD_DISPLAY_NAMES: Dictionary = {
 	"clothing": "Clothing",
 	"wool": "Wool",
 	"pottery": "Pottery",
+	"weapons": "Swords",
+	"rams": "Battering Rams",
 	# C3a (meta "c3_iron"; IronLine): bar iron meets no need; the toolmaker works it into tools.
 	"iron": "Iron",
 }

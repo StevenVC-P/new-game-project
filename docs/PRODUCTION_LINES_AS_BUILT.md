@@ -4,7 +4,7 @@
 **Direction:** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md) (wood) and [PRODUCTION_LINES_MATERIALS.md](PRODUCTION_LINES_MATERIALS.md) (everything else).
 **Turn it on:** Esc, Town rules, "The product lines (trial, not yet balanced)". One way, for that town. It brings the iron line, cloth and pottery with it. In the harness: `--meta=product_lines`.
 
-## Fifteen workshops, 70 specialised buildings
+## Fifteen workshops, 75 specialised buildings
 
 Each building makes a family of goods, and its level limits which. The first upgrade gives a baseline workshop, which makes a little of everything. The next turns it into a specialised building (owner, 2026-12-22: "upgrades become specializations"). The list lives in `LineSpecialties`.
 
@@ -133,6 +133,37 @@ Owner, 2026-12-23: a mine can't be built without lumber to hold it up. Raising h
 | Brewhouse | 4 casks |
 | Oil Press | 2 beams |
 
+## What homes need
+
+Owner, 2026-12-24: separate the needs. With the lines on, "household goods" is seven needs, and a thing for one does nothing for another (`HomeNeeds`):
+
+| Need | Answered by |
+|---|---|
+| Table | treenware, pottery, glazed ware, metalware, cutlery, fine ware |
+| Light | candles, lamp oil |
+| Washing | buckets, soap |
+| Comfort | mats, baskets, blankets, furniture, tiles |
+| Treats | ale, cider, honey cakes, honey, wine |
+| Beauty | carved goods, glass, lacquerware, statues, jewellery |
+| Learning | books |
+
+Each home meets each need for itself: from its own goods, then the community's, then bought from a family with one to spare, for no more than a fifth of its purse or spare food. Things last from 15 days (honey cakes) to years (furniture). A home still counts as having household goods with **any one** of them (`HOME_NEEDS_FOR_GOODS`), so prosperity asks what it did before; what each need should do for families and culture is the owner's to decide. The Overview page lists homes with each. Clothing is still one need.
+
+## Military craft
+
+Owner, 2026-12-24: armour, weapons, siege (`TownArms`).
+
+| Made by | Goods |
+|---|---|
+| Weaponsmith (smith) | swords, spears |
+| Armourer (smith) | helmets, mail, plate armour |
+| Bowyer (hunter) | bows, arrows, crossbows |
+| Shield Maker, Siege Yard (joiner) | shields; ballistas, catapults, battering rams |
+| Quilter (weaver) | padded armour |
+| Leather Armourer (tanner) | leather armour |
+
+Spears, swords, shields and arrows can be made at a baseline workshop. The watch and the called militia carry the best the town holds, one of each kind, and guard the better for it; bows need arrows, and a kept watch post can man a ballista. A fight spends arrows and breaks part of the rest. A town makes what its defenders lack where bands can reach it, and stock to sell while its nation is at war, when towns pay 40% more for arms. Catapults and rams are only for sale: no town besieges anyone yet.
+
 ## How it behaves
 
 - **The level is the limit.** Hand work is free. A workshop is the upgrade the game already had. Specialising costs 16 wood and 3 tools, and needs a town of six homes and a family that knows its trade.
@@ -162,6 +193,10 @@ There were no matched runs with the lines off, so this says nothing about balanc
 Smoke only, five years, nobody leading, one run a town. On eight towns (three fertile valley, five balanced) people in year five came to 299, against 354 without the deposits and locks; four did as well or better, two did worse, and two died out either way. The first versions did far worse (146), which is why food is unlocked and nobody digs what no one can work.
 
 **No town in these runs opened a mine.** They were small, and few had both the minerals and a trade to use them. Mining is covered by the rules test only.
+
+### Separate needs and arms (2026-12-24)
+
+Six five-year towns on nation land, lines on, played by a simple stand-in: 288 people with the change and 246 before it, but one town that collapsed only before accounts for more than the whole gap (225 and 237 without it). Fewer homes were prosperous (21 against 29). Homes had comfort and treats almost everywhere, light and washing in a few towns, learning in hardly any, and nobody's table was set. None of these towns had a road, so no band came: arms in a fight are covered only by the test.
 
 ## Not built
 
