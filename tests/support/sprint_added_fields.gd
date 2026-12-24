@@ -21,7 +21,7 @@ const CITY: Array[String] = [
 const PROJECT: Array[String] = ["commission_id", "site_note"]
 const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "wood_plan", "wood_gap", "wood_plan_reason", "wood_work_camp", "wood_work_share", "wood_work_cutter", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds", "military_proficiency"]
 # The battles trial (TownBattle), on the town's defense.
-const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids"]
+const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids", "pays", "raid_kind", "tribute_day", "tradition", "camp", "march", "quiet_until"]
 
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:

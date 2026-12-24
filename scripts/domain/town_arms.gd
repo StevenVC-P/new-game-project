@@ -98,7 +98,7 @@ static func get_defenders(city: City) -> int:
 # some to sell while its nation is at war.
 static func get_wanted(city: City, good: String) -> int:
 	var arm: Dictionary = EconomyBalance.LINE_ARMS[good]
-	var wanted: int = int(arm["war_stock"]) if is_at_war(city) else 0
+	var wanted: int = (int(arm["war_stock"]) if is_at_war(city) else 0) + FightingTradition.get_spares(city, good)
 	var defenders: int = get_defenders(city)
 	if good == ARROWS:
 		return wanted + (defenders * EconomyBalance.ARMS_ARROWS_A_FIGHT * 2 if get_kind("bow").any(func(bow: String) -> bool: return ProductLines.get_stock(city, bow) > 0) else 0)

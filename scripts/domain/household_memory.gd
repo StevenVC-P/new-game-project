@@ -212,7 +212,8 @@ static func get_lessons(city: City, household: Household, kind: String, other: H
 		"battle":
 			var won: bool = bool(facets.get("won", false))
 			var cost: float = float(facets.get("cost", 0.0))
-			lessons.append(lesson("we stood for our own", "defenders", 1, (1.0 if won else 0.4) - 0.2 * cost + 0.5 * s.call("defenders") + 0.4 * s.call("honor_bound") + 0.3 * assertiveness))
+			var at_home: bool = bool(facets.get("defensive", true))
+			lessons.append(lesson("we stood for our own" if at_home else "we took the war to them", "defenders" if at_home else "conquerors", 1, (1.0 if won else 0.4) - 0.2 * cost + 0.5 * s.call("defenders") + 0.4 * s.call("honor_bound") + 0.3 * assertiveness))
 			lessons.append(lesson("those who fight well are safe", "martial", 1, (0.5 if won else 0.2) - 0.2 * cost + 0.6 * s.call("martial") + 0.4 * risk))
 			lessons.append(lesson("no store is worth a life", "peaceable", 1, 0.1 + 0.5 * cost + 0.6 * s.call("peaceable") + 0.3 * empathy - 0.5 * s.call("martial")))
 			lessons.append(lesson("better to give way and live", "pragmatic", 1, (0.0 if won else 0.5) + 0.3 * cost + 0.5 * s.call("pragmatic") - 0.5 * s.call("honor_bound") - 0.3 * risk))

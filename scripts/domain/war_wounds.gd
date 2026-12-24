@@ -66,7 +66,7 @@ static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionar
 
 static func roll_fate(cohort: Dictionary, broke: bool, rng: RandomNumberGenerator) -> String:
 	var roll: float = rng.randf()
-	var killed: float = EconomyBalance.BATTLE_KILLED * (1.0 - float(cohort["armour"])) * (EconomyBalance.BATTLE_KILLED_BROKEN if broke else 1.0)
+	var killed: float = EconomyBalance.BATTLE_KILLED * (1.0 - float(cohort["armour"])) * float(cohort["temper"]["killed"]) * (EconomyBalance.BATTLE_KILLED_BROKEN if broke else 1.0)
 	if roll < killed:
 		return "killed"
 	if roll < killed + EconomyBalance.BATTLE_SEVERE:
@@ -76,14 +76,14 @@ static func roll_fate(cohort: Dictionary, broke: bool, rng: RandomNumberGenerato
 static func name_fighter(grown_child: bool) -> String:
 	return "a grown child" if grown_child else "a parent"
 
-static func remember(city: City, household: Household, won: bool, fate: String) -> void:
+static func remember(city: City, household: Household, won: bool, fate: String, foe: String = "the bandits", defensive: bool = true) -> void:
 	if not city.social.enabled:
 		return
 	var cost: int = 2 if fate == "killed" else (1 if fate == "severe" or fate == "light" else 0)
-	var text: String = "It stood against the bandits and %s" % ("held" if won else "was beaten")
+	var text: String = "It stood against %s and %s" % [foe, "held" if won else "was beaten"]
 	if fate == "killed":
 		text += ", and lost one of its own"
-	HouseholdMemory.experience(city, household, "battle", text, null, {"won": won, "cost": cost, "defensive": true, "fair": 1, "major": fate == "killed" or fate == "severe"})
+	HouseholdMemory.experience(city, household, "battle", text, null, {"won": won, "cost": cost, "defensive": defensive, "fair": 1, "major": fate == "killed" or fate == "severe"})
 
 # One adult dies for good.
 static func kill(city: City, household: Household, grown_child: bool, how: String) -> void:
@@ -103,6 +103,17 @@ static func kill(city: City, household: Household, grown_child: bool, how: Strin
 	city.settlement.record("battle_death_%d_%d" % [household.id, city.construction.day], "%s of %s was %s" % [whom.capitalize(), city.get_household_label(household.id), how])
 	if household.working_adults <= 0:
 		city.end_household(household, "battle")
+
+# Away for a time, by this many days: at war for the nation, or on a march (Household.wounds, "serving"), so the
+# family is short its fighter as it would be of a wounded one.
+static func send_away(household: Household, days: int) -> void:
+	household.wounds.append({"days": days, "severe": false, "grown_child": sends_grown_child(household), "serving": true})
+
+static func is_away(household: Household) -> bool:
+	return household.wounds.any(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
+
+static func call_home(household: Household) -> void:
+	household.wounds = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
 
 # Each day the wounded mend.
 static func advance_day(city: City) -> void:
@@ -132,7 +143,9 @@ static func dies_of_wound(city: City, household: Household) -> bool:
 
 # "1 wounded, back at work in about 18 days"; "" when none is.
 static func describe(household: Household) -> String:
-	if household.wounds.is_empty():
-		return ""
-	var days: int = household.wounds.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
-	return "%d wounded, healed in about %d days" % [household.wounds.size(), days]
+	var away: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
+	var hurt: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
+	if hurt.is_empty():
+		return "" if away.is_empty() else "%d away with the fighters, back in about %d days" % [away.size(), int(away[0]["days"])]
+	var days: int = hurt.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
+	return "%d wounded, healed in about %d days" % [hurt.size(), days]

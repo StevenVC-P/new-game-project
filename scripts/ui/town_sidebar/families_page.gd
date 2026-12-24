@@ -152,6 +152,8 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 			lines.append("Knows: " + ", ".join(known))
 	if TownBattle.is_on(city) and MilitarySkill.describe(city, household) != "":
 		lines.append("In a fight: " + MilitarySkill.describe(city, household))
+	if TownBattle.is_on(city) and WarCulture.describe(household) != "":
+		lines.append("How it fights: " + WarCulture.describe(household))
 	if city.influence.enabled:
 		var outlook: Dictionary = FamilyInitiative.predict_improvement(city, household, true)
 		if str(outlook["outlook"]) != "":

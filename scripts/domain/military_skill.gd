@@ -124,19 +124,21 @@ static func choose_drilling(city: City, keepers: Array[int]) -> Array[int]:
 		defense.mustered_household_ids.clear()
 	elif day == 0:
 		defense.mustered_household_ids = defense.choose_militia()
+		var paid: bool = WarCulture.pay(city, defense.mustered_household_ids, EconomyBalance.WAR_PAY_MUSTER)
 		for household_id: int in defense.mustered_household_ids:
-			resent_muster(city.get_household_by_id(household_id))
+			resent_muster(city.get_household_by_id(household_id), paid)
 	for household_id: int in defense.mustered_household_ids:
 		var household: Household = city.get_household_by_id(household_id)
 		if household != null and not household.is_laid_up() and not chosen.has(household_id):
 			chosen.append(household_id)
 	return chosen
 
-# Families who prize their work or their rest resent the days; those of the shield go gladly.
-static func resent_muster(household: Household) -> void:
+# Families who prize their work or their rest resent the days; those of the shield go gladly,
+# and anyone will for pay but the peaceable.
+static func resent_muster(household: Household, paid: bool = false) -> void:
 	if HouseholdCharacter.get_strength(household, "shield") > 0 or HouseholdCharacter.get_strength(household, "martial") > 0:
 		return
-	if HouseholdCharacter.get_strength(household, "industrious") > 0 or HouseholdCharacter.get_strength(household, "leisurely") > 0:
+	if HouseholdCharacter.get_strength(household, "peaceable") > 0 or (not paid and (HouseholdCharacter.get_strength(household, "industrious") > 0 or HouseholdCharacter.get_strength(household, "leisurely") > 0)):
 		household.contentment = maxi(0, household.contentment - EconomyBalance.MILITARY_MUSTER_RESENTED)
 
 # One day's drill, each with the arm it would fight with, so long as the town holds it.
@@ -152,7 +154,7 @@ static func drill(city: City, household_ids: Array[int]) -> void:
 	var archers: int = 0
 	for fighter: Dictionary in fighters:
 		var household: Household = city.get_household_by_id(fighter["household_id"])
-		learn(city, household, str(ROLE_SKILLS.get(fighter["role"], "")), gain)
+		learn(city, household, str(ROLE_SKILLS.get(fighter["role"], "")), gain * NationArms.get_drill_pace(city, str(ROLE_SKILLS.get(fighter["role"], ""))))
 		learn(city, household, FORMATION, gain)
 		archers += 1 if int(fighter["ammo_use"]) > 0 else 0
 	TownArms.lose_in_fight(city, TownBattle.get_gear(fighters), archers * EconomyBalance.MILITARY_DRILL_ARROWS, EconomyBalance.MILITARY_DRILL_WEAR, "drilled")
