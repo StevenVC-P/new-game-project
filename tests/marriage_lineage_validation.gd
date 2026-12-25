@@ -154,11 +154,11 @@ func test_lineage_display_names_both_parents() -> void:
 	child.generation = 1
 	child.lifecycle_stage = Household.LIFECYCLE_NEWLYWED
 	var lines: Array[String] = LifecycleDisplayScript.get_lifecycle_lines(child, city)
-	_check(lines.has("Lineage: Child of Household 2 and Household 3, generation 1"), "lineage display should name both parent households, got " + str(lines))
+	_check(lines.has("Lineage: Child of %s and %s, generation 1" % [city.get_household_label(1), city.get_household_label(2)]), "lineage display should name both parent households, got " + str(lines))
 	child.second_parent_household_id = -1
 	child.spouse_from_outside = true
 	lines = LifecycleDisplayScript.get_lifecycle_lines(child, city)
-	_check(lines.has("Lineage: Child of Household 2 and a spouse from outside, generation 1"), "lineage display should mention an outside spouse, got " + str(lines))
+	_check(lines.has("Lineage: Child of %s and a spouse from outside, generation 1" % city.get_household_label(1)), "lineage display should mention an outside spouse, got " + str(lines))
 
 # --- helpers ---
 

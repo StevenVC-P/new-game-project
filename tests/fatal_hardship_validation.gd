@@ -107,7 +107,7 @@ func test_deaths_are_told() -> void:
 	household.total_population = household.working_adults + household.get_total_child_count()
 	HouseholdMortality.die(city, household, HouseholdMortality.COLD, 0)
 	var lines: String = str(city.settlement.chronicle)
-	_check(lines.contains("died of cold") and lines.contains("Household %d" % household.id), "the chronicle tells it: %s" % lines)
+	_check(lines.contains("died of cold") and lines.contains(city.get_household_label(household.id)), "the chronicle tells it: %s" % lines)
 	_check(household.economy_note.contains("died of the cold"), "and the family's note: %s" % household.economy_note)
 	_check(int(city.hardship_deaths.get("cold", 0)) == 1 and household.hardship_deaths == 1, "and it is counted by cause")
 

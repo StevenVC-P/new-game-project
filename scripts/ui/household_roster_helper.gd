@@ -13,7 +13,7 @@ static func get_lines(city: City) -> Array[String]:
 		lines.append(get_line(city, household))
 	return lines
 
-# "Household 3: farm, housed, secure; wants its field fenced; very cautious, communal labor; trusts
+# "Edda Harrow: farm, housed, secure; wants its field fenced; very cautious, communal labor; trusts
 # the gathering."
 static func get_line(city: City, household: Household) -> String:
 	var parts: Array[String] = []
@@ -28,7 +28,7 @@ static func get_line(city: City, household: Household) -> String:
 		parts.append(brief)
 	if household.trust != 0:
 		parts.append(describe_trust(household))
-	return city.get_household_label(household.id).replace("Household ", "H") + ": " + "; ".join(parts)
+	return city.get_household_label(household.id) + ": " + "; ".join(parts)
 
 static func describe_trust(household: Household) -> String:
 	if household.trust >= 2:

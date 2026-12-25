@@ -93,7 +93,7 @@ static func die(city: City, household: Household, cause: String, city_index: int
 	var doing: String = "gathering %s" % household.secondary_activity if household.secondary_activity != "" else "no side work"
 	city.log_household_lifecycle_event(city_index, household.id, "HardshipDeath", "cause=%s who=%s months=%d larder=%.1f side_work=%s hardship=%d" % [cause, who.replace(" ", "_"), months, household.larder, doing.replace(" ", "_"), household.hardship_points])
 	var whom: String = who.substr(0, 1).to_upper() + who.substr(1)
-	city.settlement.record("death_%d_%d" % [household.id, city.construction.day], "%s of Household %d died of %s" % [whom, household.id, cause])
+	city.settlement.record("death_%d_%d" % [household.id, city.construction.day], "%s of %s died of %s" % [whom, city.get_household_label(household.id), cause])
 	household.economy_note = "%s died of fever" % whom if cause == FEVER else "%s died of %s after %d hard months" % [whom, "hunger" if cause == HUNGER else "the cold", months]
 	household.economy_note_day = city.construction.day
 	return household.working_adults <= 0

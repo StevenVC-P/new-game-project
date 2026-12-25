@@ -1275,9 +1275,9 @@ func get_household_preference_for_building(house_index: int) -> String:
 func get_household_label(household_id: int) -> String:
 	var household: Household = get_household_by_id(household_id)
 	if household == null:
-		return "Household ?"
+		return "A family gone from here" if household_id < 0 else "%s, now gone" % FamilyNames.pick(FamilyNames.HEADS, self, household_id, "head")
 
-	return "Household " + str(household.id + 1)
+	return FamilyNames.get_full(self, household)
 
 func get_assigned_building_ids_for_house(house_index: int) -> Array[int]:
 	update_household_assignments()

@@ -1130,12 +1130,12 @@ static func get_recent_decisions(city: City, count: int = RECENT_DECISIONS) -> A
 				text = text.left(text.find(" ("))
 			var entry: Dictionary = by_text.get(text, {"day": int(note[1]), "ids": [], "text": text})
 			entry["day"] = maxi(int(entry["day"]), int(note[1]))
-			(entry["ids"] as Array).append(household.id + 1)
+			(entry["ids"] as Array).append(household.id)
 			by_text[text] = entry
 	var entries: Array[Dictionary] = []
 	for entry: Dictionary in by_text.values():
 		var ids: Array = entry["ids"]
-		entry["who"] = ("Household %d" % ids[0]) if ids.size() == 1 else "Households " + ", ".join(ids.map(func(id: int) -> String: return str(id)))
+		entry["who"] = ", ".join(ids.slice(0, 3).map(func(id: int) -> String: return city.get_household_label(id))) + (" and %d more" % (ids.size() - 3) if ids.size() > 3 else "")
 		entry["when"] = days_ago(today - int(entry["day"]))
 		entries.append(entry)
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) > int(b["day"]))
