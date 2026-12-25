@@ -16,13 +16,10 @@ static func build(context: Dictionary) -> Array:
 	var city: City = context["city"]
 	var blocks: Array = []
 	blocks.append(get_stage_card(city))
-	blocks.append({"kind": "heading", "text": "Settlement"})
-	blocks.append_array(get_summary(city))
-	if HomeLadder.is_on(city):
-		blocks.append_array(get_homes(city))
-	if HouseholdEffort.is_on(city) and not city.households.is_empty():
-		blocks.append(get_effort_card(city))
-
+	var tale: Dictionary = YearTale.get_card(city)
+	if not tale.is_empty():
+		blocks.append({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]})
+	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
 	if attention.is_empty():
@@ -41,6 +38,13 @@ static func build(context: Dictionary) -> Array:
 	for notice: Dictionary in TownCommissions.get_notices(city):
 		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
 
+	blocks.append({"kind": "heading", "text": "Settlement"})
+	blocks.append_array(get_summary(city))
+	if HomeLadder.is_on(city):
+		blocks.append_array(get_homes(city))
+	if HouseholdEffort.is_on(city) and not city.households.is_empty():
+		blocks.append(get_effort_card(city))
+
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))
 
@@ -52,6 +56,9 @@ static func build(context: Dictionary) -> Array:
 		for line: String in chronicle:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
+	var years: Array = YearTale.get_past(city)
+	if not years.is_empty():
+		blocks.append({"kind": "expander", "id": "overview_years", "title": "Years past (%d)" % years.size(), "blocks": years})
 	if TownCommissions.retires_placement(city):
 		ask_instead_of_placing(city, blocks)
 	return blocks
@@ -370,6 +377,11 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	for petition: Dictionary in TownPetitions.get_cards(city):
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
 		cards.append(make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]))
+
+	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
+	# or its woods are going, or their rule is broken (CommonWoods).
+	for call: Dictionary in CommonCall.get_cards(city) + WagonTrain.get_cards(city) + CommonWoods.get_cards(city) + CommonFields.get_cards(city):
+		cards.append(make_card(90 if bool(call["alert"]) else 60, SP.TONE_ALERT if bool(call["alert"]) else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
 
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])

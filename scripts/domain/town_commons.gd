@@ -219,17 +219,26 @@ static func advance_month(city: City) -> void:
 		"food": get_reserve(city) + EconomyBalance.GRANT_KEEPS_DAYS * city.get_food_consumption_for_population(city.get_total_population()),
 		"wood": int(ceil(TownFuel.get_need_over(city, EconomyBalance.GRANT_KEEPS_DAYS))),
 	}
+	var granted: bool = false
 	for good: String in keeps.keys():
 		var surplus: int = TownLedger.get_community(city, good) - int(keeps[good])
 		var each: int = int(floor(float(surplus) * EconomyBalance.GRANT_SHARE / float(recipients.size())))
 		if each <= 0:
 			continue
+		granted = true
 		for household: Household in recipients:
 			TownLedger.set_share(household, good, TownLedger.get_share(household, good) + each)
 			city.commons_granted[good] = int(city.commons_granted.get(good, 0)) + each
+	if not granted:
+		return
+	# A share every family gets favours no one: what they judge is sharing alike itself.
+	if city.commons_grants == GRANTS_EQUAL:
+		city.social.judge_equal_share()
+		return
 	for household: Household in recipients:
-		household.grants_received += 1
-		city.social.judge_distribution(household, "a grant from the commons")
+		city.social.count_grant(household)
+	for household: Household in recipients:
+		city.social.judge_distribution(household, "a grant from the commons", null, true)
 
 static func set_reserve_days(city: City, days: int) -> void:
 	if EconomyBalance.COMMONS_RESERVE_STEPS.has(days):

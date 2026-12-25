@@ -184,6 +184,16 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/essentials_first_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_load_validation.gd
 
+# The middle years (docs/MIDDLE_YEARS.md): calls on families' stores, the wagon train, the woods' rule. The divergence
+# check's led_wise player takes --meta=calls_ask|calls_buy|calls_levy|calls_judged, wagons|wagons_rash,
+# woods_coppice|woods_plant (and woods_lax); screenshots: tests/visual/middle_years_capture.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/common_call_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/wagon_train_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/common_woods_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/year_tale_validation.gd
+# and all four across a save: a town saved mid-story plays on as the one never saved
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/middle_years_save_validation.gd
+
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd

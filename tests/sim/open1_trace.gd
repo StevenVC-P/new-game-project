@@ -23,6 +23,14 @@ static func describe_families(city: City) -> Array:
 		})
 	return rows
 
+# Households by life stage, and hands: whether a town is dying out rather than starving.
+static func ages(city: City) -> Dictionary:
+	var stages: Dictionary = {"hands": 0}
+	for household: Household in city.households:
+		stages[household.lifecycle_stage] = int(stages.get(household.lifecycle_stage, 0)) + 1
+		stages["hands"] = int(stages["hands"]) + (1 if household.labor_capacity > 0 else 0)
+	return stages
+
 static func describe_sites(city: City) -> Array:
 	return city.construction.projects.map(func(p: ConstructionProject) -> String: return "%s for %d needs %s" % [p.building_type, p.claimant_household_id, str(p.get_remaining_materials())])
 
@@ -89,6 +97,14 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"here_hh_people": here, "gone_hh_since_last_month": gone,
 		"cover_months": tools_outlook["cover_months"], "balance": tools_outlook["balance"], "per_maker": tools_outlook["per_maker"],
 		"tools_outlook": tools_outlook,
+		"cards": SidebarOverviewPage.get_attention(city).map(func(card: Dictionary) -> String: return str(card["title"])),
+		"ages": ages(city), "deaths": {"hunger": int(city.hardship_deaths.get("hunger", 0)), "cold": int(city.hardship_deaths.get("cold", 0))}, "family_short_days": city.influence.household_short_days,
+		"calls": (city.common_calls.get("log", []) as Array).filter(func(entry: Dictionary) -> bool: return city.construction.day - int(entry["day"]) < Calendar.DAYS_PER_MONTH),
+		"road": (city.wagon_train.get("road", {}) as Dictionary).duplicate(), "wagon_news": (city.wagon_train.get("news", {}) as Dictionary).get("lines", []),
+		"food_work": describe_food_work(city),
+		"woods": CommonWoods.get_outlook(city), "woods_rule": CommonWoods.get_rule(city), "woods_breakers": CommonWoods.get_breakers(city).size(), "planted": int(city.common_woods.get("planted", 0)),
+		"spare_wood": city.households.reduce(func(total: int, h: Household) -> int: return total + CommonCall.get_spare(city, h, "wood"), 0),
+		"market": describe_market(city),
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),
@@ -96,8 +112,88 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"empty_houses": city.get_empty_house_building_ids().size(),
 	}
 
+# The market in a town with a coin (CoinMarket): the last market day's deals by how they were paid, prices in
+# food, and what families would offer and want today, {good: [units, families]}; the share of families
+# holding no spare good, no coin and no food to deal with, all of them and those short of food this month.
+# Only reads.
+static func describe_market(city: City) -> Dictionary:
+	if not NationCoin.is_on(city) or not TownMarket.is_on(city):
+		return {}
+	var supply: Dictionary = {}
+	var by_family: Dictionary = {}
+	for household: Household in city.households:
+		by_family[household.id] = CoinMarket.get_offers(city, household)
+		tally(supply, by_family[household.id])
+	var wanted: Dictionary = {}
+	var short: int = 0
+	var bare: int = 0
+	var bare_short: int = 0
+	var purses: Array[int] = []
+	for household: Household in city.households:
+		tally(wanted, CoinMarket.get_wants(city, household, supply))
+		var purse: int = NationCoin.get_purse(household)
+		purses.append(purse)
+		var has_nothing: bool = purse <= 0 and not (by_family[household.id] as Dictionary).values().any(func(units: int) -> bool: return units > 0)
+		var hungry: bool = CoinMarket.is_hungry(household)
+		short += 1 if hungry else 0
+		bare += 1 if has_nothing else 0
+		bare_short += 1 if has_nothing and hungry else 0
+	purses.sort()
+	return {
+		"last": city.market_last.duplicate(true), "prices": city.market_prices.duplicate(), "deals": (city.nation.get("month", {}) as Dictionary).duplicate(),
+		"food_price": snappedf(CoinMarket.get_food_price(city), 0.01), "coin": city.nation.get("value", 0.0), "offered": supply, "wanted": wanted, "purses": purses,
+		"hungry": short, "bare": bare, "hungry_bare": bare_short, "bought_hungry": int(city.nation.get("bought_hungry", 0)), "sold_hungry": city.market_emergency_sales,
+	}
+
+static func tally(into: Dictionary, goods: Dictionary) -> void:
+	for good: String in goods:
+		if int(goods[good]) > 0:
+			var sum: Array = into.get(good, [0, 0])
+			into[good] = [int(sum[0]) + int(goods[good]), int(sum[1]) + 1]
+
 static func append(path: String, line: Dictionary) -> void:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	file.seek_end()
 	file.store_line(JSON.stringify(line))
 	file.close()
+
+# What each food workplace's output is multiplied by today (City.apply_building_output_modifiers), a mean over
+# the workplaces of each kind, so a fall in food per family can be put down to its cause.
+static func describe_food_work(city: City) -> Dictionary:
+	var kinds: Dictionary = {}
+	for building: Building in city.buildings:
+		var base: String = BuildingTiers.get_base_type(building.type)
+		if not building.has_worker() or not base in [Building.BUILDING_FARM, Building.BUILDING_FISHER, Building.BUILDING_HUNTER]:
+			continue
+		var household: Household = city.get_household_by_id(building.assigned_household_id)
+		if household == null:
+			continue
+		var fertile: int = 0
+		for y in range(building.tile.y, building.tile.y + building.size.y):
+			for x in range(building.tile.x, building.tile.x + building.size.x):
+				fertile += 1 if city.local_map[y][x].get("is_fertile", false) == true else 0
+		var parts: Dictionary = {
+			"base": city.get_base_building_output_amount(building.type),
+			"adults": city.get_family_labor_factor(household),
+			"time": city.get_work_time_factor(building),
+			"skill": HouseholdEconomy.get_output_factor(city, household, building.type),
+			"home": HomeLadder.get_output_factor(city, household),
+			"effort": HouseholdEffort.get_output_factor(city, household),
+			"trample": 1.0 - city.logistics.get_field_trample_loss(building),
+			"soil": city.land.get_field_yield(building.tile, building.size),
+			"fertile_part": float(fertile) / float(building.size.x * building.size.y),
+			"reach": 1.0 if base == Building.BUILDING_FARM else city.land.get_reach_factor(building),
+			"values": 0.01 * float(city.get_worker_output_percent(building)),
+			"upkeep": 0.01 * float(building.maintenance_level),
+			"by_hand": 1.0 if building.is_working_by_hand() else 0.0,
+		}
+		var row: Dictionary = kinds.get(base, {"n": 0})
+		row["n"] = int(row["n"]) + 1
+		for part: String in parts:
+			row[part] = float(row.get(part, 0.0)) + float(parts[part])
+		kinds[base] = row
+	for base: String in kinds:
+		for part: String in kinds[base]:
+			if part != "n":
+				kinds[base][part] = snappedf(float(kinds[base][part]) / float(kinds[base]["n"]), 0.001)
+	return kinds

@@ -102,6 +102,16 @@ var iron_line_stage: int = 0
 var product_lines: Dictionary = {}
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
+# The player's calls on the families' stores (CommonCall): empty until one is answered.
+var common_calls: Dictionary = {}
+# The wagons sent to the market town (WagonTrain): empty until the player plans one.
+var wagon_train: Dictionary = {}
+# The town's rule for its woods (CommonWoods): empty while they are felled freely.
+var common_woods: Dictionary = {}
+# The town's way with its fields (CommonFields).
+var common_fields: Dictionary = {}
+# What the year has come to so far, and the years told (YearTale): empty while it is off.
+var year_tale: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -1128,12 +1138,15 @@ func tick():
 	woodland.advance_day()
 	farmland.advance_day()
 	trade.advance_day()
+	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
+	FamilyCarts.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
+	YearTale.advance_day(self)
 
 	resolve_soft_needs()
 	HomeLadder.record_day(self)
@@ -1537,6 +1550,11 @@ func skips_work_today(household_id: int) -> bool:
 	# A family whose hearth went cold loses some days too (TownFuel).
 	if TownFuel.skips_work(self, household):
 		return true
+	# Spring planting, where the town's rule for its woods asks it.
+	if not common_woods.is_empty() and CommonWoods.is_planting(self, household):
+		return true
+	if not common_fields.is_empty() and CommonFields.is_carting(self, household):
+		return true
 	if not should_skip_for_food_shortage():
 		return false
 	if not HouseholdEconomy.is_on(self):
@@ -1745,6 +1763,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= land.get_output_factor(building)
 	# Ploughs, boats, carts and the rest of the town's gear (ProductLines; 1 off).
 	family_output *= ProductLines.get_gear_factor(self, building)
+	# One of the family away with its cart (FamilyCarts).
+	family_output *= FamilyCarts.get_hands_left(self, household)
 	# A family called up to the militia leaves its work until the band is dealt with.
 	if defense.is_called_up(building.assigned_household_id):
 		family_output = 0.0

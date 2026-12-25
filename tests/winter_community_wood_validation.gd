@@ -281,6 +281,7 @@ func test_donate() -> void:
 	judged.social.enabled = true
 	var favoured: Household = judged.households[1]
 	favoured.grants_received = 3
+	favoured.grant_days = [judged.construction.day, judged.construction.day, judged.construction.day]
 	var reply: Dictionary = WinterOptions.donate(judged, favoured)
 	_check(bool(reply["ok"]) and int(reply["resented"]) > 0, "with social life on a gift to a family already favoured is resented (%d)" % int(reply["resented"]))
 	_check(WinterOptions.get_count(judged, "gifts_resented") == int(reply["resented"]), "and the tally keeps the judgments")

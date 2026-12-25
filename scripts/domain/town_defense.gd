@@ -159,7 +159,7 @@ func get_guard() -> int:
 
 # Away from its work, with the militia or at drill.
 func is_called_up(household_id: int) -> bool:
-	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id))
+	return household_id >= 0 and (called_household_ids.has(household_id) or drilling_household_ids.has(household_id) or WagonTrain.is_away(city, household_id))
 
 # The player's military choices, from the Community page and the band's card: {"drill": stance}, {"musters": bool},
 # {"pays": bool}, {"buy_off": true} {"summons": answer}
@@ -238,7 +238,7 @@ func choose_militia() -> Array[int]:
 			keepers.append(building.assigned_household_id)
 	var candidates: Array[Household] = []
 	for household: Household in city.households:
-		if not keepers.has(household.id) and not household.is_laid_up() and not WarWounds.is_away(household):
+		if not keepers.has(household.id) and not household.is_laid_up() and not WarWounds.is_away(household) and not WagonTrain.is_away(city, household.id):
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
 	var chosen: Array[int] = []

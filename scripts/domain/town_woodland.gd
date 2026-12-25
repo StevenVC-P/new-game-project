@@ -165,9 +165,9 @@ func protect_block(from: Vector2i, to: Vector2i) -> int:
 func is_protected(tile: Vector2i) -> bool:
 	return protected.has(tile)
 
-# Woods a woodcutter may fell: wooded and not kept.
+# Woods a woodcutter may fell: wooded, not kept, and no stool still growing (CommonWoods).
 func is_fellable(tile: Vector2i) -> bool:
-	return is_wooded(tile) and not protected.has(tile)
+	return is_wooded(tile) and not protected.has(tile) and CommonWoods.is_ready(tile_data(tile))
 
 # --- Timber ------------------------------------------------------------------------------------
 
@@ -186,7 +186,7 @@ func get_felling_factor(building: Building) -> float:
 	var target: Vector2i = get_cutting_target(building)
 	if target.x < 0:
 		return 0.0
-	return get_distance_factor(TownLogistics.center_tile(building.tile, building.size), target)
+	return get_distance_factor(TownLogistics.center_tile(building.tile, building.size), target) * CommonWoods.get_pace(city, building)
 
 static func get_distance_factor(origin: Vector2i, target: Vector2i) -> float:
 	var distance: float = Vector2(target - origin).length()
@@ -233,7 +233,7 @@ func take_timber(building: Building, amount: int) -> int:
 		var target: Vector2i = get_cutting_target(building)
 		if target.x < 0:
 			break
-		taken += cut_from(target, amount - taken)
+		taken += cut_from(target, amount - taken, CommonWoods.spares(city, building))
 	return taken
 
 # Up to `amount` timber from the trees a family may cut nearest its home, within `reach` tiles.
@@ -255,7 +255,7 @@ func take_timber_near(home: Vector2i, reach: int, amount: int) -> int:
 						best = tile
 		if best.x < 0:
 			break
-		taken += cut_from(best, amount - taken)
+		taken += cut_from(best, amount - taken, CommonWoods.is_coppiced(city))
 	return taken
 
 # Trees a family may cut within `reach` tiles of `home` (the square take_timber_near searches): kept woods
@@ -268,12 +268,16 @@ func count_fellable_near(home: Vector2i, reach: int) -> int:
 				count += 1
 	return count
 
-func cut_from(tile: Vector2i, amount: int) -> int:
+# A tile with no timber left falls, or, cut above the root (`spares`), grows again from the stool.
+func cut_from(tile: Vector2i, amount: int, spares: bool = false) -> int:
 	var data: Dictionary = tile_data(tile)
 	var timber: int = get_timber(data)
 	var cut: int = mini(amount, timber)
 	data["timber"] = timber - cut
-	if timber - cut <= 0:
+	if timber - cut <= 0 and spares and not marked.has(tile):
+		data[CommonWoods.STOOL] = true
+		land_version += 1
+	elif timber - cut <= 0:
 		fell(tile)
 		land_version += 1
 		city.logistics.mark_layout_changed()
@@ -283,7 +287,7 @@ func cut_from(tile: Vector2i, amount: int) -> int:
 func grow_timber() -> void:
 	for row: Array in city.local_map:
 		for data: Dictionary in row:
-			if data.get("has_trees", false) == true and data.has("timber") and int(data["timber"]) < EconomyBalance.TIMBER_PER_TILE:
+			if data.get("has_trees", false) == true and data.has("timber") and int(data["timber"]) < EconomyBalance.TIMBER_PER_TILE and not data.has(CommonWoods.STOOL):
 				data["timber"] = mini(EconomyBalance.TIMBER_PER_TILE, int(data["timber"]) + EconomyBalance.TIMBER_GROWTH_PER_YEAR)
 
 func get_standing_timber() -> int:
@@ -444,6 +448,8 @@ func advance_day() -> void:
 	if today == 1:
 		grow_timber()
 		choose_spring_spread()
+	if CommonWoods.advance_day(city):
+		changed = true
 	if grow_scheduled(today):
 		changed = true
 	if changed:
@@ -526,6 +532,7 @@ func fell(tile: Vector2i) -> void:
 	if protected.has(tile):
 		return
 	tile_data(tile)["has_trees"] = false
+	tile_data(tile).erase(CommonWoods.STOOL)
 	marked.erase(tile)
 	cutting.erase(tile)
 	felled_count += 1

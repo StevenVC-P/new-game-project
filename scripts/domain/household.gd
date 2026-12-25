@@ -224,6 +224,8 @@ var help_given: int = 0
 var help_received: int = 0
 var recognized: int = 0
 var grants_received: int = 0
+# The days of those within the last year (TownSocial.count_grant): what others hold against it.
+var grant_days: Array = []
 # The household's latest dealing with others and why (TownSocial), and the day of it.
 var social_note: String = ""
 var social_note_day: int = -1

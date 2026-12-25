@@ -58,6 +58,24 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# Good land (TownLand.GOOD_LAND): what a field gives with no farmland under it, and what a whole field of
+# new farmland adds. Judged before any comparison: fields had farmland under half their ground on the mean
+# (12 towns, 2026-12-25) and gave in full, so half a field of it still gives about what it did.
+const POOR_FIELD_YIELD: float = 0.5
+const FARMLAND_YIELD: float = 0.9
+# The town's way with its fields (CommonFields). Judged before any comparison: beans in part of a field
+# give an eighth less food and tire it half as fast, so it settles near 0.77 for 0.62 (0.68 in food), ahead
+# from about the fourth year; with muck near 0.85 (0.75 in food), for a week or so of every hand.
+const BEANS_YIELD: float = 0.88
+const BEANS_TIRING: float = 0.5
+const MUCK_RECOVERY_FACTOR: float = 1.75
+const MUCK_DAYS: int = 8
+const MUCK_FIELDS_PER_FAMILY: float = 0.6
+# A family with no lean either way takes up the town's rule; one this much worse off than those it can see
+# comes round by itself; and the soil at which the town begins to talk about it.
+const FIELDS_HEED: float = 0.0
+const FIELDS_SEEN_BETTER: float = 0.08
+const FIELDS_WARN_SOIL: float = 0.85
 # Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
 # worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
 # carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
@@ -605,6 +623,22 @@ const COIN_STALLS_VISITED: int = 8
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
 const TRADE_TOWNS_KNOWN: int = 6
 const TRADE_TILES_PER_DAY: float = 30.0
+# Families' own carts to other towns for food (FamilyCarts). A family goes when its own food and its part of
+# the common store won't last FAMILY_CART_OWN_DAYS, or the whole town's FAMILY_CART_TOWN_DAYS. A cart holds
+# goods worth FAMILY_CART_WORTH food at most, and doesn't go for less than FAMILY_CART_LEAST.
+const FAMILY_CART_THINKS_DAYS: int = 7
+const FAMILY_CART_OWN_DAYS: float = 40.0
+const FAMILY_CART_TOWN_DAYS: float = 30.0
+const FAMILY_CART_WORTH: float = 150.0
+const FAMILY_CART_LEAST: int = 15
+# Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
+# judge_equal_share): it costs more with those against it than it wins with those for it.
+const EQUAL_SHARE_WELCOMED: float = 0.1
+const EQUAL_SHARE_RESENTED: float = 0.2
+# Help from the common stores is held against a family for a year (TownSocial.FAIR_RELIEF); this many
+# times within it is taken in good part when it was needed.
+const GRANT_REMEMBERED_DAYS: int = 360
+const RELIEF_BORNE: int = 2
 # Days between traders on foot to a town with no road or river out.
 const TRADE_PEDLAR_INTERVAL_DAYS: int = 60
 # What a town of TRADE_USUAL_PEOPLE wants in stock of each good, in food's worth; it settles at more of
@@ -617,6 +651,10 @@ const TRADE_STOCK_BY_LEAN: Dictionary = {"plenty": 2.5, "usual": 1.0, "scarce": 
 const TRADE_STOCK_DRIFT: float = 0.25
 # The most of its stock a town parts with at once, and what it must gain on a deal.
 const TRADE_STOCK_PART: float = 0.5
+# What other towns would buy, in a family's choice of work (OutsideDemand): the pull of work earning
+# twice a farm's food there, and how much more food than it eats a town grows before food is for sale.
+const OUTSIDE_DEMAND_WEIGHT: float = 2.0
+const OUTSIDE_FOOD_RATIO: float = 1.25
 const TRADE_PARTNER_GAIN: float = 1.1
 const TRADE_STEP_WORTH: float = 15.0
 # Offers that come in: how many stand at once, the monthly chance of one, how long it stands, what it is
@@ -637,6 +675,96 @@ const TRADE_LOTS_SHOWN: int = 8
 const LEVY_SHARE: float = 0.25
 const LEVY_WAIT_DAYS: int = 90
 const LEVY_GRUDGE: float = 0.5
+# A call on the families' stores (CommonCall). What the common store should hold: days of the toolmakers'
+# wood, and of the town's eating while families go hungry. When it is raised: units worth the trouble, the
+# families it takes, the days before a good is raised again once answered or left, and how long its news shows.
+const CALL_WOOD_DAYS: int = 60
+const CALL_FOOD_DAYS: int = 15
+const CALL_WORTH_ASKING: int = 15
+const CALL_LEAST_FAMILIES: int = 5
+const CALL_WAIT_DAYS: int = 45
+const CALL_LEAVE_DAYS: int = 90
+const CALL_NEWS_DAYS: int = 10
+# Asked, the part of its spare goods a family gives: this, more for each step its ways and its trust lean
+# toward giving, less for each time families were asked in the year.
+const CALL_ASK_PART: float = 0.35
+const CALL_ASK_LEAN: float = 0.1
+const CALL_ASK_WEARS: float = 0.08
+const CALL_ASK_LEAST: float = 0.1
+const CALL_ASK_MOST: float = 0.8
+const CALL_GIVER_STANDING: float = 0.5
+const CALL_REFUSER_STANDING: float = 0.2
+# Bought: the part of their spare goods families sell, over the market's price, from the community's food
+# beyond the days it keeps, and the trust a fair price earns.
+const CALL_BUY_PART: float = 0.6
+const CALL_BUY_OVER: float = 1.1
+const CALL_BUY_KEEPS_DAYS: int = 20
+const CALL_BUY_TRUST: float = 0.1
+# Levied: the part taken of what a family holds beyond half its own keep, and the part it hides: this
+# much for one that neither trusts nor distrusts, more with distrust and with each levy in the year.
+const CALL_LEVY_PART: float = 0.4
+const CALL_HIDE: float = 0.12
+const CALL_HIDE_MOST: float = 0.75
+# The wagon train (WagonTrain): a wagon's load either way, the families for each wagon a town can send and
+# the most it sends, the days there and back by the town's link, and how winter and mud slow it.
+const WAGON_LOAD: int = 240
+const WAGON_FAMILIES_EACH: int = 8
+const WAGON_MOST: int = 6
+const WAGON_DAYS: Dictionary = {"crossroads": 14, "road": 18, "river": 16, "": 30}
+const WAGON_WINTER_SLOWS: float = 1.5
+const WAGON_MIRED_DAYS: int = 6
+const WAGON_REST_DAYS: int = 30
+# What the market town pays of a good's worth, less as more of it is sold there in a year (half once this
+# much worth has been), and what a bargainer adds for each step of its ways.
+const WAGON_PRICE: float = 0.75
+const WAGON_GLUT_WORTH: float = 5000.0
+const WAGON_BARGAIN: float = 0.08
+const WAGON_BARGAIN_MOST: float = 0.24
+# What the community keeps back, in days; the least worth a journey; the part of that keep under which a
+# good is lacking.
+const WAGON_KEEPS_FOOD_DAYS: int = 60
+const WAGON_KEEPS_WOOD_DAYS: int = 60
+const WAGON_KEEPS_TOOLS_DAYS: int = 180
+# Tools go only while the town makes what it wears out, or has this many months of them.
+const WAGON_KEEPS_TOOLS_MONTHS: float = 36.0
+const WAGON_LEAST_WORTH: float = 120.0
+const WAGON_LACKS_BELOW: float = 0.4
+# The road: how often robbers stop one wagon, more where there is no road, and what they take; how often a
+# leader that keeps what it can does, and how much; how often one that distrusts the leaders never returns;
+# a lucky market's gain; the wagon families' due, and the trust and standing a journey earns.
+const WAGON_DANGER: float = 0.12
+const WAGON_WILD_ROAD: float = 1.6
+const WAGON_ROBBED: float = 0.4
+const WAGON_SKIMS: float = 0.5
+const WAGON_SKIMMED: float = 0.2
+const WAGON_VANISHES: float = 0.35
+const WAGON_LUCK: float = 1.25
+const WAGON_DUE: float = 0.1
+const WAGON_TRUST: float = 0.25
+const WAGON_STANDING: float = 0.5
+# The town's woods (CommonWoods). Coppiced: the pace of the work, the timber a stool puts on in a year, the
+# least worth cutting and the most it grows to. A cutter's year (about 1,200 wood) then needs some 40 tiles.
+const COPPICE_PACE: float = 0.9
+const COPPICE_GROWTH_PER_YEAR: int = 30
+const COPPICE_READY: int = 60
+const COPPICE_FULL: int = 90
+# Planting: the days each family gives in spring, and the tiles it plants.
+const PLANTING_DAYS: int = 6
+const PLANTED_PER_FAMILY: int = 3
+# Keeping the rule: how far a family with no leaning either way keeps it, what letting a breaker pass takes
+# off every family's keeping of it (and a fine gives back) and the most of that, how often breakers are
+# looked for, the days a talk and a fine hold, the fine in food and what it costs in trust.
+const WOODS_HEED: float = 0.5
+const WOODS_SLACK_STEP: float = 0.5
+const WOODS_SLACK_MOST: float = 3.0
+const WOODS_WATCH_DAYS: int = 90
+const WOODS_TALK_DAYS: int = 180
+const WOODS_FINE_DAYS: int = 360
+const WOODS_FINE: int = 40
+const WOODS_FINE_GRUDGE: float = 0.75
+# The woods are raised when they would last under this many years; put off, not again for these days.
+const WOODS_WARN_YEARS: float = 5.0
+const WOODS_QUIET_DAYS: int = 360
 # A nation's policies (NationPolicy): the metal left in a light coin, the coin its towns hold against what
 # they want by how much is struck, how much longer between traders when they need licences, what towns pay
 # over the usual for a good the nation seeks, and the notice given before a change.

@@ -44,6 +44,8 @@ extends SceneTree
 #   --commission=type@day    the player commissions one workplace of that type on that day (repeat
 #                            with commas), on the valid spot with the most of its deposit underfoot,
 #                            then nearest the town centre; a family is found to work it as in play
+#   --policies=style_<view>[@<living>]  a player with a world view, tests/sim/playstyles.gd (docs/PLAYSTYLES.md); each brings its
+#                            own load, compact and founders' trades, so --compact and --load don't apply
 #   --repeat                 play each town twice and compare its monthly fingerprints (determinism)
 #   --seed=N                 only the town on the site with this seed
 #   --value-log=DIR          E13 V0: each town's monthly value inputs to DIR (tests/sim/value_observer.gd)
@@ -102,6 +104,7 @@ const ValueObserver = preload("res://tests/sim/value_observer.gd")
 const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
 const Open1Trace = preload("res://tests/sim/open1_trace.gd")
 const OreSites = preload("res://tests/sim/ore_sites.gd")
+const Playstyles = preload("res://tests/sim/playstyles.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -228,6 +231,8 @@ func run() -> void:
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
 		_report("POOL %-15s %3d sites | first %d: %s" % [environment, (groups[environment] as Array).size(), starts, str(seeds.slice(0, starts))])
+		if environments.has(environment) and seeds.size() < from + starts:
+			_report("SHORT %s has %d sites, so starts %d to %d play only %d towns there, not %d" % [environment, seeds.size(), from, from + starts - 1, maxi(0, seeds.size() - from), starts])
 	if survey:
 		for environment: String in ENVIRONMENTS + ["unclassified"]:
 			for site: Dictionary in groups[environment]:
@@ -489,7 +494,13 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
 		TownCompact.set_preset(city, compact)
-	FoundingLoad.apply(city, wagon_load)
+	# A style brings its own load, compact and trades (tests/sim/playstyles.gd).
+	var living: String = Playstyles.read_land(measure_land(site["map"]))
+	if Playstyles.is_style(policy):
+		Playstyles.set_the_world(city, int(site["seed"]))
+		Playstyles.found(city, Playstyles.get_style(policy, living))
+	else:
+		FoundingLoad.apply(city, wagon_load)
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
@@ -497,7 +508,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		city.release = release
 	for wisdom: String in wisdoms:
 		GuidingWisdom.choose(city, wisdom)
-	prepare_founders(city, policy, start + int(site["seed"]))
+	if not Playstyles.is_style(policy):
+		prepare_founders(city, policy, start + int(site["seed"]))
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
 	scenario["guided"] = policy == "guided"
@@ -509,7 +521,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	scenario["trades"] = policy == "steward" and not metas.has("steward_no_link")
 	var checker = Invariants.new()
 	checker.watch(city)
-	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
+	var state: Dictionary = {"living": living, "acts": {}, "fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
 		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
@@ -641,6 +653,10 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 # What the contrasting players do (see the options), through the game's own controls only. Every act
 # is counted in the town's measures.
 static func act_as_player(city: City, day: int, policy: String, state: Dictionary) -> void:
+	if Playstyles.is_style(policy):
+		if day % 7 == 0:
+			Playstyles.act(city, day, Playstyles.get_style(policy, str(state["living"])), func(kind: String) -> void: note_act(state, kind))
+		return
 	match policy:
 		"investment_first":
 			if day == 0:
@@ -719,6 +735,9 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
+			answer_call(city, state)
+			send_wagons(city, state)
+			mind_the_woods(city, state)
 		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools", "policy_relief_only", "policy_newcomers_only":
 			if day % 7 != 0:
 				return
@@ -769,6 +788,65 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 
 # Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
 # the same answers the sidebar's cards offer. Every answer counts as an act.
+# heeds_table (a meta): newcomers are welcomed and homes built for them only while the town grows what it eats,
+# and food is asked for in any season it doesn't.
+# The town's woods (CommonWoods), with a meta: woods_coppice or woods_plant sets that rule when the card
+# first warns; breakers are talked to if they'd listen and fined if not. With woods_lax they are let pass.
+# And its fields (CommonFields), with a meta: fields_beans or fields_muck, when the card first warns.
+static func mind_the_woods(city: City, state: Dictionary) -> void:
+	if (city.has_meta("fields_beans") or city.has_meta("fields_muck")) and CommonFields.get_rule(city) == CommonFields.GRAIN and not CommonFields.get_cards(city).is_empty():
+		CommonFields.set_rule(city, CommonFields.MUCK if city.has_meta("fields_muck") else CommonFields.BEANS)
+		note_act(state, "fields_rule")
+	if not city.has_meta("woods_coppice") and not city.has_meta("woods_plant"):
+		return
+	if city.common_woods.has("caught"):
+		var breaker: Household = city.get_household_by_id(int(city.common_woods["caught"]["family"]))
+		CommonWoods.answer(city, CommonWoods.PASS if breaker == null or city.has_meta("woods_lax") else (CommonWoods.TALK if CommonWoods.will_listen(breaker) else CommonWoods.FINE))
+		note_act(state, "woods_answer")
+	if CommonWoods.get_rule(city) == CommonWoods.FREE and not CommonWoods.get_cards(city).is_empty():
+		CommonWoods.set_rule(city, CommonWoods.PLANT if city.has_meta("woods_plant") else CommonWoods.COPPICE)
+		note_act(state, "woods_rule")
+
+# The wagon train, with a meta: wagons sends what the Overview proposes with the family that trusts the
+# leaders most; wagons_rash with whoever distrusts them most.
+static func send_wagons(city: City, state: Dictionary) -> void:
+	if not city.has_meta("wagons") and not city.has_meta("wagons_rash"):
+		return
+	var idea: Dictionary = WagonTrain.get_suggestion(city)
+	if idea.is_empty():
+		return
+	var leaders: Array[Household] = WagonTrain.get_candidates(city)
+	if city.has_meta("wagons_rash"):
+		leaders = city.households.filter(func(h: Household) -> bool: return WagonTrain.can_go(city, h))
+		leaders.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id if a.trust == b.trust else a.trust < b.trust)
+	if not leaders.is_empty() and WagonTrain.send(city, str(idea["give"]), str(idea["get"]), int(idea["wagons"]), leaders[0].id):
+		note_act(state, "wagons_for_" + str(idea["get"]))
+
+# A call on the families' stores (CommonCall), with a meta: calls_ask, calls_buy and calls_levy always
+# answer the one way; calls_judged pays from full stores, else asks while enough would give, and levies at
+# most once a year. Food can't be bought with food: food_ask and food_levy say how a call for it is answered,
+# whatever the others do; without them a player that only buys leaves a hungry town to itself.
+static func answer_call(city: City, state: Dictionary) -> void:
+	var good: String = CommonCall.find(city)
+	if good == "":
+		return
+	var how: String = ""
+	for option: String in CommonCall.HOWS:
+		if city.has_meta("calls_" + option):
+			how = option
+	if city.has_meta("calls_judged"):
+		var enough: int = mini(CommonCall.get_want(city, good), 30)
+		how = CommonCall.BUY
+		if int(CommonCall.get_forecast(city, good, how)["units"]) < enough:
+			how = CommonCall.ASK
+		if int(CommonCall.get_forecast(city, good, how)["units"]) < enough and CommonCall.count_calls(city, CommonCall.LEVY) == 0:
+			how = CommonCall.LEVY
+	for option: String in [CommonCall.ASK, CommonCall.LEVY]:
+		if good == "food" and city.has_meta("food_" + option):
+			how = option
+	if how != "" and CommonCall.answer(city, good, how) > 0:
+		note_act(state, "call_" + how)
+
 static func answer_petitions(city: City, state: Dictionary, how: String) -> void:
 	for record: Dictionary in city.petitions.duplicate():
 		var kind: String = str(record["kind"])
@@ -1251,10 +1329,14 @@ static func choose_wisely(city: City, record: Dictionary, tools_gate_on: bool = 
 		TownPetitions.NEWCOMER:
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			if city.has_meta("heeds_table") and food_made_ratio(city) < SENSIBLE_NEWCOMER_FOOD_RATIO:
+				return TownPetitions.TURN_AWAY
 			return TownPetitions.WELCOME if food_days >= 30.0 and leaving == 0 else TownPetitions.TURN_AWAY
 		TownPetitions.SETTLER:
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			if city.has_meta("heeds_table") and food_made_ratio(city) < SENSIBLE_HOME_FOOD_RATIO:
+				return TownPetitions.NOT_NOW
 			return TownPetitions.BUILD_HOME if food_days >= 45.0 and leaving == 0 else TownPetitions.NOT_NOW
 		TownPetitions.WORK:
 			# TOOLW (--tools-gate): a family that farms goes to tools only if the town would still make about 110% of
@@ -1324,7 +1406,8 @@ static func leader_asks(city: City, state: Dictionary) -> void:
 	var coverage: float = FamilyInitiative.get_food_coverage(city)
 	var eats: float = float(city.get_food_consumption_for_population(city.get_total_population()))
 	# Autumn: will the store and what is coming see the town through winter, with a margin?
-	var autumn: bool = city.get_season_index() == 2
+	# With --meta=heeds_table, in any season the town grows less than it eats, as the card warns.
+	var autumn: bool = city.get_season_index() == 2 or (city.has_meta("heeds_table") and FamilyInitiative.get_food_ratio(city) < 1.0)
 	if autumn and FamilyInitiative.get_food_ratio(city) < 1.15 and not (FocusedAppeal.is_active(city, food) and FocusedAppeal.is_by_player(city.influence.appeals[food])):
 		var output: float = FamilyInitiative.get_working_output(city, food)
 		var producers: int = FamilyInitiative.count_producers(city, food)
@@ -1487,6 +1570,9 @@ static func note_act(state: Dictionary, kind: String) -> void:
 	var kinds: Dictionary = state.get("acts_by_kind_month", {})
 	kinds[kind] = int(kinds.get(kind, 0)) + 1
 	state["acts_by_kind_month"] = kinds
+	var all: Dictionary = state.get("acts", {})
+	all[kind] = int(all.get(kind, 0)) + 1
+	state["acts"] = all
 
 # The valid spot with the most of the workplace's deposit underfoot, then the nearest the stockpile.
 static func choose_commission_site(city: City, building_type: String) -> Vector2i:
@@ -1888,6 +1974,9 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["fuel_burned"] = city.fuel_burned
 	m["fuel_short_days"] = city.fuel_short_days
 	# Fatal hardship (HouseholdMortality, sprint S3b).
+	m["living"] = state.get("living", "")
+	m["trust_why"] = city.social.trust_by_source.duplicate(true)
+	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))
 	m["deaths_cold"] = int(city.hardship_deaths.get("cold", 0))
 	m["households_ended"] = city.households_ended_by_hardship

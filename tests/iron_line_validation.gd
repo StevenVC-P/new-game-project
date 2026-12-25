@@ -474,6 +474,16 @@ func test_c3b_off_plays_as_before() -> void:
 	# Saved since the pin; empty while the product lines are off.
 	_check((saved["fields"]["product_lines"] as Dictionary).is_empty(), "the product lines keep nothing in it")
 	(saved["fields"] as Dictionary).erase("product_lines")
+	_check((saved["fields"]["common_calls"] as Dictionary).is_empty(), "no call was made on the families' stores")
+	(saved["fields"] as Dictionary).erase("common_calls")
+	_check((saved["fields"]["wagon_train"] as Dictionary).is_empty(), "and no wagons were sent")
+	(saved["fields"] as Dictionary).erase("wagon_train")
+	_check((saved["fields"]["common_woods"] as Dictionary).is_empty(), "and the woods have no rule")
+	(saved["fields"] as Dictionary).erase("common_woods")
+	_check((saved["fields"]["common_fields"] as Dictionary).is_empty(), "nor have the fields")
+	(saved["fields"] as Dictionary).erase("common_fields")
+	# The year being counted (YearTale) watches the town and changes nothing in it.
+	(saved["fields"] as Dictionary).erase("year_tale")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
 	_check((saved["trade"]["sisters"] as Dictionary).is_empty(), "nor does a town alone deal with others of the player's")
@@ -490,6 +500,8 @@ func test_c3b_off_plays_as_before() -> void:
 		_check((household["wounds"] as Array).is_empty() and (household["military_proficiency"] as Dictionary).is_empty(), "no one is wounded, or trained")
 		household.erase("wounds")
 		household.erase("military_proficiency")
+		# The days it was helped (TownSocial.count_grant), read only under fair_relief.
+		household.erase("grant_days")
 	# Families had numbers then, not names.
 	Reference.SprintAddedFields.unname(saved, Reference.SprintAddedFields.get_numbers(saved))
 	var md5: String = var_to_str(saved).md5_text()

@@ -53,6 +53,7 @@ func has_map() -> bool:
 func advance_day() -> void:
 	if not has_map():
 		return
+	CommonFields.advance_day(city)
 	fish_stock = regrow(fish_stock, EconomyBalance.FISH_GROWTH_PER_YEAR)
 	game_stock = regrow(game_stock, EconomyBalance.GAME_GROWTH_PER_YEAR)
 	if (city.get_day_of_year() - 1) % Calendar.DAYS_PER_MONTH == 0:
@@ -95,17 +96,51 @@ func get_fertility_at(origin: Vector2i, size: Vector2i) -> float:
 				tiles += 1
 	return total / tiles if tiles > 0 else 1.0
 
+# A field gives by how much of it is farmland, and how good that still is (off unless the city has the meta).
+# Without it a field on one farmland tile of nine gives as much as one wholly on it, and hardly tires, so
+# good land was worth nothing to the town that settled on it.
+const GOOD_LAND: String = "good_land"
+
+# What a field there gives, against the usual one.
+func get_field_yield(origin: Vector2i, size: Vector2i) -> float:
+	if not city.has_meta(GOOD_LAND) or not has_map():
+		return get_fertility_at(origin, size)
+	return EconomyBalance.POOR_FIELD_YIELD + EconomyBalance.FARMLAND_YIELD * get_farmland_part(origin, size, true)
+
+# How much of the ground is farmland, each tile counted by its soil when `by_soil`.
+func get_farmland_part(origin: Vector2i, size: Vector2i, by_soil: bool) -> float:
+	var total: float = 0.0
+	for y in range(origin.y, origin.y + size.y):
+		for x in range(origin.x, origin.x + size.x):
+			if y >= 0 and y < city.local_map.size() and x >= 0 and x < (city.local_map[y] as Array).size():
+				var tile: Dictionary = city.local_map[y][x]
+				if tile.get("is_fertile", false) == true:
+					total += get_tile_fertility(tile) if by_soil else 1.0
+	return total / float(maxi(1, size.x * size.y))
+
+# What a field gives now against what it gave when its land was new.
+func get_soil_left(origin: Vector2i, size: Vector2i) -> float:
+	if not city.has_meta(GOOD_LAND) or not has_map():
+		return get_fertility_at(origin, size)
+	return get_field_yield(origin, size) / (EconomyBalance.POOR_FIELD_YIELD + EconomyBalance.FARMLAND_YIELD * get_farmland_part(origin, size, false))
+
 # Monthly: the soil under fields a family works tires; all farmland recovers toward new land's,
 # faster where a fold's flock manures it (S14).
 func advance_soil_month() -> void:
 	advance_flocks_month()
 	var worked: Dictionary = {}
+	# Fields muck is carted to (CommonFields): how fast their soil comes back.
+	var mucked: Dictionary = {}
 	var manured: Dictionary = {}
 	for building: Building in city.buildings:
 		if TownLogistics.is_field(building) and building.assigned_household_id >= 0:
+			var pace: float = CommonFields.get_tiring(city, building)
+			var carted: float = CommonFields.get_recovery(city, building)
 			for y in range(building.tile.y, building.tile.y + building.size.y):
 				for x in range(building.tile.x, building.tile.x + building.size.x):
-					worked[Vector2i(x, y)] = true
+					worked[Vector2i(x, y)] = pace
+					if carted > 1.0:
+						mucked[Vector2i(x, y)] = carted
 		elif BuildingTiers.get_base_type(building.type) == Building.BUILDING_HERDER and building.flock > 0.0:
 			var reach: int = EconomyBalance.MANURE_REACH
 			for y in range(building.tile.y - reach, building.tile.y + building.size.y + reach):
@@ -121,8 +156,9 @@ func advance_soil_month() -> void:
 				continue
 			var fertility: float = get_tile_fertility(tile)
 			if worked.has(Vector2i(x, y)):
-				fertility -= tiring * fertility
-			fertility += recovery * (EconomyBalance.MANURE_RECOVERY_FACTOR if manured.has(Vector2i(x, y)) else 1.0) * (1.0 - fertility)
+				fertility -= tiring * float(worked[Vector2i(x, y)]) * fertility
+			var dunged: float = maxf(EconomyBalance.MANURE_RECOVERY_FACTOR if manured.has(Vector2i(x, y)) else 1.0, float(mucked.get(Vector2i(x, y), 1.0)))
+			fertility += recovery * dunged * (1.0 - fertility)
 			if fertility >= 0.9999:
 				tile.erase("fertility")
 			else:
@@ -231,7 +267,7 @@ func get_output_factor(building: Building) -> float:
 	if TownLogistics.is_field(building):
 		factor *= (EconomyBalance.FARM_GROWTH_YIELD if TownHarvest.is_on(city) and TownHarvest.is_grain_field(building) else EconomyBalance.FARM_SEASON_YIELD)[season]
 		# The soil under it (S12).
-		factor *= get_fertility_at(building.tile, building.size)
+		factor *= get_field_yield(building.tile, building.size) * CommonFields.get_yield(city, building)
 		if season == SEASON_SPRING and is_waterlogged(building):
 			factor *= EconomyBalance.HIGH_WATER_FIELD_YIELD
 	elif base == Building.BUILDING_FISHER:
