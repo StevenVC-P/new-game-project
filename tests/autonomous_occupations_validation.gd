@@ -216,6 +216,8 @@ func test_shortage_seen_coming() -> void:
 	_check(FamilyInitiative.get_shortage(city, "wool") == 0.0, "going without clothing is not an essential shortage")
 	for building: Building in city.buildings:
 		building.upkeep_grace_days = 200
+	# Essentials first (on by default) looks further ahead than the season; this is the season's rule.
+	city.set_meta("no_essentials_first", true)
 	_check(FamilyInitiative.get_shortage(city, "tools") == 0.0, "workplaces in their grace draw no upkeep this season")
 	city = tool_short_town(3)
 	var mender: Household = city.households[0]

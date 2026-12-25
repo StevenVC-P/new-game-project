@@ -309,6 +309,8 @@ func test_a_calling_is_built_for_the_family() -> void:
 
 func test_a_council_sits_each_season() -> void:
 	var city: City = town()
+	# Tools in store, so no family's petition for tool work opens beside the council.
+	city.resources["tools"] = 1000
 	city.construction.day = 5
 	TownPetitions.advance_day(city)
 	_check(not TownPetitions.is_council_open(city), "no council on the town's first days")
@@ -370,6 +372,8 @@ func test_unanswered_town_plays_as_before(metas: Array = []) -> void:
 	var without: City = town()
 	without.set_meta("no_petitions", true)
 	for city: City in [with, without]:
+		# The town must go hungry for relief to be asked for; with essentials first it feeds itself.
+		city.set_meta("no_essentials_first", true)
 		for meta: String in metas:
 			city.set_meta(meta, true)
 		city.resources["food"] = 400

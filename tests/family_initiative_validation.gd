@@ -156,6 +156,9 @@ func test_desire_and_ability_are_separate() -> void:
 
 func test_protected_reserve() -> void:
 	var city: City = enabled_city()
+	# The reserve as it stands for a town with its essentials (tests/essentials_first_validation.gd: a
+	# starving town's farm passes it).
+	city.set_meta("no_essentials_first", true)
 	var daring: Household = garden_family(city, 0, {CultureValues.CATEGORY_CHANGE_RISK: ["daring"], CultureValues.CATEGORY_WORK_ETHIC: ["industrious"]})
 	var reserve: Dictionary = city.influence.get_protected_reserve()
 	city.resources["tools"] = int(reserve["tools"])
