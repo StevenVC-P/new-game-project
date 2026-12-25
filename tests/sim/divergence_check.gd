@@ -44,6 +44,8 @@ extends SceneTree
 #   --commission=type@day    the player commissions one workplace of that type on that day (repeat
 #                            with commas), on the valid spot with the most of its deposit underfoot,
 #                            then nearest the town centre; a family is found to work it as in play
+#   --policies=style_<name>  one of the ten ways of playing in tests/sim/playstyles.gd (docs/PLAYSTYLES.md); each brings its
+#                            own load, compact and founders' trades, so --compact and --load don't apply
 #   --repeat                 play each town twice and compare its monthly fingerprints (determinism)
 #   --seed=N                 only the town on the site with this seed
 #   --value-log=DIR          E13 V0: each town's monthly value inputs to DIR (tests/sim/value_observer.gd)
@@ -102,6 +104,7 @@ const ValueObserver = preload("res://tests/sim/value_observer.gd")
 const AttentionObserver = preload("res://tests/sim/attention_observer.gd")
 const Open1Trace = preload("res://tests/sim/open1_trace.gd")
 const OreSites = preload("res://tests/sim/ore_sites.gd")
+const Playstyles = preload("res://tests/sim/playstyles.gd")
 
 const ENVIRONMENTS: Array[String] = ["rocky_highland", "fertile_valley", "forested", "marginal", "balanced"]
 # Regions and sites per region in the pool, from the authored test world (as the other checks use).
@@ -491,7 +494,13 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
 		TownCompact.set_preset(city, compact)
-	FoundingLoad.apply(city, wagon_load)
+	# A style brings its own load, compact and trades (tests/sim/playstyles.gd).
+	var living: String = Playstyles.read_land(measure_land(site["map"]))
+	if Playstyles.is_style(policy):
+		Playstyles.set_the_world(city, int(site["seed"]))
+		Playstyles.found(city, Playstyles.get_style(policy), living)
+	else:
+		FoundingLoad.apply(city, wagon_load)
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
@@ -499,7 +508,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		city.release = release
 	for wisdom: String in wisdoms:
 		GuidingWisdom.choose(city, wisdom)
-	prepare_founders(city, policy, start + int(site["seed"]))
+	if not Playstyles.is_style(policy):
+		prepare_founders(city, policy, start + int(site["seed"]))
 	var scenario: Dictionary = BASE.duplicate(true)
 	scenario["hard_winter"] = condition == "stressed"
 	scenario["guided"] = policy == "guided"
@@ -511,7 +521,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	scenario["trades"] = policy == "steward" and not metas.has("steward_no_link")
 	var checker = Invariants.new()
 	checker.watch(city)
-	var state: Dictionary = {"fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
+	var state: Dictionary = {"living": living, "acts": {}, "fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
 		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
@@ -643,6 +653,10 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 # What the contrasting players do (see the options), through the game's own controls only. Every act
 # is counted in the town's measures.
 static func act_as_player(city: City, day: int, policy: String, state: Dictionary) -> void:
+	if Playstyles.is_style(policy):
+		if day % 7 == 0:
+			Playstyles.act(city, day, Playstyles.get_style(policy), str(state["living"]), func(kind: String) -> void: note_act(state, kind))
+		return
 	match policy:
 		"investment_first":
 			if day == 0:
@@ -1552,6 +1566,9 @@ static func note_act(state: Dictionary, kind: String) -> void:
 	var kinds: Dictionary = state.get("acts_by_kind_month", {})
 	kinds[kind] = int(kinds.get(kind, 0)) + 1
 	state["acts_by_kind_month"] = kinds
+	var all: Dictionary = state.get("acts", {})
+	all[kind] = int(all.get(kind, 0)) + 1
+	state["acts"] = all
 
 # The valid spot with the most of the workplace's deposit underfoot, then the nearest the stockpile.
 static func choose_commission_site(city: City, building_type: String) -> Vector2i:
@@ -1953,6 +1970,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["fuel_burned"] = city.fuel_burned
 	m["fuel_short_days"] = city.fuel_short_days
 	# Fatal hardship (HouseholdMortality, sprint S3b).
+	m["living"] = state.get("living", "")
+	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))
 	m["deaths_cold"] = int(city.hardship_deaths.get("cold", 0))
 	m["households_ended"] = city.households_ended_by_hardship
