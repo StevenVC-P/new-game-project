@@ -629,10 +629,11 @@ static func get_shortage(city: City, good: String) -> float:
 		if not city.has_meta("shortage_counts_deficits"):
 			return 0.0
 		making = get_expected_output(city, good) * SHORTAGE_HORIZON_DAYS
+	var ahead: float = EssentialsFirst.get_tool_foresight(city) if good == TownInfluence.ACTIVITY_TOOLS and making <= 0.0 else 0.0
 	var use: float = get_use(city, good, SHORTAGE_HORIZON_DAYS)
 	if use <= 0.0:
-		return 0.0
-	return clampf(1.0 - (float(int(city.resources.get(good, 0))) + making) / use, 0.0, 1.0)
+		return ahead
+	return maxf(ahead, clampf(1.0 - (float(int(city.resources.get(good, 0))) + making) / use, 0.0, 1.0))
 
 # How far the town is from food security, 0 (secure) to 1 (nothing in store or coming): its food
 # in store, in larders and coming from its work over the coming SURVIVAL_HORIZON_DAYS, against

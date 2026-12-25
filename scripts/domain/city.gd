@@ -1635,11 +1635,16 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		# The hearths' wood comes first in the cold seasons (TownFuel.get_reserve): workshops use only
 		# what lies beyond it of the community's goods.
 		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
+		# While tools run down, other workshops leave the toolmakers their wood (EssentialsFirst).
+		usable -= EssentialsFirst.get_kept_for_tools(self, output_key, input_key)
 		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
 		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
 		if input_key == "tools" and WinterOptions.is_on(self, WinterOptions.W1):
 			usable = maxi(0, TownLedger.get_community(self, "tools") - TownFuel.get_reserve(self, "tools") - get_tool_reserve())
 		if worker != null:
+			# What the community is short of its reserve never comes out of a family's own goods.
+			if EssentialsFirst.is_on(self):
+				usable = maxi(0, usable)
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
 	# C1b (meta "community_inputs_paid", with "community_market"): the family buys what it draws of the
