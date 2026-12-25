@@ -23,6 +23,14 @@ static func describe_families(city: City) -> Array:
 		})
 	return rows
 
+# Households by life stage, and hands: whether a town is dying out rather than starving.
+static func ages(city: City) -> Dictionary:
+	var stages: Dictionary = {"hands": 0}
+	for household: Household in city.households:
+		stages[household.lifecycle_stage] = int(stages.get(household.lifecycle_stage, 0)) + 1
+		stages["hands"] = int(stages["hands"]) + (1 if household.labor_capacity > 0 else 0)
+	return stages
+
 static func describe_sites(city: City) -> Array:
 	return city.construction.projects.map(func(p: ConstructionProject) -> String: return "%s for %d needs %s" % [p.building_type, p.claimant_household_id, str(p.get_remaining_materials())])
 
@@ -89,6 +97,8 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"here_hh_people": here, "gone_hh_since_last_month": gone,
 		"cover_months": tools_outlook["cover_months"], "balance": tools_outlook["balance"], "per_maker": tools_outlook["per_maker"],
 		"tools_outlook": tools_outlook,
+		"cards": SidebarOverviewPage.get_attention(city).map(func(card: Dictionary) -> String: return str(card["title"])),
+		"ages": ages(city), "deaths": {"hunger": int(city.resources.get("hunger_deaths", 0))},
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),
