@@ -148,6 +148,10 @@ static func get_candidates(city: City) -> Array[Household]:
 				best = household
 		if best != null and (rank == by_trust or float(rank.call(best)) > 0.0):
 			chosen.append(best)
+	# There is always someone else to ask, where anyone else can go.
+	for household: Household in able:
+		if chosen.size() < 2 and not chosen.has(household):
+			chosen.append(household)
 	return chosen
 
 # --- The journey ------------------------------------------------------------------------------------

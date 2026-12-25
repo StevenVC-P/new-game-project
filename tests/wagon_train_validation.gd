@@ -105,6 +105,7 @@ func test_the_market_tires() -> void:
 
 func test_who_leads() -> void:
 	var city: City = town()
+	check(WagonTrain.get_candidates(city).size() == 2, "there is always a choice of leader")
 	var sharp: Household = city.households[1]
 	sharp.value_strengths = {"acquisitive": 2}
 	var loyal: Household = city.households[3]
