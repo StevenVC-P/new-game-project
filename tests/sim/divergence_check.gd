@@ -437,6 +437,36 @@ func borrow_when_short(city: City) -> void:
 		elif int(loan["due"]) - city.construction.day <= 14:
 			TownCredit.work_off(city, loan)
 
+# A player who takes up what the whole world offers, monthly (meta "leads_whole"): halls commissioned and given to
+# what most families would be glad of, their days kept while food is plenty, a way of life honoured, feuds feasted.
+func lead_whole_world(city: City) -> void:
+	var opened: int = TownHalls.get_table(city).size()
+	var plain: Array = TownHalls.get_halls(city).filter(func(b: Building) -> bool: return TownHalls.is_plain(city, b))
+	if plain.is_empty() and city.households.size() >= (opened + 1) * EconomyBalance.HALL_FAMILIES and city.construction.count_planned(Building.BUILDING_MEETING_HALL) == 0 and TownCommissions.count_open(city) == 0:
+		TownCommissions.commission(city, Building.BUILDING_MEETING_HALL, TownCommissions.HEART)
+	for building: Building in plain:
+		var best: String = ""
+		var best_view: int = -1
+		for purpose: String in TownHalls.get_purposes():
+			var view: int = TownHalls.count_views(city, purpose, 1) - TownHalls.count_views(city, purpose, -1)
+			if TownHalls.get_why_not(city, building, purpose) == "" and view > best_view:
+				best = purpose
+				best_view = view
+		if best != "":
+			TownHalls.give_over(city, building, best)
+	for building: Building in TownHalls.get_halls(city):
+		if TownLedger.get_community(city, "food") > TownHalls.get_day_cost(city) * 20:
+			TownHalls.hold_day(city, building)
+	if WayOfLife.get_honoured(city) == "":
+		var ways: Array = WayOfLife.get_choices()
+		var glad: Dictionary = {}
+		for what: String in ways:
+			glad[what] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + WayOfLife.get_view(h, what), 0)
+		ways.sort_custom(func(a: String, b: String) -> bool: return int(glad[a]) > int(glad[b]) or (int(glad[a]) == int(glad[b]) and a < b))
+		WayOfLife.honour(city, ways[0])
+	for key: String in GreatFamilies.get_table(city, "feuds").keys():
+		GreatFamilies.feast(city, key)
+
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
 	city.influence.town_view = town_view
@@ -448,6 +478,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		crown.id = 0
 		crown.name = "Realm"
 		NationCoin.join(city, int(site["seed"]), crown)
+	if metas.has("whole_world"):
+		WholeWorld.turn_on(city)
 	if not left_out.is_empty():
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
@@ -546,6 +578,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		act_as_player(town, day, policy, state)
 		if town.has_meta("borrows") and day % 7 == 0:
 			borrow_when_short(town)
+		if town.has_meta("leads_whole") and day % 30 == 0:
+			lead_whole_world(town)
 		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
 		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
 			for _act in range(int(player.player_actions) - int(state.get("stand_in_acts", 0))):
@@ -1911,6 +1945,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["value_changes"] = city.social.value_changes
 	if TownCredit.is_on(city):
 		m["credit"] = {"owed": ceili(TownCredit.get_owed(city)), "loans": TownCredit.get_loans(city).size(), "standing": NationArms.get_standing(city), "shut": int(city.nation.get("credit_shut", 0))}
+	if TownHalls.is_on(city):
+		m["life"] = {"built": TownHalls.get_halls(city).size(), "halls": TownHalls.get_table(city).values().map(func(hall: Dictionary) -> String: return "%s %d%s" % [hall["for"], int(hall["months"]), "" if hall["open"] else " shut"]), "great": GreatFamilies.get_known(city).size(), "feuds": GreatFamilies.get_table(city, "feuds").size(), "killed": city.defense.killed}
 	if WayOfLife.is_on(city):
 		m["ways"] = {"needs": HomeNeeds.count(city), "ways": WayOfLife.count_ways(city), "name": WayOfLife.get_known_as(city), "ill": WayOfLife.count_ill(city), "fever_deaths": int(city.hardship_deaths.get(HouseholdMortality.FEVER, 0)), "value_changes": city.social.value_changes}
 	if c2_watch:
