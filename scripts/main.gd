@@ -1237,6 +1237,7 @@ func found_player_city_at_pending_site() -> bool:
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
 	pending_replay = {}
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
+	FoundingLoad.apply(founded_city, founding_dialog.wagon_load)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
 	# Families lead (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md), with petitions and councils; the
@@ -1369,6 +1370,9 @@ func apply_region_action(option_data: Dictionary):
 		var founder_id: int = int(option_data["household"])
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
 		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
+		queue_redraw()
+	elif action == "choose_wagon_load":
+		founding_dialog.wagon_load = str(option_data["load"])
 		queue_redraw()
 	elif action == "toggle_whole_world":
 		founding_dialog.whole_world = not founding_dialog.whole_world

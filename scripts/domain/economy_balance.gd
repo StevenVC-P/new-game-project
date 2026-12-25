@@ -21,6 +21,13 @@ const FOUNDING_FAMILIES: int = 6
 const STARTING_FOOD: int = 300
 const STARTING_WOOD: int = 45
 const STARTING_TOOLS: int = 14
+# What the wagons carry on top of that, one load chosen at founding (FoundingLoad).
+const FOUNDING_LOADS: Dictionary = {
+	"mixed": {"food": 150, "wood": 25, "tools": 4},
+	"grain": {"food": 360},
+	"timber": {"wood": 70},
+	"tools": {"tools": 20, "wood": 20},
+}
 
 # --- Daily output of a holding worked by a two-adult family, before values and upkeep ---
 # Since 2026-10-20 a family runs one holding, so these are per family (double the earlier

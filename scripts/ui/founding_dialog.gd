@@ -17,6 +17,7 @@ const FAMILY_COLUMN: float = 236.0
 const CHIP_WIDTH: float = 60.0
 const CHIP_GAP: float = 4.0
 const FONT_SIZE: int = 14
+const LOAD_HEIGHT: float = 8.0 + LINE * 2.0 + BUTTON_HEIGHT + 4.0
 # Space above the "What this land means" heading.
 const MEANING_GAP: float = 8.0
 # Short names for the trade chips; FoundingPreparation.TRADE_NAMES has the long ones.
@@ -27,11 +28,15 @@ var open_state: bool = false
 var trades_shown: bool = false
 # Whether the town starts with everything built so far (WholeWorld); kept from one founding to the next.
 var whole_world: bool = false
+# What the wagons carry (FoundingLoad); a town founded without this window carries nothing more.
+var wagon_load: String = FoundingLoad.NONE
 var rect: Rect2 = Rect2()
 var action_options: Array[Dictionary] = []
 
 func open() -> void:
 	open_state = true
+	if wagon_load == FoundingLoad.NONE:
+		wagon_load = FoundingLoad.DEFAULT
 
 func show_trades() -> void:
 	trades_shown = true
@@ -93,6 +98,7 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	if trades_shown:
 		y = draw_trades(canvas, font, founders, trades, x, y + 8.0, width)
 
+	y = draw_load(canvas, font, x, y + 8.0, width)
 	y += 8.0
 	button(canvas, font, ("[x] " if whole_world else "[  ] ") + WholeWorld.TITLE, Rect2(x, y, width, BUTTON_HEIGHT), {"action": "toggle_whole_world"}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if whole_world else VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	y = text(canvas, font, WholeWorld.NOTE, x, y + BUTTON_HEIGHT + 4.0, width, VisualStyle.COLOR_MUTED)
@@ -102,6 +108,18 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	if not trades_shown:
 		button(canvas, font, "Choose families carefully", Rect2(x + third + 8.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "choose_families_carefully"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+
+# What the wagons carry: one load of four, and what the chosen one buys.
+func draw_load(canvas: CanvasItem, font: Font, x: float, y: float, width: float) -> float:
+	y = text(canvas, font, "What the wagons carry", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+	var wide: float = (width - 8.0 * (FoundingLoad.ORDER.size() - 1)) / FoundingLoad.ORDER.size()
+	for i in range(FoundingLoad.ORDER.size()):
+		var load_id: String = FoundingLoad.ORDER[i]
+		var chip: Rect2 = Rect2(x + i * (wide + 8.0), y, wide, BUTTON_HEIGHT)
+		button(canvas, font, str(FoundingLoad.NAMES[load_id]), chip, {"action": "choose_wagon_load", "load": load_id}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if load_id == wagon_load else VisualStyle.COLOR_UI_BUTTON_DISABLED)
+		if load_id == wagon_load:
+			canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
+	return text(canvas, font, FoundingLoad.describe(wagon_load), x, y + BUTTON_HEIGHT + 4.0, width, VisualStyle.COLOR_MUTED)
 
 # The founders' trades: a prepared family starts skilled and holds to its trade.
 func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], trades: Dictionary, x: float, y: float, width: float) -> float:
@@ -127,7 +145,7 @@ func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], tra
 func get_height(site_line_count: int, founder_count: int, meaning_line_count: int = 0) -> float:
 	var trades: float = 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
 	var meaning: float = MEANING_GAP + LINE * (meaning_line_count + 1) if meaning_line_count > 0 else 0.0
-	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + 8.0 + BUTTON_HEIGHT + 4.0 + LINE + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + LOAD_HEIGHT + 8.0 + BUTTON_HEIGHT + 4.0 + LINE + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 
 # The meaning's rows that fit in `room` pixels (its heading included): in a short window the lowest
 # ranked lines give way first (the comparison, then wild food; SiteSurvey.RANK_*), the later of two

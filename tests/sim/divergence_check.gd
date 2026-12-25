@@ -37,6 +37,7 @@ extends SceneTree
 #                            attentive player's appeals, home land)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --release=F              the share of the community's goods made available (TownRelease; default 1)
+#   --load=id                what the founders' wagons carry (FoundingLoad: mixed, grain, timber, tools; default none)
 #   --wisdoms=a,b            guiding wisdoms held from founding (GuidingWisdom ids, e.g. pride_in_work)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
@@ -132,6 +133,8 @@ var compact: String = ""
 var commons: String = ""
 # The share of the community's goods made available to families (TownRelease), -1 unchanged.
 var release: float = -1.0
+# What the founders' wagons carry (FoundingLoad), "" nothing more.
+var wagon_load: String = ""
 # Guiding wisdoms the town holds from its founding (GuidingWisdom).
 var wisdoms: Array[String] = []
 # How families learn what the town needs (TownInfluence.town_view).
@@ -187,6 +190,8 @@ func run() -> void:
 			release = float(argument.trim_prefix("--release="))
 		elif argument.begins_with("--wisdoms="):
 			wisdoms.assign(argument.trim_prefix("--wisdoms=").split(","))
+		elif argument.begins_with("--load="):
+			wagon_load = argument.trim_prefix("--load=")
 		elif argument.begins_with("--commons="):
 			commons = argument.trim_prefix("--commons=")
 		elif argument.begins_with("--town-view="):
@@ -484,6 +489,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
 		TownCompact.set_preset(city, compact)
+	FoundingLoad.apply(city, wagon_load)
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))

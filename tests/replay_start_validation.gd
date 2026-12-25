@@ -54,6 +54,8 @@ func test_replay_founds_the_same_town() -> Dictionary:
 	_check(replayed.world_calendar.total_days_elapsed == DAYS_BEFORE_FOUNDING, "the replay starts on the founding day")
 	_check(replayed.neighbourhood_origin == original.neighbourhood_origin, "the neighbourhood is where it was")
 	_check(replayed.pending_founding_tile == site and replayed.founding_dialog.is_open(), "the replay waits at the founding window for the same site")
+	# Chosen again like the trades: the first town was founded without the window, so with no load.
+	replayed.founding_dialog.wagon_load = FoundingLoad.NONE
 	_check(replayed.simulation_clock.is_paused, "with time stopped")
 	var founders: Array = replayed.pending_founders.map(func(h: Household) -> Dictionary: return SaveCodec.capture(h))
 	replayed.set_pending_founding_tile(other_site(replayed, site))
