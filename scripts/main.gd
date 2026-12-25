@@ -1874,6 +1874,7 @@ func on_calendar_month_changed(_calendar: Calendar):
 		if city.should_tick_simulation():
 			city.advance_household_lifecycle_month(city_index)
 	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
+	SisterTowns.advance_month(get_town_places(), world_calendar.current_month)
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
 		notify_region_map_changed()

@@ -476,6 +476,8 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("product_lines")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
+	_check((saved["trade"]["sisters"] as Dictionary).is_empty(), "nor does a town alone deal with others of the player's")
+	(saved["trade"] as Dictionary).erase("sisters")
 	# The battles trial (TownBattle), off.
 	var defense: Dictionary = saved["defense"]
 	_check(not bool(defense["battles"]) and (defense["battle_reports"] as Array).is_empty() and int(defense["wounded"]) + int(defense["killed"]) == 0, "nor do battles, off")

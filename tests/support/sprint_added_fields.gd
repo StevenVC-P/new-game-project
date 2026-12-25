@@ -23,6 +23,9 @@ const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days
 # The battles trial (TownBattle), on the town's defense.
 const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids", "pays", "raid_kind", "tribute_day", "tradition", "camp", "march", "quiet_until", "front"]
 
+# Dealings with the player's other towns (SisterTowns), on the town's trade.
+const TRADE: Array[String] = ["sisters"]
+
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:
 	var stripped: Dictionary = data.duplicate(true)
@@ -30,6 +33,8 @@ static func strip(data: Dictionary) -> Dictionary:
 		(stripped["fields"] as Dictionary).erase(key)
 	for key: String in DEFENSE:
 		(stripped.get("defense", {}) as Dictionary).erase(key)
+	for key: String in TRADE:
+		(stripped.get("trade", {}) as Dictionary).erase(key)
 	for household: Dictionary in stripped.get("households", []):
 		for key: String in HOUSEHOLD:
 			household.erase(key)

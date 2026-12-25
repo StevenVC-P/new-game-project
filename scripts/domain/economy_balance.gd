@@ -1846,6 +1846,21 @@ const HOME_NEED_GOODS: Dictionary = {
 }
 const HOME_NEEDS_FOR_GOODS: int = 1
 const HOME_NEED_SPENDING: float = 0.2
+# The player's own towns supplying one another (SisterTowns): what a town wants to hold for itself, how much over
+# that it keeps before it spares any, and how short it is before it asks; a cart's load in food's worth; and, by
+# family, the giving that is noticed and that is too much, and the part of the account remembered each season.
+const SISTER_FOOD_DAYS: int = 60
+const SISTER_WOOD_DAYS: int = 60
+const SISTER_WOOD_PER_FAMILY: int = 6
+const SISTER_TOOLS_PER_FAMILY: float = 1.5
+const SISTER_KEEPS: float = 1.5
+const SISTER_LACKS_FROM: float = 0.25
+const SISTER_CART: float = 400.0
+const SISTER_NOTICED: float = 15.0
+const SISTER_TOO_MUCH: float = 60.0
+const SISTER_FORGETS: float = 0.6
+const SISTER_GLAD: Array[String] = ["sharing", "charitable", "welcoming", "common_stores", "mutual_aid"]
+const SISTER_LOATH: Array[String] = ["acquisitive", "private_holdings", "each_to_their_own", "insular", "clannish"]
 # Borrowing (TownCredit), in food's worth: what the crown trusts a town for by family, and by each point of standing;
 # the merchants' part of that; what each wants back; what is enough of each good and when the town is short of it;
 # the days for carts, to pay, to be warned; what the town keeps when it pays and is left when men come to take; what

@@ -1130,6 +1130,7 @@ func tick():
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
 	TownCredit.advance_day(self)
+	SisterTowns.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
 

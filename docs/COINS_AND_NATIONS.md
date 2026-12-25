@@ -74,6 +74,14 @@ Built 2026-12-24 (`TownCredit`), because a town in trouble had nothing to reach 
 - A town that changes crowns, or founds its own nation, leaves the crown's debt behind, but not the merchants'.
 - Proud and self-reliant families dislike owing.
 
+## Your own towns
+
+Built 2026-12-24 (`SisterTowns`), for the owner's hope that what one town can't make another can. On the Trade page the player sets how a town deals with each of their others: nothing, sharing, or selling for coin (one nation only), and whether everything goes or only food, wood and tools.
+
+- A cart leaves each month with what the community has beyond its own needs of what the other town lacks, and is days on the road.
+- Generous families are glad to share and others mind, more so when nothing comes back.
+- The older menu on the regional map, which moves goods at once, is still there.
+
 ## Foreign money
 
 Owner, 2026-12-24: foreign currency exchange, and demand for different kinds of currency.
