@@ -11,7 +11,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_off", "test_the_draft", "test_families_are_drawn", "test_hunger_ends_it", "test_a_month", "test_never_more_than_it_has", "test_its_end", "test_a_broken_word", "test_the_lines", "test_cards", "test_save"]:
+	for test: String in ["test_off", "test_the_draft", "test_families_are_drawn", "test_hunger_ends_it", "test_a_month", "test_the_share_counts", "test_never_more_than_it_has", "test_its_end", "test_a_broken_word", "test_the_lines", "test_cards", "test_save"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town orders validation failed: %d failure(s)" % failure_count)
@@ -121,6 +121,22 @@ func test_a_month() -> bool:
 	_check(TownLedger.get_share(household, "stone_blocks") == 20 and TownLedger.get_community(city, "stone_blocks") >= 10, "it buys what it ordered and no more")
 	_check(TownLedger.get_share(household, "food") - food_before == int(ceil(10.0 * price - 0.0001)), "at the market's price: %d for ten at %.2f" % [TownLedger.get_share(household, "food") - food_before, price])
 	_check(int(city.resources["stone_blocks"]) == held_before and int(city.resources["food"]) == food_in_store, "goods change hands and none appear")
+	return true
+
+func test_the_share_counts() -> bool:
+	var city: City = town()
+	TownCompact.set_preset(city, "shared")
+	var maker: Household = city.households[0]
+	var quarry: Building = give_work(city, maker, Building.BUILDING_QUARRY)
+	order(city, "stone_blocks", 10)
+	TownCompact.deliver_output(city, quarry, "stone_blocks", 12, {})
+	var given: int = 12 - TownLedger.get_share(maker, "stone_blocks")
+	var food: int = TownLedger.get_share(maker, "food")
+	_check(given > 0, "the community takes its share: %d" % given)
+	TownOrders.advance_month(city)
+	var standing: Dictionary = TownOrders.get_order(city)
+	_check(int(standing["last"]) == 10 and TownLedger.get_share(maker, "stone_blocks") == 2, "share and purchase together fill it, no more: %s" % standing)
+	_check(TownLedger.get_share(maker, "food") - food >= int(floor(10.0 * TownMarket.get_price(city, "stone_blocks"))), "and all ten are paid for")
 	return true
 
 func test_never_more_than_it_has() -> bool:

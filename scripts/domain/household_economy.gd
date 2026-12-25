@@ -499,7 +499,10 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	var best: Dictionary = {}
 	var best_activity: String = ""
 	var best_score: float = -INF
+	# What a home lives on first; a craft only when it wants none of that (SecondCraft).
 	for activity: String in get_secondary_activities(city) + SecondCraft.get_activities(city):
+		if SecondCraft.is_craft(activity) and best_score >= STEP_SCORES[0] and not SecondCraft.is_craft(best_activity):
+			break
 		var desire: Dictionary = get_secondary_desire(city, household, holding, activity, claimed)
 		if not bool(desire["possible"]):
 			continue

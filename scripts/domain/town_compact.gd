@@ -114,6 +114,7 @@ static func deliver_output(city: City, building: Building, good: String, made: i
 	building.share_carry = family_units - float(whole)
 	TownLedger.credit(city, household, good, whole, "made")
 	city.add_resource(good, made - whole, "made")
+	TownOrders.note_share(city, household, good, made - whole)
 
 # --- Giving more (monthly) ----------------------------------------------------------------------
 

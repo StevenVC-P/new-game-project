@@ -102,8 +102,16 @@ func test_the_choice() -> bool:
 	household.secondary_share = 0.0
 	for month: int in 3:
 		HouseholdEconomy.decide_time(city, household, {})
-	_check(household.secondary_share > 0.0, "the family takes up side work: " + household.economy_note)
 	_check(SecondCraft.is_craft(household.secondary_activity), "a craft, with food and wood enough: " + household.secondary_activity)
+	_check(household.secondary_share > 0.0, "the family takes up side work: " + household.economy_note)
+	city.resources["food"] = 0
+	household.larder = 0.0
+	household.short_days_this_month = 30
+	household.larder_target_days = 90
+	TownLedger.set_share(household, "food", 0)
+	for month: int in 6:
+		HouseholdEconomy.decide_time(city, household, {})
+	_check(not SecondCraft.is_craft(household.secondary_activity), "a hungry home leaves its craft: " + household.secondary_activity)
 	return true
 
 func test_the_work() -> bool:

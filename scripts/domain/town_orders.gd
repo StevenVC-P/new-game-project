@@ -9,12 +9,14 @@ extends RefCounted
 #   already make it", and is a reason to look at their work again: a price alone never was one. It asks for no one
 #   in particular, and it fades as the family's hunger nears or the town's food runs thin.
 # - Workshops and second crafts make more of the good while it stands (ProductLines.get_target).
-# - It buys only what families can spare, as far as the community can pay. Goods it can't pay for cost trust.
+# - The community's share of what they make counts first, and is paid for; then it buys what they can spare. Both as
+#   far as the community can pay: goods it can't pay for cost trust.
 # - Called off early it costs the trust of all who sold to it, and most of those who live by it. Run out, it costs
 #   nothing, and those families look at their work again.
 #
 # Kept in City.town_orders, so it is saved: "on", "draft" and "order" ({"good", "amount" (a month), "pays", "start",
-# "until", "bought", "paid", "last" (bought last month), "unpaid" (last month), "sellers" ({id: units})}), "news".
+# "until", "bought", "paid", "last" (bought last month), "unpaid" (last month), "given" (this month's share, {id: units}),
+# "sellers" ({id: units})}), "news".
 
 const META: String = "town_orders"
 const FOOD: String = "food"
@@ -113,7 +115,7 @@ static func place(city: City) -> bool:
 	var draft: Dictionary = get_draft(city)
 	if not is_on(city) or not get_order(city).is_empty() or str(draft["good"]) == "":
 		return false
-	city.town_orders["order"] = {"good": str(draft["good"]), "amount": int(draft["amount"]), "pays": str(draft["pays"]), "start": city.construction.day, "until": city.construction.day + int(draft["term"]), "bought": 0, "paid": 0, "last": 0, "unpaid": 0, "sellers": {}}
+	city.town_orders["order"] = {"good": str(draft["good"]), "amount": int(draft["amount"]), "pays": str(draft["pays"]), "start": city.construction.day, "until": city.construction.day + int(draft["term"]), "bought": 0, "paid": 0, "last": 0, "unpaid": 0, "given": {}, "sellers": {}}
 	city.town_orders["news"] = ""
 	return true
 
@@ -159,39 +161,65 @@ static func advance_month(city: City) -> void:
 	if pays != FOOD and not can_pay_in_coin(city):
 		pays = FOOD
 		order["pays"] = pays
+	var amount: int = int(order["amount"])
+	var price: float = get_price(city, good, pays)
+	var ids: Array[int] = CommunityLevers.get_ids(city)
+	# The community's share of what they made this month is a delivery too, and paid for first.
+	var given: Dictionary = {}
+	for id: int in ids:
+		var units: int = int((order["given"] as Dictionary).get(str(id), 0))
+		if units > 0:
+			given[id] = units
+	order["given"] = {}
+	var from_share: int = buy(city, order, given, mini(amount, CommunityLevers.count(given)), price, false)
 	var spare: Dictionary = {}
 	for household: Household in city.households:
 		var units: int = int((CoinMarket.get_offers(city, household) if NationCoin.is_on(city) else TownMarket.get_offers(city, household)).get(good, 0))
 		if units > 0:
 			spare[household.id] = units
-	var offered: int = CommunityLevers.count(spare)
-	var wanted: int = mini(offered, int(order["amount"]))
-	var price: float = get_price(city, good, pays)
-	var units: int = mini(wanted, int(floor(float(get_purse(city, pays)) / price)))
-	order["last"] = units
-	order["unpaid"] = wanted - units
-	var ids: Array[int] = CommunityLevers.get_ids(city)
-	if units > 0:
-		var sold: Dictionary = TownMarket.allocate_ids(spare, offered, units, ids)
-		var weights: Dictionary = {}
-		for id: int in sold:
-			if int(sold[id]) > 0:
-				weights[id] = float(sold[id])
-		var cost: int = mini(get_purse(city, pays), int(ceil(float(units) * price - 0.0001)))
-		var paid: Dictionary = TownMarket.split_ids(cost, weights, ids)
-		for id: int in weights:
-			var household: Household = city.get_household_by_id(id)
-			TownLedger.set_share(household, good, TownLedger.get_share(household, good) - int(sold[id]))
-			TownLedger.set_share(household, pays, TownLedger.get_share(household, pays) + int(paid.get(id, 0)))
-			household.market_sales += int(sold[id])
-			order["sellers"][str(id)] = int((order["sellers"] as Dictionary).get(str(id), 0)) + int(sold[id])
-		order["bought"] = int(order["bought"]) + units
-		order["paid"] = int(order["paid"]) + cost
+	var from_spare: int = buy(city, order, spare, mini(amount - mini(amount, CommunityLevers.count(given)), CommunityLevers.count(spare)), price, true)
+	order["last"] = from_share + from_spare
+	order["unpaid"] = mini(amount, CommunityLevers.count(given) + CommunityLevers.count(spare)) - int(order["last"])
 	if int(order["unpaid"]) > 0:
-		for id: int in spare:
-			city.social.adjust_trust(city.get_household_by_id(id), -EconomyBalance.ORDER_UNPAID, "the town could not pay for what it ordered")
+		for id: int in ids:
+			if given.has(id) or spare.has(id):
+				city.social.adjust_trust(city.get_household_by_id(id), -EconomyBalance.ORDER_UNPAID, "the town could not pay for what it ordered")
 	if city.construction.day >= int(order["until"]):
 		end(city, "The town's order for %s has run its term: %s for %s." % [name_good(good), name_amount(city, good, int(order["bought"])), name_amount(city, pays, int(order["paid"]))])
+
+# The community pays for `wanted` of what families bring ({id: units}), as far as its purse goes, each by what it
+# brought; `takes`: the goods are still theirs, and pass to the community now. Returns the units paid for.
+static func buy(city: City, order: Dictionary, brought: Dictionary, wanted: int, price: float, takes: bool) -> int:
+	var good: String = str(order["good"])
+	var pays: String = str(order["pays"])
+	var purse: int = get_purse(city, pays)
+	var units: int = mini(wanted, int(floor(float(purse) / price)))
+	if units <= 0:
+		return 0
+	var ids: Array[int] = CommunityLevers.get_ids(city)
+	var sold: Dictionary = TownMarket.allocate_ids(brought, CommunityLevers.count(brought), units, ids)
+	var weights: Dictionary = {}
+	for id: int in sold:
+		if int(sold[id]) > 0:
+			weights[id] = float(sold[id])
+	var cost: int = mini(purse, int(ceil(float(units) * price - 0.0001)))
+	var paid: Dictionary = TownMarket.split_ids(cost, weights, ids)
+	for id: int in weights:
+		var household: Household = city.get_household_by_id(id)
+		if takes:
+			TownLedger.set_share(household, good, TownLedger.get_share(household, good) - int(sold[id]))
+		TownLedger.set_share(household, pays, TownLedger.get_share(household, pays) + int(paid.get(id, 0)))
+		household.market_sales += int(sold[id])
+		order["sellers"][str(id)] = int((order["sellers"] as Dictionary).get(str(id), 0)) + int(sold[id])
+	order["bought"] = int(order["bought"]) + units
+	order["paid"] = int(order["paid"]) + cost
+	return units
+
+# The community's share of a family's day's work (TownCompact.deliver_output).
+static func note_share(city: City, household: Household, good: String, units: int) -> void:
+	if units > 0 and is_ordered(city, good):
+		var given: Dictionary = get_order(city)["given"]
+		given[str(household.id)] = int(given.get(str(household.id), 0)) + units
 
 # --- What families make of it ------------------------------------------------------------------------
 
