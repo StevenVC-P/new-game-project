@@ -242,6 +242,12 @@ static func add_term(city: City, occupation: String, own: Building, comfort: flo
 	if weight >= 0.05:
 		FamilyInitiative.add(terms, weight, "the town has promised to buy " + name_good(good))
 
+# In what a workshop turns into (LineSpecialties.choose).
+static func add_specialty_term(city: City, goods: Array, terms: Array) -> void:
+	var good: String = str(get_order(city).get("good", ""))
+	if is_ordered(city, good) and goods.has(good) and get_pull(city, false) > 0.0:
+		FamilyInitiative.add(terms, EconomyBalance.ORDER_WEIGHT * get_pull(city, false), "the town has promised to buy " + name_good(good))
+
 # How much of "the town has enough of that" still counts, as OutsideDemand.get_enough_part.
 static func get_enough_part(city: City, occupation: String, own: Building) -> float:
 	var good: String = str(get_order(city).get("good", ""))

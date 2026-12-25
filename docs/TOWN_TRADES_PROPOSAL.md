@@ -4,6 +4,32 @@
 **From:** the owner's research on historical settlement economics (2026-12-25). Its cases are at the end; they were not checked against sources here.
 **Code read:** `feature/common-fields` at 685e253, which is ahead of `develop`. `docs/PLAYSTYLES.md`, `docs/MIDDLE_YEARS.md` and `OutsideDemand` are on that branch.
 
+## Where it stands (handoff, 2026-12-25)
+
+Branch `feature/second-craft`, worktree `ngg-town-trades`, from `feature/common-fields` at 7706c01. Unmerged, unplayed.
+
+**Not green yet.** The last full gate, at 640e695, passed 118 of 132. The three failing tests tried on 7706c01 (`tool_reserve`, `ind1_cloth`, `winter_wood`) pass there, so the failures are this branch's. The likely cause is that saves gained a field, `town_orders`, which changes the pinned towns' hashes. The last commit lists it in `tests/support/sprint_added_fields.gd`. That commit is parse-checked only: every Godot slot was in use.
+
+**Next, in order:**
+1. Merge `feature/common-fields` in (it has moved on). The one conflict is `tests/crowding_validation.gd.uid`: take theirs.
+2. Run the full gate. If the pinned hashes still differ with the field listed, default play has changed: find out why, and don't re-pin.
+3. Rerun the ordering towns: `tests/sim/divergence_check.gd --environments=forested,balanced --starts=5 --years=4 --policies=style_middle@carving --meta=product_lines,in_nation,second_craft,town_orders`, against the same without the last two. The question is whether more than one town in nine now fills its order.
+4. Then T2, bringing in a master.
+
+**What the smoke runs showed** (ten towns, four years, one run each at 640e695; not a measure):
+
+| | Neither | Second craft | Both |
+|---|---|---|---|
+| People a town (mean) | 56 | 57 | 55 |
+| Days of food in store (median) | 171 | 99 | 92 |
+| Days families went short of food, a town (mean) | 110 | 197 | 194 |
+| Deaths from hunger | 0 | 0 | 0 |
+| Baskets made a town (mean) | 55 | 85 | 99 |
+
+- **The second craft may cost food, and nobody knows why yet.** Gardens already come first. Don't make it a default until this is traced.
+- **An order filled in one town of nine.** Seven had carpenters and only one a woodcarver: the order drew families to the trade and not to the good. The last commit makes it a reason in the choice of specialism (`LineSpecialties.choose`); untested in play.
+- **Where it filled, the carver made 903 and the order bought 160.** That town had 57 people against 74 without orders. One town, but watch for it.
+
 ## The problem
 
 The research concludes that the player should shape not only which trades grow, but how they are paid for, owned, organized and regulated. Today:

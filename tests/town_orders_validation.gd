@@ -183,6 +183,11 @@ func test_the_lines() -> bool:
 	order(city, "candles", 20)
 	_check(ProductLines.get_target(city, "candles") == before + 40.0, "workshops and homes make two months ahead of it")
 	_check(TownOrders.is_maker(city, "tannery", "candles"), "a tanner can fill it")
+	var terms: Array = []
+	TownOrders.add_specialty_term(city, ["leather"], terms)
+	_check(terms.is_empty(), "it is no reason to turn a tannery to something else")
+	TownOrders.add_specialty_term(city, ["candles", "soap"], terms)
+	_check(terms.size() == 1 and float(terms[0]["weight"]) > 1.0, "but one to turn it to candles")
 	return true
 
 func test_cards() -> bool:
