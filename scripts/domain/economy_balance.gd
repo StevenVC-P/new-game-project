@@ -704,6 +704,29 @@ const WAGON_LUCK: float = 1.25
 const WAGON_DUE: float = 0.1
 const WAGON_TRUST: float = 0.25
 const WAGON_STANDING: float = 0.5
+# The town's woods (CommonWoods). Coppiced: the pace of the work, the timber a stool puts on in a year, the
+# least worth cutting and the most it grows to. A cutter's year (about 1,200 wood) then needs some 40 tiles.
+const COPPICE_PACE: float = 0.9
+const COPPICE_GROWTH_PER_YEAR: int = 30
+const COPPICE_READY: int = 60
+const COPPICE_FULL: int = 90
+# Planting: the days each family gives in spring, and the tiles it plants.
+const PLANTING_DAYS: int = 6
+const PLANTED_PER_FAMILY: int = 3
+# Keeping the rule: how far a family with no leaning either way keeps it, what letting a breaker pass takes
+# off every family's keeping of it (and a fine gives back) and the most of that, how often breakers are
+# looked for, the days a talk and a fine hold, the fine in food and what it costs in trust.
+const WOODS_HEED: float = 0.5
+const WOODS_SLACK_STEP: float = 0.5
+const WOODS_SLACK_MOST: float = 3.0
+const WOODS_WATCH_DAYS: int = 90
+const WOODS_TALK_DAYS: int = 180
+const WOODS_FINE_DAYS: int = 360
+const WOODS_FINE: int = 40
+const WOODS_FINE_GRUDGE: float = 0.75
+# The woods are raised when they would last under this many years; put off, not again for these days.
+const WOODS_WARN_YEARS: float = 5.0
+const WOODS_QUIET_DAYS: int = 360
 # A nation's policies (NationPolicy): the metal left in a light coin, the coin its towns hold against what
 # they want by how much is struck, how much longer between traders when they need licences, what towns pay
 # over the usual for a good the nation seeks, and the notice given before a change.

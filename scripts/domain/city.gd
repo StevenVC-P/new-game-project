@@ -106,6 +106,8 @@ var nation: Dictionary = {}
 var common_calls: Dictionary = {}
 # The wagons sent to the market town (WagonTrain): empty until the player plans one.
 var wagon_train: Dictionary = {}
+# The town's rule for its woods (CommonWoods): empty while they are felled freely.
+var common_woods: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -1541,6 +1543,9 @@ func skips_work_today(household_id: int) -> bool:
 	var household: Household = get_household_by_id(household_id) if household_id >= 0 else null
 	# A family whose hearth went cold loses some days too (TownFuel).
 	if TownFuel.skips_work(self, household):
+		return true
+	# Spring planting, where the town's rule for its woods asks it.
+	if not common_woods.is_empty() and CommonWoods.is_planting(self, household):
 		return true
 	if not should_skip_for_food_shortage():
 		return false

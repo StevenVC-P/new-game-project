@@ -101,6 +101,7 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"ages": ages(city), "deaths": {"hunger": int(city.resources.get("hunger_deaths", 0))},
 		"calls": (city.common_calls.get("log", []) as Array).filter(func(entry: Dictionary) -> bool: return city.construction.day - int(entry["day"]) < Calendar.DAYS_PER_MONTH),
 		"road": (city.wagon_train.get("road", {}) as Dictionary).duplicate(), "wagon_news": (city.wagon_train.get("news", {}) as Dictionary).get("lines", []),
+		"woods": CommonWoods.get_outlook(city), "woods_rule": CommonWoods.get_rule(city), "woods_breakers": CommonWoods.get_breakers(city).size(), "planted": int(city.common_woods.get("planted", 0)),
 		"spare_wood": city.households.reduce(func(total: int, h: Household) -> int: return total + CommonCall.get_spare(city, h, "wood"), 0),
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],

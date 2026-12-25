@@ -43,6 +43,7 @@ static func build(context: Dictionary) -> Array:
 	if TownCommissions.is_on(city):
 		blocks.append_array(get_commission_blocks(city))
 
+	blocks.append_array(CommonWoods.get_blocks(city))
 	blocks.append({"kind": "heading", "text": "Designate", "note": "where things may go"})
 	if city.influence.enabled:
 		blocks.append(get_residential_card(city, tool if placing else ""))

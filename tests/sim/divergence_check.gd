@@ -721,6 +721,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			answer_petitions(city, state, "wise")
 			answer_call(city, state)
 			send_wagons(city, state)
+			mind_the_woods(city, state)
 		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools", "policy_relief_only", "policy_newcomers_only":
 			if day % 7 != 0:
 				return
@@ -771,6 +772,19 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 
 # Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
 # the same answers the sidebar's cards offer. Every answer counts as an act.
+# The town's woods (CommonWoods), with a meta: woods_coppice or woods_plant sets that rule when the card
+# first warns; breakers are talked to if they'd listen and fined if not. With woods_lax they are let pass.
+static func mind_the_woods(city: City, state: Dictionary) -> void:
+	if not city.has_meta("woods_coppice") and not city.has_meta("woods_plant"):
+		return
+	if city.common_woods.has("caught"):
+		var breaker: Household = city.get_household_by_id(int(city.common_woods["caught"]["family"]))
+		CommonWoods.answer(city, CommonWoods.PASS if breaker == null or city.has_meta("woods_lax") else (CommonWoods.TALK if CommonWoods.will_listen(breaker) else CommonWoods.FINE))
+		note_act(state, "woods_answer")
+	if CommonWoods.get_rule(city) == CommonWoods.FREE and not CommonWoods.get_cards(city).is_empty():
+		CommonWoods.set_rule(city, CommonWoods.PLANT if city.has_meta("woods_plant") else CommonWoods.COPPICE)
+		note_act(state, "woods_rule")
+
 # The wagon train, with a meta: wagons sends what the Overview proposes with the family that trusts the
 # leaders most; wagons_rash with whoever distrusts them most.
 static func send_wagons(city: City, state: Dictionary) -> void:

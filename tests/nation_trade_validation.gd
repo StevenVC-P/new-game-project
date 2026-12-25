@@ -273,7 +273,9 @@ func test_the_cards() -> void:
 	sidebar.context = {"city": city}
 	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size() + 1, "a nation's town has a Trade page")
 	city.nation = {}
-	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size(), "and another town doesn't")
+	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size() + (1 if WagonTrain.is_on(city) else 0), "and another town only for its wagons")
+	city.set_meta("no_wagon_train", true)
+	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size(), "without them, it has none")
 	sidebar.free()
 	city = town()
 	for part: String in ["town", "give", "give_amount", "get", "get_amount"]:

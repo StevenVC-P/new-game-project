@@ -22,6 +22,8 @@ const ALL: Array[String] = [
 	CommonCall.SWITCH,
 	# The player may send wagons to the market town, led by a family of their choosing.
 	WagonTrain.SWITCH,
+	# The player may set a rule for the town's woods; felled freely until one is set.
+	CommonWoods.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:
