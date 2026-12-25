@@ -28,8 +28,11 @@ const HEADS: Array[String] = [
 ]
 
 static func pick(names: Array[String], city: City, id: int, salt: String) -> String:
-	var start: int = absi(hash([city.founding_seed, int(city.tile.x), int(city.tile.y), salt]))
-	var stride: int = 1 + absi(hash([salt, int(city.tile.y), int(city.tile.x), city.founding_seed])) % (names.size() - 1)
+	return pick_at(names, city.founding_seed, city.tile, id, salt)
+
+static func pick_at(names: Array[String], founding_seed: int, tile: Vector2, id: int, salt: String) -> String:
+	var start: int = absi(hash([founding_seed, int(tile.x), int(tile.y), salt]))
+	var stride: int = 1 + absi(hash([salt, int(tile.y), int(tile.x), founding_seed])) % (names.size() - 1)
 	return names[posmod(start + id * stride, names.size())]
 
 # The lineage's name: "Harrow".

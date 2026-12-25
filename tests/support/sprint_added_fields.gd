@@ -41,4 +41,44 @@ static func strip(data: Dictionary) -> Dictionary:
 	for project: Dictionary in stripped.get("projects", []):
 		for key: String in PROJECT:
 			project.erase(key)
-	return stripped
+	return unname(stripped, get_numbers(stripped))
+
+# Families were "Household 3" in saved notes and memories before they had names (FamilyNames, 2026-12-24). The
+# reference towns' prints are from then, so their text is put back as it was: only the wording may differ.
+const REWORDED: Dictionary = {
+	" did not return the help": " did not return its help", " shared their food in the shortage": " shared its food in the shortage",
+	" did not share their food in the shortage": " did not share its food in the shortage",
+}
+
+# {the head's name: the number the family had}
+static func get_numbers(data: Dictionary) -> Dictionary:
+	var numbers: Dictionary = {}
+	for id in range(FamilyNames.HEADS.size()):
+		numbers[FamilyNames.pick_at(FamilyNames.HEADS, int(data["fields"]["founding_seed"]), data["fields"]["tile"], id, "head")] = id + 1
+	return numbers
+
+static func unname(value: Variant, numbers: Dictionary) -> Variant:
+	if value is Dictionary:
+		for key: Variant in value:
+			value[key] = unname(value[key], numbers)
+	elif value is Array:
+		for index in range(value.size()):
+			value[index] = unname(value[index], numbers)
+	elif value is String and value.contains(" "):
+		return unname_text(value, numbers)
+	return value
+
+static func unname_text(text: String, numbers: Dictionary) -> String:
+	var named: RegEx = RegEx.create_from_string("\\b(%s) (?:%s)\\b" % ["|".join(FamilyNames.HEADS), "|".join(FamilyNames.LINEAGES)])
+	var found: Array[RegExMatch] = named.search_all(text)
+	found.reverse()
+	for one: RegExMatch in found:
+		text = text.left(one.get_start()) + "Household %d" % int(numbers[one.get_string(1)]) + text.substr(one.get_end())
+	if text.contains("Household "):
+		for words: String in REWORDED:
+			text = text.replace(words, REWORDED[words])
+		text = RegEx.create_from_string("(honoured Household \\d+ for) their").sub(text, "$1 its")
+		text = RegEx.create_from_string("(Household \\d+ build) their").sub(text, "$1 its")
+	# The chronicle told a death by the family's id, one less than its number.
+	var death: RegExMatch = RegEx.create_from_string("of Household (\\d+) died of").search(text)
+	return text if death == null else text.replace(death.get_string(), "of Household %d died of" % (int(death.get_string(1)) - 1))
