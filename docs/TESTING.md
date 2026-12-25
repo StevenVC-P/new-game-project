@@ -169,6 +169,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_names_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_halls_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_families_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/second_craft_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_orders_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/whole_world_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_credit_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sister_towns_validation.gd

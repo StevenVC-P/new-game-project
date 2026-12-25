@@ -68,6 +68,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	NationPolicy.advance_month(city)
 	ForeignCoin.advance_month(city)
 	NationTrade.advance_month(city)
+	# The community buys to its order, after families have dealt with each other (TownOrders).
+	TownOrders.advance_month(city)
 	# Families leaning toward the community give more than the compact asks (TownCompact).
 	TownCompact.advance_month(city)
 	# The commons' grants, by the player's rule (TownCommons).

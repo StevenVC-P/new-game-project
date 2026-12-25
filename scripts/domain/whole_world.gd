@@ -15,6 +15,7 @@ static func is_on(city: City) -> bool:
 static func turn_on(city: City) -> void:
 	ProductLines.turn_on(city)
 	SecondCraft.turn_on(city)
+	TownOrders.turn_on(city)
 	city.defense.battles = true
 	city.commissions_enabled = true
 	TownPolicies.set_enabled(city, true)

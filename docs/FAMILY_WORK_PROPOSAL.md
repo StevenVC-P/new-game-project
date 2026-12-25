@@ -1,6 +1,6 @@
 # How families produce work: audit and proposal
 
-**Status:** proposal, 2026-12-22. Nothing here is built. Five decisions wait at the end.
+**Status:** steps 1 and 2 built 2026-12-25 (`SecondCraft`), off by default and on with the whole world; the owner took the five recommendations that day. Steps 3 to 5 are not built. As built: see the end.
 **Why now:** the product lines are in ([PRODUCTION_LINES_AS_BUILT.md](PRODUCTION_LINES_AS_BUILT.md)), and a six-family town never took one up because every family already had a job.
 
 ## How it works today
@@ -57,3 +57,12 @@ A family keeps one main living. The time that living doesn't need goes into a se
 3. **Grown children at home count as workers.** *Recommended: yes.* The October decision that family size changes output stands; this applies it to them.
 4. **A workshop stops at enough.** *Recommended: yes, counting what traders buy as wanted,* so a town can still specialise and sell.
 5. **Winter as the craft season.** *Recommended: yes, after 1 to 3.*
+
+## As built (steps 1 and 2, 2026-12-25)
+
+`scripts/domain/second_craft.gd`; numbers `CRAFT_*` in `economy_balance.gd`; test `tests/second_craft_validation.gd`. Needs the product lines. Harness: `--meta=product_lines,second_craft`.
+
+- **Step 1 was already there** with the product lines on: a workshop with all the town wants made stops for the day (`ProductLines.take_day`). The second craft uses that time.
+- **Time to spare** is that, plus the ease of a family that has enough (`HouseholdEffort`), up to half a day. Ease costs the main living nothing, since the family already makes less for it.
+- **The crafts:** baskets, rope, candles, leather and cut stone, by hand. Cheese and brewing are left out: a second craft neither makes food nor uses it.
+- **Its make is its own,** as with other side work, and it learns the trade by doing it.

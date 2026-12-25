@@ -1402,6 +1402,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		NationTrade.act(city, option_data)
 	elif action == "community_lever":
 		CommunityLevers.act(city, option_data)
+	elif action == "town_order":
+		TownOrders.act(city, option_data)
 	elif action == "common_call":
 		CommonCall.act(city, option_data)
 	elif action == "wagon_train":

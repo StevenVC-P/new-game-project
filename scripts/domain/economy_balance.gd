@@ -667,6 +667,17 @@ const TRADE_LOTS_SHOWN: int = 8
 const LEVY_SHARE: float = 0.25
 const LEVY_WAIT_DAYS: int = 90
 const LEVY_GRUDGE: float = 0.5
+# The town's order (TownOrders). First guesses: docs/RESEARCH_QUESTIONS.md asks for the real ones.
+const ORDER_AMOUNTS: Array[int] = [5, 10, 20, 40]
+# The town's eating the community keeps back before it pays in food.
+const ORDER_FOOD_LEFT_DAYS: int = 30
+const ORDER_WEIGHT: float = 2.5
+const ORDER_CALLS_FROM: float = 0.5
+const ORDER_MONTHS_AHEAD: float = 2.0
+# Trust lost: goods brought and not paid for; an order called off, by who only sold to it and who lives by it.
+const ORDER_UNPAID: float = 0.25
+const ORDER_BROKEN_SELLER: float = 0.5
+const ORDER_BROKEN_MAKER: float = 1.5
 # A call on the families' stores (CommonCall). What the common store should hold: days of the toolmakers'
 # wood, and of the town's eating while families go hungry. When it is raised: units worth the trouble, the
 # families it takes, the days before a good is raised again once answered or left, and how long its news shows.

@@ -86,7 +86,7 @@ const LEANS_NO_WAY: String = "middle"
 
 # What a town may be built on: the good it gives, the trade that takes it, the part of the families the player
 # wants at that work, and the wagons that suit it. Only the first five and bricks can be
-# asked of families today; the other four are here for when they can. Fish
+# asked of families; the other four are ordered, where the town gives orders (meta "town_orders"). Fish
 # and game are food to the game's controls, so no player can yet choose to live by them apart from grain.
 const LIVING: Dictionary = {
 	"grain": {"good": "food", "trade": "farm", "part": 0.65, "load": "grain"},
@@ -337,6 +337,15 @@ static func ask_for_work(city: City, style: Dictionary, note: Callable) -> void:
 	var hands: int = FamilyInitiative.count_producers(city, str(main["good"]))
 	if days >= 45.0 and float(hands) < float(main["part"]) * float(city.households.size()):
 		ask(city, str(main["good"]), 1, note)
+		order(city, str(main["good"]), note)
+
+# A living families can't be asked for is ordered instead (TownOrders), where the town may give orders.
+static func order(city: City, good: String, note: Callable) -> void:
+	if not TownOrders.is_on(city) or good in FamilyInitiative.ACTIVITIES or not TownOrders.get_order(city).is_empty() or not TownOrders.get_goods(city).has(good):
+		return
+	city.town_orders["draft"] = {"good": good, "amount": 10, "pays": NationCoin.COIN if TownOrders.can_pay_in_coin(city) and TownOrders.get_purse(city, NationCoin.COIN) > 0 else "food", "term": 720}
+	if TownOrders.place(city):
+		note.call("order_" + good)
 
 static func ask(city: City, good: String, wanted: int, note: Callable) -> void:
 	if not FocusedAppeal.is_active(city, good) and FocusedAppeal.make(city, good, wanted):

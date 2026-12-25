@@ -1,6 +1,6 @@
 # How a town comes to a trade: proposal
 
-**Status:** proposed, 2026-12-25. Nothing here is built. Four decisions wait at the end.
+**Status:** T0 (the second craft) and T1 (the town's order) built 2026-12-25 on `feature/second-craft`, off by default and on with the whole world. T2 to T4 are not built. The owner took the four recommendations the same day. T1 as built: see First milestone.
 **From:** the owner's research on historical settlement economics (2026-12-25). Its cases are at the end; they were not checked against sources here.
 **Code read:** `feature/common-fields` at 685e253, which is ahead of `develop`. `docs/PLAYSTYLES.md`, `docs/MIDDLE_YEARS.md` and `OutsideDemand` are on that branch.
 
@@ -86,6 +86,15 @@ The trade standings can come with T1, as text only.
 
 ## First milestone: T1
 
+**As built** (`scripts/domain/town_orders.gd`, numbers `ORDER_*` in `economy_balance.gd`, test `tests/town_orders_validation.gd`, harness `--meta=town_orders`), where it differs from the plan below:
+- An order is also a reason for a family to look at its work again (`OccupationReview.ORDERED`). A price alone never was one.
+- It pays in food or coin, so it works outside a nation too. It keeps a month of the town's food back.
+- Goods brought and not paid for also cost trust. An order that runs its term costs none.
+- It raises what the town wants in store, so workshops and second crafts make more of the good.
+- The standings shown stop at *specialized*. *Renowned* needs a record of what is sold away, which nothing keeps yet.
+
+**The plan:**
+
 - **New file** `scripts/domain/town_orders.gd` (`TownOrders`), switch `town_orders`. Orders are kept in a saved table on the city: good, monthly amount, what pays, start, term, amount delivered.
 - **Families' choice:** one term in `FamilyInitiative`, built like `OutsideDemand.add_term`. It eases "others already make it" up to the amount ordered, and it fades as hunger nears.
 - **Monthly purchase:** the split and payment in `CommunityLevers.buy`, limited to the order. Goods move through `TownLedger`, and rates go in `economy_balance.gd`.
@@ -110,7 +119,7 @@ One smoke run at T1. Before anything becomes a default, a matched measure using 
 - **The riskiest assumption is that a sure customer changes what families do.** Price alone once didn't: no family cut wood at a high price, because price never made a family reconsider its work (C1f). Check it first by tracing one town with a large order. If no family's choice changes, the fault is in when families reconsider, not in the order's size.
 - **Too many levers.** Four backings, not sixteen, and each has to give a different trouble to earn its place.
 
-## Decisions
+## Decisions (all taken as recommended, owner 2026-12-25)
 
 1. **Build the second craft at home first, with its own five recommendations.** *Recommended: yes.*
 2. **An order guarantees the sale and never the price.** *Recommended: yes.* The research's "agreed prices" would reopen the rule that the player sets no price.
