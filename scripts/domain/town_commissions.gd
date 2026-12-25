@@ -87,7 +87,7 @@ static func get_works(city: City) -> Array[String]:
 	for work: String in WORKS:
 		if work == Building.BUILDING_WELL and not TownWater.is_on(city):
 			continue
-		if work == Building.BUILDING_MEETING_HALL and not TownPolicies.is_on(city):
+		if work == Building.BUILDING_MEETING_HALL and not TownPolicies.is_on(city) and not TownHalls.is_on(city):
 			continue
 		works.append(work)
 	return works

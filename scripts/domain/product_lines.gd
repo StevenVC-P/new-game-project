@@ -385,7 +385,7 @@ static func get_target(city: City, good: String) -> float:
 	var building: float = float(((city.product_lines.get(WANTED, {}) as Dictionary).get("building", {}) as Dictionary).get(good, 0))
 	if good in FamilyInitiative.ACTIVITIES:
 		return get_gear_wanted(city, good) + building
-	return building + maxf(float(EconomyBalance.LINE_STOCK_MIN), float(city.households.size()) * EconomyBalance.LINE_STOCK_PER_HOME) * float(EconomyBalance.LINE_STOCK_FACTOR.get(good, 1.0)) * WayOfLife.get_making(city, good)
+	return building + maxf(float(EconomyBalance.LINE_STOCK_MIN), float(city.households.size()) * EconomyBalance.LINE_STOCK_PER_HOME) * float(EconomyBalance.LINE_STOCK_FACTOR.get(good, 1.0)) * WayOfLife.get_making(city, good) + TownHalls.get_wanted(city, good)
 
 # How near the town is to all it wants of a recipe's good, 0 to 1.
 static func get_fill(city: City, recipe: Dictionary) -> float:

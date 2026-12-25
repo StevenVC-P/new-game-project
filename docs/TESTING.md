@@ -167,6 +167,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/product_lines_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/way_of_life_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_names_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_halls_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_credit_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sister_towns_validation.gd
 # --meta=in_nation puts the divergence check's towns under a crown; --meta=in_nation,borrows has the player borrow when short

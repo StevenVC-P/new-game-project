@@ -136,7 +136,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 			ensure_seeded(city, parent)
 			MilitarySkill.inherit(parent, household)
 			for trade: String in parent.proficiency.keys():
-				var inherited: float = float(parent.proficiency[trade]) * (INHERITED_SHARE + WayOfLife.get_teaching(city, parent))
+				var inherited: float = float(parent.proficiency[trade]) * (INHERITED_SHARE + WayOfLife.get_teaching(city, parent) + TownHalls.get_teaching(city))
 				if inherited >= FORGOTTEN_BELOW:
 					household.proficiency[trade] = maxf(float(household.proficiency.get(trade, 0.0)), inherited)
 		return
@@ -147,7 +147,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 # ones; a trade not practised at all fades.
 static func learn(household: Household, practice: Dictionary, city: City = null) -> void:
 	var gained: Dictionary = {}
-	var pace: float = WayOfLife.get_practice(city, household) if city != null else 1.0
+	var pace: float = WayOfLife.get_practice(city, household) * TownHalls.get_practice(city) if city != null else 1.0
 	for trade: String in practice.keys():
 		var share: float = float(practice[trade])
 		if share <= 0.0:

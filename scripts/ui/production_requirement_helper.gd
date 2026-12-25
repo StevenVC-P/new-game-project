@@ -64,6 +64,7 @@ static func get_requirement_lines(city, building) -> Array[String]:
 	# The iron line (C3a, under its meta): the smelter's ore and charcoal, the toolmaker's iron.
 	lines.append_array(IronLine.get_building_lines(city, building))
 	lines.append_array(ProductLines.get_building_lines(city, building))
+	lines.append_array(TownHalls.get_building_lines(city, building))
 
 	# Food shortage status
 	if city.resources.has("food_shortage") and city.resources["food_shortage"]:

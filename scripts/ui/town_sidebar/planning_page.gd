@@ -196,12 +196,12 @@ static func get_catalog_rows(city: City, tool: String, placing: bool, include: C
 # With standing policies on (POL1b, TownPolicies): the meeting hall, the commons the village's by-laws
 # need, which only the player places. Without policies there are no by-laws to keep, so it isn't offered.
 static func get_meeting_hall_blocks(city: City, tool: String, placing: bool) -> Array:
-	if not TownPolicies.is_on(city):
+	if not TownPolicies.is_on(city) and not TownHalls.is_on(city):
 		return []
 	var standing: bool = TownPolicies.has_meeting_hall(city)
 	return [
 		get_tool_row(city, Building.BUILDING_MEETING_HALL, BuildingTiers.get_display_name(Building.BUILDING_MEETING_HALL), tool, placing),
-		{"kind": "text", "text": "The meeting hall is where the village keeps its by-laws (Community page, Policies): from Village, rules with several conditions, an answer when they don't hold, a newcomer quota, backing work and callings. Without one they pause. %s" % ("The town has one." if standing else "The town has none yet."), "muted": true},
+		{"kind": "text", "text": "The meeting hall is where the village keeps its by-laws (Community page, Policies): from Village, rules with several conditions, an answer when they don't hold, a newcomer quota, backing work and callings. Without one they pause. %s%s" % ["The town has one." if standing else "The town has none yet.", " A hall can also be given over to a purpose: a school, a shrine, a bathhouse, a guildhall, an alehouse or a drill hall." if TownHalls.is_on(city) else ""], "muted": true},
 	]
 
 # One building's row: its cost under the player's material, whether the stores can supply it, its key.

@@ -1968,6 +1968,36 @@ const WAY_NAMED: int = 3
 const WAY_NAME_MOST: int = 6
 const WAY_DRAWS: int = 3
 const WAY_RENOWN: float = 1.2
+# Halls given over to a purpose (TownHalls): what it takes to open, the goods any of which keeps it (a month, for
+# every HALL_TAKES_PER families), the values it teaches and those it goes against, and its yearly day.
+const HALLS: Dictionary = {
+	"school": {"name": "school", "does": "Children take more of their family's trades with them", "opens": {"books": 1, "furniture": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["lettered", "curious", "teachers"], "against": ["hands_on", "old_ways"], "day": "the day of recitals"},
+	"shrine": {"name": "shrine", "does": "Families at odds make their peace", "opens": {"candles": 6, "carved_goods": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["devout", "ancestral", "lawful"], "against": ["worldly", "free_spirited"], "day": "the day of remembrance"},
+	"bathhouse": {"name": "bathhouse", "does": "Fevers are fewer", "opens": {"buckets": 4, "soap": 4}, "takes": {"soap": 2}, "teaches": ["hearth_proud", "steady", "town_loving"], "against": ["open_country", "simple_living"], "day": "the first warm day"},
+	"guildhall": {"name": "guildhall", "does": "Everyone learns a trade faster", "opens": {"tools": 4, "candles": 4}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["keepers_of_craft", "perfectionist", "proud"], "against": ["expedient", "self_reliant"], "day": "the day of masterworks"},
+	"alehouse": {"name": "alehouse", "does": "Families who hardly know each other become friends", "opens": {"casks": 2, "ale": 8}, "takes": {"ale": 6, "cider": 6, "wine": 3}, "teaches": ["festive", "welcoming", "worldly"], "against": ["austere", "clannish"], "day": "the opening of the casks"},
+	"drill_hall": {"name": "drill hall", "does": "Drill teaches more, and skill at arms lasts longer", "opens": {"spears": 4, "leather": 4}, "takes": {"leather": 1, "rope": 1}, "teaches": ["martial", "defenders", "shield"], "against": ["peaceable", "solitary"], "day": "the day of the games"},
+}
+const HALL_FAMILIES: int = 5
+const HALL_TAKES_PER: int = 6
+const HALL_STOCK_MONTHS: int = 3
+const HALL_KEEPER_DAYS: int = 40
+const HALL_KEEPER_STANDING: float = 0.05
+# Years open before it is known, and before it is honoured, and how much more it does with each.
+const HALL_AGES: Array[int] = [4, 10]
+const HALL_AGE_BONUS: float = 0.25
+const HALL_SCHOOL_TEACHES: float = 0.2
+const HALL_GUILD_PRACTICE: float = 0.2
+const HALL_BATH_FEVER: float = 0.4
+const HALL_DRILL: float = 0.25
+const HALL_PAIRS: float = 1.5
+const HALL_LEANS: float = 2.0
+const HALL_EVIDENCE: float = 0.06
+const HALL_TEACHES_MOST: int = 2
+# Its day: food for the whole town, in days, how often, and what it teaches at once.
+const HALL_DAY_MEALS: int = 3
+const HALL_DAY_EVERY: int = 360
+const HALL_DAY_EVIDENCE: float = 0.4
 # Goods homes use: household goods, or clothing.
 const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
 const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]

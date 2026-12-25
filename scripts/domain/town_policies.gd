@@ -203,7 +203,7 @@ static func is_bylaw(city: City, kind: String) -> bool:
 	return (rule.get("conditions", {}) as Dictionary).keys().filter(func(id: String) -> bool: return get_readings(kind, city).has(id)).size() > 1 or str(rule.get("otherwise", ASK)) != ASK or int(rule.get(QUOTA, -1)) >= 0 or int(rule.get(BUDGET, -1)) >= 0
 
 static func has_meeting_hall(city: City) -> bool:
-	return city.buildings.any(func(b: Building) -> bool: return b.is_meeting_hall())
+	return city.buildings.any(func(b: Building) -> bool: return b.is_meeting_hall() and TownHalls.is_plain(city, b))
 
 # The rules paused for want of a meeting hall, in the Policies order; [] with policies off. Commissioned
 # commons (C2b, TownCommissions) read it for the hall petition and the council's line.

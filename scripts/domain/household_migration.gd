@@ -93,6 +93,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	# The product lines: wear, idle workplaces, and the trades open to families (nothing off).
 	ProductLines.advance_month(city)
 	WayOfLife.advance_month(city)
+	TownHalls.advance_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0
@@ -356,7 +357,7 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	household.lifecycle_stage = Household.LIFECYCLE_NEWLYWED if newlywed else Household.LIFECYCLE_YOUNG_FAMILY
 	household.origin_household_id = household.id
 	household.generation = 0
-	household.set_values(CultureValuesScript.inherit_profile([], rng, WayOfLife.get_drawn(city, get_regional_value_counts(city))))
+	household.set_values(CultureValuesScript.inherit_profile([], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, get_regional_value_counts(city)))))
 	household.family_trade = get_family_trade_for_calling(household.values)
 	household.move_to_house(house_id)
 	household.update_labor_capacity()

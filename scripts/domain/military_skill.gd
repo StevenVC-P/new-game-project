@@ -97,8 +97,9 @@ static func inherit(parent: Household, household: Household) -> void:
 static func advance_day(city: City) -> void:
 	var defense: TownDefense = city.defense
 	var keepers: Array[int] = defense.get_keepers()
+	var keeps: bool = TownHalls.keeps_skill(city)
 	for household: Household in city.households:
-		if not defense.drilling_household_ids.has(household.id):
+		if not keeps and not defense.drilling_household_ids.has(household.id):
 			rust(household)
 	for household_id: int in keepers:
 		var keeper: Household = city.get_household_by_id(household_id)
@@ -150,7 +151,7 @@ static func drill(city: City, household_ids: Array[int]) -> void:
 			(keepers if city.defense.get_keepers().has(household_id) else militia).append(household_id)
 	var fighters: Array[Dictionary] = TownBattle.assign(city, keepers, militia)
 	var taught: bool = fighters.any(func(fighter: Dictionary) -> bool: return HouseholdCharacter.get_strength(city.get_household_by_id(fighter["household_id"]), "teachers") > 0)
-	var gain: float = EconomyBalance.MILITARY_DRILL_GAIN * (EconomyBalance.MILITARY_TAUGHT if taught else 1.0)
+	var gain: float = EconomyBalance.MILITARY_DRILL_GAIN * (EconomyBalance.MILITARY_TAUGHT if taught else 1.0) * TownHalls.get_drill(city)
 	var archers: int = 0
 	for fighter: Dictionary in fighters:
 		var household: Household = city.get_household_by_id(fighter["household_id"])
