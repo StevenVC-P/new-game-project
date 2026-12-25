@@ -98,7 +98,7 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"cover_months": tools_outlook["cover_months"], "balance": tools_outlook["balance"], "per_maker": tools_outlook["per_maker"],
 		"tools_outlook": tools_outlook,
 		"cards": SidebarOverviewPage.get_attention(city).map(func(card: Dictionary) -> String: return str(card["title"])),
-		"ages": ages(city), "deaths": {"hunger": int(city.resources.get("hunger_deaths", 0))},
+		"ages": ages(city), "deaths": {"hunger": int(city.hardship_deaths.get("hunger", 0)), "cold": int(city.hardship_deaths.get("cold", 0))}, "family_short_days": city.influence.household_short_days,
 		"calls": (city.common_calls.get("log", []) as Array).filter(func(entry: Dictionary) -> bool: return city.construction.day - int(entry["day"]) < Calendar.DAYS_PER_MONTH),
 		"road": (city.wagon_train.get("road", {}) as Dictionary).duplicate(), "wagon_news": (city.wagon_train.get("news", {}) as Dictionary).get("lines", []),
 		"woods": CommonWoods.get_outlook(city), "woods_rule": CommonWoods.get_rule(city), "woods_breakers": CommonWoods.get_breakers(city).size(), "planted": int(city.common_woods.get("planted", 0)),

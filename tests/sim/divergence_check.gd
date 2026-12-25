@@ -806,7 +806,8 @@ static func send_wagons(city: City, state: Dictionary) -> void:
 
 # A call on the families' stores (CommonCall), with a meta: calls_ask, calls_buy and calls_levy always
 # answer the one way; calls_judged pays from full stores, else asks while enough would give, and levies at
-# most once a year.
+# most once a year. Food can't be bought with food: food_ask and food_levy say how a call for it is answered,
+# whatever the others do; without them a player that only buys leaves a hungry town to itself.
 static func answer_call(city: City, state: Dictionary) -> void:
 	var good: String = CommonCall.find(city)
 	if good == "":
@@ -822,6 +823,9 @@ static func answer_call(city: City, state: Dictionary) -> void:
 			how = CommonCall.ASK
 		if int(CommonCall.get_forecast(city, good, how)["units"]) < enough and CommonCall.count_calls(city, CommonCall.LEVY) == 0:
 			how = CommonCall.LEVY
+	for option: String in [CommonCall.ASK, CommonCall.LEVY]:
+		if good == "food" and city.has_meta("food_" + option):
+			how = option
 	if how != "" and CommonCall.answer(city, good, how) > 0:
 		note_act(state, "call_" + how)
 
