@@ -108,6 +108,8 @@ var common_calls: Dictionary = {}
 var wagon_train: Dictionary = {}
 # The town's rule for its woods (CommonWoods): empty while they are felled freely.
 var common_woods: Dictionary = {}
+# The town's way with its fields (CommonFields).
+var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
 var year_tale: Dictionary = {}
 var iron_line: Dictionary = {}
@@ -1549,6 +1551,8 @@ func skips_work_today(household_id: int) -> bool:
 		return true
 	# Spring planting, where the town's rule for its woods asks it.
 	if not common_woods.is_empty() and CommonWoods.is_planting(self, household):
+		return true
+	if not common_fields.is_empty() and CommonFields.is_carting(self, household):
 		return true
 	if not should_skip_for_food_shortage():
 		return false

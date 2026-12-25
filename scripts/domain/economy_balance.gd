@@ -58,6 +58,19 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# The town's way with its fields (CommonFields). Judged before any comparison: beans in part of a field
+# give an eighth less food and tire it half as fast, so it settles near 0.77 for 0.62 (0.68 in food), ahead
+# from about the fourth year; with muck near 0.85 (0.75 in food), for a week or so of every hand.
+const BEANS_YIELD: float = 0.88
+const BEANS_TIRING: float = 0.5
+const MUCK_RECOVERY_FACTOR: float = 1.75
+const MUCK_DAYS: int = 8
+const MUCK_FIELDS_PER_FAMILY: float = 0.6
+# A family with no lean either way takes up the town's rule; one this much worse off than those it can see
+# comes round by itself; and the soil at which the town begins to talk about it.
+const FIELDS_HEED: float = 0.0
+const FIELDS_SEEN_BETTER: float = 0.08
+const FIELDS_WARN_SOIL: float = 0.85
 # Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
 # worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
 # carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at

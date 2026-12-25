@@ -1408,6 +1408,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		WagonTrain.act(city, option_data)
 	elif action == "common_woods":
 		CommonWoods.act(city, option_data)
+	elif action == "common_fields":
+		CommonFields.act(city, option_data)
 	elif action == "year_tale":
 		YearTale.act(city, option_data)
 	elif action == "call_militia":

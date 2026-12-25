@@ -22,22 +22,22 @@ const HANDS_OFF: String = "hands_off"
 # "ask": asks for work that runs short. "keep": keeps the toolmaker (and the living's trade) at it.
 # "welcome": who is let in: "all", "fed" (30 days of food), "kin" (fed, and shares the town's ways).
 # "give": relief petitions: "all", "spare", "". "callings": "all", "covered" (while others cover its work).
-# "call": how the families' stores are called on, "food_call" for food. "woods", "breakers".
+# "call": how the families' stores are called on, "food_call" for food. "woods", "fields", "breakers".
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
 # "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
 # "drill"; "fight": calls the militia; "toll"; "speaker".
 const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
-	"woods": "coppice", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"]}
+	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"]}
 
 const QUESTIONS: Dictionary = {
 	# Who owns what's made?
 	"own": {
 		"family": {"compact": "private", "grants": "none", "give": "", "call": "buy", "food_call": ""},
-		"common": {"compact": "communal", "grants": "equal", "relief": true, "give": "all"},
+		"common": {"compact": "communal", "grants": "equal", "relief": true, "give": "all", "fields": "muck"},
 	},
 	# Who decides?
 	"decide": {
-		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "wisdoms": ["respect_what_others_build"]},
+		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "fields": "", "wisdoms": ["respect_what_others_build"]},
 		"office": {"callings": "", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
 	},
 	# Who belongs?
@@ -232,6 +232,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 		TownCommons.set_relief(city, true)
 		note.call("relief_work")
 	mind_the_woods(city, style, note)
+	mind_the_fields(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -369,6 +370,13 @@ static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> voi
 	if CommonWoods.get_rule(city) == CommonWoods.FREE and not CommonWoods.get_cards(city).is_empty():
 		CommonWoods.set_rule(city, str(style["woods"]))
 		note.call("woods_rule")
+
+# The rule for the fields, when the town first warns of them (the metas fields_beans and fields_muck, before the style).
+static func mind_the_fields(city: City, style: Dictionary, note: Callable) -> void:
+	var rule: String = CommonFields.MUCK if city.has_meta("fields_muck") else (CommonFields.BEANS if city.has_meta("fields_beans") else str(style["fields"]))
+	if rule != "" and CommonFields.get_rule(city) == CommonFields.GRAIN and not CommonFields.get_cards(city).is_empty():
+		CommonFields.set_rule(city, rule)
+		note.call("fields_rule")
 
 static func call_on_stores(city: City, style: Dictionary, note: Callable) -> void:
 	var good: String = CommonCall.find(city)
