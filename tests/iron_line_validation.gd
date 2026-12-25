@@ -670,7 +670,7 @@ func test_a_split_town_runs_and_breaks() -> void:
 	_check(after <= full / 4.0, "without the collier the bloomery falls to its own pace: %.2f a day against %.2f bought" % [after, full])
 	var card: Dictionary = SidebarOverviewPage.get_iron_line_card(city)
 	_check(not card.is_empty() and str(card["title"]).contains("charcoal"), "and within the month the Overview says the line is short of charcoal: %s" % str(card))
-	_check(str(card["lines"]).contains("Charcoal: no one; the bloomery burns its own") and str(card["lines"]).contains("Ore: Household"), "one line a stage, naming who works it: %s" % str(card["lines"]))
+	_check(str(card["lines"]).contains("Charcoal: no one; the bloomery burns its own") and city.households.any(func(h: Household) -> bool: return str(card["lines"]).contains("Ore: %s" % city.get_household_label(h.id))), "one line a stage, naming who works it: %s" % str(card["lines"]))
 	_check(IronLine.get_short_stages(city)[0] == IronLine.CHARCOAL, "the line note blames charcoal: %s" % str(IronLine.get_waits(city)))
 
 func test_the_petition_names_the_short_stage() -> void:

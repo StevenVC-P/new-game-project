@@ -2,9 +2,16 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-12-14.* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
+*Last updated: 2026-12-24 (the first item below; the rest is from 2026-12-14).* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
 
 ## Next Session Starts Here
+
+0. **The whole world, waiting to be merged and played** (built 2026-12-24 under the owner's creative control). The founding window and Town rules have one choice, "The whole world" (`WholeWorld`), that turns on every trial system; off unless chosen. The work is a stack of branches, each on the last, none merged (the owner was away, and merges ask them): `feature/nations-at-war`, `living-culture`, `town-credit`, `sister-towns`, `family-names`, `town-halls`, `whole-world`, `great-families`. Merging the last brings all of them. New since the coins and battles items below:
+   - Borrowing from the crown or merchants, and carts between the player's own towns (`docs/COINS_AND_NATIONS.md`).
+   - Families have names, "Edda Harrow", by default in every town; text only (the pinned reference towns prove it).
+   - Halls given over to a school, shrine, bathhouse, guildhall, alehouse or drill hall (`docs/PRODUCTION_LINES_AS_BUILT.md`).
+   - Great families: feuds, and the right to a craft (`docs/CULTURE_AND_VALUES_MODEL.md`).
+   - Seen in the game through `tests/visual/town_life_capture.gd` and `own_nation_capture.gd`; played by no one, balanced by nothing.
 
 0. **Coins and nations** (owner, 2026-12-23; `docs/COINS_AND_NATIONS.md`): a town may be founded on a nation's land, uses its one coin, and families trade in coin beside barter. Trade inside the nation is built: independent traders, offers either way for the community's goods, a market toll, buying and a levy, on the Trade page. Each nation sets its own coin and trade policies and changes them with 30 days' notice; the player can't. Foreign money: three neighbour nations with their own coins, rates by want and supply, traders and carts abroad, and the community's changing table. With the product lines on (2026-12-24): household goods are seven separate needs, and military craft arms the militia and sells to a nation at war (`docs/PRODUCTION_LINES_AS_BUILT.md`). Each need now does something of its own, families become what they live with, and the player chooses what the town honours (`WayOfLife`; same doc, Ways of life). Waits for the owner's playtest.
 
