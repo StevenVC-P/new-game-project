@@ -2,11 +2,17 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-12-24 (the first item below; the rest is from 2026-12-14).* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
+*Last updated: 2026-12-25 (the first two items below; the rest is from 2026-12-14).* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
 
 ## Next Session Starts Here
 
-0. **The whole world, waiting to be merged and played** (built 2026-12-24 under the owner's creative control). The founding window and Town rules have one choice, "The whole world" (`WholeWorld`), that turns on every trial system; off unless chosen. The work is a stack of branches, each on the last, none merged (the owner was away, and merges ask them): `feature/nations-at-war`, `living-culture`, `town-credit`, `sister-towns`, `family-names`, `town-halls`, `whole-world`, `great-families`, `fix/halls-get-furnished`, then `fix/first-year-survival`. Merging the last brings all of them. New since the coins and battles items below:
+0. **The middle years, on `feature/middle-years`, unmerged** (2026-12-25; `docs/MIDDLE_YEARS.md`). Built while the owner was away, who asked for years 3 to 8 to turn on the player's choices, and for play that shows how culture and economy shape a town, families at the root of it, and government only as strong as its standing. Four systems, on by default and each with an off switch: calls on the families' stores, the wagon train, the rule for the woods, and the year's tale. Gate 126 of 126 at b3aeddb. Nobody has played them.
+   - **The proof missed its mark** (40 unseen towns: +14 people a town at year 8 over the same player without them, p = 0.097), and no more towns live. Planting does double the wood a cutter brings.
+   - **Led towns fall from hunger**, by calling hands off the fields and welcoming newcomers on stored food. The newcomer's card now says how many the town's work feeds. A stand-in that heeds it is being tried (`--meta=heeds_table`); starts 20–27 are kept unseen for a proof.
+   - Before merging: a save-determinism audit (new saved fields `common_calls`, `wagon_train`, `common_woods`, `year_tale`), and the owner's word.
+   - Earlier balance evidence, the first year's included, is on towns outside any nation; real founding land nearly always belongs to one.
+
+0. **The whole world, merged into `develop` (f5407fe), not pushed, not played** (built 2026-12-24 under the owner's creative control). The founding window and Town rules have one choice, "The whole world" (`WholeWorld`), that turns on every trial system; off unless chosen. The stack of branches it was built on is merged (history in git). New since the coins and battles items below:
    - Borrowing from the crown or merchants, and carts between the player's own towns (`docs/COINS_AND_NATIONS.md`).
    - Families have names, "Edda Harrow", by default in every town; text only (the pinned reference towns prove it).
    - Halls given over to a school, shrine, bathhouse, guildhall, alehouse or drill hall (`docs/PRODUCTION_LINES_AS_BUILT.md`).

@@ -59,6 +59,7 @@ static func take_figures(city: City) -> Dictionary:
 		"trust": trust / maxf(1.0, float(ids.size())),
 		"reasons": city.social.trust_by_source.duplicate(),
 		"deaths": deaths,
+		"feeds": FamilyInitiative.get_food_ratio(city),
 	}
 
 static func begin(city: City) -> void:
@@ -136,6 +137,7 @@ static func tell(city: City) -> Array[String]:
 	var start: Dictionary = city.year_tale["start"]
 	var now: Dictionary = take_figures(city)
 	lines.append(tell_people(start, now))
+	lines.append(TownPetitions.get_table_line(city))
 	# The families it stood on: whoever fed it, then the good most in one family's hands.
 	var alone: String = ""
 	var alone_part: float = 0.5
@@ -210,6 +212,9 @@ static func tell_moral(city: City, start: Dictionary, now: Dictionary, alone: St
 	var trust: float = float(now["trust"]) - float(start["trust"])
 	if int(now["deaths"]) - int(start["deaths"]) > 0:
 		return "There are places at tables that nobody sits in."
+	# What brought most led towns down (docs/MIDDLE_YEARS.md), told while there is still food in store.
+	if float(now["feeds"]) < 0.9 and int(now["people"]) > int(start["people"]):
+		return "The town opened its door wider than its fields."
 	if int(counts.get("levy", 0)) > 0 and trust < 0.0:
 		return "A levy fills the store. It has to be done again, and each time to people who saw the last one."
 	if int(start["timber"]) >= 200 and float(now["timber"]) < 0.8 * float(start["timber"]) and not CommonWoods.is_coppiced(city):

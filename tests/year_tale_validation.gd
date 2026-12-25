@@ -71,6 +71,7 @@ func test_families_named() -> void:
 	YearTale.note_did(city, "levy")
 	YearTale.note_did(city, "levy")
 	YearTale.note_did(city, "train")
+	city.year_tale["start"]["people"] = 999
 	for household: Household in city.households:
 		city.social.adjust_trust(household, -1.5, "the community levied its goods")
 	end_year(city)
@@ -94,8 +95,16 @@ func test_morals() -> void:
 	var city: City = town()
 	var start: Dictionary = YearTale.take_figures(city)
 	YearTale.begin(city)
+	start["feeds"] = 1.0
 	var now: Dictionary = start.duplicate(true)
 	check(YearTale.QUIET_LINES.has(YearTale.tell_moral(city, start, now, "")), "a quiet year is told as one")
+	start["feeds"] = 1.2
+	now["feeds"] = 1.2
+	check(YearTale.QUIET_LINES.has(YearTale.tell_moral(city, start, now, "")), "a fed town's too")
+	now["feeds"] = 0.7
+	now["people"] = int(start["people"]) + 5
+	check(YearTale.tell_moral(city, start, now, "").begins_with("The town opened its door"), "more mouths than the fields feed")
+	now["feeds"] = 1.2
 	start["timber"] = 1000
 	now["timber"] = 500
 	check(YearTale.tell_moral(city, start, now, "tools").begins_with("Nobody decided to fell"), "woods felled freely")
