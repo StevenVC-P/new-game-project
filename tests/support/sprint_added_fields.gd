@@ -18,6 +18,8 @@ const CITY: Array[String] = [
 	"nation",
 	# Calls on the families' stores (CommonCall).
 	"common_calls",
+	# The wagon train (WagonTrain).
+	"wagon_train",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

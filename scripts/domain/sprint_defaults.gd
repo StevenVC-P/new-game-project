@@ -20,6 +20,8 @@ const ALL: Array[String] = [
 	EssentialsFirst.SWITCH,
 	# The player may ask for, buy or levy what the common store lacks and families hold.
 	CommonCall.SWITCH,
+	# The player may send wagons to the market town, led by a family of their choosing.
+	WagonTrain.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

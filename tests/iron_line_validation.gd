@@ -476,6 +476,8 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("product_lines")
 	_check((saved["fields"]["common_calls"] as Dictionary).is_empty(), "no call was made on the families' stores")
 	(saved["fields"] as Dictionary).erase("common_calls")
+	_check((saved["fields"]["wagon_train"] as Dictionary).is_empty(), "and no wagons were sent")
+	(saved["fields"] as Dictionary).erase("wagon_train")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
 	_check((saved["trade"]["sisters"] as Dictionary).is_empty(), "nor does a town alone deal with others of the player's")

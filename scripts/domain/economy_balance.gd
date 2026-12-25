@@ -667,6 +667,40 @@ const CALL_BUY_TRUST: float = 0.1
 const CALL_LEVY_PART: float = 0.4
 const CALL_HIDE: float = 0.12
 const CALL_HIDE_MOST: float = 0.75
+# The wagon train (WagonTrain): a wagon's load either way, the families for each wagon a town can send and
+# the most it sends, the days there and back by the town's link, and how winter and mud slow it.
+const WAGON_LOAD: int = 240
+const WAGON_FAMILIES_EACH: int = 5
+const WAGON_MOST: int = 6
+const WAGON_DAYS: Dictionary = {"crossroads": 14, "road": 18, "river": 16, "": 30}
+const WAGON_WINTER_SLOWS: float = 1.5
+const WAGON_MIRED_DAYS: int = 6
+# What the market town pays of a good's worth, less as more of it is sold there in a year (half once this
+# much worth has been), and what a bargainer adds for each step of its ways.
+const WAGON_PRICE: float = 0.75
+const WAGON_GLUT_WORTH: float = 5000.0
+const WAGON_BARGAIN: float = 0.08
+const WAGON_BARGAIN_MOST: float = 0.24
+# What the community keeps back, in days; the least worth a journey; the part of that keep under which a
+# good is lacking.
+const WAGON_KEEPS_FOOD_DAYS: int = 60
+const WAGON_KEEPS_WOOD_DAYS: int = 60
+const WAGON_KEEPS_TOOLS_DAYS: int = 180
+const WAGON_LEAST_WORTH: float = 120.0
+const WAGON_LACKS_BELOW: float = 0.4
+# The road: how often robbers stop one wagon, more where there is no road, and what they take; how often a
+# leader that keeps what it can does, and how much; how often one that distrusts the leaders never returns;
+# a lucky market's gain; the wagon families' due, and the trust and standing a journey earns.
+const WAGON_DANGER: float = 0.12
+const WAGON_WILD_ROAD: float = 1.6
+const WAGON_ROBBED: float = 0.4
+const WAGON_SKIMS: float = 0.5
+const WAGON_SKIMMED: float = 0.2
+const WAGON_VANISHES: float = 0.35
+const WAGON_LUCK: float = 1.25
+const WAGON_DUE: float = 0.1
+const WAGON_TRUST: float = 0.25
+const WAGON_STANDING: float = 0.5
 # A nation's policies (NationPolicy): the metal left in a light coin, the coin its towns hold against what
 # they want by how much is struck, how much longer between traders when they need licences, what towns pay
 # over the usual for a good the nation seeks, and the notice given before a change.

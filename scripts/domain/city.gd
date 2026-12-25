@@ -104,6 +104,8 @@ var product_lines: Dictionary = {}
 var nation: Dictionary = {}
 # The player's calls on the families' stores (CommonCall): empty until one is answered.
 var common_calls: Dictionary = {}
+# The wagons sent to the market town (WagonTrain): empty until the player plans one.
+var wagon_train: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -1130,6 +1132,7 @@ func tick():
 	woodland.advance_day()
 	farmland.advance_day()
 	trade.advance_day()
+	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
 	TownCredit.advance_day(self)

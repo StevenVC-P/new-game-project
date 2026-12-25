@@ -1404,6 +1404,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommunityLevers.act(city, option_data)
 	elif action == "common_call":
 		CommonCall.act(city, option_data)
+	elif action == "wagon_train":
+		WagonTrain.act(city, option_data)
 	elif action == "call_militia":
 		city.defense.call_militia()
 	elif action == "train":

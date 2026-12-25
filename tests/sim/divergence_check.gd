@@ -720,6 +720,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
 			answer_call(city, state)
+			send_wagons(city, state)
 		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools", "policy_relief_only", "policy_newcomers_only":
 			if day % 7 != 0:
 				return
@@ -770,6 +771,21 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 
 # Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
 # the same answers the sidebar's cards offer. Every answer counts as an act.
+# The wagon train, with a meta: wagons sends what the Overview proposes with the family that trusts the
+# leaders most; wagons_rash with whoever distrusts them most.
+static func send_wagons(city: City, state: Dictionary) -> void:
+	if not city.has_meta("wagons") and not city.has_meta("wagons_rash"):
+		return
+	var idea: Dictionary = WagonTrain.get_suggestion(city)
+	if idea.is_empty():
+		return
+	var leaders: Array[Household] = WagonTrain.get_candidates(city)
+	if city.has_meta("wagons_rash"):
+		leaders = city.households.filter(func(h: Household) -> bool: return WagonTrain.can_go(city, h))
+		leaders.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id if a.trust == b.trust else a.trust < b.trust)
+	if not leaders.is_empty() and WagonTrain.send(city, str(idea["give"]), str(idea["get"]), int(idea["wagons"]), leaders[0].id):
+		note_act(state, "wagons_for_" + str(idea["get"]))
+
 # A call on the families' stores (CommonCall), with a meta: calls_ask, calls_buy and calls_levy always
 # answer the one way; calls_judged pays from full stores, else asks while enough would give, and levies at
 # most once a year.

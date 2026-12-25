@@ -40,7 +40,7 @@ const REFUSAL_LINES: Array[String] = [
 ]
 
 static func is_on(city: City) -> bool:
-	return SprintDefaults.is_on(city, SWITCH) and city.influence.enabled and not TownLedger.is_pooled(city)
+	return SprintDefaults.is_on(city, SWITCH) and city.influence.enabled and TownCompact.is_set(city)
 
 # --- What the store lacks ---------------------------------------------------------------------------
 
@@ -159,7 +159,7 @@ static func get_forecast(city: City, good: String, how: String) -> Dictionary:
 			short += 1
 	return {"units": units, "by": by, "food": int(ceil(float(units) * get_price(city, good))) if how == BUY else 0, "refuse": refuse, "hide": hide, "cold": short}
 
-# The good to raise a call about now, "" for none: the first the store lacks a fair part of, that
+# The good to raise a call about now, "" for none: the first the store has less than half of, that
 # families hold, and that was not answered lately.
 static func find(city: City) -> String:
 	if not is_on(city) or city.households.size() < EconomyBalance.CALL_LEAST_FAMILIES:
@@ -168,7 +168,7 @@ static func find(city: City) -> String:
 		if city.construction.day < int((city.common_calls.get("quiet", {}) as Dictionary).get(good, 0)):
 			continue
 		var want: int = get_want(city, good)
-		if want >= EconomyBalance.CALL_WORTH_ASKING and get_held(city, good) >= maxi(want / 2, EconomyBalance.CALL_WORTH_ASKING):
+		if want >= maxi(EconomyBalance.CALL_WORTH_ASKING, TownLedger.get_community(city, good)) and get_held(city, good) >= maxi(want / 2, EconomyBalance.CALL_WORTH_ASKING):
 			return good
 	return ""
 
