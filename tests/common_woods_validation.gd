@@ -37,7 +37,7 @@ func check(ok: bool, what: String) -> void:
 		failure_count += 1
 		push_error("Failed: " + what)
 
-func town() -> City:
+static func town() -> City:
 	var city: City = ConstructionTest.make_city()
 	var woods: Array[Rect2i] = [WOODS]
 	city.local_map = HuntingTest.open_map(woods)
