@@ -85,7 +85,8 @@ const VIEWS: Dictionary = {
 const LEANS_NO_WAY: String = "middle"
 
 # What a town may be built on: the good it gives, the trade that takes it, the part of the families the player
-# wants at that work, and the wagons that suit it. Ten, one for each good a player can ask families for. Fish
+# wants at that work, and the wagons that suit it. Only the first five and bricks can be
+# asked of families today; the other four are here for when they can. Fish
 # and game are food to the game's controls, so no player can yet choose to live by them apart from grain.
 const LIVING: Dictionary = {
 	"grain": {"good": "food", "trade": "farm", "part": 0.65, "load": "grain"},

@@ -1156,6 +1156,29 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		HouseholdMemory.experience(city, observer, "share_unfair", said, target, {"fair": -1, "overlooked": maxf(0.0, float(overlooked))})
 	return verdict
 
+# The common stores were shared out alike (TownCommons). No family was chosen over another, so none is
+# resented for it; each weighs the rule by what it holds right. Those who believe in sharing trust the
+# town a little more; the ambitious, and those who hold that each keeps its own or that honour has
+# ranks, a little less, and the more so when they are masters of their work.
+func judge_equal_share() -> void:
+	for household: Household in city.households:
+		var feeling: float = get_sharing_view(household)
+		if feeling >= 1.0:
+			adjust_trust(household, EconomyBalance.EQUAL_SHARE_WELCOMED, "everyone gets a fair share")
+		elif feeling <= -1.0:
+			adjust_trust(household, -EconomyBalance.EQUAL_SHARE_RESENTED, "the hard-working get no more than the idle")
+
+func get_sharing_view(household: Household) -> float:
+	var s: Callable = func(value_id: String) -> int: return HouseholdCharacter.get_strength(household, value_id)
+	var feeling: float = s.call("egalitarian") + s.call("sharing") + s.call("common_stores") + 0.5 * s.call("communal_labor") + 0.5 * s.call("charitable")
+	feeling -= s.call("each_to_their_own") + s.call("private_holdings") + s.call("acquisitive") + 0.5 * s.call("hierarchical") + 0.5 * s.call("self_reliant")
+	feeling -= 0.5 * HouseholdCharacter.get_axis(household, HouseholdCharacter.AMBITION)
+	# A master of its work feels most what it could have kept.
+	var skill: float = 0.0
+	for known: float in household.proficiency.values():
+		skill = maxf(skill, known)
+	return feeling - (0.5 if skill >= HouseholdEconomy.ESTABLISHED else 0.0)
+
 # The stores rule held back a household's own project (TownInfluence). Once a month at most, a
 # household that is not secure takes it as the stores being closed to families like it.
 func on_held_back(household: Household) -> void:

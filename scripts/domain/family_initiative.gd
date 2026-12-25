@@ -325,6 +325,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what
 	# it sees around it (others already at the work, plenty in store, its own wood) it still weighs.
 	var reads_town: bool = not FocusedAppeal.is_gathering_view(city)
+	# How far "the town has enough of that" still counts, when other towns would buy it (1 when off).
+	var enough: float = OutsideDemand.get_enough_part(city, occupation)
 	match activity:
 		TownInfluence.ACTIVITY_FOOD:
 			var ratio: float = get_food_ratio(city)
@@ -337,13 +339,13 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				if reads_town and ratio >= 1.0 and coverage >= 1.0 and (ratio < 1.25 or coverage < 1.25):
 					add(terms, 1.5 * weight, "the town's food will only just last")
 				elif ratio > 1.6 and coverage > 1.6:
-					add(terms, -1.5, "the town has plenty of food in store and coming")
+					add(terms, -1.5 * enough, "the town has plenty of food in store and coming")
 			elif ratio < 1.0 and reads_town:
 				add(terms, 3.0 * weight, "the town grows less food than it eats" + (", and it puts food first" if cautious else ""))
 			elif ratio < 1.25 and ratio >= 1.0 and reads_town:
 				add(terms, 1.5 * weight, "the town's food is only just enough")
 			elif ratio > 1.6:
-				add(terms, -1.5, "the town grows plenty of food")
+				add(terms, -1.5 * enough, "the town grows plenty of food")
 		TownInfluence.ACTIVITY_WOOD:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
 			# family_market (M2): once the market prices a good, its price says whether hands are enough.
@@ -352,7 +354,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			if producers == 0 and reads_town:
 				add(terms, 2.5, "no one cuts wood")
 			elif producers >= 2 and not priced:
-				add(terms, -1.5 * (producers - 1), "others already cut wood")
+				add(terms, -1.5 * (producers - 1) * enough, "others already cut wood")
 			if reads_town and get_reachable_wood(city, household) < 20:
 				add(terms, 1.5, "wood is short")
 			var plenty: float = get_wood_plenty(city, household)
@@ -378,7 +380,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				if ToolOutlook.is_work_on(city) and household.backed_activity == activity and TownPetitions.is_backed(city, household) and ToolOutlook.is_short(ToolOutlook.read(city), EconomyBalance.TOOL_WORK_PETITION_MONTHS):
 					add(terms, EconomyBalance.TOOL_BACKED_DEFICIT_WEIGHT, "the town backs it, and its workplaces use more tools than are made")
 				elif not priced:
-					add(terms, -2.5 * producers, "others already make tools")
+					add(terms, -2.5 * producers * enough, "others already make tools")
 		_:
 			# Any other good (wool, and goods to come): whether anyone makes it, and whether the need
 			# it meets goes unmet; less than what the town lives on.
@@ -394,7 +396,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				if not IronLine.lacks_users(city, activity):
 					add(terms, COMFORT_NONE_WEIGHT * comfort, "no one makes " + name)
 			elif unmet == "" and not priced:
-				add(terms, -COMFORT_OTHERS_WEIGHT * producers, "others already make " + name)
+				add(terms, -COMFORT_OTHERS_WEIGHT * producers * enough, "others already make " + name)
 			if unmet != "" and comfort > 0.0 and reads_town:
 				add(terms, COMFORT_UNMET_WEIGHT * comfort, "the town goes without " + unmet)
 			# Building that waits for this good (stone for stone buildings, sprint S4c): wanted, not
@@ -410,7 +412,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			# Work only for a pile no one uses (sprint S4 review): with a good no need, building or
 			# workshop uses and NO_USE_STOCK of it already in store, more of it serves no one.
 			elif has_no_use(city, activity):
-				add(terms, -NO_USE_WEIGHT, "the town has more %s than it uses" % name)
+				add(terms, -NO_USE_WEIGHT * enough, "the town has more %s than it uses" % name)
 			# New deposit trades while the town's food isn't secure (owner 2026-11-03): a weighed
 			# reason, as strong as the family's temperament and values make it, never a bar. A family
 			# holding to its craft may well go on, and bear what follows.
@@ -446,6 +448,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		var land: float = LAND_WEIGHT * (city.get_base_building_output_amount(occupation) * reach / get_best_output(city, activity) - 1.0)
 		if land <= -0.2:
 			add(terms, land, LAND_REASONS[reach_kind] if reach < 0.75 else "it yields less than other ways of getting " + GoodsNeedBucketHelper.get_good_display_name(activity).to_lower())
+	OutsideDemand.add_term(city, occupation, reach, 1.0 - level, terms)
 	# The danger of hunger draws a family to food work, as far as that work would really feed people
 	# here: on this land, with its skill, through the coming seasons.
 	if activity == TownInfluence.ACTIVITY_FOOD and hunger > 0.0:

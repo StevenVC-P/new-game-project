@@ -25,15 +25,25 @@ Owner, 2026-12-25: players should be able to test their world views in the game,
 
 `middle` leans no way, and `hands_off` founds the town and lets it be. One belief can be tested alone: `style_own=common`, `style_own=common+belong=ours`.
 
-**The living** is what the town is built on: grain, timber, stone, herds, tools, carving, bricks, lime, masonry or statues, or `land` for whatever the site is richest in. Fish and game can't be chosen yet: to the game's controls they are food, the same as grain.
+**The living** is what the town is built on: grain, timber, stone, herds, tools, carving, bricks, lime, masonry or statues, or `land` for whatever the site is richest in. Families can only be asked for the first five and bricks today, so a player choosing carving, lime, masonry or statues plays as if they had chosen nothing. Fish and game can't be chosen yet: to the game's controls they are food, the same as grain.
 
 `python scripts/dev/playstyle_spread.py <godot.log> <year>` measures how far apart the players are, in what they do and in what their towns work at. Run it whenever a player is added or changed.
 
+## What they are for
+
+Owner, 2026-12-25: not every playstyle should work, or at least not easily, and a test needn't cover all hundred.
+
+1. They keep one player's habits from standing in for "the player".
+2. They show whether beliefs have consequences: different views should make different towns with different troubles.
+3. They find failures that are faults. A view may fail for a reason its player could see coming; it may not fail because the game miscounts (families given equal shares were charged with being favoured, found this way).
+
+They are not a list to balance.
+
 ## Using them
 
-- **A claim about "the player" needs all ten views,** on every kind of land, with the spread shown. A claim resting on one style names it.
+- **Test the two or three views a change touches,** and one it shouldn't. All ten run now and then, before a claim about players in general. Never the hundred. A claim names the views it rests on.
 - **Compare styles by land,** not only pooled. The question is whether a style suits a place.
-- **A change is good for play** when it widens what works. One style winning everywhere is a dominant answer; every style ending alike means choices don't matter.
+- **A change is good for play** when it widens what works. One style winning everywhere is a dominant answer; every style ending alike means choices don't matter. A hard style, or one that fails for its own reasons, is fine.
 - **Size is not the only score.** Read people, hunger, families who left, trust, wealth and its spread, trades practised and what was traded.
 - They are scripts, not people. They don't learn, get curious or change their minds. The owner's play outranks them; when it differs, add or correct a style.
 

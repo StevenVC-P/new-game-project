@@ -605,6 +605,10 @@ const COIN_STALLS_VISITED: int = 8
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
 const TRADE_TOWNS_KNOWN: int = 6
 const TRADE_TILES_PER_DAY: float = 30.0
+# Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
+# judge_equal_share): it costs more with those against it than it wins with those for it.
+const EQUAL_SHARE_WELCOMED: float = 0.1
+const EQUAL_SHARE_RESENTED: float = 0.2
 # Days between traders on foot to a town with no road or river out.
 const TRADE_PEDLAR_INTERVAL_DAYS: int = 60
 # What a town of TRADE_USUAL_PEOPLE wants in stock of each good, in food's worth; it settles at more of
@@ -617,6 +621,10 @@ const TRADE_STOCK_BY_LEAN: Dictionary = {"plenty": 2.5, "usual": 1.0, "scarce": 
 const TRADE_STOCK_DRIFT: float = 0.25
 # The most of its stock a town parts with at once, and what it must gain on a deal.
 const TRADE_STOCK_PART: float = 0.5
+# What other towns would buy, in a family's choice of work (OutsideDemand): the pull of work earning
+# twice a farm's food there, and how much more food than it eats a town grows before food is for sale.
+const OUTSIDE_DEMAND_WEIGHT: float = 2.0
+const OUTSIDE_FOOD_RATIO: float = 1.25
 const TRADE_PARTNER_GAIN: float = 1.1
 const TRADE_STEP_WORTH: float = 15.0
 # Offers that come in: how many stand at once, the monthly chance of one, how long it stands, what it is

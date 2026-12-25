@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_neighbours_answer_a_hungry_family()
 	test_values_decide_who_gives()
 	test_grants_follow_the_rule()
+	test_sharing_alike_favours_no_one()
 	test_it_survives_a_save()
 	if failure_count > 0:
 		push_error("Town commons validation failed: " + str(failure_count) + " failure(s)")
@@ -150,6 +151,31 @@ func test_grants_follow_the_rule() -> void:
 	TownCommons.set_grants(poor, TownCommons.GRANTS_EQUAL)
 	TownCommons.advance_month(poor)
 	_check(not poor.commons_granted.has("food"), "a community with no food to spare grants no food")
+
+func test_sharing_alike_favours_no_one() -> void:
+	var city: City = town()
+	for household: Household in city.households:
+		household.values = {}
+		household.value_strengths = {}
+		household.proficiency = {}
+	var believer: Household = city.households[0]
+	var keeper: Household = city.households[1]
+	believer.value_strengths = {"egalitarian": 2, "sharing": 2}
+	keeper.value_strengths = {"private_holdings": 2, "each_to_their_own": 2}
+	var trust_of: Callable = func(h: Household) -> float: return h.trust + h.trust_progress
+	var before: Array = [trust_of.call(believer), trust_of.call(keeper)]
+	TownCommons.set_grants(city, TownCommons.GRANTS_EQUAL)
+	city.resources["food"] = 0
+	city.resources["wood"] = 0
+	TownCommons.advance_month(city)
+	_check(trust_of.call(keeper) == before[1], "nothing to share, nothing to judge")
+	for month in range(6):
+		city.resources["food"] = 20000
+		TownCommons.advance_month(city)
+	_check(not city.social.trust_by_source.has("favouritism"), "no one is favoured when all get alike: %s" % city.social.trust_by_source)
+	_check(city.households.all(func(h: Household) -> bool: return h.grants_received == 0), "and no family is counted as singled out")
+	_check(trust_of.call(believer) > before[0], "those who believe in sharing welcome it")
+	_check(trust_of.call(keeper) < before[1], "those who hold to their own resent it")
 
 func test_it_survives_a_save() -> void:
 	var city: City = town()
