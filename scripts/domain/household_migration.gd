@@ -92,6 +92,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	IronLine.advance_month(city)
 	# The product lines: wear, idle workplaces, and the trades open to families (nothing off).
 	ProductLines.advance_month(city)
+	SecondCraft.advance_month(city)
 	WayOfLife.advance_month(city)
 	TownHalls.advance_month(city)
 	GreatFamilies.advance_month(city)

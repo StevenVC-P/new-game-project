@@ -1587,6 +1587,20 @@ const LINE_WAITS_WEIGHT: float = 1.0
 const LINE_WAITS_FULL_DAYS: int = 10
 # A workplace with nothing to work for this many days lets its family go.
 const LINE_IDLE_DAYS: int = 60
+# A second craft at home (SecondCraft). First guesses: docs/RESEARCH_QUESTIONS.md asks for the real ones.
+# The most of a day it may take (owner's go-ahead on FAMILY_WORK_PROPOSAL decision 2), and the least worth starting.
+const CRAFT_MOST: float = 0.5
+const CRAFT_LEAST: float = 0.1
+const CRAFT_STEPS: Array[float] = [0.0, 0.15, 0.3, 0.5]
+# How full the town's stock of a workshop's goods is when its days begin to fall empty.
+const CRAFT_SLACK_FROM: float = 0.8
+# How far ahead a family counts what other homes will make of the same good.
+const CRAFT_AHEAD_DAYS: float = 90.0
+const CRAFT_LACK_WEIGHT: float = 2.5
+const CRAFT_FREE_WEIGHT: float = 0.75
+const CRAFT_WINTER_WEIGHT: float = 0.75
+const CRAFT_DRAWN_WEIGHT: float = 0.75
+const CRAFT_VALUE_WEIGHT: float = 0.4
 const LINE_TRADER_EXTRA_KINDS: int = 2
 # Worth in grain, for dividing work's worth and for traders.
 const LINE_VALUE_IN_GRAIN: Dictionary = {
