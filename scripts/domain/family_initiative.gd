@@ -326,7 +326,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	# it sees around it (others already at the work, plenty in store, its own wood) it still weighs.
 	var reads_town: bool = not FocusedAppeal.is_gathering_view(city)
 	# How far "the town has enough of that" still counts, when other towns would buy it (1 when off).
-	var enough: float = OutsideDemand.get_enough_part(city, occupation)
+	var outside: float = OutsideDemand.get_enough_part(city, occupation)
+	var enough: float = outside * get_crowding(city)
 	match activity:
 		TownInfluence.ACTIVITY_FOOD:
 			var ratio: float = get_food_ratio(city)
@@ -339,13 +340,13 @@ static func get_work_desire(city: City, household: Household, occupation: String
 				if reads_town and ratio >= 1.0 and coverage >= 1.0 and (ratio < 1.25 or coverage < 1.25):
 					add(terms, 1.5 * weight, "the town's food will only just last")
 				elif ratio > 1.6 and coverage > 1.6:
-					add(terms, -1.5 * enough, "the town has plenty of food in store and coming")
+					add(terms, -1.5 * outside, "the town has plenty of food in store and coming")
 			elif ratio < 1.0 and reads_town:
 				add(terms, 3.0 * weight, "the town grows less food than it eats" + (", and it puts food first" if cautious else ""))
 			elif ratio < 1.25 and ratio >= 1.0 and reads_town:
 				add(terms, 1.5 * weight, "the town's food is only just enough")
 			elif ratio > 1.6:
-				add(terms, -1.5 * enough, "the town grows plenty of food")
+				add(terms, -1.5 * outside, "the town grows plenty of food")
 		TownInfluence.ACTIVITY_WOOD:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
 			# family_market (M2): once the market prices a good, its price says whether hands are enough.
@@ -412,7 +413,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			# Work only for a pile no one uses (sprint S4 review): with a good no need, building or
 			# workshop uses and NO_USE_STOCK of it already in store, more of it serves no one.
 			elif has_no_use(city, activity):
-				add(terms, -NO_USE_WEIGHT * enough, "the town has more %s than it uses" % name)
+				add(terms, -NO_USE_WEIGHT * outside, "the town has more %s than it uses" % name)
 			# New deposit trades while the town's food isn't secure (owner 2026-11-03): a weighed
 			# reason, as strong as the family's temperament and values make it, never a bar. A family
 			# holding to its craft may well go on, and bear what follows.
@@ -1184,6 +1185,16 @@ static func get_expected_output(city: City, activity: String) -> float:
 # SprintDefaults) a toolmaker nobody works doesn't count, so a town whose toolmaker left sees that no
 # one makes tools (the tool gap); food and wood count every workplace, worked or not, as before.
 const VACANT_NOT_PRODUCER: String = "vacant_not_producer"
+
+# How much each family already at a work counts as one too many (off unless the city has the meta). The
+# weights were set for a founding town; counted alike in one five times its size, two toolmakers kept every
+# other family from the trade, and by the eighth year two workplaces in five were worked by hand.
+const CROWDING_BY_SIZE: String = "crowding_by_size"
+
+static func get_crowding(city: City) -> float:
+	if not city.has_meta(CROWDING_BY_SIZE):
+		return 1.0
+	return minf(1.0, float(EconomyBalance.FOUNDING_FAMILIES) / float(maxi(1, city.households.size())))
 
 static func count_producers(city: City, activity: String) -> int:
 	var count: int = 0

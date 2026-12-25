@@ -280,7 +280,7 @@ static func is_oversupplied(city: City, holding: Building) -> bool:
 	# A pile no one uses (sprint S4 review) is more than enough, however few make it.
 	if FamilyInitiative.has_no_use(city, activity):
 		return true
-	return FamilyInitiative.count_producers(city, activity) - 1 >= OTHER_PRODUCERS_PLENTY
+	return float(FamilyInitiative.count_producers(city, activity) - 1) * FamilyInitiative.get_crowding(city) >= float(OTHER_PRODUCERS_PLENTY)
 
 static func is_short_elsewhere(city: City, activity: String) -> bool:
 	return FamilyInitiative.ACTIVITIES.any(func(a: String) -> bool: return a != activity and FamilyInitiative.get_waiting_risk(city, a) > 0.0)
