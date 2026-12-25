@@ -966,6 +966,15 @@ static func get_lapse_line(city: City, kind: String, days_left: int) -> String:
 			return "%s If no one answers, the family will think less of the town's leaders." % days
 	return "Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"]
 
+# How many people the town's food work feeds, against how many live here (docs/MIDDLE_YEARS.md: led towns
+# fell by welcoming families their fields could not feed). Days of food in store hide it until winter.
+static func get_table_line(city: City) -> String:
+	var people: int = city.get_total_population()
+	var feeds: int = floori(float(people) * FamilyInitiative.get_food_ratio(city))
+	if feeds >= people:
+		return "The town's work feeds about %d people; %d live here." % [feeds, people]
+	return "The town's work feeds about %d people, and %d live here. The store makes up the rest while it lasts." % [feeds, people]
+
 static func describe(city: City, record: Dictionary, household: Household) -> Dictionary:
 	var name: String = city.get_household_label(household.id) if household != null else "A family"
 	match str(record["kind"]):
@@ -974,7 +983,8 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "A family would settle here, if there were a home", "lines": [
 				"Families from the region are looking for a place, and no house stands empty.",
 				"A home costs timber and builders' days. A new family brings hands, mouths and its own values.",
-				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])]] + get_tools_lines(settler), "answers": ["Build a home for newcomers", "Not now"]}
+				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])],
+				get_table_line(city)] + get_tools_lines(settler), "answers": ["Build a home for newcomers", "Not now"]}
 		CALLING:
 			var building_type: String = str(record["building"])
 			var holding: Building = FamilyInitiative.get_holding(city, household)
@@ -1041,6 +1051,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"%d people, %s." % [household.total_population, household.family_trade],
 				"They hold to %s." % (", ".join(defining) if not defining.is_empty() else "the ways of the region"),
 				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
+			lines.append(get_table_line(city))
 			# POL1e: where their work and their values meet the town's, after the line on their ways.
 			var brings: Dictionary = reading["brings"]
 			var at: int = 2

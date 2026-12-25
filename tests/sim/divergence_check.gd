@@ -772,6 +772,8 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 
 # Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
 # the same answers the sidebar's cards offer. Every answer counts as an act.
+# heeds_table (a meta): newcomers are welcomed and homes built for them only while the town grows what it eats,
+# and food is asked for in any season it doesn't.
 # The town's woods (CommonWoods), with a meta: woods_coppice or woods_plant sets that rule when the card
 # first warns; breakers are talked to if they'd listen and fined if not. With woods_lax they are let pass.
 static func mind_the_woods(city: City, state: Dictionary) -> void:
@@ -1303,10 +1305,14 @@ static func choose_wisely(city: City, record: Dictionary, tools_gate_on: bool = 
 		TownPetitions.NEWCOMER:
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			if city.has_meta("heeds_table") and food_made_ratio(city) < SENSIBLE_NEWCOMER_FOOD_RATIO:
+				return TownPetitions.TURN_AWAY
 			return TownPetitions.WELCOME if food_days >= 30.0 and leaving == 0 else TownPetitions.TURN_AWAY
 		TownPetitions.SETTLER:
 			var food_days: float = float(int(city.resources.get("food", 0))) / eating
 			var leaving: int = int(city.resources.get("households_considering_departure", 0))
+			if city.has_meta("heeds_table") and food_made_ratio(city) < SENSIBLE_HOME_FOOD_RATIO:
+				return TownPetitions.NOT_NOW
 			return TownPetitions.BUILD_HOME if food_days >= 45.0 and leaving == 0 else TownPetitions.NOT_NOW
 		TownPetitions.WORK:
 			# TOOLW (--tools-gate): a family that farms goes to tools only if the town would still make about 110% of
@@ -1376,7 +1382,8 @@ static func leader_asks(city: City, state: Dictionary) -> void:
 	var coverage: float = FamilyInitiative.get_food_coverage(city)
 	var eats: float = float(city.get_food_consumption_for_population(city.get_total_population()))
 	# Autumn: will the store and what is coming see the town through winter, with a margin?
-	var autumn: bool = city.get_season_index() == 2
+	# With --meta=heeds_table, in any season the town grows less than it eats, as the card warns.
+	var autumn: bool = city.get_season_index() == 2 or (city.has_meta("heeds_table") and FamilyInitiative.get_food_ratio(city) < 1.0)
 	if autumn and FamilyInitiative.get_food_ratio(city) < 1.15 and not (FocusedAppeal.is_active(city, food) and FocusedAppeal.is_by_player(city.influence.appeals[food])):
 		var output: float = FamilyInitiative.get_working_output(city, food)
 		var producers: int = FamilyInitiative.count_producers(city, food)

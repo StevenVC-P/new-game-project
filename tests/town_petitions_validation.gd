@@ -169,6 +169,7 @@ func test_newcomers_ask_to_stay() -> void:
 	var families: int = city.households.size()
 	TownPetitions.on_arrival(city, newcomer)
 	_check(city.petitions.size() == 1 and str(city.petitions[0]["kind"]) == TownPetitions.NEWCOMER, "a newcomer asks to stay")
+	_check("\n".join(TownPetitions.describe(city, city.petitions[0], city.get_household_by_id(int(city.petitions[0]["household"])))["lines"]).contains("%d live here" % city.get_total_population()), "its card says how many the town feeds, and how many live there")
 	TownPetitions.answer(city, int(city.petitions[0]["id"]), TownPetitions.TURN_AWAY)
 	_check(city.households.size() == families - 1 and not city.households.has(newcomer), "turned away, it leaves at once")
 	_check(int(city.resources["regional_migrant_families"]) == mini(HouseholdMigration.POOL_MAX_FAMILIES, pool + 1), "back to the region's families looking for a home")

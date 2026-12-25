@@ -43,3 +43,18 @@ At each year's end the Overview tells what the year came to (`YearTale`; `no_yea
 **The proof, fixed before it was run** (2026-12-25): starts 12–19 on the same five lands, 40 towns nobody has tuned on, in a nation, 8 years. Arms: no player; the led player without the three new answers; the same with calls and wagons; the same with planting too.
 Main test: people at year 8, planting with calls and wagons against the led player without them, paired by town (two-sided Wilcoxon, p under 0.05). Second: planting against calls and wagons alone. Towns alive, hunger deaths and families who left are told either way.
 
+**It did not pass** (5e3c7f1, 40 towns, one run each):
+
+| Player | People y3 | y5 | y8 | Alive y8 | Hunger deaths | Families left | Growing towns that lost a third |
+|---|---|---|---|---|---|---|---|
+| none | 1,202 | 1,961 | 2,683 | 31 | 46 | 247 | 1 |
+| led | 1,598 | 2,407 | 3,317 | 31 | 174 | 305 | 8 |
+| led, calls and wagons | 1,643 | 2,443 | 3,475 | 31 | 194 | 315 | 11 |
+| and planting | 1,504 | 2,477 | 3,888 | 31 | 127 | 244 | 4 |
+
+- Main test: +14.3 people a town, 21 better and 10 worse, p = 0.097. Second: +10.3, p = 0.28. Neither is under 0.05. (All of it against no player: +30.1, p = 0.014; not a test set beforehand.)
+- What planting is for, it does: a cutter brings 117 wood a month in year 8 against 56, and a toolmaker 35 tools against 22.
+- No player's choices changed how many towns live. Seven die in every arm, on their land.
+- **Led towns fall from hunger, more than from tools** (the last column: towns of eight families or more; read afterwards). By year 8, 80 in 100 families grow or catch food in a town left alone, and 69 in a led one: the player calls hands to the watch and the crafts, and welcomes newcomers. The game warned nine months ahead in the town traced (fertile 14), and the stand-in player took no notice: it welcomed anyone while 30 days of food were in store.
+
+So a newcomer's card, and the card for a settlers' home, now say how many people the town's work feeds against how many live there, and a stand-in that heeds it is next (`--meta=heeds_table`).
