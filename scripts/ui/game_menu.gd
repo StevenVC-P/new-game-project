@@ -23,6 +23,7 @@ signal iron_line_chosen
 signal iron_line_split_chosen
 # The product lines' trial (ProductLines): one way, on.
 signal product_lines_chosen
+signal whole_world_chosen
 # The battles' trial (TownBattle).
 signal town_battles_chosen(on: bool)
 
@@ -129,6 +130,9 @@ func show_town_rules() -> void:
 		# Trials of rules still being measured (docs/TOOLS_LINE_BRIEF.md, C3a): off by default.
 		var iron: bool = bool(town_rules.get("iron_line", false))
 		add_title("Trial rules")
+		var whole: bool = bool(town_rules.get("whole_world", false))
+		add_button(("[x] " if whole else "[  ] ") + WholeWorld.TITLE, whole_world_chosen.emit).disabled = whole
+		add_note("%s Turns on the trials below, commissioned works and standing policies together." % WholeWorld.NOTE)
 		add_button(("[x] " if iron else "[  ] ") + "Iron comes to town (trial)", iron_line_chosen.emit).disabled = iron
 		add_note("Iron becomes a good. A family on ore land with woods nearby may take up smelting, digging its own ore and burning its own charcoal, none in winter; toolmakers work iron first, five tools a bar, in winter too. A town without ore gets iron only from traders. Once on, this town keeps it: play the start again for the town without it.")
 		# C3b: the line splits (needs the iron trial; turning it on turns that on too).

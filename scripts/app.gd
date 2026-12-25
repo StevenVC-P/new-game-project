@@ -34,6 +34,7 @@ func _ready() -> void:
 	menu.iron_line_chosen.connect(choose_iron_line)
 	menu.iron_line_split_chosen.connect(choose_iron_line_split)
 	menu.product_lines_chosen.connect(choose_product_lines)
+	menu.whole_world_chosen.connect(choose_whole_world)
 	menu.town_battles_chosen.connect(choose_town_battles)
 	menu.show_start()
 
@@ -124,7 +125,7 @@ func open_menu() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town), "product_lines": ProductLines.is_on(town), "town_battles": TownBattle.is_on(town)}
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town), "product_lines": ProductLines.is_on(town), "town_battles": TownBattle.is_on(town), "whole_world": WholeWorld.is_on(town)}
 
 func choose_families_lead(on: bool) -> void:
 	var town: City = game.get_player_city() if game != null else null
@@ -158,6 +159,15 @@ func choose_product_lines() -> void:
 	if town == null:
 		return
 	ProductLines.turn_on(town)
+	refresh_town_rules()
+	menu.show_town_rules()
+
+# Every trial at once (WholeWorld).
+func choose_whole_world() -> void:
+	var town: City = game.get_player_city() if game != null else null
+	if town == null:
+		return
+	WholeWorld.turn_on(town)
 	refresh_town_rules()
 	menu.show_town_rules()
 

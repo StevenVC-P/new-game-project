@@ -1263,6 +1263,8 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
+	if lead and founding_dialog.whole_world:
+		WholeWorld.turn_on(founded_city)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
@@ -1367,6 +1369,9 @@ func apply_region_action(option_data: Dictionary):
 		var founder_id: int = int(option_data["household"])
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
 		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
+		queue_redraw()
+	elif action == "toggle_whole_world":
+		founding_dialog.whole_world = not founding_dialog.whole_world
 		queue_redraw()
 	elif action == "open_founding_dialog":
 		if can_found_player_city():
