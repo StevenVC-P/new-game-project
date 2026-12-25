@@ -180,6 +180,7 @@ func set_training(change: Dictionary) -> void:
 	TownCredit.answer(city, change)
 	SisterTowns.answer(city, change)
 	TownHalls.answer(city, change)
+	GreatFamilies.answer(city, change)
 	if change.has("honour"):
 		WayOfLife.honour(city, str(change["honour"]))
 	if change.has("front"):

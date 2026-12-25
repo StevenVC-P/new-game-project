@@ -35,11 +35,14 @@ func run() -> void:
 	sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_to(middle) < Vector2(b).distance_to(middle))
 	main.set_pending_founding_tile(sites[0])
 	main.pending_founding_compact = EconomyBalance.DEFAULT_COMPACT_PRESET
-	main.found_player_city_at_pending_site()
+	main.apply_region_action({"action": "toggle_whole_world"})
+	main.apply_region_action({"action": "open_founding_dialog"})
+	await shot("founding")
+	main.apply_region_action({"action": "found_player_city"})
 	main.simulation_clock.is_paused = true
 	var town: City = main.cities[main.selected_city_index]
 	# The goods lines, and stores as a grown town might hold them; its other town is made up.
-	ProductLines.turn_on(town)
+	print("[LIFE] the whole world is on: %s" % WholeWorld.is_on(town))
 	for good: String in ["books", "furniture", "candles", "buckets", "soap", "ale", "casks", "leather", "spears", "carved_goods"]:
 		town.resources[good] = 60
 	town.resources["food"] = int(town.resources["food"]) + 3000
@@ -59,17 +62,31 @@ func run() -> void:
 		main.run_simulation_day()
 	print("[LIFE] halls %s" % [TownHalls.get_table(town)])
 	await pages("school")
+	# Two great families at feud, made of the founders.
+	for index in range(town.households.size()):
+		town.households[index].origin_household_id = town.households[index % 2].id
+	for index in [0, 2]:
+		HouseholdMemory.touch_tie(town, town.households[index], town.households[index + 1], -3, "a quarrel")
+		HouseholdMemory.touch_tie(town, town.households[index + 1], town.households[index], -3, "a quarrel")
+	for day in range(31):
+		main.run_simulation_day()
+	print("[LIFE] great %s" % [town.product_lines.get("great", {})])
+	await pages("great")
 	main.regional_terrain.wait_for_tasks()
 	quit()
 
 func pages(shot_name: String) -> void:
 	for tab: String in ["overview", "families", "community", "trade"]:
 		main.show_sidebar_tab(tab)
-		for step in range(3):
+		for step in range(4):
 			main.town_sidebar.scroll_to(700.0 * step)
 			main.town_sidebar.dirty = true
 			main.queue_redraw()
-			for _frame in range(4):
-				await process_frame
-			await RenderingServer.frame_post_draw
-			root.get_viewport().get_texture().get_image().save_png(output_dir.path_join("%s_%s_%d.png" % [shot_name, tab, step]))
+			await shot("%s_%s_%d" % [shot_name, tab, step])
+
+func shot(file_name: String) -> void:
+	main.queue_redraw()
+	for _frame in range(4):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png(output_dir.path_join(file_name + ".png"))

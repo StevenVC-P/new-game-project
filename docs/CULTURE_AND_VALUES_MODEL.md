@@ -317,3 +317,11 @@ Deferred to later milestones (hooks not yet wired): goods quality (Perfectionist
 ## Open Questions
 
 None currently. Resolved 2026-10-19: twelve categories are the starting pool; family values are held or not (strength later, certain for Houses); values are inspect-only except when relevant to a decision; named peoples only in extreme divergence, as a pressure against unity.
+
+## Great families (2026-12-24, trial)
+
+`GreatFamilies`, test `great_families_validation.gd`. Prominent families in place of Houses (`docs/MASTER_ROADMAP.md`, S18): a name, not a new layer, and with no help or protection for being one.
+
+- **A line of three homes or more** is reckoned with as one, until it is down to one home. The Community page shows its homes, its main trade, the values most of it holds and the one that divides it.
+- **Feuds.** Two great families with bad blood between at least two of their homes are at feud. It drags in homes with no quarrel of their own. A wedding between them, the shrine or a feast mends it a step at a time; a judgement ends it at once, and the losers hold it against the town.
+- **The right to a trade.** The player may give a great family the right to the craft most of it works, never food or firewood. No one else may take it up, those already at it stay, and each of its homes at it pays the community monthly from its own goods. Families who value rank and craft hold with it; those who value equality don't. If the family falls short of what the town needs, so does the town.

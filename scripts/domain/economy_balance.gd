@@ -1998,6 +1998,21 @@ const HALL_TEACHES_MOST: int = 2
 const HALL_DAY_MEALS: int = 3
 const HALL_DAY_EVERY: int = 360
 const HALL_DAY_EVIDENCE: float = 0.4
+# Great families (GreatFamilies): homes of one name before the town reckons with them; a feud's beginning (bad
+# feelings between two), its end (the mean feeling), its chance a month of drawing in another pair, how bad that
+# gets, a feast's meals and the days between, and the trust a judgement costs; and the right to a trade, with what
+# each home at it pays a month in food's worth.
+const GREAT_HOMES: int = 3
+const FEUD_SORE: int = 2
+const FEUD_MENDED: float = 0.5
+const FEUD_SPREADS: float = 0.3
+const FEUD_WORST: int = -2
+const FEUD_FEAST_MEALS: int = 4
+const FEUD_FEAST_DAYS: int = 90
+const FEUD_JUDGED_TRUST: float = 0.5
+const RIGHTS_LIKED: Array[String] = ["hierarchical", "traditionalist", "keepers_of_craft"]
+const RIGHTS_DISLIKED: Array[String] = ["egalitarian", "self_governing", "free_spirited"]
+const RIGHTS_DUES: float = 8.0
 # Goods homes use: household goods, or clothing.
 const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
 const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]

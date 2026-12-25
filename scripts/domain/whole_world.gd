@@ -7,7 +7,7 @@ extends RefCounted
 # policies. Off unless chosen: each part keeps its own saved switch, so nothing more is saved.
 
 const TITLE: String = "The whole world (trial, not yet balanced)"
-const NOTE: String = "Every craft and its goods, needs of seven kinds, ways of life, halls, soldiers and wars, borrowing and nations."
+const NOTE: String = "Every craft, seven kinds of need, ways of life, halls, great families, wars and nations."
 
 static func is_on(city: City) -> bool:
 	return city != null and ProductLines.is_on(city) and city.defense.battles and city.commissions_enabled and city.policies_enabled

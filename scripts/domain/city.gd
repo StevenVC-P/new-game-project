@@ -613,6 +613,7 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 	else:
 		# The outside spouse brings the region's culture.
 		parent_profiles.append(CultureValuesScript.inherit_profile([], rng, HouseholdMigrationScript.get_regional_value_counts(self)))
+	GreatFamilies.on_wedding(self, household, partner)
 	new_household.set_values(CultureValuesScript.inherit_profile(parent_profiles, make_values_rng(new_household, "inherit"), TownHalls.lean(self, get_settlement_value_counts())))
 
 	new_household.succession_pressure = 0

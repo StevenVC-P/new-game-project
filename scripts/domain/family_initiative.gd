@@ -1292,6 +1292,9 @@ static func get_occupations(city: City) -> Array[String]:
 # Comparison only (meta "occupation_vetoes": [{"household", "occupation", "until"}]): one family
 # may not choose one trade until a day, to tell what that one decision did to its town.
 static func is_vetoed(city: City, household: Household, occupation: String) -> bool:
+	# In play: a trade another great family holds the right to.
+	if GreatFamilies.is_barred(city, household, occupation):
+		return true
 	for veto: Dictionary in city.get_meta("occupation_vetoes", []):
 		if int(veto["household"]) == household.id and str(veto["occupation"]) == occupation and city.construction.day < int(veto["until"]):
 			return true
