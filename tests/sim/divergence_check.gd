@@ -228,6 +228,8 @@ func run() -> void:
 	for environment: String in ENVIRONMENTS:
 		var seeds: Array = (groups[environment] as Array).map(func(s: Dictionary) -> int: return int(s["seed"]))
 		_report("POOL %-15s %3d sites | first %d: %s" % [environment, (groups[environment] as Array).size(), starts, str(seeds.slice(0, starts))])
+		if environments.has(environment) and seeds.size() < from + starts:
+			_report("SHORT %s has %d sites, so starts %d to %d play only %d towns there, not %d" % [environment, seeds.size(), from, from + starts - 1, maxi(0, seeds.size() - from), starts])
 	if survey:
 		for environment: String in ENVIRONMENTS + ["unclassified"]:
 			for site: Dictionary in groups[environment]:

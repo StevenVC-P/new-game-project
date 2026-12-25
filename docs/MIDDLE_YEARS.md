@@ -72,3 +72,16 @@ Turning families away while the fields can't feed them cuts deaths by half or mo
 Calls, wagons and planting: +19.7 people a town over the led player (21 better, 8 worse, p = 0.012), on towns partly tuned on.
 
 **A second proof, fixed before it was run** (2026-12-25, 1cbde4c): starts 20–35, 80 towns not used before, in a nation, 8 years, two arms: the led player, and the same with calls, wagons and planting. One test: people at year 8, paired by town, two-sided Wilcoxon, p under 0.05. It is the second try at the question, so passing means "likely", and both proofs are to be told together.
+
+**Its result: passed, on 50 towns and not 80.** Rocky highland has 22 sites and balanced land 20, so starts 20–35 held 2 rocky towns and no balanced ones; the terms were set without checking that. Both arms played the same 50 to the end, so the comparison stands, but it speaks for fertile, forested and marginal land (16 towns each). `divergence_check` now prints a SHORT line when a land runs out of sites.
+
+| Year 8, 50 towns | Led player | With calls, wagons and planting |
+|---|---|---|
+| People | 4,045 | 5,289 |
+| Deaths from hunger | 219 | 121 |
+| Towns alive | 41 | 42 |
+| Growing towns that lost a third of their families | 12 | 8 |
+
+People a town: +24.9 (29 better, 13 worse, 8 level; p < 0.001). Only this line was the test; the rest are observations.
+
+**Both proofs together:** the first missed (+14.3, p = 0.097), the second passed. The three answers *likely* make a led town bigger. They barely change whether it lives. They were played together, so nothing here says what each one adds.
