@@ -18,6 +18,8 @@ const ALL: Array[String] = [
 	ToolOutlook.CALLING_COST_META,
 	# The food, wood and tool work a town lacks comes before houses and other work.
 	EssentialsFirst.SWITCH,
+	# The player may ask for, buy or levy what the common store lacks and families hold.
+	CommonCall.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

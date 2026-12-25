@@ -99,6 +99,8 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"tools_outlook": tools_outlook,
 		"cards": SidebarOverviewPage.get_attention(city).map(func(card: Dictionary) -> String: return str(card["title"])),
 		"ages": ages(city), "deaths": {"hunger": int(city.resources.get("hunger_deaths", 0))},
+		"calls": (city.common_calls.get("log", []) as Array).filter(func(entry: Dictionary) -> bool: return city.construction.day - int(entry["day"]) < Calendar.DAYS_PER_MONTH),
+		"spare_wood": city.households.reduce(func(total: int, h: Household) -> int: return total + CommonCall.get_spare(city, h, "wood"), 0),
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),

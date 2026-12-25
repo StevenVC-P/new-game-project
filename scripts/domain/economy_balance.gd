@@ -637,6 +637,36 @@ const TRADE_LOTS_SHOWN: int = 8
 const LEVY_SHARE: float = 0.25
 const LEVY_WAIT_DAYS: int = 90
 const LEVY_GRUDGE: float = 0.5
+# A call on the families' stores (CommonCall). What the common store should hold: days of the toolmakers'
+# wood, and of the town's eating while families go hungry. When it is raised: units worth the trouble, the
+# families it takes, the days before a good is raised again once answered or left, and how long its news shows.
+const CALL_WOOD_DAYS: int = 60
+const CALL_FOOD_DAYS: int = 15
+const CALL_WORTH_ASKING: int = 15
+const CALL_LEAST_FAMILIES: int = 5
+const CALL_WAIT_DAYS: int = 45
+const CALL_LEAVE_DAYS: int = 90
+const CALL_NEWS_DAYS: int = 10
+# Asked, the part of its spare goods a family gives: this, more for each step its ways and its trust lean
+# toward giving, less for each time families were asked in the year.
+const CALL_ASK_PART: float = 0.35
+const CALL_ASK_LEAN: float = 0.1
+const CALL_ASK_WEARS: float = 0.08
+const CALL_ASK_LEAST: float = 0.1
+const CALL_ASK_MOST: float = 0.8
+const CALL_GIVER_STANDING: float = 0.5
+const CALL_REFUSER_STANDING: float = 0.2
+# Bought: the part of their spare goods families sell, over the market's price, from the community's food
+# beyond the days it keeps, and the trust a fair price earns.
+const CALL_BUY_PART: float = 0.6
+const CALL_BUY_OVER: float = 1.1
+const CALL_BUY_KEEPS_DAYS: int = 20
+const CALL_BUY_TRUST: float = 0.1
+# Levied: the part taken of what a family holds beyond half its own keep, and the part it hides: this
+# much for one that neither trusts nor distrusts, more with distrust and with each levy in the year.
+const CALL_LEVY_PART: float = 0.4
+const CALL_HIDE: float = 0.12
+const CALL_HIDE_MOST: float = 0.75
 # A nation's policies (NationPolicy): the metal left in a light coin, the coin its towns hold against what
 # they want by how much is struck, how much longer between traders when they need licences, what towns pay
 # over the usual for a good the nation seeks, and the notice given before a change.

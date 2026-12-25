@@ -371,6 +371,10 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
 		cards.append(make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]))
 
+	# The common store lacks what families hold (CommonCall).
+	for call: Dictionary in CommonCall.get_cards(city):
+		cards.append(make_card(90 if bool(call["alert"]) else 60, SP.TONE_ALERT if bool(call["alert"]) else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
+
 	var unsheltered: int = int(resources["unsheltered_population"])
 	var temporary: int = int(resources["temporary_sheltered_population"])
 	var want_plot: int = city.construction.families_without_plot

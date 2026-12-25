@@ -102,6 +102,8 @@ var iron_line_stage: int = 0
 var product_lines: Dictionary = {}
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
+# The player's calls on the families' stores (CommonCall): empty until one is answered.
+var common_calls: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0

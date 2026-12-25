@@ -719,6 +719,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 				return
 			act_as_player(city, day, "led", state)
 			answer_petitions(city, state, "wise")
+			answer_call(city, state)
 		"policy", "policy_only", "careless_policy", "policy_open", "policy_closed", "policy_selective", "policy_skills", "policy_mixed", "policy_sensible", "policy_sensible_reads_tools", "policy_relief_only", "policy_newcomers_only":
 			if day % 7 != 0:
 				return
@@ -769,6 +770,27 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 
 # Petitions and the council (TownPetitions), answered by a generous, strict or wise player, through
 # the same answers the sidebar's cards offer. Every answer counts as an act.
+# A call on the families' stores (CommonCall), with a meta: calls_ask, calls_buy and calls_levy always
+# answer the one way; calls_judged pays from full stores, else asks while enough would give, and levies at
+# most once a year.
+static func answer_call(city: City, state: Dictionary) -> void:
+	var good: String = CommonCall.find(city)
+	if good == "":
+		return
+	var how: String = ""
+	for option: String in CommonCall.HOWS:
+		if city.has_meta("calls_" + option):
+			how = option
+	if city.has_meta("calls_judged"):
+		var enough: int = mini(CommonCall.get_want(city, good), 30)
+		how = CommonCall.BUY
+		if int(CommonCall.get_forecast(city, good, how)["units"]) < enough:
+			how = CommonCall.ASK
+		if int(CommonCall.get_forecast(city, good, how)["units"]) < enough and CommonCall.count_calls(city, CommonCall.LEVY) == 0:
+			how = CommonCall.LEVY
+	if how != "" and CommonCall.answer(city, good, how) > 0:
+		note_act(state, "call_" + how)
+
 static func answer_petitions(city: City, state: Dictionary, how: String) -> void:
 	for record: Dictionary in city.petitions.duplicate():
 		var kind: String = str(record["kind"])
