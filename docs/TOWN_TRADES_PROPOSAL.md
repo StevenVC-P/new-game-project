@@ -4,31 +4,31 @@
 **From:** the owner's research on historical settlement economics (2026-12-25). Its cases are at the end; they were not checked against sources here.
 **Code read:** `feature/common-fields` at 685e253, which is ahead of `develop`. `docs/PLAYSTYLES.md`, `docs/MIDDLE_YEARS.md` and `OutsideDemand` are on that branch.
 
-## Where it stands (handoff, 2026-12-25)
+## Where it stands (handoff, 2026-12-25, evening)
 
-Branch `feature/second-craft`, worktree `ngg-town-trades`, from `feature/common-fields` at 7706c01. Unmerged, unplayed.
+Branch `feature/second-craft`, worktree `ngg-town-trades`, with `develop` (ee5935d) merged in. Gate 133 of 133 at 02a0775: the failures at 640e695 went once `town_orders` was listed as an added saved field, so default play is unchanged. Unmerged, unplayed.
 
-**Not green yet.** The last full gate, at 640e695, passed 118 of 132. The three failing tests tried on 7706c01 (`tool_reserve`, `ind1_cloth`, `winter_wood`) pass there, so the failures are this branch's. The likely cause is that saves gained a field, `town_orders`, which changes the pinned towns' hashes. The last commit lists it in `tests/support/sprint_added_fields.gd`. That commit is parse-checked only: every Godot slot was in use.
-
-**Next, in order:**
-1. Merge `feature/common-fields` in (it has moved on). The one conflict is `tests/crowding_validation.gd.uid`: take theirs.
-2. Run the full gate. If the pinned hashes still differ with the field listed, default play has changed: find out why, and don't re-pin.
-3. Rerun the ordering towns: `tests/sim/divergence_check.gd --environments=forested,balanced --starts=5 --years=4 --policies=style_middle@carving --meta=product_lines,in_nation,second_craft,town_orders`, against the same without the last two. The question is whether more than one town in nine now fills its order.
-4. Then T2, bringing in a master.
-
-**What the smoke runs showed** (ten towns, four years, one run each at 640e695; not a measure):
+**Smoke runs at 02a0775** (forested and balanced, five starts each, four years, `style_middle@carving`; one run each, not a measure). One balanced town dies in all three arms, so nine live towns:
 
 | | Neither | Second craft | Both |
 |---|---|---|---|
-| People a town (mean) | 56 | 57 | 55 |
-| Days of food in store (median) | 171 | 99 | 92 |
-| Days families went short of food, a town (mean) | 110 | 197 | 194 |
+| People a town (mean) | 57 | 56 | 58 |
+| Days of food in store (median) | 117 | 66 | 85 |
+| Days families went short of food, a town (mean) | 116 | 103 | 103 |
 | Deaths from hunger | 0 | 0 | 0 |
-| Baskets made a town (mean) | 55 | 85 | 99 |
+| Baskets made a town (mean) | 58 | 73 | 95 |
+| Carved goods made a town (mean) | 34 | 38 | 129 |
 
-- **The second craft may cost food, and nobody knows why yet.** Gardens already come first. Don't make it a default until this is traced.
-- **An order filled in one town of nine.** Seven had carpenters and only one a woodcarver: the order drew families to the trade and not to the good. The last commit makes it a reason in the choice of specialism (`LineSpecialties.choose`); untested in play.
-- **Where it filled, the carver made 903 and the order bought 160.** That town had 57 people against 74 without orders. One town, but watch for it.
+- **Orders now fill in five live towns of nine** (one at 640e695): 160, 110, 44, 20 and 10 bought. Both the specialism fix and the merge of `develop` came between, so the gain isn't put down to either.
+- **Where they don't fill:** two are towns of six families where no family ever reviewed its work for the order; in two larger ones families did review (147 and 133 times) and nobody sold a carving.
+- **Carvers make far more than the order buys** (804 made, 160 bought in the clearest town).
+- **The rise in hungry days did not repeat.** It was 110 to 197 at 640e695 and is 116 to 103 here. The dead town supplies most of both means, and among the rest one town got worse and one better.
+- **Stores are still lower with the second craft,** in seven live towns of nine. In code the craft takes only spare time, so it shouldn't cost field work directly. Of the four towns compared closely, three had a farm fewer in year 3 or 4. The fourth (balanced, start 1) had as many farms, made 18% less food, and is not explained. That families leave farming for trades learned at home is a guess, not traced.
+
+**Next, in order:**
+1. Trace balanced start 1 before the second craft is a default anywhere.
+2. T2, bringing in a master.
+3. Before merging: a save and determinism audit.
 
 ## The problem
 
