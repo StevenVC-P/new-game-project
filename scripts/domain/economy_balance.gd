@@ -1874,6 +1874,10 @@ const CREDIT_LATE_GROWS: float = 1.1
 const CREDIT_TAKERS_AFTER: int = 2
 const CREDIT_LATE_MOST: int = 5
 const CREDIT_SHUT_DAYS: int = 1080
+# Working a debt off: a family in how many sends someone, for how long, and what each takes off it.
+const CREDIT_WORK_ONE_IN: int = 3
+const CREDIT_WORK_DAYS: int = 60
+const CREDIT_WORK_WORTH: float = 120.0
 const CREDIT_SHAMES: Array[String] = ["self_reliant", "proud"]
 # Ways of life (WayOfLife): the values that want each home need and those that spurn it; what living with it
 # teaches (none of the values that are temperament, HouseholdCharacter.MIGRATED_VALUES); and how a way reads.

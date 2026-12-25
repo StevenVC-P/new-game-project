@@ -70,6 +70,7 @@ With battles on, a town of eight families can found its own nation, choose its c
 Built 2026-12-24 (`TownCredit`), because a town in trouble had nothing to reach for. A nation's town can borrow food, wood or tools: from its crown, by its standing, or from merchants, who lend less and want more. The cart takes 8 days and the debt is due in a year, in coin, spare food or other goods.
 
 - Paid on time, standing with the crown rises. Late, the debt grows and standing falls; then its men take what the community has; at last the debt is written off and no one lends for three years.
+- A family in three can send someone for 60 days to work part of a debt off.
 - A town that changes crowns, or founds its own nation, leaves the crown's debt behind, but not the merchants'.
 - Proud and self-reliant families dislike owing.
 

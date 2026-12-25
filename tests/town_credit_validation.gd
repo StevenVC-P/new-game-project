@@ -10,7 +10,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_borrowing", "test_trust", "test_paid_on_time", "test_not_paid", "test_a_new_crown", "test_the_pages", "test_off"]:
+	for test: String in ["test_borrowing", "test_trust", "test_paid_on_time", "test_not_paid", "test_worked_off", "test_a_new_crown", "test_the_pages", "test_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town credit validation failed: %d failure(s)" % failure_count)
@@ -90,15 +90,27 @@ func test_not_paid() -> bool:
 	var owed: float = TownCredit.get_owed(city)
 	pass_days(city, EconomyBalance.CREDIT_DAYS)
 	_check(TownCredit.get_owed(city) > owed and NationArms.get_standing(city) == -1, "late, it grows, and the crown minds")
-	city.resources["tools"] = 5
+	var left: int = city.households.size()
+	city.resources["tools"] = left + 5
 	pass_days(city, EconomyBalance.CREDIT_LATE_DAYS)
-	_check(int(city.resources["tools"]) == 5, "its tools are left at first")
+	_check(int(city.resources["tools"]) == left + 5, "its tools are left at first")
 	pass_days(city, EconomyBalance.CREDIT_LATE_DAYS)
-	_check(int(city.resources["tools"]) == 0, "then men come and take them")
+	_check(int(city.resources["tools"]) == left, "then men come, and leave a tool a family")
 	pass_days(city, EconomyBalance.CREDIT_LATE_DAYS * 3)
 	_check(TownCredit.get_loans(city).is_empty() and not TownCredit.borrow(city, TownCredit.MERCHANTS, "food"), "and in the end no one lends")
 	pass_days(city, EconomyBalance.CREDIT_SHUT_DAYS)
 	_check(TownCredit.borrow(city, TownCredit.MERCHANTS, "food"), "until it is forgotten")
+	return true
+
+func test_worked_off() -> bool:
+	var city: City = town()
+	for household: Household in city.households:
+		household.working_adults = 2
+	TownCredit.borrow(city, TownCredit.CROWN, "food")
+	var owed: float = TownCredit.get_owed(city)
+	city.defense.set_training({"work_debt": 0})
+	var gone: int = city.households.filter(func(h: Household) -> bool: return WarWounds.is_away(h)).size()
+	_check(gone > 0 and TownCredit.get_owed(city) < owed, "%d go, and less is owed" % gone)
 	return true
 
 func test_a_new_crown() -> bool:

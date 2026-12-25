@@ -8,6 +8,7 @@ extends RefCounted
 # - Paid in coin, food beyond the town's own needs, or whatever else the community has to spare, now or in part.
 # - Paid on time, the crown thinks better of the town. Late, the debt grows and it thinks worse; then its men take
 #   what they find; and in the end the debt is written off and no one lends for years.
+# - People can be sent to work a debt off, away from their own work for a season.
 # - A debt to a crown is gone if the town changes crowns (NationCoin.change_nation). Merchants don't forget.
 #
 # Kept in City.nation: "loans" ([{"lender", "good", "amount", "owed" (in food's worth), "taken", "due", "arrives"
@@ -93,7 +94,8 @@ static func borrow(city: City, lender: String, good: String) -> bool:
 # --- Paying -------------------------------------------------------------------------------------------------
 
 # What the community can give toward a debt, [good, amount, worth of one]: coin, food it won't need, then goods for
-# homes and trade. When the lender takes, food and tools the town does need too.
+# homes and trade. When the lender takes, more of its food, and its wood
+# and tools, but for a tool a family to live by.
 static func get_means(city: City, taking: bool = false) -> Array:
 	var means: Array = [[NationCoin.COIN, TownLedger.get_community(city, NationCoin.COIN), NationCoin.get_metal_worth(city)]]
 	var kept: int = city.get_food_consumption_for_population(city.get_total_population()) * (EconomyBalance.CREDIT_TAKERS_LEAVE_DAYS if taking else EconomyBalance.CREDIT_FOOD_KEPT_DAYS)
@@ -101,7 +103,8 @@ static func get_means(city: City, taking: bool = false) -> Array:
 	for good: String in NationTrade.get_goods(city):
 		if good in [NationCoin.COIN, "food"] or ForeignCoin.is_foreign(good) or (GOODS.has(good) and not taking):
 			continue
-		means.append([good, TownLedger.get_community(city, good), TownMarket.get_base_price(good) * EconomyBalance.CREDIT_GOODS_AT])
+		var spare: int = TownLedger.get_community(city, good) if good != "tools" else mini(TownLedger.get_community(city, good), int(city.resources["tools"]) - city.households.size())
+		means.append([good, spare, TownMarket.get_base_price(good) * EconomyBalance.CREDIT_GOODS_AT])
 	return means.filter(func(one: Array) -> bool: return int(one[1]) > 0 and float(one[2]) > 0.0)
 
 static func get_payable(city: City) -> float:
@@ -152,6 +155,27 @@ static func fall_due(city: City, loan: Dictionary) -> void:
 		city.nation["credit_shut"] = city.construction.day + EconomyBalance.CREDIT_SHUT_DAYS
 		city.settlement.record("debt_failed_%d" % city.construction.day, "The town could not pay its debt, and no one will lend to it for years")
 
+# Who could go to work a debt off: one of each family that keeps another at home, the largest first.
+static func choose_workers(city: City) -> Array[Household]:
+	var able: Array[Household] = city.households.filter(func(h: Household) -> bool: return h.wounds.is_empty() and h.working_adults >= 2)
+	able.sort_custom(func(a: Household, b: Household) -> bool: return a.working_adults > b.working_adults or (a.working_adults == b.working_adults and a.id < b.id))
+	return able.slice(0, maxi(1, city.households.size() / EconomyBalance.CREDIT_WORK_ONE_IN))
+
+static func work_off(city: City, loan: Dictionary) -> bool:
+	var going: Array[Household] = choose_workers(city)
+	if going.is_empty() or float(loan["owed"]) <= 0.0:
+		return false
+	for household: Household in going:
+		WarWounds.send_away(household, EconomyBalance.CREDIT_WORK_DAYS)
+		loan["owed"] = maxf(0.0, float(loan["owed"]) - EconomyBalance.CREDIT_WORK_WORTH)
+	# While they work, no one comes to collect.
+	loan["due"] = maxi(int(loan["due"]), city.construction.day + EconomyBalance.CREDIT_WORK_DAYS)
+	city.update_worker_counts()
+	if float(loan["owed"]) <= EconomyBalance.CREDIT_SETTLED:
+		pay(city, loan)
+	city.settlement.record("debt_work_%d" % city.construction.day, "%d went to work off the town's debt" % going.size())
+	return true
+
 # Merchants' debts go with the town to a new crown; its old crown's don't (NationCoin.change_nation).
 static func get_kept(nation: Dictionary) -> Dictionary:
 	var kept: Dictionary = {}
@@ -164,12 +188,14 @@ static func get_kept(nation: Dictionary) -> Dictionary:
 
 # --- For the player -----------------------------------------------------------------------------------------
 
-# {"lend": "crown:food"} or {"pay_debt": the loan's place} (TownDefense.set_training).
+# {"lend": "crown:food"} {"pay_debt": the loan's place} or {"work_debt": its place} (TownDefense.set_training).
 static func answer(city: City, change: Dictionary) -> void:
 	if change.has("lend"):
 		borrow(city, str(change["lend"]).get_slice(":", 0), str(change["lend"]).get_slice(":", 1))
 	if change.has("pay_debt") and int(change["pay_debt"]) < get_loans(city).size():
 		pay(city, get_loans(city)[int(change["pay_debt"])])
+	if change.has("work_debt") and int(change["work_debt"]) < get_loans(city).size():
+		work_off(city, get_loans(city)[int(change["work_debt"])])
 
 static func get_buttons(city: City, goods: Array) -> Array:
 	var buttons: Array = []
@@ -192,11 +218,16 @@ static func get_card(city: City) -> Dictionary:
 		lines.append(describe_loan(city, loan) + (" On its way." if int(loan["arrives"]) >= 0 else ""))
 		if get_payable(city) > 0.0:
 			buttons.append({"text": "Pay %s on it" % ("all" if get_payable(city) >= float(loan["owed"]) else "%d food's worth" % floori(get_payable(city))), "action": {"action": "train", "pay_debt": index}})
+		buttons.append_array(get_work_button(city, index))
 	if int(city.nation.get("credit_shut", 0)) > city.construction.day:
 		lines.append("No one will lend to the town for %d days yet." % (int(city.nation["credit_shut"]) - city.construction.day))
 	elif lines.is_empty():
 		lines.append("The town owes nothing.")
 	return {"kind": "card", "title": "Borrowing", "tag": "" if get_loans(city).is_empty() else "%d owed" % ceili(get_owed(city)), "lines": lines, "buttons": buttons + get_buttons(city, GOODS), "columns": 1, "muted": ["Goods come to the community in %d days and are owed for in %d." % [EconomyBalance.CREDIT_CART_DAYS, EconomyBalance.CREDIT_DAYS], "Paid in coin, food beyond %d days' need, or other goods to spare. The crown remembers who paid on time; late, it comes to take." % EconomyBalance.CREDIT_FOOD_KEPT_DAYS]}
+
+static func get_work_button(city: City, index: int) -> Array:
+	var going: int = choose_workers(city).size()
+	return [] if going == 0 else [{"text": "Send %d to work it off (%d days, %d less)" % [going, EconomyBalance.CREDIT_WORK_DAYS, roundi(EconomyBalance.CREDIT_WORK_WORTH) * going], "action": {"action": "train", "work_debt": index}}]
 
 # For the Overview: what the town is short of and could borrow, and a debt about to fall due.
 static func get_warnings(city: City) -> Array[Dictionary]:
@@ -211,5 +242,5 @@ static func get_warnings(city: City) -> Array[Dictionary]:
 		var loan: Dictionary = get_loans(city)[index]
 		if int(loan["due"]) - city.construction.day <= EconomyBalance.CREDIT_WARN_DAYS:
 			var payable: float = get_payable(city)
-			cards.append({"priority": 70, "title": "A debt falls due", "lines": [describe_loan(city, loan), "The community could pay it all now." if payable >= float(loan["owed"]) else "The community could pay %d now. Raise its share, or sell, before then." % floori(payable)], "buttons": [{"text": "Pay what it can", "action": {"action": "train", "pay_debt": index}}] if payable > 0.0 else []})
+			cards.append({"priority": 70, "title": "A debt falls due", "lines": [describe_loan(city, loan), "The community could pay it all now." if payable >= float(loan["owed"]) else "The community could pay %d now. Raise its share, or sell, before then." % floori(payable)], "buttons": ([{"text": "Pay what it can", "action": {"action": "train", "pay_debt": index}}] if payable > 0.0 else []) + get_work_button(city, index)})
 	return cards

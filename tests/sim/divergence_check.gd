@@ -434,6 +434,8 @@ func borrow_when_short(city: City) -> void:
 	for loan: Dictionary in TownCredit.get_loans(city).duplicate():
 		if city.construction.day - int(loan["taken"]) >= EconomyBalance.CREDIT_PROVEN_DAYS and TownCredit.get_payable(city) >= float(loan["owed"]):
 			TownCredit.pay(city, loan)
+		elif int(loan["due"]) - city.construction.day <= 14:
+			TownCredit.work_off(city, loan)
 
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
