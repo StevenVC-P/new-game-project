@@ -19,7 +19,7 @@ const ORDER: Array[String] = [MIXED, GRAIN, TIMBER, TOOLS]
 
 const NAMES: Dictionary = {MIXED: "Some of each", GRAIN: "Grain", TIMBER: "Timber", TOOLS: "Tools"}
 const NOTES: Dictionary = {
-	MIXED: "a little more of everything, and not much of anything",
+	MIXED: "a little time against every danger",
 	GRAIN: "time to raise the farms before the store runs out",
 	TIMBER: "farms and roofs at once, and warm hearths on cold land",
 	TOOLS: "no toolmaker needed in the first year",
