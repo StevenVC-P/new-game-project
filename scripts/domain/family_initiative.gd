@@ -1187,13 +1187,13 @@ static func get_expected_output(city: City, activity: String) -> float:
 # one makes tools (the tool gap); food and wood count every workplace, worked or not, as before.
 const VACANT_NOT_PRODUCER: String = "vacant_not_producer"
 
-# How much each family already at a work counts as one too many (off unless the city has the meta). The
+# How much each family already at a work counts as one too many (on by default, SprintDefaults). The
 # weights were set for a founding town; counted alike in one five times its size, two toolmakers kept every
 # other family from the trade, and by the eighth year two workplaces in five were worked by hand.
 const CROWDING_BY_SIZE: String = "crowding_by_size"
 
 static func get_crowding(city: City) -> float:
-	if not city.has_meta(CROWDING_BY_SIZE):
+	if not SprintDefaults.is_on(city, CROWDING_BY_SIZE):
 		return 1.0
 	return minf(1.0, float(EconomyBalance.FOUNDING_FAMILIES) / float(maxi(1, city.households.size())))
 

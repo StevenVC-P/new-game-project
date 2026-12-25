@@ -623,6 +623,14 @@ const COIN_STALLS_VISITED: int = 8
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
 const TRADE_TOWNS_KNOWN: int = 6
 const TRADE_TILES_PER_DAY: float = 30.0
+# Families' own carts to other towns for food (FamilyCarts). A family goes when its own food and its part of
+# the common store won't last FAMILY_CART_OWN_DAYS, or the whole town's FAMILY_CART_TOWN_DAYS. A cart holds
+# goods worth FAMILY_CART_WORTH food at most, and doesn't go for less than FAMILY_CART_LEAST.
+const FAMILY_CART_THINKS_DAYS: int = 7
+const FAMILY_CART_OWN_DAYS: float = 40.0
+const FAMILY_CART_TOWN_DAYS: float = 30.0
+const FAMILY_CART_WORTH: float = 150.0
+const FAMILY_CART_LEAST: int = 15
 # Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1

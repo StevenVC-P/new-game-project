@@ -1,8 +1,8 @@
 class_name CommonFields
 extends RefCounted
 
-# How the town works its fields (docs/MIDDLE_YEARS.md; the switch "common_fields", on by default; nothing
-# changes until the player sets a rule). Why: soil cropped every year settles at five eighths of what new
+# How the town works its fields (docs/MIDDLE_YEARS.md; off unless the city has the meta "common_fields":
+# measured 2026-12-25, the rule changed almost nothing, since worn soil is a small part of what towns lack). Why: soil cropped every year settles at five eighths of what new
 # land gives (TownLand), so by its seventh year a farming family fed about a quarter fewer people, and
 # there was nothing the player could do about it.
 #
@@ -28,7 +28,7 @@ const RULES: Array[String] = [GRAIN, BEANS, MUCK]
 const RULE_NAMES: Dictionary = {GRAIN: "Grain every year", BEANS: "Beans in turn", MUCK: "Beans and muck"}
 
 static func is_on(city: City) -> bool:
-	return SprintDefaults.is_on(city, SWITCH) and city.influence.enabled and city.land.has_map()
+	return city.has_meta(SWITCH) and city.influence.enabled and city.land.has_map()
 
 static func get_rule(city: City) -> String:
 	return str(city.common_fields.get("rule", GRAIN))

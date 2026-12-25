@@ -1143,6 +1143,7 @@ func tick():
 	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
+	FamilyCarts.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
@@ -1764,6 +1765,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= land.get_output_factor(building)
 	# Ploughs, boats, carts and the rest of the town's gear (ProductLines; 1 off).
 	family_output *= ProductLines.get_gear_factor(self, building)
+	# One of the family away with its cart (FamilyCarts).
+	family_output *= FamilyCarts.get_hands_left(self, household)
 	# A family called up to the militia leaves its work until the band is dealt with.
 	if defense.is_called_up(building.assigned_household_id):
 		family_output = 0.0

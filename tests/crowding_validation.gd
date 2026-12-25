@@ -17,15 +17,17 @@ func run_all() -> void:
 	for index in range(2):
 		city.add_building(Building.new(-1, "toolmaker", Vector2i(28 + 6 * index, 4), Vector2i(2, 2)), city.households[index])
 	var chooser: Household = city.households[2]
+	var off: String = SprintDefaults.get_off_meta(FamilyInitiative.CROWDING_BY_SIZE)
+	city.set_meta(off, true)
 	var founding: float = others_weight(city, chooser)
 	check(founding < 0.0, "others at the trade put a family off")
-	city.set_meta(FamilyInitiative.CROWDING_BY_SIZE, true)
+	city.remove_meta(off)
 	check(city.households.size() > EconomyBalance.FOUNDING_FAMILIES or is_equal_approx(others_weight(city, chooser), founding), "as much as ever in a founding town")
 	while city.households.size() < EconomyBalance.FOUNDING_FAMILIES * 5:
 		city.households.append(city.households[3])
 	check(is_equal_approx(FamilyInitiative.get_crowding(city), 0.2), "a fifth as much in one five times its size")
 	check(others_weight(city, chooser) > founding * 0.25, "so a grown town's families take the trade up")
-	city.remove_meta(FamilyInitiative.CROWDING_BY_SIZE)
+	city.set_meta(off, true)
 	check(is_equal_approx(others_weight(city, chooser), founding), "off, the count alone decides")
 	if failure_count > 0:
 		push_error("Crowding validation failed: " + str(failure_count) + " failure(s)")
