@@ -345,13 +345,13 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 	var lines: Array[String] = []
 	if building.is_meeting_hall() and is_on(city):
 		var record: Dictionary = get_record(city, building)
-		lines.append("A plain hall. It can be given over to a purpose on the Community page" if record.is_empty() else capitalize(describe_record(city, record)))
+		lines.append("A plain hall. It can be given over to a purpose on the Community page" if record.is_empty() else "%s: %s" % [capitalize(name_hall(record)), describe_record(city, record)])
 	return lines
 
 static func describe_record(city: City, record: Dictionary) -> String:
 	var years: int = int(record["months"]) / 12
 	var keeper: String = "no one to keep it" if int(record["keeper"]) < 0 else "kept by %s" % city.get_household_label(int(record["keeper"]))
-	return "%s: %s, %s." % [name_hall(record), "open %s" % ("%d year%s" % [years, "" if years == 1 else "s"] if years > 0 else "since this year") if record["open"] else "shut", keeper]
+	return "%s, %s." % ["open %s" % ("%d year%s" % [years, "" if years == 1 else "s"] if years > 0 else "since this year") if record["open"] else "shut", keeper]
 
 static func get_blocks(city: City) -> Array:
 	if not is_on(city):

@@ -4,26 +4,27 @@ extends RefCounted
 # What a family is called: "Edda Harrow", for the one who heads the home and the lineage it comes of. Families of one
 # lineage share its name, so a town's great families can be told by it. Worked out from the town's founding seed and
 # the family's ids, so nothing is saved; both lists' lengths are prime, so no two lineages, and no two homes, share
-# a name until a town has seen more of them than the list holds.
+# a name until a town has seen more of them than the list holds. The lists are out of order on purpose: neighbours
+# in one can be neighbours in a town.
 
 const LINEAGES: Array[String] = [
-	"Harrow", "Ashdown", "Birch", "Blackwood", "Bracken", "Bramley", "Brook", "Carden", "Chandler", "Clay", "Coldwell", "Coombe", "Copley", "Cotter", "Crane",
-	"Croft", "Dale", "Darrow", "Dunmore", "Eastley", "Elder", "Ellwood", "Fairley", "Farrow", "Fenner", "Fernley", "Finch", "Flint", "Forrest", "Fuller",
-	"Garth", "Gale", "Glover", "Greaves", "Greenhill", "Hale", "Halloway", "Hardwick", "Harper", "Hartley", "Hawthorn", "Hayward", "Hazel", "Heath", "Hedley",
-	"Hollis", "Holt", "Hurst", "Ingram", "Ivey", "Kemp", "Kestrel", "Kirkby", "Lambert", "Langley", "Larkin", "Leigh", "Linden", "Lockwood", "Loft", "Lyle",
-	"Marsh", "Marlow", "Mercer", "Merrow", "Milburn", "Moss", "Nash", "Netherby", "Norwood", "Oakes", "Orchard", "Otley", "Padley", "Pike", "Pryor", "Quarrel",
-	"Radley", "Ramsey", "Redfern", "Reeve", "Ridley", "Rook", "Rowan", "Rushton", "Rydal", "Sedge", "Selwyn", "Shaw", "Shepley", "Sorrel", "Stark", "Stead",
-	"Sterling", "Stroud", "Swale", "Tanner", "Tarn", "Teasel", "Thackeray", "Thatcher", "Thorne", "Tilden", "Tolley", "Turnbull", "Underhill", "Vale", "Wainwright",
-	"Walden", "Warren", "Weaver", "Webb", "Weir", "Westlake", "Whitlock", "Wick", "Wilder", "Willow", "Winter", "Wolfe", "Wren", "Wychwood", "Yarrow", "Yates",
-	"Yewdale", "Hobb", "Garrick"
+	"Greenhill", "Stark", "Dale", "Marlow", "Radley", "Nash", "Blackwood", "Vale", "Kestrel", "Sedge", "Heath", "Harrow", "Moss", "Milburn", "Selwyn", "Thorne",
+	"Pryor", "Rydal", "Hollis", "Ashdown", "Quarrel", "Hazel", "Fuller", "Redfern", "Weir", "Hale", "Crane", "Fernley", "Ingram", "Warren", "Kirkby", "Fairley",
+	"Tarn", "Elder", "Linden", "Birch", "Garrick", "Westlake", "Wren", "Leigh", "Coldwell", "Winter", "Glover", "Yarrow", "Webb", "Harper", "Rushton", "Sorrel",
+	"Wilder", "Ellwood", "Gale", "Greaves", "Marsh", "Halloway", "Shepley", "Lyle", "Ivey", "Hedley", "Wolfe", "Stead", "Rook", "Yewdale", "Ramsey", "Lockwood",
+	"Loft", "Hawthorn", "Tolley", "Mercer", "Finch", "Swale", "Wainwright", "Turnbull", "Willow", "Hurst", "Fenner", "Ridley", "Sterling", "Cotter", "Farrow",
+	"Shaw", "Hartley", "Stroud", "Thatcher", "Norwood", "Dunmore", "Walden", "Hardwick", "Darrow", "Orchard", "Bramley", "Thackeray", "Hobb", "Yates", "Tanner",
+	"Padley", "Tilden", "Wick", "Teasel", "Reeve", "Forrest", "Croft", "Otley", "Whitlock", "Langley", "Oakes", "Weaver", "Garth", "Chandler", "Lambert",
+	"Larkin", "Coombe", "Bracken", "Flint", "Merrow", "Carden", "Pike", "Holt", "Copley", "Netherby", "Underhill", "Clay", "Brook", "Rowan", "Kemp", "Eastley",
+	"Wychwood", "Hayward"
 ]
 const HEADS: Array[String] = [
-	"Edda", "Bram", "Maud", "Osric", "Linnet", "Hal", "Isolde", "Wat", "Rowena", "Perrin", "Agnes", "Cuthbert", "Tilda", "Godric", "Bess", "Alaric", "Sunniva",
-	"Tobin", "Hester", "Edmund", "Marget", "Corin", "Elspeth", "Wilf", "Odette", "Rafe", "Cecily", "Anselm", "Joan", "Piers", "Avice", "Gareth", "Merrin",
-	"Hugh", "Sabine", "Dunstan", "Ysolt", "Ralf", "Annis", "Ivo", "Beatrix", "Tam", "Lettice", "Aldous", "Rosamund", "Jory", "Thea", "Bertram", "Philippa",
-	"Garrett", "Nesta", "Simon", "Hilda", "Emrys", "Clemence", "Walter", "Mabel", "Leofric", "Sibyl", "Adam", "Greta", "Roland", "Orla", "Miles", "Winifred",
-	"Kester", "Alys", "Gilbert", "Edith", "Rhys", "Matilda", "Oswin", "Freya", "Colm", "Juliana", "Jasper", "Ingrid", "Barnaby", "Averil", "Conrad", "Petra",
-	"Martin", "Dorothy", "Eskil", "Helena", "Lucan", "Emma", "Stig", "Clara", "Ned", "Gwen", "Osbert", "Ada", "Fulk", "Ruth", "Hob", "Nell"
+	"Anselm", "Hal", "Barnaby", "Freya", "Oswin", "Odette", "Perrin", "Annis", "Sabine", "Rhys", "Ruth", "Marget", "Hob", "Bess", "Colm", "Alaric", "Ralf",
+	"Cecily", "Rowena", "Roland", "Hilda", "Lettice", "Greta", "Maud", "Gareth", "Ingrid", "Cuthbert", "Lucan", "Stig", "Adam", "Gilbert", "Edith", "Dorothy",
+	"Sibyl", "Ada", "Wat", "Averil", "Joan", "Godric", "Linnet", "Tilda", "Emma", "Thea", "Winifred", "Avice", "Isolde", "Mabel", "Martin", "Alys", "Rafe",
+	"Helena", "Gwen", "Osbert", "Garrett", "Juliana", "Osric", "Kester", "Aldous", "Tam", "Ivo", "Merrin", "Clemence", "Rosamund", "Sunniva", "Beatrix", "Bertram",
+	"Eskil", "Hester", "Edda", "Ysolt", "Hugh", "Wilf", "Orla", "Bram", "Jasper", "Petra", "Conrad", "Elspeth", "Fulk", "Edmund", "Piers", "Philippa", "Jory",
+	"Emrys", "Clara", "Ned", "Walter", "Tobin", "Dunstan", "Matilda", "Simon", "Leofric", "Corin", "Agnes", "Miles", "Nell", "Nesta"
 ]
 
 static func pick(names: Array[String], city: City, id: int, salt: String) -> String:
