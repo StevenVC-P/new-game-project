@@ -44,7 +44,7 @@ extends SceneTree
 #   --commission=type@day    the player commissions one workplace of that type on that day (repeat
 #                            with commas), on the valid spot with the most of its deposit underfoot,
 #                            then nearest the town centre; a family is found to work it as in play
-#   --policies=style_<name>  one of the ten ways of playing in tests/sim/playstyles.gd (docs/PLAYSTYLES.md); each brings its
+#   --policies=style_<view>[@<living>]  a player with a world view, tests/sim/playstyles.gd (docs/PLAYSTYLES.md); each brings its
 #                            own load, compact and founders' trades, so --compact and --load don't apply
 #   --repeat                 play each town twice and compare its monthly fingerprints (determinism)
 #   --seed=N                 only the town on the site with this seed
@@ -498,7 +498,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	var living: String = Playstyles.read_land(measure_land(site["map"]))
 	if Playstyles.is_style(policy):
 		Playstyles.set_the_world(city, int(site["seed"]))
-		Playstyles.found(city, Playstyles.get_style(policy), living)
+		Playstyles.found(city, Playstyles.get_style(policy, living))
 	else:
 		FoundingLoad.apply(city, wagon_load)
 	if commons != "":
@@ -655,7 +655,7 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 static func act_as_player(city: City, day: int, policy: String, state: Dictionary) -> void:
 	if Playstyles.is_style(policy):
 		if day % 7 == 0:
-			Playstyles.act(city, day, Playstyles.get_style(policy), str(state["living"]), func(kind: String) -> void: note_act(state, kind))
+			Playstyles.act(city, day, Playstyles.get_style(policy, str(state["living"])), func(kind: String) -> void: note_act(state, kind))
 		return
 	match policy:
 		"investment_first":
@@ -1971,6 +1971,7 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["fuel_short_days"] = city.fuel_short_days
 	# Fatal hardship (HouseholdMortality, sprint S3b).
 	m["living"] = state.get("living", "")
+	m["trust_why"] = city.social.trust_by_source.duplicate(true)
 	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))
 	m["deaths_cold"] = int(city.hardship_deaths.get("cold", 0))

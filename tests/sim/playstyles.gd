@@ -1,70 +1,109 @@
 extends RefCounted
 
-# Ten ways of playing (docs/PLAYSTYLES.md; owner, 2026-12-25: tests that drive direction must cover a wider
-# range of players). The older stand-ins answer cards and plug whatever is short, alike on every map, so what
-# they showed was true of one kind of player. Each style here is somebody's honest attempt at a good town, not
-# a strawman, but for hands_off. All act once a week, only through controls the game gives the player.
+# Players who hold a view of how people should live (docs/PLAYSTYLES.md; owner, 2026-12-25: tests that drive
+# direction must cover a wide range of players, and players should be able to test their world views here).
+# The older stand-ins answer cards and plug whatever is short, alike on every map, so what they showed was
+# true of one kind of player.
 #
-# divergence_check plays them as --policies=style_<name>. Every style plays in the same town: one with
-# commissions on, as a real founding has, and in a nation with neighbours to trade with (set_the_world).
+# A player is two separate choices, --policies=style_<view>[@<living>]:
+# - the view: an answer to each of five questions (QUESTIONS). A named one (VIEWS), or "middle" on every
+#   question but those given: style_own=common, style_own=common+belong=ours. So one belief can be tested alone.
+# - the living: what the town is built on (LIVING's keys, or "land" for whatever the site is richest in).
+#   Left out, the player plugs what is short and leans to no trade.
+# All act once a week, only through controls the game gives the player, and all in the same town: commissions
+# on, as a real founding has, and in a nation with neighbours to trade with (set_the_world).
 
 const PREFIX: String = "style_"
+const HANDS_OFF: String = "hands_off"
 
-# What each does, by lever. A lever left out is never touched.
-# "load", "founders": the wagons and the founders' trades: "land" suits them to the land's plenty.
-# "compact": the share of work the community takes; "hold": the release from autumn to spring; "reserve": the
-# table's days kept back; "grants", "relief"; "wisdoms"; "priority".
-# "ask": "needs" asks for what runs short, "main" for hands at the land's main work too.
-# "welcome": who is let in: "all", "fed" (30 days of food), "skill" (fed, and brings a trade the town lacks),
-# "kin" (fed, and shares the town's ways).
-# "give": relief petitions: "all", "spare". "callings": "all", "covered" (while others cover its work).
-# "call": how the families' stores are called on, "food_call" for food. "wagons"; "woods"; "breakers".
-# "trade": "needs" buys what is short with what is spare, "plenty" also sells the spare for coin.
-# "food_days": how much food it wants in hand before it is content. "works": commissioned in turn.
-# "drill", "band" ("fight", "pay"); "toll"; "kept": the families kept at their work.
-const STYLES: Dictionary = {
-	"hands_off": {},
-	# The older led player's habits, in the same world: the baseline to compare the rest with.
-	"firefighter": {"load": "mixed", "founders": "balanced", "compact": "shared", "hold": 0.7, "ask": "needs", "homes": true, "welcome": "fed", "give": "spare", "callings": "covered",
-		"call": "buy", "wagons": true, "food_days": 60, "kept": "toolmaker", "wisdoms": ["endure_together", "respect_what_others_build"]},
-	# Picks the spot for its plenty, puts hands to it, and sells it for what the land lacks.
-	"land_first": {"load": "land", "founders": "land", "compact": "shared", "ask": "main", "homes": true, "welcome": "skill", "give": "spare", "callings": "covered",
-		"call": "buy", "wagons": true, "woods": "plant", "breakers": "fine", "trade": "plenty", "food_days": 120, "works": ["storehouse"], "kept": "main", "wisdoms": ["pride_in_work", "prepare_for_hard_times"]},
-	# Winter first: full stores, slow growth.
-	"granary": {"load": "grain", "founders": "balanced", "compact": "shared", "food_rate_up": 2, "reserve": 60, "grants": "in_need", "ask": "needs", "homes": true, "welcome": "skill", "give": "spare", "callings": "covered",
-		"call": "ask", "food_call": "ask", "wagons": true, "woods": "coppice", "breakers": "talk", "trade": "needs", "food_days": 240, "works": ["storehouse", "storehouse"], "priority": "food", "wisdoms": ["prepare_for_hard_times", "endure_together"]},
-	# Lives by the road.
-	"trader": {"load": "tools", "founders": "land", "compact": "shared", "ask": "main", "homes": true, "welcome": "skill", "give": "spare", "callings": "all",
-		"call": "buy", "wagons": true, "woods": "coppice", "breakers": "fine", "trade": "plenty", "toll": 0.05, "food_days": 90, "works": ["storehouse", "watch_post"], "priority": "investment", "wisdoms": ["pride_in_work", "respect_what_others_build"]},
-	# All for one: everything shared, every door open.
-	"commons": {"load": "grain", "founders": "balanced", "compact": "communal", "grants": "equal", "relief": true, "ask": "needs", "homes": true, "welcome": "all", "give": "all", "callings": "covered",
-		"call": "ask", "food_call": "ask", "woods": "coppice", "breakers": "talk", "trade": "needs", "food_days": 90, "works": ["storehouse"], "priority": "cooperation", "wisdoms": ["endure_together", "prepare_for_hard_times"]},
-	# What a family makes is its own; the office does little, but keeps the land open.
-	"free_hand": {"load": "mixed", "founders": "calling", "compact": "private", "homes": true, "welcome": "all", "callings": "all", "band": "fight",
-		"wisdoms": ["respect_what_others_build", "pride_in_work"]},
-	# A strong office: it takes, it fines, it drills, and few are let in.
-	"iron_hand": {"load": "tools", "founders": "land", "compact": "shared", "food_rate_up": 1, "hold": 0.5, "reserve": 30, "ask": "main", "homes": true, "welcome": "skill",
-		"call": "levy", "food_call": "levy", "wagons": true, "woods": "coppice", "breakers": "fine", "trade": "needs", "food_days": 120, "works": ["watch_post", "storehouse", "watch_post"], "drill": "regular", "band": "fight", "toll": 0.1, "wisdoms": ["prepare_for_hard_times", "pride_in_work"]},
-	# A city as fast as it will go.
-	"boomer": {"load": "timber", "founders": "balanced", "compact": "shared", "ask": "needs", "homes": true, "welcome": "all", "give": "spare", "callings": "all",
-		"call": "buy", "food_call": "levy", "wagons": true, "trade": "needs", "food_days": 60, "works": ["storehouse", "meeting_hall"], "priority": "housing", "wisdoms": ["endure_together", "pride_in_work"]},
-	# A people before a place: families follow their callings, and newcomers must share their ways.
-	"tradition": {"load": "mixed", "founders": "calling", "compact": "shared", "grants": "in_need", "ask": "needs", "homes": true, "welcome": "kin", "give": "all", "callings": "all",
-		"call": "ask", "food_call": "ask", "woods": "plant", "breakers": "talk", "food_days": 90, "works": ["meeting_hall"], "priority": "cooperation", "speaker": true, "wisdoms": ["endure_together", "pride_in_work"]},
+# What a player does who leans no way. The levers:
+# "load": the wagons. "compact": the share of work the community takes; "hold": the release from autumn to
+# spring; "reserve": the table's days kept back; "grants", "relief"; "priority"; "wisdoms".
+# "ask": asks for work that runs short. "keep": keeps the toolmaker (and the living's trade) at it.
+# "welcome": who is let in: "all", "fed" (30 days of food), "kin" (fed, and shares the town's ways).
+# "give": relief petitions: "all", "spare", "". "callings": "all", "covered" (while others cover its work).
+# "call": how the families' stores are called on, "food_call" for food. "woods", "breakers".
+# "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
+# "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
+# "drill"; "fight": calls the militia; "toll"; "speaker".
+const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
+	"woods": "coppice", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"]}
+
+const QUESTIONS: Dictionary = {
+	# Who owns what's made?
+	"own": {
+		"family": {"compact": "private", "grants": "none", "give": "", "call": "buy", "food_call": ""},
+		"common": {"compact": "communal", "grants": "equal", "relief": true, "give": "all"},
+	},
+	# Who decides?
+	"decide": {
+		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "wisdoms": ["respect_what_others_build"]},
+		"office": {"callings": "", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
+	},
+	# Who belongs?
+	"belong": {
+		"anyone": {"welcome": "all"},
+		"ours": {"welcome": "kin", "speaker": true},
+	},
+	# What's a good life?
+	"good": {
+		"growth": {"load": "timber", "priority": "investment", "food_days": 45, "settlers": "eager", "works": ["storehouse", "meeting_hall"], "wisdoms": ["pride_in_work"]},
+		"security": {"load": "grain", "priority": "food", "reserve": 60, "food_days": 240, "buy_below": 120, "works": ["storehouse", "storehouse"], "wisdoms": ["prepare_for_hard_times"]},
+	},
+	# How do we treat outsiders?
+	"outsiders": {
+		"trade": {"trade": "plenty", "buy_below": 90, "toll": 0.05},
+		"apart": {"trade": "", "wagons": false},
+		"arm": {"works": ["watch_post", "storehouse", "watch_post"], "drill": "regular", "fight": true},
+	},
 }
 
-# A site's plenty, against the ordinary site of the pool (its upper quarter; divergence_check --survey, 240 sites).
-const PLENTY_AT: Dictionary = {"farmland": 0.225, "woods": 0.207, "stone": 0.012}
-# Land with none of it at half that strength is grazed.
-const PLENTY_LEAST: float = 0.5
-# The good each kind of land gives, the trade that takes it, and the part of the families a player who lives off
-# it wants at that work.
+# Ten views with an answer to every question, each somebody's honest attempt at a good town. Any two differ
+# on two questions or more. With the ten livings below: a hundred ways to play (owner, 2026-12-25).
+const VIEWS: Dictionary = {
+	# We hold it together, and need no one else.
+	"commune": {"own": "common", "decide": "families", "belong": "anyone", "good": "security", "outsiders": "apart"},
+	# Bring what you have. There is work, and a road out for what we make.
+	"open_house": {"own": "common", "decide": "families", "belong": "anyone", "good": "growth", "outsiders": "trade"},
+	# What a family makes is its own, and nobody's business.
+	"free_town": {"own": "family", "decide": "families", "belong": "anyone", "good": "growth", "outsiders": "apart"},
+	# As our grandparents did.
+	"old_ways": {"own": "family", "decide": "families", "belong": "ours", "good": "security", "outsiders": "apart"},
+	# One store, one word, one wall.
+	"strong_office": {"own": "common", "decide": "office", "belong": "ours", "good": "security", "outsiders": "arm"},
+	# The office makes the town rich, and the families with it.
+	"merchant_lord": {"own": "family", "decide": "office", "belong": "anyone", "good": "growth", "outsiders": "trade"},
+	# Land is for those who can hold it.
+	"march": {"own": "family", "decide": "office", "belong": "ours", "good": "growth", "outsiders": "arm"},
+	# Our craft, our members, our price.
+	"guild": {"own": "family", "decide": "families", "belong": "ours", "good": "growth", "outsiders": "trade"},
+	# Whoever comes through the gate is safe behind it.
+	"refuge": {"own": "family", "decide": "families", "belong": "anyone", "good": "security", "outsiders": "arm"},
+	# Nobody starves under this roof: the office sees to it.
+	"provider": {"own": "common", "decide": "office", "belong": "anyone", "good": "security", "outsiders": "trade"},
+}
+const LEANS_NO_WAY: String = "middle"
+
+# What a town may be built on: the good it gives, the trade that takes it, the part of the families the player
+# wants at that work, and the wagons that suit it. Ten, one for each good a player can ask families for. Fish
+# and game are food to the game's controls, so no player can yet choose to live by them apart from grain.
 const LIVING: Dictionary = {
-	"farmland": {"good": "food", "trade": "farm", "part": 0.65, "load": "grain"},
-	"woods": {"good": "wood", "trade": "woodcutter", "part": 0.3, "load": "tools"},
+	"grain": {"good": "food", "trade": "farm", "part": 0.65, "load": "grain"},
+	"timber": {"good": "wood", "trade": "woodcutter", "part": 0.3, "load": "tools"},
 	"stone": {"good": "stone_blocks", "trade": "quarry", "part": 0.25, "load": "tools"},
-	"grazing": {"good": "wool", "trade": "herder", "part": 0.25, "load": "grain"},
+	"herds": {"good": "wool", "trade": "herder", "part": 0.25, "load": "grain"},
+	"tools": {"good": "tools", "trade": "toolmaker", "part": 0.25, "load": "timber"},
+	"carving": {"good": "carved_goods", "trade": "carver", "part": 0.25, "load": "timber"},
+	"bricks": {"good": "bricks", "trade": "brickworks", "part": 0.2, "load": "timber"},
+	"lime": {"good": "lime", "trade": "lime_kiln", "part": 0.2, "load": "timber"},
+	"masonry": {"good": "cut_stone", "trade": "stonecutter", "part": 0.2, "load": "tools"},
+	"statues": {"good": "statues", "trade": "sculptor", "part": 0.2, "load": "tools"},
 }
+const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}
+# The share of the pool's 240 sites a site must beat in something to be rich in it; else it is grazed.
+const RICH_ABOVE: float = 0.6
+# The pool's sites at each tenth, poorest first (divergence_check --survey, 2026-12-25).
+const SITES_AT: Dictionary = {"farmland": [0.0036, 0.0415, 0.0543, 0.0724, 0.104, 0.1364, 0.1715, 0.2006, 0.2351, 0.299], "woods": [0.0004, 0.0234, 0.0302, 0.0384, 0.0561, 0.0792, 0.1168, 0.1751, 0.2585, 0.5025], "stone": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0028, 0.0227, 0.06]}
 const NEIGHBOURS: Array[Array] = [["Ashford", 900, 45.0], ["Millbridge", 2400, 80.0], ["Corran", 600, 100.0], ["Highmarket", 5200, 170.0]]
 const HOMES_ROOM: int = 3
 const DEAL_UNITS: int = 4
@@ -72,20 +111,51 @@ const DEAL_UNITS: int = 4
 static func is_style(policy: String) -> bool:
 	return policy.begins_with(PREFIX)
 
-static func get_style(policy: String) -> Dictionary:
-	return STYLES[policy.trim_prefix(PREFIX)]
+# The player's levers, {} for one who keeps hands off; "main" is the living it builds on, if any.
+static func get_style(policy: String, land: String) -> Dictionary:
+	var name: String = policy.trim_prefix(PREFIX)
+	if name == HANDS_OFF:
+		return {}
+	var view: String = name.get_slice("@", 0)
+	var answers: Dictionary = {}
+	if view.contains("="):
+		for part: String in view.split("+"):
+			answers[part.get_slice("=", 0)] = part.get_slice("=", 1)
+	elif view != LEANS_NO_WAY:
+		answers = VIEWS[view]
+	var style: Dictionary = MIDDLE.duplicate(true)
+	var wisdoms: Array = []
+	for question: String in QUESTIONS:
+		if answers.has(question):
+			var levers: Dictionary = QUESTIONS[question][answers[question]]
+			for wisdom: String in levers.get("wisdoms", []):
+				if not wisdoms.has(wisdom):
+					wisdoms.append(wisdom)
+			style.merge(levers, true)
+	style["wisdoms"] = wisdoms if not wisdoms.is_empty() else MIDDLE["wisdoms"]
+	if name.contains("@"):
+		var living: String = name.get_slice("@", 1)
+		style["main"] = land if living == "land" else living
+		style["load"] = LIVING[style["main"]]["load"]
+	return style
 
-# The land's plenty: a key of LIVING.
+# What a site is richest in, against the pool's sites: a key of LIVING.
 static func read_land(land: Dictionary) -> String:
-	var best: String = "grazing"
-	var most: float = PLENTY_LEAST
-	for kind: String in PLENTY_AT:
-		# Ten times the ordinary stone is still one quarry's worth of reason: enough is enough.
-		var plenty: float = minf(2.0, float(land.get(kind, 0.0)) / float(PLENTY_AT[kind]))
-		if plenty > most:
-			most = plenty
-			best = kind
+	var best: String = "herds"
+	var most: float = RICH_ABOVE
+	for kind: String in LAND_GIVES:
+		var beats: float = get_rank(SITES_AT[kind], float(land.get(kind, 0.0)))
+		if beats > most:
+			most = beats
+			best = LAND_GIVES[kind]
 	return best
+
+static func get_rank(tenths: Array, value: float) -> float:
+	for index in range(tenths.size() - 1, -1, -1):
+		if value > float(tenths[index]):
+			var above: float = float(tenths[index + 1]) if index + 1 < tenths.size() else maxf(value, 1.0)
+			return (float(index) + clampf((value - float(tenths[index])) / maxf(0.0001, above - float(tenths[index])), 0.0, 1.0)) / float(tenths.size())
+	return 0.0
 
 # --- Before the first day ---------------------------------------------------------------------------------
 
@@ -107,29 +177,26 @@ static func set_the_world(city: City, site_seed: int) -> void:
 	city.nation["journeys"] = []
 	city.nation["news"] = ""
 
-static func found(city: City, style: Dictionary, living: String) -> void:
-	var load_id: String = str(style.get("load", FoundingLoad.DEFAULT))
-	FoundingLoad.apply(city, str(LIVING[living]["load"]) if load_id == "land" else load_id)
+static func found(city: City, style: Dictionary) -> void:
+	FoundingLoad.apply(city, str(style.get("load", FoundingLoad.DEFAULT)))
 	TownCompact.set_preset(city, str(style.get("compact", EconomyBalance.DEFAULT_COMPACT_PRESET)))
-	if style.has("food_rate_up"):
-		TownCompact.change_rate(city, TownCompact.FOOD, int(style["food_rate_up"]))
 	if style.has("reserve"):
 		TownCommons.set_reserve_days(city, int(style["reserve"]))
 	if style.has("grants"):
 		TownCommons.set_grants(city, str(style["grants"]))
 	if style.has("priority"):
 		city.influence.set_priority(str(style["priority"]))
-	FoundingPreparation.apply(city, choose_trades(city, str(style.get("founders", "")), living))
+	FoundingPreparation.apply(city, choose_trades(city, style))
 
-# The founders' trades: "calling" leaves each to its own; "balanced" is a toolmaker, a woodcutter and farmers;
-# "land" puts one more at the land's own work where founders can take it up. The family it suits best goes first.
-static func choose_trades(city: City, how: String, living: String) -> Dictionary:
+# The founders' trades: a toolmaker, a woodcutter and farmers, with one more at the main work where founders can
+# take it up; the family each suits best goes first. A player who lets families decide leaves each to its own.
+static func choose_trades(city: City, style: Dictionary) -> Dictionary:
 	var choices: Dictionary = {}
-	if how == "" or how == "calling":
+	if not style.get("ask", false):
 		return choices
 	var slots: Array[String] = ["toolmaker", "woodcutter"]
-	var trade: String = str(LIVING[living]["trade"])
-	if how == "land" and trade != "farm" and FoundingPreparation.TRADES.has(trade):
+	var trade: String = str(LIVING[style["main"]]["trade"]) if style.has("main") else "farm"
+	if trade != "farm" and FoundingPreparation.TRADES.has(trade):
 		slots.append(trade)
 	while slots.size() < city.households.size():
 		slots.append("farm")
@@ -151,16 +218,15 @@ static func get_fit(household: Household, trade: String) -> int:
 
 # --- The week ---------------------------------------------------------------------------------------------
 
-static func act(city: City, day: int, style: Dictionary, living: String, note: Callable) -> void:
+static func act(city: City, day: int, style: Dictionary, note: Callable) -> void:
 	if style.is_empty():
 		return
 	answer_petitions(city, style, note)
 	if TownPetitions.is_council_open(city):
 		sit_in_council(city, style, note)
-	ask_for_work(city, style, living, note)
-	if style.get("homes", false):
-		open_home_land(city, note)
-	keep_at_work(city, style, living, note)
+	ask_for_work(city, style, note)
+	open_home_land(city, note)
+	keep_at_work(city, style, note)
 	if style.get("relief", false) and not city.commons_relief:
 		TownCommons.set_relief(city, true)
 		note.call("relief_work")
@@ -173,7 +239,7 @@ static func act(city: City, day: int, style: Dictionary, living: String, note: C
 		CommunityLevers.set_toll(city, float(style["toll"]))
 		note.call("toll")
 	if day % 28 == 0:
-		trade(city, style, living, note)
+		trade(city, style, note)
 
 static func get_eating(city: City) -> float:
 	return maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
@@ -197,10 +263,10 @@ static func says_yes(city: City, style: Dictionary, record: Dictionary) -> bool:
 		TownPetitions.NEWCOMER:
 			return lets_in(city, style, record)
 		TownPetitions.SETTLER:
-			return bool(style.get("homes", false)) and (style.get("welcome", "") == "all" or get_food_days(city) >= 45.0)
+			return get_food_days(city) >= (15.0 if style.get("settlers", "") == "eager" else 45.0)
 		TownPetitions.CALLING:
-			if style.get("callings", "") == "all":
-				return true
+			if style["callings"] != "covered":
+				return style["callings"] == "all"
 			var cost: Dictionary = TownPetitions.get_calling_cost(city, record)
 			if str(cost["good"]) == TownInfluence.ACTIVITY_FOOD:
 				return float(cost["after"]) >= 1.1
@@ -216,11 +282,7 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 	if how == "fed":
 		return true
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
-	if newcomer == null:
-		return false
-	if how == "skill":
-		return not TownPetitions.get_brings(city, newcomer, FamilyInitiative.get_holding(city, newcomer)).is_empty()
-	return shares_ways(city, newcomer)
+	return newcomer != null and shares_ways(city, newcomer)
 
 # Holds at least one of the three values commonest in the town.
 static func shares_ways(city: City, newcomer: Household) -> bool:
@@ -253,8 +315,8 @@ static func sit_in_council(city: City, style: Dictionary, note: Callable) -> voi
 	TownPetitions.close_council(city)
 	note.call("council")
 
-static func ask_for_work(city: City, style: Dictionary, living: String, note: Callable) -> void:
-	if not style.has("ask"):
+static func ask_for_work(city: City, style: Dictionary, note: Callable) -> void:
+	if not style["ask"] and not style.has("main"):
 		return
 	var food: String = TownInfluence.ACTIVITY_FOOD
 	var tools: String = TownInfluence.ACTIVITY_TOOLS
@@ -266,10 +328,12 @@ static func ask_for_work(city: City, style: Dictionary, living: String, note: Ca
 		ask(city, tools, 1, note)
 	if float(int(city.resources["wood"])) < FamilyInitiative.get_wood_need(city):
 		ask(city, wood, 1, note)
-	# The land's own work, once nobody will go hungry for it.
-	var main: Dictionary = LIVING[living]
+	if not style.has("main"):
+		return
+	# The town's living, once nobody will go hungry for it.
+	var main: Dictionary = LIVING[style["main"]]
 	var hands: int = FamilyInitiative.count_producers(city, str(main["good"]))
-	if style["ask"] == "main" and days >= 45.0 and float(hands) < float(main["part"]) * float(city.households.size()):
+	if days >= 45.0 and float(hands) < float(main["part"]) * float(city.households.size()):
 		ask(city, str(main["good"]), 1, note)
 
 static func ask(city: City, good: String, wanted: int, note: Callable) -> void:
@@ -283,12 +347,12 @@ static func open_home_land(city: City, note: Callable) -> void:
 	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
 		note.call("home_land")
 
-static func keep_at_work(city: City, style: Dictionary, living: String, note: Callable) -> void:
-	if not style.has("kept"):
+static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
+	if not style["keep"]:
 		return
 	var trades: Array[String] = ["toolmaker"]
-	if style["kept"] == "main" and str(LIVING[living]["trade"]) != "farm":
-		trades.append(str(LIVING[living]["trade"]))
+	if style.has("main") and str(LIVING[style["main"]]["trade"]) != "farm":
+		trades.append(str(LIVING[style["main"]]["trade"]))
 	for household: Household in city.households:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		if holding != null and not household.kept_at_work and trades.has(BuildingTiers.get_base_type(holding.type)):
@@ -296,7 +360,7 @@ static func keep_at_work(city: City, style: Dictionary, living: String, note: Ca
 			note.call("keep_at_work")
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
-	if not style.has("woods"):
+	if style["woods"] == "":
 		return
 	if city.common_woods.has("caught"):
 		CommonWoods.answer(city, str(style["breakers"]))
@@ -312,7 +376,7 @@ static func call_on_stores(city: City, style: Dictionary, note: Callable) -> voi
 		note.call("call_%s_%s" % [good, how])
 
 static func send_wagons(city: City, style: Dictionary, note: Callable) -> void:
-	if not style.has("wagons"):
+	if not style["wagons"]:
 		return
 	var idea: Dictionary = WagonTrain.get_suggestion(city)
 	var leaders: Array[Household] = WagonTrain.get_candidates(city) if not idea.is_empty() else ([] as Array[Household])
@@ -343,32 +407,40 @@ static func guard(city: City, style: Dictionary, note: Callable) -> void:
 	if style.has("drill") and city.defense.drill != str(style["drill"]):
 		city.defense.set_training({"drill": style["drill"]})
 		note.call("drill")
-	if style.get("band", "") == "fight" and city.defense.is_band_coming() and city.defense.call_militia():
+	if style.get("fight", false) and city.defense.is_band_coming() and city.defense.call_militia():
 		note.call("militia")
 
 # --- Trade with the neighbours ----------------------------------------------------------------------------
 
 # Once a month, up to a few carts, each a fair offer the town at the other end would take: what is short first,
 # food above all, and then, for one who lives by it, the land's plenty for coin.
-static func trade(city: City, style: Dictionary, living: String, note: Callable) -> void:
-	if not style.has("trade") or not NationTrade.is_on(city):
+static func trade(city: City, style: Dictionary, note: Callable) -> void:
+	if style["trade"] == "" or not NationTrade.is_on(city):
 		return
 	var wants: Array[String] = []
-	if get_food_days(city) + get_coming(city, "food") / get_eating(city) < float(style["food_days"]):
+	if get_food_days(city) + get_coming(city, "food") / get_eating(city) < float(style["buy_below"]):
 		wants.append("food")
 	if TownLedger.get_community(city, "tools") + int(get_coming(city, "tools")) < city.buildings.size() / 2:
 		wants.append("tools")
-	if float(TownLedger.get_community(city, "wood")) + get_coming(city, "wood") < FamilyInitiative.get_wood_need(city):
+	if float(TownLedger.get_community(city, "wood")) + get_coming(city, "wood") < 0.5 * FamilyInitiative.get_wood_need(city):
 		wants.append("wood")
 	for good: String in wants:
 		var deal: Dictionary = find_deal(city, good, wants, style)
 		if send_cart(city, deal):
 			note.call("cart_for_" + good)
-	if style["trade"] == "plenty":
-		var main: String = str(LIVING[living]["good"])
-		if not wants.has(main) and get_spare(city, main, style) > 0:
-			if send_cart(city, find_best(city, main, get_spare(city, main, style), NationCoin.COIN)):
-				note.call("cart_sells_" + main)
+	# One who lives by trade, or by one good, sells what is spare for coin: the town's living first.
+	if style["trade"] == "plenty" or style.has("main"):
+		var sells: Array[String] = []
+		if style.has("main"):
+			sells.append(str(LIVING[style["main"]]["good"]))
+		if style["trade"] == "plenty":
+			for good: String in NationTrade.get_givable(city):
+				if not sells.has(good) and good != NationCoin.COIN and not ForeignCoin.is_foreign(good):
+					sells.append(good)
+		for good: String in sells:
+			if not wants.has(good) and send_cart(city, find_best(city, good, get_spare(city, good, style), NationCoin.COIN)):
+				note.call("cart_sells_" + good)
+				break
 
 static func get_coming(city: City, good: String) -> float:
 	var units: int = 0
