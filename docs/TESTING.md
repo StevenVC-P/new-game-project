@@ -179,6 +179,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd
 
+# The first year (docs/FIRST_YEAR.md): essentials first, and what the wagons carry; the divergence check takes
+# --load=mixed|grain|timber|tools and --meta=no_essentials_first, and --open1-trace= lists each family and site
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/essentials_first_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_load_validation.gd
+
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/tools_reach_validation.gd
