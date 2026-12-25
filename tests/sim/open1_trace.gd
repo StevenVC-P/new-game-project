@@ -103,12 +103,52 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"road": (city.wagon_train.get("road", {}) as Dictionary).duplicate(), "wagon_news": (city.wagon_train.get("news", {}) as Dictionary).get("lines", []),
 		"woods": CommonWoods.get_outlook(city), "woods_rule": CommonWoods.get_rule(city), "woods_breakers": CommonWoods.get_breakers(city).size(), "planted": int(city.common_woods.get("planted", 0)),
 		"spare_wood": city.households.reduce(func(total: int, h: Household) -> int: return total + CommonCall.get_spare(city, h, "wood"), 0),
+		"market": describe_market(city),
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
 		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),
 		"houses": city.buildings.filter(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == "house").size(),
 		"empty_houses": city.get_empty_house_building_ids().size(),
 	}
+
+# The market in a town with a coin (CoinMarket): the last market day's deals by how they were paid, prices in
+# food, and what families would offer and want today, {good: [units, families]}; the share of families
+# holding no spare good, no coin and no food to deal with, all of them and those short of food this month.
+# Only reads.
+static func describe_market(city: City) -> Dictionary:
+	if not NationCoin.is_on(city) or not TownMarket.is_on(city):
+		return {}
+	var supply: Dictionary = {}
+	var by_family: Dictionary = {}
+	for household: Household in city.households:
+		by_family[household.id] = CoinMarket.get_offers(city, household)
+		tally(supply, by_family[household.id])
+	var wanted: Dictionary = {}
+	var short: int = 0
+	var bare: int = 0
+	var bare_short: int = 0
+	var purses: Array[int] = []
+	for household: Household in city.households:
+		tally(wanted, CoinMarket.get_wants(city, household, supply))
+		var purse: int = NationCoin.get_purse(household)
+		purses.append(purse)
+		var has_nothing: bool = purse <= 0 and not (by_family[household.id] as Dictionary).values().any(func(units: int) -> bool: return units > 0)
+		var hungry: bool = CoinMarket.is_hungry(household)
+		short += 1 if hungry else 0
+		bare += 1 if has_nothing else 0
+		bare_short += 1 if has_nothing and hungry else 0
+	purses.sort()
+	return {
+		"last": city.market_last.duplicate(true), "prices": city.market_prices.duplicate(), "deals": (city.nation.get("month", {}) as Dictionary).duplicate(),
+		"food_price": snappedf(CoinMarket.get_food_price(city), 0.01), "coin": city.nation.get("value", 0.0), "offered": supply, "wanted": wanted, "purses": purses,
+		"hungry": short, "bare": bare, "hungry_bare": bare_short, "bought_hungry": int(city.nation.get("bought_hungry", 0)), "sold_hungry": city.market_emergency_sales,
+	}
+
+static func tally(into: Dictionary, goods: Dictionary) -> void:
+	for good: String in goods:
+		if int(goods[good]) > 0:
+			var sum: Array = into.get(good, [0, 0])
+			into[good] = [int(sum[0]) + int(goods[good]), int(sum[1]) + 1]
 
 static func append(path: String, line: Dictionary) -> void:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
