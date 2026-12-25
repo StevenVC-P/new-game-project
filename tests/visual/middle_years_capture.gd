@@ -60,6 +60,13 @@ func run() -> void:
 			main.run_simulation_day()
 	print("[MIDDLE] home: %s" % [town.wagon_train.get("news", {})])
 	await show("home")
+	# The woods' rule, one cutter who distrusts the leaders, and a caught one.
+	var cutter: Household = town.households[1]
+	cutter.trust = -2
+	main.apply_city_action({"action": "common_woods", "do": "rule", "rule": CommonWoods.COPPICE})
+	town.common_woods["caught"] = {"family": cutter.id, "day": town.construction.day}
+	await show("woods_caught")
+	await show("woods_rule", "planning")
 	main.regional_terrain.wait_for_tasks()
 	quit()
 
