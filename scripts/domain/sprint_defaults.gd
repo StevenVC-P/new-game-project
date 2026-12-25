@@ -24,8 +24,8 @@ const ALL: Array[String] = [
 	WagonTrain.SWITCH,
 	# The player may set a rule for the town's woods; felled freely until one is set.
 	CommonWoods.SWITCH,
-	# The player may set how the town works its fields; grain every year until then.
-	CommonFields.SWITCH,
+	# How many at a trade is too many is counted against the town's size (24 towns, docs/MIDDLE_YEARS.md).
+	FamilyInitiative.CROWDING_BY_SIZE,
 	# Each year's end is told on the Overview: who the town stood on, and what the player's decisions did.
 	YearTale.SWITCH,
 	# Help to a family that lacked it is relief, not favour, and is held against it for a year only.

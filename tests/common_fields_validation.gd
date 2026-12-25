@@ -31,6 +31,7 @@ func town() -> City:
 	var city: City = ConstructionTest.make_city()
 	city.influence.enabled = true
 	city.social.set_enabled(true)
+	city.set_meta(CommonFields.SWITCH, true)
 	for household: Household in city.households:
 		household.values = {}
 		household.value_strengths = {}
@@ -65,7 +66,7 @@ func test_nothing_until_ruled() -> void:
 	var given: Array[float] = farm_years(city, 7)
 	check(CommonFields.is_on(city) and city.common_fields.is_empty(), "no rule at first, and nothing kept")
 	check(given[6] < 0.75 * given[0] + 0.02, "grain every year wears the land out: %s" % [given])
-	city.set_meta("no_common_fields", true)
+	city.remove_meta(CommonFields.SWITCH)
 	CommonFields.act(city, {"do": "rule", "rule": CommonFields.BEANS})
 	check(city.common_fields.is_empty() and CommonFields.get_cards(city).is_empty() and CommonFields.get_blocks(city).is_empty(), "off, there is no rule to set")
 
@@ -132,6 +133,7 @@ func test_saved() -> void:
 	CommonFields.set_rule(city, CommonFields.MUCK)
 	farm_years(city, 2)
 	var restored: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	restored.set_meta(CommonFields.SWITCH, true)
 	check(restored.common_fields == city.common_fields and CommonFields.follows(restored, city.households[0].id), "the rule and who keeps it are saved")
 	check(farm_years(restored, 2) == farm_years(city, 2), "and the fields go on the same")
 
