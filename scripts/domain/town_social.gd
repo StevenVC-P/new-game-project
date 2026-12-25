@@ -46,6 +46,9 @@ const CROSSING_TRIPS: float = 0.5
 const DISPUTE_COOLDOWN_DAYS: int = 90
 const UNRETURNED_COOLDOWN_DAYS: int = 90
 const FIRST_CLAIM_DAYS: int = 120
+# Help to a family that lacked it is relief, not favour, and help is held against a family for a year
+# (SprintDefaults; off, any help counted against it for good).
+const FAIR_RELIEF: String = "fair_relief"
 const GRANT_DAYS: int = 180
 const HONOUR_PRESTIGE_DAYS: int = 120
 
@@ -967,7 +970,7 @@ func judge_recognition(observer: Household, target: Household, category: String,
 		FamilyInitiative.add(terms, 0.5 * esteem, ("it prizes " if esteem > 0.0 else "it thinks little of ") + str(RECOGNITION_NAMES[category]))
 	elif not deserved and esteem >= 0.5:
 		FamilyInitiative.add(terms, -0.25 * esteem, "an unearned honour cheapens " + str(RECOGNITION_NAMES[category]))
-	if target.recognized + target.grants_received > 2:
+	if target.recognized + get_grants_held(target) > 2:
 		FamilyInitiative.add(terms, -1.5, "the same family is favoured again and again")
 	var prized: String = get_prized(observer)
 	var overlooked: float = get_merit(observer, prized) - (merit if prized == category else 1.0)
@@ -1100,7 +1103,7 @@ func serves_town_memo(household: Household, category: String, memo: Dictionary) 
 # Gives a household first claim on the stores for its own projects for a while: a distribution of
 # the town's common stores, judged for fairness (judge_distribution).
 func grant(target: Household) -> void:
-	target.grants_received += 1
+	count_grant(target)
 	grant_first_claim(target, GRANT_DAYS)
 	judge_distribution(target, "The gathering gave %s first claim on the stores" % city.get_household_label(target.id))
 
@@ -1113,7 +1116,10 @@ func grant_first_claim(household: Household, days: int) -> void:
 # moved by others' need see it as right.
 # Given by the Speaker (`by`), families also judge the Speaker for it: answering hardship is
 # welcomed by those moved by need; favouring its own breeds resentment of the Speaker too.
-func judge_distribution(target: Household, text: String, by: Household = null) -> Dictionary:
+# `needed` when it was given because the family lacked it (FAIR_RELIEF).
+func judge_distribution(target: Household, text: String, by: Household = null, needed: bool = false) -> Dictionary:
+	if SprintDefaults.is_on(city, FAIR_RELIEF) and (needed or TownCommons.is_in_danger(target)):
+		return judge_relief(target, text, by)
 	var verdict: Dictionary = {"approved": 0, "resented": 0}
 	var contributions: Array[int] = []
 	for household: Household in city.households:
@@ -1126,9 +1132,9 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 			continue
 		var overlooked: int = observer.help_given - target.help_given
 		# Favouring the same household again and again is favouritism, whatever it has done.
-		var favoured: bool = target.recognized + target.grants_received > 2
+		var favoured: bool = target.recognized + get_grants_held(target) > 2
 		var moved_by_need: bool = in_need and (HouseholdCharacter.get_axis(observer, HouseholdCharacter.EMPATHY) > 0 or HouseholdCharacter.get_strength(observer, "charitable") > 0)
-		var deserved: bool = (moved_by_need or (target.help_given >= middle and overlooked < 2)) and not favoured and observer.grants_received >= target.grants_received - 1
+		var deserved: bool = (moved_by_need or (target.help_given >= middle and overlooked < 2)) and not favoured and get_grants_held(observer) >= get_grants_held(target) - 1
 		if observer == by:
 			continue
 		if deserved:
@@ -1154,6 +1160,46 @@ func judge_distribution(target: Household, text: String, by: Household = null) -
 		else:
 			adjust_trust(observer, -0.25, "favouritism")
 		HouseholdMemory.experience(city, observer, "share_unfair", said, target, {"fair": -1, "overlooked": maxf(0.0, float(overlooked))})
+	return verdict
+
+# Help from the common stores: counted for good, and its day kept for a year.
+func count_grant(target: Household) -> void:
+	target.grants_received += 1
+	target.grant_days = target.grant_days.filter(func(day: int) -> bool: return day > city.construction.day - EconomyBalance.GRANT_REMEMBERED_DAYS)
+	target.grant_days.append(city.construction.day)
+
+# How often others hold that a family was helped: within the year (before FAIR_RELIEF, ever).
+func get_grants_held(household: Household) -> int:
+	if not SprintDefaults.is_on(city, FAIR_RELIEF):
+		return household.grants_received
+	return household.grant_days.filter(func(day: int) -> bool: return day > city.construction.day - EconomyBalance.GRANT_REMEMBERED_DAYS).size()
+
+# A family that lacked it was helped. Those moved by need are glad of it, and most take it as what a town
+# is for. It is resented by a family in danger itself that got less, and, once the same family has been
+# helped more than RELIEF_BORNE times in the year, by those who hold that each keeps its own or that
+# work earns its bread.
+func judge_relief(target: Household, text: String, by: Household) -> Dictionary:
+	var verdict: Dictionary = {"approved": 0, "resented": 0}
+	var often: bool = get_grants_held(target) > EconomyBalance.RELIEF_BORNE
+	for observer: Household in city.households:
+		if observer == target or observer == by:
+			continue
+		var passed_over: bool = TownCommons.is_in_danger(observer) and get_grants_held(observer) < get_grants_held(target)
+		var moved: bool = HouseholdCharacter.get_axis(observer, HouseholdCharacter.EMPATHY) > 0 or HouseholdCharacter.get_strength(observer, "charitable") > 0
+		if passed_over or (often and not moved and get_sharing_view(observer) <= -1.0):
+			verdict["resented"] = int(verdict["resented"]) + 1
+			adjust_trust(observer, -0.5 if passed_over else -0.25, "others were helped before us" if passed_over else "the same family is helped again and again")
+			if by != null:
+				HouseholdMemory.touch_tie(city, observer, by, -1, "the Speaker plays favourites")
+				speaker_record["favours_resented"] = int(speaker_record.get("favours_resented", 0)) + 1
+			note(observer, "Resents the help given to %s" % city.get_household_label(target.id))
+			HouseholdMemory.experience(city, observer, "share_unfair", text, target, {"fair": -1, "overlooked": 0.0})
+		elif moved:
+			verdict["approved"] = int(verdict["approved"]) + 1
+			adjust_trust(observer, 0.25, "hardship answered")
+			if by != null:
+				HouseholdMemory.touch_tie(city, observer, by, 1, "the Speaker answered hardship")
+				speaker_record["favours_welcomed"] = int(speaker_record.get("favours_welcomed", 0)) + 1
 	return verdict
 
 # The common stores were shared out alike (TownCommons). No family was chosen over another, so none is

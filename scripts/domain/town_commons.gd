@@ -236,8 +236,9 @@ static func advance_month(city: City) -> void:
 		city.social.judge_equal_share()
 		return
 	for household: Household in recipients:
-		household.grants_received += 1
-		city.social.judge_distribution(household, "a grant from the commons")
+		city.social.count_grant(household)
+	for household: Household in recipients:
+		city.social.judge_distribution(household, "a grant from the commons", null, true)
 
 static func set_reserve_days(city: City, days: int) -> void:
 	if EconomyBalance.COMMONS_RESERVE_STEPS.has(days):

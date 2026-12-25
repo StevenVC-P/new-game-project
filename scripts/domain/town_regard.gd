@@ -543,7 +543,7 @@ static func speaker_acts(city: City) -> void:
 		recipients = own.slice(0, GRANTS_PER_SEASON)
 	for recipient: Household in recipients:
 		social.speaker_grants[policy] = int(social.speaker_grants.get(policy, 0)) + 1
-		recipient.grants_received += 1
+		social.count_grant(recipient)
 		social.grant_first_claim(recipient, TownSocial.GRANT_DAYS)
 		HouseholdMemory.touch_tie(city, recipient, speaker, 1, "the Speaker gave us first claim")
 		social.judge_distribution(recipient, "The Speaker, %s, gave %s first claim on the stores" % [city.get_household_label(speaker.id), city.get_household_label(recipient.id)], speaker)

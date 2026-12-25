@@ -26,6 +26,8 @@ const ALL: Array[String] = [
 	CommonWoods.SWITCH,
 	# Each year's end is told on the Overview: who the town stood on, and what the player's decisions did.
 	YearTale.SWITCH,
+	# Help to a family that lacked it is relief, not favour, and is held against it for a year only.
+	TownSocial.FAIR_RELIEF,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

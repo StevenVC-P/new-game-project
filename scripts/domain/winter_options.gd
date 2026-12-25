@@ -336,7 +336,7 @@ static func donate(city: City, household: Household) -> Dictionary:
 		result["reason"] = "store_empty"
 		return result
 	TownLedger.set_share(household, "wood", TownLedger.get_share(household, "wood") + amount)
-	household.grants_received += 1
+	city.social.count_grant(household)
 	note(city, "gifts")
 	note(city, "gift_wood", amount)
 	if city.social.enabled:

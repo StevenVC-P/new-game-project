@@ -21,6 +21,7 @@ func run_all() -> void:
 	test_values_decide_who_gives()
 	test_grants_follow_the_rule()
 	test_sharing_alike_favours_no_one()
+	test_relief_is_not_favour()
 	test_it_survives_a_save()
 	if failure_count > 0:
 		push_error("Town commons validation failed: " + str(failure_count) + " failure(s)")
@@ -176,6 +177,35 @@ func test_sharing_alike_favours_no_one() -> void:
 	_check(city.households.all(func(h: Household) -> bool: return h.grants_received == 0), "and no family is counted as singled out")
 	_check(trust_of.call(believer) > before[0], "those who believe in sharing welcome it")
 	_check(trust_of.call(keeper) < before[1], "those who hold to their own resent it")
+
+func test_relief_is_not_favour() -> void:
+	for before: bool in [false, true]:
+		var city: City = town()
+		if before:
+			city.set_meta(SprintDefaults.get_off_meta(TownSocial.FAIR_RELIEF), true)
+		for household: Household in city.households:
+			household.value_strengths = {}
+			household.values = {}
+			household.proficiency = {}
+			household.personality = {}
+			household.short_days_this_month = 0
+			household.help_given = 3
+		var hungry: Household = city.households[0]
+		var keeper: Household = city.households[1]
+		hungry.help_given = 0
+		keeper.value_strengths = {"each_to_their_own": 2, "private_holdings": 2}
+		city.social.count_grant(hungry)
+		var first: Dictionary = city.social.judge_distribution(hungry, "food", null, true)
+		_check((int(first["resented"]) > 0) == before, "feeding a hungry family once is resented only as before the fix: %s" % first)
+		if before:
+			continue
+		for time in range(EconomyBalance.RELIEF_BORNE):
+			city.social.count_grant(hungry)
+		_check(int(city.social.judge_distribution(hungry, "food", null, true)["resented"]) == 1, "helped again and again, those who keep their own resent it")
+		var restored: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+		_check(restored.social.get_grants_held(restored.households[0]) == 3, "the help is remembered in a save")
+		city.construction.day += EconomyBalance.GRANT_REMEMBERED_DAYS
+		_check(city.social.get_grants_held(hungry) == 0 and hungry.grants_received == 3, "and forgotten in a year")
 
 func test_it_survives_a_save() -> void:
 	var city: City = town()

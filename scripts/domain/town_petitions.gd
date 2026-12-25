@@ -799,10 +799,10 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 			var amount: int = mini(int(record["amount"]), TownLedger.get_community(city, "food"))
 			if amount > 0:
 				TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + amount)
-				household.grants_received += 1
+				city.social.count_grant(household)
 			HouseholdMemory.experience(city, household, "food_received", "The town gave us food from its stores")
 			city.social.adjust_trust(household, 0.5, "petition answered")
-			city.social.judge_distribution(household, "food from the stores")
+			city.social.judge_distribution(household, "food from the stores", null, true)
 		REFUSE:
 			var could_not: bool = TownLedger.get_community(city, "food") < int(record["amount"])
 			HouseholdMemory.experience(city, household, "food_refused", "The town refused us food from its stores", null, {"could_not": could_not})

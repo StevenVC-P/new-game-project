@@ -36,7 +36,7 @@ func fresh() -> City:
 	return city
 
 func test_fresh_town_has_all_on() -> void:
-	_check(SprintDefaults.ALL.size() == 10, "ten sprint defaults (%d)" % SprintDefaults.ALL.size())
+	_check(SprintDefaults.ALL.size() == 11, "eleven sprint defaults (%d)" % SprintDefaults.ALL.size())
 	var city: City = fresh()
 	for name: String in SprintDefaults.ALL:
 		_check(SprintDefaults.is_on(city, name), "a fresh town plays %s" % name)

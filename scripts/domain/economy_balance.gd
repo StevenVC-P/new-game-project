@@ -609,6 +609,10 @@ const TRADE_TILES_PER_DAY: float = 30.0
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1
 const EQUAL_SHARE_RESENTED: float = 0.2
+# Help from the common stores is held against a family for a year (TownSocial.FAIR_RELIEF); this many
+# times within it is taken in good part when it was needed.
+const GRANT_REMEMBERED_DAYS: int = 360
+const RELIEF_BORNE: int = 2
 # Days between traders on foot to a town with no road or river out.
 const TRADE_PEDLAR_INTERVAL_DAYS: int = 60
 # What a town of TRADE_USUAL_PEOPLE wants in stock of each good, in food's worth; it settles at more of
