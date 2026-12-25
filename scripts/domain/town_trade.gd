@@ -42,6 +42,8 @@ var sold: Dictionary = {}
 var next_visit_day: int = -1
 var visits: int = 0
 var trades_made: int = 0
+# Dealings with the player's other towns (SisterTowns); empty for a town alone.
+var sisters: Dictionary = {}
 var first_trade_day: int = -1
 var last_trade_text: String = ""
 var _link: String = ""

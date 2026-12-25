@@ -22,7 +22,7 @@ static func get_lifecycle_lines(household, city = null) -> Array[String]:
 	lines.append("Children: " + str(young_children) + " young, " + str(older_children) + " older, " + str(adult_children) + " adult")
 	var second_parent_household_id: int = int(_read_household_property(household, "second_parent_household_id", -1))
 	var spouse_from_outside: bool = bool(_read_household_property(household, "spouse_from_outside", false))
-	lines.append(_get_lineage_text(parent_household_id, generation, second_parent_household_id, spouse_from_outside))
+	lines.append(_get_lineage_text(city, parent_household_id, generation, second_parent_household_id, spouse_from_outside))
 	if older_children > 0:
 		lines.append("Family support: " + _get_family_support_text(household))
 	lines.append("Family trade: " + _format_lifecycle_label(str(family_trade), "General"))
@@ -33,16 +33,21 @@ static func get_lifecycle_lines(household, city = null) -> Array[String]:
 
 	return lines
 
-static func _get_lineage_text(parent_household_id: int, generation: int, second_parent_household_id: int = -1, spouse_from_outside: bool = false) -> String:
+static func _get_lineage_text(city, parent_household_id: int, generation: int, second_parent_household_id: int = -1, spouse_from_outside: bool = false) -> String:
 	if parent_household_id < 0:
 		return "Lineage: Founder household"
 
-	var parents_text: String = "Household " + str(parent_household_id + 1)
+	var parents_text: String = _name_parent(city, parent_household_id)
 	if second_parent_household_id >= 0:
-		parents_text += " and Household " + str(second_parent_household_id + 1)
+		parents_text += " and " + _name_parent(city, second_parent_household_id)
 	elif spouse_from_outside:
 		parents_text += " and a spouse from outside"
 	return "Lineage: Child of " + parents_text + ", generation " + str(generation)
+
+static func _name_parent(city, household_id: int) -> String:
+	if city is Object and city.has_method("get_household_label"):
+		return str(city.get_household_label(household_id))
+	return "Household " + str(household_id + 1)
 
 static func _get_family_growth_text(household, city) -> String:
 	if city is Object and city.has_method("get_family_growth_status_text"):

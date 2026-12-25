@@ -476,18 +476,22 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("product_lines")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
+	_check((saved["trade"]["sisters"] as Dictionary).is_empty(), "nor does a town alone deal with others of the player's")
+	(saved["trade"] as Dictionary).erase("sisters")
 	# The battles trial (TownBattle), off.
 	var defense: Dictionary = saved["defense"]
 	_check(not bool(defense["battles"]) and (defense["battle_reports"] as Array).is_empty() and int(defense["wounded"]) + int(defense["killed"]) == 0, "nor do battles, off")
 	_check(defense["drill"] == "none" and not bool(defense["musters"]) and (defense["mustered_household_ids"] as Array).is_empty() and (defense["drilling_household_ids"] as Array).is_empty(), "and no one drills")
 	_check(not bool(defense["pays"]) and defense["raid_kind"] == "" and int(defense["tribute_day"]) == -1 and (defense["tradition"] as Dictionary).is_empty(), "nor is anyone paid, or known for a way of fighting")
-	_check((defense["camp"] as Dictionary).is_empty() and (defense["march"] as Dictionary).is_empty() and int(defense["quiet_until"]) == 0, "and there is no camp")
+	_check((defense["camp"] as Dictionary).is_empty() and (defense["march"] as Dictionary).is_empty() and int(defense["quiet_until"]) == 0 and (defense["front"] as Dictionary).is_empty(), "and there is no camp, or front")
 	for key: String in Reference.SprintAddedFields.DEFENSE:
 		defense.erase(key)
 	for household: Dictionary in saved["households"]:
 		_check((household["wounds"] as Array).is_empty() and (household["military_proficiency"] as Dictionary).is_empty(), "no one is wounded, or trained")
 		household.erase("wounds")
 		household.erase("military_proficiency")
+	# Families had numbers then, not names.
+	Reference.SprintAddedFields.unname(saved, Reference.SprintAddedFields.get_numbers(saved))
 	var md5: String = var_to_str(saved).md5_text()
 	_check(md5 == C3A_REFERENCE_MD5, "with C3b's meta off a C3a town plays exactly as before C3b: %s, expected %s" % [md5, C3A_REFERENCE_MD5])
 	_check(c3a.iron_line_stage == IronLine.STAGE_IRON and not c3a.iron_line.has(IronLine.FORGE_CREDIT), "and nothing of C3b's is written")
@@ -666,7 +670,7 @@ func test_a_split_town_runs_and_breaks() -> void:
 	_check(after <= full / 4.0, "without the collier the bloomery falls to its own pace: %.2f a day against %.2f bought" % [after, full])
 	var card: Dictionary = SidebarOverviewPage.get_iron_line_card(city)
 	_check(not card.is_empty() and str(card["title"]).contains("charcoal"), "and within the month the Overview says the line is short of charcoal: %s" % str(card))
-	_check(str(card["lines"]).contains("Charcoal: no one; the bloomery burns its own") and str(card["lines"]).contains("Ore: Household"), "one line a stage, naming who works it: %s" % str(card["lines"]))
+	_check(str(card["lines"]).contains("Charcoal: no one; the bloomery burns its own") and city.households.any(func(h: Household) -> bool: return str(card["lines"]).contains("Ore: %s" % city.get_household_label(h.id))), "one line a stage, naming who works it: %s" % str(card["lines"]))
 	_check(IronLine.get_short_stages(city)[0] == IronLine.CHARCOAL, "the line note blames charcoal: %s" % str(IronLine.get_waits(city)))
 
 func test_the_petition_names_the_short_stage() -> void:

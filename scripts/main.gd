@@ -1237,6 +1237,7 @@ func found_player_city_at_pending_site() -> bool:
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
 	pending_replay = {}
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
+	FoundingLoad.apply(founded_city, founding_dialog.wagon_load)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
 	# Families lead (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md), with petitions and councils; the
@@ -1263,6 +1264,8 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
+	if lead and founding_dialog.whole_world:
+		WholeWorld.turn_on(founded_city)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
@@ -1367,6 +1370,12 @@ func apply_region_action(option_data: Dictionary):
 		var founder_id: int = int(option_data["household"])
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
 		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
+		queue_redraw()
+	elif action == "choose_wagon_load":
+		founding_dialog.wagon_load = str(option_data["load"])
+		queue_redraw()
+	elif action == "toggle_whole_world":
+		founding_dialog.whole_world = not founding_dialog.whole_world
 		queue_redraw()
 	elif action == "open_founding_dialog":
 		if can_found_player_city():
@@ -1873,9 +1882,21 @@ func on_calendar_month_changed(_calendar: Calendar):
 		var city: City = cities[city_index]
 		if city.should_tick_simulation():
 			city.advance_household_lifecycle_month(city_index)
+	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
+	SisterTowns.advance_month(get_town_places(), world_calendar.current_month)
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
 		notify_region_map_changed()
+
+# Where the player's towns stand in the world, for its wars (TownFront).
+func get_town_places() -> Array[Dictionary]:
+	var places: Array[Dictionary] = []
+	if regional_terrain == null:
+		return places
+	for city: City in cities:
+		if city.is_player_city() and city.global_site.x >= 0:
+			places.append({"city": city, "position": regional_terrain.tile_center_to_world(city.global_site), "region": regional_terrain.region_id_at_tile(city.global_site)})
+	return places
 
 func on_calendar_season_changed(calendar: Calendar):
 	for city_index in range(cities.size()):

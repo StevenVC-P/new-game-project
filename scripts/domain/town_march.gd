@@ -31,7 +31,7 @@ static func make_rng(city: City, salt: String) -> RandomNumberGenerator:
 # After a raid: those still on their feet go back to camp with what they took. Enemy soldiers go home instead.
 static func settle_band(city: City, report: Dictionary) -> void:
 	var left: int = int(report["strength"]) - (report["band"] as Array).reduce(func(total: int, row: Dictionary) -> int: return total + int(row["fallen"]), 0)
-	if report["kind"] == "enemy" or (left <= 0 and city.defense.camp.is_empty()):
+	if report["kind"] == "enemy" or report["kind"] == TownFront.ARMY or (left <= 0 and city.defense.camp.is_empty()):
 		return
 	if city.defense.camp.is_empty():
 		var rng: RandomNumberGenerator = make_rng(city, "camp")

@@ -65,8 +65,11 @@ static func get_standing(city: City) -> int:
 static func change_standing(city: City, by: int) -> void:
 	city.nation["standing"] = clampi(get_standing(city) + by, -EconomyBalance.NATION_STANDING_MOST, EconomyBalance.NATION_STANDING_MOST)
 
-# The neighbour it is at war with, {} in peace or where none is known: the same all that year.
+# The neighbour it is at war with, {} in peace or where none is known: the same all that year. The world's wars
+# say who (TownFront), where there is a world.
 static func get_enemy(city: City) -> Dictionary:
+	if city.nation.has("foe"):
+		return city.nation["foe"]
 	var abroad: Array = city.nation.get("abroad", [])
 	if abroad.is_empty() or str(city.nation.get("event", "")) != NationPolicy.WAR:
 		return {}
@@ -90,7 +93,7 @@ static func advance_day(city: City) -> void:
 		# No answer is an answer: the crown takes its money, or its offence.
 		if not answer(city, PAY):
 			answer(city, REFUSE)
-	elif summons.is_empty():
+	elif summons.is_empty() and not OwnNation.is_ruled(city):
 		call_for_men(city)
 
 # Once in a war year, when its laws are in force.
@@ -152,6 +155,9 @@ static func answer(city: City, how: String) -> bool:
 			if ids.is_empty():
 				return false
 			send(city, ids)
+			if city.defense.front.has("year"):
+				var key: String = "%d:%d" % [int(city.defense.front["year"]), int(city.nation["id"])]
+				city.defense.front["help"][key] = int(city.defense.front["help"].get(key, 0)) + ids.size()
 			var missing: int = men - ids.size()
 			change_standing(city, 1 if missing <= 0 else 0)
 			city.nation["war_news"] = "%d went to the nation's war%s." % [ids.size(), "" if missing <= 0 else ", %d fewer than the crown asked" % missing]
@@ -274,6 +280,8 @@ static func get_changes(from: Dictionary, to: Dictionary) -> Array[String]:
 	return lines
 
 static func describe_standing(city: City) -> String:
+	if OwnNation.is_ruled(city):
+		return "The town answers to no crown but its own."
 	var standing: int = get_standing(city)
 	if standing == 0:
 		return "The crown thinks no better or worse of this town than another."

@@ -61,6 +61,27 @@ Owner, 2026-12-24: nations set policies on currency and trade. The nation sets t
 
 Trade among a town's own families is untouched, apart from what the coin is worth.
 
+## A nation of your own
+
+With battles on, a town of eight families can found its own nation, choose its coin's metal and set the laws above. Under another crown the player still sets none of them. Details: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md`, Section 17.
+
+## Borrowing
+
+Built 2026-12-24 (`TownCredit`), because a town in trouble had nothing to reach for. A nation's town can borrow food, wood or tools: from its crown, by its standing, or from merchants, who lend less and want more. The cart takes 8 days and the debt is due in a year, in coin, spare food or other goods.
+
+- Paid on time, standing with the crown rises. Late, the debt grows and standing falls; then its men take what the community has; at last the debt is written off and no one lends for three years.
+- A family in three can send someone for 60 days to work part of a debt off.
+- A town that changes crowns, or founds its own nation, leaves the crown's debt behind, but not the merchants'.
+- Proud and self-reliant families dislike owing.
+
+## Your own towns
+
+Built 2026-12-24 (`SisterTowns`), for the owner's hope that what one town can't make another can. On the Trade page the player sets how a town deals with each of their others: nothing, sharing, or selling for coin (one nation only), and whether everything goes or only food, wood and tools.
+
+- A cart leaves each month with what the community has beyond its own needs of what the other town lacks, and is days on the road.
+- Generous families are glad to share and others mind, more so when nothing comes back.
+- The older menu on the regional map, which moves goods at once, is still there.
+
 ## Foreign money
 
 Owner, 2026-12-24: foreign currency exchange, and demand for different kinds of currency.

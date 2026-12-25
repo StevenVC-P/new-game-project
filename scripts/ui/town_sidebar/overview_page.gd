@@ -308,11 +308,11 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 		var buttons: Array = []
 		if city.defense.called_household_ids.is_empty():
 			buttons.append({"text": "Call the militia (M)", "action": {"action": "call_militia"}})
-			lines.append("Calling the militia takes %d families from their work until the band is dealt with." % EconomyBalance.MILITIA_FAMILIES)
+			lines.append("Calling the militia takes %d families from their work until the band is dealt with." % city.defense.get_militia_size())
 		else:
 			lines.append("The militia is called: %d families have left their work." % city.defense.called_household_ids.size())
 		if TownBattle.is_on(city):
-			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and the band takes what it can carry.")
+			lines.append("Those on guard will fight: some may be wounded or killed. With no one on guard, no one is hurt and %s." % ("the town is lost" if TownFront.is_besieged(city) else "the band takes what it can carry"))
 			lines.append(str(EconomyBalance.BATTLE_BANDS[city.defense.get_kind()]["says"]))
 			var called: Array[int] = city.defense.called_household_ids
 			lines.append("%s, the town %s." % ["If the militia is called" if called.is_empty() else "As it stands", TownBattle.describe_forecast(TownBattle.get_forecast(city, city.defense.choose_militia() if called.is_empty() else called))])
@@ -322,7 +322,15 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			else:
 				buttons.append({"text": "Pay them to go: %d %s" % [int(tribute["amount"]), tribute["good"]], "action": {"action": "train", "buy_off": true}})
 				lines.append("Paid, they go and no one is hurt. Other bands will hear of it for a year, and proud families will be ashamed.")
-		cards.append(make_card(95, SP.TONE_ALERT, "Bandits on the road", lines, buttons))
+		var besieged: bool = TownFront.is_besieged(city)
+		if besieged:
+			lines[0] = "%d soldiers of %s will be here in %d day%s." % [city.defense.raid_strength, TownFront.get_siege(city)["name"], days, "" if days == 1 else "s"]
+			lines.append_array(TownFront.get_siege_lines(city))
+			if not bool(TownFront.get_siege(city)["rising"]):
+				buttons.append({"text": "Open the gates", "action": {"action": "train", "front": "surrender"}})
+		cards.append(make_card(95, SP.TONE_ALERT, "An army marches on the town" if besieged else "Bandits on the road", lines, buttons))
+	for word: Dictionary in TownFront.get_cards(city) + TownCredit.get_warnings(city):
+		cards.append(make_card(int(word["priority"]), SP.TONE_ALERT if int(word["priority"]) > 90 else SP.TONE_CAUTION, word["title"], word["lines"], word["buttons"]))
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():
 		cards.append(make_card(92, SP.TONE_ALERT, "The crown calls for fighters", summons["lines"], summons["buttons"]))
@@ -1122,12 +1130,12 @@ static func get_recent_decisions(city: City, count: int = RECENT_DECISIONS) -> A
 				text = text.left(text.find(" ("))
 			var entry: Dictionary = by_text.get(text, {"day": int(note[1]), "ids": [], "text": text})
 			entry["day"] = maxi(int(entry["day"]), int(note[1]))
-			(entry["ids"] as Array).append(household.id + 1)
+			(entry["ids"] as Array).append(household.id)
 			by_text[text] = entry
 	var entries: Array[Dictionary] = []
 	for entry: Dictionary in by_text.values():
 		var ids: Array = entry["ids"]
-		entry["who"] = ("Household %d" % ids[0]) if ids.size() == 1 else "Households " + ", ".join(ids.map(func(id: int) -> String: return str(id)))
+		entry["who"] = ", ".join(ids.slice(0, 3).map(func(id: int) -> String: return city.get_household_label(id))) + (" and %d more" % (ids.size() - 3) if ids.size() > 3 else "")
 		entry["when"] = days_ago(today - int(entry["day"]))
 		entries.append(entry)
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) > int(b["day"]))

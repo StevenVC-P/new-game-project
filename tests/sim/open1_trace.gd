@@ -8,6 +8,24 @@ var founder_ids: Array = []
 var last_flows: Dictionary = {}
 var last_kinds: Dictionary = {}
 
+# Each family's work and reasons, and the building sites, for the founding months only.
+const FAMILY_MONTHS: int = 14
+
+static func describe_families(city: City) -> Array:
+	var rows: Array = []
+	for household: Household in city.households:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		rows.append({
+			"id": household.id, "people": household.total_population, "hands": household.labor_capacity,
+			"work": holding.type if holding != null else "none", "pace": snappedf(city.get_work_time_factor(holding) * HouseholdEconomy.get_output_factor(city, household, holding.type) * city.get_family_labor_factor(household), 0.01) if holding != null else 0.0,
+			"side": "%s %.1f" % [household.secondary_activity, household.secondary_share], "short": household.short_days_this_month,
+			"own_food": snappedf(HouseholdEconomy.get_own_food(household), 0.1), "note": household.initiative_note,
+		})
+	return rows
+
+static func describe_sites(city: City) -> Array:
+	return city.construction.projects.map(func(p: ConstructionProject) -> String: return "%s for %d needs %s" % [p.building_type, p.claimant_household_id, str(p.get_remaining_materials())])
+
 func record(city: City, month: int, label: String) -> Dictionary:
 	if founder_ids.is_empty():
 		founder_ids = city.households.map(func(h: Household) -> int: return h.id)
@@ -72,6 +90,7 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"cover_months": tools_outlook["cover_months"], "balance": tools_outlook["balance"], "per_maker": tools_outlook["per_maker"],
 		"tools_outlook": tools_outlook,
 		"stock": stock, "month_flow": month_flow, "workplaces": by_type,
+		"families": describe_families(city) if month < FAMILY_MONTHS else [], "sites": describe_sites(city) if month < FAMILY_MONTHS else [],
 		"departed": int(city.resources.get("departed_households", 0)), "leaving_now": int(city.resources.get("households_considering_departure", 0)),
 		"houses": city.buildings.filter(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == "house").size(),
 		"empty_houses": city.get_empty_house_building_ids().size(),

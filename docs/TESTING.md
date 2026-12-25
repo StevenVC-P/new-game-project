@@ -49,6 +49,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # Raiders' camps, scouts and marching out, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_march_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_wars_validation.gd
 # Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/battle_smoke.gd > smoke.log
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card
@@ -164,10 +165,24 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # The product lines (ProductLines): off offers nothing; on, every input can be had, every good has a use, every recipe
 # works, plain ways never stop, and a 20-family town takes lines up, saves and plays on as the original does
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/product_lines_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/way_of_life_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_names_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_halls_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_families_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/whole_world_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_credit_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sister_towns_validation.gd
+# --meta=in_nation puts the divergence check's towns under a crown; --meta=in_nation,borrows has the player borrow when short
+# With --meta=product_lines the divergence check's TOWN lines carry a "ways" block (WayOfLife); --meta=product_lines,no_ways turns ways of life off
 
 # Sprint defaults (docs/ARCHITECTURE.md, Sprint defaults): a fresh town plays upkeep_tools_reach, vacant_not_producer,
 # arrivals_read_hunger and land_failing_review; --meta=no_<name> turns each off (all four off: the game before them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sprint_defaults_validation.gd
+
+# The first year (docs/FIRST_YEAR.md): essentials first, and what the wagons carry; the divergence check takes
+# --load=mixed|grain|timber|tools and --meta=no_essentials_first, and --open1-trace= lists each family and site
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/essentials_first_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_load_validation.gd
 
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without
@@ -385,6 +400,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Community play in the real game: founding with starting land and no tool in hand, marking preferred land by clicks on
 # the map, families building their own homes on it, choosing a priority, a family's reasons, answering a warning, save/load
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_play_validation.gd
+
+# Founding a nation in the real game, screenshots of its cards (needs a window)
+.\scripts\dev\godot_run.ps1 tests/visual/own_nation_capture.gd -Windowed -ScriptArgs "<output_dir>"
 
 # Town interface screenshots at 1920x1080 and 1366x768: each page, a family selected, a tool placed, the community priority,
 # residential land, alerts, families finding nowhere to build (needs a window)

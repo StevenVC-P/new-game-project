@@ -21,6 +21,13 @@ const FOUNDING_FAMILIES: int = 6
 const STARTING_FOOD: int = 300
 const STARTING_WOOD: int = 45
 const STARTING_TOOLS: int = 14
+# What the wagons carry on top of that, one load chosen at founding (FoundingLoad).
+const FOUNDING_LOADS: Dictionary = {
+	"mixed": {"food": 150, "wood": 25, "tools": 4},
+	"grain": {"food": 360},
+	"timber": {"wood": 70},
+	"tools": {"tools": 20, "wood": 20},
+}
 
 # --- Daily output of a holding worked by a two-adult family, before values and upkeep ---
 # Since 2026-10-20 a family runs one holding, so these are per family (double the earlier
@@ -1674,6 +1681,7 @@ const BATTLE_BANDS: Dictionary = {
 	"hungry": {"name": "hungry folk", "odds": 2, "event": "poor_harvest", "roles": {"hearth_levy": 0.75, "skirmishers": 0.25}, "kit": [], "skill": 0.9, "breaks": 0.3, "tribute": 20, "says": "Hungry folk with farm tools: they break easily, and little would send them off."},
 	"deserters": {"name": "deserters", "odds": 1, "event": "war", "roles": {"spear_levy": 0.5, "footmen": 0.25, "archers": 0.25}, "kit": ["shields"], "skill": 1.2, "breaks": 0.45, "tribute": 80, "says": "Deserters from a war: shielded, drilled and stubborn."},
 	"enemy": {"name": "enemy soldiers", "odds": 0, "event": "war", "abroad": true, "roles": {"spear_levy": 0.4, "footmen": 0.3, "archers": 0.3}, "kit": ["shields", "padded_armour"], "skill": 1.2, "breaks": 0.45, "tribute": 100, "says": "Soldiers of the nation's enemy: armed, armoured and drilled."},
+	"army": {"name": "a crown's army", "odds": 0, "event": "", "roles": {"spear_levy": 0.4, "footmen": 0.25, "archers": 0.25, "siege_crew": 0.1}, "kit": ["shields", "padded_armour"], "skill": 1.15, "breaks": 0.42, "tribute": 150, "says": "An army: armed, drilled, and with rams for a watch post."},
 	"riders": {"name": "raiding riders", "odds": 2, "event": "", "herds": true, "roles": {"light_horse": 0.6, "skirmishers": 0.4}, "kit": [], "skill": 1.0, "breaks": 0.35, "tribute": 60, "says": "Riders: fast on open ground, and helpless against spears."},
 }
 const BATTLE_BAND_EVENT_ODDS: int = 5
@@ -1773,6 +1781,61 @@ const MARCH_FOOD: int = 2
 const MARCH_BREAKS: float = 0.42
 const CAMP_QUIET: float = 0.35
 const CAMP_QUIET_DAYS: int = 540
+# The world's wars (WorldWars; M5b): how far luck and people decide a campaign, what each character is worth in
+# one, the defender's edge, how much stronger wins land, and what each fighter a player's town sends adds.
+const WAR_FORTUNE: float = 0.45
+const WAR_PEOPLE_WEIGHT: float = 0.35
+const WAR_CHARACTER: Dictionary = {"trading": 0.95, "hard_money": 1.1, "grasping": 1.15, "guarded": 1.0}
+const WAR_HOME_GROUND: float = 1.05
+const WAR_WON_FROM: float = 1.15
+const WAR_HELP: float = 0.04
+# What taken land's people count for against its own, how much each such region stretches a kingdom (to a least),
+# and how much harder it fights for each region lost.
+const WAR_TAKEN_PEOPLE: float = 0.3
+const WAR_STRETCH: float = 0.09
+const WAR_STRETCHED_LEAST: float = 0.5
+const WAR_REVENGE: float = 0.2
+# In good years, the chance a kingdom settles open land beside it, and how many times its first land it may hold.
+const WAR_SETTLE_CHANCE: float = 0.35
+const WAR_SETTLE_MOST: float = 1.6
+# The month armies reach a town, the days it has to answer, and the army's size: some at least, more for more
+# families, up to a most. The crown's men who may come to help, and their practice. What plunder takes.
+const WAR_CAMPAIGN_MONTH: int = 5
+const WAR_ARMY_DAYS: int = 30
+const WAR_ARMY_LEAST: int = 4
+const WAR_ARMY_FAMILIES: float = 0.35
+const WAR_ARMY_MOST: int = 14
+const WAR_RELIEF_MOST: int = 6
+const WAR_RELIEF_SKILL: float = 1.2
+const WAR_PLUNDER: float = 0.35
+# Unrest (0-100) in a town taken, or that opened its gates, and after a failed rising; how much fades a month; and
+# from how much it may rise.
+const WAR_UNREST_TAKEN: float = 65.0
+const WAR_UNREST_OPENED: float = 40.0
+const WAR_UNREST_CRUSHED: float = 25.0
+const WAR_UNREST_FADES: float = 1.0
+const WAR_UNREST_RISES: float = 30.0
+# A nation of the player's own (OwnNation): the families it takes to found one; what a land held beyond the first
+# pays the chest a month, and duty for each person in town, in food's worth; what settlers take with them; how
+# much more its own fighters weigh in its wars; and the people it counts for beside a great crown's.
+const OWN_NATION_FAMILIES: int = 8
+const OWN_LAND_INCOME: float = 60.0
+const OWN_DUTY_INCOME: float = 8.0
+const OWN_SETTLE_COST: Dictionary = {"food": 400, "tools": 8, "wood": 60}
+const OWN_HELP: float = 0.3
+const OWN_PEOPLE: float = 8000.0
+# How families take each law as it comes into force, and a war of the nation's own making, by value.
+const OWN_LAWS_FELT: Dictionary = {
+	"weight:light": {"hard_money": -2, "fair_dealers": -1, "hagglers": 1}, "weight:full": {"hard_money": 2, "fair_dealers": 1},
+	"mint:plentiful": {"hard_money": -1, "lavish": 1}, "mint:scarce": {"thrifty": 1, "hard_money": 1, "coin_minded": -1},
+	"payment:coin": {"coin_minded": 1, "old_ways": -2}, "payment:any": {"old_ways": 1},
+	"duty:up": {"coin_minded": -1, "cosmopolitan": -1, "common_stores": 1, "insular": 1}, "duty:down": {"coin_minded": 1, "cosmopolitan": 1, "road": 1},
+	"traders:licensed": {"insular": 1, "clannish": 1, "cosmopolitan": -1, "road": -1}, "traders:free": {"cosmopolitan": 1, "road": 1, "insular": -1},
+	"foreign:barred": {"insular": 1, "cosmopolitan": -2}, "foreign:changed": {"cosmopolitan": -1}, "foreign:free": {"cosmopolitan": 1, "insular": -1},
+	"arming:crown_steel": {"hierarchical": 1, "self_governing": -2, "forge_bench": -1}, "arming:self_armed": {"self_governing": 1, "free_spirited": 1}, "arming:town_standard": {"lawful": 1, "shield": 1, "free_spirited": -1},
+	"conduct:plunder": {"conquerors": 1, "mercenary": 1, "honor_bound": -2, "peaceable": -1, "fair_dealers": -1}, "conduct:protected_trade": {"fair_dealers": 1, "peaceable": 1, "coin_minded": 1}, "conduct:ransom_treaty": {"honor_bound": 1, "peaceable": 1},
+}
+const OWN_WAR_FELT: Dictionary = {"peaceable": -2, "defenders": -1, "conquerors": 2, "martial": 1, "daring": 1}
 # Reports a town keeps, and the days the last stays on the Overview.
 const BATTLE_REPORTS_KEPT: int = 5
 const BATTLE_CARD_DAYS: int = 30
@@ -1790,6 +1853,173 @@ const HOME_NEED_GOODS: Dictionary = {
 }
 const HOME_NEEDS_FOR_GOODS: int = 1
 const HOME_NEED_SPENDING: float = 0.2
+# The player's own towns supplying one another (SisterTowns): what a town wants to hold for itself, how much over
+# that it keeps before it spares any, and how short it is before it asks; a cart's load in food's worth; and, by
+# family, the giving that is noticed and that is too much, and the part of the account remembered each season.
+const SISTER_FOOD_DAYS: int = 60
+const SISTER_WOOD_DAYS: int = 60
+const SISTER_WOOD_PER_FAMILY: int = 6
+const SISTER_TOOLS_PER_FAMILY: float = 1.5
+const SISTER_KEEPS: float = 1.5
+const SISTER_LACKS_FROM: float = 0.25
+const SISTER_CART: float = 400.0
+const SISTER_NOTICED: float = 15.0
+const SISTER_TOO_MUCH: float = 60.0
+const SISTER_FORGETS: float = 0.6
+const SISTER_GLAD: Array[String] = ["sharing", "charitable", "welcoming", "common_stores", "mutual_aid"]
+const SISTER_LOATH: Array[String] = ["acquisitive", "private_holdings", "each_to_their_own", "insular", "clannish"]
+# Borrowing (TownCredit), in food's worth: what the crown trusts a town for by family, and by each point of standing;
+# the merchants' part of that; what each wants back; what is enough of each good and when the town is short of it;
+# the days for carts, to pay, to be warned; what the town keeps when it pays and is left when men come to take; what
+# other goods are taken at; and how a late debt goes.
+const CREDIT_PER_FAMILY: float = 120.0
+const CREDIT_BY_STANDING: float = 0.3
+const CREDIT_MERCHANTS: float = 0.6
+const CREDIT_INTEREST: float = 1.15
+const CREDIT_INTEREST_MERCHANTS: float = 1.35
+const CREDIT_FOOD_DAYS: int = 45
+const CREDIT_WOOD_PER_FAMILY: int = 15
+const CREDIT_TOOLS_LEAST: int = 4
+const CREDIT_WORTH_IT: float = 0.25
+const CREDIT_FOOD_SHORT_DAYS: float = 20.0
+const CREDIT_WOOD_SHORT_DAYS: int = 30
+const CREDIT_CART_DAYS: int = 8
+const CREDIT_DAYS: int = 360
+const CREDIT_PROVEN_DAYS: int = 90
+const CREDIT_WARN_DAYS: int = 60
+const CREDIT_FOOD_KEPT_DAYS: int = 60
+const CREDIT_TAKERS_LEAVE_DAYS: int = 15
+const CREDIT_GOODS_AT: float = 0.8
+const CREDIT_SETTLED: float = 1.0
+const CREDIT_LATE_DAYS: int = 90
+const CREDIT_LATE_GROWS: float = 1.1
+const CREDIT_TAKERS_AFTER: int = 2
+const CREDIT_LATE_MOST: int = 5
+const CREDIT_SHUT_DAYS: int = 1080
+# Working a debt off: a family in how many sends someone, for how long, and what each takes off it.
+const CREDIT_WORK_ONE_IN: int = 3
+const CREDIT_WORK_DAYS: int = 60
+const CREDIT_WORK_WORTH: float = 120.0
+const CREDIT_SHAMES: Array[String] = ["self_reliant", "proud"]
+# Ways of life (WayOfLife): the values that want each home need and those that spurn it; what living with it
+# teaches (none of the values that are temperament, HouseholdCharacter.MIGRATED_VALUES); and how a way reads.
+const WAY_WANTS: Dictionary = {
+	"table": ["welcoming", "sharing", "charitable", "hearth", "hagglers"],
+	"light": ["perfectionist", "keepers_of_craft", "forge_bench", "loom", "devout"],
+	"washing": ["lawful", "devout", "hearth_proud", "many_children", "steady"],
+	"comfort": ["close_knit", "elder_reverence", "hearth_proud", "many_children", "rooted"],
+	"treats": ["festive", "lavish", "free_spirited", "worldly", "surging"],
+	"beauty": ["muse", "proud", "monument_makers", "acquisitive", "lavish", "ancestral"],
+	"learning": ["lettered", "word", "curious", "teachers", "reformist"],
+}
+const WAY_SPURNS: Dictionary = {
+	"treats": ["austere", "simple_living"], "beauty": ["simple_living", "thrifty", "austere"], "comfort": ["austere"], "learning": ["hands_on", "old_ways"],
+}
+const WAY_TEACHES: Dictionary = {
+	"table": ["welcoming", "sharing", "charitable"], "light": ["keepers_of_craft", "perfectionist"], "washing": ["hearth_proud", "lawful"],
+	"comfort": ["close_knit", "rooted"], "treats": ["festive", "lavish"], "beauty": ["proud", "monument_makers", "muse"],
+	"learning": ["lettered", "curious", "teachers"], "plain": ["simple_living", "thrifty", "austere"],
+}
+const WAY_PLAIN_RESENTED: Array[String] = ["lavish", "festive", "hearth_proud", "acquisitive"]
+const WAY_PHRASES: Dictionary = {
+	"table": "an open table", "light": "work by lamplight", "washing": "a clean house", "comfort": "a warm hearth and a soft bed",
+	"treats": "good cheer", "beauty": "fine things", "learning": "books and letters", "plain": "plain living",
+}
+const WAY_TITLES: Dictionary = {
+	"table": "the Open-Handed", "light": "the Lamplit", "washing": "the Clean", "comfort": "the Snug",
+	"treats": "the Merry", "beauty": "the Fair", "learning": "the Lettered", "plain": "the Plain",
+}
+const WAY_WANTS_MOST: int = 2
+const WAY_SPENDS_MORE: float = 2.0
+# What the town honours: the least days between changes, and how much of it, or with plain living of
+# everything for homes, the town sets out to make.
+const WAY_HONOUR_DAYS: int = 360
+const WAY_HONOURED_MAKES: float = 1.6
+const WAY_PLAIN_MAKES: float = 0.4
+# Months lived with a need before it can be a way of life, the most counted, and months had before it is missed.
+const WAY_LIVED: int = 12
+const WAY_LIVED_MOST: int = 36
+const WAY_MISSED: int = 6
+# What draws a family to one way over another: each strength of a value, honour, admired friends, and habit.
+const WAY_TASTE: float = 0.3
+const WAY_HONOURED: float = 0.6
+const WAY_ADMIRED: float = 0.4
+const WAY_KEPT: float = 0.25
+# Evidence a month (HouseholdMemory.EVIDENCE_TO_CHANGE moves a value), and the strength daily life can bring it to.
+const WAY_EVIDENCE: float = 0.2
+const WAY_TEACHES_MOST: int = 2
+# Having what it wants keeps a family this content at most.
+const WAY_CONTENT: int = 2
+# What each need does.
+const WAY_LIGHT_PRACTICE: float = 1.25
+const WAY_LEARNING_TEACHES: float = 0.25
+const WAY_COMFORT_BIRTHS: int = 2
+const WAY_BEAUTY_STANDING: float = 0.05
+const WAY_TABLE_FRIENDS: int = 2
+const WAY_FEAST_MONTH: int = 8
+# Fever: the families a town has before it takes hold, a home's chance a month there, how far crowding raises
+# it, how it spreads, how washing guards, the days lost, a young child's chance of dying, and homes to be told of.
+const WAY_FEVER_FAMILIES: int = 12
+const WAY_FEVER: float = 0.012
+const WAY_FEVER_CROWD: float = 4.0
+const WAY_FEVER_SPREADS: float = 6.0
+const WAY_FEVER_WASHED: float = 0.35
+const WAY_FEVER_DAYS: int = 14
+const WAY_FEVER_KILLS: float = 0.05
+const WAY_FEVER_TOLD: int = 3
+# A town's name: the least homes and share of homes living a way, the years to earn it and the most counted, how
+# many more who live so set out for it, and what its things fetch elsewhere.
+const WAY_NAME_HOMES: int = 4
+const WAY_NAME_SHARE: float = 0.34
+const WAY_NAMED: int = 3
+const WAY_NAME_MOST: int = 6
+const WAY_DRAWS: int = 3
+const WAY_RENOWN: float = 1.2
+# Halls given over to a purpose (TownHalls): what it takes to open, the goods any of which keeps it (a month, for
+# every HALL_TAKES_PER families), the values it teaches and those it goes against, and its yearly day.
+const HALLS: Dictionary = {
+	"school": {"name": "school", "does": "Children take more of their family's trades with them", "opens": {"candles": 4, "furniture": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["lettered", "curious", "teachers"], "against": ["hands_on", "old_ways"], "day": "the day of recitals"},
+	"shrine": {"name": "shrine", "does": "Families at odds make their peace", "opens": {"candles": 6, "carved_goods": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["devout", "ancestral", "lawful"], "against": ["worldly", "free_spirited"], "day": "the day of remembrance"},
+	"bathhouse": {"name": "bathhouse", "does": "Fevers are fewer", "opens": {"buckets": 4, "soap": 4}, "takes": {"soap": 2}, "teaches": ["hearth_proud", "steady", "town_loving"], "against": ["open_country", "simple_living"], "day": "the first warm day"},
+	"guildhall": {"name": "guildhall", "does": "Everyone learns a trade faster", "opens": {"tools": 4, "candles": 4}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["keepers_of_craft", "perfectionist", "proud"], "against": ["expedient", "self_reliant"], "day": "the day of masterworks"},
+	"alehouse": {"name": "alehouse", "does": "Families who hardly know each other become friends", "opens": {"casks": 2, "ale": 8}, "takes": {"ale": 6, "cider": 6, "wine": 3}, "teaches": ["festive", "welcoming", "worldly"], "against": ["austere", "clannish"], "day": "the opening of the casks"},
+	"drill_hall": {"name": "drill hall", "does": "Drill teaches more, and skill at arms lasts longer", "opens": {"spears": 4, "leather": 4}, "takes": {"leather": 1, "rope": 1}, "teaches": ["martial", "defenders", "shield"], "against": ["peaceable", "solitary"], "day": "the day of the games"},
+}
+const HALL_FAMILIES: int = 5
+const HALL_TAKES_PER: int = 6
+const HALL_STOCK_MONTHS: int = 3
+const HALL_KEEPER_DAYS: int = 40
+const HALL_KEEPER_STANDING: float = 0.05
+# Years open before it is known, and before it is honoured, and how much more it does with each.
+const HALL_AGES: Array[int] = [4, 10]
+const HALL_AGE_BONUS: float = 0.25
+const HALL_SCHOOL_TEACHES: float = 0.2
+const HALL_GUILD_PRACTICE: float = 0.2
+const HALL_BATH_FEVER: float = 0.4
+const HALL_DRILL: float = 0.25
+const HALL_PAIRS: float = 1.5
+const HALL_LEANS: float = 2.0
+const HALL_EVIDENCE: float = 0.06
+const HALL_TEACHES_MOST: int = 2
+# Its day: food for the whole town, in days, how often, and what it teaches at once.
+const HALL_DAY_MEALS: int = 3
+const HALL_DAY_EVERY: int = 360
+const HALL_DAY_EVIDENCE: float = 0.4
+# Great families (GreatFamilies): homes of one name before the town reckons with them; a feud's beginning (bad
+# feelings between two), its end (the mean feeling), its chance a month of drawing in another pair, how bad that
+# gets, a feast's meals and the days between, and the trust a judgement costs; and the right to a trade, with what
+# each home at it pays a month in food's worth.
+const GREAT_HOMES: int = 3
+const FEUD_SORE: int = 2
+const FEUD_MENDED: float = 0.5
+const FEUD_SPREADS: float = 0.3
+const FEUD_WORST: int = -2
+const FEUD_FEAST_MEALS: int = 4
+const FEUD_FEAST_DAYS: int = 90
+const FEUD_JUDGED_TRUST: float = 0.5
+const RIGHTS_LIKED: Array[String] = ["hierarchical", "traditionalist", "keepers_of_craft"]
+const RIGHTS_DISLIKED: Array[String] = ["egalitarian", "self_governing", "free_spirited"]
+const RIGHTS_DUES: float = 8.0
 # Goods homes use: household goods, or clothing.
 const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
 const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]

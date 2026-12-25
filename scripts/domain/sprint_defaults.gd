@@ -16,6 +16,8 @@ const ALL: Array[String] = [
 	OccupationReview.LAND_FAILING_REVIEW,
 	# The calling card says what the new work would draw in tools; text only (LEAD3; owner, 2026-12-14).
 	ToolOutlook.CALLING_COST_META,
+	# The food, wood and tool work a town lacks comes before houses and other work.
+	EssentialsFirst.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

@@ -13,7 +13,7 @@ static func get_lines(city: City) -> Array[String]:
 		lines.append(get_line(city, household))
 	return lines
 
-# "Household 3: farm, housed, secure; wants its field fenced; very cautious, communal labor; trusts
+# "Edda Harrow: farm, housed, secure; wants its field fenced; very cautious, communal labor; trusts
 # the gathering."
 static func get_line(city: City, household: Household) -> String:
 	var parts: Array[String] = []
@@ -28,7 +28,7 @@ static func get_line(city: City, household: Household) -> String:
 		parts.append(brief)
 	if household.trust != 0:
 		parts.append(describe_trust(household))
-	return city.get_household_label(household.id).replace("Household ", "H") + ": " + "; ".join(parts)
+	return city.get_household_label(household.id) + ": " + "; ".join(parts)
 
 static func describe_trust(household: Household) -> String:
 	if household.trust >= 2:
@@ -59,6 +59,8 @@ static func get_card_lines(city: City, household: Household) -> Array[String]:
 		return lines
 	lines.append("Temperament: " + HouseholdCharacter.describe_personality(household, 3))
 	lines.append("Convictions: " + HouseholdCharacter.describe_convictions(household))
+	if WayOfLife.is_on(city):
+		lines.append(WayOfLife.describe_home(city, household))
 	lines.append("Among neighbours: %s; %s; %s" % [describe_standing(household), describe_trust(household), TownSocial.describe_security(household)])
 	var ties: Array = household.ties.duplicate()
 	ties.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absi(int(a["disposition"])) > absi(int(b["disposition"])))

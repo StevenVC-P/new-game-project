@@ -613,7 +613,8 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 	else:
 		# The outside spouse brings the region's culture.
 		parent_profiles.append(CultureValuesScript.inherit_profile([], rng, HouseholdMigrationScript.get_regional_value_counts(self)))
-	new_household.set_values(CultureValuesScript.inherit_profile(parent_profiles, make_values_rng(new_household, "inherit"), get_settlement_value_counts()))
+	GreatFamilies.on_wedding(self, household, partner)
+	new_household.set_values(CultureValuesScript.inherit_profile(parent_profiles, make_values_rng(new_household, "inherit"), TownHalls.lean(self, get_settlement_value_counts())))
 
 	new_household.succession_pressure = 0
 	new_household.move_to_house(house_id)
@@ -958,7 +959,7 @@ func get_birth_roll_chance(household: Household) -> int:
 		return 0
 
 	var chance: int = household.get_birth_base_chance()
-	chance += CultureEffectsScript.get_birth_chance_bonus(household.values)
+	chance += CultureEffectsScript.get_birth_chance_bonus(household.values) + WayOfLife.get_birth_bonus(self, household)
 	if HouseholdMigrationScript.is_household_crowded(household, self):
 		chance += CultureEffectsScript.get_crowding_birth_penalty(household.values)
 	if get_food_days_stored() >= BIRTH_FOOD_SURPLUS_DAYS:
@@ -1129,6 +1130,8 @@ func tick():
 	trade.advance_day()
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
+	TownCredit.advance_day(self)
+	SisterTowns.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
 
@@ -1273,9 +1276,9 @@ func get_household_preference_for_building(house_index: int) -> String:
 func get_household_label(household_id: int) -> String:
 	var household: Household = get_household_by_id(household_id)
 	if household == null:
-		return "Household ?"
+		return "A family gone from here" if household_id < 0 else "%s, now gone" % FamilyNames.pick(FamilyNames.HEADS, self, household_id, "head")
 
-	return "Household " + str(household.id + 1)
+	return FamilyNames.get_full(self, household)
 
 func get_assigned_building_ids_for_house(house_index: int) -> Array[int]:
 	update_household_assignments()
@@ -1632,11 +1635,16 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 		# The hearths' wood comes first in the cold seasons (TownFuel.get_reserve): workshops use only
 		# what lies beyond it of the community's goods.
 		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
+		# While tools run down, other workshops leave the toolmakers their wood (EssentialsFirst).
+		usable -= EssentialsFirst.get_kept_for_tools(self, output_key, input_key)
 		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
 		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
 		if input_key == "tools" and WinterOptions.is_on(self, WinterOptions.W1):
 			usable = maxi(0, TownLedger.get_community(self, "tools") - TownFuel.get_reserve(self, "tools") - get_tool_reserve())
 		if worker != null:
+			# What the community is short of its reserve never comes out of a family's own goods.
+			if EssentialsFirst.is_on(self):
+				usable = maxi(0, usable)
 			usable += TownLedger.get_share(worker, input_key)
 		capped_output = min(capped_output, int(floor(float(usable) / float(input_cost))))
 	# C1b (meta "community_inputs_paid", with "community_market"): the family buys what it draws of the

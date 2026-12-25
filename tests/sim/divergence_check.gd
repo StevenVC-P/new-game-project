@@ -37,6 +37,7 @@ extends SceneTree
 #                            attentive player's appeals, home land)
 #   --compact=preset         each town's founding compact (communal, shared, private; default pooled)
 #   --release=F              the share of the community's goods made available (TownRelease; default 1)
+#   --load=id                what the founders' wagons carry (FoundingLoad: mixed, grain, timber, tools; default none)
 #   --wisdoms=a,b            guiding wisdoms held from founding (GuidingWisdom ids, e.g. pride_in_work)
 #   --commons=days:rule      the commons' rules under it: table reserve days (0, 30, 60, 90) and
 #                            grants (none, in_need, equal)
@@ -132,6 +133,8 @@ var compact: String = ""
 var commons: String = ""
 # The share of the community's goods made available to families (TownRelease), -1 unchanged.
 var release: float = -1.0
+# What the founders' wagons carry (FoundingLoad), "" nothing more.
+var wagon_load: String = ""
 # Guiding wisdoms the town holds from its founding (GuidingWisdom).
 var wisdoms: Array[String] = []
 # How families learn what the town needs (TownInfluence.town_view).
@@ -187,6 +190,8 @@ func run() -> void:
 			release = float(argument.trim_prefix("--release="))
 		elif argument.begins_with("--wisdoms="):
 			wisdoms.assign(argument.trim_prefix("--wisdoms=").split(","))
+		elif argument.begins_with("--load="):
+			wagon_load = argument.trim_prefix("--load=")
 		elif argument.begins_with("--commons="):
 			commons = argument.trim_prefix("--commons=")
 		elif argument.begins_with("--town-view="):
@@ -426,15 +431,65 @@ static func found(site: Dictionary, start: int) -> City:
 	Layouts.set_aside(city, "starting")
 	return city
 
+func borrow_when_short(city: City) -> void:
+	for good: String in TownCredit.GOODS:
+		for lender: String in TownCredit.get_lenders(city):
+			if TownCredit.is_short(city, good):
+				TownCredit.borrow(city, lender, good)
+	for loan: Dictionary in TownCredit.get_loans(city).duplicate():
+		if city.construction.day - int(loan["taken"]) >= EconomyBalance.CREDIT_PROVEN_DAYS and TownCredit.get_payable(city) >= float(loan["owed"]):
+			TownCredit.pay(city, loan)
+		elif int(loan["due"]) - city.construction.day <= 14:
+			TownCredit.work_off(city, loan)
+
+# A player who takes up what the whole world offers, monthly (meta "leads_whole"): halls commissioned and given to
+# what most families would be glad of, their days kept while food is plenty, a way of life honoured, feuds feasted.
+func lead_whole_world(city: City) -> void:
+	var opened: int = TownHalls.get_table(city).size()
+	var plain: Array = TownHalls.get_halls(city).filter(func(b: Building) -> bool: return TownHalls.is_plain(city, b))
+	if plain.is_empty() and city.households.size() >= (opened + 1) * EconomyBalance.HALL_FAMILIES and city.construction.count_planned(Building.BUILDING_MEETING_HALL) == 0 and TownCommissions.count_open(city) == 0:
+		TownCommissions.commission(city, Building.BUILDING_MEETING_HALL, TownCommissions.HEART)
+	for building: Building in plain:
+		var best: String = ""
+		var best_view: int = -1
+		for purpose: String in TownHalls.get_purposes():
+			var view: int = TownHalls.count_views(city, purpose, 1) - TownHalls.count_views(city, purpose, -1)
+			if TownHalls.get_why_not(city, building, purpose) == "" and TownHalls.get_unmade(city, purpose).is_empty() and view > best_view:
+				best = purpose
+				best_view = view
+		if best != "":
+			TownHalls.give_over(city, building, best)
+	for building: Building in TownHalls.get_halls(city):
+		if TownLedger.get_community(city, "food") > TownHalls.get_day_cost(city) * 20:
+			TownHalls.hold_day(city, building)
+	if WayOfLife.get_honoured(city) == "":
+		var ways: Array = WayOfLife.get_choices()
+		var glad: Dictionary = {}
+		for what: String in ways:
+			glad[what] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + WayOfLife.get_view(h, what), 0)
+		ways.sort_custom(func(a: String, b: String) -> bool: return int(glad[a]) > int(glad[b]) or (int(glad[a]) == int(glad[b]) and a < b))
+		WayOfLife.honour(city, ways[0])
+	for key: String in GreatFamilies.get_table(city, "feuds").keys():
+		GreatFamilies.feast(city, key)
+
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
 	city.influence.town_view = town_view
 	for meta: String in metas:
 		city.set_meta(meta, true)
+	# A nation's town, without and with a player who borrows when it runs short (TownCredit).
+	if metas.has("in_nation"):
+		var crown: WorldMapData.Kingdom = WorldMapData.Kingdom.new()
+		crown.id = 0
+		crown.name = "Realm"
+		NationCoin.join(city, int(site["seed"]), crown)
+	if metas.has("whole_world"):
+		WholeWorld.turn_on(city)
 	if not left_out.is_empty():
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
 		TownCompact.set_preset(city, compact)
+	FoundingLoad.apply(city, wagon_load)
 	if commons != "":
 		TownCommons.set_reserve_days(city, int(commons.get_slice(":", 0)))
 		TownCommons.set_grants(city, commons.get_slice(":", 1))
@@ -527,6 +582,10 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		if c2_watch:
 			c2_observe(town, state)
 		act_as_player(town, day, policy, state)
+		if town.has_meta("borrows") and day % 7 == 0:
+			borrow_when_short(town)
+		if town.has_meta("leads_whole") and day % 30 == 0:
+			lead_whole_world(town)
 		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
 		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
 			for _act in range(int(player.player_actions) - int(state.get("stand_in_acts", 0))):
@@ -1890,6 +1949,12 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		trust += household.trust
 	m["trust"] = snappedf(trust / maxf(1.0, city.households.size()), 0.01)
 	m["value_changes"] = city.social.value_changes
+	if TownCredit.is_on(city):
+		m["credit"] = {"owed": ceili(TownCredit.get_owed(city)), "loans": TownCredit.get_loans(city).size(), "standing": NationArms.get_standing(city), "shut": int(city.nation.get("credit_shut", 0))}
+	if TownHalls.is_on(city):
+		m["life"] = {"built": TownHalls.get_halls(city).size(), "halls": TownHalls.get_table(city).values().map(func(hall: Dictionary) -> String: return "%s %d%s" % [hall["for"], int(hall["months"]), "" if hall["open"] else " shut"]), "great": GreatFamilies.get_known(city).size(), "feuds": GreatFamilies.get_table(city, "feuds").size(), "killed": city.defense.killed}
+	if WayOfLife.is_on(city):
+		m["ways"] = {"needs": HomeNeeds.count(city), "ways": WayOfLife.count_ways(city), "name": WayOfLife.get_known_as(city), "ill": WayOfLife.count_ill(city), "fever_deaths": int(city.hardship_deaths.get(HouseholdMortality.FEVER, 0)), "value_changes": city.social.value_changes}
 	if c2_watch:
 		m["c2"] = c2_report(city, state)
 	if TownCompact.is_set(city):

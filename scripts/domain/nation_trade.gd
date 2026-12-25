@@ -47,6 +47,18 @@ static func meet_towns(city: City, world: WorldMapData, position: Vector2) -> vo
 	city.nation["journeys"] = []
 	city.nation["news"] = ""
 
+# After borders move (TownFront): known towns that changed hands trade under their new crown, where the town
+# knows its coin. They keep their places in the list, which offers and carts on the road point to.
+static func redraw_towns(city: City, world: WorldMapData) -> void:
+	for town: Dictionary in get_towns(city):
+		var settlement: WorldMapData.Settlement = world.get_settlement(int(town["id"]))
+		if settlement == null:
+			continue
+		if settlement.kingdom_id == int(city.nation["id"]):
+			town.erase("coin")
+		elif not ForeignCoin.get_nation(city, ForeignCoin.PREFIX + str(settlement.kingdom_id)).is_empty():
+			town["coin"] = ForeignCoin.PREFIX + str(settlement.kingdom_id)
+
 static func describe_town(settlement: WorldMapData.Settlement, distance: float) -> Dictionary:
 	var days: int = maxi(1, int(ceil(distance / RegionalTerrain.TILE_WORLD_UNITS / EconomyBalance.TRADE_TILES_PER_DAY)))
 	return {"id": settlement.id, "name": settlement.name, "people": settlement.population, "days": days, "stocks": {}}
@@ -140,7 +152,7 @@ static func change_stock(city: City, town: Dictionary, good: String, amount: int
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:
-	return get_worth(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
+	return get_worth(city, good) * WayOfLife.get_renown(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
 
 # What some units are worth to the town: each more it takes is worth less, each more it gives costs more.
 static func get_worth_to(city: City, town: Dictionary, good: String, amount: int, taking: bool) -> float:

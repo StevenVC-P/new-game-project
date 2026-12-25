@@ -13,7 +13,9 @@ extends SceneTree
 #   forests) this was the sidebar test's seed, 20261101, whose fate hung on a forest family's near tie
 #   between hunting and woodcutting; once families judged wood work by the trees in reach, that tie
 #   went to hunting and the town lost one family, not three (docs/economic_foundations/S2_forests.md).
-#   20261116 was chosen by --probe as a founding that fails for the same reasons under S2's rules.
+#   20261116 was chosen by --probe as a founding that fails for the same reasons under S2's rules,
+#   until essentials came first (EssentialsFirst, 2026-12-24) and it came through its year unhungry;
+#   20261112 still fails, chosen the same way.
 # - Both: the state stays consistent (no negative stores, no work held by a family that is gone, no
 #   family at two workplaces, no empty family), and the failing town, saved in the middle of its decline and
 #   loaded, plays on exactly as the original (saves to a folder of this process's own, removed
@@ -27,7 +29,7 @@ const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
 # Chosen by --probe among the save and hunting tests' founding seeds as one that comes through its
 # year under the rules of 2026-11-02 (docs/AUTONOMOUS_OCCUPATIONS.md, sixth round).
 const VIABLE_SEED: int = 20261102
-const FAILING_SEED: int = 20261116
+const FAILING_SEED: int = 20261112
 const DAYS: int = 360
 # Between its families leaving (days 269, 299, 329 and 359 under S2's rules), mid-decline.
 const SAVE_DAY: int = 280

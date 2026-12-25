@@ -144,8 +144,10 @@ static func dies_of_wound(city: City, household: Household) -> bool:
 # "1 wounded, back at work in about 18 days"; "" when none is.
 static func describe(household: Household) -> String:
 	var away: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return bool(wound.get("serving", false)))
-	var hurt: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)))
+	var hurt: Array = household.wounds.filter(func(wound: Dictionary) -> bool: return not bool(wound.get("serving", false)) and not bool(wound.get("keeper", false)))
+	if hurt.is_empty() and away.is_empty() and TownHalls.is_keeping(household):
+		return "one keeps a hall for the town"
 	if hurt.is_empty():
-		return "" if away.is_empty() else "%d away with the fighters, back in about %d days" % [away.size(), int(away[0]["days"])]
+		return "" if away.is_empty() else "%d away in service, back in about %d days" % [away.size(), int(away[0]["days"])]
 	var days: int = hurt.reduce(func(longest: int, wound: Dictionary) -> int: return maxi(longest, int(wound["days"])), 0)
-	return "%d wounded, healed in about %d days" % [hurt.size(), days]
+	return ("%d ill, well in about %d days" if hurt.all(func(wound: Dictionary) -> bool: return bool(wound.get("ill", false))) else "%d wounded or ill, well in about %d days" if WayOfLife.is_ill(household) else "%d wounded, healed in about %d days") % [hurt.size(), days]

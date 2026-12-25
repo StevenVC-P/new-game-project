@@ -12,10 +12,11 @@ static func build(context: Dictionary) -> Array:
 
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
-		return []
-	var blocks: Array = [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)]
+		return SisterTowns.get_blocks(city)
+	var blocks: Array = SisterTowns.get_blocks(city) + [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)]
 	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
 		blocks.append(get_coming_card(city))
+	blocks.append(TownCredit.get_card(city))
 	if city.trade.is_trader_here():
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
 	if NationTrade.is_on(city):
@@ -93,6 +94,8 @@ static func get_table_card(city: City) -> Dictionary:
 
 # The nation's policies: read-only, the nation's to set (NationPolicy).
 static func get_policy_card(city: City) -> Dictionary:
+	if OwnNation.is_seat(city):
+		return OwnNation.get_law_card(city)
 	var muted: Array = [str(NationPolicy.EVENT_LINES[city.nation.get("event", NationPolicy.PEACE)]), "The nation sets these and looks at them again each year."]
 	return {"kind": "card", "title": "The nation's policies", "tag": "not yours to set", "lines": [str(NationPolicy.CHARACTER_NAMES[NationPolicy.get_character(city.nation)]) + "."] + NationPolicy.get_lines(NationPolicy.get_policy(city)), "muted": muted}
 

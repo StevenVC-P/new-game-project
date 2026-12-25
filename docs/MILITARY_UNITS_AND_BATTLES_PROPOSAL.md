@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M4 and M5a are built**, off by default (Sections 11 to 15); M5b is next. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M6 are built**, off by default (Sections 11 to 17). Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -376,7 +376,7 @@ Three militia with spears and shields hold against five raiders in 26 of 150 fig
 - **Standing** with the crown (-3 to 3) moves the duty on trade by 2 points each. A crown with a town standard inspects the town's arms yearly.
 - **Doctrine** makes its arms dearer in the nation's towns and its skill quicker to drill. Crown steel bars towns from trading steel, mail and plate.
 - **Enemy soldiers** raid in war, from a neighbouring nation. The band's card gives a **forecast** from the same fight run 40 times on its own seeds.
-- Left out: laws the player sets when ruling a nation, since no one can yet.
+- Laws the player sets came with M6 (Section 17).
 
 ## 15. M5a as Built: Marching Out (2026-12-24)
 
@@ -385,4 +385,20 @@ Three militia with spears and shields hold against five raiders in 26 of 150 fig
 - **A burned camp** gives the stolen goods back to the community and keeps most bands away for 540 days.
 - **Scaled to the town:** a band is at most one raider for every two families, a camp two more, and the crown summons no one from a town under six families. Without this, small towns were wiped out in the smoke run.
 - **Smoke run** (six unled road towns, six years, now with the monthly turn): 52 people with battles off, 43 with them on; 22 raids, all driven off. The M1 and M2 smoke runs above never ran the monthly turn, so their population comparisons mean little.
-- **M5b, not built:** armies between nations on the world map, supply lines, taking and holding towns.
+- Armies between nations came with M5b (Section 16).
+
+## 16. M5b as Built: Nations at War (2026-12-24)
+
+- **`WorldWars`** replays the world's wars year by year from the world seed and what the player's towns did, so only those facts are saved. Nations fight, settle open land, overreach and take revenge. Borders keep moving for the 60 years tested.
+- **`TownFront`** brings it to the town each month (`TownDefense.front`): news of the wars, an army at the gates in the campaign season, soldiers sent by its own crown, and envoys to towns on open land. The town can fight, open the gates, join, decline, or rise for its old crown.
+- **Changing crowns** changes the town's coin, laws and neighbours' trade, and leaves unrest that fades over years. A town under six families is not besieged; it goes with the land.
+- **Fighters sent** to the crown's war count toward its result.
+- Left out: supply lines, and armies moving on the map.
+
+## 17. M6 as Built: A Nation of Your Own (2026-12-24)
+
+- **`OwnNation`:** a town of eight families can found a nation and choose its coin's metal. A free town declares it; one under a crown must first beat the crown's garrison, or be punished.
+- **Its laws are the player's,** the same ones other nations have, with the usual month's notice. Families welcome or resent each change by their values. This changes the first coin rule, that a player can't set nation policies: they still can't under another crown.
+- **Each year** it keeps the peace, settles open land, or makes war on a neighbour. The card says how each war looks with and without the town's fighters. The land it holds pays the chest, and neighbours can take it back.
+- **One seat:** with several towns in the nation, the founding one sets the laws and wars, and the others follow.
+- Not balanced, and not played.

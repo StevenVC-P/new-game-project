@@ -103,7 +103,7 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")
 	if city == null or city.influence.enabled or city.social.enabled or TownCompact.is_set(city):
-		if city != null and NationCoin.is_on(city):
+		if city != null and (NationCoin.is_on(city) or not SisterTowns.get_towns(city).is_empty()):
 			var with_trade: Array[Dictionary] = TABS.duplicate()
 			with_trade.append(TRADE_ENTRY)
 			return with_trade

@@ -344,7 +344,7 @@ func test_stale_obstacle_is_not_a_present_reason() -> void:
 	_check(not shown.any(func(line: String) -> bool: return line.contains("cannot build") or line.contains("Cannot build")), "and the card no longer gives it as the family's reason: %s" % [shown])
 	var focused: Array = SidebarFamiliesPage.get_card(city, family, true)["muted"]
 	_check(not focused.any(func(line: String) -> bool: return line.contains("cannot build")), "nor do its details")
-	_check(not SidebarOverviewPage.get_recent_decisions(city, 100).any(func(entry: Dictionary) -> bool: return (entry["ids"] as Array).has(family.id + 1) and str(entry["text"]).contains("cannot build")), "nor the Overview's recent decisions (other families, still without a home, still say it)")
+	_check(not SidebarOverviewPage.get_recent_decisions(city, 100).any(func(entry: Dictionary) -> bool: return (entry["ids"] as Array).has(family.id) and str(entry["text"]).contains("cannot build")), "nor the Overview's recent decisions (other families, still without a home, still say it)")
 	# A save from before obstacles were recorded apart reads it from the note.
 	var data: Dictionary = GameState.capture_city(city)
 	family.home_site_obstacle = ""

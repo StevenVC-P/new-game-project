@@ -634,7 +634,7 @@ func notice_unreturned(household: Household, target: Household) -> void:
 	their_tie = HouseholdMemory.touch_tie(city, target, household, -1, "does not return help")
 	their_tie["unreturned_day"] = city.construction.day
 	norms[NORM_HELP]["sanctions"] = int(norms[NORM_HELP]["sanctions"]) + 1
-	HouseholdMemory.experience(city, target, "help_unreturned", "%s did not return its help" % city.get_household_label(household.id), household, {"benefit": -1})
+	HouseholdMemory.experience(city, target, "help_unreturned", "%s did not return the help" % city.get_household_label(household.id), household, {"benefit": -1})
 
 # --- Sharing in a shortage ------------------------------------------------------------------------
 
@@ -691,7 +691,7 @@ func share_in_shortage() -> void:
 				grant_first_claim(donor_found, FIRST_CLAIM_DAYS)
 			HouseholdMemory.touch_tie(city, recipient, donor_found, 1, "shared food with us", 1)
 			HouseholdMemory.touch_tie(city, donor_found, recipient, 1, "we shared food with them", -1)
-			HouseholdMemory.experience(city, recipient, "food_received", "%s shared its food in the shortage" % city.get_household_label(donor_found.id), donor_found, {"benefit": 1, "voluntary": true, "major": true})
+			HouseholdMemory.experience(city, recipient, "food_received", "%s shared their food in the shortage" % city.get_household_label(donor_found.id), donor_found, {"benefit": 1, "voluntary": true, "major": true})
 			HouseholdMemory.experience(city, donor_found, "food_given", "It shared food with %s in the shortage" % city.get_household_label(recipient.id), recipient, {"cost": 1.0 if get_security_margin(donor_found) <= 4 else 0.0})
 			observe_norm(NORM_HELP, true)
 			# Help that came because the gathering asked for it, or rewards it, is the gathering's
@@ -705,7 +705,7 @@ func share_in_shortage() -> void:
 			if not could_not:
 				HouseholdMemory.touch_tie(city, recipient, asked, -1, "kept its larder while we went hungry" if kept_larder else "would not share in the shortage")
 				norms[NORM_HELP]["sanctions"] = int(norms[NORM_HELP]["sanctions"]) + 1
-			HouseholdMemory.experience(city, recipient, "food_refused", "%s did not share its food in the shortage" % city.get_household_label(asked.id), asked, {"benefit": -1, "could_not": could_not, "major": true})
+			HouseholdMemory.experience(city, recipient, "food_refused", "%s did not share their food in the shortage" % city.get_household_label(asked.id), asked, {"benefit": -1, "could_not": could_not, "major": true})
 			if refused_able:
 				observe_norm(NORM_HELP, false)
 
@@ -939,7 +939,7 @@ func recognize(target: Household, category: String = RECOGNITION_SERVICE) -> voi
 	var middle: float = get_middle_merit(category)
 	var prosperous: bool = is_prosperous(target)
 	var serves: bool = serves_town(target, category)
-	var text: String = "The gathering honoured %s for its %s" % [city.get_household_label(target.id), what]
+	var text: String = "The gathering honoured %s for their %s" % [city.get_household_label(target.id), what]
 	var readings: Dictionary = {}
 	for observer: Household in city.households:
 		if observer != target:
@@ -1329,7 +1329,7 @@ func describe_project(project: ConstructionProject, target: Household) -> String
 	var what: String = TownConstruction.get_display_name(project).to_lower()
 	if target == null:
 		return ("build a %s for a family to come" if project.is_home() else "build the town's %s") % what
-	return "%s build its %s" % [city.get_household_label(target.id), what]
+	return "%s build their %s" % [city.get_household_label(target.id), what]
 
 func get_sidebar_lines() -> Array[String]:
 	var lines: Array[String] = []
@@ -1338,7 +1338,7 @@ func get_sidebar_lines() -> Array[String]:
 		lines.append("%s: %s, %d%%" % [NORM_NAMES[norm_id], norm["status"], roundi(float(norm["acceptance"]) * 100.0)])
 	var voices: Array[String] = []
 	for voice: Household in get_respected_voices():
-		voices.append(city.get_household_label(voice.id).replace("Household ", "H"))
+		voices.append(FamilyNames.get_lineage(city, voice))
 	lines.append("Gathering: " + ("voices heeded " + ", ".join(voices) if not voices.is_empty() else "no family stands out yet"))
 	var open: int = disputes.filter(func(d: Dictionary) -> bool: return not bool(d["settled"])).size()
 	if open > 0:
