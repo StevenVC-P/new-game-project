@@ -1,8 +1,8 @@
 class_name FamilyCarts
 extends RefCounted
 
-# Families take their own goods to the nation's towns for food (docs/MIDDLE_YEARS.md; on by default,
-# SprintDefaults "family_carts"). Why: of seven towns that died out in the 2026-12-25 runs, most starved
+# Families take their own goods to the nation's towns for food (docs/MIDDLE_YEARS.md; off unless the
+# city has the meta "family_carts": on 48 matched towns it helped 11, hurt 16 and changed 21 not at all). Why: of seven towns that died out in the 2026-12-25 runs, most starved
 # holding wood, tools or crafts, one of them 1,370 wood and 250 tools. The goods were families' own, the
 # community's carts can't send those, and a family could sell only to a trader who happened to call.
 #
@@ -18,7 +18,7 @@ const SWITCH: String = "family_carts"
 const FOOD: String = "food"
 
 static func is_on(city: City) -> bool:
-	return SprintDefaults.is_on(city, SWITCH) and NationTrade.is_on(city) and TownMarket.is_on(city) and not NationTrade.get_towns(city).is_empty()
+	return city.has_meta(SWITCH) and NationTrade.is_on(city) and TownMarket.is_on(city) and not NationTrade.get_towns(city).is_empty()
 
 static func get_carts(city: City) -> Array:
 	return city.nation.get("family_carts", [])

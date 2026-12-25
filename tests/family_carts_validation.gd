@@ -27,6 +27,7 @@ func town(wood: int = 400) -> City:
 	var city: City = ConstructionTest.make_city()
 	city.influence.enabled = true
 	city.social.set_enabled(true)
+	city.set_meta(FamilyCarts.SWITCH, true)
 	for good: String in ["wood", "food", "tools"]:
 		city.resources[good] = 0
 	TownCompact.set_preset(city, "private")
@@ -79,7 +80,7 @@ func test_who_stays() -> void:
 	think(bare)
 	check(FamilyCarts.get_carts(bare).is_empty(), "nor with nothing to sell")
 	var off: City = town()
-	off.set_meta(SprintDefaults.get_off_meta(FamilyCarts.SWITCH), true)
+	off.remove_meta(FamilyCarts.SWITCH)
 	think(off)
 	check(FamilyCarts.get_carts(off).is_empty() and not off.nation.has("family_carts"), "nor with it off")
 
