@@ -426,11 +426,26 @@ static func found(site: Dictionary, start: int) -> City:
 	Layouts.set_aside(city, "starting")
 	return city
 
+func borrow_when_short(city: City) -> void:
+	for good: String in TownCredit.GOODS:
+		for lender: String in TownCredit.get_lenders(city):
+			if TownCredit.is_short(city, good):
+				TownCredit.borrow(city, lender, good)
+	for loan: Dictionary in TownCredit.get_loans(city).duplicate():
+		if city.construction.day - int(loan["taken"]) >= EconomyBalance.CREDIT_PROVEN_DAYS and TownCredit.get_payable(city) >= float(loan["owed"]):
+			TownCredit.pay(city, loan)
+
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
 	city.influence.town_view = town_view
 	for meta: String in metas:
 		city.set_meta(meta, true)
+	# A nation's town, without and with a player who borrows when it runs short (TownCredit).
+	if metas.has("in_nation"):
+		var crown: WorldMapData.Kingdom = WorldMapData.Kingdom.new()
+		crown.id = 0
+		crown.name = "Realm"
+		NationCoin.join(city, int(site["seed"]), crown)
 	if not left_out.is_empty():
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
@@ -527,6 +542,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		if c2_watch:
 			c2_observe(town, state)
 		act_as_player(town, day, policy, state)
+		if town.has_meta("borrows") and day % 7 == 0:
+			borrow_when_short(town)
 		# The stand-in's own planning (fences, storehouses) counts as the player's acts too.
 		if policy == "steward" and int(player.player_actions) > int(state.get("stand_in_acts", 0)):
 			for _act in range(int(player.player_actions) - int(state.get("stand_in_acts", 0))):
@@ -1890,6 +1907,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		trust += household.trust
 	m["trust"] = snappedf(trust / maxf(1.0, city.households.size()), 0.01)
 	m["value_changes"] = city.social.value_changes
+	if TownCredit.is_on(city):
+		m["credit"] = {"owed": ceili(TownCredit.get_owed(city)), "loans": TownCredit.get_loans(city).size(), "standing": NationArms.get_standing(city), "shut": int(city.nation.get("credit_shut", 0))}
 	if WayOfLife.is_on(city):
 		m["ways"] = {"needs": HomeNeeds.count(city), "ways": WayOfLife.count_ways(city), "name": WayOfLife.get_known_as(city), "ill": WayOfLife.count_ill(city), "fever_deaths": int(city.hardship_deaths.get(HouseholdMortality.FEVER, 0)), "value_changes": city.social.value_changes}
 	if c2_watch:

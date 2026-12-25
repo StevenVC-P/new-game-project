@@ -16,6 +16,7 @@ static func get_blocks(city: City) -> Array:
 	var blocks: Array = [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)]
 	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
 		blocks.append(get_coming_card(city))
+	blocks.append(TownCredit.get_card(city))
 	if city.trade.is_trader_here():
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
 	if NationTrade.is_on(city):

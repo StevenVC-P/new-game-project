@@ -1846,6 +1846,35 @@ const HOME_NEED_GOODS: Dictionary = {
 }
 const HOME_NEEDS_FOR_GOODS: int = 1
 const HOME_NEED_SPENDING: float = 0.2
+# Borrowing (TownCredit), in food's worth: what the crown trusts a town for by family, and by each point of standing;
+# the merchants' part of that; what each wants back; what is enough of each good and when the town is short of it;
+# the days for carts, to pay, to be warned; what the town keeps when it pays and is left when men come to take; what
+# other goods are taken at; and how a late debt goes.
+const CREDIT_PER_FAMILY: float = 120.0
+const CREDIT_BY_STANDING: float = 0.3
+const CREDIT_MERCHANTS: float = 0.6
+const CREDIT_INTEREST: float = 1.15
+const CREDIT_INTEREST_MERCHANTS: float = 1.35
+const CREDIT_FOOD_DAYS: int = 45
+const CREDIT_WOOD_PER_FAMILY: int = 15
+const CREDIT_TOOLS_LEAST: int = 4
+const CREDIT_WORTH_IT: float = 0.25
+const CREDIT_FOOD_SHORT_DAYS: float = 20.0
+const CREDIT_WOOD_SHORT_DAYS: int = 30
+const CREDIT_CART_DAYS: int = 8
+const CREDIT_DAYS: int = 360
+const CREDIT_PROVEN_DAYS: int = 90
+const CREDIT_WARN_DAYS: int = 60
+const CREDIT_FOOD_KEPT_DAYS: int = 60
+const CREDIT_TAKERS_LEAVE_DAYS: int = 15
+const CREDIT_GOODS_AT: float = 0.8
+const CREDIT_SETTLED: float = 1.0
+const CREDIT_LATE_DAYS: int = 90
+const CREDIT_LATE_GROWS: float = 1.1
+const CREDIT_TAKERS_AFTER: int = 2
+const CREDIT_LATE_MOST: int = 5
+const CREDIT_SHUT_DAYS: int = 1080
+const CREDIT_SHAMES: Array[String] = ["self_reliant", "proud"]
 # Ways of life (WayOfLife): the values that want each home need and those that spurn it; what living with it
 # teaches (none of the values that are temperament, HouseholdCharacter.MIGRATED_VALUES); and how a way reads.
 const WAY_WANTS: Dictionary = {

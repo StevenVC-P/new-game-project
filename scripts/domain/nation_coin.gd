@@ -82,7 +82,9 @@ static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData
 		money[good]["held"] = int(city.resources.get(good, 0))
 		city.resources[good] = 0
 		city.market_prices.erase(good)
+	var debts: Dictionary = TownCredit.get_kept(city.nation)
 	city.nation = describe(world.world_seed, kingdom)
+	city.nation.merge(debts)
 	NationPolicy.adopt(city)
 	if OwnNation.is_own(kingdom):
 		OwnNation.take_office(city, laws)
