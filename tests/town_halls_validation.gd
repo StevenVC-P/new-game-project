@@ -77,10 +77,10 @@ func test_giving_over() -> bool:
 	var city: City = town()
 	hold(city.households[0], "lettered")
 	hold(city.households[1], "old_ways")
-	var books: int = int(city.resources["books"])
+	var candles: int = int(city.resources["candles"])
 	_check(TownPolicies.has_meeting_hall(city), "a plain hall keeps the by-laws")
 	city.defense.set_training({"hall": 900, "for": "school"})
-	_check(record(city).get("for", "") == "school" and int(city.resources["books"]) < books, "a hall is given over and furnished")
+	_check(record(city).get("for", "") == "school" and int(city.resources["candles"]) < candles, "a hall is given over and furnished")
 	_check(record(city)["name"] == FamilyNames.get_lineage(city, city.households[0]), "the family that lives by it keeps it, and it takes their name")
 	_check(city.households[0].contentment == 2 and city.households[1].contentment == 0, "some are glad, some are not")
 	_check(not TownPolicies.has_meeting_hall(city), "it keeps no by-laws now")
@@ -88,8 +88,20 @@ func test_giving_over() -> bool:
 	_check(not TownHalls.give_over(city, TownHalls.get_halls(city)[1], "school"), "one school to a town")
 	_check(not TownHalls.give_over(city, TownHalls.get_halls(city)[1], "shrine") or city.households.size() >= EconomyBalance.HALL_FAMILIES * 2, "a small town keeps one")
 	var poor: City = town()
-	poor.resources["books"] = 0
-	_check(not TownHalls.give_over(poor, hall(poor), "school") and TownHalls.is_plain(poor, hall(poor)), "no books, no school")
+	poor.resources["furniture"] = 0
+	_check(TownHalls.give_over(poor, hall(poor), "school") and not record(poor)["open"] and record(poor)["lacks"] == {"furniture": 1}, "without the furnishings it waits, with what there was given")
+	_check(TownHalls.get_wanted(poor, "furniture") >= 1.0 and TownHalls.get_strength(poor, "school") == 0.0 and poor.households.all(func(h: Household) -> bool: return not TownHalls.is_keeping(h)), "the town sets out to make them; it does nothing yet and has no keeper")
+	_check(str(TownHalls.get_blocks(poor)).contains("still wants 1 furniture"), "and the page says what it wants")
+	month(poor)
+	_check(not record(poor)["open"], "it goes on waiting")
+	poor.resources["furniture"] = 1
+	month(poor)
+	_check(record(poor)["open"] and record(poor)["name"] != "" and not record(poor).has("lacks") and int(poor.resources["furniture"]) == 0, "and opens when they come")
+	var waiting: City = town()
+	waiting.resources["furniture"] = 0
+	TownHalls.give_over(waiting, hall(waiting), "school")
+	TownHalls.take_back(waiting, hall(waiting))
+	_check(TownHalls.is_plain(waiting, hall(waiting)), "a plan can be dropped")
 	return true
 
 func test_the_keeper() -> bool:
@@ -121,7 +133,7 @@ func test_upkeep() -> bool:
 	var soap: int = int(city.resources["soap"])
 	month(city)
 	_check(int(city.resources["soap"]) == soap - TownHalls.get_upkeep(city, "bathhouse", "soap") and int(record(city)["months"]) == 1, "it takes its soap")
-	_check(TownHalls.get_wanted(city, "soap") > 0.0 and TownHalls.get_wanted(city, "books") == 0.0, "and the town sets out to make more")
+	_check(TownHalls.get_wanted(city, "soap") > 0.0 and TownHalls.get_wanted(city, "casks") == 0.0, "and the town sets out to make more")
 	city.resources["soap"] = 0
 	month(city)
 	_check(not record(city)["open"] and TownHalls.get_strength(city, "bathhouse") == 0.0, "without soap it shuts and does nothing")

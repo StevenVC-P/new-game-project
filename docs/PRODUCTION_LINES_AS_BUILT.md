@@ -241,7 +241,7 @@ Built 2026-12-24 (`WayOfLife`), from the owner's "figure out later what we can d
 | Alehouse | Families who hardly know each other become friends | 6 ale or cider, or 3 wine |
 | Drill hall | Drill teaches more, and skill lasts longer | 1 leather or rope |
 
-- **It costs.** Furnishing and upkeep come from the community's store, and one grown hand of the keeper's family does no other work. A hall given over keeps no by-laws. One of each kind, and one hall for every five families. Without its goods or a keeper it shuts and does nothing until it has them again.
+- **It costs.** Once a purpose is chosen the town sets out to make the furnishings, and the hall opens when the community has given them all. Upkeep comes from its store every month too, and one grown hand of the keeper's family does no other work. A hall given over keeps no by-laws. One of each kind, and one hall for every five families. Without its goods or a keeper it shuts and does nothing until it has them again.
 - **It shapes who the town becomes.** Families slowly take up its values, unless they hold against them; children founding homes and newcomers lean to them.
 - **It grows old.** After 4 and 10 open years it does more and leans harder. It carries its first keeper's family name for good. Closing one with years behind it hurts those who held with it.
 - **Its day.** Once a year the player may feed the town three days' food for it: gladness, and a season's teaching at once.

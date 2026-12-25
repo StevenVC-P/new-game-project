@@ -5,7 +5,8 @@ extends RefCounted
 # institutions. A meeting hall keeps the by-laws; the player may give any hall over to a school, a shrine, a
 # bathhouse, a guildhall, an alehouse or a drill hall.
 #
-# - It is furnished from the community's store, and takes something from it every month. Without, it stands shut.
+# - The town sets out to make what furnishes it, and it opens once the community has given all of it. It takes
+#   something every month after. Without, it stands shut.
 # - A family keeps it: one that lives by what it is for, with a grown hand to spare. That hand does no other work,
 #   and the family is thought better of. The hall takes its first keeper's name, and has it for good.
 # - Each does one thing for the town, more as it grows old: a hall open ten years has a name of its own.
@@ -13,7 +14,8 @@ extends RefCounted
 # - Once a year the player may have it hold its day: a meal for the town, and a season's teaching in one.
 #
 # Kept in City.product_lines["halls"], {building id: {"for", "keeper", "name", "since" (day), "open", "months" (open),
-# "held" (day)}}, so a town without the lines keeps nothing.
+# "held" (day), "lacks" ({good: amount}, until
+# it is furnished)}}, so a town without the lines keeps nothing.
 
 const KEY: String = "halls"
 
@@ -135,8 +137,9 @@ static func get_view(household: Household, purpose: String) -> int:
 static func count_views(city: City, purpose: String, view: int) -> int:
 	return city.households.filter(func(h: Household) -> bool: return get_view(h, purpose) == view).size()
 
-static func can_pay(city: City, goods: Dictionary) -> bool:
-	return goods.keys().all(func(good: String) -> bool: return TownLedger.get_community(city, good) >= int(goods[good]))
+# Furnishings this land and its trades can't make, so only trade could bring them.
+static func get_unmade(city: City, purpose: String) -> Array:
+	return EconomyBalance.HALLS[purpose]["opens"].keys().filter(func(good: String) -> bool: return good != "tools" and TownLedger.get_community(city, good) <= 0 and not ProductLines.is_made_here(city, good))
 
 # "" when the town can give this hall over to it, else why not.
 static func get_why_not(city: City, building: Building, purpose: String) -> String:
@@ -146,8 +149,6 @@ static func get_why_not(city: City, building: Building, purpose: String) -> Stri
 		return "this hall is given over already"
 	if city.households.size() < (get_table(city).size() + 1) * EconomyBalance.HALL_FAMILIES:
 		return "it takes %d families to keep another" % ((get_table(city).size() + 1) * EconomyBalance.HALL_FAMILIES)
-	if not can_pay(city, EconomyBalance.HALLS[purpose]["opens"]):
-		return "the community lacks %s" % describe_goods(EconomyBalance.HALLS[purpose]["opens"])
 	if choose_keeper(city, purpose) == null:
 		return "no family has a hand to spare"
 	return ""
@@ -155,12 +156,29 @@ static func get_why_not(city: City, building: Building, purpose: String) -> Stri
 static func give_over(city: City, building: Building, purpose: String) -> bool:
 	if not is_on(city) or not get_purposes().has(purpose) or get_why_not(city, building, purpose) != "":
 		return false
-	var cost: Dictionary = EconomyBalance.HALLS[purpose]["opens"]
-	for good: String in cost:
-		city.remove_resource(good, int(cost[good]), "hall")
-	var keeper: Household = choose_keeper(city, purpose)
-	var record: Dictionary = {"for": purpose, "keeper": -1, "name": FamilyNames.get_lineage(city, keeper), "since": city.construction.day, "open": true, "months": 0, "held": -1}
+	var record: Dictionary = {"for": purpose, "keeper": -1, "name": "", "since": city.construction.day, "open": false, "months": 0, "held": -1, "lacks": EconomyBalance.HALLS[purpose]["opens"].duplicate()}
 	ProductLines.get_table(city, KEY)[str(building.id)] = record
+	if not furnish(city, record):
+		city.settlement.record("hall_for_%s_%d" % [purpose, city.construction.day], "The town set about furnishing a %s" % EconomyBalance.HALLS[purpose]["name"])
+	return true
+
+# Gives what the community has of what a hall still lacks; with all of it and a keeper, the hall opens.
+static func furnish(city: City, record: Dictionary) -> bool:
+	var lacks: Dictionary = record["lacks"]
+	for good: String in lacks.keys():
+		var given: int = mini(int(lacks[good]), TownLedger.get_community(city, good))
+		if given > 0:
+			city.remove_resource(good, given, "hall")
+			lacks[good] = int(lacks[good]) - given
+		if int(lacks[good]) <= 0:
+			lacks.erase(good)
+	var purpose: String = record["for"]
+	var keeper: Household = choose_keeper(city, purpose)
+	if not lacks.is_empty() or keeper == null:
+		return false
+	record.erase("lacks")
+	record["open"] = true
+	record["name"] = FamilyNames.get_lineage(city, keeper)
 	set_keeper(city, record, keeper)
 	for household: Household in city.households:
 		household.contentment = clampi(household.contentment + get_view(household, purpose), 0, EconomyBalance.MAX_CONTENTMENT)
@@ -176,6 +194,10 @@ static func take_back(city: City, building: Building) -> void:
 
 static func close(city: City, key: String, how: String) -> void:
 	var record: Dictionary = get_table(city)[key]
+	if record.has("lacks"):
+		# What was given is not given back.
+		get_table(city).erase(key)
+		return
 	if get_age(record) > 0:
 		for household: Household in city.households:
 			if get_view(household, record["for"]) > 0:
@@ -257,7 +279,7 @@ static func get_supply(city: City, purpose: String) -> String:
 static func get_wanted(city: City, good: String) -> float:
 	var wanted: int = 0
 	for record: Dictionary in get_table(city).values():
-		wanted += get_upkeep(city, record["for"], good) * EconomyBalance.HALL_STOCK_MONTHS
+		wanted += get_upkeep(city, record["for"], good) * EconomyBalance.HALL_STOCK_MONTHS + int((record.get("lacks", {}) as Dictionary).get(good, 0))
 	return float(wanted)
 
 static func advance_month(city: City) -> void:
@@ -267,6 +289,9 @@ static func advance_month(city: City) -> void:
 		if not city.buildings.any(func(b: Building) -> bool: return str(b.id) == key):
 			close(city, key, "fell out of use")
 	for record: Dictionary in get_table(city).values():
+		if record.has("lacks"):
+			furnish(city, record)
+			continue
 		var was: bool = bool(record["open"])
 		var good: String = get_supply(city, record["for"])
 		record["open"] = keep_on(city, record) and good != ""
@@ -312,6 +337,8 @@ static func capitalize(text: String) -> String:
 
 # "the Harrow school"; once it is old, "the old Harrow school".
 static func name_hall(record: Dictionary) -> String:
+	if record["name"] == "":
+		return "the new %s" % EconomyBalance.HALLS[record["for"]]["name"]
 	return "the %s%s %s" % ["old " if get_age(record) >= 2 else "", record["name"], str(EconomyBalance.HALLS[record["for"]]["name"])]
 
 static func describe_goods(goods: Dictionary) -> String:
@@ -349,6 +376,8 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 	return lines
 
 static func describe_record(city: City, record: Dictionary) -> String:
+	if record.has("lacks"):
+		return "being furnished; it still wants %s." % describe_goods(record["lacks"]) if not (record["lacks"] as Dictionary).is_empty() else "furnished, and waiting for a family with a hand to spare to keep it."
 	var years: int = int(record["months"]) / 12
 	var keeper: String = "no one to keep it" if int(record["keeper"]) < 0 else "kept by %s" % city.get_household_label(int(record["keeper"]))
 	return "%s, %s." % ["open %s" % ("%d year%s" % [years, "" if years == 1 else "s"] if years > 0 else "since this year") if record["open"] else "shut", keeper]
@@ -367,6 +396,8 @@ static func get_blocks(city: City) -> Array:
 static func get_card(city: City, building: Building) -> Dictionary:
 	var record: Dictionary = get_record(city, building)
 	var purpose: Dictionary = EconomyBalance.HALLS[record["for"]]
+	if record.has("lacks"):
+		return {"kind": "card", "title": capitalize(name_hall(record)), "tag": "being furnished", "lines": [capitalize(describe_record(city, record)), "The community gives what it has each month, and the town sets out to make the rest."], "buttons": [{"text": "Make it a plain hall again", "action": {"action": "train", "hall": building.id, "close": true}}], "columns": 1}
 	var lines: Array = [capitalize(describe_record(city, record)), "%s." % purpose["does"], "Takes %s a month from the community.%s" % [describe_upkeep(city, record["for"]), "" if get_supply(city, record["for"]) != "" else " It has neither to give next month." if purpose["takes"].size() > 1 else " It has none to give next month."]]
 	var buttons: Array = []
 	var wait: int = get_day_wait(city, record)
@@ -379,7 +410,7 @@ static func get_card(city: City, building: Building) -> Dictionary:
 		else:
 			lines.append("Keeping %s would take %d food from the community." % [purpose["day"], cost])
 	buttons.append({"text": "Make it a plain hall again", "action": {"action": "train", "hall": building.id, "close": true}})
-	return {"kind": "card", "title": capitalize(name_hall(record)), "tag": ["", "known", "honoured"][get_age(record)] if record["open"] else "shut", "lines": lines, "buttons": buttons, "columns": 1}
+	return {"kind": "card", "title": capitalize(name_hall(record)), "tag": ["", "known", "honoured"][get_age(record)] if record["open"] else "being furnished" if record.has("lacks") else "shut", "lines": lines, "buttons": buttons, "columns": 1}
 
 static func get_plain_card(city: City, building: Building) -> Dictionary:
 	var lines: Array = ["Give it over to a purpose? It would no longer keep the by-laws."]
@@ -389,7 +420,7 @@ static func get_plain_card(city: City, building: Building) -> Dictionary:
 		var why: String = get_why_not(city, building, purpose)
 		if why == "the town has one":
 			continue
-		lines.append("%s: %s. Takes %s to open, then %s a month.%s" % [capitalize(str(hall["name"])), str(hall["does"]).to_lower(), describe_goods(hall["opens"]), describe_upkeep(city, purpose), "" if why == "" else " Not yet: %s." % why])
+		lines.append("%s: %s. Takes %s to open, then %s a month.%s" % [capitalize(str(hall["name"])), str(hall["does"]).to_lower(), describe_goods(hall["opens"]), describe_upkeep(city, purpose), "" if why == "" else " Not yet: %s." % why] + ("" if get_unmade(city, purpose).is_empty() else " No one here makes %s: it must come by trade." % " or ".join(get_unmade(city, purpose).map(ProductLines.name_good))))
 		if why == "":
 			buttons.append({"text": "%s: %d glad, %d against" % [capitalize(str(hall["name"])), count_views(city, purpose, 1), count_views(city, purpose, -1)], "action": {"action": "train", "hall": building.id, "for": purpose}})
 	return {"kind": "card", "title": "A meeting hall", "lines": lines, "buttons": buttons, "columns": 1, "muted": ["One grown hand of a family keeps it and does no other work. The longer a hall is open, the more it does and the more the town's children take after it."]}

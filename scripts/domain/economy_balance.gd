@@ -1971,7 +1971,7 @@ const WAY_RENOWN: float = 1.2
 # Halls given over to a purpose (TownHalls): what it takes to open, the goods any of which keeps it (a month, for
 # every HALL_TAKES_PER families), the values it teaches and those it goes against, and its yearly day.
 const HALLS: Dictionary = {
-	"school": {"name": "school", "does": "Children take more of their family's trades with them", "opens": {"books": 1, "furniture": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["lettered", "curious", "teachers"], "against": ["hands_on", "old_ways"], "day": "the day of recitals"},
+	"school": {"name": "school", "does": "Children take more of their family's trades with them", "opens": {"candles": 4, "furniture": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["lettered", "curious", "teachers"], "against": ["hands_on", "old_ways"], "day": "the day of recitals"},
 	"shrine": {"name": "shrine", "does": "Families at odds make their peace", "opens": {"candles": 6, "carved_goods": 1}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["devout", "ancestral", "lawful"], "against": ["worldly", "free_spirited"], "day": "the day of remembrance"},
 	"bathhouse": {"name": "bathhouse", "does": "Fevers are fewer", "opens": {"buckets": 4, "soap": 4}, "takes": {"soap": 2}, "teaches": ["hearth_proud", "steady", "town_loving"], "against": ["open_country", "simple_living"], "day": "the first warm day"},
 	"guildhall": {"name": "guildhall", "does": "Everyone learns a trade faster", "opens": {"tools": 4, "candles": 4}, "takes": {"candles": 2, "lamp_oil": 2}, "teaches": ["keepers_of_craft", "perfectionist", "proud"], "against": ["expedient", "self_reliant"], "day": "the day of masterworks"},

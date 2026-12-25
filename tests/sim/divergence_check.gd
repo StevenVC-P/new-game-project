@@ -449,7 +449,7 @@ func lead_whole_world(city: City) -> void:
 		var best_view: int = -1
 		for purpose: String in TownHalls.get_purposes():
 			var view: int = TownHalls.count_views(city, purpose, 1) - TownHalls.count_views(city, purpose, -1)
-			if TownHalls.get_why_not(city, building, purpose) == "" and view > best_view:
+			if TownHalls.get_why_not(city, building, purpose) == "" and TownHalls.get_unmade(city, purpose).is_empty() and view > best_view:
 				best = purpose
 				best_view = view
 		if best != "":
