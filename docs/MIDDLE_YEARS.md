@@ -58,3 +58,17 @@ Main test: people at year 8, planting with calls and wagons against the led play
 - **Led towns fall from hunger, more than from tools** (the last column: towns of eight families or more; read afterwards). By year 8, 80 in 100 families grow or catch food in a town left alone, and 69 in a led one: the player calls hands to the watch and the crafts, and welcomes newcomers. The game warned nine months ahead in the town traced (fertile 14), and the stand-in player took no notice: it welcomed anyone while 30 days of food were in store.
 
 So a newcomer's card, and the card for a settlers' home, now say how many people the town's work feeds against how many live there, and a stand-in that heeds it is next (`--meta=heeds_table`).
+
+**A player who heeds the food warning** (a4249c0, starts 0–7, 40 towns, one run each; starts 0–3 are tuning towns):
+
+| Player | People y5 | y8 | Alive y8 | Hunger deaths | Families left | Growing towns that lost a third |
+|---|---|---|---|---|---|---|
+| led | 2,066 | 1,814 | 26 | 149 | 452 | 19 |
+| led, heeds | 1,588 | 1,829 | 26 | 44 | 318 | 18 |
+| led, calls, wagons and planting | 1,975 | 2,601 | 28 | 189 | 348 | 14 |
+| the same, heeds | 1,736 | 2,511 | 28 | 96 | 249 | 12 |
+
+Turning families away while the fields can't feed them cuts deaths by half or more and slows the town, and makes no difference to its size at year 8 (p = 0.81 and 0.42) or to how many towns fall. So the guess that welcoming too many is what fells led towns was wrong; it is what kills people in them. It is a fair choice with no right answer, and it stays the player's.
+Calls, wagons and planting: +19.7 people a town over the led player (21 better, 8 worse, p = 0.012), on towns partly tuned on.
+
+**A second proof, fixed before it was run** (2026-12-25, 1cbde4c): starts 20–35, 80 towns not used before, in a nation, 8 years, two arms: the led player, and the same with calls, wagons and planting. One test: people at year 8, paired by town, two-sided Wilcoxon, p under 0.05. It is the second try at the question, so passing means "likely", and both proofs are to be told together.
