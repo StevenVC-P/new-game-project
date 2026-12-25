@@ -19,6 +19,7 @@ func run_all() -> void:
 	test_who_takes_it_up()
 	test_cards()
 	test_saved()
+	test_good_land()
 	if failure_count > 0:
 		push_error("Common fields validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -133,6 +134,26 @@ func test_saved() -> void:
 	var restored: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	check(restored.common_fields == city.common_fields and CommonFields.follows(restored, city.households[0].id), "the rule and who keeps it are saved")
 	check(farm_years(restored, 2) == farm_years(city, 2), "and the fields go on the same")
+
+func test_good_land() -> void:
+	var city: City = town()
+	var size: Vector2i = Vector2i(3, 3)
+	for y in range(FIELDS[1].y, FIELDS[1].y + 3):
+		for x in range(FIELDS[1].x, FIELDS[1].x + 3):
+			city.local_map[y][x]["is_fertile"] = y == FIELDS[1].y and x == FIELDS[1].x
+	check(city.land.get_field_yield(FIELDS[0], size) == city.land.get_field_yield(FIELDS[1], size), "off, a ninth of a field of farmland gives as much as a whole one")
+	city.set_meta(TownLand.GOOD_LAND, true)
+	var rich: float = city.land.get_field_yield(FIELDS[0], size)
+	var thin: float = city.land.get_field_yield(FIELDS[1], size)
+	check(rich > 1.3 and thin < 0.7, "on, good land gives twice what thin land does: %.2f against %.2f" % [rich, thin])
+	check(city.land.get_soil_left(FIELDS[0], size) == 1.0 and city.land.get_soil_left(FIELDS[1], size) == 1.0, "and new land is new, rich or thin")
+	for _month in range(84):
+		city.land.advance_soil_month()
+	check(city.land.get_field_yield(FIELDS[0], size) > city.land.get_field_yield(FIELDS[1], size), "worn, it is still the better field")
+	check(city.land.get_soil_left(FIELDS[0], size) < city.land.get_soil_left(FIELDS[1], size), "though it has lost more")
+	var farmer: Household = city.households[0]
+	var desire: Dictionary = FamilyInitiative.get_work_desire(city, farmer, "farm", field_of(city, 1))
+	check((desire["terms"] as Array).any(func(t: Dictionary) -> bool: return str(t["reason"]).contains("thin") and float(t["weight"]) < 0.0), "thin land turns a family from the plough")
 
 func check(condition: bool, message: String) -> void:
 	if condition:

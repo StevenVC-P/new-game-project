@@ -64,7 +64,7 @@ static func is_too_poor(household: Household) -> bool:
 static func get_soil_by_family(city: City) -> Dictionary:
 	var soil: Dictionary = {}
 	for field: Building in get_fields(city):
-		var here: float = city.land.get_fertility_at(field.tile, field.size)
+		var here: float = city.land.get_soil_left(field.tile, field.size)
 		soil[field.assigned_household_id] = minf(here, float(soil.get(field.assigned_household_id, 1.0)))
 	return soil
 
@@ -172,7 +172,7 @@ static func get_mean_soil(city: City) -> float:
 		return 1.0
 	var total: float = 0.0
 	for field: Building in fields:
-		total += city.land.get_fertility_at(field.tile, field.size)
+		total += city.land.get_soil_left(field.tile, field.size)
 	return total / float(fields.size())
 
 static func describe_soil(city: City) -> String:

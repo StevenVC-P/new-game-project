@@ -448,6 +448,11 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		var land: float = LAND_WEIGHT * (city.get_base_building_output_amount(occupation) * reach / get_best_output(city, activity) - 1.0)
 		if land <= -0.2:
 			add(terms, land, LAND_REASONS[reach_kind] if reach < 0.75 else "it yields less than other ways of getting " + GoodsNeedBucketHelper.get_good_display_name(activity).to_lower())
+	# Good farmland draws families to the plough, and thin land turns them from it (TownLand.GOOD_LAND).
+	if occupation == Building.BUILDING_FARM and city.has_meta(TownLand.GOOD_LAND) and not city.local_map.is_empty():
+		var gives: float = get_field_prospect(city, household, own)
+		if absf(gives - 1.0) >= 0.1:
+			add(terms, LAND_WEIGHT * (gives - 1.0), "the land here is rich" if gives > 1.0 else "the land open to it is thin")
 	OutsideDemand.add_term(city, occupation, reach, 1.0 - level, terms)
 	# The danger of hunger draws a family to food work, as far as that work would really feed people
 	# here: on this land, with its skill, through the coming seasons.
@@ -586,6 +591,14 @@ static func get_food_relief(city: City, household: Household, occupation: String
 	var own_hand: String = BuildingTiers.get_hand_work_type(occupation)
 	var own: float = city.get_base_building_output_amount(own_hand) * reach * get_season_days(city, own_hand) * HouseholdEconomy.get_output_factor(city, household, occupation)
 	return clampf(own / best, 0.0, 1.0)
+
+# What the field a family has, or the best it would find, gives against the usual one (1 with none open).
+static func get_field_prospect(city: City, household: Household, own: Building) -> float:
+	if own != null and TownLogistics.is_field(own):
+		return city.land.get_field_yield(own.tile, own.size)
+	var hand_work: String = BuildingTiers.get_hand_work_type(Building.BUILDING_FARM)
+	var site: Vector2i = choose_site(city, household, hand_work)
+	return city.land.get_field_yield(site, city.construction.get_size(hand_work)) if site.x >= 0 else 1.0
 
 # The most a proper workplace of any trade makes of a good on the best land.
 static func get_best_output(city: City, good: String) -> float:
@@ -1224,7 +1237,7 @@ static func choose_site(city: City, household: Household, building_type: String)
 					score -= LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
 				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
 					# A field is worth its soil (S12): tired land counts against a site as thin land does.
-					score -= LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
+					score -= LAND_SITE_TILES * (city.land.get_field_yield(origin, size) - 1.0)
 				if score < best_score:
 					best = origin
 					best_score = score

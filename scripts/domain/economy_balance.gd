@@ -58,6 +58,11 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
+# Good land (TownLand.GOOD_LAND): what a field gives with no farmland under it, and what a whole field of
+# new farmland adds. Judged before any comparison: fields had farmland under half their ground on the mean
+# (12 towns, 2026-12-25) and gave in full, so half a field of it still gives about what it did.
+const POOR_FIELD_YIELD: float = 0.5
+const FARMLAND_YIELD: float = 0.9
 # The town's way with its fields (CommonFields). Judged before any comparison: beans in part of a field
 # give an eighth less food and tire it half as fast, so it settles near 0.77 for 0.62 (0.68 in food), ahead
 # from about the fourth year; with muck near 0.85 (0.75 in food), for a week or so of every hand.

@@ -101,6 +101,7 @@ func record(city: City, month: int, label: String) -> Dictionary:
 		"ages": ages(city), "deaths": {"hunger": int(city.hardship_deaths.get("hunger", 0)), "cold": int(city.hardship_deaths.get("cold", 0))}, "family_short_days": city.influence.household_short_days,
 		"calls": (city.common_calls.get("log", []) as Array).filter(func(entry: Dictionary) -> bool: return city.construction.day - int(entry["day"]) < Calendar.DAYS_PER_MONTH),
 		"road": (city.wagon_train.get("road", {}) as Dictionary).duplicate(), "wagon_news": (city.wagon_train.get("news", {}) as Dictionary).get("lines", []),
+		"food_work": describe_food_work(city),
 		"woods": CommonWoods.get_outlook(city), "woods_rule": CommonWoods.get_rule(city), "woods_breakers": CommonWoods.get_breakers(city).size(), "planted": int(city.common_woods.get("planted", 0)),
 		"spare_wood": city.households.reduce(func(total: int, h: Household) -> int: return total + CommonCall.get_spare(city, h, "wood"), 0),
 		"market": describe_market(city),
@@ -155,3 +156,44 @@ static func append(path: String, line: Dictionary) -> void:
 	file.seek_end()
 	file.store_line(JSON.stringify(line))
 	file.close()
+
+# What each food workplace's output is multiplied by today (City.apply_building_output_modifiers), a mean over
+# the workplaces of each kind, so a fall in food per family can be put down to its cause.
+static func describe_food_work(city: City) -> Dictionary:
+	var kinds: Dictionary = {}
+	for building: Building in city.buildings:
+		var base: String = BuildingTiers.get_base_type(building.type)
+		if not building.has_worker() or not base in [Building.BUILDING_FARM, Building.BUILDING_FISHER, Building.BUILDING_HUNTER]:
+			continue
+		var household: Household = city.get_household_by_id(building.assigned_household_id)
+		if household == null:
+			continue
+		var fertile: int = 0
+		for y in range(building.tile.y, building.tile.y + building.size.y):
+			for x in range(building.tile.x, building.tile.x + building.size.x):
+				fertile += 1 if city.local_map[y][x].get("is_fertile", false) == true else 0
+		var parts: Dictionary = {
+			"base": city.get_base_building_output_amount(building.type),
+			"adults": city.get_family_labor_factor(household),
+			"time": city.get_work_time_factor(building),
+			"skill": HouseholdEconomy.get_output_factor(city, household, building.type),
+			"home": HomeLadder.get_output_factor(city, household),
+			"effort": HouseholdEffort.get_output_factor(city, household),
+			"trample": 1.0 - city.logistics.get_field_trample_loss(building),
+			"soil": city.land.get_field_yield(building.tile, building.size),
+			"fertile_part": float(fertile) / float(building.size.x * building.size.y),
+			"reach": 1.0 if base == Building.BUILDING_FARM else city.land.get_reach_factor(building),
+			"values": 0.01 * float(city.get_worker_output_percent(building)),
+			"upkeep": 0.01 * float(building.maintenance_level),
+			"by_hand": 1.0 if building.is_working_by_hand() else 0.0,
+		}
+		var row: Dictionary = kinds.get(base, {"n": 0})
+		row["n"] = int(row["n"]) + 1
+		for part: String in parts:
+			row[part] = float(row.get(part, 0.0)) + float(parts[part])
+		kinds[base] = row
+	for base: String in kinds:
+		for part: String in kinds[base]:
+			if part != "n":
+				kinds[base][part] = snappedf(float(kinds[base][part]) / float(kinds[base]["n"]), 0.001)
+	return kinds
