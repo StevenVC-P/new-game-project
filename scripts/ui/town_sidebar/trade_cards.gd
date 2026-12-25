@@ -19,6 +19,7 @@ static func get_blocks(city: City) -> Array:
 	blocks.append(TownCredit.get_card(city))
 	if city.trade.is_trader_here():
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
+	blocks.append_array(WagonTrain.get_blocks(city))
 	if NationTrade.is_on(city):
 		blocks.append_array(get_town_blocks(city))
 	if not ForeignCoin.get_nations(city).is_empty():

@@ -670,11 +670,12 @@ const CALL_HIDE_MOST: float = 0.75
 # The wagon train (WagonTrain): a wagon's load either way, the families for each wagon a town can send and
 # the most it sends, the days there and back by the town's link, and how winter and mud slow it.
 const WAGON_LOAD: int = 240
-const WAGON_FAMILIES_EACH: int = 5
+const WAGON_FAMILIES_EACH: int = 8
 const WAGON_MOST: int = 6
 const WAGON_DAYS: Dictionary = {"crossroads": 14, "road": 18, "river": 16, "": 30}
 const WAGON_WINTER_SLOWS: float = 1.5
 const WAGON_MIRED_DAYS: int = 6
+const WAGON_REST_DAYS: int = 30
 # What the market town pays of a good's worth, less as more of it is sold there in a year (half once this
 # much worth has been), and what a bargainer adds for each step of its ways.
 const WAGON_PRICE: float = 0.75
@@ -686,6 +687,8 @@ const WAGON_BARGAIN_MOST: float = 0.24
 const WAGON_KEEPS_FOOD_DAYS: int = 60
 const WAGON_KEEPS_WOOD_DAYS: int = 60
 const WAGON_KEEPS_TOOLS_DAYS: int = 180
+# Tools go only while the town makes what it wears out, or has this many months of them.
+const WAGON_KEEPS_TOOLS_MONTHS: float = 36.0
 const WAGON_LEAST_WORTH: float = 120.0
 const WAGON_LACKS_BELOW: float = 0.4
 # The road: how often robbers stop one wagon, more where there is no road, and what they take; how often a

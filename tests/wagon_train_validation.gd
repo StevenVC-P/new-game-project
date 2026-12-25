@@ -14,6 +14,7 @@ func _init() -> void:
 func run_all() -> void:
 	test_offered_on_plenty_and_want()
 	test_there_and_back()
+	test_what_stays()
 	test_the_market_tires()
 	test_who_leads()
 	test_every_ending()
@@ -77,6 +78,22 @@ func test_there_and_back() -> void:
 	check(TownLedger.get_share(leader, "food") == int(floor(float(plan["get_amount"]) * EconomyBalance.WAGON_DUE)), "less the family's due")
 	check(leader.trust_progress > 0.0 and leader.standing_progress > 0.0, "and is the better thought of")
 	check(not city.defense.is_called_up(leader.id), "and goes back to work")
+	check(WagonTrain.get_suggestion(city).is_empty() and not WagonTrain.send(city, "wood", "food", 1, leader.id), "the oxen rest")
+	city.construction.day += EconomyBalance.WAGON_REST_DAYS
+	check(WagonTrain.send(city, "wood", "food", 1, leader.id), "and can go again")
+
+# The town's tools and its toolmaker stay home.
+func test_what_stays() -> void:
+	var city: City = town(0, 0)
+	city.resources["tools"] = 60
+	var shop: Building = Building.new(-1, Building.BUILDING_TOOLMAKER, Vector2i(12, 12), city.construction.get_size(Building.BUILDING_TOOLMAKER))
+	city.add_building(shop, city.households[0])
+	shop.assigned_workers = 1
+	check(not WagonTrain.can_go(city, city.households[0]) and WagonTrain.can_go(city, city.households[1]), "the toolmaker doesn't go")
+	for index in range(1, 6):
+		city.add_building(Building.new(-1, Building.BUILDING_FARM, Vector2i(20 + 6 * index, 12), city.construction.get_size(Building.BUILDING_FARM)), city.households[index])
+	if float(ToolOutlook.read(city)["cover_months"]) < EconomyBalance.WAGON_KEEPS_TOOLS_MONTHS:
+		check(WagonTrain.get_surplus(city, "tools") == 0, "nor tools the town is wearing out")
 
 func test_the_market_tires() -> void:
 	var city: City = town()

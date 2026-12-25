@@ -16,13 +16,7 @@ static func build(context: Dictionary) -> Array:
 	var city: City = context["city"]
 	var blocks: Array = []
 	blocks.append(get_stage_card(city))
-	blocks.append({"kind": "heading", "text": "Settlement"})
-	blocks.append_array(get_summary(city))
-	if HomeLadder.is_on(city):
-		blocks.append_array(get_homes(city))
-	if HouseholdEffort.is_on(city) and not city.households.is_empty():
-		blocks.append(get_effort_card(city))
-
+	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
 	if attention.is_empty():
@@ -40,6 +34,13 @@ static func build(context: Dictionary) -> Array:
 	# Commissioned commons (TownCommissions): one waiting for clear ground, and one lately finished.
 	for notice: Dictionary in TownCommissions.get_notices(city):
 		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
+
+	blocks.append({"kind": "heading", "text": "Settlement"})
+	blocks.append_array(get_summary(city))
+	if HomeLadder.is_on(city):
+		blocks.append_array(get_homes(city))
+	if HouseholdEffort.is_on(city) and not city.households.is_empty():
+		blocks.append(get_effort_card(city))
 
 	blocks.append({"kind": "heading", "text": "Current activity"})
 	blocks.append_array(get_activity(city))

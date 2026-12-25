@@ -12,9 +12,10 @@ extends RefCounted
 # - one used to arms, and more wagons together, put robbers off;
 # - one that doesn't trust the leaders may sell the goods and not come home at all.
 # The wagon families keep a tenth as their due. The market town pays less the more of a good it was sold
-# in the last year. In a nation's town the carts of NationTrade do this instead.
+# in the last year, and a nation takes its duty. (NationTrade's carts are the finer trade: one town's
+# own offer, haggled over.)
 #
-# Saved in City.wagon_train: "draft" ({give, get, wagons, leader}), "road" (the train away: {give,
+# Saved in City.wagon_train: "rested" (the day it may go again), "draft" ({give, get, wagons, leader}), "road" (the train away: {give,
 # give_amount, get, get_amount, families, leader, left, arrives, tale}), "sold" ([{day, good, worth}])
 # and "news" ({day, lines, good}).
 
@@ -36,10 +37,14 @@ const TALES: Dictionary = {
 }
 
 static func is_on(city: City) -> bool:
-	return SprintDefaults.is_on(city, SWITCH) and city.influence.enabled and TownCompact.is_set(city) and not NationTrade.is_on(city)
+	return SprintDefaults.is_on(city, SWITCH) and city.influence.enabled and TownCompact.is_set(city)
 
 static func is_out(city: City) -> bool:
 	return city.wagon_train.has("road")
+
+# The days until the beasts are fit to go again.
+static func get_rest(city: City) -> int:
+	return maxi(0, int(city.wagon_train.get("rested", 0)) - city.construction.day)
 
 static func is_away(city: City, household_id: int) -> bool:
 	return is_out(city) and (city.wagon_train["road"]["families"] as Array).has(household_id)
@@ -61,7 +66,10 @@ static func get_wanted(city: City, good: String) -> float:
 			return per_day * float(EconomyBalance.WAGON_KEEPS_TOOLS_DAYS)
 	return 0.0
 
+# No tools go while the town wears out more than it makes, unless it has years of them.
 static func get_surplus(city: City, good: String) -> int:
+	if good == "tools" and float(ToolOutlook.read(city)["cover_months"]) < EconomyBalance.WAGON_KEEPS_TOOLS_MONTHS:
+		return 0
 	return maxi(0, TownLedger.get_community(city, good) - int(ceil(get_wanted(city, good))))
 
 # How much of what it wants the community has, 1 for enough.
@@ -94,7 +102,14 @@ static func get_lack(city: City) -> String:
 
 # --- Who may lead -----------------------------------------------------------------------------------
 
+# Never one whose work the town can't do without for a month: the only family making something it lives
+# on, or any making tools.
 static func can_go(city: City, household: Household) -> bool:
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding != null:
+		var activity: String = FamilyInitiative.get_activity(holding.type)
+		if activity == TownInfluence.ACTIVITY_TOOLS or (activity == TownInfluence.ACTIVITY_WOOD and FamilyInitiative.count_producers(city, activity) <= 1):
+			return false
 	return household.get_fit_adults() > 0 and not household.is_laid_up() and not WarWounds.is_away(household) and not city.defense.is_called_up(household.id) and household.housing_status == Household.RESIDENCE_HOUSED
 
 # How well a family bargains: what it adds to the price.
@@ -161,7 +176,7 @@ static func get_danger(city: City, leader: Household, wagons: int) -> float:
 # either way.
 static func get_plan(city: City, give: String, get: String, wagons: int, leader: Household) -> Dictionary:
 	var load: int = EconomyBalance.WAGON_LOAD * wagons
-	var rate: float = TownTrade.get_value(give) * EconomyBalance.WAGON_PRICE * get_glut(city, give) * (1.0 + get_bargain(leader)) / TownTrade.get_value(get)
+	var rate: float = TownTrade.get_value(give) * EconomyBalance.WAGON_PRICE * get_glut(city, give) * (1.0 - NationTrade.get_visit_duty(city)) * (1.0 + get_bargain(leader)) / TownTrade.get_value(get)
 	var give_amount: int = mini(load, get_surplus(city, give))
 	if rate * float(give_amount) > float(load):
 		give_amount = int(ceil(float(load) / rate))
@@ -217,19 +232,24 @@ static func set_draft(city: City, part: String, value: Variant) -> void:
 
 static func send(city: City, give: String, get: String, wagons: int, leader_id: int) -> bool:
 	var leader: Household = city.get_household_by_id(leader_id)
-	if not is_on(city) or is_out(city) or leader == null or not can_go(city, leader) or give == get or not GETS.has(get):
+	if not is_on(city) or is_out(city) or get_rest(city) > 0 or leader == null or not can_go(city, leader) or give == get or not GETS.has(get):
 		return false
 	wagons = clampi(wagons, 1, get_most_wagons(city))
 	var plan: Dictionary = get_plan(city, give, get, wagons, leader)
 	if int(plan["give_amount"]) <= 0 or int(plan["get_amount"]) <= 0:
 		return false
 	var families: Array[int] = [leader_id]
-	# The hands that go with the leader: those that trust the leaders most.
+	# The hands that go with the leader.
 	var others: Array[Household] = []
 	for household: Household in city.households:
 		if household.id != leader_id and can_go(city, household):
 			others.append(household)
-	others.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id if a.trust == b.trust else a.trust > b.trust)
+	# Those without a workplace of their own first, then those that trust the leaders most.
+	var idle: Callable = func(h: Household) -> bool: return FamilyInitiative.get_holding(city, h) == null
+	others.sort_custom(func(a: Household, b: Household) -> bool:
+		if bool(idle.call(a)) != bool(idle.call(b)):
+			return bool(idle.call(a))
+		return a.id < b.id if a.trust == b.trust else a.trust > b.trust)
 	for household: Household in others.slice(0, wagons - 1):
 		families.append(household.id)
 	var today: int = city.construction.day
@@ -264,6 +284,7 @@ static func advance_day(city: City) -> void:
 static func come_home(city: City) -> void:
 	var road: Dictionary = city.wagon_train["road"]
 	city.wagon_train.erase("road")
+	city.wagon_train["rested"] = city.construction.day + EconomyBalance.WAGON_REST_DAYS
 	var tale: String = str(road["tale"])
 	var good: String = str(road["get"])
 	var name: String = str(road["name"])
@@ -309,14 +330,16 @@ static func come_home(city: City) -> void:
 
 # The journey the Overview proposes when the town lacks one thing and has another to spare, {} for none.
 static func get_suggestion(city: City) -> Dictionary:
-	if not is_on(city) or is_out(city):
+	if not is_on(city) or is_out(city) or get_rest(city) > 0:
 		return {}
 	var lack: String = get_lack(city)
 	var gives: Array[String] = get_gives(city)
 	gives.erase(lack)
 	if lack == "" or gives.is_empty():
 		return {}
-	return {"give": gives[0], "get": lack, "wagons": get_most_wagons(city)}
+	# No more wagons than bring what is lacking.
+	var short: float = get_wanted(city, lack) - float(TownLedger.get_community(city, lack))
+	return {"give": gives[0], "get": lack, "wagons": clampi(int(ceil(short / float(EconomyBalance.WAGON_LOAD))), 1, get_most_wagons(city))}
 
 static func describe_leader(city: City, household: Household, wagons: int, plan: Dictionary, get: String) -> String:
 	var parts: Array[String] = []
@@ -378,11 +401,14 @@ static func get_blocks(city: City) -> Array:
 		var road: Dictionary = city.wagon_train["road"]
 		blocks.append({"kind": "card", "title": "On the road", "lines": ["%s left with %d %s for %s, and should be back in about %d days." % [road["name"], int(road["give_amount"]), TownTrade.get_good_name(str(road["give"])), road["get"], maxi(1, int(road["arrives"]) - city.construction.day)]]})
 		return blocks
+	if get_rest(city) > 0:
+		blocks.append({"kind": "text", "text": "The oxen are resting. They can go again in %d days." % get_rest(city), "muted": true})
+		return blocks
 	var draft: Dictionary = get_draft(city)
 	if draft.is_empty():
 		blocks.append({"kind": "text", "text": "The community has nothing to spare worth the journey, or no family free to go.", "muted": true})
 		return blocks
 	var choices: Dictionary = get_leader_lines(city, draft, "send")
 	var step: Callable = func(text: String, part: String, steps: int) -> Dictionary: return {"text": text, "action": {"action": "wagon_train", "do": part, "steps": steps}}
-	blocks.append({"kind": "card", "title": "%s for %s" % [TownTrade.get_good_name(str(draft["give"])).capitalize(), draft["get"]], "lines": [describe_journey(city, draft), "The market town pays %d%% of the usual for %s now." % [roundi(100.0 * get_glut(city, str(draft["give"]))), TownTrade.get_good_name(str(draft["give"]))]] + (choices["lines"] as Array), "columns": 2, "buttons": [step.call("Send another good", "give", 1), step.call("Bring another good", "get", 1), step.call("Fewer wagons", "wagons", -1), step.call("More wagons", "wagons", 1)] + (choices["buttons"] as Array)})
+	blocks.append({"kind": "card", "title": "%s for %s" % [TownTrade.get_good_name(str(draft["give"])).capitalize(), draft["get"]], "lines": [describe_journey(city, draft), "The market town pays %d%% of the usual for %s now." % [roundi(100.0 * get_glut(city, str(draft["give"]))), TownTrade.get_good_name(str(draft["give"]))] + ("" if NationTrade.get_visit_duty(city) <= 0.0 else " The crown takes %d%% of it." % roundi(100.0 * NationTrade.get_visit_duty(city)))] + (choices["lines"] as Array), "columns": 2, "buttons": [step.call("Send another good", "give", 1), step.call("Bring another good", "get", 1), step.call("Fewer wagons", "wagons", -1), step.call("More wagons", "wagons", 1)] + (choices["buttons"] as Array)})
 	return blocks

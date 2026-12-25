@@ -293,19 +293,13 @@ static func describe_forecast(city: City, good: String, how: String, plan: Dicti
 	match how:
 		ASK:
 			var asked: int = count_calls(city, ASK)
-			return "Asked, %d of %d families would give %d.%s" % [givers, city.households.size(), int(plan["units"]), " Asked %d time%s this year already, they give less each time." % [asked, "" if asked == 1 else "s"] if asked > 0 else ""]
+			return "Asked, %d of %d families would give %d.%s" % [givers, city.households.size(), int(plan["units"]), " Asked %d time%s this year already, they give less." % [asked, "" if asked == 1 else "s"] if asked > 0 else ""]
 		BUY:
 			if int(plan["units"]) <= 0:
 				return "The community has too little food of its own to buy any." if get_purse(city) < get_price(city, good) else "No family has any to sell."
 			return "Bought, %d would cost %d of the community's %d food." % [int(plan["units"]), int(plan["food"]), TownLedger.get_community(city, "food")]
 	var hiders: int = (plan["hide"] as Dictionary).size()
-	return "Levied, %d would come in and %d families would trust the leaders less.%s%s" % [int(plan["units"]), givers, " %d would hide some of theirs." % hiders if hiders > 0 else "", " %d would be left short of what they keep for themselves." % int(plan["cold"]) if int(plan["cold"]) > 0 else ""]
-
-# How far the leaders' word goes: the families' trust, which is all the office has to spend.
-static func describe_authority(city: City) -> String:
-	var heed: int = city.households.filter(func(h: Household) -> bool: return get_giving(city, h) > 0.0).size()
-	var wary: int = city.households.filter(func(h: Household) -> bool: return h.trust < 0).size()
-	return "%d of %d families would heed a request%s." % [heed, city.households.size(), "; %d distrust the leaders" % wary if wary > 0 else ""]
+	return "Levied, %d would come in. It costs the trust of %d families%s%s." % [int(plan["units"]), givers, "; %d would hide some" % hiders if hiders > 0 else "", "; %d would go short themselves" % int(plan["cold"]) if int(plan["cold"]) > 0 else ""]
 
 # Cards for Needs attention: {"title", "lines", "buttons", "alert"}; the call, or what the last one brought.
 static func get_cards(city: City) -> Array[Dictionary]:
@@ -318,7 +312,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var good: String = find(city)
 	if good == "":
 		return cards
-	var lines: Array = [describe_holders(city, good), describe_stake(city, good), describe_authority(city)]
+	var lines: Array = [describe_holders(city, good), describe_stake(city, good)]
 	var buttons: Array = []
 	for how: String in HOWS:
 		if how == BUY and good == "food":
