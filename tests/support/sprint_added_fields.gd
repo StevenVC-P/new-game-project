@@ -22,6 +22,7 @@ const CITY: Array[String] = [
 	"wagon_train",
 	# The rule for the town's woods (CommonWoods).
 	"common_woods",
+	"year_tale",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

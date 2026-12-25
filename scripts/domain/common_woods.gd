@@ -205,6 +205,7 @@ static func answer(city: City, how: String) -> void:
 	var name: String = city.get_household_label(household.id)
 	var lines: Array[String] = []
 	var kept: Dictionary = city.common_woods.get("heeds", {})
+	YearTale.note_did(city, how if how == TALK or how == FINE else PASS)
 	match how:
 		TALK:
 			if will_listen(household):
@@ -219,7 +220,7 @@ static func answer(city: City, how: String) -> void:
 			city.social.adjust_trust(household, -EconomyBalance.WOODS_FINE_GRUDGE, "the leaders fined it over the woods")
 			kept[household.id] = city.construction.day + EconomyBalance.WOODS_FINE_DAYS
 			city.common_woods["slack"] = maxf(0.0, float(city.common_woods.get("slack", 0.0)) - EconomyBalance.WOODS_SLACK_STEP)
-			lines.append("%s paid %d food to the common store and has said very little since." % [name, fine])
+			lines.append("%s paid %d food to the common store and has said very little since." % [name, fine] if fine > 0 else "%s had nothing to be fined, so the gathering said what it thought instead, one after another." % name)
 		_:
 			slacken(city)
 			lines.append("Nothing was said to %s. Others have noticed that nothing was said." % name)
@@ -272,15 +273,16 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		if household != null:
 			var name: String = city.get_household_label(household.id)
 			var others: int = get_breakers(city).size() - 1
+			var fine: int = mini(EconomyBalance.WOODS_FINE, TownLedger.get_share(household, "food"))
 			cards.append({"title": "%s was caught cutting green wood" % name, "lines": [
 				CAUGHT_LINES[absi(hash([household.id, city.common_woods["caught"]["day"]])) % CAUGHT_LINES.size()] % name,
 				"What it cuts to the root won't grow again.%s" % ("" if others <= 0 else " %d other cutter%s the same." % [others, " does" if others == 1 else "s do"]),
 				"Talk: it %s." % ("would listen, for a season or two" if will_listen(household) else "doesn't trust the leaders, and won't listen"),
-				"Fine it: it keeps the rule for a year, others think again, and it won't forget.",
+				"%s: it keeps the rule for a year, others think again, and it won't forget." % ("Fine it" if fine > 0 else "Shame it, having no food to fine"),
 				"Let it pass: families begin to think the rule is for others."],
 				"buttons": [
 					{"text": "Talk to them", "action": {"action": "common_woods", "do": "caught", "answer": TALK}},
-					{"text": "Fine them %d food" % mini(EconomyBalance.WOODS_FINE, TownLedger.get_share(household, "food")), "action": {"action": "common_woods", "do": "caught", "answer": FINE}},
+					{"text": "Fine them %d food" % fine if fine > 0 else "Shame them before the town", "action": {"action": "common_woods", "do": "caught", "answer": FINE}},
 					{"text": "Let it pass", "action": {"action": "common_woods", "do": "caught", "answer": PASS}}], "alert": true})
 	if get_rule(city) != FREE or city.construction.day < int(city.common_woods.get("quiet", 0)):
 		return cards

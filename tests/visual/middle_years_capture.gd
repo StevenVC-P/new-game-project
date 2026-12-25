@@ -67,6 +67,12 @@ func run() -> void:
 	town.common_woods["caught"] = {"family": cutter.id, "day": town.construction.day}
 	await show("woods_caught")
 	await show("woods_rule", "planning")
+	# The rest of the year, and what it came to.
+	for day in range(Calendar.DAYS_PER_YEAR):
+		if YearTale.get_card(town).is_empty():
+			main.run_simulation_day()
+	print("[MIDDLE] the year: %s" % ["\n".join(YearTale.get_card(town).get("lines", []))])
+	await show("year")
 	main.regional_terrain.wait_for_tasks()
 	quit()
 

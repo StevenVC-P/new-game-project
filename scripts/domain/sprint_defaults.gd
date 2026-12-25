@@ -24,6 +24,8 @@ const ALL: Array[String] = [
 	WagonTrain.SWITCH,
 	# The player may set a rule for the town's woods; felled freely until one is set.
 	CommonWoods.SWITCH,
+	# Each year's end is told on the Overview: who the town stood on, and what the player's decisions did.
+	YearTale.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

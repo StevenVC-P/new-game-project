@@ -224,6 +224,7 @@ static func answer(city: City, good: String, how: String) -> int:
 	log.append({"day": city.construction.day, "good": good, "how": how, "units": int(plan["units"])})
 	city.common_calls["log"] = log
 	city.common_calls["news"] = {"day": city.construction.day, "lines": lines}
+	YearTale.note_did(city, how)
 	if how == LEVY:
 		city.settlement.record("first_common_levy", "The leaders levied the families' own %s" % good)
 	return int(plan["units"])

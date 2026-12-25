@@ -16,6 +16,9 @@ static func build(context: Dictionary) -> Array:
 	var city: City = context["city"]
 	var blocks: Array = []
 	blocks.append(get_stage_card(city))
+	var tale: Dictionary = YearTale.get_card(city)
+	if not tale.is_empty():
+		blocks.append({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]})
 	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
@@ -53,6 +56,9 @@ static func build(context: Dictionary) -> Array:
 		for line: String in chronicle:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
+	var years: Array = YearTale.get_past(city)
+	if not years.is_empty():
+		blocks.append({"kind": "expander", "id": "overview_years", "title": "Years past (%d)" % years.size(), "blocks": years})
 	if TownCommissions.retires_placement(city):
 		ask_instead_of_placing(city, blocks)
 	return blocks

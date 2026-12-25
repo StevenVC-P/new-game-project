@@ -108,6 +108,8 @@ var common_calls: Dictionary = {}
 var wagon_train: Dictionary = {}
 # The town's rule for its woods (CommonWoods): empty while they are felled freely.
 var common_woods: Dictionary = {}
+# What the year has come to so far, and the years told (YearTale): empty while it is off.
+var year_tale: Dictionary = {}
 var iron_line: Dictionary = {}
 # Mixed into every random roll the town makes (founders, values, newcomers, marriages).
 var founding_seed: int = 0
@@ -1141,6 +1143,7 @@ func tick():
 	SisterTowns.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
+	YearTale.advance_day(self)
 
 	resolve_soft_needs()
 	HomeLadder.record_day(self)

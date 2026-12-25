@@ -25,6 +25,10 @@ All three are sprint defaults (`no_common_call`, `no_wagon_train`, `no_common_wo
 
 The lesson meant: the forest is lost by nobody in particular, one family's cartload at a time, and a rule saves it only if families will keep it.
 
+## The year's tale
+
+At each year's end the Overview tells what the year came to (`YearTale`; `no_year_tale` turns it off): who fed the town and whose hands it could least spare, by name and share; how much of the near woods still stands; what the player's decisions were and the biggest reason trust moved; how much of the stores is the community's to use; and one closing line. Every figure is counted from the simulation, and it changes nothing. Past years stay under "Years past".
+
 ## Results
 
 **Tuning towns** (starts 0–3 on five kinds of land, in a nation, 5e3c7f1, one run each; all four arms buy on calls and send wagons):

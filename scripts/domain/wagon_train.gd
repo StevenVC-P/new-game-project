@@ -326,6 +326,7 @@ static func come_home(city: City) -> void:
 		lines.append("%s is home from %s with %d %s for %d %s; the wagon families keep %d as their due." % [name, city.trade.partner_name, brought, good, int(road["give_amount"]), road["give"], due])
 		if leader != null:
 			city.social.adjust_standing(leader, -EconomyBalance.WAGON_STANDING if tale == SKIMMED else EconomyBalance.WAGON_STANDING)
+	YearTale.note_did(city, "train_lost" if tale == GONE else "train")
 	var tales: Array = TALES[tale]
 	lines.append(str(tales[absi(hash([road["left"], road["leader"], "tale"])) % tales.size()]))
 	city.wagon_train["news"] = {"day": city.construction.day, "lines": lines, "good": tale != GONE and tale != ROBBED and tale != SKIMMED}

@@ -96,6 +96,7 @@ static func deliver_output(city: City, building: Building, good: String, made: i
 	if not is_set(city) or household == null:
 		city.add_resource(good, made, "made")
 		return
+	YearTale.note_made(city, household, good, made)
 	var inputs_worth: float = 0.0
 	var own_inputs_worth: float = 0.0
 	for input: String in paid.keys():

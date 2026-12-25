@@ -190,6 +190,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/common_call_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/wagon_train_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/common_woods_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/year_tale_validation.gd
 
 # Goods reach the work that needs them (TOOLS2, docs/sprint/briefs/TOOLS1_tool_collapse.md): the rules per meta and
 # "all off plays as before" (a 240-day reference town), then growth with the three metas against without

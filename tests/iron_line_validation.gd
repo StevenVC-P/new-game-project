@@ -480,6 +480,8 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("wagon_train")
 	_check((saved["fields"]["common_woods"] as Dictionary).is_empty(), "and the woods have no rule")
 	(saved["fields"] as Dictionary).erase("common_woods")
+	# The year being counted (YearTale) watches the town and changes nothing in it.
+	(saved["fields"] as Dictionary).erase("year_tale")
 	_check((saved["fields"]["nation"] as Dictionary).is_empty(), "nor does a nation's coin")
 	(saved["fields"] as Dictionary).erase("nation")
 	_check((saved["trade"]["sisters"] as Dictionary).is_empty(), "nor does a town alone deal with others of the player's")
