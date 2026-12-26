@@ -38,7 +38,7 @@ func test_the_switch() -> bool:
 	var city: City = town()
 	_check(not WholeWorld.is_on(city) and not ProductLines.is_on(city) and not TownBattle.is_on(city), "off until chosen")
 	WholeWorld.turn_on(city)
-	_check(WholeWorld.is_on(city) and TownBattle.is_on(city) and TownCommissions.is_on(city) and TownPolicies.is_on(city) and WayOfLife.is_on(city) and TownHalls.is_on(city), "one choice turns on every part")
+	_check(WholeWorld.is_on(city) and TownBattle.is_on(city) and TownCommissions.is_on(city) and TownPolicies.is_on(city) and WayOfLife.is_on(city) and TownHalls.is_on(city) and FamilyMarket.is_community_on(city) and FamilyMarket.has_part(city, FamilyMarket.META_REVIEW) and not FamilyMarket.is_inputs_paid_on(city), "one choice turns on every part")
 	return true
 
 func test_a_new_game() -> bool:

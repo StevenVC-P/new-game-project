@@ -37,6 +37,8 @@ func run() -> void:
 			var base: Dictionary = play(file, deal, "")
 			var luck: Dictionary = play(file, deal + 100, "")
 			var snapped: Dictionary = play(file, deal, "plain")
+			# Every pair, so a mean that rests on one or two of them shows, and how much of the town was really grouped.
+			print("[SNAP] PAIR %s" % JSON.stringify({"town": file, "deal": deal, "grouped_part": snappedf(float(snapped["grouped"]), 0.01), "people": [base["people"], luck["people"], snapped["people"]], "short_days": [base["short_days"], luck["short_days"], snapped["short_days"]], "families": [base["families"], luck["families"], snapped["families"]]}))
 			for measure: String in MEASURES:
 				for arm: Array in [["luck", luck], ["snap", snapped]]:
 					var row: Array = gaps[arm[0]].get(measure, [])
@@ -158,6 +160,7 @@ func play(file: String, deal: int, how: String) -> Dictionary:
 	var left: int = int(city.resources.get("departed_households", 0))
 	var short_days: int = 0
 	var births: int = 0
+	var grouped: float = 0.0
 	for day in range(1, 361):
 		city.day_of_year = (city.day_of_year % Calendar.DAYS_PER_YEAR) + 1
 		city.tick()
@@ -166,11 +169,11 @@ func play(file: String, deal: int, how: String) -> Dictionary:
 		if day % Calendar.DAYS_PER_MONTH == 0:
 			city.advance_household_lifecycle_month()
 			if how != "":
-				snap(city, how)
+				grouped += float(snap(city, how)) / maxf(1.0, city.households.size()) / 12.0
 	for household: Household in city.households:
 		if not known.has(household.id):
 			births += 1
 	var trades: Dictionary = {}
 	for household: Household in city.households:
 		trades[get_trade(city, household)] = true
-	return {"people": city.get_total_population(), "families": city.households.size(), "food": int(city.resources["food"]), "tools": int(city.resources["tools"]), "short_days": short_days, "left": int(city.resources.get("departed_households", 0)) - left, "births": births, "settled_homes": city.households.filter(func(h: Household) -> bool: return h.ladder_rung > 0).size(), "trades": trades.size()}
+	return {"grouped": grouped, "people": city.get_total_population(), "families": city.households.size(), "food": int(city.resources["food"]), "tools": int(city.resources["tools"]), "short_days": short_days, "left": int(city.resources.get("departed_households", 0)) - left, "births": births, "settled_homes": city.households.filter(func(h: Household) -> bool: return h.ladder_rung > 0).size(), "trades": trades.size()}

@@ -26,8 +26,17 @@ const META: String = "family_market"
 # M2, measured apart from M1: work choice reads market prices. Needs family_market.
 const META_WORK: String = "market_work"
 
+# The whole living market as a town plays with it (City.live_market, saved; WholeWorld turns it on). The metas
+# turn one part on alone, for comparison runs, and "old_market" keeps a whole-world town on the earlier market.
+# Not among the parts: "community_inputs_paid", which charges a workshop twice under the shared compact.
+static func turn_on(city: City) -> void:
+	city.live_market = not city.has_meta("old_market")
+
+static func has_part(city: City, part: String) -> bool:
+	return city.live_market or city.has_meta(part)
+
 static func is_on(city: City) -> bool:
-	return city.has_meta(META) and TownMarket.is_on(city)
+	return has_part(city, META) and TownMarket.is_on(city)
 
 # Whether a good's market price goes uncapped: every good under this meta, and wood under the wood
 # reckoning (WOOD2, which uncapped wood first).
@@ -113,7 +122,7 @@ static func get_upkeep_tools_over(city: City, household: Household, horizon: int
 # Whether a family judges a good's work by its market price: both metas on, a good other than food, and a
 # price the market has set.
 static func reads_price(city: City, good: String) -> bool:
-	if not (city.has_meta(META_WORK) and is_on(city) and good != TownInfluence.ACTIVITY_FOOD and city.market_prices.has(good)):
+	if not (has_part(city, META_WORK) and is_on(city) and good != TownInfluence.ACTIVITY_FOOD and city.market_prices.has(good)):
 		return false
 	return is_live(city, good) or not is_review_on(city)
 
@@ -135,7 +144,7 @@ static func reads_price(city: City, good: String) -> bool:
 const META_REVIEW: String = "market_review"
 
 static func is_review_on(city: City) -> bool:
-	return city.has_meta(META_REVIEW) and city.has_meta(META_WORK) and is_on(city)
+	return has_part(city, META_REVIEW) and has_part(city, META_WORK) and is_on(city)
 
 static func is_live(city: City, good: String) -> bool:
 	return city.market_priced_days.has(good) and city.construction.day - int(city.market_priced_days[good]) <= EconomyBalance.PRICE_LIVE_DAYS
@@ -200,7 +209,7 @@ static func get_making_over(city: City, household: Household, good: String, hori
 const META_WORTH: String = "market_worth"
 
 static func is_worth_on(city: City) -> bool:
-	return city.has_meta(META_WORTH) and is_on(city)
+	return has_part(city, META_WORTH) and is_on(city)
 
 static func inputs_outworth(city: City, output: String, inputs: Dictionary) -> bool:
 	if inputs.is_empty() or not is_worth_on(city):
@@ -232,7 +241,7 @@ const META_COMMUNITY: String = "community_market"
 const META_INPUTS_PAID: String = "community_inputs_paid"
 
 static func is_community_on(city: City) -> bool:
-	return city.has_meta(META_COMMUNITY) and is_on(city)
+	return has_part(city, META_COMMUNITY) and is_on(city)
 
 static func is_inputs_paid_on(city: City) -> bool:
 	return city.has_meta(META_INPUTS_PAID) and is_community_on(city)
@@ -250,7 +259,7 @@ static func is_inputs_paid_on(city: City) -> bool:
 const META_BUYS: String = "community_buys"
 
 static func is_buys_on(city: City) -> bool:
-	return city.has_meta(META_BUYS) and is_community_on(city)
+	return has_part(city, META_BUYS) and is_community_on(city)
 
 # The goods the community brings to market: those the town's stores show (TownLedger.get_shown_goods:
 # iron under the iron line) and the workshops' inputs. Not food (what goods are paid in), and not

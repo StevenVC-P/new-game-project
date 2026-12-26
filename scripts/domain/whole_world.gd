@@ -18,6 +18,7 @@ static func turn_on(city: City) -> void:
 	DaughterTown.turn_on(city)
 	ForeignAffairs.turn_on(city)
 	TradeLands.turn_on(city)
+	FamilyMarket.turn_on(city)
 	city.defense.battles = true
 	city.commissions_enabled = true
 	TownPolicies.set_enabled(city, true)

@@ -217,6 +217,8 @@ var commons_help_month: Dictionary = {}
 var market_prices: Dictionary = {}
 var market_last: Dictionary = {}
 var market_traded: Dictionary = {}
+# Whether prices come from families' own reckoning and the community trades beside them (FamilyMarket.turn_on).
+var live_market: bool = false
 # The day paying demand last set each good's price (FamilyMarket, meta "market_review"; empty off).
 var market_priced_days: Dictionary = {}
 var market_emergency_sales: int = 0

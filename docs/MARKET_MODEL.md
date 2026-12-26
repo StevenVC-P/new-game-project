@@ -4,15 +4,15 @@ How a town's market day sets prices, and what families bring to it and want from
 
 Under a compact, once a month (`TownMarket.hold`), families barter what they hold beyond their own needs. Food is the medium of payment: a good's price is in food. Goods stay in the one store; only whose they are changes.
 
-## Today's market (the default)
+## The earlier market (a bare `City`)
 
 - **Price:** a good's worth (`TownCompact.get_value`) × √(demand ÷ supply), held between 0.5× and 2× its worth (`MARKET_PRICE_MIN`, `_MAX`). Wood alone goes uncapped under `wood_reckoning`.
 - **What families keep:** fixed rules, the same for every family: 60 days of food, 90 days of winter fuel, twice a holding's upkeep in tools, and what their own sites and workshop wait for.
 - **What sets supply:** nothing reads prices. Families choose their work from shortages, hardship and their own needs (`FamilyInitiative`), not from what their goods fetch.
 
-## The family market (`family_market`, off by default)
+## The family market
 
-The switches (`family_market`, `market_work`, `market_worth`, `community_market`, `community_inputs_paid`, `community_buys`) are city metas for comparison runs. They are not saved, so a loaded game plays without them. Before any becomes the default, its rules must sit behind a saved field, so an old save doesn't change rules mid-game (save audit, 2026-12-13).
+**On in every town founded in the game since 2026-12-26** (`City.live_market`, saved; `FamilyMarket.turn_on`, from `WholeWorld`): all the parts below but `community_inputs_paid`, which charges a workshop twice under the shared compact. A bare `City` and a game saved before then keep the earlier market. Each part is still a city meta for comparison runs, and `old_market` keeps a whole-world town on the earlier market, so the two can be measured on the same sites. It opens only under a compact that leaves families shares (`TownMarket.is_on`).
 
 Built in milestones on `feature/family-market`. Each milestone is measured against the default before it is offered as the default.
 
