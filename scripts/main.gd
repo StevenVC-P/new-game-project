@@ -1961,11 +1961,11 @@ func is_placing_home_on_plot(tile_pos: Vector2i) -> bool:
 func pause_for_new_decision() -> bool:
 	if not has_player_city():
 		return false
-	# Every town of the player's but those a family keeps for them.
+	# Every town of the player's. Where a family keeps it for them, only its people asking for another keeper is theirs to answer.
 	var opened: int = 0
 	for town: City in cities:
-		if town.is_player_city() and not TownSteward.is_kept(town):
-			opened += town.decisions_opened
+		if town.is_player_city():
+			opened += KeeperClaims.get_claims_made(town) + (0 if TownSteward.is_kept(town) else town.decisions_opened)
 	var is_new: bool = _decisions_seen >= 0 and opened > _decisions_seen
 	_decisions_seen = opened
 	if is_new and auto_pause_decisions:

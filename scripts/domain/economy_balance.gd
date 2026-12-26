@@ -722,6 +722,29 @@ const STEWARD_LIVING_FROM: int = 2
 const STEWARD_LETTERS: int = 8
 const STEWARD_WELCOME: float = 0.5
 const STEWARD_DISMISSED: float = 1.0
+# Families asking for another keeper, and who names one (KeeperClaims). First guesses. How far ahead of the keeper the
+# other must be, as a part of all families and at least; how much better a family must think of one to ask, or the town
+# of one to choose it over the one it has; the days the player has; what an answer does to trust, and to a founded
+# town's bond.
+const CLAIM_PREFERS: float = 1.0
+const CLAIM_CHOICE_EDGE: float = 0.25
+const CLAIM_LEAD: float = 0.34
+const CLAIM_LEAST: int = 3
+const CLAIM_WAITS: int = 45
+const CLAIM_FELT: float = 0.5
+const CLAIM_HEARD_BOND: float = 5.0
+const CLAIM_REFUSED_BOND: float = 8.0
+# The choice granted to the town, or the town to a house: at once, on the keeper's loyalty, on the bond each month (a
+# house's hold pulls more each year, up to a most), and when it is taken back.
+const GRANT_BOND: float = 10.0
+const GRANT_HOUSE_TRUST: float = 1.0
+const GRANT_TOWN_LOYALTY: float = 0.5
+const GRANT_HOUSE_LOYALTY: float = 1.0
+const GRANT_TOWN_FELT: float = 0.6
+const GRANT_HOUSE_FELT: float = 0.1
+const GRANT_HOUSE_MOST: float = 1.5
+const GRANT_BROKEN_TRUST: float = 1.0
+const GRANT_BROKEN_BOND: float = 20.0
 # Founding a town from another (DaughterTown): the families that must stay behind, the fewest that can found one (the
 # most is FOUNDING_FAMILIES), and how much leading one draws a family.
 const DAUGHTER_KEEPS: int = 10

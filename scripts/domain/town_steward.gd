@@ -15,7 +15,7 @@ extends RefCounted
 #   to the player.
 #
 # Kept in City.steward, empty until the player chooses: "id", "since", "charge", "tally" ({act: count} since the last
-# letter), "letters" ([{"day", "lines"}], the latest last), "news". A town no one was ever sent to keeps nothing.
+# letter), "letters" ([{"day", "lines"}], the latest last), "news", and what KeeperClaims keeps. A town no one was ever sent to keeps nothing.
 
 const META: String = "stewards"
 const FREE: String = "free"
@@ -98,6 +98,7 @@ static func get_loyalty(city: City, household: Household) -> Dictionary:
 			FamilyInitiative.add(terms, -0.5 * HouseholdCharacter.get_strength(household, value), "it takes orders from no one")
 	if household.hardship_points > 0:
 		FamilyInitiative.add(terms, -0.5 * household.hardship_points, "life has been hard under you")
+	KeeperClaims.add_loyalty(city, household, terms)
 	return {"score": FamilyInitiative.sum(terms), "terms": terms}
 
 # Where the charge goes against its view: [question].
@@ -160,7 +161,8 @@ static func appoint(city: City, chosen: Household, charge: String = FREE) -> boo
 			city.social.adjust_trust(observer, -EconomyBalance.STEWARD_WELCOME, "a keeper it doubts")
 	return true
 
-static func take_post(city: City, chosen: Household, charge: String) -> void:
+static func take_post(city: City, chosen: Household, charge: String, line: String = "%s was given the keeping of the town") -> void:
+	city.steward.erase("claim")
 	city.steward["id"] = chosen.id
 	city.steward["since"] = city.construction.day
 	city.steward["charge"] = charge
@@ -168,11 +170,12 @@ static func take_post(city: City, chosen: Household, charge: String) -> void:
 	city.steward["news"] = ""
 	if not city.steward.has("letters"):
 		city.steward["letters"] = []
-	city.settlement.record("steward_%d" % chosen.id, "%s was given the keeping of the town" % FamilyNames.get_full(city, chosen))
+	city.settlement.record("steward_%d" % chosen.id, line % FamilyNames.get_full(city, chosen))
 
 # The player keeps the town again. Those who were fond of the keeper take it badly, and so does the keeper.
 static func dismiss(city: City) -> bool:
 	var keeper: Household = get_keeper(city)
+	KeeperClaims.take_back(city)
 	vacate(city, "")
 	if keeper == null:
 		return false
@@ -183,7 +186,7 @@ static func dismiss(city: City) -> bool:
 	return true
 
 static func vacate(city: City, news: String) -> void:
-	for part: String in ["id", "since", "charge", "tally"]:
+	for part: String in ["id", "since", "charge", "tally", "claim"]:
 		city.steward.erase(part)
 	city.steward["news"] = news
 
@@ -201,17 +204,21 @@ static func advance_day(city: City) -> void:
 		return
 	var keeper: Household = get_keeper(city)
 	if keeper == null or keeper.working_adults <= 0:
-		keeper = find_heir(city, int(city.steward["id"]))
+		# Where the town names its keeper, no one inherits it.
+		keeper = KeeperClaims.find_choice(city) if KeeperClaims.get_grant(city) == KeeperClaims.TOWN else find_heir(city, int(city.steward["id"]))
 		if keeper == null:
+			KeeperClaims.lapse(city)
 			vacate(city, "No one is left to keep the town, and it looks to you again.")
 			# The player hears at once: this stops the clock as a petition does (main.pause_for_new_decision).
 			city.decisions_opened += 1
 			return
 		var charge: String = str(city.steward["charge"])
 		take_post(city, keeper, charge)
-		city.steward["news"] = "%s has taken up its family's post." % FamilyNames.get_full(city, keeper)
+		city.steward["news"] = ("The town chose %s to keep it." if KeeperClaims.get_grant(city) == KeeperClaims.TOWN else "%s has taken up its family's post.") % FamilyNames.get_full(city, keeper)
 	var today: int = city.construction.day
 	var council: bool = TownPetitions.is_council_open(city)
+	KeeperClaims.advance_day(city, council)
+	keeper = get_keeper(city)
 	if city.petitions.is_empty() and not council and today % 7 != 0:
 		return
 	var answers: Dictionary = get_answers(city, keeper, str(city.steward["charge"]))
@@ -358,7 +365,7 @@ static func write_letter(city: City, keeper: Household, answers: Dictionary) -> 
 
 # --- For the player ----------------------------------------------------------------------------------------------------
 
-# {"do": "appoint" ("id"), "charge" ("charge") or "dismiss"} (main.apply_city_action).
+# {"do": "appoint" ("id"), "charge" ("charge"), "dismiss" or one of KeeperClaims'} (main.apply_city_action).
 static func act(city: City, option: Dictionary) -> void:
 	if not is_on(city):
 		return
@@ -371,6 +378,8 @@ static func act(city: City, option: Dictionary) -> void:
 			dismiss(city)
 		"keep":
 			city.steward["news"] = ""
+		_:
+			KeeperClaims.act(city, str(option.get("do", "")))
 
 static func button(text: String, what: Dictionary) -> Dictionary:
 	return {"text": text, "action": {"action": "town_steward"}.merged(what)}
@@ -390,7 +399,12 @@ static func get_blocks(city: City) -> Array:
 		blocks.append({"kind": "text", "text": str(city.steward["news"])})
 	var keeper: Household = get_keeper(city)
 	if keeper != null:
+		var claim: Dictionary = KeeperClaims.get_claim_card(city)
+		if not claim.is_empty():
+			blocks.append({"kind": "card", "columns": 1}.merged(claim))
 		blocks.append(get_keeper_card(city, keeper))
+		if Realm.is_held(city):
+			blocks.append(KeeperClaims.get_grant_card(city))
 	else:
 		blocks.append({"kind": "text", "text": "You do. You can give the town into a family's keeping: it will decide what you would, by its own lights, and write to you each season.", "muted": true})
 		for candidate: Household in get_candidates(city):
@@ -398,8 +412,11 @@ static func get_blocks(city: City) -> Array:
 			blocks.append({"kind": "card", "title": FamilyNames.get_full(city, candidate), "lines": [describe_view(candidate), "%d would welcome it, %d would not." % [opinion["for"], opinion["against"]]], "buttons": [button("Give it the town", {"do": "appoint", "id": candidate.id})]})
 	return blocks
 
-# For the first page (SidebarOverviewPage.get_attention): the last who could keep the town is gone.
+# For the first page (SidebarOverviewPage.get_attention): families ask for another keeper, or the last who could is gone.
 static func get_warnings(city: City) -> Array[Dictionary]:
+	var claim: Dictionary = KeeperClaims.get_claim_card(city)
+	if not claim.is_empty():
+		return [{"priority": 84}.merged(claim)]
 	if is_kept(city) or str(city.steward.get("news", "")) == "":
 		return []
 	return [{"priority": 72, "title": "No one keeps the town", "lines": [str(city.steward["news"]), "Until you send another family, what it asks waits for you."], "buttons": [{"text": "Choose a family", "action": {"action": "show_tab", "tab": "community"}}, button("Keep it yourself", {"do": "keep"})]}]
