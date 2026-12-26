@@ -154,7 +154,10 @@ var wood_work_share: float = 0.0
 var wood_work_cutter: int = -1
 # The family's own goods in the town's store, good -> amount (TownLedger; sprint S6). Empty while
 # everything is pooled.
-var stores_share: Dictionary = {}
+var stores_share: Dictionary = {}:
+	set(value):
+		stores_share = value
+		TownLedger.mark_all_changed()
 # Under a compact (TownCompact): food and fuel eaten or burned from its share but not yet taken as a
 # whole unit, and goods it has given the community beyond the compact.
 var share_food_owed: float = 0.0

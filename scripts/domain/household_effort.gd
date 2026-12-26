@@ -182,6 +182,7 @@ static func get_target(score: float) -> int:
 static func advance_month(city: City) -> void:
 	if not is_on(city):
 		return
+	FamilyInitiative.open_memo(city)
 	for household: Household in city.households:
 		var desire: Dictionary = get_desire(city, household)
 		var score: float = float(desire["score"])
@@ -195,6 +196,7 @@ static func advance_month(city: City) -> void:
 		if not bool(desire["survival"]):
 			reasons = FamilyInitiative.get_reasons(desire["terms"], harder, 2)
 		household.effort_note = get_stage_name(household) + (": " + "; ".join(reasons) if not reasons.is_empty() else "")
+	FamilyInitiative.close_memo()
 
 # Families at each stage: [dedicated, eager, satisfied, lazy].
 static func count_stages(city: City) -> Array[int]:

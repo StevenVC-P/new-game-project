@@ -659,10 +659,25 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	measured[years] = measure(city, state, bool(result["off_the_ground"]))
 	return {"years": measured, "invariants": checker, "fingerprints": state["fingerprints"]}
 
+# Whether a family keeps the town now, sending the best-regarded one that will have it if none does.
+static func hand_over(city: City, state: Dictionary) -> bool:
+	for charge: String in TownSteward.CHARGES:
+		if city.has_meta("kept_" + charge):
+			if not TownSteward.is_kept(city):
+				var candidates: Array[Household] = TownSteward.get_candidates(city)
+				if not candidates.is_empty() and TownSteward.appoint(city, candidates[0], charge):
+					note_act(state, "steward_sent")
+			return true
+	return false
+
 # What the contrasting players do (see the options), through the game's own controls only. Every act
 # is counted in the town's measures.
 static func act_as_player(city: City, day: int, policy: String, state: Dictionary) -> void:
 	if Playstyles.is_style(policy):
+		# After the first year the player gives the town into a family's keeping (--meta=kept_<charge>; R1, docs/REALM.md),
+		# or just stops deciding (--meta=left_alone), to compare with going on.
+		if day >= Calendar.DAYS_PER_YEAR and (city.has_meta("left_alone") or hand_over(city, state)):
+			return
 		if day % 7 == 0:
 			Playstyles.act(city, day, Playstyles.get_style(policy, str(state["living"])), func(kind: String) -> void: note_act(state, kind))
 		return
@@ -1992,6 +2007,12 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		m["home_crafts"] = city.households.filter(func(h: Household) -> bool: return SecondCraft.is_craft(h.secondary_activity)).size()
 		m["effort_stages"] = HouseholdEffort.count_stages(city)
 		m["ordered_reviews"] = int(city.influence.work_triggers.get(OccupationReview.ORDERED, 0))
+	if not city.steward.is_empty():
+		m["steward"] = city.steward.duplicate(true)
+		var keeper: Household = TownSteward.get_keeper(city)
+		if keeper != null:
+			m["steward"]["view"] = TownSteward.get_view(keeper)
+			m["steward"]["loyalty"] = TownSteward.get_loyalty(city, keeper)["score"]
 	if TownMasters.is_on(city):
 		m["masters"] = TownMasters.get_state(city).duplicate(true)
 		m["craft_ways"] = CraftWays.get_ways(city).duplicate(true)

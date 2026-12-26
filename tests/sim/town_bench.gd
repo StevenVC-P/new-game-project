@@ -17,6 +17,8 @@ func run() -> void:
 			file = argument.trim_prefix("--town=")
 		elif argument.begins_with("--days="):
 			days = int(argument.trim_prefix("--days="))
+		elif argument == "--check":
+			FamilyInitiative.check_memo = true
 	var state: Variant = FileAccess.open("user://bench/" + file, FileAccess.READ).get_var()
 	var city: City = GameState.restore_city(state)
 	for meta: String in state.get("bench_metas", []):
@@ -34,6 +36,8 @@ func run() -> void:
 	print("[BENCH] %s: %d families, %d people; a day %.2f ms (worst %.1f), a month's turn %.1f ms; in all %.2f ms a day, %.3f a family; state %d" % [
 		file, city.households.size(), city.get_total_population(), average(day_ms), day_ms.max(), average(month_ms),
 		average(day_ms) + average(month_ms) / Calendar.DAYS_PER_MONTH, (average(day_ms) + average(month_ms) / Calendar.DAYS_PER_MONTH) / maxf(1.0, city.households.size()), var_to_str(GameState.capture_city(city)).hash()])
+	if FamilyInitiative.check_memo:
+		print("[BENCH] answers kept that had changed: %s" % FamilyInitiative.memo_misses)
 	if ResourceLoader.exists("res://scripts/domain/prof.gd"):
 		var prof: GDScript = load("res://scripts/domain/prof.gd")
 		var ms: Dictionary = prof.get("ms")
