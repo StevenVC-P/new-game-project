@@ -433,10 +433,13 @@ static func advance_month(city: City) -> void:
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	# What the town brings in and uses is the same for every family's choice (FamilyInitiative.open_memo).
+	FamilyInitiative.open_memo(city)
 	for household: Household in ordered:
 		ensure_seeded(city, household)
 		decide_time(city, household, claimed)
 		decide_larder(city, household)
+	FamilyInitiative.close_memo()
 
 # Free ground near home for a garden, as a share of a full garden; claims it when `claim`.
 static func get_garden_land(city: City, household: Household, claimed: Dictionary, claim: bool) -> float:
@@ -574,6 +577,9 @@ static func get_starting_step(city: City, household: Household, wanted: int) -> 
 # How far a family is from danger, for what it only goes without: 1 − the greater of hunger and cold
 # as it weighs them choosing work (FamilyInitiative.get_hardship, get_cold_hardship).
 static func get_comfort(city: City, household: Household) -> float:
+	return float(FamilyInitiative.remember(city, "comfort|%d" % household.id, func() -> float: return count_comfort(city, household)))
+
+static func count_comfort(city: City, household: Household) -> float:
 	var hunger: float = float(FamilyInitiative.get_hardship(city, household)["level"])
 	var cold: float = float(FamilyInitiative.get_cold_hardship(city, household)["level"])
 	return clampf(1.0 - maxf(hunger, cold), 0.0, 1.0)
