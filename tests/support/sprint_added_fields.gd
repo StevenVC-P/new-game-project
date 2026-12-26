@@ -25,6 +25,8 @@ const CITY: Array[String] = [
 	# The rule for the town's fields (CommonFields).
 	"town_orders", "common_fields",
 	"year_tale",
+	# A town kept by a leader, and one founded from another (TownSteward, DaughterTown, Realm).
+	"steward", "carried_names", "realm",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]
