@@ -21,6 +21,9 @@ var by_year: Array = []
 var bonds: Array = []
 var why: Dictionary = {}
 var left: bool = false
+# Times one town was in danger and the other could have come, and times it did.
+var dangers: int = 0
+var stood: int = 0
 
 func _init(site: Dictionary) -> void:
 	land = site
@@ -40,9 +43,16 @@ func advance(parent: City, day: int, set_the_world: Callable) -> void:
 	for household: Household in town.households:
 		family_days += 1
 		hungry_days += 1 if household.short_today else 0
+	var places: Array[Dictionary] = [{"city": parent, "position": Vector2(PARENT_AT) * RegionalTerrain.TILE_WORLD_UNITS}, {"city": town, "position": Vector2(TOWN_AT) * RegionalTerrain.TILE_WORLD_UNITS}]
+	if not left:
+		# Either town in danger, the other's fighters go if they can (--meta=stand_together); otherwise no one is sent.
+		if RealmGuard.advance_day(places):
+			dangers += 1
+			if parent.has_meta("stand_together"):
+				for ends: Array in [[parent, town], [town, parent]]:
+					stood += 1 if RealmGuard.send(places, SisterTowns.get_key(ends[0]), SisterTowns.get_key(ends[1])) else 0
 	if turned:
 		town.advance_household_lifecycle_month(1)
-		var places: Array[Dictionary] = [{"city": parent, "position": Vector2(PARENT_AT) * RegionalTerrain.TILE_WORLD_UNITS}, {"city": town, "position": Vector2(TOWN_AT) * RegionalTerrain.TILE_WORLD_UNITS}]
 		SisterTowns.advance_month(places, calendar.current_month)
 		if not left:
 			left = not Realm.advance_month(places).is_empty()
@@ -97,5 +107,5 @@ func measure(parent: City) -> Dictionary:
 		"people": town.get_total_population(), "families": town.households.size(), "family_days": family_days, "hungry_days": hungry_days,
 		"food": int(town.resources["food"]), "trades": trades, "steward": town.steward.duplicate(true), "compact": TownCompact.get_preset(town),
 		"sent": snappedf(float(sent["sent"]), 0.1), "got_back": snappedf(float(back["sent"]), 0.1), "refusals": refusals,
-		"bonds": bonds, "why": why, "left": left,
+		"bonds": bonds, "why": why, "left": left, "dangers": dangers, "stood": stood, "killed": [parent.defense.killed, town.defense.killed], "raids": [parent.defense.raids, town.defense.raids], "driven_off": [parent.defense.raids_driven_off, town.defense.raids_driven_off],
 	}

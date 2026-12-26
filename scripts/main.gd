@@ -1495,6 +1495,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		ForeignAffairs.act(city, option_data)
 	elif action == "realm":
 		Realm.act(city, option_data)
+	elif action == "realm_guard":
+		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "send_settlers":
 		send_settlers(int(option_data["id"]))
 	elif action == "town_steward":
@@ -1961,11 +1963,11 @@ func is_placing_home_on_plot(tile_pos: Vector2i) -> bool:
 func pause_for_new_decision() -> bool:
 	if not has_player_city():
 		return false
-	# Every town of the player's but those a family keeps for them.
+	# Every town of the player's. Where a family keeps it for them, only its people asking for another keeper is theirs to answer.
 	var opened: int = 0
 	for town: City in cities:
-		if town.is_player_city() and not TownSteward.is_kept(town):
-			opened += town.decisions_opened
+		if town.is_player_city():
+			opened += KeeperClaims.get_claims_made(town) + (0 if TownSteward.is_kept(town) else town.decisions_opened)
 	var is_new: bool = _decisions_seen >= 0 and opened > _decisions_seen
 	_decisions_seen = opened
 	if is_new and auto_pause_decisions:
@@ -1980,6 +1982,9 @@ func run_simulation_day():
 		if city.should_tick_simulation():
 			city.day_of_year = world_calendar.get_day_of_year()
 			city.tick()
+	# A town of the player's newly in danger, that another could stand with, stops the clock wherever they are looking.
+	if RealmGuard.advance_day(get_town_places()) and auto_pause_decisions:
+		simulation_clock.pause()
 
 	apply_trade_routes()
 	for city: City in cities:

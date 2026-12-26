@@ -65,6 +65,10 @@ Measured 2026-12-26, with other runs sharing the machine: a town costs about 2 t
 
 It was to be designed after R3 is played. The owner asked for it to go on without waiting (2026-12-26), so its numbers are first guesses.
 
+**R5. A town speaks for itself.** Done when families ruled by someone they would clearly sooner be rid of ask for another by name, and those content don't; when hearing or refusing them changes how the town stands with the player; when the choice can be granted for good, each way with its own price; and when it saves and loads.
+
+**R6. Towns stand together.** Done when the player hears of a town in danger wherever they are, and can send another town's fighters; when that makes it likelier to hold and costs the town that sent them; when both remember, and so does one left to its fate; and when it saves with fighters on the road.
+
 Each ships off by default, and on with the whole world.
 
 ## Built
@@ -74,6 +78,19 @@ Code written on `feature/realm`, 2026-12-26. "Built" here means written with its
 **R0. Faster towns** (`feature/faster-towns`). A town of 56 families, alone on the machine: 402 ms a day before, 131 ms after, and the same day for day. The aim was 134 ms. **Done.**
 
 **R1. A leader keeps a town** (`TownSteward`, `TownRule`). The player gives a town to a family of standing and asks one thing of it: do as you see fit, keep them fed, make it grow, hold it against all comers, or, once there is a second town, send home what you can. It rules by its own values, using only the player's own controls. A charge against its beliefs is followed by a loyal family and not by another, and its letter each season says which. An heir takes the post up. Dismissing a loved one costs trust.
+
+The test (2026-12-26): the same 12 towns, forested and balanced land, five years, given to a leader after the first.
+
+| The town | People at year 5 | Empty | Community's wealth a head | Families' own a head | Wealth in few hands (0 to 1) |
+|---|---|---|---|---|---|
+| Left alone | 476 | 2 | 89 | 102 | 0.45 |
+| Kept by a family that holds with sharing | 729 | 2 | 149 | 26 | 0.52 |
+| Kept by a family that holds with owning | 465 | 2 | 48 | 138 | 0.66 |
+| Played on by the stand-in | 569 | 2 | 60 | 101 | 0.52 |
+
+- **No worse than left alone: met.** The sharing leader's towns were 21 people better on average (95% range 13 to 29). The owning leader's were level (1 fewer, range 8 fewer to 8 more). Wealth figures leave out the empty towns.
+- **Visibly different towns: met.** One fills the common store, the other its families' houses, and a few of those most. Neither touches how the store is shared out, which stays as the player left it.
+- **What to watch:** sharing also grew the bigger town, 9 times in 12. If that holds on poorer land and over longer, sending a sharing leader is simply the right answer, and there is no choice in it. And a leader did better than the stand-in player here, who isn't a strong player.
 
 **R2. A second town** (`DaughterTown`).
 - **Who goes** is each family's choice: no house or workplace, hard months, a taste for risk, a friend or kin leading. A family with a good home stays. Ten families must stay behind, and four to six go.
@@ -113,4 +130,18 @@ Twenty years of a nation among its neighbours, from four founding lands, by a sc
 
 The first try was changed after it showed a treaty hardly helped (21 marches against 27) and war went unanswered: a crown that hates you now comes even while you fight another, and land you gain makes crowns warier.
 
-**Not built:** a town asking for a leader of its own, fighters sent from one town to another, founding a town far off or under another crown, and marriages or hostages between ruling families.
+**R5. A town speaks for itself** (`KeeperClaims`). After a leader's first year, families who would clearly sooner have another ask for it at a council, when they outnumber those who would not by a third of the town. The player gives it the town, or keeps the one they sent and is remembered for it. Silence is a refusal. Of a founded town the player may also give the choice away:
+
+| Who names the leader | Gains | Costs |
+|---|---|---|
+| The player | Whoever they trust | Families may ask for another |
+| The town, each year | It draws closer every month | Its leader owes the player less, and may not do as asked |
+| One house, for good | Loyal: it pays its dues and does as asked | Each year the house thinks the town more its own |
+
+Taking either back breaks a word to the town.
+
+In the same 12 towns over four years of a leader (first town only, so no grants), families asked in 4 of the sharing leader's towns and 2 of the owning leader's, 5 times and 4. Refusing them changed no town's size to speak of; hearing them added 11 and 33 people over all 12, which is within chance. What a refusal costs is trust, and in a founded town its bond.
+
+**R6. Towns stand together** (`RealmGuard`). When a band or an army is on the road to one of the player's towns, any other near enough can send up to three fighters, from families that can spare someone. They take their town's best arms, eat its food on the way, and are missed at work until they are home. Whoever falls is lost to the family that sent them. The town they came to is closer to the player for it. One beaten while help stayed home remembers that. A town in danger itself, or kept by someone who takes no orders, sends no one.
+
+**Not built:** founding a town far off or under another crown, and marriages or hostages between ruling families.

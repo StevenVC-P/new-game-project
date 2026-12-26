@@ -25,6 +25,7 @@ static func risks_orphans(household: Household) -> bool:
 static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionary, broke: bool, rng: RandomNumberGenerator) -> void:
 	var won: bool = bool(report["won"])
 	var fates: Dictionary = {}
+	var guests: Dictionary = {}
 	var roles: Dictionary = {}
 	for cohort: Dictionary in cohorts:
 		var fallen: int = TownBattle.count_fallen(cohort, rng)
@@ -41,7 +42,12 @@ static func bring_home(city: City, cohorts: Array[Dictionary], report: Dictionar
 			if household_id >= 0:
 				fates[household_id] = fate
 				roles[household_id] = cohort["role"]
+			elif RealmGuard.is_guest(household_id):
+				guests[household_id] = fate
 		(report["town"] as Array).append(row)
+	# On its own march the town fights far from its gates, and no one came to stand with it.
+	if not bool(report.get("march", false)):
+		RealmGuard.on_fight(city, guests, won)
 	for household_id: int in fates:
 		var household: Household = city.get_household_by_id(household_id)
 		if household == null:

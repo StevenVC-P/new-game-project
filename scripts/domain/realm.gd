@@ -14,7 +14,8 @@ extends RefCounted
 #   some months more it goes its own way, and is the player's no longer.
 #
 # Kept in City.realm, empty in a town founded from nowhere: "bond", "dues", "from", "terms" (the last month's), "given"
-# (food's worth got from the realm this month), "paid" (dues since the last letter), "refusing" (the months it has), "news", "months" (as the player's town).
+# (food's worth got from the realm this month), "paid" (dues since the last letter), "refusing" (the months it has), "news", "months" (as the player's town), and what
+# was granted it (KeeperClaims).
 # The seat keeps only "news".
 
 const NONE: String = "none"
@@ -70,6 +71,8 @@ static func advance_month(places: Array[Dictionary]) -> Array[City]:
 		town.realm["bond"] = clampf(get_bond(town) + FamilyInitiative.sum(terms), 0.0, 100.0)
 		if judge(town, seat["city"]):
 			gone.append(town)
+		elif KeeperClaims.get_claimant(town) != null and str((seat["city"] as City).realm["news"]) == "":
+			(seat["city"] as City).realm["news"] = "Families of %s want %s to keep their town. Go there to answer." % [town.name, FamilyNames.get_full(town, KeeperClaims.get_claimant(town))]
 	return gone
 
 # What came from the realm's other towns, by cart (SisterTowns.advance_day).
@@ -148,6 +151,7 @@ static func weigh(city: City, paid: float) -> Array:
 			FamilyInitiative.add(terms, -EconomyBalance.REALM_OWN_RULE_FELT * own_rule, "the family keeping it would answer to no one")
 	if city.get_total_population() >= EconomyBalance.REALM_STANDS_ALONE:
 		FamilyInitiative.add(terms, -EconomyBalance.REALM_SIZE_FELT, "it has grown big enough to do without you")
+	KeeperClaims.add_bond(city, terms)
 	# What was felt fades, either way.
 	var fading: float = (EconomyBalance.REALM_BOND_START - get_bond(city)) * EconomyBalance.REALM_FADES
 	if absf(fading) >= 0.05:

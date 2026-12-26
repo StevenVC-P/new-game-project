@@ -688,6 +688,9 @@ static func hand_over(city: City, state: Dictionary) -> bool:
 						candidates.assign(TownRegard.get_ranked(city, city.households.size()).map(func(entry: Dictionary) -> Household: return entry["household"]).filter(func(h: Household) -> bool: return h.working_adults > 0 and TownSteward.get_view(h).get("own", "") == own))
 				if not candidates.is_empty() and TownSteward.appoint(city, candidates[0], charge):
 					note_act(state, "steward_sent")
+			# Families asking for another keeper get it (--meta=hears_claims); otherwise the player says nothing, a refusal.
+			elif city.has_meta("hears_claims") and KeeperClaims.accept(city):
+				note_act(state, "claim_heard")
 			return true
 	return false
 

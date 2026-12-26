@@ -119,6 +119,7 @@ static func make_guard(city: City, called: Array[int], paid: bool, away: bool = 
 	var fighters: Array[Dictionary] = assign(city, keepers, militia)
 	if not away:
 		fighters.append_array(TownFront.get_relief(city))
+		fighters.append_array(RealmGuard.get_fighters(city))
 	var culture: Dictionary = WarCulture.prepare(city, fighters, paid, away)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
@@ -439,7 +440,7 @@ static var _forecast: Dictionary = {}
 
 static func get_forecast(city: City, called: Array[int]) -> float:
 	var paid: bool = city.defense.pays and NationCoin.is_on(city)
-	var key: Array = [city.get_instance_id(), city.construction.day, city.defense.raid_strength, city.defense.get_kind(), called.duplicate(), city.defense.get_keepers(), paid, TownArms.get_held(city) if ProductLines.is_on(city) else {}]
+	var key: Array = [city.get_instance_id(), city.construction.day, city.defense.raid_strength, city.defense.get_kind(), called.duplicate(), city.defense.get_keepers(), RealmGuard.get_guests(city).size(), paid, TownArms.get_held(city) if ProductLines.is_on(city) else {}]
 	if _forecast.get("key", []) == key:
 		return float(_forecast["odds"])
 	var held: int = 0
