@@ -23,7 +23,7 @@ These answer the first of the world-view questions, who owns what's made, for kn
 
 | System | What passes between them |
 |---|---|
-| Food | The community owes the master food every month for three years. In a hungry month the families going short see it fed, and trust falls, most among the egalitarian. Where the community is short, a family learning from it pays, if it keeps two months of its own food. Two months unpaid, it teaches no one, and leaves if it can't feed itself |
+| Food | No master sets out until the community can show its first six months' keep, handed over when it comes. After that the community owes it food every month, for three years in all. In a hungry month the families going short see it fed, and trust falls, most among the egalitarian. Where the community is short, a family learning from it pays, if it keeps two months of its own food. Two months unpaid, it teaches no one, and leaves if it can't feed itself |
 | Homes | With no house empty it lodges, and builds its own from the community's timber as any family does. With none in half a year it leaves |
 | The town's word | If it leaves unpaid or homeless, every family trusts the town less, and for three years other masters are slow to come |
 | Culture | The master holds its own region's values, not the town's. A pupil slowly takes one on |
@@ -51,6 +51,8 @@ At first a master who had agreed waited on the road until a house stood empty, a
 
 That was still not enough where families own what they make: guild and merchant-lord towns went on losing masters over a stipend no common store of theirs could pay. So a master who can live by its craft now stays unpaid, and teaches no one. The terms then suit different world views: open teaching needs a community that pays, one family's learning can be bought by that family, and secrets cost nothing.
 
+**The first keep (2026-12-25).** Of 24 towns that then sent for a master, nine lost it, most within months. They were small, hungry towns that promised three years' food with three months' in store. Nothing stopped them, so the player learned the price by breaking the town's word. Now a master comes only where the town can show its first six months' keep, and brings that food into its larder: the town is told it can't afford one before it promises, and the master has time to live by its craft.
+
 ## Not built
 
 - Research questions 6 and 7 (how long an apprentice took, what towns offered) would replace the teaching times and the keep.
@@ -72,5 +74,10 @@ The owner left the definition to Claude (2026-12-25). Town trades (second craft,
 - [ ] A save and determinism audit finds nothing open, including a save through a real file.
 - [ ] The full gate is green on the final commit.
 - [ ] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.
+
+**How the open lines are judged** (written before the last runs). Twenty-four towns, eight years, three world views, each played three ways: with masters, without, and without but with its luck dealt again from day 300 (`--meta=reroll`).
+
+- *In play:* of the towns whose master came by the end of year 5, and so had its three years, most hold its way at year 8. Towns whose master came later are counted apart, and so are towns that never could send.
+- *Harm:* no more towns end empty than without masters, and the change in people, town by town, is no worse than luck alone makes it.
 
 Not part of done: who owns the workshop (T3), the merchant's advance (T4), balance across all ten world views, and becoming a default. The owner playing it is the real test, and comes after.

@@ -13,7 +13,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_off", "test_the_draft", "test_a_right_bars_it", "test_it_comes", "test_a_home", "test_its_keep", "test_a_pupil_pays", "test_a_pupil", "test_open_teaching", "test_secrets", "test_staying_and_going", "test_the_way", "test_a_tradition", "test_bids", "test_cards", "test_save"]:
+	for test: String in ["test_off", "test_the_draft", "test_a_right_bars_it", "test_it_comes", "test_a_home", "test_the_first_keep", "test_its_keep", "test_a_pupil_pays", "test_a_pupil", "test_open_teaching", "test_secrets", "test_staying_and_going", "test_the_way", "test_a_tradition", "test_bids", "test_cards", "test_save"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town masters validation failed: %d failure(s)" % failure_count)
@@ -68,6 +68,9 @@ func bring(city: City, teach: String, keep: String = TownMasters.PLAIN) -> House
 	make_room(city)
 	var master: Household = TownMasters.arrive(city)
 	master.set_values({})
+	# Past the months handed over when it came (test_the_first_keep).
+	TownMasters.get_part(city, "master")["laid_by"] = 0
+	TownLedger.set_share(master, "food", 0)
 	return master
 
 func lost(household: Household) -> float:
@@ -128,6 +131,31 @@ func test_a_home() -> bool:
 		_check((city.get_household_by_id(master.id) != null) == housed, "housed %s, it %s" % [housed, "stays" if housed else "goes"])
 		if not housed:
 			_check(lost(neighbour) > before and int(TownMasters.get_chance(city, {"craft": CRAFT, "teach": "own", "keep": "plain"})["percent"]) < chance, "the town's word is worth less, to its own and to other masters")
+	return true
+
+func test_the_first_keep() -> bool:
+	var city: City = town()
+	ProductLines.get_table(city, TownMasters.KEY)["draft"] = {"craft": CRAFT, "teach": "own", "keep": "plain"}
+	var first: int = TownMasters.get_first_keep(city, "plain")
+	var shares: int = TownLedger.get_shares_total(city, "food")
+	city.resources["food"] = shares + first - 1
+	_check(TownMasters.get_blocker(city, TownMasters.get_draft(city)).contains(str(first)) and not TownMasters.send(city), "a town that can't show the first keep is told so, and can't send")
+	city.resources["food"] = shares + first
+	_check(TownMasters.send(city), "one that can, can")
+	city.resources["food"] = shares + first - 1
+	var chance: Dictionary = TownMasters.get_chance(city, TownMasters.get_part(city, "offer"))
+	_check(int(chance["percent"]) == 0 and TownMasters.describe_chance(city, TownMasters.get_part(city, "offer")).contains(str(first)), "having spent it since, none comes")
+	city.resources["food"] = shares + first
+	var master: Household = TownMasters.arrive(city)
+	_check(TownLedger.get_share(master, "food") >= first and TownLedger.get_community(city, "food") <= 0, "it is handed over when it comes")
+	var hungry: Household = city.households[0]
+	hungry.short_days_this_month = 12
+	for i in range(EconomyBalance.MASTER_LAID_BY_MONTHS - 1):
+		TownMasters.pay_keep(city, master, TownMasters.get_part(city, "master"))
+	_check(int(TownMasters.get_part(city, "master")["unpaid"]) == 0 and lost(hungry) > 0.0, "it is paid through those months, and the hungry see it")
+	for i in range(2):
+		TownMasters.pay_keep(city, master, TownMasters.get_part(city, "master"))
+	_check(int(TownMasters.get_part(city, "master")["unpaid"]) == 1, "then the town owes it each month")
 	return true
 
 func test_a_pupil_pays() -> bool:

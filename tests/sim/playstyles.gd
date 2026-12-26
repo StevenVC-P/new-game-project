@@ -269,9 +269,7 @@ static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void
 	# As the card shows: no promise the community plainly can't keep. Short of food, it has the pupil's family pay.
 	if TownLedger.get_community(city, "wood") < TownMasters.get_home_timber(city):
 		return
-	var months: float = float(TownLedger.get_community(city, "food")) / float(maxi(1, TownMasters.get_keep_cost(city, 3, TownMasters.PLAIN)))
-	if months < 3.0:
-		return
+	var months: float = float(TownLedger.get_community(city, "food")) / float(maxi(1, TownMasters.get_keep_cost(city, EconomyBalance.MASTER_PEOPLE, TownMasters.PLAIN)))
 	var teach: String = TownMasters.OPEN if style.get("compact", "") == "communal" else (TownMasters.OWN if style.get("call", "") == "levy" else TownMasters.PUPIL)
 	if teach == TownMasters.OWN and months < 12.0:
 		teach = TownMasters.PUPIL

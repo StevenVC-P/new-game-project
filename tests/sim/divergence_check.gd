@@ -593,6 +593,9 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		if c2_watch:
 			c2_observe(town, state)
+		# Chance alone: the same town, its luck dealt again from here (--meta=reroll), to judge other differences by.
+		if day == 300 and town.has_meta("reroll"):
+			town.founding_seed += 1
 		act_as_player(town, day, policy, state)
 		if town.has_meta("borrows") and day % 7 == 0:
 			borrow_when_short(town)

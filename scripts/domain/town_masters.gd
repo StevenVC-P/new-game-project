@@ -10,6 +10,8 @@ extends RefCounted
 #   "open": it teaches whoever works the craft; slower, fewer masters will come, and nobody owns it after.
 # - It lodges where it can and builds its home from the community's timber, as any family without one does. With none
 #   by the half year, the town has broken its word.
+# - No master sets out for a town that can't show half a year's keep, and that much is handed over when it comes. So a
+#   town learns it can't afford one before it gives its word, not after.
 # - Its keep is food from the community, every month for three years. In a hungry winter the town feeds a stranger
 #   while its own go short, and they notice; or it breaks its word. Where the community has too little, a family
 #   learning from it pays for its learning. Unpaid, a master who can live by its craft stays, resents it and teaches no
@@ -24,7 +26,7 @@ extends RefCounted
 #
 # Kept in City.product_lines["masters"], so a town without the lines keeps nothing: "on", "draft", "offer" ({"craft",
 # "teach", "keep", "since"}), "broken" (the day the town last broke its word), "master" ({"id", "craft", "teach", "keep", "came", "until",
-# "pupil", "taught" ({id: months}), "unpaid", "paid_by" (who paid last: a family's id, or -1), "gift"}), "bid" ({"id", "craft", "town", "until"}), "last_bid", "held"
+# "pupil", "taught" ({id: months}), "unpaid", "paid_by" (who paid last: a family's id, or -1), "laid_by" (months already handed over), "gift"}), "bid" ({"id", "craft", "town", "until"}), "last_bid", "held"
 # ({id: day}: families forbidden to go), "news".
 
 const META: String = "town_masters"
@@ -110,6 +112,9 @@ static func get_blocker(city: City, draft: Dictionary) -> String:
 	var right: Dictionary = GreatFamilies.get_table(city, "rights").get(craft, {})
 	if not right.is_empty():
 		return "%s hold the right to the %s's trade. No master will come to be shut out of it." % [TownHalls.capitalize(GreatFamilies.name_line(city, int(right["line"]))), CraftWays.name_craft(craft)]
+	var first: int = get_first_keep(city, str(draft["keep"]))
+	if TownLedger.get_community(city, "food") < first:
+		return "No master sets out until the town can show its first %d months' keep: %d food. The community holds %d." % [EconomyBalance.MASTER_LAID_BY_MONTHS, first, TownLedger.get_community(city, "food")]
 	return ""
 
 static func send(city: City) -> bool:
@@ -125,6 +130,10 @@ static func send(city: City) -> bool:
 static func get_keep_cost(city: City, people: int, keep: String) -> int:
 	return city.get_food_consumption_for_population(people) * Calendar.DAYS_PER_MONTH * int(EconomyBalance.MASTER_KEEP.get(keep, 0))
 
+# What is handed over when it comes.
+static func get_first_keep(city: City, keep: String) -> int:
+	return get_keep_cost(city, EconomyBalance.MASTER_PEOPLE, keep) * EconomyBalance.MASTER_LAID_BY_MONTHS
+
 # The chance a month, in percent, that a master takes the offer, and why.
 static func get_chance(city: City, offer: Dictionary) -> Dictionary:
 	var terms: Array = []
@@ -139,6 +148,8 @@ static func get_chance(city: City, offer: Dictionary) -> Dictionary:
 		FamilyInitiative.add(terms, -EconomyBalance.MASTER_CHANCE_BROKEN, "the town broke its word to the last one")
 	if HouseholdMigration.count_short_families(city) > 0:
 		return {"percent": 0, "terms": terms, "hungry": true}
+	if TownLedger.get_community(city, "food") < get_first_keep(city, str(offer["keep"])):
+		return {"percent": 0, "terms": terms, "hungry": false, "bare": true}
 	return {"percent": clampi(roundi(FamilyInitiative.sum(terms)), 0, EconomyBalance.MASTER_CHANCE_MOST), "terms": terms, "hungry": false}
 
 static func remembers_broken_word(city: City) -> bool:
@@ -165,7 +176,7 @@ static func arrive(city: City) -> Household:
 	# With no house empty it lodges, and builds its own (FamilyDevelopment).
 	var houses: Array[int] = city.get_empty_house_building_ids()
 	var house_id: int = -1 if houses.is_empty() else houses[0]
-	var household: Household = Household.new(city.get_next_household_id(), house_id, Household.WORK_PREF_NEUTRAL, 3, Household.RESIDENCE_TEMPORARY if house_id < 0 else Household.RESIDENCE_HOUSED)
+	var household: Household = Household.new(city.get_next_household_id(), house_id, Household.WORK_PREF_NEUTRAL, EconomyBalance.MASTER_PEOPLE, Household.RESIDENCE_TEMPORARY if house_id < 0 else Household.RESIDENCE_HOUSED)
 	household.working_adults = 2
 	household.young_children = 1
 	household.lifecycle_stage = Household.LIFECYCLE_YOUNG_FAMILY
@@ -186,7 +197,8 @@ static func arrive(city: City) -> Household:
 	household.proficiency[craft] = 1.0
 	city.resources["arrived_households"] = int(city.resources["arrived_households"]) + 1
 	city.log_household_lifecycle_event(0, household.id, "MasterArrived", "craft=" + craft)
-	state["master"] = {"id": household.id, "craft": craft, "teach": offer["teach"], "keep": offer["keep"], "came": city.construction.day, "until": city.construction.day + EconomyBalance.MASTER_DAYS, "pupil": -1, "taught": {}, "unpaid": 0, "paid_by": -1, "gift": false}
+	state["master"] = {"id": household.id, "craft": craft, "teach": offer["teach"], "keep": offer["keep"], "came": city.construction.day, "until": city.construction.day + EconomyBalance.MASTER_DAYS, "pupil": -1, "taught": {}, "unpaid": 0, "paid_by": -1, "laid_by": EconomyBalance.MASTER_LAID_BY_MONTHS, "gift": false}
+	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + mini(get_first_keep(city, str(offer["keep"])), TownLedger.get_community(city, "food")))
 	state.erase("offer")
 	state["news"] = ""
 	CraftWays.give(city, household, craft, -1)
@@ -271,6 +283,11 @@ static func pay_keep(city: City, master: Household, record: Dictionary) -> void:
 	var owed: int = get_keep_cost(city, master.total_population, str(record["keep"]))
 	var held: int = TownLedger.get_community(city, "food")
 	record["paid_by"] = -1
+	# The first months were handed over when it came.
+	if int(record["laid_by"]) > 0:
+		record["laid_by"] = int(record["laid_by"]) - 1
+		resent_its_bread(city, master)
+		return
 	if owed > 0 and held < owed:
 		# A family pays for its learning, if it can and still eat.
 		for pupil: Household in get_pupils(city):
@@ -287,7 +304,10 @@ static func pay_keep(city: City, master: Household, record: Dictionary) -> void:
 		return
 	record["unpaid"] = 0
 	TownLedger.set_share(master, "food", TownLedger.get_share(master, "food") + owed)
-	# Bread for the stranger while others go without. Those who hold with rank mind it less.
+	resent_its_bread(city, master)
+
+# Bread for the stranger while others go without. Those who hold with rank mind it less.
+static func resent_its_bread(city: City, master: Household) -> void:
 	for household: Household in city.households:
 		if household == master or household.short_days_this_month <= 0 or HouseholdCharacter.get_strength(household, "hierarchical") > 0:
 			continue
@@ -623,11 +643,11 @@ static func get_draft_card(city: City) -> Dictionary:
 	if craft == "":
 		return {"kind": "card", "title": "No master to send for", "lines": [get_blocker(city, draft)]}
 	var at_it: int = city.households.filter(func(h: Household) -> bool: return works_at(city, h, craft)).size()
-	var month: int = get_keep_cost(city, 3, str(draft["keep"]))
+	var month: int = get_keep_cost(city, EconomyBalance.MASTER_PEOPLE, str(draft["keep"]))
 	var lines: Array = [
 		"No one here works at the %s's trade." % CraftWays.name_craft(craft) if at_it == 0 else "%s here work%s at the trade, by what they taught themselves." % [TownPetitions.plural(at_it, "family", "families"), "s" if at_it == 1 else ""],
 		"%s. %s" % [TEACHING_NAMES[draft["teach"]], TEACHING_NOTES[draft["teach"]]],
-		"Its keep: about %d food a month for %d years, %d in all. The community holds %d." % [month, EconomyBalance.MASTER_DAYS / Calendar.DAYS_PER_YEAR, month * EconomyBalance.MASTER_DAYS / Calendar.DAYS_PER_MONTH, TownLedger.get_community(city, "food")],
+		"Its keep: about %d food a month for %d years, %d in all. The first %d months, %d food, are handed over when it comes. The community holds %d." % [month, EconomyBalance.MASTER_DAYS / Calendar.DAYS_PER_YEAR, month * EconomyBalance.MASTER_DAYS / Calendar.DAYS_PER_MONTH, EconomyBalance.MASTER_LAID_BY_MONTHS, get_first_keep(city, str(draft["keep"])), TownLedger.get_community(city, "food")],
 	]
 	var timber: int = get_home_timber(city)
 	if timber > 0:
@@ -651,6 +671,8 @@ static func describe_chance(city: City, offer: Dictionary) -> String:
 	var chance: Dictionary = get_chance(city, offer)
 	if bool(chance["hungry"]):
 		return "No master will come to a town where families go hungry."
+	if chance.get("bare", false):
+		return "No master will come until the community holds its first %d months' keep again: %d food." % [EconomyBalance.MASTER_LAID_BY_MONTHS, get_first_keep(city, str(offer["keep"]))]
 	var percent: int = int(chance["percent"])
 	return "A master may come %s." % ("within a few months" if percent >= 30 else ("within the year" if percent >= 12 else "in time, if at all"))
 
@@ -691,6 +713,8 @@ static func get_master_card(city: City) -> Dictionary:
 	lines.append(describe_mood(city, master))
 	if city.get_household_by_id(int(record["paid_by"])) != null:
 		lines.append("The community had too little, and %s paid its keep." % FamilyNames.get_full(city, city.get_household_by_id(int(record["paid_by"]))))
+	if int(record["laid_by"]) > 0:
+		lines.append("Its keep is paid for %d months more." % int(record["laid_by"]))
 	if int(record["unpaid"]) > 0:
 		var fed: bool = can_feed_itself(city, master)
 		if int(record["unpaid"]) < EconomyBalance.MASTER_UNPAID_LEAVES:

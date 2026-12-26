@@ -701,7 +701,10 @@ const WAY_WORK_WEIGHT: float = 1.0
 # many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
 # the offer and the wait for a home last.
 const MASTER_DAYS: int = 1080
+const MASTER_PEOPLE: int = 3
 const MASTER_KEEP: Dictionary = {"plain": 1, "generous": 2, "stopped": 0}
+# Months of keep handed over when it comes; none sets out for a town that doesn't hold them.
+const MASTER_LAID_BY_MONTHS: int = 6
 const MASTER_CHANCE: float = 18.0
 const MASTER_CHANCE_TEACH: Dictionary = {"own": 12.0, "pupil": 0.0, "open": -8.0}
 const MASTER_CHANCE_GENEROUS: float = 12.0
