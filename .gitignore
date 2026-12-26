@@ -20,3 +20,6 @@ test-logs/
 
 # Claude Code worktrees for isolated subagents (Godot skips hidden folders, so the project stays clean)
 .claude/worktrees/
+
+# Exported builds (scripts/dev/export_build.ps1)
+build/

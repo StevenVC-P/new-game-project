@@ -32,6 +32,10 @@ func _ready() -> void:
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.town_renamed.connect(rename_town)
 	menu.show_start()
+	if SelfCheck.is_asked():
+		var check: SelfCheck = SelfCheck.new()
+		check.app = self
+		add_child(check)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

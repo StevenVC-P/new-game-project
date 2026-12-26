@@ -1,0 +1,69 @@
+# Definition of done for 1.0
+
+Set 2026-12-26, before any run. The owner gave Claude complete control of building the game and chose the finish line: the full vision, for a public release, not counting on the owner's own play. A changed mark is recorded here with the reason.
+
+| # | Done means | How it is checked | State |
+|---|---|---|---|
+| 1 | **One game.** Every new town has the whole world on. No "trial" labels. Rejected experiments are removed, not switched off | No trial text or dead switch left; gate green | Started |
+| 2 | **A stranger can start.** In-game guidance alone gets a new player through the first year | A fresh agent with only screenshots, mouse and keyboard founds a town and reaches year 2 in 4 of 5 tries | |
+| 3 | **Leading matters.** Off land the game calls deadly, a sensible player's town is alive at year 10 at least 8 times in 10; left alone it is clearly weaker; careless play is worse still | 60 sites not used in tuning, same sites for each player | |
+| 4 | **Beliefs matter.** At least 7 of the 10 world views thrive on some land, and none is best on every land. A view that fails does so for a reason the game showed its player. On the same land, two views end at least twice as far apart as luck alone would put them | The ten scripted views by land, against the same towns with luck dealt again | |
+| 5 | **Steady play.** Usually 2 to 6 decisions a season, never a year with none, no flood at any size | Decision logs at 50, 500, 5,000 and 100,000 people | |
+| 6 | **The whole climb.** Hamlet to a realm of a million, one city of at least 500,000, within 60 to 80 hours of play; conquest, trade and culture each get there their own way; weak play doesn't | Full scripted campaigns, three per road, different worlds (`tests/sim/campaign.gd`) | |
+| 7 | **Families survive scale.** Grouping changes no outcome beyond luck, loses no mix of values, and can still lose its only smith | The gates in `GROUPED_FAMILIES_BRIEF.md` | |
+| 8 | **The world lives.** Other towns grow, trade, fail and change hands by the same causes, and a town taken has real people in it | Hundred-year worlds with no player; a taken town keeps its people and goods exactly | |
+| 9 | **It runs smoothly.** 60 frames a second at 1x; at 10x no hitch over 50 ms and time keeps up, at every size; loads in under 20 seconds | The exported build on this PC, then on lowered settings | |
+| 10 | **It looks and sounds finished.** People, carts, seasons, building work; ambience, effects, music; readable from 1280x720 to 4K | Screenshots of every screen at three sizes | |
+| 11 | **Safe to ship.** Windows build, settings (volume, text size, keys, colour-blind palette), saves that keep working, crash logs, credits and licences | Clean-folder install; saves from every milestone load; ten full campaigns with no script errors; a save plays on identically at every stage | |
+| 12 | **Ready to publish.** Store text, screenshots, icon, requirements, content disclosure | A `release/` folder to upload from | |
+| 13 | **No two games alike.** Changing only the founding company, only the land or only the player's beliefs each makes a recognisably different town, and what the player chooses moves a town at least as far as the land does | Year-10 towns on unused sites. A script given only a town's record names the view that led it at least 5 times in 10 (guessing gets 1). The histories of ten games share no more than a third of their main events | |
+
+When all thirteen hold it is a **release candidate**. None of them proves it is fun: scripts and agents don't get bored. A handful of strangers should play it before anyone is charged.
+
+**Not in 1.0:** multiplayer, Mac, Linux, mobile, other languages, modding, voice, 3D towns.
+
+**What stays** (owner, 2026-12-26): culture and economy shape each other, and families are at the root. Everything else may change if it makes a better game, the owner's earlier rules included; each change is recorded below with its reason, and the owner is told. Calls the master roadmap reserved for the owner by phase are Claude's now, recorded in the design docs.
+
+Kept as right: families choose their work and build their own homes and workshops; land is never made fair; hardship is real and prosperity isn't resilience; no victory screen; the player never sets a wage.
+
+**Rules changed.** Each takes effect when its milestone ships it, and only if it earns its place in the tests. Until then the old rule holds.
+
+| Rule before | Now | Why | When |
+|---|---|---|---|
+| Founders' beliefs are fully random (2026-10-20) | They come from a people with a shared past, with some who differ | The biggest cause of games starting alike: twelve categories drawn at random make every company the same mixture | M1 |
+| The player never sets a price | Prices still come from supply and demand; a town may pass a law on one, such as bread, and sellers can hold back, sell elsewhere or barter around it | Capping the price of bread is one of the oldest quarrels between belief and economy, and players should be able to test their view of it | M4 |
+| The player never places a building | The player may choose where the few great works stand (hall, market square, shrine, walls); everything a family owns, it places | Each town gets a shape its player chose, without a builder game | M4 |
+
+## No two games alike
+
+What made games alike on 2026-12-26: founders all one mixture; no weather or bad harvests in the town's own code; the land moved a town further than the player did (`sprint/results/FL2_measure.md`: 16 people apart between players on a site, 19 to 33 between sites); test players with no temperament.
+
+| Source | What it is | When |
+|---|---|---|
+| Who you lead | One of three companies the world offers, each with a homeland, a reason for leaving, shared beliefs, and a few families who don't fit. No bonuses: it works through what they believe, know and carry | M1 |
+| What happens | Weather by region and year, with signs a careful player can read; it moves prices, neighbours and migration too | M1 |
+| What you're after | The founders' charter: two or three aims families hold you to, which later generations may rewrite | M2 |
+| What only this town has | Its customs, crafts, feuds and names shape later choices; by-laws come from its own history | M4 |
+| Who else is there | Neighbouring peoples with their own beliefs; nations whose aims differ by game | M5 |
+| How it ends | A telling of the realm: what the charter became, who made it, what it cost | M6 |
+
+**Tests of play.** Scripted players get a temperament (cautious, bold, careless), a change of course midway, a choice of site, and three roads (trade, conquest, culture). Each balance change runs the two or three views it touches and one it shouldn't, by land. Each milestone from M1 runs all ten views on the same three kinds of land, and the same towns with luck dealt again. M6 plays whole campaigns. Difference is measured in kind (trades, who owns what, beliefs, troubles met, looks, the order of events), and counts only beyond luck, which alone moves a town about 30 people at year 8. A way of playing may fail if its player could see why; one that wins everywhere is a fault too.
+
+## Milestones
+
+Each ends with a full gate and a playable Windows build.
+
+- **M0. One game, and the risky questions answered.** Whole world for every town; title and save folder; first build; the campaign player; two checks before relying on scale: the grouping "snap" test (`GROUPED_FAMILIES_BRIEF.md`, Risks) and the million-person city drawn in the real town view.
+- **M1. A town worth leading.** Founding companies, weather and the wider test players come first, since balance measured without them would have to be redone. Balance the full game by cause (food, wood, tools); towns live off their land and trade for the rest; workshop owners and merchants' advances; stores put by for settlers; resentful families work worse, then grow restless.
+- **M2. The first hour.** Guided first year through families' petitions; the side panel rebuilt; town history and charts; people and work seen on the map; first sounds.
+- **M3. Families in groups.** Groups go by trade and circumstances and carry the spread of beliefs inside them; matching by belief as well barely groups at all (below). Weighted records, folding, group petitions; no all-against-all comparisons; a day's work spread across frames.
+- **M4. Towns become cities.** Districts beside the core map; streets, walls, wells, markets; water, fire, disease, crowding, feeding a city; offices held by named families.
+- **M5. A living world.** One compact record for every town not being visited, that becomes a lived town and back exactly; migration and supply; far foundings, marriages, rivals with aims, taking and losing cities.
+- **M6. The long climb.** Campaigns by three roads, paced to 60 to 80 hours; faster clocks; each age asks something new; the player's mint, governors, lineages to the founders.
+- **M7. Finish and release.** Art, sound, settings, save compatibility, long runs, blind plays, store material.
+
+## Evidence
+
+Newest first; one entry a finished check.
+
+- **2026-12-26, grouping, the count (line 7).** `tests/sim/group_snap.gd` on four saved towns at years 6 and 8. Matched by trade, circumstances and the two strongest beliefs, 54 families make 52 records, 42 make 42, 35 make 35 and 32 make 30. By circumstances alone, 5 to 13; by trade alone, 8 to 10. So beliefs can't be part of what a group is matched on.

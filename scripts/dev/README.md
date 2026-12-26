@@ -5,6 +5,7 @@ Deterministic helpers, so agents run a script instead of reasoning through logs.
 | Tool | What it does | Output |
 |---|---|---|
 | `gate.ps1 [-Filter x*]` | the gate: import pass, then every rules test, then a digest of each failure | `GATE ... tests N of M pass`; `test-logs/last_gate.json`; exit 0, 1 or 2 |
+| `export_build.ps1 [-Days 360]` | exports the Windows release build and has it play itself: found, play, save, load, pictures of each screen | `EXPORT ok`, `CHECK ok`; `build/check/report.json` and PNGs; exit 0 or 1 |
 | `godot_run.ps1 <script> [-ScriptArgs ".."] [-Filter re]` | one test, sim or benchmark script, headless (`-Windowed` for captures) | `RUN ... ok/FAILED` plus a digest; `test-logs/run/<time>-<name>/` |
 | `check_gd.ps1 [-Changed] [files]` | `--check-only` parse and compile check, about a second per file | `ok`/`FAIL` per file with its errors |
 | `log_digest.py <logs> [--filter re] [--json]` | errors and warnings deduplicated with their script lines, matched lines, tail | a screenful, or JSON |

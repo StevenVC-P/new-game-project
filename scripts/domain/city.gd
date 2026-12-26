@@ -1069,8 +1069,8 @@ func log_household_lifecycle_state_changes(city_index: int, household: Household
 func log_household_lifecycle_event(city_index: int, household_id: int, event_name: String, detail: String = ""):
 	# Dev runs set NGG_QUIET_LOGS=1 (scripts/dev/godot_common.ps1): a print costs 50-200 ms when
 	# output goes to a file under the workspace (docs/sprint/briefs/PERF1_slow_days.md), and the
-	# digests drop these lines as noise anyway. Play keeps the log.
-	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS or OS.get_environment("NGG_QUIET_LOGS") == "1":
+	# digests drop these lines as noise anyway. A released build has no one to read them.
+	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS or not OS.is_debug_build() or OS.get_environment("NGG_QUIET_LOGS") == "1":
 		return
 
 	var line: String = "[HouseholdLifecycle] City=" + str(city_index) + " Household=" + str(household_id) + " Event=" + event_name
