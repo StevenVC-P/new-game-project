@@ -10,7 +10,10 @@ config_version=5
 
 [application]
 
-config/name="New Game Project"
+config/name="Hearthlines"
+config/version="0.1.0"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Hearthlines"
 run/main_scene="res://scenes/app.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"

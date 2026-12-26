@@ -139,6 +139,8 @@ var world_seed: int = -1
 # (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): "-- --builder" or false still founds one,
 # for development and tests only.
 var families_lead_by_default: bool = true
+# Towns are founded with the whole game (WholeWorld). Tests of one early system turn it off.
+var whole_world: bool = true
 # The game pauses itself when a family brings a petition or the season's council sits
 # (TownPetitions), so the player never misses a decision; Town rules turns it off. A setting, not
 # part of a save. The count of decisions already seen, -1 until the first day after starting or
@@ -1296,6 +1298,12 @@ func get_player_city() -> City:
 	var index: int = get_player_city_index()
 	return cities[index] if index != -1 else null
 
+# The town being looked at if it is the player's, else the first: what the menu's Your town page is about.
+func get_town_in_hand() -> City:
+	if selected_city_index >= 0 and selected_city_index < cities.size() and cities[selected_city_index].is_player_city():
+		return cities[selected_city_index]
+	return get_player_city()
+
 # Families lead: the influence prototype (families take up and improve their own work) and the
 # household social model (help, hours, land and trust decided by each family) together. Off: the
 # earlier rules, where the player places the work and help is automatic.
@@ -1341,7 +1349,7 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
-	if lead and founding_dialog.whole_world:
+	if lead and whole_world:
 		WholeWorld.turn_on(founded_city)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
@@ -1374,7 +1382,10 @@ func get_nearest_neutral_town_name(town: City) -> String:
 
 func create_player_city_at_tile(tile_pos: Vector2i) -> City:
 	var founding_seed: int = pending_founding_seed if tile_pos == pending_founding_tile and not pending_founders.is_empty() else rng.randi()
-	return City.new("Player Town", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
+	var town: City = City.new("", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
+	# Called after one of its founders until the player renames it (the menu's Your town page).
+	town.name = DaughterTown.get_name_for(town, town.households[0], cities)
+	return town
 
 func configure_new_city_map(city: City) -> void:
 	city.site_profile = analyze_site(Vector2i(city.tile))
@@ -1450,9 +1461,6 @@ func apply_region_action(option_data: Dictionary):
 		queue_redraw()
 	elif action == "choose_wagon_load":
 		founding_dialog.wagon_load = str(option_data["load"])
-		queue_redraw()
-	elif action == "toggle_whole_world":
-		founding_dialog.whole_world = not founding_dialog.whole_world
 		queue_redraw()
 	elif action == "open_founding_dialog":
 		if can_found_player_city():

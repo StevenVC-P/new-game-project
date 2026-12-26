@@ -26,8 +26,6 @@ const CHIP_NAMES: Dictionary = {"": "Own", "farm": "Farm", "woodcutter": "Wood",
 var open_state: bool = false
 # Whether the founders' trades are shown ("Choose families carefully").
 var trades_shown: bool = false
-# Whether the town starts with everything built so far (WholeWorld); kept from one founding to the next.
-var whole_world: bool = false
 # What the wagons carry (FoundingLoad); a town founded without this window carries nothing more.
 var wagon_load: String = FoundingLoad.NONE
 var rect: Rect2 = Rect2()
@@ -102,9 +100,6 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 		y = draw_trades(canvas, font, founders, trades, x, y + 8.0, width)
 
 	y = draw_load(canvas, font, x, y + 8.0, width)
-	y += 8.0
-	button(canvas, font, ("[x] " if whole_world else "[  ] ") + WholeWorld.TITLE, Rect2(x, y, width, BUTTON_HEIGHT), {"action": "toggle_whole_world"}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if whole_world else VisualStyle.COLOR_UI_BUTTON_DISABLED)
-	y = text(canvas, font, WholeWorld.NOTE, x, y + BUTTON_HEIGHT + 4.0, width, VisualStyle.COLOR_MUTED)
 	y += 12.0
 	var third: float = (width - 16.0) / 3.0
 	button(canvas, font, "Begin the settlement", Rect2(x, y, third, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
@@ -184,7 +179,7 @@ func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], tra
 func get_height(site_line_count: int, founder_count: int, meaning_line_count: int = 0) -> float:
 	var trades: float = 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
 	var meaning: float = MEANING_GAP + LINE * (meaning_line_count + 1) if meaning_line_count > 0 else 0.0
-	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + LOAD_HEIGHT + 8.0 + BUTTON_HEIGHT + 4.0 + LINE + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + LOAD_HEIGHT + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 
 # The meaning's rows that fit in `room` pixels (its heading included): in a short window the lowest
 # ranked lines give way first (the comparison, then wild food; SiteSurvey.RANK_*), the later of two
