@@ -128,6 +128,23 @@ static func close_memo() -> void:
 static func has_memo(city: City) -> bool:
 	return _memo_city != 0 and _memo_city == city.get_instance_id() and _memo_day == city.construction.day
 
+# With the memo open, `count`'s answer the first time it is asked for `key`, and the same answer after; closed, `count`
+# itself. R0 (docs/REALM.md): the monthly choices of side work and effort, and the weekly look at work, open the memo
+# too. A town of 56 families spent seven seconds on each month's turn working out the same town-wide figures for each.
+# `check_memo` (tests/sim/town_bench.gd --check) counts every answer again and names the ones that had changed.
+static var check_memo: bool = false
+static var memo_misses: Dictionary = {}
+
+static func remember(city: City, key: String, count: Callable) -> Variant:
+	if not has_memo(city):
+		return count.call()
+	if not _memo.has(key):
+		_memo[key] = count.call()
+	elif check_memo and count.call() != _memo[key]:
+		var kind: String = key.get_slice("|", 0)
+		memo_misses[kind] = int(memo_misses.get(kind, 0)) + 1
+	return _memo[key]
+
 # One kind of memoized value, by its key (a site search's tiles, by tile).
 static func get_memo_table(kind: String) -> Dictionary:
 	if not _memo.has(kind):
@@ -143,6 +160,7 @@ static func advance(city: City) -> Array[ConstructionProject]:
 	var started: Array[ConstructionProject] = []
 	if not city.influence.enabled:
 		return started
+	open_memo(city)
 	for household: Household in city.households:
 		if started.size() >= MAX_PROJECTS_PER_PASS:
 			break
@@ -162,6 +180,8 @@ static func advance(city: City) -> Array[ConstructionProject]:
 			project = ProductLines.consider_specialising(city, household, holding)
 		if project != null:
 			started.append(project)
+			clear_memo()
+	close_memo()
 	return started
 
 # --- Taking up work -----------------------------------------------------------------------------
@@ -708,10 +728,7 @@ const WOOD_PLENTY_REASON: String = "more wood lies within reach than the town ne
 static func get_reachable_wood(city: City, household: Household) -> int:
 	if not has_memo(city):
 		return count_reachable_wood(city, household)
-	var wood: Dictionary = get_memo_table("reachable_wood")
-	if not wood.has(household.id):
-		wood[household.id] = count_reachable_wood(city, household)
-	return int(wood[household.id])
+	return int(remember(city, "reachable_wood|%d" % household.id, func() -> int: return count_reachable_wood(city, household)))
 
 static func count_reachable_wood(city: City, household: Household) -> int:
 	if not TownCompact.is_set(city):
@@ -782,10 +799,7 @@ static func get_reachable(city: City, household: Household, good: String) -> int
 static func get_use(city: City, good: String, days: int) -> float:
 	if not has_memo(city):
 		return count_use(city, good, days)
-	var key: String = "use|%s|%d" % [good, days]
-	if not _memo.has(key):
-		_memo[key] = count_use(city, good, days)
-	return float(_memo[key])
+	return float(remember(city, "use|%s|%d" % [good, days], func() -> float: return count_use(city, good, days)))
 
 static func count_use(city: City, good: String, days: int) -> float:
 	var use: float = 0.0
@@ -1136,10 +1150,7 @@ static func get_building_output(city: City, building: Building) -> float:
 static func get_working_output(city: City, good: String, seasonal: bool = false, household_id: int = -1) -> float:
 	if not has_memo(city):
 		return count_working_output(city, good, seasonal, household_id)
-	var key: String = "working|%s|%s|%d" % [good, seasonal, household_id]
-	if not _memo.has(key):
-		_memo[key] = count_working_output(city, good, seasonal, household_id)
-	return float(_memo[key])
+	return float(remember(city, "working|%s|%s|%d" % [good, seasonal, household_id], func() -> float: return count_working_output(city, good, seasonal, household_id)))
 
 static func count_working_output(city: City, good: String, seasonal: bool, household_id: int) -> float:
 	var total: float = 0.0
@@ -1385,7 +1396,7 @@ static func get_activity(building_type: String) -> String:
 
 static func get_holding(city: City, household: Household) -> Building:
 	for building: Building in city.buildings:
-		if building.is_production_building() and building.assigned_household_id == household.id:
+		if building.assigned_household_id == household.id and building.is_production_building():
 			return building
 	return null
 

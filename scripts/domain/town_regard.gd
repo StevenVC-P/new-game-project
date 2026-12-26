@@ -222,6 +222,9 @@ static func describe_influence(parts: Dictionary) -> String:
 # town once: each family's dispositions, and whether each activity serves the town, rather than per
 # family (PERF1: per family it cost a town of 59 families ~70 ms a call, its month ~17 s).
 static func get_ranked(city: City, count: int = CANDIDATES) -> Array:
+	return (FamilyInitiative.remember(city, "ranked|%d" % count, func() -> Array: return rank(city, count)) as Array).duplicate()
+
+static func rank(city: City, count: int) -> Array:
 	var ranked: Array = []
 	var memo: Dictionary = {"dispositions": get_disposition_index(city)}
 	for household: Household in city.households:
