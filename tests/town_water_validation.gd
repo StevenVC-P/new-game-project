@@ -377,7 +377,8 @@ func test_the_site_survey_names_a_dry_heart() -> void:
 	var dry_lines: Array[String] = SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null))
 	_check(not river.contains(line), "a river by the heart is drinking water")
 	_check(sea.contains(line), "a sea by the heart is not: " + sea)
-	_check("\n".join(dry_lines).contains(line) and not dry_lines[-1].contains(line) and (dry_lines[-1].begins_with("Likely first hardship") or dry_lines[-1].begins_with("No early hardship")), "a dry heart is named among what the land lacks, before the hardship line")
+	# This bare map has nothing to burn, so it is deadly land, and that is said first.
+	_check(dry_lines.has(line) and dry_lines[0].begins_with("A town is likely to die here"), "a dry heart is named among what the land lacks, after the warning: " + str(dry_lines))
 	SiteSurvey.water_time_on = false
 
 # Commissioned commons, C2b (TownCommissions; docs/COMMISSIONING_BRIEF.md): families whose water is a
