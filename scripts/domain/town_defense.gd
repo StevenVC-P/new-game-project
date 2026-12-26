@@ -19,7 +19,7 @@ extends RefCounted
 # contentment. Both guard the better for the arms the town holds (TownArms). Numbers in EconomyBalance
 # (Defense).
 #
-# With `battles` on (a Town rules trial, off by default), the raid is fought by TownBattle instead of
+# With `battles` on (set by WholeWorld, off in a bare City), the raid is fought by TownBattle instead of
 # compared as two numbers, and the families who fight can be wounded or killed (WarWounds).
 
 const WATCH_POST: String = "watch_post"

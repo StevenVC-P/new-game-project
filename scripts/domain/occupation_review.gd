@@ -90,6 +90,8 @@ const WOOD_PLENTY: String = "wood_beyond_winter"
 const BACKED: String = "backed_by_town"
 # The town's order goes short (TownOrders).
 const ORDERED: String = TownOrders.REASON
+# A market price far from a good's worth (FamilyMarket.gets_price_news, meta "market_review").
+const PRICE: String = "market_price"
 const WOOD_PLENTY_TRIGGER: float = 0.5
 const TIMBER_FAILING_SHARE: float = 0.5
 # Woods, water or pasture work whose land has gone (FOOD2, meta "land_failing_review"; FOOD1 fix 3):
@@ -181,7 +183,7 @@ static func is_due(city: City, household: Household) -> bool:
 # Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger,
 # wood work whose trees are failing (after a season at half its best, or at once with none left).
 static func is_urgent(triggers: Array[String]) -> bool:
-	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(ORDERED) or triggers.has(LAND_FAILING)
+	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(ORDERED) or triggers.has(LAND_FAILING) or triggers.has(PRICE)
 
 static func is_timber_failing(city: City, holding: Building) -> bool:
 	if TownLand.get_reach_kind(holding.type) != TownLand.TIMBER or city.local_map.is_empty():
@@ -247,6 +249,8 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 		triggers.append(BACKED)
 	if TownOrders.calls_for(city, holding):
 		triggers.append(ORDERED)
+	if FamilyMarket.gets_price_news(city, activity):
+		triggers.append(PRICE)
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).

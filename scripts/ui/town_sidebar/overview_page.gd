@@ -880,11 +880,13 @@ static func get_food_responses(city: City, lines: Array) -> Array:
 	add_appeal_response(city, TownInfluence.ACTIVITY_FOOD, "Ask families to grow food", lines, buttons)
 	lines.append("Land: more farmland lets more families farm. Families working fields till land you mark, as part of their work.")
 	buttons.append(TILL_BUTTON)
-	if not has_free_family(city):
-		lines.append("A farm you plan yourself costs wood and a tool, and stands empty until a family is free to take it; none is now.")
-	else:
-		lines.append("A farm you plan yourself costs wood and a tool; a family free to work may take it.")
-	buttons.append(FARM_BUTTON)
+	# Where families site and build their own work, the player has no farm to plan.
+	if not TownCommissions.retires_placement(city):
+		if not has_free_family(city):
+			lines.append("A farm you plan yourself costs wood and a tool, and stands empty until a family is free to take it; none is now.")
+		else:
+			lines.append("A farm you plan yourself costs wood and a tool; a family free to work may take it.")
+		buttons.append(FARM_BUTTON)
 	if city.influence.priority != CommunityPriority.FOOD:
 		lines.append("Putting food first would draw every family choosing its work toward food, and away from tools and wood.")
 	return buttons

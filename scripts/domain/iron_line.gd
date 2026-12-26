@@ -22,7 +22,7 @@ extends RefCounted
 # work petition asks a family to take up (TownPetitions.find_work), and goes into the council's report.
 #
 # The switch: the metas for comparison runs, copied on the month step to the saved field
-# City.iron_line_stage (0 off, 1 C3a, 2 C3b; the WinterOptions pattern), which the Town rules trial
+# City.iron_line_stage (0 off, 1 C3a, 2 C3b; the WinterOptions pattern), which the whole world
 # toggles also set. With both off nothing here runs and nothing is written, so a town plays as before;
 # with only C3a's on, C3a plays as it did. City.iron_line holds the tallies the cards read (made,
 # worked, the line's waits, the month's and last month's), plain values that save on their own.
@@ -69,7 +69,7 @@ static func get_stage(city: City) -> int:
 static func is_split(city: City) -> bool:
 	return get_stage(city) >= STAGE_SPLIT
 
-# The Town rules trial toggles (GameMenu, App). One way: a town that took up iron keeps it, as a town
+# With the whole world (WholeWorld). One way: a town that took up iron keeps it, as a town
 # switched to families leading stays so; "Play this start again" gives the town without it.
 static func turn_on(city: City) -> void:
 	city.iron_line_stage = maxi(city.iron_line_stage, STAGE_IRON)

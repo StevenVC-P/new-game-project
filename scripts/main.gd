@@ -142,7 +142,7 @@ var families_lead_by_default: bool = true
 # Towns are founded with the whole game (WholeWorld). Tests of one early system turn it off.
 var whole_world: bool = true
 # The game pauses itself when a family brings a petition or the season's council sits
-# (TownPetitions), so the player never misses a decision; Town rules turns it off. A setting, not
+# (TownPetitions), so the player never misses a decision; the menu's Your town page turns it off. A setting, not
 # part of a save. The count of decisions already seen, -1 until the first day after starting or
 # loading (so a loaded game doesn't pause for petitions it already showed).
 var auto_pause_decisions: bool = true
@@ -1293,7 +1293,7 @@ func get_player_city_index() -> int:
 			return city_index
 	return -1
 
-# The player's town, or null before founding: the town the menu's Town rules page applies to.
+# The player's town, or null before founding: the town the menu's Your town page applies to.
 func get_player_city() -> City:
 	var index: int = get_player_city_index()
 	return cities[index] if index != -1 else null
@@ -1385,6 +1385,8 @@ func create_player_city_at_tile(tile_pos: Vector2i) -> City:
 	var town: City = City.new("", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
 	# Called after one of its founders until the player renames it (the menu's Your town page).
 	town.name = DaughterTown.get_name_for(town, town.households[0], cities)
+	# What its people eat, before the first day counts it: the bar told a new town its food would last five times as long.
+	town.resources["food_consumption_rate"] = town.get_food_consumption_for_population(town.get_total_population())
 	return town
 
 func configure_new_city_map(city: City) -> void:
@@ -1830,7 +1832,7 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 	elif is_letter_key(keycode, physical_keycode, KEY_N):
 		select_building_type(HomeSites.TOOL_LAND)
 	elif is_letter_key(keycode, physical_keycode, KEY_I) and selected_city_index >= 0 and selected_city_index < cities.size():
-		# Shortcut for the menu's Town rules page.
+		# Shortcut for the menu's Your town page.
 		var town: City = cities[selected_city_index]
 		set_families_lead(town, not town.influence.enabled)
 	elif is_letter_key(keycode, physical_keycode, KEY_Z):

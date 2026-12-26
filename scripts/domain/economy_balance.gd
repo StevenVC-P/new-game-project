@@ -1067,6 +1067,12 @@ const HAGGLE_PER_POINT: float = 0.1
 # family_market (FamilyMarket, M2): what a family weighing a trade counts for each doubling of its goods'
 # market price over their worth, and as much against for each halving.
 const MARKET_PRICE_WEIGHT: float = 2.0
+# A live price has a family look at its work again (FamilyMarket.gets_price_news, meta "market_review"):
+# another good at PRICE_REVIEW_HIGH times its worth. One doubling, the
+# step MARKET_PRICE_WEIGHT weighs and CHANGE_MARGIN asks. A price counts for PRICE_LIVE_DAYS (three
+# market days, the season a family reviews on) after paying demand last set it.
+const PRICE_REVIEW_HIGH: float = 2.0
+const PRICE_LIVE_DAYS: int = 90
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
 # --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---

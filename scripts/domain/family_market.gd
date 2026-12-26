@@ -34,10 +34,49 @@ static func is_on(city: City) -> bool:
 static func is_uncapped(city: City, good: String) -> bool:
 	return is_on(city) or (good == TownInfluence.ACTIVITY_WOOD and FamilyWood.is_on(city))
 
-# The price demand and supply make, uncapped: no trade is offered unless both are above zero, so the
-# ratio is finite.
+# The price demand and supply make, uncapped: supply is above zero (no price without it), so the ratio
+# is finite; no demand reads as the lowest price a division may take (WOOD_PRICE_EPSILON).
 static func get_uncapped_price(good: String, demand: int, supply: int) -> float:
 	return maxf(snappedf(TownMarket.get_base_price(good) * sqrt(float(demand) / float(supply)), 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
+
+# C1c: the price paying demand makes. A want a buyer's food can't pay for is a want, not demand: at a
+# price p each buyer's demand is what it would buy, limited by what its food budget pays at p (the
+# trade's own limit, TownMarket.hold), plus units paid for in work. Paying demand falls as the price
+# rises, so the price is where p = worth * sqrt(paying demand at p / supply), the same rule as before,
+# found by bisection (deterministic). `unpaid_price` is the price from every want: when buyers can pay
+# it, it is the price, as before. `supply` is at least one: paying wants with nothing offered raise the
+# price against a nominal one (C1d). With no paying demand at all the caller leaves the last price
+# (C1d: under C1c it fell to 0.01, and with nothing offered afterwards it stayed there for years).
+# Before C1c one spare tool against forty wants no one could pay priced tools at 6.3 times their worth
+# (fertile_valley_s2, docs/market/MARKET_MEASURE.md).
+const PAYING_PRICE_STEPS: int = 40
+
+static func get_paying_price(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], unpaid_price: float) -> float:
+	var low: float = EconomyBalance.WOOD_PRICE_EPSILON
+	var high: float = unpaid_price
+	if high <= low or get_paying_gap(good, supply, buying, in_work, budget, ids, high) >= 0.0:
+		return high
+	if get_paying_gap(good, supply, buying, in_work, budget, ids, low) < 0.0:
+		return low
+	for step in range(PAYING_PRICE_STEPS):
+		var middle: float = (low + high) * 0.5
+		if get_paying_gap(good, supply, buying, in_work, budget, ids, middle) >= 0.0:
+			low = middle
+		else:
+			high = middle
+	return maxf(snappedf(low, 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
+
+# How far the price paying demand at `price` makes lies above `price` (falls as `price` rises).
+static func get_paying_gap(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> float:
+	return TownMarket.get_base_price(good) * sqrt(float(get_paying_demand(buying, in_work, budget, ids, price)) / float(supply)) - price
+
+static func get_paying_demand(buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> int:
+	var demand: int = in_work
+	for id: int in ids:
+		var units: int = int(buying.get(id, 0))
+		if units > 0:
+			demand += mini(units, int(floor(maxf(0.0, float(budget[id])) / price)))
+	return demand
 
 static func get_horizon_days(household: Household) -> int:
 	return FamilyWood.get_horizon_days(household)
@@ -74,7 +113,55 @@ static func get_upkeep_tools_over(city: City, household: Household, horizon: int
 # Whether a family judges a good's work by its market price: both metas on, a good other than food, and a
 # price the market has set.
 static func reads_price(city: City, good: String) -> bool:
-	return city.has_meta(META_WORK) and is_on(city) and good != TownInfluence.ACTIVITY_FOOD and city.market_prices.has(good)
+	if not (city.has_meta(META_WORK) and is_on(city) and good != TownInfluence.ACTIVITY_FOOD and city.market_prices.has(good)):
+		return false
+	return is_live(city, good) or not is_review_on(city)
+
+# C1f (meta "market_review", needs market_work; off by default): families act on prices. Before it a price
+# weighed in a family's choice of work but never made it look: reviews came of hunger, cold, a calling or
+# a shortage. balanced_s0's families would have cut wood by 4 to 9 points from day 240, with wood at 5
+# times its worth, and none reviewed its work between days 180 and 330 (work_choice_trace.gd,
+# docs/market/MARKET_MEASURE.md, C1f). Two rules:
+# - a live price is news (gets_price_news): another good at PRICE_REVIEW_HIGH times its worth or more has
+#   a family look at its work again (OccupationReview.PRICE). Not a good some family is already setting up
+#   to make: its price can't have answered yet;
+# - a price no one has paid lately tells nothing (is_live): PRICE_LIVE_DAYS after paying demand last set
+#   it, families judge the work by who else does it, as before there was a price.
+# A dear good calls families in; a cheap one sends none away (C1g). A price falls when buyers can't pay as
+# much as when there is plenty: fertile_valley_2's woodcutters left cheap wood one by one while the town's
+# store ran out, then its tools, then its food (work_change_trace.gd). A cheap good still weighs on a
+# family that looks for another reason. Food has no market price, so dear goods don't call a family from
+# food work while the town's food is insecure: nothing would speak for staying.
+const META_REVIEW: String = "market_review"
+
+static func is_review_on(city: City) -> bool:
+	return city.has_meta(META_REVIEW) and city.has_meta(META_WORK) and is_on(city)
+
+static func is_live(city: City, good: String) -> bool:
+	return city.market_priced_days.has(good) and city.construction.day - int(city.market_priced_days[good]) <= EconomyBalance.PRICE_LIVE_DAYS
+
+# Paying demand set a good's price today (TownMarket.hold).
+static func note_priced(city: City, good: String) -> void:
+	if is_review_on(city):
+		city.market_priced_days[good] = city.construction.day
+
+# Whether the market's prices give a family making `own` reason to look at its work again.
+static func gets_price_news(city: City, own: String) -> bool:
+	if not is_review_on(city):
+		return false
+	if own == TownInfluence.ACTIVITY_FOOD and FamilyInitiative.get_food_insecurity(city) >= OccupationReview.SHORTAGE_TRIGGER:
+		return false
+	for occupation: String in FamilyInitiative.get_occupations(city):
+		var good: String = FamilyInitiative.get_activity(occupation)
+		if good != own and reads_price(city, good) and get_price_ratio(city, good) >= EconomyBalance.PRICE_REVIEW_HIGH and not is_being_set_up(city, good):
+			return true
+	return false
+
+static func is_being_set_up(city: City, good: String) -> bool:
+	for project: ConstructionProject in city.construction.projects:
+		if project.kind == ConstructionProject.KIND_BUILDING and FamilyInitiative.get_activity(project.building_type) == good:
+			return true
+	return false
 
 static func get_price_ratio(city: City, good: String) -> float:
 	return maxf(TownMarket.get_price(city, good), EconomyBalance.WOOD_PRICE_EPSILON) / maxf(TownMarket.get_base_price(good), EconomyBalance.WOOD_PRICE_EPSILON)
@@ -150,27 +237,52 @@ static func is_community_on(city: City) -> bool:
 static func is_inputs_paid_on(city: City) -> bool:
 	return city.has_meta(META_INPUTS_PAID) and is_community_on(city)
 
-# The goods the community brings to market: those families deal in and the workshops' inputs. Not
-# food (what goods are paid in), and not clothing or pottery, which the home ladder hands out from the
-# community's store (not at market yet: docs/MARKET_MODEL.md, Not in scope).
-static var _community_goods: Array[String] = []
+# C1e (meta "community_buys", needs community_market; off by default): the community reckons its wood a
+# season ahead, as a family's keep looks over its horizon. It keeps back from sale the larger of this
+# month's wood target and the coming season's (TownMarket.get_community_wood_target), so it doesn't
+# offer in summer the wood its hearths burn in autumn. Under C1b the balanced_s0 community offered 51
+# summer wood (the summer target is 0), wood fell to 0.3, every family farmed, and the community ran out
+# in autumn (docs/market/MARKET_MEASURE.md, premise test). What it buys is unchanged: its hearths'
+# reserve and its own sites, at C1d's paying-demand price from its food beyond the table's reserve.
+# Buying wood ahead stays W2's, a player setting (owner, 2026-12-03): with W2 on it buys up to the same
+# season-ahead keep, so the player's choice bids for winter wood in autumn (get_community_wood_buy_target;
+# director's call under the owner's 2026-12-14 word).
+const META_BUYS: String = "community_buys"
 
-static func get_community_goods() -> Array[String]:
-	if _community_goods.is_empty():
-		var goods: Dictionary = {}
-		for good: String in TownLedger.SHOWN_GOODS:
-			goods[good] = true
-		for chain: Dictionary in EconomyBalance.PRODUCTION.values():
-			for input: String in (chain["inputs"] as Dictionary).keys():
-				goods[input] = true
-		for left_out: String in [TownInfluence.ACTIVITY_FOOD, "clothing", Industries.POTTERY]:
-			goods.erase(left_out)
-		var sorted: Array[String] = []
-		for good: String in goods.keys():
-			sorted.append(good)
-		sorted.sort()
-		_community_goods = sorted
-	return _community_goods
+static func is_buys_on(city: City) -> bool:
+	return city.has_meta(META_BUYS) and is_community_on(city)
+
+# The goods the community brings to market: those the town's stores show (TownLedger.get_shown_goods:
+# iron under the iron line) and the workshops' inputs. Not food (what goods are paid in), and not
+# clothing or pottery, which the home ladder hands out from the community's store (not at market yet:
+# docs/MARKET_MODEL.md, Not in scope). Per town: one town's iron line must not list iron for another.
+static func get_community_goods(city: City) -> Array[String]:
+	var goods: Dictionary = {}
+	for good: String in TownLedger.get_shown_goods(city):
+		goods[good] = true
+	for chain: Dictionary in EconomyBalance.PRODUCTION.values():
+		for input: String in (chain["inputs"] as Dictionary).keys():
+			goods[input] = true
+	for left_out: String in [TownInfluence.ACTIVITY_FOOD, "clothing", Industries.POTTERY]:
+		goods.erase(left_out)
+	var sorted: Array[String] = []
+	for good: String in goods.keys():
+		sorted.append(good)
+	sorted.sort()
+	return sorted
+
+# The wood the community keeps back from sale beyond its sites: the month it supplies, and under
+# community_buys the coming season's month when that is more.
+static func get_community_wood_sell_keep(city: City) -> int:
+	var keep: int = TownMarket.get_community_wood_target(city)
+	if is_buys_on(city):
+		keep = maxi(keep, TownMarket.get_community_wood_target(city, (city.get_season_index() + 1) % 4))
+	return keep
+
+# The wood the community buys up to under W2: the month it supplies, and under community_buys the coming
+# season's when that is more (what it keeps from sale, so it never buys back what it sold).
+static func get_community_wood_buy_target(city: City) -> int:
+	return get_community_wood_sell_keep(city)
 
 # What the community keeps of a good. `selling`: what it keeps before it offers any, with the materials
 # every open site waits for (sites draw the community's goods when their payer's own run out), as the
@@ -190,10 +302,10 @@ static func get_community_keep(city: City, good: String, reserve: Dictionary, se
 			keep += int(project.get_remaining_materials().get(good, 0))
 	if good == TownInfluence.ACTIVITY_WOOD:
 		if selling:
-			return keep + TownMarket.get_community_wood_target(city)
+			return keep + get_community_wood_sell_keep(city)
 		keep += TownFuel.get_reserve(city, good)
 		if WinterOptions.is_on(city, WinterOptions.W2):
-			keep = maxi(keep, TownMarket.get_community_wood_target(city))
+			keep = maxi(keep, get_community_wood_buy_target(city))
 	return keep
 
 # The community's offers and wants on a market day: {"offers": {good: units}, "wants": {good: units}}.
@@ -201,7 +313,7 @@ static func get_community_dealings(city: City) -> Dictionary:
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
 	var reserve: Dictionary = city.influence.get_protected_reserve()
-	for good: String in get_community_goods():
+	for good: String in get_community_goods(city):
 		var held: int = TownLedger.get_community(city, good)
 		var spare: int = held - get_community_keep(city, good, reserve, true)
 		if spare > 0:

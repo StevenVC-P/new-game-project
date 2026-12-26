@@ -313,7 +313,7 @@ The owner left these to the recommended defaults. All six are taken:
 
 ## 11. M1 as Built (2026-12-24)
 
-Off by default: a saved switch for each town (`TownDefense.battles`; Town rules, "Raids are fought out"), or the meta `town_battles` in harness runs. Off, a raid is the old comparison of guard and strength.
+On in every founded town since 2026-12-26 (`WholeWorld`). A bare `City` leaves it off: the saved switch `TownDefense.battles`, or the meta `town_battles` in harness runs. Off, a raid is the old comparison of guard and strength.
 
 - **`TownBattle`** sums each side into cohorts (role, kit band, practice) and fights the five phases from one seed (town, day, raid number). Roles, kit, soft counters and ground are tables in `EconomyBalance` (Battles by cohort); no matchup moves a blow by more than 35%. The two horse roles are defined, and nothing raises them until M2.
 - **Who fights:** one fighter from each kept post and each called-up family, with the best arms the town holds. Up to half shoot if there are arrows. Families without arms bring farm tools (a `hearth_levy` role, added to the roster above). A band of strength N is N raiders.

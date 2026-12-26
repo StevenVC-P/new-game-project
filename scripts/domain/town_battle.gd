@@ -2,7 +2,7 @@ class_name TownBattle
 extends RefCounted
 
 # Battles by cohort (docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md, M1; numbers in EconomyBalance, Battles by
-# cohort). Off unless the town's switch is on (TownDefense.battles, a Town rules trial; the meta
+# cohort). Off unless the town's switch is on (TownDefense.battles, set by WholeWorld; the meta
 # "town_battles" for harness runs); off, TownDefense compares guard and strength as before.
 #
 # Both sides are summed into cohorts: so many fighters of one role, kit band and practice, with one stat

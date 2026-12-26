@@ -32,7 +32,7 @@ const VIEW_GATHERING: String = "gathering"
 # The view a newly founded town plays under (main.gd; "--town-view=gathering" to compare). Direct, from
 # the matched comparison in docs/PLAYER_AUTHORITY_INVESTIGATION.md (G1): under the gathering's view,
 # unattended towns did worse and good play gained a third as much, the fall-back case set out before
-# the runs. The gathering's view stays a choice in Town rules.
+# the runs. The gathering's view stays a choice for the harness.
 const PLAYED_VIEW: String = VIEW_DIRECT
 
 var _city_ref: WeakRef = null

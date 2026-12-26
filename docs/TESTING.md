@@ -57,7 +57,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its
 # protected reserve, its wood keeps the month it supplies (and buys ahead only under W2), workshops pay the market price for the
 # community's inputs only under their own meta community_inputs_paid (whole units, owed fractions), no trade for nothing, the card
-# names it; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
+# names it, its goods are each town's own (iron under c3_iron), and under community_buys (C1e) its wood keeps the coming season from
+# sale while what it wants is unchanged; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
 # "[C1B] D" every N days and each market day: the community's goods against its keeps and dealings, flows by cause, prices,
 # occupations, each toolmaker family's food, keep and budget)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_market_validation.gd

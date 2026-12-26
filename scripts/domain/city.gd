@@ -93,7 +93,7 @@ var own_clothing_worn: int = 0
 # tomorrow (TownFood.break_jars, as food_spoil_owed carries spoiling). Empty while nothing is made.
 var pottery: Dictionary = {}
 # The iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md): its stage (0 off, 1 C3a), set from the meta
-# "c3_iron" on the month step or by the Town rules trial toggle, and its tallies ("made" by source,
+# "c3_iron" on the month step or by the whole world (WholeWorld), and its tallies ("made" by source,
 # "worked" by toolmakers, the "month"'s and "last_month"'s, "last_made_day"). Plain values; an old save
 # loads with the line off and empty.
 var iron_line_stage: int = 0
@@ -213,6 +213,8 @@ var commons_help_month: Dictionary = {}
 var market_prices: Dictionary = {}
 var market_last: Dictionary = {}
 var market_traded: Dictionary = {}
+# The day paying demand last set each good's price (FamilyMarket, meta "market_review"; empty off).
+var market_priced_days: Dictionary = {}
 var market_emergency_sales: int = 0
 # Value counts of the region newcomers come from; generated on first arrival.
 var regional_value_counts: Dictionary = {}
