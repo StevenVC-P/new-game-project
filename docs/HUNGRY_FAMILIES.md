@@ -52,10 +52,20 @@ Not built: changing the 60 days, a price for food that rises with hunger, workin
 
 ## Step 3: measure
 
-Three arms on the same towns: as now, with the fix, and as now with luck dealt again (`--meta=reroll`).
+First, the seven towns of the trace, played again (six years):
+
+| | As now | Looking for food | Looking for food, and the cart |
+|---|---|---|---|
+| Days a family went hungry | 4.4% | 2.8% | 5.1% |
+| People at the end | 205 | 292 | 192 |
+| Towns that ended empty | 3 | 3 | 1 |
+
+A town that dies stops being hungry, so the first line flatters an arm whose towns died. Between these seven, luck alone moves the people at the end by about a hundred, so this doesn't say which is better. It does say the cart has to be measured by itself.
+
+Four arms on the same towns, set before any of them ran: as now; looking for food; looking for food and the cart; and as now with luck dealt again (`--meta=reroll`). Each fix passes or fails by itself.
 
 - **Players:** `commune`, `old_ways`, `merchant_lord` and `free_town`, each living off its land (`@land`). They differ on who owns the food, who decides, who belongs and whether they trade.
-- **Towns:** forested, balanced and marginal land, four starts each (4 to 7), none of them used in the trace. 48 towns an arm, eight years.
+- **Towns:** forested, balanced and marginal land, three starts each (4 to 6), none of them used in the trace. 36 towns an arm, eight years. (It was to be four starts and three arms. The fourth arm costs the fourth start.)
 
 | Question | Passes when |
 |---|---|
