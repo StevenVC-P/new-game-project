@@ -1,0 +1,68 @@
+# Masters, and the ways of a craft
+
+**Status:** built 2026-12-25 on `feature/second-craft` (`TownMasters`, `CraftWays`); off by default, on with the whole world; harness `--meta=town_masters`, with the product lines. Unplayed and unbalanced: every number is a first guess (`WAY_*`, `MASTER_*`, `BID_*` in `economy_balance.gd`).
+**From:** `docs/TOWN_TRADES_PROPOSAL.md`, T2. The owner, 2026-12-25: a master "should be meaningful to the other mechanics and interplay in consequence with the longer game".
+
+## The idea
+
+Any family can learn a trade by doing it, and in a year or two is as good as anyone needs. So a master who only taught faster would matter for one year.
+
+A master brings a **way** instead: knowledge that practice doesn't give. It lives in families and nowhere else. It passes to pupils and to children, it can grow into the town's tradition, and it dies with the last family that holds it. The player isn't buying a bonus. They decide **who will own the knowledge**, and what the town owes for it.
+
+## The choice that lasts: who may learn
+
+| Terms | At first | Years later |
+|---|---|---|
+| **It keeps its secrets** | Masters come gladly | One family holds the town's craft. If it leaves or dies out, the craft goes. It can grow into a great family |
+| **One family learns** (18 months) | The player picks from three; an ambitious family passed over resents it | Two families hold it. The town picked a winner |
+| **Anyone may learn** (30 months) | Fewer masters come | Nobody owns it, and it is hardest to lose. The likeliest road to a tradition |
+
+These answer the first of the world-view questions, who owns what's made, for knowledge.
+
+## How it reaches the rest of the game
+
+| System | What passes between them |
+|---|---|
+| Food | The community owes the master food every month for three years. In a hungry month the families going short see it fed, and trust falls, most among the egalitarian. Two months unpaid and it leaves |
+| Culture | The master holds its own region's values, not the town's. A pupil slowly takes one on |
+| Families' ties | Teacher and pupil grow close; those set below the master, or passed over, do not |
+| Generations | A child who takes up the trade takes the way along. A family that leaves the trade forgets it in some years |
+| Great families | Where one holds the right to a trade, no master of it will come |
+| Work | A holder makes up to 30% more at its craft, and is drawn to it. A small town can open a trade it is too small for |
+| The town's order | An order for the craft's goods brings a master sooner, and helps keep one |
+| Trade | The craft's goods fetch 8% more in other towns for each holder, up to three; half as much again once a tradition |
+| Newcomers | A tradition (three holders, eight years) draws families |
+| Other towns | They send for families who hold a way: match them, let the family choose, or forbid it. Forbidden, it stays, resents it, and remembers at the next offer |
+| The chronicle | Arrivals, learning, traditions and losses are recorded |
+
+**Staying** at the end of its years is read from how it lived: its keep, its trust, friends and enemies, children with homes here, a place to work, and whether it thinks as the town does. The card gives the reasons, so the player can see a loss coming and act.
+
+## Rules it keeps
+
+- The player assigns no one. A pupil is offered teaching; what the family then works at is its own choice.
+- A town houses its own families first. A master promised a home waits for one.
+- Nothing is taken from a town without masters: no trade is capped for want of one.
+
+## Not built
+
+- Research questions 6 and 7 (how long an apprentice took, what towns offered) would replace the teaching times and the keep.
+- A way improved here, rather than only kept.
+- The town that wins a master away growing stronger for it.
+- Two masters at once.
+
+## Done means
+
+The owner left the definition to Claude (2026-12-25). Town trades (second craft, the town's order, masters and ways) are done when each line below is ticked, with its evidence. Until then the branch stays unmerged.
+
+- [x] Masters and ways built, with their own test (fa284b5, 14 checks pass).
+- [ ] **It happens in play.** In the eight-year runs, masters come, find a home, take up their craft and finish teaching in most towns that send for one.
+- [ ] **The choice matters.** The three kinds of teaching leave visibly different towns: who holds the way, and whether it is lost.
+- [ ] **It does no hidden harm.** Against the same towns without masters: no more towns die, and any added hunger is explained by something the player was shown.
+- [ ] **The control is untouched.** `free_town`, which sends for no one, plays the same with the switch on or off.
+- [ ] **The cards read well** on screen: nothing cut off, every choice showing its cost.
+- [ ] **The second craft's food question is answered:** balanced start 1 made 18% less food with as many farms.
+- [ ] A save and determinism audit finds nothing open, including a save through a real file.
+- [ ] The full gate is green on the final commit.
+- [ ] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.
+
+Not part of done: who owns the workshop (T3), the merchant's advance (T4), balance across all ten world views, and becoming a default. The owner playing it is the real test, and comes after.
