@@ -1985,7 +1985,7 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		m["ordered_reviews"] = int(city.influence.work_triggers.get(OccupationReview.ORDERED, 0))
 	if TownMasters.is_on(city):
 		m["masters"] = TownMasters.get_state(city).duplicate(true)
-		m["ways"] = CraftWays.get_ways(city).duplicate(true)
+		m["craft_ways"] = CraftWays.get_ways(city).duplicate(true)
 		m["ways_lost"] = (city.product_lines.get(CraftWays.LOST, {}) as Dictionary).duplicate(true)
 		m["left_for_work"] = int(city.resources.get("left_for_work_households", 0))
 	m["trust_why"] = city.social.trust_by_source.duplicate(true)

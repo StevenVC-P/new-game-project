@@ -729,6 +729,11 @@ const MASTER_UNPAID_TRUST: float = 0.5
 const MASTER_FED_FIRST: float = 0.25
 const MASTER_BROKEN_WORD: float = 0.5
 const MASTER_UNPAID_LEAVES: int = 2
+# How long, and how much, other masters hold a broken word against the town.
+const MASTER_BROKEN_DAYS: int = 1080
+const MASTER_CHANCE_BROKEN: float = 20.0
+# Months of its own food a pupil keeps back before it pays for its learning.
+const MASTER_PUPIL_KEEPS_MONTHS: int = 2
 # Staying: what the road is worth to it, a gift's months of keep and weight, and the days' notice the player gets.
 const MASTER_ROAD: float = 1.5
 const MASTER_GIFT_MONTHS: int = 3

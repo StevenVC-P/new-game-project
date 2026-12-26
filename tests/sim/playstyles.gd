@@ -266,7 +266,19 @@ static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void
 	var wanted: String = ProductLines.get_converted(str(LIVING[style["main"]]["trade"])) if style.has("main") else ""
 	if wanted != "" and not CraftWays.get_way(city, wanted).is_empty():
 		return
+	# As the card shows: no promise the community plainly can't keep. Short of food, it has the pupil's family pay.
+	if TownLedger.get_community(city, "wood") < TownMasters.get_home_timber(city):
+		return
+	var months: float = float(TownLedger.get_community(city, "food")) / float(maxi(1, TownMasters.get_keep_cost(city, 3, TownMasters.PLAIN)))
+	if months < 3.0:
+		return
 	var teach: String = TownMasters.OPEN if style.get("compact", "") == "communal" else (TownMasters.OWN if style.get("call", "") == "levy" else TownMasters.PUPIL)
+	if teach == TownMasters.OWN and months < 12.0:
+		teach = TownMasters.PUPIL
+	# To compare the three on the same towns (--meta=masters_own, masters_pupil or masters_open).
+	for fixed: String in TownMasters.TEACHING:
+		if city.has_meta("masters_" + fixed):
+			teach = fixed
 	ProductLines.get_table(city, TownMasters.KEY)["draft"] = {"craft": wanted if crafts.has(wanted) else crafts[0], "teach": teach, "keep": TownMasters.PLAIN}
 	if TownMasters.send(city):
 		note.call("master_sent_for")

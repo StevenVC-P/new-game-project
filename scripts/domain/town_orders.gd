@@ -324,7 +324,7 @@ static func get_draft_card(city: City) -> Dictionary:
 	var buttons: Array = [button("Last good", "good", -1), button("Next good", "good", 1), button("Less", "amount", -1), button("More", "amount", 1), button("One year" if int(draft["term"]) != TERMS[0] else "Two years", "term", 1)]
 	if can_pay_in_coin(city):
 		buttons.append(button("Pay in coin" if pays == FOOD else "Pay in food", "pays", 1))
-	buttons.append({"text": "Give the town's word", "action": {"action": "town_order", "do": "place"}})
+	buttons.append({"text": "Place the order", "action": {"action": "town_order", "do": "place"}})
 	return {"kind": "card", "title": "Order " + name_good(good), "lines": lines, "muted": muted, "columns": 2, "buttons": buttons}
 
 static func get_order_card(city: City) -> Dictionary:

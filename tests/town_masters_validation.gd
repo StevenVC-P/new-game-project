@@ -13,7 +13,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_off", "test_the_draft", "test_a_right_bars_it", "test_it_comes", "test_its_keep", "test_a_pupil", "test_open_teaching", "test_secrets", "test_staying_and_going", "test_the_way", "test_a_tradition", "test_bids", "test_cards", "test_save"]:
+	for test: String in ["test_off", "test_the_draft", "test_a_right_bars_it", "test_it_comes", "test_a_home", "test_its_keep", "test_a_pupil_pays", "test_a_pupil", "test_open_teaching", "test_secrets", "test_staying_and_going", "test_the_way", "test_a_tradition", "test_bids", "test_cards", "test_save"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town masters validation failed: %d failure(s)" % failure_count)
@@ -105,10 +105,45 @@ func test_the_draft() -> bool:
 	var before: float = lost(city.households[0])
 	TownMasters.act(city, {"do": "withdraw"})
 	_check(TownMasters.get_part(city, "offer").is_empty() and is_equal_approx(lost(city.households[0]), before), "taken back before an answer, it costs nothing")
-	TownMasters.send(city)
-	TownMasters.get_part(city, "offer")["coming"] = true
-	TownMasters.withdraw(city)
-	_check(lost(city.households[0]) > before, "after it, the town's word is worth less")
+	return true
+
+func test_a_home() -> bool:
+	for housed: bool in [true, false]:
+		var city: City = town()
+		var neighbour: Household = city.households[0]
+		ProductLines.get_table(city, TownMasters.KEY)["draft"] = {"craft": CRAFT, "teach": "own", "keep": "plain"}
+		TownMasters.send(city)
+		var chance: int = int(TownMasters.get_chance(city, TownMasters.get_part(city, "offer"))["percent"])
+		_check(TownMasters.get_home_timber(city) > 0, "no house stands empty")
+		var master: Household = TownMasters.arrive(city)
+		_check(TownMasters.is_homeless(master), "it lodges until it has built one")
+		for i in range(EconomyBalance.MASTER_HOME_DAYS / 30 - 1):
+			month(city)
+		_check(city.get_household_by_id(master.id) != null and not TownMasters.get_warnings(city).is_empty(), "the player hears it still has none")
+		if housed:
+			make_room(city)
+			master.move_to_house(int(city.get_empty_house_building_ids()[0]))
+		var before: float = lost(neighbour)
+		month(city)
+		_check((city.get_household_by_id(master.id) != null) == housed, "housed %s, it %s" % [housed, "stays" if housed else "goes"])
+		if not housed:
+			_check(lost(neighbour) > before and int(TownMasters.get_chance(city, {"craft": CRAFT, "teach": "own", "keep": "plain"})["percent"]) < chance, "the town's word is worth less, to its own and to other masters")
+	return true
+
+func test_a_pupil_pays() -> bool:
+	for rich: bool in [true, false]:
+		var city: City = town()
+		var master: Household = bring(city, "pupil")
+		var pupil: Household = TownMasters.get_candidates(city)[0]["household"]
+		TownMasters.choose_pupil(city, pupil.id)
+		var owed: int = TownMasters.get_keep_cost(city, master.total_population, "plain")
+		var own: int = 20 * owed if rich else owed
+		TownLedger.set_share(pupil, "food", own)
+		city.resources["food"] = TownLedger.get_shares_total(city, "food")
+		month(city)
+		var record: Dictionary = TownMasters.get_part(city, "master")
+		_check(int(record["unpaid"]) == (0 if rich else 1) and TownLedger.get_share(pupil, "food") == (own - owed if rich else own), "the community bare, a pupil with food to spare pays, one without does not")
+		_check(int(record["paid_by"]) == (pupil.id if rich else -1), "and the card can say who")
 	return true
 
 func test_a_right_bars_it() -> bool:
@@ -324,7 +359,7 @@ func test_save() -> bool:
 	TownMasters.choose_pupil(city, TownMasters.get_candidates(city)[0]["household"].id)
 	for i in range(3):
 		month(city)
-	var again: City = GameState.restore_city(GameState.capture_city(city))
+	var again: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	_check(again.product_lines == city.product_lines, "the master and the ways are saved")
 	for each: City in [city, again]:
 		for i in range(EconomyBalance.MASTER_TEACH_MONTHS):
