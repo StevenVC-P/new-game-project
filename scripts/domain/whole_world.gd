@@ -17,6 +17,7 @@ static func turn_on(city: City) -> void:
 	SecondCraft.turn_on(city)
 	TownOrders.turn_on(city)
 	TownMasters.turn_on(city)
+	TownSteward.turn_on(city)
 	city.defense.battles = true
 	city.commissions_enabled = true
 	TownPolicies.set_enabled(city, true)

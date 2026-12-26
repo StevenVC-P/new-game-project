@@ -44,6 +44,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_wisdom(city))
 	if WayOfLife.is_on(city):
 		blocks.append(WayOfLife.get_card(city))
+	blocks.append_array(TownSteward.get_blocks(city))
 	blocks.append_array(TownHalls.get_blocks(city))
 	blocks.append_array(GreatFamilies.get_blocks(city))
 	if city.influence.enabled:

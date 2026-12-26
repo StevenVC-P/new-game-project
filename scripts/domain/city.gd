@@ -102,6 +102,8 @@ var iron_line_stage: int = 0
 var product_lines: Dictionary = {}
 # The town's order to its families (TownOrders): empty until chosen.
 var town_orders: Dictionary = {}
+# The family that keeps the town for the player (TownSteward): empty until one is sent.
+var steward: Dictionary = {}
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
 # The player's calls on the families' stores (CommonCall): empty until one is answered.
@@ -1159,6 +1161,8 @@ func tick():
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
 	# Families bring the player petitions, and the season's council sits (TownPetitions).
 	TownPetitions.advance_day(self)
+	# A family that keeps the town answers for the player (TownSteward; nothing where none does).
+	TownSteward.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
 	TownCommissions.advance_day(self)
 

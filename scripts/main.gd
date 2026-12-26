@@ -1404,6 +1404,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommunityLevers.act(city, option_data)
 	elif action == "town_order":
 		TownOrders.act(city, option_data)
+	elif action == "town_steward":
+		TownSteward.act(city, option_data)
 	elif action == "town_master":
 		TownMasters.act(city, option_data)
 	elif action == "common_call":
@@ -1870,7 +1872,7 @@ func pause_for_new_decision() -> bool:
 	var opened: int = town.decisions_opened
 	var is_new: bool = _decisions_seen >= 0 and opened > _decisions_seen
 	_decisions_seen = opened
-	if is_new and auto_pause_decisions:
+	if is_new and auto_pause_decisions and not TownSteward.is_kept(town):
 		simulation_clock.pause()
 		return true
 	return false

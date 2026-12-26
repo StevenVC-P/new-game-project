@@ -697,6 +697,13 @@ const WAY_OLD_DAYS: int = 2880
 const WAY_OLD_WORTH: float = 1.5
 const WAY_DRAWS_FAMILIES: int = 5
 const WAY_WORK_WEIGHT: float = 1.0
+# A family that keeps a town for the player (TownSteward): how many are offered, the hands that make a trade the
+# town's living, the letters kept, and what families feel: at the choice, and the keeper when it is dismissed.
+const STEWARD_CANDIDATES: int = 3
+const STEWARD_LIVING_FROM: int = 2
+const STEWARD_LETTERS: int = 8
+const STEWARD_WELCOME: float = 0.5
+const STEWARD_DISMISSED: float = 1.0
 # A master brought in (TownMasters). First guesses: docs/RESEARCH_QUESTIONS.md, 6 and 7. The years it promises, how
 # many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
 # the offer and the wait for a home last.
