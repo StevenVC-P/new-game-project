@@ -144,4 +144,6 @@ In the same 12 towns over four years of a leader (first town only, so no grants)
 
 **R6. Towns stand together** (`RealmGuard`). When a band or an army is on the road to one of the player's towns, any other near enough can send up to three fighters, from families that can spare someone. They take their town's best arms, eat its food on the way, and are missed at work until they are home. Whoever falls is lost to the family that sent them. The town they came to is closer to the player for it. One beaten while help stayed home remembers that. A town in danger itself, or kept by someone who takes no orders, sends no one.
 
+**Reaching a second town is rare in the runs** (2026-12-26, a commune on four sites, seven years). One of four towns founded another, just after its third year. One never grew to the 14 families it takes. One stood ready but for wood in 47 months. One shrank to 10 people by year 3, was too small in some months and had no one who would lead in the rest, and died. The stand-in never asks for wood with settlers in mind, as a player could, so this shows a hurdle, not yet a fault. The pair saw no raid in nearly four years, so fighters going to another town have been seen only in the test and in a staged raid in the real game.
+
 **Not built:** founding a town far off or under another crown, and marriages or hostages between ruling families.
