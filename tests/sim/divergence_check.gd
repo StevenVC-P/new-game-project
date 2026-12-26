@@ -98,6 +98,7 @@ extends SceneTree
 
 const TownBuildingCheck = preload("res://tests/sim/town_building_check.gd")
 const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
+const RealmPlay = preload("res://tests/sim/realm_play.gd")
 const Layouts = preload("res://tests/sim/residential_layouts.gd")
 const Invariants = preload("res://tests/sim/economy_invariants.gd")
 const ValueObserver = preload("res://tests/sim/value_observer.gd")
@@ -269,6 +270,8 @@ func run() -> void:
 						continue
 					var start: int = from + index
 					playing_label = "%s_%s_%s_%d" % [environment, condition, policy, start]
+					# Where its families would found another town (--meta=daughter_towns): the next site of the same land.
+					sister_site = (groups[environment] as Array)[(from + index) % (groups[environment] as Array).size()]
 					var result: Dictionary = play(site, start, condition, policy)
 					if repeat:
 						var again: Dictionary = play(site, start, condition, policy)
@@ -477,6 +480,8 @@ func lead_whole_world(city: City) -> void:
 	for key: String in GreatFamilies.get_table(city, "feuds").keys():
 		GreatFamilies.feast(city, key)
 
+var sister_site: Dictionary = {}
+
 func play(site: Dictionary, start: int, condition: String, policy: String) -> Dictionary:
 	var city: City = found(site, start)
 	city.influence.town_view = town_view
@@ -523,6 +528,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 	checker.watch(city)
 	var state: Dictionary = {"living": living, "acts": {}, "fingerprints": [], "short_days": 0, "first_year_short_days": 0, "tools_out_days": 0, "old_age": 0, "ids": city.households.map(func(h: Household) -> int: return h.id),
 		"departed": 0, "turned_away": int(city.resources.get("turned_away_households", 0)), "woods_start": count_woods(city), "commissioned": [], "day_ms": [], "memory_start": Performance.get_monitor(Performance.MEMORY_STATIC), "last_ms": Time.get_ticks_usec()}
+	var realm = RealmPlay.new(sister_site) if metas.has("daughter_towns") else null
+	state["realm"] = realm
 	var measured: Dictionary = {}
 	var attention = AttentionObserver.new() if attention_log != "" else null
 	var trace = Open1Trace.new() if open1_trace != "" or lead1_trace != "" else null
@@ -597,6 +604,14 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		if day == 300 and town.has_meta("reroll"):
 			town.founding_seed += 1
 		act_as_player(town, day, policy, state)
+		if realm != null:
+			realm.advance(town, day, func(made: City) -> void:
+				if metas.has("in_nation"):
+					var crown: WorldMapData.Kingdom = WorldMapData.Kingdom.new()
+					crown.id = 0
+					crown.name = "Realm"
+					NationCoin.join(made, int(sister_site["seed"]), crown)
+				Playstyles.set_the_world(made, int(sister_site["seed"])))
 		if town.has_meta("borrows") and day % 7 == 0:
 			borrow_when_short(town)
 		if town.has_meta("leads_whole") and day % 30 == 0:
@@ -665,6 +680,10 @@ static func hand_over(city: City, state: Dictionary) -> bool:
 		if city.has_meta("kept_" + charge):
 			if not TownSteward.is_kept(city):
 				var candidates: Array[Household] = TownSteward.get_candidates(city)
+				# Leaders of opposed views, for comparison (--meta=leader_common, leader_family): the best regarded who hold it.
+				for own: String in ["common", "family"]:
+					if city.has_meta("leader_" + own):
+						candidates.assign(TownRegard.get_ranked(city, city.households.size()).map(func(entry: Dictionary) -> Household: return entry["household"]).filter(func(h: Household) -> bool: return h.working_adults > 0 and TownSteward.get_view(h).get("own", "") == own))
 				if not candidates.is_empty() and TownSteward.appoint(city, candidates[0], charge):
 					note_act(state, "steward_sent")
 			return true
@@ -2007,6 +2026,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		m["home_crafts"] = city.households.filter(func(h: Household) -> bool: return SecondCraft.is_craft(h.secondary_activity)).size()
 		m["effort_stages"] = HouseholdEffort.count_stages(city)
 		m["ordered_reviews"] = int(city.influence.work_triggers.get(OccupationReview.ORDERED, 0))
+	if state.get("realm") != null:
+		m["daughter"] = state["realm"].measure(city)
 	if not city.steward.is_empty():
 		m["steward"] = city.steward.duplicate(true)
 		var keeper: Household = TownSteward.get_keeper(city)

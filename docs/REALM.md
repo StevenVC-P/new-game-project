@@ -62,4 +62,28 @@ Each ships off by default, and on with the whole world.
 
 ## Built
 
-Nothing yet.
+Code written on `feature/realm`, 2026-12-26. "Built" here means written with its test; each step is done only when its line above is met.
+
+**R0. Faster towns** (`feature/faster-towns`). A town of 56 families, alone on the machine: 402 ms a day before, 183 ms after the first round of work, and the same day for day. The second round isn't timed yet. The aim is 134 ms.
+
+**R1. A leader keeps a town** (`TownSteward`, `TownRule`). The player gives a town to a family of standing and asks one thing of it: do as you see fit, keep them fed, make it grow, hold it against all comers, or, once there is a second town, send home what you can. It rules by its own values, using only the player's own controls. A charge against its beliefs is followed by a loyal family and not by another, and its letter each season says which. An heir takes the post up. Dismissing a loved one costs trust.
+
+**R2. A second town** (`DaughterTown`).
+- **Who goes** is each family's choice: no house or workplace, hard months, a taste for risk, a friend or kin leading. A family with a good home stays. Ten families must stay behind, and four to six go.
+- **They are the same families there:** name, values, skills, wounds, trust, kin, and their memories of each other. A master's way goes with whoever holds it, and the card says so when the old town would lose it.
+- **Nothing is made from nowhere.** They take what they own, and the community gives the rest of what a founding needs. If it can't, they can't go.
+- **The leader keeps the new town** and the old one starts by sharing the food, wood and tools it can spare.
+- **Where:** within the neighbourhood of the first town, on land under the same crown. Farther regions and other crowns wait for R4.
+
+**R3. The realm** (`Realm`). Each founded town has a bond to the player, 0 to 100, moved monthly for reasons the page lists.
+
+| Draws it closer | Pulls it away |
+|---|---|
+| Carts from your other towns | Dues, by how much of its food they take |
+| People who trust you | People who don't, and families gone hungry |
+| A keeper its people like | A keeper they dislike, or one who answers to no one |
+| | Growing past 100 people |
+
+The player sets each town's dues at none, light (a twentieth of what it eats) or heavy (an eighth). A loyal keeper pays in full and its people may go short. Another pays only what the town can spare. Below 35 the town says it is uneasy. Below 20 it refuses to pay. After six months of that it goes its own way, and is the player's no longer. The regional map lists every town with its people, food, keeper and mood.
+
+**Not built:** a town asking for a leader of its own, fighters sent from one town to another, and R4.

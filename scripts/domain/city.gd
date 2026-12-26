@@ -104,6 +104,11 @@ var product_lines: Dictionary = {}
 var town_orders: Dictionary = {}
 # The family that keeps the town for the player (TownSteward): empty until one is sent.
 var steward: Dictionary = {}
+# The names settlers brought from the town they left (DaughterTown): {"head": {id: name}, "lineage": {origin id: name}}.
+# Empty in a town founded from nowhere.
+var carried_names: Dictionary = {}
+# A town founded from another, and its bond to the player's realm (Realm): empty in the first.
+var realm: Dictionary = {}
 # Where each household stood in `households` when last asked for (get_household_by_id). Not saved: only a first guess.
 var _household_at: Dictionary = {}
 # What families hold of each good between them, as last counted (TownLedger.get_shares_total). Not saved.

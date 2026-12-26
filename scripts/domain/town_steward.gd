@@ -22,10 +22,12 @@ const FREE: String = "free"
 const FED: String = "fed"
 const GROW: String = "grow"
 const HOLD: String = "hold"
-const CHARGES: Array[String] = [FREE, FED, GROW, HOLD]
-const CHARGE_NAMES: Dictionary = {FREE: "Do as you see fit", FED: "Keep them fed", GROW: "Make it grow", HOLD: "Hold it against all comers"}
+# Asked only where the player has another town (get_charges).
+const SEND: String = "send"
+const CHARGES: Array[String] = [FREE, FED, GROW, HOLD, SEND]
+const CHARGE_NAMES: Dictionary = {FREE: "Do as you see fit", FED: "Keep them fed", GROW: "Make it grow", HOLD: "Hold it against all comers", SEND: "Send home what you can"}
 # What each asks of the five questions.
-const CHARGE_ASKS: Dictionary = {FREE: {}, FED: {"good": "security"}, GROW: {"good": "growth", "belong": "anyone"}, HOLD: {"outsiders": "arm"}}
+const CHARGE_ASKS: Dictionary = {FREE: {}, FED: {"good": "security"}, GROW: {"good": "growth", "belong": "anyone"}, HOLD: {"outsiders": "arm"}, SEND: {"outsiders": "trade"}}
 # What a family holds to, and which way it leans on each question.
 const LEANS: Dictionary = {
 	"own": {"common": ["sharing", "common_stores", "communal_labor", "charitable"], "family": ["private_holdings", "acquisitive", "landholding", "solitary", "each_to_their_own"]},
@@ -116,6 +118,9 @@ static func get_answers(city: City, household: Household, charge: String) -> Dic
 			answers[question] = CHARGE_ASKS[charge][question]
 	return answers
 
+static func get_charges(city: City) -> Array:
+	return CHARGES.filter(func(charge: String) -> bool: return charge != SEND or not SisterTowns.get_towns(city).is_empty())
+
 # --- Sending one ----------------------------------------------------------------------------------------------------
 
 static func get_candidates(city: City) -> Array[Household]:
@@ -199,6 +204,8 @@ static func advance_day(city: City) -> void:
 		keeper = find_heir(city, int(city.steward["id"]))
 		if keeper == null:
 			vacate(city, "No one is left to keep the town, and it looks to you again.")
+			# The player hears at once: this stops the clock as a petition does (main.pause_for_new_decision).
+			city.decisions_opened += 1
 			return
 		var charge: String = str(city.steward["charge"])
 		take_post(city, keeper, charge)
@@ -212,6 +219,7 @@ static func advance_day(city: City) -> void:
 	var note: Callable = func(kind: String) -> void: count(city, kind)
 	if council:
 		move_compact(city, answers)
+		deal_with_sisters(city, answers)
 	if today % 7 == 0:
 		TownRule.act(city, today, style, note)
 	else:
@@ -260,6 +268,28 @@ static func move_compact(city: City, answers: Dictionary) -> void:
 			TownCompact.change_rate(city, category, int(signf(gap)))
 			count(city, "compact_up" if gap > 0.0 else "compact_down")
 
+# How it deals with the player's other towns: asked to send home what it can, and willing, it shares everything it can
+# spare. Left to itself, one that holds with trade sells, one that holds with sharing or taking people in shares food,
+# wood and tools, and the rest send nothing.
+static func get_sister_deal(city: City, town: Dictionary, answers: Dictionary) -> Dictionary:
+	var outsiders: String = str(answers.get("outsiders", ""))
+	if city.steward["charge"] == SEND and outsiders == "trade":
+		return {"how": SisterTowns.SHARE, "what": SisterTowns.EVERYTHING}
+	if outsiders == "trade" and bool(town["buys"]):
+		return {"how": SisterTowns.SELL, "what": SisterTowns.EVERYTHING}
+	if outsiders != "apart" and (answers.get("own", "") == "common" or answers.get("belong", "") == "anyone"):
+		return {"how": SisterTowns.SHARE, "what": SisterTowns.NEEDS}
+	return {"how": SisterTowns.NONE}
+
+static func deal_with_sisters(city: City, answers: Dictionary) -> void:
+	for town: Dictionary in SisterTowns.get_towns(city):
+		var now: Dictionary = SisterTowns.get_deal(city, town["key"])
+		var wanted: Dictionary = get_sister_deal(city, town, answers)
+		if now["how"] != wanted["how"]:
+			count(city, "sister_" + str(wanted["how"]))
+		if now["how"] != wanted["how"] or now["what"] != wanted.get("what", now["what"]):
+			SisterTowns.change_deal(city, town["key"], wanted)
+
 # --- Its letters -----------------------------------------------------------------------------------------------------
 
 # What each act was, for the letter: [singular, plural].
@@ -272,6 +302,9 @@ const ACTS: Dictionary = {
 	"compact_down": ["left families more of what they make", "left families more of what they make"],
 	"militia": ["called out the militia", "called out the militia %d times"],
 	"master_sent_for": ["sent for a master", "sent for %d masters"],
+	"sister_share": ["began sharing with your other towns", "began sharing with your other towns"],
+	"sister_sell": ["began selling to your other towns", "began selling to your other towns"],
+	"sister_none": ["stopped sending anything to your other towns", "stopped sending anything to your other towns"],
 	"speaker": ["named a Speaker", "named %d Speakers"],
 	"woods_rule": ["set a rule for the woods", "set rules for the woods"],
 	"fields_rule": ["set a rule for the fields", "set rules for the fields"],
@@ -307,6 +340,13 @@ static func write_letter(city: City, keeper: Household, answers: Dictionary) -> 
 			lines.append("You asked otherwise, but we will %s. It is what we hold to." % WOULD[question][own])
 		else:
 			lines.append("We would rather %s. We do as you ask." % WOULD[question][own])
+	for town: Dictionary in SisterTowns.get_towns(city):
+		var deal: Dictionary = SisterTowns.get_deal(city, town["key"])
+		if float(deal["sent"]) + float(deal["got"]) >= 1.0:
+			lines.append("Of late, dues aside, we gave %s %d food's worth, and were given %d." % [town["name"], roundi(float(deal["sent"])), roundi(float(deal["got"]))])
+	if Realm.is_held(city) and float(city.realm.get("paid", 0.0)) >= 1.0:
+		lines.append("We paid you %d food's worth in dues." % roundi(float(city.realm["paid"])))
+		city.realm["paid"] = 0.0
 	var short: int = city.households.filter(func(h: Household) -> bool: return h.short_days_this_month > 0).size()
 	var days: int = floori(TownRule.get_food_days(city))
 	lines.append("There are %d of us, and food for %d days%s." % [city.get_total_population(), days, "" if short == 0 else "; %s went hungry this month" % TownPetitions.plural(short, "family", "families")])
@@ -329,6 +369,8 @@ static func act(city: City, option: Dictionary) -> void:
 			set_charge(city, str(option["charge"]))
 		"dismiss":
 			dismiss(city)
+		"keep":
+			city.steward["news"] = ""
 
 static func button(text: String, what: Dictionary) -> Dictionary:
 	return {"text": text, "action": {"action": "town_steward"}.merged(what)}
@@ -356,6 +398,12 @@ static func get_blocks(city: City) -> Array:
 			blocks.append({"kind": "card", "title": FamilyNames.get_full(city, candidate), "lines": [describe_view(candidate), "%d would welcome it, %d would not." % [opinion["for"], opinion["against"]]], "buttons": [button("Give it the town", {"do": "appoint", "id": candidate.id})]})
 	return blocks
 
+# For the first page (SidebarOverviewPage.get_attention): the last who could keep the town is gone.
+static func get_warnings(city: City) -> Array[Dictionary]:
+	if is_kept(city) or str(city.steward.get("news", "")) == "":
+		return []
+	return [{"priority": 72, "title": "No one keeps the town", "lines": [str(city.steward["news"]), "Until you send another family, what it asks waits for you."], "buttons": [{"text": "Choose a family", "action": {"action": "show_tab", "tab": "community"}}, button("Keep it yourself", {"do": "keep"})]}]
+
 static func get_keeper_card(city: City, keeper: Household) -> Dictionary:
 	var charge: String = str(city.steward["charge"])
 	var lines: Array = [describe_view(keeper)]
@@ -370,7 +418,7 @@ static func get_keeper_card(city: City, keeper: Household) -> Dictionary:
 		lines.append("Its last letter, %d days ago:" % (city.construction.day - int(letters.back()["day"])))
 		lines.append_array(letters.back()["lines"])
 	var buttons: Array = []
-	for other: String in CHARGES:
+	for other: String in get_charges(city):
 		if other != charge:
 			buttons.append(button(CHARGE_NAMES[other], {"do": "charge", "charge": other}))
 	buttons.append(button("Keep the town yourself", {"do": "dismiss"}))

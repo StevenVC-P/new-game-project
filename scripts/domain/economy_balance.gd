@@ -704,6 +704,30 @@ const STEWARD_LIVING_FROM: int = 2
 const STEWARD_LETTERS: int = 8
 const STEWARD_WELCOME: float = 0.5
 const STEWARD_DISMISSED: float = 1.0
+# Founding a town from another (DaughterTown): the families that must stay behind, the fewest that can found one (the
+# most is FOUNDING_FAMILIES), and how much leading one draws a family.
+const DAUGHTER_KEEPS: int = 10
+const DAUGHTER_LEAST: int = 4
+const DAUGHTER_OFFICE: float = 1.0
+# A town's bond to the player's realm (Realm), 0 to 100: where it starts and drifts back to, below what it is uneasy,
+# breaks with the player, or is devoted above; the months it refuses before it goes. Dues are a part of a month's food.
+# The rest is what a month of each thing does to the bond. First guesses.
+const REALM_BOND_START: float = 60.0
+const REALM_UNEASY: float = 35.0
+const REALM_BREAKS: float = 20.0
+const REALM_DEVOTED: float = 80.0
+const REALM_PATIENCE: int = 6
+const REALM_DUES: Dictionary = {"none": 0.0, "light": 0.05, "heavy": 0.125}
+const REALM_DUES_FELT: float = 25.0
+const REALM_HELP_FELT: float = 15.0
+const REALM_HELP_MOST: float = 3.0
+const REALM_HUNGER_FELT: float = 5.0
+const REALM_TRUST_FELT: float = 0.75
+const REALM_KEEPER_FELT: float = 1.5
+const REALM_OWN_RULE_FELT: float = 0.3
+const REALM_STANDS_ALONE: int = 100
+const REALM_SIZE_FELT: float = 0.5
+const REALM_FADES: float = 0.03
 # A master brought in (TownMasters). First guesses: docs/RESEARCH_QUESTIONS.md, 6 and 7. The years it promises, how
 # many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
 # the offer and the wait for a home last.
