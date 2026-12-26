@@ -423,8 +423,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 .\scripts\dev\godot_run.ps1 tests/visual/realm_capture.gd -Windowed -ScriptArgs "<output_dir>"
 .\scripts\dev\godot_run.ps1 tests/visual/foreign_capture.gd -Windowed -ScriptArgs "<output_dir>"
 
-# Two towns of one realm for some years, by dues; twenty years among other nations, with treaties, without, and false
-.\scripts\dev\godot_run.ps1 tests/sim/realm_play.gd -ScriptArgs "--meta=daughter_towns,dues_light" -Filter PLAY
+# Two towns of one realm for some years, by dues, with fighters sent between them (tests/sim/realm_play.gd); twenty years among other nations, with treaties, without, and false
+.\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=forested --from=4 --starts=1 --years=6 --meta=product_lines,in_nation,stewards,daughter_towns,dues_light,stand_together --policies=style_commune@land" -Filter DIV
 .\scripts\dev\godot_run.ps1 tests/sim/foreign_play.gd -Filter PLAY
 
 # Town interface screenshots at 1920x1080 and 1366x768: each page, a family selected, a tool placed, the community priority,

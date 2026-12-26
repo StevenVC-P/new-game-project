@@ -332,6 +332,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			else:
 				buttons.append({"text": "Pay them to go: %d %s" % [int(tribute["amount"]), tribute["good"]], "action": {"action": "train", "buy_off": true}})
 				lines.append("Paid, they go and no one is hurt. Other bands will hear of it for a year, and proud families will be ashamed.")
+		RealmGuard.add_help(city, lines, buttons)
 		var besieged: bool = TownFront.is_besieged(city)
 		if besieged:
 			lines[0] = "%d soldiers of %s will be here in %d day%s." % [city.defense.raid_strength, TownFront.get_siege(city)["name"], days, "" if days == 1 else "s"]
@@ -339,7 +340,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			if not bool(TownFront.get_siege(city)["rising"]):
 				buttons.append({"text": "Open the gates", "action": {"action": "train", "front": "surrender"}})
 		cards.append(make_card(95, SP.TONE_ALERT, "An army marches on the town" if besieged else "Bandits on the road", lines, buttons))
-	for word: Dictionary in TownFront.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city) + Realm.get_warnings(city) + ForeignAffairs.get_warnings(city) + TownSteward.get_warnings(city):
+	for word: Dictionary in TownFront.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city) + Realm.get_warnings(city) + RealmGuard.get_warnings(city) + ForeignAffairs.get_warnings(city) + TownSteward.get_warnings(city):
 		cards.append(make_card(int(word["priority"]), SP.TONE_ALERT if int(word["priority"]) > 90 else SP.TONE_CAUTION, word["title"], word["lines"], word["buttons"]))
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():

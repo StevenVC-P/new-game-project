@@ -769,6 +769,14 @@ const REALM_OWN_RULE_FELT: float = 0.3
 const REALM_STANDS_ALONE: int = 100
 const REALM_SIZE_FELT: float = 0.5
 const REALM_FADES: float = 0.03
+# One town's fighters standing with another (RealmGuard): what it does to the bond and to trust in the town they came
+# to, in one beaten while others could have come, and in one that loses a fighter so. The days its news is shown.
+const GUARD_CAME_BOND: float = 8.0
+const GUARD_CAME_TRUST: float = 0.25
+const GUARD_ABANDONED_BOND: float = 10.0
+const GUARD_LOST_BOND: float = 3.0
+const GUARD_LOST_TRUST: float = 1.0
+const GUARD_TALE_DAYS: int = 15
 # A master brought in (TownMasters). First guesses: docs/RESEARCH_QUESTIONS.md, 6 and 7. The years it promises, how
 # many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
 # the offer and the wait for a home last.

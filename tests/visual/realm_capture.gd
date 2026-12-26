@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Screenshots of sending settlers, choosing where they go, the new town and the realm's page, in the real game
-# (docs/REALM.md, R2 and R3), through the actions the buttons send; and that a realm of two saves and loads. Needs a
+# (docs/REALM.md, R2 and R3), of its people asking for another keeper and of fighters sent to it (R5 and R6), through the actions the buttons send; and that a realm of two saves and loads. Needs a
 # window:
 #
 #   .\scripts\dev\godot_run.ps1 tests/visual/realm_capture.gd -Windowed -ScriptArgs "<output_dir>"
@@ -86,8 +86,37 @@ func run() -> void:
 	check(made.realm["dues"] == "light", "its dues can be set")
 	await page("new_town", "community")
 	await page("new_town_trade", "trade")
+	# Its families ask for another keeper, and a band is on the road to it (R5 and R6), as if both had come about.
+	var other: Household = TownSteward.get_candidates(made).front()
+	made.steward["claim"] = {"id": other.id, "until": made.construction.day + EconomyBalance.CLAIM_WAITS}
+	made.steward["claims"] = 1
+	made.defense.raid_day = made.construction.day + 8
+	made.defense.raid_strength = 3
+	made.defense.raid_kind = "outlaws"
+	main.auto_pause_decisions = true
+	main.simulation_clock.is_paused = false
+	main.run_simulation_day()
+	check(main.simulation_clock.is_paused, "a town in danger stops the clock")
+	await page("asked_and_threatened", "overview")
 	main.selected_city_index = main.cities.find(town)
 	await page("old_town", "overview")
+	var calls: Array[Dictionary] = RealmGuard.get_warnings(town)
+	check(not calls.is_empty() and not (calls[0]["buttons"] as Array).is_empty(), "the first town can send fighters: %s" % [calls])
+	if not calls.is_empty() and not (calls[0]["buttons"] as Array).is_empty():
+		main.apply_city_action(calls[0]["buttons"][0]["action"])
+	check(not RealmGuard.get_guests(made).is_empty(), "they have gone")
+	main.selected_city_index = main.cities.find(made)
+	main.apply_city_action({"action": "town_steward", "do": "claim_yes"})
+	check(TownSteward.get_keeper(made) == other, "the town has the keeper it asked for")
+	await page("answered", "overview")
+	for day in range(12):
+		main.run_simulation_day()
+	check(RealmGuard.get_guests(made).is_empty() and (town.realm.get("lent", []) as Array).is_empty(), "and the fighters are home: %s" % [town.realm.get("tale", {})])
+	main.apply_city_action({"action": "town_steward", "do": "grant_town"})
+	check(KeeperClaims.get_grant(made) == KeeperClaims.TOWN, "the town names its own keeper now")
+	await page("granted", "community")
+	main.selected_city_index = main.cities.find(town)
+	await page("home_again", "overview")
 	main.try_return_to_region(Vector2.ZERO)
 	await shot("realm_map")
 	var state: Dictionary = bytes_to_var(var_to_bytes(GameState.capture(main)))

@@ -1495,6 +1495,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		ForeignAffairs.act(city, option_data)
 	elif action == "realm":
 		Realm.act(city, option_data)
+	elif action == "realm_guard":
+		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "send_settlers":
 		send_settlers(int(option_data["id"]))
 	elif action == "town_steward":
@@ -1980,6 +1982,9 @@ func run_simulation_day():
 		if city.should_tick_simulation():
 			city.day_of_year = world_calendar.get_day_of_year()
 			city.tick()
+	# A town of the player's newly in danger, that another could stand with, stops the clock wherever they are looking.
+	if RealmGuard.advance_day(get_town_places()) and auto_pause_decisions:
+		simulation_clock.pause()
 
 	apply_trade_routes()
 	for city: City in cities:
