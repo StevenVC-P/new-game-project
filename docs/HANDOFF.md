@@ -2,11 +2,17 @@
 
 What is true right now. Durable detail lives in the linked docs, and past milestones are in git history and each design doc's log. Update this when a milestone closes.
 
-*Last updated: 2026-12-25, evening (the first four items below; the rest is from 2026-12-14).* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
+*Last updated: 2026-12-26 (the first item below; the next four are from 2026-12-25, the rest from 2026-12-14).* `develop` holds the 2026-11-27 sprint and the cities milestones below; gate 101 of 101 at 1acbe44 (C2c). The owner merged `develop` into `main` on GitHub (PR #1, 6507b01): `main` there is `develop` as pushed on 2026-12-13 (318f877). The merges since (C2b, ore towns, the token budget, the owner's calls, C3b, C2c) wait for the owner's next push. The main folder checks out `develop` for the playtest; local `main` is behind GitHub's.
 
 ## Next Session Starts Here
 
-0. **Start here: town trades** (2026-12-25; built on the item below, under the owner's creative control). In `develop`, not pushed, not played. Off by default; on with "The whole world". Three things, the last two on the Trade page:
+0. **Start here: a realm of many towns** (2026-12-26; the owner: many cities and regions, local leaders, foreign relations, trade near and far). The design, its order (R0 to R4) and what is built: `docs/REALM.md`.
+   - **R0, faster towns: done**, in `develop`, not pushed. A 56-family town, alone on the machine: 402 ms a day to 131, ending in the same state (531288758). `tests/sim/town_bench.gd` measures it, and `--check` proves shared figures are never stale. Towns to bench are written by `--meta=keep_town`.
+   - **R1 to R3, on `feature/realm`** (worktree `ngg-realm`): a family keeps a town for the player, families found a second town, and a town can be lost. Merge on a green gate. Still to run: leaders of opposed views against the same towns played and left alone (`--meta=stewards,kept_free,leader_common` or `leader_family`; `left_alone`).
+   - **Hungry families, on `feature/hungry-families`** (`docs/HUNGRY_FAMILIES.md`): two fixes, being measured in four arms (logs labelled `hm-<arm>-<land>`, and `hm-<arm>-balanced2` for what a restart cut short). Its pass table decides; each fix passes or fails by itself.
+   - **Deadly land:** the founding window says so when a site has under three years of firewood and room to feed fewer than twice the founders (`SiteSurvey.is_deadly`). All 64 towns tried on four such sites died.
+
+0. **Town trades** (2026-12-25; built on the item below, under the owner's creative control). In `develop`, not pushed, not played. Off by default; on with "The whole world". Three things, the last two on the Trade page:
    - **A second craft at home**, and **the town's order**: the community promises to buy a good for a time, and pays (`docs/TOWN_TRADES_PROPOSAL.md`, T0 and T1).
    - **Bringing in a master** (`docs/MASTERS_AND_WAYS.md`, with what was checked and the numbers). A master holds a way of its craft that practice doesn't give. The player decides who may learn it: one family, anyone, or no one. It lives in families, can become the town's tradition, and dies with its last holder.
    - **Known weak spot:** a small hungry town that gets its master late mostly loses it again (3 of 5). Every number is a first guess.
