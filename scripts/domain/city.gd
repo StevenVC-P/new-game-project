@@ -102,6 +102,10 @@ var iron_line_stage: int = 0
 var product_lines: Dictionary = {}
 # The town's order to its families (TownOrders): empty until chosen.
 var town_orders: Dictionary = {}
+# Where each household stood in `households` when last asked for (get_household_by_id). Not saved: only a first guess.
+var _household_at: Dictionary = {}
+# What families hold of each good between them, as last counted (TownLedger.get_shares_total). Not saved.
+var _share_totals: Dictionary = {}
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
 # The player's calls on the families' stores (CommonCall): empty until one is answered.
@@ -1194,10 +1198,14 @@ func get_available_neutral_workers() -> int:
 	return max(0, neutral_workers)
 
 func get_household_by_id(household_id: int) -> Household:
-	for household: Household in households:
-		if household.id == household_id:
-			return household
-
+	# Where it stood last time, if it still stands there (R0).
+	var last: int = int(_household_at.get(household_id, -1))
+	if last >= 0 and last < households.size() and households[last].id == household_id:
+		return households[last]
+	for index: int in range(households.size()):
+		if households[index].id == household_id:
+			_household_at[household_id] = index
+			return households[index]
 	return null
 
 func get_household_for_building_id(building_id: int) -> Household:

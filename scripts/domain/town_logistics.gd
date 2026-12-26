@@ -522,11 +522,27 @@ static func center_tile(origin: Vector2i, size: Vector2i) -> Vector2i:
 # reachable.
 func nearest_store(from: Vector2i) -> Dictionary:
 	var best: Dictionary = {"tile": Vector2i(-1, -1), "effort": INF, "route": []}
-	for store: Vector2i in get_store_tiles():
-		var found: Dictionary = route_between(from, store)
-		if float(found["effort"]) < float(best["effort"]):
-			best = {"tile": store, "effort": found["effort"], "route": found["route"]}
+	# The likeliest first, and none that could not be nearer than one already found, were its whole way a road (R0). Of
+	# two as near, the first of the town's stores, as if each had been tried in turn.
+	var stores: Array[Vector2i] = get_store_tiles()
+	var order: Array = range(stores.size())
+	var least: Array = stores.map(func(store: Vector2i) -> float: return get_least_effort(from, store))
+	order.sort_custom(func(a: int, b: int) -> bool: return least[a] < least[b] or (least[a] == least[b] and a < b))
+	var chosen: int = stores.size()
+	for index: int in order:
+		if float(least[index]) * 0.999 > float(best["effort"]):
+			break
+		var found: Dictionary = route_between(from, stores[index])
+		if float(found["effort"]) < float(best["effort"]) or (float(found["effort"]) == float(best["effort"]) and index < chosen and not is_inf(float(found["effort"]))):
+			best = {"tile": stores[index], "effort": found["effort"], "route": found["route"]}
+			chosen = index
 	return best
+
+# What the way between two tiles costs at the very least: straight there, all of it road.
+func get_least_effort(from: Vector2i, to: Vector2i) -> float:
+	var apart: Vector2i = (tile_cell(to) - tile_cell(from)).abs()
+	var across: int = mini(apart.x, apart.y)
+	return cheapest_effort() * (CELL_DIAGONAL_STEP * across + CELL_STEP * (maxi(apart.x, apart.y) - across))
 
 func refresh_cache() -> void:
 	if cache_version == routes_version:
