@@ -569,7 +569,7 @@ func test_the_mine_rests_without_use() -> void:
 	_check(season > 0 and int(city.resources["ore"]) == season + FamilyInitiative.NO_USE_STOCK, "with one it digs on to a season's use beyond that: %d, season %d" % [int(city.resources["ore"]), season])
 	_check(IronLine.limit_digging(city, 4) == 0, "and then rests")
 	# The same ore, all the miner's own: the bloomery can draw none of it, so the mine digs on.
-	city.households[0].stores_share[IronLine.ORE] = int(city.resources["ore"])
+	TownLedger.set_share(city.households[0], IronLine.ORE, int(city.resources["ore"]))
 	_check(TownLedger.get_community(city, IronLine.ORE) == 0 and IronLine.limit_digging(city, 4) == 4, "ore stranded in the miner's share doesn't stop the mine")
 	city.unassign_building_worker(city.buildings.find(bloomery))
 	_check(IronLine.limit_digging(city, 4) == 0, "the bloomery's family gone, it rests again")
