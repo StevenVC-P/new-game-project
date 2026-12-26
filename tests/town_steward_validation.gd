@@ -55,13 +55,13 @@ func test_its_view() -> bool:
 	hold(household, {"sharing": 2, "martial": 1, "clannish": 1})
 	var view: Dictionary = TownSteward.get_view(household)
 	_check(view == {"own": "common", "belong": "ours", "outsiders": "arm"}, "what it holds to is how it would rule: %s" % [view])
-	hold(household, {"sharing": 1, "acquisitive": 1})
+	hold(household, {"sharing": 1, "private_holdings": 1})
 	_check(not TownSteward.get_view(household).has("own"), "torn both ways, it takes no side")
 	for question: String in TownSteward.LEANS:
 		for answer: String in TownSteward.LEANS[question]:
 			_check((TownRule.QUESTIONS[question] as Dictionary).has(answer) and TownSteward.WOULD[question].has(answer), "%s=%s is an answer a player can give" % [question, answer])
 			for value: String in TownSteward.LEANS[question][answer]:
-				_check(value in ["road", "shield"] or CultureValues.get_category_of(value) != "", "families can hold to " + value)
+				_check(CultureValues.get_category_of(value) != "", "families can hold to " + value)
 	return true
 
 func test_the_charge() -> bool:

@@ -28,11 +28,11 @@ const CHARGE_NAMES: Dictionary = {FREE: "Do as you see fit", FED: "Keep them fed
 const CHARGE_ASKS: Dictionary = {FREE: {}, FED: {"good": "security"}, GROW: {"good": "growth", "belong": "anyone"}, HOLD: {"outsiders": "arm"}}
 # What a family holds to, and which way it leans on each question.
 const LEANS: Dictionary = {
-	"own": {"common": ["sharing", "common_stores", "communal_labor", "mutual_aid", "egalitarian"], "family": ["private_holdings", "acquisitive", "landholding", "solitary", "respect_for_holdings"]},
-	"decide": {"families": ["self_governing", "free_spirited", "egalitarian", "negotiation"], "office": ["hierarchical", "lawful", "deferential", "traditionalist"]},
-	"belong": {"anyone": ["welcoming", "cosmopolitan", "charitable", "adaptable"], "ours": ["clannish", "insular", "rooted", "close_knit"]},
-	"good": {"growth": ["acquisitive", "hopeful", "reformist", "many_children", "monument_makers", "surging"], "security": ["thrifty", "steady", "fatalistic", "austere", "simple_living", "stewardship"]},
-	"outsiders": {"trade": ["coin_minded", "cosmopolitan", "fair_dealers", "hagglers", "road", "peaceable"], "apart": ["insular", "old_ways", "self_reliant"], "arm": ["martial", "defenders", "conquerors", "honor_bound", "shield"]},
+	"own": {"common": ["sharing", "common_stores", "communal_labor", "charitable"], "family": ["private_holdings", "acquisitive", "landholding", "solitary", "each_to_their_own"]},
+	"decide": {"families": ["self_governing", "free_spirited", "egalitarian"], "office": ["hierarchical", "lawful", "deferential", "traditionalist"]},
+	"belong": {"anyone": ["welcoming", "cosmopolitan", "charitable", "adaptable"], "ours": ["clannish", "insular", "rooted", "proud", "close_knit"]},
+	"good": {"growth": ["acquisitive", "daring", "hopeful", "reformist", "many_children", "monument_makers"], "security": ["thrifty", "steady", "fatalistic", "cautious", "austere", "simple_living"]},
+	"outsiders": {"trade": ["coin_minded", "cosmopolitan", "fair_dealers", "hagglers", "road", "peaceable"], "apart": ["insular", "old_ways", "self_reliant"], "arm": ["martial", "defenders", "conquerors", "shield"]},
 }
 const AXIS_LEANS: Dictionary = {"decide": [HouseholdCharacter.ASSERTIVENESS, "office", "families"], "good": [HouseholdCharacter.RISK, "growth", "security"]}
 const WOULD: Dictionary = {
@@ -257,7 +257,7 @@ static func move_compact(city: City, answers: Dictionary) -> void:
 	for category: String in TownCompact.CATEGORIES:
 		var gap: float = wanted - float(city.compact[category])
 		if absf(gap) >= EconomyBalance.COMPACT_RATE_STEP - 0.001:
-			TownCompact.change_rate(city, category, signi(gap))
+			TownCompact.change_rate(city, category, int(signf(gap)))
 			count(city, "compact_up" if gap > 0.0 else "compact_down")
 
 # --- Its letters -----------------------------------------------------------------------------------------------------
@@ -303,7 +303,7 @@ static func write_letter(city: City, keeper: Household, answers: Dictionary) -> 
 	var charge: String = str(city.steward["charge"])
 	for question: String in get_quarrel(keeper, charge):
 		var own: String = str(get_view(keeper)[question])
-		if answers[question] == own:
+		if str(answers.get(question, own)) == own:
 			lines.append("You asked otherwise, but we will %s. It is what we hold to." % WOULD[question][own])
 		else:
 			lines.append("We would rather %s. We do as you ask." % WOULD[question][own])
