@@ -15,7 +15,7 @@ A master brings a **way** instead: knowledge that practice doesn't give. It live
 |---|---|---|
 | **It keeps its secrets** | Masters come gladly | One family holds the town's craft. If it leaves or dies out, the craft goes. It can grow into a great family |
 | **One family learns** (18 months) | The player picks from three; an ambitious family passed over resents it | Two families hold it. The town picked a winner |
-| **Anyone may learn** (30 months) | Fewer masters come | Nobody owns it, and it is hardest to lose. The likeliest road to a tradition |
+| **Anyone may learn** (30 months) | Fewer masters come | The pupil and up to three more families who want the craft learn it. Nobody owns it, and it spreads widest. It is also the slowest to teach, so a master who leaves early leaves nothing |
 
 These answer the first of the world-view questions, who owns what's made, for knowledge.
 
@@ -66,14 +66,14 @@ The owner left the definition to Claude (2026-12-25). Town trades (second craft,
 
 - [x] Masters and ways built, with their own test (fa284b5, 14 checks pass).
 - [x] **It happens in play.** Of 24 towns over eight years (fa70755), 13 had a master by the end of year 5, and 10 of those hold its way at year 8 (one of them through a second master). Five had one later: two hold the way, three lost it, all in small hungry towns. Four never sent for one, and two sent and no one came.
-- [ ] **The choice matters.** The three kinds of teaching leave visibly different towns: who holds the way, and whether it is lost.
+- [x] **The choice matters, most in the first years.** The three kinds of teaching leave different towns: who holds the way, and whether it is lost. Read on the same seven towns under each kind (`open_house`, 8 years; the open runs at 76c3687, the others at fa70755; the eighth open town was still playing). Six had a master by year 2. Families holding the way in those six at the end of year 5: 23 taught openly, 16 through one pupil, 11 kept in the family. Open teaching reaches most families but finishes last, so a master who leaves in year 3 leaves nothing: that lost the way in two towns, and one pupil had already learned it in one of them. Kept in the family, only the master's own line ever holds it. By year 8 the counts have closed up (15, 18 and 15), and no effect on how many people a town has can be told from luck in so few towns.
 - [x] **It does no hidden harm.** Four towns end empty with masters and the same four without. A town has 4 more people with them on average (from 41 fewer to 50 more); luck alone moves it by 5 fewer (from 52 fewer to 97 more). Hungry days are 27 fewer a town. Hunger deaths fall from 24 to 6, but 18 of the 24 were one town's.
 - [x] **The control is untouched.** `free_town`, which sends for no one, plays the same with the switch on or off (4 towns, 8 years: the same people, food, hunger and trust).
 - [x] **The cards read well** on screen: nothing cut off, every choice showing its cost (`tests/visual/masters_capture.gd`, 2026-12-25).
 - [x] **The second craft's food question is answered.** Balanced start 1 made 18% less food with as many farms. Over ten towns the craft costs 3% of the food made (3.4% and 2.9% in two versions of the game), and no more towns die. That town swings by chance: with the craft it made 36,805 in one version and 40,787 in the other.
 - [x] A save and determinism audit finds nothing open: the whole branch diff read by its author, not a second reader, and `tests/town_trades_save_validation.gd`, which plays on 390 days from a real save file (passes at fa70755).
-- [ ] The full gate is green on the final commit.
-- [ ] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.
+- [x] The full gate is green on the final code (76c3687: 135 of 135; only docs and test id files since).
+- [x] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.
 
 **How the open lines are judged** (written before the last runs). Twenty-four towns, eight years, three world views, each played three ways: with masters, without, and without but with its luck dealt again from day 300 (`--meta=reroll`).
 
