@@ -1144,6 +1144,7 @@ func tick():
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
 	FamilyCarts.advance_day(self)
+	NeighboursCart.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
@@ -1781,7 +1782,9 @@ func get_work_time_factor(building: Building) -> float:
 	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
-	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water)
+	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
+	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
+	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water - search)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.

@@ -593,6 +593,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		if c2_watch:
 			c2_observe(town, state)
+		# Why families went hungry today (docs/HUNGRY_FAMILIES.md; reads only).
+		HungerWatch.observe_day(town, day)
 		# Chance alone: the same town, its luck dealt again from here (--meta=reroll), to judge other differences by.
 		if day == 300 and town.has_meta("reroll"):
 			town.founding_seed += 1
@@ -1991,6 +1993,8 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		m["craft_ways"] = CraftWays.get_ways(city).duplicate(true)
 		m["ways_lost"] = (city.product_lines.get(CraftWays.LOST, {}) as Dictionary).duplicate(true)
 		m["left_for_work"] = int(city.resources.get("left_for_work_households", 0))
+	if HungerWatch.is_on(city):
+		m["hunger_watch"] = HungerWatch.get_summary(city)
 	m["trust_why"] = city.social.trust_by_source.duplicate(true)
 	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))

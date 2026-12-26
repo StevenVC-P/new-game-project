@@ -410,6 +410,17 @@ const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "veget
 # a town with the lines off is saved exactly as before.
 const LINE_FOODS: Array[String] = ["fruit", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish"]
 
+# Hungry families look for food (FoodSearch): the share of a day it takes, what a family of two workers finds in a
+# full day where the land is good, each season's part of that (spring, summer, autumn, winter), the woods tiles one
+# family can look over, a water tile's worth in those, and the days of food it wants before it stops. Set before any
+# comparison: a full day finds what a fisher's hut makes by hand and half as much again, so half a day feeds two of a
+# family of four in summer and hardly one in winter.
+const FOOD_SEARCH_SHARE: float = 0.5
+const FOOD_SEARCH_PER_DAY: float = 2.0
+const FOOD_SEARCH_SEASON: Array[float] = [0.7, 1.0, 1.2, 0.4]
+const FOOD_SEARCH_TILES: float = 40.0
+const FOOD_SEARCH_WATER_WORTH: float = 2.0
+const FOOD_SEARCH_KEEP_DAYS: float = 10.0
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
@@ -631,6 +642,10 @@ const FAMILY_CART_OWN_DAYS: float = 40.0
 const FAMILY_CART_TOWN_DAYS: float = 30.0
 const FAMILY_CART_WORTH: float = 150.0
 const FAMILY_CART_LEAST: int = 15
+# Hungry neighbours' cart, bought with their coins (NeighboursCart): the days of food each pays for, and the least worth
+# the road.
+const NEIGHBOURS_CART_DAYS: float = 30.0
+const NEIGHBOURS_CART_LEAST: int = 10
 # Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1
