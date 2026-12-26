@@ -1,6 +1,6 @@
 # Hungry families beside full larders
 
-**Status:** started 2026-12-26 on `feature/hungry-families`. Nothing built. This page was written before any trace or run, so the bar can't move to fit the results.
+**Status (2026-12-26):** traced, and two fixes built on `feature/hungry-families`, off by default. The 48-town measure is next. The problem, the steps and the pass table were written before any trace or run, so the bar can't move to fit the results.
 
 ## The problem
 
@@ -21,16 +21,41 @@ Follow every family that goes hungry in six towns: four that die and two that li
 
 **Done when** each hungry family-month is put down to one cause, and the causes are ranked: *no food in the town*, *food held back by the 60 days*, *nothing to sell*, *goods held back*, *chose other work while hungry*, *wanted food work and couldn't get it*. The largest cause is fixed first. If most of it is *no food in the town*, trade isn't the answer.
 
+### What the trace found (2026-12-26)
+
+Seven towns, six years, 3,939 days on which a family went short (`HungerWatch`, meta `watch_hunger`; players `merchant_lord` and `guild` on balanced starts 1 and 2 and forested start 3, `open_house` on forested start 3). Three died out.
+
+| Why the family was short that day | Share |
+|---|---|
+| The whole town held under ten days of food | 40% |
+| Neighbours had food, none of them more than they keep for themselves | 24% |
+| A neighbour could buy, and the family had nothing to sell | 17% |
+| A neighbour could buy, and the family was keeping its goods for its own needs | 13% |
+| A neighbour could buy, the family had goods to offer, and still no trade was made | 6% |
+| The community held food and didn't give it | under 1% |
+
+- **Mostly there isn't enough food.** Lowering the 60 days would share out the quarter that neighbours hold. It wouldn't make more.
+- **Trade inside the town works.** It failed to happen on one hungry day in seventeen.
+- **The hungry are mostly not farmers.** Toolmakers and woodcutters have 72% of the hungry days. A family changes its trade only after two hungry months, and most of those who looked stayed because they had built up their workshop. Until then they went on making tools with nothing to eat.
+- **They starved with full purses.** In the town that died fastest, on day 89, each family had 18 to 44 coins and nobody had food to sell. A new family's purse is worth about a month of its food.
+
 ## Step 2: fix the largest cause, with an off switch and its own test
 
 The simplest change that answers it. Debt or work for food only if families already choose sensibly and still can't eat.
+
+### What was built
+
+1. **A hungry family looks for food** (`FoodSearch`, `food_search`). A family that went short, and doesn't already work at food, gives half its day to the woods and the water until it holds ten days of food. What it finds follows the season, the land and how many look: two of a family of four fed in summer, hardly one in winter. It costs half its own work and wears down the town's game and fish.
+2. **Hungry neighbours send for food** (`NeighboursCart`, `neighbours_cart`). When families are short and no one in town sells, they put their coins together for a cart of food from another town and share it by what each put in. Only coin is spent. Families' own carts, tried on 2026-12-25 and left off, sold wood and tools they needed and took a pair of hands. Coin spent is gone, so this buys a town time once or twice, not a living.
+
+Not built: changing the 60 days, a price for food that rises with hunger, working for food. The trace doesn't call for the first two before more food is found, and the third waits on the measure.
 
 ## Step 3: measure
 
 Three arms on the same towns: as now, with the fix, and as now with luck dealt again (`--meta=reroll`).
 
 - **Players:** `commune`, `old_ways`, `merchant_lord` and `free_town`, each living off its land (`@land`). They differ on who owns the food, who decides, who belongs and whether they trade.
-- **Towns:** forested, balanced and marginal land, four starts each, none of them used in the trace. 48 towns an arm, eight years.
+- **Towns:** forested, balanced and marginal land, four starts each (4 to 7), none of them used in the trace. 48 towns an arm, eight years.
 
 | Question | Passes when |
 |---|---|
