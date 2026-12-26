@@ -296,7 +296,10 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 	var families_lead: bool = city.influence.enabled
 
 	var holders: Dictionary = get_food_holders_card(city) if resources["food_shortage"] == true and city.has_meta(FOOD_CARD_SHOWS_HOLDERS) else {}
-	if not holders.is_empty():
+	var kept: Dictionary = KeptFoodCard.get_card(city)
+	if not kept.is_empty():
+		cards.append(kept)
+	elif not holders.is_empty():
 		cards.append(holders)
 	elif resources["food_shortage"] == true:
 		var lines: Array = ["Families are going hungry. Hardship builds and newcomers stay away."]

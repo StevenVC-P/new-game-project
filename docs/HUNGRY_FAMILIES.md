@@ -1,6 +1,6 @@
 # Hungry families beside full larders
 
-**Status (2026-12-26):** traced, and two fixes built on `feature/hungry-families`, off by default. The 48-town measure is next. The problem, the steps and the pass table were written before any trace or run, so the bar can't move to fit the results.
+**Status (2026-12-26):** traced, two fixes built and measured. Together they cut hunger by two fifths but save no towns, so by the rule set beforehand **both stay off**. The measure also found families starving beside a store the player's own rules kept shut, and a card that told the player food had run out. That card is fixed. The problem, the steps and the pass table were written before any trace or run, so the bar can't move to fit the results.
 
 ## The problem
 
@@ -76,6 +76,37 @@ Four arms on the same towns, set before any of them ran: as now; looking for foo
 | Do world views still matter? | The four views still differ in how many go hungry, and who |
 
 If the first or second fails, it stays off and the page says so.
+
+### What the measure found (2026-12-26)
+
+Forested and balanced land, 24 towns an arm, eight years. On marginal land all 12 towns died in every arm, so it can't tell the arms apart and isn't counted here.
+
+| | As now | Looking for food | Looking, and the cart | As now, luck dealt again |
+|---|---|---|---|---|
+| Days a family went hungry | 2.84% | 2.02% | 1.65% | 3.59% |
+| Against as now (95% range) | | 0.71 (0.55 to 0.92) | 0.58 (0.43 to 0.78) | 1.26 (0.95 to 1.87) |
+| People at year 8 | 1,219 | 1,153 | 1,292 | 983 |
+| Towns that ended empty | 7 | 8 | 7 | 7 |
+| Died of hunger | 13 | 11 | 6 | 16 |
+| Wood made for each person, a year | 29.2 | 25.7 | 26.7 | 29.1 |
+| Tools made for each person, a year | 4.26 | 4.01 | 4.05 | 3.88 |
+
+| Question | Looking for food | Looking, and the cart |
+|---|---|---|
+| Do fewer families go hungry? | No: down 29%, a third was asked | **Yes:** down 42%, in 19 of 24 towns and all four views |
+| Do fewer towns die? | No: 8 against 7, one more in `free_town` | **No:** 7 against 7 |
+| Is there still hardship? | Yes | Yes: 0.8% to 3.1% of days by view |
+| Does other work survive? | No: wood down 12% | Yes: wood down 9%, tools 5% |
+| Do world views still matter? | Yes | Yes |
+
+**Neither passes, so both stay off** (`food_search`, `neighbours_cart`; not in `WholeWorld`). The people at the end can't settle it either: luck alone moves the total by more than either fix does.
+
+- **What kills a town is where it stands.** One forested site emptied for every view in every arm. The same few sites account for nearly all the empty towns. A fix for hungry families doesn't reach that; telling the player before they settle does (the founding window's warning, `feature/honest-land`).
+- **The player's reserve is a large cause.** 28% of hungry days (4,999 of 17,793) came while the community held food it didn't give, nearly all in `commune` and `old_ways`. Both keep 60 days of food back, and the rule lets a family in only after five hungry days in a month. The trace missed this because none of its three players kept so many days back.
+
+### What was built from it
+
+The rule is the player's, and a reserve for a worse month is a fair choice, so it stays. What was wrong was the card: it said "Food has run out" and offered farms. Now it says "Hungry beside a full store", names the rule, when it opens and how long the store would feed the town, and offers to keep less back (`KeptFoodCard`). It changes nothing in play until the player answers it.
 
 **Done** when the table is filled in, the full gate is green, a save plays on the same, the player can read on screen why a family is hungry, and it is merged into `develop`.
 
