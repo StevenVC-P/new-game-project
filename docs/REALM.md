@@ -64,7 +64,7 @@ Each ships off by default, and on with the whole world.
 
 Code written on `feature/realm`, 2026-12-26. "Built" here means written with its test; each step is done only when its line above is met.
 
-**R0. Faster towns** (`feature/faster-towns`). A town of 56 families, alone on the machine: 402 ms a day before, 183 ms after the first round of work, and the same day for day. The second round isn't timed yet. The aim is 134 ms.
+**R0. Faster towns** (`feature/faster-towns`). A town of 56 families, alone on the machine: 402 ms a day before, 131 ms after, and the same day for day. The aim was 134 ms. **Done.**
 
 **R1. A leader keeps a town** (`TownSteward`, `TownRule`). The player gives a town to a family of standing and asks one thing of it: do as you see fit, keep them fed, make it grow, hold it against all comers, or, once there is a second town, send home what you can. It rules by its own values, using only the player's own controls. A charge against its beliefs is followed by a loyal family and not by another, and its letter each season says which. An heir takes the post up. Dismissing a loved one costs trust.
 
