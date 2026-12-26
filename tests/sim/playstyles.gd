@@ -86,7 +86,7 @@ const LEANS_NO_WAY: String = "middle"
 
 # What a town may be built on: the good it gives, the trade that takes it, the part of the families the player
 # wants at that work, and the wagons that suit it. Only the first five and bricks can be
-# asked of families today; the other four are here for when they can. Fish
+# asked of families; the other four are ordered, where the town gives orders (meta "town_orders"). Fish
 # and game are food to the game's controls, so no player can yet choose to live by them apart from grain.
 const LIVING: Dictionary = {
 	"grain": {"good": "food", "trade": "farm", "part": 0.65, "load": "grain"},
@@ -237,11 +237,49 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	send_wagons(city, style, note)
 	commission(city, style, note)
 	guard(city, style, note)
+	keep_a_master(city, style, note)
 	if style.has("toll") and NationCoin.is_on(city) and not is_equal_approx(CommunityLevers.get_toll(city), float(style["toll"])):
 		CommunityLevers.set_toll(city, float(style["toll"]))
 		note.call("toll")
 	if day % 28 == 0:
 		trade(city, style, note)
+
+# Who may learn follows who owns what's made and who decides; a town that stands apart sends for no one.
+static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void:
+	if not TownMasters.is_on(city) or not style.get("wagons", false):
+		return
+	var bid: Dictionary = TownMasters.get_part(city, "bid")
+	if not bid.is_empty():
+		var alone: bool = CraftWays.get_holders(city, str(bid["craft"])).size() == 1
+		var answer: String = "match" if alone and get_food_days(city) >= float(style["food_days"]) else ("forbid" if alone and style.get("call", "") == "levy" else "choose")
+		if TownMasters.answer_bid(city, answer):
+			note.call("bid_" + answer)
+	if TownMasters.get_master(city) != null:
+		var record: Dictionary = TownMasters.get_part(city, "master")
+		var candidates: Array = TownMasters.get_candidates(city)
+		if str(record["teach"]) == TownMasters.PUPIL and int(record["pupil"]) < 0 and not candidates.is_empty() and TownMasters.choose_pupil(city, candidates[0]["household"].id):
+			note.call("master_pupil")
+		return
+	if not TownMasters.get_part(city, "offer").is_empty() or get_food_days(city) < 60.0 or TownMasters.get_crafts(city).is_empty():
+		return
+	var crafts: Array[String] = TownMasters.get_crafts(city)
+	var wanted: String = ProductLines.get_converted(str(LIVING[style["main"]]["trade"])) if style.has("main") else ""
+	if wanted != "" and not CraftWays.get_way(city, wanted).is_empty():
+		return
+	# As the card shows: no promise the community plainly can't keep. Short of food, it has the pupil's family pay.
+	if TownLedger.get_community(city, "wood") < TownMasters.get_home_timber(city):
+		return
+	var months: float = float(TownLedger.get_community(city, "food")) / float(maxi(1, TownMasters.get_keep_cost(city, EconomyBalance.MASTER_PEOPLE, TownMasters.PLAIN)))
+	var teach: String = TownMasters.OPEN if style.get("compact", "") == "communal" else (TownMasters.OWN if style.get("call", "") == "levy" else TownMasters.PUPIL)
+	if teach == TownMasters.OWN and months < 12.0:
+		teach = TownMasters.PUPIL
+	# To compare the three on the same towns (--meta=masters_own, masters_pupil or masters_open).
+	for fixed: String in TownMasters.TEACHING:
+		if city.has_meta("masters_" + fixed):
+			teach = fixed
+	ProductLines.get_table(city, TownMasters.KEY)["draft"] = {"craft": wanted if crafts.has(wanted) else crafts[0], "teach": teach, "keep": TownMasters.PLAIN}
+	if TownMasters.send(city):
+		note.call("master_sent_for")
 
 static func get_eating(city: City) -> float:
 	return maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
@@ -337,6 +375,15 @@ static func ask_for_work(city: City, style: Dictionary, note: Callable) -> void:
 	var hands: int = FamilyInitiative.count_producers(city, str(main["good"]))
 	if days >= 45.0 and float(hands) < float(main["part"]) * float(city.households.size()):
 		ask(city, str(main["good"]), 1, note)
+		order(city, str(main["good"]), note)
+
+# A living families can't be asked for is ordered instead (TownOrders), where the town may give orders.
+static func order(city: City, good: String, note: Callable) -> void:
+	if not TownOrders.is_on(city) or good in FamilyInitiative.ACTIVITIES or not TownOrders.get_order(city).is_empty() or not TownOrders.get_goods(city).has(good):
+		return
+	city.town_orders["draft"] = {"good": good, "amount": 10, "pays": NationCoin.COIN if TownOrders.can_pay_in_coin(city) and TownOrders.get_purse(city, NationCoin.COIN) > 0 else "food", "term": 720}
+	if TownOrders.place(city):
+		note.call("order_" + good)
 
 static func ask(city: City, good: String, wanted: int, note: Callable) -> void:
 	if not FocusedAppeal.is_active(city, good) and FocusedAppeal.make(city, good, wanted):

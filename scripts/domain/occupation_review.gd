@@ -88,6 +88,8 @@ const WOOD_PLENTY: String = "wood_beyond_winter"
 # The town backs the family in work it lacks, answering the family's petition (TownPetitions): it
 # looks at its work now, as in danger.
 const BACKED: String = "backed_by_town"
+# The town's order goes short (TownOrders).
+const ORDERED: String = TownOrders.REASON
 const WOOD_PLENTY_TRIGGER: float = 0.5
 const TIMBER_FAILING_SHARE: float = 0.5
 # Woods, water or pasture work whose land has gone (FOOD2, meta "land_failing_review"; FOOD1 fix 3):
@@ -179,7 +181,7 @@ static func is_due(city: City, household: Household) -> bool:
 # Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger,
 # wood work whose trees are failing (after a season at half its best, or at once with none left).
 static func is_urgent(triggers: Array[String]) -> bool:
-	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(LAND_FAILING)
+	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(ORDERED) or triggers.has(LAND_FAILING)
 
 static func is_timber_failing(city: City, holding: Building) -> bool:
 	if TownLand.get_reach_kind(holding.type) != TownLand.TIMBER or city.local_map.is_empty():
@@ -220,6 +222,9 @@ static func update_strain(city: City, household: Household, holding: Building) -
 # The reasons that would make the family look at its work again now.
 static func get_triggers(city: City, household: Household, holding: Building) -> Array[String]:
 	var triggers: Array[String] = []
+	# A master came for one trade, and gave its word for some years (TownMasters).
+	if TownMasters.is_bound(city, household) and TownMasters.opens(city, BuildingTiers.get_base_type(holding.type)):
+		return triggers
 	if is_against_calling(city, household, holding):
 		triggers.append(CALLING)
 	for reason: String in [TOOLS, OVERSUPPLY, DISTANCE, TIMBER]:
@@ -240,6 +245,8 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 		triggers.append(WOOD_PLENTY)
 	if TownPetitions.is_backed_elsewhere(city, household, holding):
 		triggers.append(BACKED)
+	if TownOrders.calls_for(city, holding):
+		triggers.append(ORDERED)
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).

@@ -598,7 +598,7 @@ static func get_home_lines(city: City, household: Household) -> Array[String]:
 		return lines
 	var woods: float = HouseholdEconomy.get_woods_land(city, household)
 	var near: String = "none" if woods <= 0.0 else ("few" if woods < 0.5 else "plenty")
-	var side: String = str(HouseholdEconomy.SECONDARY_NAMES.get(household.secondary_activity, "none")) if household.secondary_share > 0.0 else "none"
+	var side: String = HouseholdEconomy.name_activity(household.secondary_activity) if household.secondary_share > 0.0 else "none"
 	var home: Array = (peek_tally(city)["homes"] as Dictionary).get(str(household.id), [])
 	var burned: String = ""
 	if not home.is_empty() and float(home[0]) + float(home[1]) > 0.0:

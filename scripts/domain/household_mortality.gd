@@ -90,7 +90,7 @@ static func die(city: City, household: Household, cause: String, city_index: int
 	household.hardship_deaths += 1
 	city.hardship_deaths[cause] = int(city.hardship_deaths.get(cause, 0)) + 1
 	var months: int = household.severe_hunger_months if cause == HUNGER else household.severe_cold_months
-	var doing: String = "gathering %s" % household.secondary_activity if household.secondary_activity != "" else "no side work"
+	var doing: String = "no side work" if household.secondary_activity == "" else (HouseholdEconomy.name_activity(household.secondary_activity) if SecondCraft.is_craft(household.secondary_activity) else "gathering %s" % household.secondary_activity)
 	city.log_household_lifecycle_event(city_index, household.id, "HardshipDeath", "cause=%s who=%s months=%d larder=%.1f side_work=%s hardship=%d" % [cause, who.replace(" ", "_"), months, household.larder, doing.replace(" ", "_"), household.hardship_points])
 	var whom: String = who.substr(0, 1).to_upper() + who.substr(1)
 	city.settlement.record("death_%d_%d" % [household.id, city.construction.day], "%s of %s died of %s" % [whom, city.get_household_label(household.id), cause])

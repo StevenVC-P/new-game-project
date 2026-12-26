@@ -100,7 +100,7 @@ static func get_level(household: Household, building_type: String) -> float:
 static func get_output_factor(city: City, household: Household, building_type: String) -> float:
 	if household == null or not is_on(city) or city.has_meta("economy_no_proficiency_effects"):
 		return 1.0
-	return NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)
+	return (NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)) * CraftWays.get_output_factor(city, household, building_type) * TownMasters.get_output_factor(city, household)
 
 static func describe_level(level: float) -> String:
 	if level >= 0.9:
@@ -139,6 +139,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 				var inherited: float = float(parent.proficiency[trade]) * (INHERITED_SHARE + WayOfLife.get_teaching(city, parent) + TownHalls.get_teaching(city))
 				if inherited >= FORGOTTEN_BELOW:
 					household.proficiency[trade] = maxf(float(household.proficiency.get(trade, 0.0)), inherited)
+			CraftWays.pass_on(city, parent, household)
 		return
 	for trade: String in get_known_trades(household, city):
 		household.proficiency[trade] = ESTABLISHED
@@ -177,6 +178,7 @@ static func learn(household: Household, practice: Dictionary, city: City = null)
 # at most what is left after travel and building; the holding gets the rest.
 static func plan_day(city: City) -> void:
 	city.influence._secondary_today.clear()
+	city.influence._craft_today.clear()
 	# Water first (URB1a, meta "urb1_water"): its time comes out of the day before side work.
 	TownWater.plan_day(city)
 	if not is_on(city):
@@ -193,6 +195,11 @@ static func plan_day(city: City) -> void:
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
 		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
+		# A second craft takes only time to spare, and the family's ease costs its holding nothing.
+		if SecondCraft.is_craft(household.secondary_activity):
+			share = minf(share, SecondCraft.get_free_share(city, household, holding)) if SecondCraft.is_on(city) else 0.0
+			city.influence._craft_today[household.id] = share
+			share = maxf(0.0, share - SecondCraft.get_ease(city, household))
 		if share > 0.0:
 			city.influence._secondary_today[household.id] = share
 
@@ -221,6 +228,14 @@ static func work_day(city: City) -> void:
 			var primary: float = city.get_work_time_factor(holding)
 			practice[BuildingTiers.get_base_type(holding.type)] = primary
 			influence.primary_share_days += primary
+		var craft_share: float = float(influence._craft_today.get(household.id, 0.0))
+		if craft_share > 0.0:
+			var craft: String = household.secondary_activity
+			practice[SecondCraft.get_trade(craft)] = craft_share
+			influence.secondary_share_days[craft] = float(influence.secondary_share_days.get(craft, 0.0)) + craft_share
+			influence.secondary_output[craft] = float(influence.secondary_output.get(craft, 0.0)) + SecondCraft.work(city, household, craft_share)
+			learn(household, practice, city)
+			continue
 		var share: float = float(influence._secondary_today.get(household.id, 0.0))
 		if share > 0.0:
 			var activity: String = household.secondary_activity
@@ -485,7 +500,10 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	var best: Dictionary = {}
 	var best_activity: String = ""
 	var best_score: float = -INF
-	for activity: String in get_secondary_activities(city):
+	# What a home lives on first; a craft only when it wants none of that (SecondCraft).
+	for activity: String in get_secondary_activities(city) + SecondCraft.get_activities(city):
+		if SecondCraft.is_craft(activity) and best_score >= STEP_SCORES[0] and not SecondCraft.is_craft(best_activity):
+			break
 		var desire: Dictionary = get_secondary_desire(city, household, holding, activity, claimed)
 		if not bool(desire["possible"]):
 			continue
@@ -494,7 +512,7 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 			best_score = score
 			best = desire
 			best_activity = activity
-	var step: int = SECONDARY_STEPS.find(household.secondary_share)
+	var step: int = get_steps(household.secondary_activity).find(household.secondary_share)
 	step = maxi(0, step)
 	var wanted: int = 0
 	if best_activity != "":
@@ -513,7 +531,7 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 		step += 1
 	elif wanted < step:
 		step -= 1
-	household.secondary_share = SECONDARY_STEPS[step]
+	household.secondary_share = get_steps(household.secondary_activity)[step]
 	if step == 0:
 		household.secondary_activity = ""
 	household.garden_land = get_garden_land(city, household, claimed, true) if household.secondary_activity == "food" else 0.0
@@ -527,11 +545,17 @@ static func decide_time(city: City, household: Household, claimed: Dictionary) -
 	GuidingWisdom.record_if_at_stake(city, household, GuidingWisdom.PREPARE, more, best_score, threshold, float(best["prepare"]))
 	GuidingWisdom.record_if_at_stake(city, household, GuidingWisdom.PRIDE, not more, best_score, threshold, float(best["pride"]))
 	if CommunityPriority.is_swayed(best_score, float(best["appeal"]), threshold) and step > before:
-		CommunityPriority.record_swayed(city, household, "secondary", "It gave time to %s because the gathering asked" % SECONDARY_NAMES[best_activity])
+		CommunityPriority.record_swayed(city, household, "secondary", "It gave time to %s because the gathering asked" % name_activity(best_activity))
 	if step > 0:
-		set_note(city, household, "Gives %d%% of its day to %s (%s)" % [roundi(household.secondary_share * 100.0), SECONDARY_NAMES[household.secondary_activity], "; ".join(FamilyInitiative.get_reasons(best["terms"], true))])
+		set_note(city, household, "Gives %d%% of its day to %s (%s)" % [roundi(household.secondary_share * 100.0), name_activity(household.secondary_activity), "; ".join(FamilyInitiative.get_reasons(best["terms"], true))])
 	else:
-		set_note(city, household, "Keeps to its own work rather than %s (%s)" % [SECONDARY_NAMES[best_activity], "; ".join(FamilyInitiative.get_reasons(best["terms"], false))])
+		set_note(city, household, "Keeps to its own work rather than %s (%s)" % [name_activity(best_activity), "; ".join(FamilyInitiative.get_reasons(best["terms"], false))])
+
+static func name_activity(activity: String) -> String:
+	return SecondCraft.name_craft(activity) if SecondCraft.is_craft(activity) else str(SECONDARY_NAMES.get(activity, "none"))
+
+static func get_steps(activity: String) -> Array[float]:
+	return EconomyBalance.CRAFT_STEPS if SecondCraft.is_craft(activity) else SECONDARY_STEPS
 
 # The secondary work open in a town: spinning and weaving only where its trade is offered.
 static func get_secondary_activities(city: City) -> Array[String]:
@@ -557,6 +581,8 @@ static func get_comfort(city: City, household: Household) -> float:
 # {"possible", "score", "terms", "appeal", "prepare", "pride"}.
 static func get_secondary_desire(city: City, household: Household, holding: Building, activity: String, claimed: Dictionary) -> Dictionary:
 	var result: Dictionary = {"possible": false, "score": 0.0, "terms": [], "appeal": 0.0, "prepare": 0.0, "pride": 0.0}
+	if SecondCraft.is_craft(activity):
+		return SecondCraft.get_desire(city, household, holding, activity)
 	if get_holding_output(holding) == activity:
 		return result
 	var land: float = 1.0

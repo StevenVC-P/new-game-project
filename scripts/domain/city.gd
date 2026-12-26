@@ -100,6 +100,8 @@ var iron_line_stage: int = 0
 # The product lines (ProductLines): empty while they are off; else "on", the trades open to families,
 # and the month's tallies.
 var product_lines: Dictionary = {}
+# The town's order to its families (TownOrders): empty until chosen.
+var town_orders: Dictionary = {}
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
 # The player's calls on the families' stores (CommonCall): empty until one is answered.

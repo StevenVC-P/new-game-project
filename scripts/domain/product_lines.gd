@@ -293,7 +293,7 @@ static func refresh_offered(city: City) -> void:
 	var secure: bool = FamilyInitiative.get_food_insecurity(city) <= EconomyBalance.LINE_FOOD_INSECURITY_MAX
 	var offered: Array[String] = []
 	for trade: String in EconomyBalance.LINE_HOMES:
-		if worked.has(trade) or (room and secure and city.households.size() >= int(EconomyBalance.LINE_HOMES[trade]) and land_allows(city, trade) and has_work(city, trade)):
+		if worked.has(trade) or (TownMasters.opens(city, trade) and land_allows(city, trade)) or (room and secure and city.households.size() >= int(EconomyBalance.LINE_HOMES[trade]) and land_allows(city, trade) and has_work(city, trade)):
 			offered.append(trade)
 	city.product_lines[OFFERED] = offered
 
@@ -373,8 +373,11 @@ static func has_tile(city: City, test: Callable) -> bool:
 
 # --- The day's work ------------------------------------------------------------------------------
 
-# How much of a good the town wants in store.
+# How much of a good the town wants in store, its order's months ahead among it (TownOrders).
 static func get_target(city: City, good: String) -> float:
+	return get_own_target(city, good) + TownOrders.get_wanted(city, good)
+
+static func get_own_target(city: City, good: String) -> float:
 	var arms: float = float(TownArms.get_wanted(city, good)) if TownArms.is_arms(good) else 0.0
 	if EconomyBalance.LINE_GEAR.has(good):
 		return get_gear_wanted(city, good) + 2.0 + arms + (TownArms.get_riders(city) if good == TownArms.HARNESS else 0)

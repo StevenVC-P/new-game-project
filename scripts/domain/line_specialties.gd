@@ -190,6 +190,8 @@ static func choose(city: City, household: Household, building: Building) -> Dict
 			lack = maxf(lack, 1.0 - ProductLines.get_good_fill(city, good)) if wanted.has(good) else lack
 			craft = maxf(craft, ProductLines.get_craft(city, household.id, good))
 		FamilyInitiative.add(terms, EconomyBalance.LINE_SPECIALTY_LACK_WEIGHT * lack, "the town lacks " + ProductLines.name_good(wanted[0]))
+		# A carpenter called to the trade by the town's order must still turn to the good it is for (TownOrders).
+		TownOrders.add_specialty_term(city, entry["goods"], terms)
 		if craft > 0.0:
 			FamilyInitiative.add(terms, EconomyBalance.LINE_SPECIALTY_CRAFT_WEIGHT * craft, "it already makes them well")
 		var values: int = 0

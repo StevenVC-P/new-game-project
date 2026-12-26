@@ -593,6 +593,9 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 			attention.observe_day(town, day % Calendar.DAYS_PER_MONTH)
 		if c2_watch:
 			c2_observe(town, state)
+		# Chance alone: the same town, its luck dealt again from here (--meta=reroll), to judge other differences by.
+		if day == 300 and town.has_meta("reroll"):
+			town.founding_seed += 1
 		act_as_player(town, day, policy, state)
 		if town.has_meta("borrows") and day % 7 == 0:
 			borrow_when_short(town)
@@ -1975,6 +1978,19 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 	m["fuel_short_days"] = city.fuel_short_days
 	# Fatal hardship (HouseholdMortality, sprint S3b).
 	m["living"] = state.get("living", "")
+	# The town's order and second crafts (TownOrders, SecondCraft): empty while off.
+	if TownOrders.is_on(city) or SecondCraft.is_on(city):
+		m["order"] = TownOrders.get_order(city).duplicate(true)
+		m["order_standing"] = TownOrders.describe_standing(city, str(TownOrders.get_order(city).get("good", ""))) if not TownOrders.get_order(city).is_empty() else ""
+		m["made_at_home"] = (city.product_lines.get("made_at_home", {}) as Dictionary).duplicate()
+		m["home_crafts"] = city.households.filter(func(h: Household) -> bool: return SecondCraft.is_craft(h.secondary_activity)).size()
+		m["effort_stages"] = HouseholdEffort.count_stages(city)
+		m["ordered_reviews"] = int(city.influence.work_triggers.get(OccupationReview.ORDERED, 0))
+	if TownMasters.is_on(city):
+		m["masters"] = TownMasters.get_state(city).duplicate(true)
+		m["craft_ways"] = CraftWays.get_ways(city).duplicate(true)
+		m["ways_lost"] = (city.product_lines.get(CraftWays.LOST, {}) as Dictionary).duplicate(true)
+		m["left_for_work"] = int(city.resources.get("left_for_work_households", 0))
 	m["trust_why"] = city.social.trust_by_source.duplicate(true)
 	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))

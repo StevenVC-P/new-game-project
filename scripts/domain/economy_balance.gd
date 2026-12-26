@@ -675,6 +675,81 @@ const TRADE_LOTS_SHOWN: int = 8
 const LEVY_SHARE: float = 0.25
 const LEVY_WAIT_DAYS: int = 90
 const LEVY_GRUDGE: float = 0.5
+# The town's order (TownOrders). First guesses: docs/RESEARCH_QUESTIONS.md asks for the real ones.
+const ORDER_AMOUNTS: Array[int] = [5, 10, 20, 40]
+# The town's eating the community keeps back before it pays in food.
+const ORDER_FOOD_LEFT_DAYS: int = 30
+const ORDER_WEIGHT: float = 2.5
+const ORDER_CALLS_FROM: float = 0.5
+const ORDER_MONTHS_AHEAD: float = 2.0
+# Trust lost: goods brought and not paid for; an order called off, by who only sold to it and who lives by it.
+const ORDER_UNPAID: float = 0.25
+const ORDER_BROKEN_SELLER: float = 0.5
+const ORDER_BROKEN_MAKER: float = 1.5
+# A way of a craft (CraftWays). First guesses, all of them. The level of the trade below which it is forgotten, what
+# it adds to a day's make at most, and to a good's worth elsewhere for each family that holds it (up to so many);
+# how many must hold it, and how long, before it is a tradition, and what that multiplies its worth by.
+const WAY_KEPT_FROM: float = 0.2
+const WAY_OUTPUT: float = 0.3
+const WAY_WORTH: float = 0.08
+const WAY_COMMON_HOLDERS: int = 3
+const WAY_OLD_DAYS: int = 2880
+const WAY_OLD_WORTH: float = 1.5
+const WAY_DRAWS_FAMILIES: int = 5
+const WAY_WORK_WEIGHT: float = 1.0
+# A master brought in (TownMasters). First guesses: docs/RESEARCH_QUESTIONS.md, 6 and 7. The years it promises, how
+# many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
+# the offer and the wait for a home last.
+const MASTER_DAYS: int = 1080
+const MASTER_PEOPLE: int = 3
+const MASTER_KEEP: Dictionary = {"plain": 1, "generous": 2, "stopped": 0}
+# Months of keep handed over when it comes; none sets out for a town that doesn't hold them.
+const MASTER_LAID_BY_MONTHS: int = 6
+const MASTER_CHANCE: float = 18.0
+const MASTER_CHANCE_TEACH: Dictionary = {"own": 12.0, "pupil": 0.0, "open": -8.0}
+const MASTER_CHANCE_GENEROUS: float = 12.0
+const MASTER_CHANCE_ORDER: float = 10.0
+const MASTER_CHANCE_TOWN: float = 0.3
+const MASTER_CHANCE_MOST: int = 60
+const MASTER_OFFER_DAYS: int = 360
+const MASTER_HOME_DAYS: int = 180
+const MASTER_VALUE_TRIES: int = 12
+const MASTER_WORK_WEIGHT: float = 6.0
+# Teaching: months to learn the way, one pupil or all comers; the days before it picks a pupil itself; how many
+# families it is offered; what a pupil's own work loses; months between warmer ties; and its values' monthly pull.
+const MASTER_TEACH_MONTHS: int = 18
+const MASTER_TEACH_MONTHS_OPEN: int = 30
+const MASTER_CHOOSES_DAYS: int = 90
+const MASTER_CANDIDATES: int = 3
+# Families not at the craft who come to learn at once, where it teaches all comers.
+const MASTER_CLASS: int = 3
+const MASTER_PUPIL_OUTPUT: float = 0.9
+const MASTER_TIE_MONTHS: int = 6
+const MASTER_EVIDENCE: float = 0.06
+# Trust: those set below a master or passed over, the family chosen, a month's keep unpaid, a hungry family that
+# sees it fed, and the town's word broken. Months unpaid before it leaves.
+const MASTER_PASSED_OVER: float = 0.25
+const MASTER_CHOSEN: float = 0.5
+const MASTER_UNPAID_TRUST: float = 0.5
+const MASTER_FED_FIRST: float = 0.25
+const MASTER_BROKEN_WORD: float = 0.5
+const MASTER_UNPAID_LEAVES: int = 2
+# How long, and how much, other masters hold a broken word against the town.
+const MASTER_BROKEN_DAYS: int = 1080
+const MASTER_CHANCE_BROKEN: float = 20.0
+# Months of its own food a pupil keeps back before it pays for its learning.
+const MASTER_PUPIL_KEEPS_MONTHS: int = 2
+# Staying: what the road is worth to it, a gift's months of keep and weight, and the days' notice the player gets.
+const MASTER_ROAD: float = 1.5
+const MASTER_GIFT_MONTHS: int = 3
+const MASTER_GIFT_WEIGHT: float = 1.5
+const MASTER_WARN_DAYS: int = 90
+# Another town sends for a family that holds a way: the chance a month for each (up to WAY_COMMON_HOLDERS), the
+# days it waits for an answer and between two such, and the trust it costs to forbid it.
+const BID_CHANCE: float = 0.02
+const BID_DAYS: int = 60
+const BID_EVERY_DAYS: int = 540
+const BID_FORBIDDEN: float = 1.0
 # A call on the families' stores (CommonCall). What the common store should hold: days of the toolmakers'
 # wood, and of the town's eating while families go hungry. When it is raised: units worth the trouble, the
 # families it takes, the days before a good is raised again once answered or left, and how long its news shows.
@@ -1595,6 +1670,20 @@ const LINE_WAITS_WEIGHT: float = 1.0
 const LINE_WAITS_FULL_DAYS: int = 10
 # A workplace with nothing to work for this many days lets its family go.
 const LINE_IDLE_DAYS: int = 60
+# A second craft at home (SecondCraft). First guesses: docs/RESEARCH_QUESTIONS.md asks for the real ones.
+# The most of a day it may take (owner's go-ahead on FAMILY_WORK_PROPOSAL decision 2), and the least worth starting.
+const CRAFT_MOST: float = 0.5
+const CRAFT_LEAST: float = 0.1
+const CRAFT_STEPS: Array[float] = [0.0, 0.15, 0.3, 0.5]
+# How full the town's stock of a workshop's goods is when its days begin to fall empty.
+const CRAFT_SLACK_FROM: float = 0.8
+# How far ahead a family counts what other homes will make of the same good.
+const CRAFT_AHEAD_DAYS: float = 90.0
+const CRAFT_LACK_WEIGHT: float = 2.5
+const CRAFT_FREE_WEIGHT: float = 0.75
+const CRAFT_WINTER_WEIGHT: float = 0.75
+const CRAFT_DRAWN_WEIGHT: float = 0.75
+const CRAFT_VALUE_WEIGHT: float = 0.4
 const LINE_TRADER_EXTRA_KINDS: int = 2
 # Worth in grain, for dividing work's worth and for traders.
 const LINE_VALUE_IN_GRAIN: Dictionary = {
