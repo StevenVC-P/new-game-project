@@ -231,7 +231,7 @@ func start_replay() -> void:
 	region_map_view.focus_on_global_tile(Vector2(local_to_global_tile(site)) + Vector2(0.5, 0.5), REGION_ENTRY_ZOOM)
 	simulation_clock.pause()
 	if set_pending_founding_tile(site):
-		founding_dialog.open()
+		open_founding_dialog()
 	queue_redraw()
 
 func is_replay_site(tile_pos: Vector2i) -> bool:
@@ -1140,7 +1140,7 @@ func try_select_founding_tile_at_position(mouse_pos: Vector2) -> bool:
 		return false
 	if set_pending_founding_tile(tile_pos):
 		print("Pending founding site: ", tile_pos)
-		founding_dialog.open()
+		open_founding_dialog()
 	else:
 		print(get_founding_tile_invalid_reason(tile_pos))
 	queue_redraw()
@@ -1189,7 +1189,7 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos)))
 	pending_site_survey.append_array(NationCoin.describe_site(world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(tile_pos)))
 	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
-	pending_founders = get_settlers() if not pending_settlers.is_empty() else FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
+	pending_founders = get_settlers() if not pending_settlers.is_empty() else FoundingPreparation.preview_founders(tile_pos, pending_founding_seed, founding_dialog.company)
 	pending_founding_trades.clear()
 	var people: int = 0
 	for founder: Household in pending_founders:
@@ -1200,6 +1200,21 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 		site_compared_with = last_surveyed_site
 	last_surveyed_site = assessment
 	pending_site_meaning = SiteSurvey.get_meaning_entries(assessment, site_compared_with)
+
+# The founding window, with the companies this world has ready to leave (FoundingCompany).
+func open_founding_dialog() -> void:
+	if pending_settlers.is_empty() and founding_dialog.companies.is_empty():
+		founding_dialog.companies = FoundingCompany.get_offers(world_map_data)
+	founding_dialog.open()
+	if pending_settlers.is_empty() and founding_dialog.company.is_empty():
+		choose_company(founding_dialog.companies[0])
+
+# Who the founders are changes with the company ({} for founders drawn at random), so their trades are chosen again.
+func choose_company(company: Dictionary) -> void:
+	founding_dialog.company = company
+	pending_founders = FoundingPreparation.preview_founders(pending_founding_tile, pending_founding_seed, company)
+	pending_founding_trades.clear()
+	queue_redraw()
 
 func clear_pending_founding_tile() -> void:
 	pending_founding_tile = Vector2i(-1, -1)
@@ -1321,6 +1336,7 @@ func found_player_city_at_pending_site() -> bool:
 
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
 	pending_replay = {}
+	FoundingCompany.apply(founded_city, founding_dialog.company)
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	FoundingLoad.apply(founded_city, founding_dialog.wagon_load)
 	if is_continuous_region_map():
@@ -1351,6 +1367,7 @@ func found_player_city_at_pending_site() -> bool:
 		TownCompact.set_preset(founded_city, pending_founding_compact)
 	if lead and whole_world:
 		WholeWorld.turn_on(founded_city)
+		TownWeather.turn_on(founded_city, world_map_data.world_seed if world_map_data != null else founded_city.founding_seed)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
@@ -1461,12 +1478,14 @@ func apply_region_action(option_data: Dictionary):
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
 		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
 		queue_redraw()
+	elif action == "choose_company":
+		choose_company(founding_dialog.companies[int(option_data["company"])])
 	elif action == "choose_wagon_load":
 		founding_dialog.wagon_load = str(option_data["load"])
 		queue_redraw()
 	elif action == "open_founding_dialog":
 		if can_found_player_city():
-			founding_dialog.open()
+			open_founding_dialog()
 	elif action == "close_founding_dialog":
 		founding_dialog.close()
 	elif action == "open_town":
@@ -1521,6 +1540,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonWoods.act(city, option_data)
 	elif action == "common_fields":
 		CommonFields.act(city, option_data)
+	elif action == "weather":
+		TownWeather.act(city, option_data)
 	elif action == "year_tale":
 		YearTale.act(city, option_data)
 	elif action == "call_militia":

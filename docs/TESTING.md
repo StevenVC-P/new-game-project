@@ -188,6 +188,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # --load=mixed|grain|timber|tools and --meta=no_essentials_first, and --open1-trace= lists each family and site
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/essentials_first_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_load_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_company_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/weather_validation.gd
 
 # The middle years (docs/MIDDLE_YEARS.md): calls on families' stores, the wagon train, the woods' rule. The divergence
 # check's led_wise player takes --meta=calls_ask|calls_buy|calls_levy|calls_judged, wagons|wagons_rash,

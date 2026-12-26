@@ -121,6 +121,10 @@ var common_calls: Dictionary = {}
 var wagon_train: Dictionary = {}
 # The town's rule for its woods (CommonWoods): empty while they are felled freely.
 var common_woods: Dictionary = {}
+# The company that founded the town (FoundingCompany): empty for founders drawn at random.
+var founding_company: Dictionary = {}
+# The season's weather and the one to come (TownWeather): empty while it is off.
+var weather: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -1123,6 +1127,7 @@ func tick():
 	refresh_operating_building_counts()
 	construction.advance_day()
 	# By today's date (the founding day would otherwise count as a winter's day).
+	TownWeather.advance_day(self)
 	TownFuel.burn(self)
 	if construction.day % FamilyDevelopment.INTERVAL_DAYS == 0:
 		FamilyDevelopment.advance(self)

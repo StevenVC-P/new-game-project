@@ -262,7 +262,7 @@ static func produce_secondary(city: City, household: Household, activity: String
 	var influence: TownInfluence = city.influence
 	match activity:
 		"food":
-			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land
+			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land * TownWeather.get_crop_factor(city, false)
 			household.larder += amount
 		"wood":
 			if FamilyWood.get_contract_camp(city, household) != null:

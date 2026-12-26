@@ -17,7 +17,7 @@ extends RefCounted
 # What a season's warmth is at the town, 0 (bitter) to 1.
 static func get_warmth(city: City, season: int) -> float:
 	var climate: Dictionary = city.site_profile.climate if city.site_profile != null else LocalCityMapGenerator.DEFAULT_CLIMATE
-	return clampf(float(climate.get("temperature", 0.55)) + EconomyBalance.SEASON_TEMPERATURE_OFFSET[season], 0.0, 1.0)
+	return clampf(float(climate.get("temperature", 0.55)) + EconomyBalance.SEASON_TEMPERATURE_OFFSET[season] + TownWeather.get_warmth_change(city, season), 0.0, 1.0)
 
 # 0 (no heating) to 1 (full cold).
 static func get_coldness(city: City, season: int) -> float:

@@ -28,6 +28,10 @@ var open_state: bool = false
 var trades_shown: bool = false
 # What the wagons carry (FoundingLoad); a town founded without this window carries nothing more.
 var wagon_load: String = FoundingLoad.NONE
+# The companies the world offers and the one chosen (FoundingCompany); {} is founders drawn at random, as a town
+# founded without this window has.
+var companies: Array[Dictionary] = []
+var company: Dictionary = {}
 var rect: Rect2 = Rect2()
 var action_options: Array[Dictionary] = []
 
@@ -73,8 +77,10 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	var width: float = size.x - PADDING * 2.0
 	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
 	var founder_count: int = founders.size() if trades_shown else 0
-	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - get_height(site_rows.size(), founder_count))
-	size.y = get_height(site_rows.size(), founder_count, meaning_rows.size())
+	var company_rows: Array[String] = wrap_lines(font, ([FoundingCompany.describe_story(company)] as Array[String]) + FoundingCompany.describe_ways(company), width) if not companies.is_empty() else [] as Array[String]
+	var company_height: float = 8.0 + LINE * (company_rows.size() + 1) + BUTTON_HEIGHT + 4.0 if not companies.is_empty() else 0.0
+	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - company_height - get_height(site_rows.size(), founder_count))
+	size.y = get_height(site_rows.size(), founder_count, meaning_rows.size()) + company_height
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
 	var x: float = rect.position.x + PADDING
@@ -92,6 +98,8 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 		y = text(canvas, font, "What this land means", x, y + MEANING_GAP, width, VisualStyle.COLOR_UI_SECTION_HEADER)
 		for line: String in meaning_rows:
 			y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	if not companies.is_empty():
+		y = draw_companies(canvas, font, company_rows, x, y + 8.0, width)
 
 	y += 8.0
 	var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[EconomyBalance.DEFAULT_COMPACT_PRESET]) * 100.0)
@@ -142,6 +150,21 @@ func draw_settlers(canvas: CanvasItem, area: Rect2, site_lines: Array[String], m
 	button(canvas, font, "Send them", Rect2(x, y, third, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 	button(canvas, font, "Keep them home", Rect2(x + third + 8.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+
+# Who the player leads: one company of three, its story and its ways.
+func draw_companies(canvas: CanvasItem, font: Font, rows: Array[String], x: float, y: float, width: float) -> float:
+	y = text(canvas, font, "Who you lead", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+	var wide: float = (width - 8.0 * (companies.size() - 1)) / companies.size()
+	for i in range(companies.size()):
+		var chip: Rect2 = Rect2(x + i * (wide + 8.0), y, wide, BUTTON_HEIGHT)
+		var chosen: bool = companies[i] == company
+		button(canvas, font, FoundingCompany.get_company_name(companies[i]), chip, {"action": "choose_company", "company": i}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if chosen else VisualStyle.COLOR_UI_BUTTON_DISABLED)
+		if chosen:
+			canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
+	y += BUTTON_HEIGHT + 4.0
+	for i in range(rows.size()):
+		y = text(canvas, font, rows[i], x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL if i < 2 else VisualStyle.COLOR_MUTED)
+	return y
 
 # What the wagons carry: one load of four, and what the chosen one buys.
 func draw_load(canvas: CanvasItem, font: Font, x: float, y: float, width: float) -> float:

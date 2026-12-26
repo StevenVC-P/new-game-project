@@ -9,6 +9,9 @@ extends SceneTree
 #   --years=10
 #   --view=commune      another world view than the road's own
 #   --site=best|any     the best of the sites it looks at (as a careful player would), or the first
+#   --temper=bold       cautious, bold or careless (Playstyles.TEMPERS)
+#   --then=commune-5    the view it turns to, and the year
+#   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
 # buttons make, so what this can't do, a player can't either.
@@ -23,7 +26,10 @@ var view: String = ""
 var years: int = 10
 var site_rule: String = "best"
 var main: Node2D = null
-var style_answers: Dictionary = {}
+var style_name: String = ""
+var temper: String = ""
+var turn: String = ""
+var company: int = -1
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -49,10 +55,13 @@ func run() -> void:
 			"--years": years = int(value)
 			"--view": view = value
 			"--site": site_rule = value
+			"--temper": temper = value
+			"--then": turn = value
+			"--company": company = int(value)
 	if view == "":
 		view = ROADS[road]
 	if view != "":
-		style_answers = TownRule.VIEWS[view]
+		style_name = Playstyles.PREFIX + view + "@land" + ("." + temper if temper != "" else "") + (".then-" + turn if turn != "" else "")
 	for world_seed: String in seeds:
 		await play(int(world_seed))
 	quit()
@@ -99,13 +108,14 @@ func settle_in(world_seed: int) -> bool:
 			continue
 		main.set_pending_founding_tile(site)
 		main.apply_region_action({"action": "open_founding_dialog"})
+		main.apply_region_action({"action": "choose_company", "company": company if company >= 0 else picker.randi() % FoundingCompany.OFFERS})
 		main.apply_region_action({"action": "found_player_city"})
 		if main.get_player_city() == null:
 			continue
 		var town: City = main.get_player_city()
-		if not style_answers.is_empty():
+		if style_name != "":
 			Playstyles.found(town, get_style(town))
-		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, "")}))
+		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
 		return true
 	return false
 
@@ -138,10 +148,10 @@ func choose_site(picker: RandomNumberGenerator, near: Vector2 = Vector2.INF) -> 
 	main.clear_pending_founding_tile()
 	return best
 
-func get_style(town: City) -> Dictionary:
+func get_style(town: City, day: int = 0) -> Dictionary:
 	if not livings.has(town):
 		livings[town] = Playstyles.read_land(Divergence.measure_land(town.local_map))
-	return Playstyles.build_style(style_answers, livings[town])
+	return Playstyles.get_style(style_name, livings[town], day)
 
 # --- Living it -----------------------------------------------------------------------------------------------------------
 
@@ -170,10 +180,10 @@ func live(world_seed: int) -> void:
 			by_season.append([pauses_this_season, acts_this_season])
 			pauses_this_season = 0
 			acts_this_season = 0
-		if not style_answers.is_empty():
+		if style_name != "":
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
-					TownRule.act(town, day, get_style(town), note)
+					TownRule.act(town, day, get_style(town, day), note)
 			if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
 				lead_the_realm(towns, day, picker, note)
 		if (day + 1) % Calendar.DAYS_PER_YEAR == 0:
@@ -183,7 +193,7 @@ func live(world_seed: int) -> void:
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 func get_towns() -> Array[City]:
 	var towns: Array[City] = []

@@ -7,7 +7,8 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 ## Start here
 
 - Work is on **`feature/v1`**, in the worktree `ngg-v1` beside the main folder. One merge into `develop` is offered per milestone (the guard asks the owner); pushes and `main` are the owner's.
-- **Milestone M0**, in progress. Done: every town founded in the game has the whole world on (`main.gd`, `whole_world`), the trial choices are gone, a town is named for a founder and can be renamed (Esc, Your town), the project is called Hearthlines (a working title) and saves in its own folder (`%APPDATA%\Hearthlines`).
+- **Milestone M0** is built and its gate is green (e1184e3). Left: the grouping check's play half (`tests/sim/group_snap.gd`), a new Windows build measured at ten times speed, and removing the last dead switches (line 1). In it: every town founded in the game has the whole world on (`main.gd`, `whole_world`), the trial choices are gone, a town is named for a founder and can be renamed (Esc, Your town), the project is called Hearthlines (a working title) and saves in its own folder (`%APPDATA%\Hearthlines`).
+- **Milestone M1** has begun. Built, not yet measured for balance: the founding companies (`FoundingCompany`: the world offers three, chosen in the founding window), weather (`TownWeather`: shared by region, with signs, and one answer when crops fail), and scripted players with a temper, a company and a change of mind (`tests/sim/playstyles.gd`). Next: balance food, wood and tools with these on; give the living market a saved field and turn it on.
 - A bare `City.new()` still has none of the whole world, so the pinned reference towns hold. A test that founds through `main.gd` gets the whole game unless it sets `main.whole_world = false`.
 
 ## Decisions that stand (don't reopen without the owner)

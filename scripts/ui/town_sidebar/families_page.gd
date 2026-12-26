@@ -184,6 +184,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 	if TownRelease.is_on(city):
 		var stance: String = TownRelease.get_stance(city, household)
 		lines.append("The common stores: %s%s." % [str(TownRelease.STANCE_NAMES[stance]).to_lower() if stance != TownRelease.ORDINARY else "uses its own first, the community's for the rest", "; has taken from them on %d days" % household.stores_taken_days if household.stores_taken_days > 0 else ""])
+	var came_with: String = FoundingCompany.describe_family(city, household)
+	if came_with != "":
+		lines.append(came_with)
 	if household.prepared_trade != "":
 		lines.append("Came prepared for %s." % FoundingPreparation.get_trade_name(household.prepared_trade))
 	if household.kept_at_work:

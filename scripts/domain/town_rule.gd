@@ -17,9 +17,9 @@ extends RefCounted
 # "call": how the families' stores are called on, "food_call" for food. "woods", "fields", "breakers".
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
 # "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
-# "drill"; "fight": calls the militia; "toll"; "speaker".
+# "drill"; "fight": calls the militia; "toll"; "speaker". "failing": the answer when crops fail (TownWeather).
 const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
-	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"]}
+	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save"}
 
 const QUESTIONS: Dictionary = {
 	# Who owns what's made?
@@ -29,13 +29,13 @@ const QUESTIONS: Dictionary = {
 	},
 	# Who decides?
 	"decide": {
-		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "fields": "", "wisdoms": ["respect_what_others_build"]},
+		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "fields": "", "failing": "leave", "wisdoms": ["respect_what_others_build"]},
 		"office": {"callings": "", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
 	},
 	# Who belongs?
 	"belong": {
 		"anyone": {"welcome": "all"},
-		"ours": {"welcome": "kin", "speaker": true},
+		"ours": {"welcome": "kin", "speaker": true, "failing": "rites"},
 	},
 	# What's a good life?
 	"good": {
@@ -115,7 +115,8 @@ static func build_style(answers: Dictionary, living: String = "") -> Dictionary:
 # --- The week ---------------------------------------------------------------------------------------------
 
 static func act(city: City, day: int, style: Dictionary, note: Callable) -> void:
-	if style.is_empty():
+	# One who looks in only every few weeks ("every").
+	if style.is_empty() or (day / 7) % int(style.get("every", 1)) != 0:
 		return
 	answer_petitions(city, style, note)
 	if TownPetitions.is_council_open(city):
@@ -128,6 +129,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 		note.call("relief_work")
 	mind_the_woods(city, style, note)
 	mind_the_fields(city, style, note)
+	meet_the_weather(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -319,6 +321,14 @@ static func mind_the_fields(city: City, style: Dictionary, note: Callable) -> vo
 	if rule != "" and CommonFields.get_rule(city) == CommonFields.GRAIN and not CommonFields.get_cards(city).is_empty():
 		CommonFields.set_rule(city, rule)
 		note.call("fields_rule")
+
+# When the crops fail: everyone out, the rites, or each family for itself. Rites the store can't pay for aren't held.
+static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> void:
+	if not TownWeather.can_answer(city):
+		return
+	TownWeather.act(city, {"do": str(style.get("failing", TownWeather.LEAVE))})
+	if not TownWeather.can_answer(city):
+		note.call("weather_" + str(city.weather["answer"]))
 
 static func call_on_stores(city: City, style: Dictionary, note: Callable) -> void:
 	var good: String = CommonCall.find(city)

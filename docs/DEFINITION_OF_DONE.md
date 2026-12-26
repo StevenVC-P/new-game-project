@@ -30,7 +30,7 @@ Kept as right: families choose their work and build their own homes and workshop
 
 | Rule before | Now | Why | When |
 |---|---|---|---|
-| Founders' beliefs are fully random (2026-10-20) | They come from a people with a shared past, with some who differ | The biggest cause of games starting alike: twelve categories drawn at random make every company the same mixture | M1 |
+| Founders' beliefs are fully random (2026-10-20) | They come from a people with a shared past, with some who differ | The biggest cause of games starting alike: twelve categories drawn at random make every company the same mixture | M1, in the game on `feature/v1` since 2026-12-26 (`FoundingCompany`); whether it earns its place is still to be measured |
 | The player never sets a price | Prices still come from supply and demand; a town may pass a law on one, such as bread, and sellers can hold back, sell elsewhere or barter around it | Capping the price of bread is one of the oldest quarrels between belief and economy, and players should be able to test their view of it | M4 |
 | The player never places a building | The player may choose where the few great works stand (hall, market square, shrine, walls); everything a family owns, it places | Each town gets a shape its player chose, without a builder game | M4 |
 
@@ -64,12 +64,17 @@ Each ends with a full gate and a playable Windows build.
 
 ## Seen and not yet fixed
 
-- *M1, speed:* a day in the first campaign took 1.35 s (year 1) and 0.5 s (year 2); the usual day is 17 to 25 ms. Find what those days do.
-- *M2, the panel's first day:* the food card is 25 lines long. It says stores last about 27 days while the bar above says 150. It offers "a farm you plan yourself", which families do now.
+- *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
+- *M2, the panel's first day:* the food card is 25 lines long.
+- *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
 - *M2, the region panel:* "Cannot found here: Too clo" is cut off. Faint level seams cross the regional ground.
 
 ## Evidence
 
 Newest first; one entry a finished check.
 
+- **2026-12-26, the full gate for M0 (line 1).** 144 of 144 tests at e1184e3, with the whole world on in every new town and the market branch merged.
+- **2026-12-26, a city of a million in the town's own view (line 9).** `tests/spike/city_in_town_view.gd`: 375,000 buildings grown in 8.4 s. The middle frame takes 2.7 to 3.4 ms looking at the town, a district or the whole city, and 26 ms at street zoom (the town alone, 11 ms). It opens in 18.6 s and uses 1,480 MB of video memory. The town's drawing can carry cities; street zoom and opening are work for M4.
+- **2026-12-26, the first Windows build (line 11).** 102 MB. Its own check (`--self-check`) founded a town, played 360 days unled, saved, loaded in 4.9 s and played on identically. The world was made in 3.4 s. At ten times speed a frame took about 2.6 s, because the side panel worked out what needs attention over and over; fixed the same day in the project, not yet measured in a build.
+- **2026-12-26, the first scripted campaign (line 6).** `tests/sim/campaign.gd`, world 1, trade road, two years: 9 families, 28 people, no hunger. The speed fix changed no outcome in a rerun.
 - **2026-12-26, grouping, the count (line 7).** `tests/sim/group_snap.gd` on four saved towns at years 6 and 8. Matched by trade, circumstances and the two strongest beliefs, 54 families make 52 records, 42 make 42, 35 make 35 and 32 make 30. By circumstances alone, 5 to 13; by trade alone, 8 to 10. So beliefs can't be part of what a group is matched on.

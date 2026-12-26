@@ -20,8 +20,10 @@ const PREPARED_WEIGHT: float = 3.0
 
 # The town's founders as they would be founded at `tile` from `founding_seed` (City), for the player
 # to prepare before founding; the town founded with the same tile and seed has the same families.
-static func preview_founders(tile: Vector2i, founding_seed: int) -> Array[Household]:
+# `company`: which company they are (FoundingCompany), {} for founders drawn at random.
+static func preview_founders(tile: Vector2i, founding_seed: int, company: Dictionary = {}) -> Array[Household]:
 	var preview: City = City.new("Founders", Vector2(tile), City.ROLE_PLAYER, EconomyBalance.FOUNDING_FAMILIES, founding_seed)
+	FoundingCompany.shape(preview.households, company, founding_seed)
 	return preview.households
 
 # The player's choices, household id -> trade ("" its own choice), applied to a town at founding.

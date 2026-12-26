@@ -119,6 +119,51 @@ const COLD_HARDSHIP_POINTS: int = 1
 # While hearths burn, workshops and builders leave this many days of the hearths' wood in store.
 const FUEL_RESERVE_DAYS: float = 5.0
 
+# --- Weather (TownWeather) ---
+# Odds in a hundred for each season (spring, summer, autumn, winter); the rest are fair. Weighed so that over many
+# years the good seasons give back what the bad ones take (tests/weather_validation.gd holds them to it).
+const WEATHER_ODDS: Array[Dictionary] = [
+	{"late_frost": 12, "early_spring": 20},
+	{"drought": 10, "wet_summer": 10, "kind_summer": 32},
+	{"storms": 12, "golden_autumn": 28},
+	{"hard_winter": 18, "mild_winter": 18},
+]
+# Summers in a nation: one whose harvests failed had one of these; in an ordinary year, these.
+const WEATHER_FAILED_SUMMER: Dictionary = {"drought": 60, "wet_summer": 40}
+const WEATHER_ORDINARY_SUMMER: Dictionary = {"drought": 5, "wet_summer": 5, "kind_summer": 39}
+# What fields and gardens bring in, against a fair season.
+const WEATHER_CROPS: Dictionary = {
+	"late_frost": 0.6, "early_spring": 1.24, "drought": 0.5, "wet_summer": 0.7, "kind_summer": 1.25, "storms": 0.65, "golden_autumn": 1.15,
+}
+# A field within this many tiles of running water loses this part of what a drought takes elsewhere, and keeps this
+# part of what a wet summer leaves elsewhere.
+const WEATHER_WATER_REACH: int = 2
+const WEATHER_WATER_SPARES: float = 0.4
+const WEATHER_WATER_DROWNS: float = 0.75
+# Climate moisture (0 to 1) under which a wet summer is a blessing, and over which a drought does little.
+const WEATHER_DRY_LAND: float = 0.35
+const WEATHER_WET_LAND: float = 0.75
+# Against the season's usual warmth (SEASON_TEMPERATURE_OFFSET).
+const WEATHER_WARMTH: Dictionary = {"hard_winter": -0.12, "mild_winter": 0.12}
+# The side of the country that shares its weather, in world tiles, and how long before a season its signs show.
+const WEATHER_COUNTRY_TILES: int = 256
+const WEATHER_SIGN_DAYS: int = 30
+# From the start of spring to the end of harvest: the nation takes stock after it.
+const WEATHER_MONTHS_TO_HARVEST: int = 9
+# How often a true sign is seen, and a false one, in a hundred, by who reads them.
+const WEATHER_SIGNS: Dictionary = {"omen_watchers": {"true": 90, "false": 25}, "soil": {"true": 75, "false": 8}, "others": {"true": 50, "false": 8}}
+# Everyone out to save the crops: the part of the loss saved, and what other work still brings in meanwhile.
+const WEATHER_SAVED: float = 0.35
+const WEATHER_HANDS_LEFT: float = 0.85
+# The rites' food for each person, and how families take each answer (steps of trust in the leaders).
+const WEATHER_RITES_FOOD: float = 1.0
+const WEATHER_FELT_MOST: float = 0.6
+const WEATHER_FELT: Dictionary = {
+	"save": {"communal_labor": 0.4, "sharing": 0.3, "pragmatic": 0.2, "solitary": -0.4, "each_to_their_own": -0.3, "leisurely": -0.2},
+	"rites": {"devout": 0.5, "omen_watchers": 0.4, "ancestral": 0.3, "festive": 0.2, "worldly": -0.4, "pragmatic": -0.3, "thrifty": -0.2},
+	"leave": {"self_reliant": 0.3, "each_to_their_own": 0.3, "communal_labor": -0.3, "sharing": -0.2, "devout": -0.2},
+}
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a
