@@ -644,6 +644,12 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 				var spot: Vector2i = choose_commission_site(town, str(order["type"]))
 				var planned: bool = spot.x >= 0 and town.construction.request_building(str(order["type"]), spot, ConstructionProject.REQUESTED_BY_PLAYER) != null
 				(state["commissioned"] as Array).append({"type": order["type"], "day": day, "planned": planned, "deposit_tiles": count_deposit(town, str(order["type"]), spot) if planned else 0})
+		# The town as it stands each year, for tests/sim/town_bench.gd (--meta=keep_town).
+		if town.has_meta("keep_town") and (day + 1) % Calendar.DAYS_PER_YEAR == 0:
+			DirAccess.make_dir_recursive_absolute("user://bench")
+			var kept: Dictionary = GameState.capture_city(town)
+			kept["bench_metas"] = metas.duplicate()
+			FileAccess.open("user://bench/%s_%s_%d_y%d.town" % [policy.replace("@", "-"), str(site["seed"]), start, (day + 1) / Calendar.DAYS_PER_YEAR], FileAccess.WRITE).store_var(kept)
 		if every_year and (day + 1) % Calendar.DAYS_PER_YEAR == 0 and (day + 1) / Calendar.DAYS_PER_YEAR < years:
 			measured[(day + 1) / Calendar.DAYS_PER_YEAR] = measure(town, state, false)
 		elif day == SNAPSHOT_YEAR * Calendar.DAYS_PER_YEAR - 1 and years > SNAPSHOT_YEAR:
