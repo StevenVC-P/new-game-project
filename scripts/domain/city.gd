@@ -1173,6 +1173,8 @@ func tick():
 	TownPetitions.advance_day(self)
 	# A family that keeps the town answers for the player (TownSteward; nothing where none does).
 	TownSteward.advance_day(self)
+	# An envoy comes home, or a crown has waited long enough (ForeignAffairs; nothing without a nation of its own).
+	ForeignAffairs.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
 	TownCommissions.advance_day(self)
 

@@ -43,6 +43,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(TownSteward.get_blocks(city))
 	if OwnNation.is_ruled(city) and TownBattle.is_on(city):
 		blocks.append(OwnNation.get_card(city))
+		blocks.append_array(ForeignAffairs.get_blocks(city))
 	if TownPetitions.is_on(city):
 		blocks.append(get_policies(city))
 	if city.social.enabled:

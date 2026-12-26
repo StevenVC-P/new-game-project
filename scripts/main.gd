@@ -1491,6 +1491,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommunityLevers.act(city, option_data)
 	elif action == "town_order":
 		TownOrders.act(city, option_data)
+	elif action == "foreign":
+		ForeignAffairs.act(city, option_data)
 	elif action == "realm":
 		Realm.act(city, option_data)
 	elif action == "send_settlers":

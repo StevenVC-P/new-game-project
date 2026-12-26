@@ -56,9 +56,18 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 		front["fates"]["%d:%d" % [year, int(front["region"])]] = int(front["fell"])
 		front["joined"] = year
 	var opening: bool = on.any(func(place: Dictionary) -> bool: return not (place["city"] as City).defense.front.has("met"))
+	if month == 1:
+		for place: Dictionary in on:
+			ForeignAffairs.open_year(place["city"], year)
 	if month == 1 or opening or not fallen.is_empty():
 		turn(world, on, fallen, year)
 	OwnNation.share_laws(on)
+	for place: Dictionary in on:
+		# A nation just founded meets its neighbours at once.
+		if not (place["city"] as City).defense.front.has("crowns"):
+			ForeignAffairs.meet(place["city"], world, {})
+		ForeignAffairs.advance_month(place["city"])
+		ForeignAffairs.open_markets(place["city"], world, place["position"])
 	if month == EconomyBalance.WAR_CAMPAIGN_MONTH:
 		var threats: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["threats"]
 		for place: Dictionary in on:
@@ -71,13 +80,14 @@ static func get_since(places: Array[Dictionary]) -> int:
 
 # What all the player's towns know and did, for WorldWars.
 static func gather(places: Array[Dictionary]) -> Dictionary:
-	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": []}
+	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}}
 	for place: Dictionary in places:
 		var front: Dictionary = (place["city"] as City).defense.front
 		var region: int = int(front["region"])
 		facts["guarded"][region] = mini(int(front["from"]), int(facts["guarded"].get(region, 1 << 30)))
 		facts["fates"].merge(front["fates"])
-		facts["plans"].merge(front.get("plans", {}))
+		for given: String in ["plans", "pacts", "grudges"]:
+			facts[given].merge(front.get(given, {}))
 		if front.has("own"):
 			facts["founded"].append(front["own"])
 		for key: String in front["help"]:
@@ -129,6 +139,7 @@ static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dicti
 			front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()
 			front["lands"] = (state["owners"] as PackedInt32Array).count(own) - 1
 		NationTrade.redraw_towns(city, world)
+		ForeignAffairs.meet(city, world, foes)
 
 # --- The front reaches the town ------------------------------------------------------------------------------
 
@@ -159,7 +170,7 @@ static func besiege(city: City, by: int, by_name: String, character: String, ris
 	if rising:
 		relief = 2
 	elif OwnNation.is_ruled(city):
-		relief = mini(int(defense.front.get("lands", 0)), EconomyBalance.WAR_RELIEF_MOST)
+		relief = mini(int(defense.front.get("lands", 0)) + ForeignAffairs.count_allies(city) * EconomyBalance.ALLY_MEN, EconomyBalance.WAR_RELIEF_MOST)
 	elif NationCoin.is_on(city):
 		relief = clampi(1 + ceili(float(families) / 8.0) + NationArms.get_standing(city), 0, EconomyBalance.WAR_RELIEF_MOST)
 	defense.front["siege"] = {"by": by, "name": by_name, "relief": relief, "rising": rising, "conduct": NationArms.BY_CHARACTER[character]["conduct"]}

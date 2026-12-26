@@ -10,7 +10,9 @@ extends RefCounted
 # change is handed in as facts, which the towns keep (TownFront): regions that are theirs, and so never change
 # hands without them ("guarded", {region: the year they came}); those that did ("fates", {"year:region": the
 # new holder}); fighters they sent ("help", {"year:kingdom": how many}); nations of the player's own ("founded",
-# OwnNation) and what each does in a year ("plans", {"year:kingdom": a foe, or OwnNation.SETTLE}).
+# OwnNation) and what each does in a year ("plans", {"year:kingdom": a foe, or OwnNation.SETTLE}); and what stands
+# between them and other crowns (ForeignAffairs): "pacts" ({"year:own:other": peace or alliance}) and "grudges"
+# ({"year:kingdom": the nation it means to fight}).
 #
 # Years are the world's own, from 0. A kingdom is at war in the years NationPolicy says it is.
 
@@ -114,18 +116,23 @@ static func get_border(world: WorldMapData, owners: PackedInt32Array, kingdom_id
 
 static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapData.Kingdom, year: int, chosen: int = -1) -> void:
 	var foes: Array[int] = []
+	# Whom it hates it marches on whatever else they are fighting that year.
+	var hated: int = -1 if chosen >= 0 else int((state["facts"].get("grudges", {}) as Dictionary).get("%d:%d" % [year, kingdom.id], -1))
 	for other: WorldMapData.Kingdom in world.kingdoms:
-		if other != kingdom and (chosen < 0 or other.id == chosen) and not state["foes"].has(other.id) and not get_border(world, state["owners"], kingdom.id, other.id).is_empty():
+		if other != kingdom and (chosen < 0 or other.id == chosen) and (other.id == hated or not state["foes"].has(other.id)) and (chosen >= 0 or get_pact(state, year, kingdom.id, other.id) == "") and not get_border(world, state["owners"], kingdom.id, other.id).is_empty():
 			foes.append(other.id)
 	if foes.is_empty():
 		return
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([world.world_seed, kingdom.id, kingdom.name, year, "campaign"])
 	var foe: int = foes[rng.randi_range(0, foes.size() - 1)]
+	if foes.has(hated):
+		foe = hated
 	state["foes"][kingdom.id] = foe
-	state["foes"][foe] = kingdom.id
+	if not state["foes"].has(foe):
+		state["foes"][foe] = kingdom.id
 	var luck: float = 1.0 + rng.randf_range(-EconomyBalance.WAR_FORTUNE, EconomyBalance.WAR_FORTUNE)
-	var odds: float = get_strength(state, kingdom.id, year) * luck / (get_strength(state, foe, year) * EconomyBalance.WAR_HOME_GROUND)
+	var odds: float = get_strength(state, kingdom.id, year) * luck / ((get_strength(state, foe, year) + get_allied_strength(world, state, foe, kingdom.id, year)) * EconomyBalance.WAR_HOME_GROUND)
 	var winner: int = kingdom.id if odds >= EconomyBalance.WAR_WON_FROM else (foe if odds <= 1.0 / EconomyBalance.WAR_WON_FROM else -1)
 	var loser: int = foe if winner == kingdom.id else kingdom.id
 	var entry: Dictionary = {"year": year, "kind": "war", "by": winner, "from": loser if winner >= 0 else foe, "region": -1, "attacker": kingdom.id}
@@ -136,6 +143,21 @@ static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapDa
 		return
 	var capital: int = get_capital_region(world, world.get_kingdom(loser))
 	take(state, entry, get_border(world, state["owners"], winner, loser).filter(func(region: int) -> bool: return region != capital), rng, year)
+
+# What stands between two crowns in a year, "" for nothing. Only the player's nation makes treaties.
+static func get_pact(state: Dictionary, year: int, one: int, other: int) -> String:
+	var pacts: Dictionary = state["facts"].get("pacts", {})
+	return "" if pacts.is_empty() else str(pacts.get("%d:%d:%d" % [year, one, other], pacts.get("%d:%d:%d" % [year, other, one], "")))
+
+# What its allies bring to its defence.
+static func get_allied_strength(world: WorldMapData, state: Dictionary, defender: int, attacker: int, year: int) -> float:
+	var help: float = 0.0
+	if (state["facts"].get("pacts", {}) as Dictionary).is_empty():
+		return help
+	for kingdom: WorldMapData.Kingdom in world.kingdoms:
+		if kingdom.id != defender and kingdom.id != attacker and get_pact(state, year, defender, kingdom.id) == ForeignAffairs.ALLIANCE:
+			help += EconomyBalance.ALLY_STRENGTH * get_strength(state, kingdom.id, year)
+	return help
 
 # A kingdom's weight in a war: its people, its character, and fighters the player's towns sent it. Taken land
 # gives it less than its own, and stretches it; land it has lost makes it fight the harder. So conquerors
