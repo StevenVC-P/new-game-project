@@ -7,7 +7,7 @@ extends RefCounted
 #
 # - Who may learn is the choice that lasts. "own": the way stays in the master's family; it comes gladly, and the
 #   town's craft hangs on one house. "pupil": it teaches one family the player chooses; others were not chosen.
-#   "open": it teaches whoever works the craft; slower, fewer masters will come, and nobody owns it after.
+#   "open": it teaches whoever works the craft, and a few more families who want to learn; slower, fewer masters will come, and nobody owns it after.
 # - It lodges where it can and builds its home from the community's timber, as any family without one does. With none
 #   by the half year, the town has broken its word.
 # - No master sets out for a town that can't show half a year's keep, and that much is handed over when it comes. So a
@@ -26,7 +26,7 @@ extends RefCounted
 #
 # Kept in City.product_lines["masters"], so a town without the lines keeps nothing: "on", "draft", "offer" ({"craft",
 # "teach", "keep", "since"}), "broken" (the day the town last broke its word), "master" ({"id", "craft", "teach", "keep", "came", "until",
-# "pupil", "taught" ({id: months}), "unpaid", "paid_by" (who paid last: a family's id, or -1), "laid_by" (months already handed over), "gift"}), "bid" ({"id", "craft", "town", "until"}), "last_bid", "held"
+# "pupil", "class" (ids of the families not at the craft who come to learn, taught openly), "taught" ({id: months}), "unpaid", "paid_by" (who paid last: a family's id, or -1), "laid_by" (months already handed over), "gift"}), "bid" ({"id", "craft", "town", "until"}), "last_bid", "held"
 # ({id: day}: families forbidden to go), "news".
 
 const META: String = "town_masters"
@@ -40,7 +40,7 @@ const TEACHING_NAMES: Dictionary = {PUPIL: "One family learns", OPEN: "Anyone ma
 const TEACHING_BUTTONS: Dictionary = {PUPIL: "Teach one family", OPEN: "Teach anyone", OWN: "Teach no one"}
 const TEACHING_NOTES: Dictionary = {
 	PUPIL: "It teaches one family, and you choose which. Families passed over will remember it.",
-	OPEN: "It teaches every family at the craft. Slower to learn, and fewer masters will come on such terms, but no one house owns it after.",
+	OPEN: "It teaches every family at the craft, and up to %d more who want to learn. Slower to learn, and fewer masters will come on such terms, but no one house owns it after." % EconomyBalance.MASTER_CLASS,
 	OWN: "Masters come gladly on these terms. The way stays in that family, and the town's craft hangs on it.",
 }
 const PLAIN: String = "plain"
@@ -197,7 +197,7 @@ static func arrive(city: City) -> Household:
 	household.proficiency[craft] = 1.0
 	city.resources["arrived_households"] = int(city.resources["arrived_households"]) + 1
 	city.log_household_lifecycle_event(0, household.id, "MasterArrived", "craft=" + craft)
-	state["master"] = {"id": household.id, "craft": craft, "teach": offer["teach"], "keep": offer["keep"], "came": city.construction.day, "until": city.construction.day + EconomyBalance.MASTER_DAYS, "pupil": -1, "taught": {}, "unpaid": 0, "paid_by": -1, "laid_by": EconomyBalance.MASTER_LAID_BY_MONTHS, "gift": false}
+	state["master"] = {"id": household.id, "craft": craft, "teach": offer["teach"], "keep": offer["keep"], "came": city.construction.day, "until": city.construction.day + EconomyBalance.MASTER_DAYS, "pupil": -1, "class": [], "taught": {}, "unpaid": 0, "paid_by": -1, "laid_by": EconomyBalance.MASTER_LAID_BY_MONTHS, "gift": false}
 	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + mini(get_first_keep(city, str(offer["keep"])), TownLedger.get_community(city, "food")))
 	state.erase("offer")
 	state["news"] = ""
@@ -240,6 +240,9 @@ static func works_at(city: City, household: Household, craft: String) -> bool:
 
 static func has_home_craft(household: Household, craft: String) -> bool:
 	return SecondCraft.is_craft(household.secondary_activity) and SecondCraft.get_trade(household.secondary_activity) == craft
+
+static func is_at_craft(city: City, household: Household, craft: String) -> bool:
+	return works_at(city, household, craft) or has_home_craft(household, craft)
 
 static func advance_month(city: City) -> void:
 	if not is_on(city):
@@ -317,6 +320,9 @@ static func resent_its_bread(city: City, master: Household) -> void:
 
 # Families who could learn from the master, the likeliest first: {"household", "score", "terms"}.
 static func get_candidates(city: City) -> Array:
+	return rank_learners(city).slice(0, EconomyBalance.MASTER_CANDIDATES)
+
+static func rank_learners(city: City) -> Array:
 	var record: Dictionary = get_part(city, "master")
 	var master: Household = get_master(city)
 	if master == null:
@@ -346,7 +352,7 @@ static func get_candidates(city: City) -> Array:
 			FamilyInitiative.add(terms, 0.25 * feeling, "is on good terms with the master" if feeling > 0 else "is on bad terms with the master")
 		found.append({"household": household, "score": FamilyInitiative.sum(terms), "terms": terms})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["household"].id < b["household"].id if is_equal_approx(float(a["score"]), float(b["score"])) else float(a["score"]) > float(b["score"]))
-	return found.slice(0, EconomyBalance.MASTER_CANDIDATES)
+	return found
 
 static func choose_pupil(city: City, id: int) -> bool:
 	var record: Dictionary = get_part(city, "master")
@@ -366,7 +372,7 @@ static func choose_pupil(city: City, id: int) -> bool:
 			city.social.adjust_trust(other, -EconomyBalance.MASTER_PASSED_OVER, "passed over for the master's teaching")
 	return true
 
-# Whose hands are at the master's bench: the pupil, or every other family at the craft.
+# Whose hands are at the master's bench: the pupil, or every other family at the craft and those who came to learn.
 static func get_pupils(city: City) -> Array[Household]:
 	var record: Dictionary = get_part(city, "master")
 	var pupils: Array[Household] = []
@@ -375,26 +381,36 @@ static func get_pupils(city: City) -> Array[Household]:
 	for household: Household in TownPetitions.get_ordered(city):
 		if household.id == int(record["id"]) or CraftWays.holds(city, household, str(record["craft"])):
 			continue
-		if household.id == int(record["pupil"]) or (str(record["teach"]) == OPEN and (works_at(city, household, str(record["craft"])) or has_home_craft(household, str(record["craft"])))):
+		if household.id == int(record["pupil"]) or (str(record["teach"]) == OPEN and ((record["class"] as Array).has(household.id) or is_at_craft(city, household, str(record["craft"])))):
 			pupils.append(household)
 	return pupils
 
 static func get_months_to_teach(record: Dictionary) -> int:
 	return EconomyBalance.MASTER_TEACH_MONTHS_OPEN if str(record["teach"]) == OPEN else EconomyBalance.MASTER_TEACH_MONTHS
 
+# Taught openly, families who want to learn come of their own accord, the likeliest first, as places come free.
+static func fill_class(city: City, record: Dictionary) -> void:
+	var craft: String = str(record["craft"])
+	var coming: Array = (record["class"] as Array).filter(func(id: int) -> bool: return city.get_household_by_id(id) != null and not CraftWays.holds(city, city.get_household_by_id(id), craft))
+	if coming.size() < EconomyBalance.MASTER_CLASS:
+		for entry: Dictionary in rank_learners(city):
+			var household: Household = entry["household"]
+			if coming.size() < EconomyBalance.MASTER_CLASS and float(entry["score"]) > 0.0 and not coming.has(household.id) and not is_at_craft(city, household, craft):
+				coming.append(household.id)
+	record["class"] = coming
+
 static func teach(city: City, master: Household, record: Dictionary) -> void:
 	var craft: String = str(record["craft"])
 	if str(record["teach"]) != OWN and int(record["pupil"]) >= 0 and city.get_household_by_id(int(record["pupil"])) == null:
 		record["pupil"] = -1
-	# Not told whom to teach, the master picks someone it likes; teaching all comers, it needs someone to start with.
-	if int(record["pupil"]) < 0 and city.construction.day - int(record["came"]) >= EconomyBalance.MASTER_CHOOSES_DAYS:
+	if str(record["teach"]) == OPEN:
+		fill_class(city, record)
+	# Not told whom to teach, the master picks someone it likes.
+	elif str(record["teach"]) == PUPIL and int(record["pupil"]) < 0 and city.construction.day - int(record["came"]) >= EconomyBalance.MASTER_CHOOSES_DAYS:
 		var candidates: Array = get_candidates(city)
 		if not candidates.is_empty():
-			if str(record["teach"]) == PUPIL:
-				choose_pupil(city, candidates[0]["household"].id)
-			elif str(record["teach"]) == OPEN and get_pupils(city).is_empty():
-				record["pupil"] = candidates[0]["household"].id
-	if int(record["unpaid"]) >= EconomyBalance.MASTER_UNPAID_LEAVES or not (works_at(city, master, craft) or has_home_craft(master, craft)) or master.short_days_this_month >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS:
+			choose_pupil(city, candidates[0]["household"].id)
+	if int(record["unpaid"]) >= EconomyBalance.MASTER_UNPAID_LEAVES or not is_at_craft(city, master, craft) or master.short_days_this_month >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS:
 		return
 	for pupil: Household in get_pupils(city):
 		if pupil.short_days_this_month >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS:
@@ -410,7 +426,7 @@ static func teach(city: City, master: Household, record: Dictionary) -> void:
 		if months >= get_months_to_teach(record):
 			CraftWays.give(city, pupil, craft, master.id)
 			(record["taught"] as Dictionary).erase(key)
-			record["pupil"] = -1 if int(record["pupil"]) == pupil.id and str(record["teach"]) == OPEN else int(record["pupil"])
+			(record["class"] as Array).erase(pupil.id)
 			city.settlement.record("way_learned_%s_%d" % [craft, pupil.id], "%s had learned the %s's trade as %s works it" % [FamilyNames.get_full(city, pupil), CraftWays.name_craft(craft), FamilyNames.get_full(city, master)])
 
 # A craft comes with its people's ways: a pupil takes on, slowly, a value of the master's it doesn't hold.
@@ -424,7 +440,7 @@ static func pass_on_values(city: City, master: Household, pupil: Household) -> v
 # A pupil's hands are partly at the master's bench (HouseholdEconomy.get_output_factor).
 static func get_output_factor(city: City, household: Household) -> float:
 	var record: Dictionary = get_part(city, "master")
-	return EconomyBalance.MASTER_PUPIL_OUTPUT if not record.is_empty() and int(record["pupil"]) == household.id and not CraftWays.holds(city, household, str(record["craft"])) else 1.0
+	return EconomyBalance.MASTER_PUPIL_OUTPUT if not record.is_empty() and (int(record["pupil"]) == household.id or (record["class"] as Array).has(household.id)) and not CraftWays.holds(city, household, str(record["craft"])) else 1.0
 
 static func add_term(city: City, household: Household, occupation: String, terms: Array) -> void:
 	if is_bound(city, household) and opens(city, occupation):
@@ -694,7 +710,7 @@ static func get_master_card(city: City) -> Dictionary:
 	var buttons: Array = []
 	if is_homeless(master):
 		lines.append("It lodges where it can, and has no home yet. It will wait %d days more for one." % maxi(0, int(record["came"]) + EconomyBalance.MASTER_HOME_DAYS - city.construction.day))
-	if not works_at(city, master, craft) and not has_home_craft(master, craft):
+	if not is_at_craft(city, master, craft):
 		lines.append("It has no workplace yet, and teaches no one until it has.")
 	match str(record["teach"]):
 		OWN:

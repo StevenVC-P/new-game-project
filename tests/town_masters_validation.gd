@@ -273,9 +273,17 @@ func test_open_teaching() -> bool:
 	give_work(city, city.households[1], CRAFT)
 	give_work(city, city.households[2], "farm")
 	_check(TownMasters.get_pupils(city).size() == 2 and not TownMasters.choose_pupil(city, city.households[2].id), "all at the craft learn, and no one is chosen")
-	for i in range(EconomyBalance.MASTER_TEACH_MONTHS_OPEN):
+	var keen: Household = city.households[3]
+	HouseholdEconomy.ensure_seeded(city, keen)
+	keen.proficiency[CRAFT] = 0.3
+	month(city)
+	var coming: Array = TownMasters.get_part(city, "master")["class"]
+	_check(coming.has(keen.id) and coming.size() <= EconomyBalance.MASTER_CLASS and not coming.has(city.households[0].id), "others who want to learn come too, a few at a time: %s" % [coming])
+	_check(TownMasters.get_output_factor(city, keen) < 1.0 and TownMasters.get_output_factor(city, city.households[0]) == 1.0, "and their own work suffers a little")
+	for i in range(EconomyBalance.MASTER_TEACH_MONTHS_OPEN - 1):
 		month(city)
-	_check(CraftWays.get_holders(city, CRAFT).size() == 3, "in time they all hold it: %d" % CraftWays.get_holders(city, CRAFT).size())
+	_check(CraftWays.holds(city, keen, CRAFT) and not (TownMasters.get_part(city, "master").get("class", []) as Array).has(keen.id), "one who came to learn holds it, and makes room")
+	_check(CraftWays.get_holders(city, CRAFT).size() >= 4, "in time they all hold it: %d" % CraftWays.get_holders(city, CRAFT).size())
 	return true
 
 func test_secrets() -> bool:

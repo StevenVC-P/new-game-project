@@ -721,6 +721,8 @@ const MASTER_TEACH_MONTHS: int = 18
 const MASTER_TEACH_MONTHS_OPEN: int = 30
 const MASTER_CHOOSES_DAYS: int = 90
 const MASTER_CANDIDATES: int = 3
+# Families not at the craft who come to learn at once, where it teaches all comers.
+const MASTER_CLASS: int = 3
 const MASTER_PUPIL_OUTPUT: float = 0.9
 const MASTER_TIE_MONTHS: int = 6
 const MASTER_EVIDENCE: float = 0.06

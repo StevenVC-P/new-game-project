@@ -65,13 +65,13 @@ That was still not enough where families own what they make: guild and merchant-
 The owner left the definition to Claude (2026-12-25). Town trades (second craft, the town's order, masters and ways) are done when each line below is ticked, with its evidence. Until then the branch stays unmerged.
 
 - [x] Masters and ways built, with their own test (fa284b5, 14 checks pass).
-- [ ] **It happens in play.** In the eight-year runs, masters come, find a home, take up their craft and finish teaching in most towns that send for one.
+- [x] **It happens in play.** Of 24 towns over eight years (fa70755), 13 had a master by the end of year 5, and 10 of those hold its way at year 8 (one of them through a second master). Five had one later: two hold the way, three lost it, all in small hungry towns. Four never sent for one, and two sent and no one came.
 - [ ] **The choice matters.** The three kinds of teaching leave visibly different towns: who holds the way, and whether it is lost.
-- [ ] **It does no hidden harm.** Against the same towns without masters: no more towns die, and any added hunger is explained by something the player was shown.
+- [x] **It does no hidden harm.** Four towns end empty with masters and the same four without. A town has 4 more people with them on average (from 41 fewer to 50 more); luck alone moves it by 5 fewer (from 52 fewer to 97 more). Hungry days are 27 fewer a town. Hunger deaths fall from 24 to 6, but 18 of the 24 were one town's.
 - [x] **The control is untouched.** `free_town`, which sends for no one, plays the same with the switch on or off (4 towns, 8 years: the same people, food, hunger and trust).
 - [x] **The cards read well** on screen: nothing cut off, every choice showing its cost (`tests/visual/masters_capture.gd`, 2026-12-25).
 - [x] **The second craft's food question is answered.** Balanced start 1 made 18% less food with as many farms. Over ten towns the craft costs 3% of the food made (3.4% and 2.9% in two versions of the game), and no more towns die. That town swings by chance: with the craft it made 36,805 in one version and 40,787 in the other.
-- [ ] A save and determinism audit finds nothing open, including a save through a real file.
+- [x] A save and determinism audit finds nothing open: the whole branch diff read by its author, not a second reader, and `tests/town_trades_save_validation.gd`, which plays on 390 days from a real save file (passes at fa70755).
 - [ ] The full gate is green on the final commit.
 - [ ] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.
 
