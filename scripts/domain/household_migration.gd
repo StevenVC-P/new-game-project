@@ -70,6 +70,8 @@ static func advance_month(city, city_index: int = 0) -> void:
 	NationTrade.advance_month(city)
 	# The community buys to its order, after families have dealt with each other (TownOrders).
 	TownOrders.advance_month(city)
+	# A master's keep and teaching, and the ways families hold (TownMasters, CraftWays; nothing off).
+	TownMasters.advance_month(city)
 	# Families leaning toward the community give more than the compact asks (TownCompact).
 	TownCompact.advance_month(city)
 	# The commons' grants, by the player's rule (TownCommons).
@@ -307,7 +309,7 @@ static func get_attractiveness(city) -> int:
 	# Word of content families travels.
 	score += mini(EconomyBalanceScript.CONTENT_ATTRACTION_MAX, content_families * EconomyBalanceScript.CONTENT_ATTRACTION)
 	# And word of homes that live well (HomeLadder).
-	score += HomeLadder.get_attraction(city)
+	score += HomeLadder.get_attraction(city) + CraftWays.get_draw(city)
 	return clampi(score, 0, MAX_ARRIVAL_CHANCE)
 
 # Expected daily food from every worked workplace that makes food (farms, fishers, hunters),

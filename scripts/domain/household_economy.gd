@@ -100,7 +100,7 @@ static func get_level(household: Household, building_type: String) -> float:
 static func get_output_factor(city: City, household: Household, building_type: String) -> float:
 	if household == null or not is_on(city) or city.has_meta("economy_no_proficiency_effects"):
 		return 1.0
-	return NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)
+	return (NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)) * CraftWays.get_output_factor(city, household, building_type) * TownMasters.get_output_factor(city, household)
 
 static func describe_level(level: float) -> String:
 	if level >= 0.9:
@@ -139,6 +139,7 @@ static func ensure_seeded(city: City, household: Household) -> void:
 				var inherited: float = float(parent.proficiency[trade]) * (INHERITED_SHARE + WayOfLife.get_teaching(city, parent) + TownHalls.get_teaching(city))
 				if inherited >= FORGOTTEN_BELOW:
 					household.proficiency[trade] = maxf(float(household.proficiency.get(trade, 0.0)), inherited)
+			CraftWays.pass_on(city, parent, household)
 		return
 	for trade: String in get_known_trades(household, city):
 		household.proficiency[trade] = ESTABLISHED

@@ -293,7 +293,7 @@ static func refresh_offered(city: City) -> void:
 	var secure: bool = FamilyInitiative.get_food_insecurity(city) <= EconomyBalance.LINE_FOOD_INSECURITY_MAX
 	var offered: Array[String] = []
 	for trade: String in EconomyBalance.LINE_HOMES:
-		if worked.has(trade) or (room and secure and city.households.size() >= int(EconomyBalance.LINE_HOMES[trade]) and land_allows(city, trade) and has_work(city, trade)):
+		if worked.has(trade) or (TownMasters.opens(city, trade) and land_allows(city, trade)) or (room and secure and city.households.size() >= int(EconomyBalance.LINE_HOMES[trade]) and land_allows(city, trade) and has_work(city, trade)):
 			offered.append(trade)
 	city.product_lines[OFFERED] = offered
 

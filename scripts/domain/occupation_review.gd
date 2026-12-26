@@ -222,6 +222,9 @@ static func update_strain(city: City, household: Household, holding: Building) -
 # The reasons that would make the family look at its work again now.
 static func get_triggers(city: City, household: Household, holding: Building) -> Array[String]:
 	var triggers: Array[String] = []
+	# A master came for one trade, and gave its word for some years (TownMasters).
+	if TownMasters.is_bound(city, household) and TownMasters.opens(city, BuildingTiers.get_base_type(holding.type)):
+		return triggers
 	if is_against_calling(city, household, holding):
 		triggers.append(CALLING)
 	for reason: String in [TOOLS, OVERSUPPLY, DISTANCE, TIMBER]:

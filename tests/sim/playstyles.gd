@@ -237,11 +237,39 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	send_wagons(city, style, note)
 	commission(city, style, note)
 	guard(city, style, note)
+	keep_a_master(city, style, note)
 	if style.has("toll") and NationCoin.is_on(city) and not is_equal_approx(CommunityLevers.get_toll(city), float(style["toll"])):
 		CommunityLevers.set_toll(city, float(style["toll"]))
 		note.call("toll")
 	if day % 28 == 0:
 		trade(city, style, note)
+
+# Who may learn follows who owns what's made and who decides; a town that stands apart sends for no one.
+static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void:
+	if not TownMasters.is_on(city) or not style.get("wagons", false):
+		return
+	var bid: Dictionary = TownMasters.get_part(city, "bid")
+	if not bid.is_empty():
+		var alone: bool = CraftWays.get_holders(city, str(bid["craft"])).size() == 1
+		var answer: String = "match" if alone and get_food_days(city) >= float(style["food_days"]) else ("forbid" if alone and style.get("call", "") == "levy" else "choose")
+		if TownMasters.answer_bid(city, answer):
+			note.call("bid_" + answer)
+	if TownMasters.get_master(city) != null:
+		var record: Dictionary = TownMasters.get_part(city, "master")
+		var candidates: Array = TownMasters.get_candidates(city)
+		if str(record["teach"]) == TownMasters.PUPIL and int(record["pupil"]) < 0 and not candidates.is_empty() and TownMasters.choose_pupil(city, candidates[0]["household"].id):
+			note.call("master_pupil")
+		return
+	if not TownMasters.get_part(city, "offer").is_empty() or get_food_days(city) < 60.0 or TownMasters.get_crafts(city).is_empty():
+		return
+	var crafts: Array[String] = TownMasters.get_crafts(city)
+	var wanted: String = ProductLines.get_converted(str(LIVING[style["main"]]["trade"])) if style.has("main") else ""
+	if wanted != "" and not CraftWays.get_way(city, wanted).is_empty():
+		return
+	var teach: String = TownMasters.OPEN if style.get("compact", "") == "communal" else (TownMasters.OWN if style.get("call", "") == "levy" else TownMasters.PUPIL)
+	ProductLines.get_table(city, TownMasters.KEY)["draft"] = {"craft": wanted if crafts.has(wanted) else crafts[0], "teach": teach, "keep": TownMasters.PLAIN}
+	if TownMasters.send(city):
+		note.call("master_sent_for")
 
 static func get_eating(city: City) -> float:
 	return maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))

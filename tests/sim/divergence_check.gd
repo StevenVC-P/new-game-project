@@ -1983,6 +1983,11 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		m["home_crafts"] = city.households.filter(func(h: Household) -> bool: return SecondCraft.is_craft(h.secondary_activity)).size()
 		m["effort_stages"] = HouseholdEffort.count_stages(city)
 		m["ordered_reviews"] = int(city.influence.work_triggers.get(OccupationReview.ORDERED, 0))
+	if TownMasters.is_on(city):
+		m["masters"] = TownMasters.get_state(city).duplicate(true)
+		m["ways"] = CraftWays.get_ways(city).duplicate(true)
+		m["ways_lost"] = (city.product_lines.get(CraftWays.LOST, {}) as Dictionary).duplicate(true)
+		m["left_for_work"] = int(city.resources.get("left_for_work_households", 0))
 	m["trust_why"] = city.social.trust_by_source.duplicate(true)
 	m["acts"] = (state.get("acts", {}) as Dictionary).duplicate()
 	m["deaths_hunger"] = int(city.hardship_deaths.get("hunger", 0))

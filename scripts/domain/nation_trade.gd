@@ -152,7 +152,7 @@ static func change_stock(city: City, town: Dictionary, good: String, amount: int
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:
-	return get_worth(city, good) * WayOfLife.get_renown(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
+	return get_worth(city, good) * WayOfLife.get_renown(city, good) * CraftWays.get_renown(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
 
 # What some units are worth to the town: each more it takes is worth less, each more it gives costs more.
 static func get_worth_to(city: City, town: Dictionary, good: String, amount: int, taking: bool) -> float:
