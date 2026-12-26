@@ -166,6 +166,7 @@ static func advance_day(city: City) -> void:
 			carts.erase(cart)
 			for good: String in cart["goods"]:
 				city.add_resource(good, int(cart["goods"][good]), "sister_town")
+			Realm.on_cart(city, cart["goods"])
 			city.trade.sisters["news"] = "A cart came from %s with %s." % [cart["from"], TownDefense.list_loot(cart["goods"])]
 
 # Each season families weigh what the town has given and what came back. The account slowly closes.

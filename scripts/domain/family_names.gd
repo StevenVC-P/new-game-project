@@ -28,7 +28,19 @@ const HEADS: Array[String] = [
 ]
 
 static func pick(names: Array[String], city: City, id: int, salt: String) -> String:
-	return pick_at(names, city.founding_seed, city.tile, id, salt)
+	if city.carried_names.is_empty():
+		return pick_at(names, city.founding_seed, city.tile, id, salt)
+	# A town founded from another: its settlers keep their names, and no one else is given one of those.
+	var carried: Dictionary = city.carried_names.get(salt, {})
+	if carried.has(id):
+		return carried[id]
+	var taken: Array = carried.values()
+	var name: String = pick_at(names, city.founding_seed, city.tile, id, salt)
+	for step: int in range(1, names.size()):
+		if not taken.has(name):
+			break
+		name = pick_at(names, city.founding_seed, city.tile, id + names.size() / 2 + step, salt)
+	return name
 
 static func pick_at(names: Array[String], founding_seed: int, tile: Vector2, id: int, salt: String) -> String:
 	var start: int = absi(hash([founding_seed, int(tile.x), int(tile.y), salt]))

@@ -339,7 +339,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 			if not bool(TownFront.get_siege(city)["rising"]):
 				buttons.append({"text": "Open the gates", "action": {"action": "train", "front": "surrender"}})
 		cards.append(make_card(95, SP.TONE_ALERT, "An army marches on the town" if besieged else "Bandits on the road", lines, buttons))
-	for word: Dictionary in TownFront.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city):
+	for word: Dictionary in TownFront.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city) + Realm.get_warnings(city) + TownSteward.get_warnings(city):
 		cards.append(make_card(int(word["priority"]), SP.TONE_ALERT if int(word["priority"]) > 90 else SP.TONE_CAUTION, word["title"], word["lines"], word["buttons"]))
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():

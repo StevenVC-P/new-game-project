@@ -60,9 +60,12 @@ func get_action_at(mouse_pos: Vector2) -> Dictionary:
 # Draws the window centred in `area`; `site_lines` are the site's character and survey, and
 # `meaning` what the land will mean for the founders and how it differs from the last site looked at
 # (SiteSurvey.get_meaning_entries, {"text", "rank"}; sprint GEO1b). Long lines wrap.
-func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, meaning: Array[Dictionary] = []) -> void:
+func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: Array[Household], trades: Dictionary, meaning: Array[Dictionary] = [], settlers: Array[String] = []) -> void:
 	action_options.clear()
 	if not open_state:
+		return
+	if not settlers.is_empty():
+		draw_settlers(canvas, area, site_lines, meaning, settlers)
 		return
 	# Trades already chosen for this site (the window closed and reopened) stay in view.
 	if trades.values().any(func(t) -> bool: return str(t) != FoundingPreparation.OWN_CHOICE):
@@ -107,6 +110,42 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	button(canvas, font, "Begin the settlement", Rect2(x, y, third, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 	if not trades_shown:
 		button(canvas, font, "Choose families carefully", Rect2(x + third + 8.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "choose_families_carefully"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+
+# Families of one of the player's towns founding another (DaughterTown): who they are and what they bring is settled
+# already, so the window only says it and asks for the site.
+func draw_settlers(canvas: CanvasItem, area: Rect2, site_lines: Array[String], meaning: Array[Dictionary], settlers: Array[String]) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), 0.0)
+	var width: float = size.x - PADDING * 2.0
+	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
+	var settler_rows: Array[String] = wrap_lines(font, settlers, width)
+	var fixed: float = 55.0 + (site_rows.size() + settler_rows.size() + 1) * LINE + MEANING_GAP + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
+	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - fixed)
+	size.y = fixed + (MEANING_GAP + LINE * (meaning_rows.size() + 1) if not meaning_rows.is_empty() else 0.0)
+	rect = Rect2(area.position + (area.size - size) * 0.5, size)
+	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
+	var x: float = rect.position.x + PADDING
+	canvas.draw_rect(Rect2(area.position, area.size), Color(0.0, 0.0, 0.0, 0.35))
+	canvas.draw_rect(rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 38.0)), VisualStyle.COLOR_UI_POPUP_HEADER)
+	canvas.draw_rect(rect, VisualStyle.COLOR_SELECTION_OUTLINE, false, VisualStyle.PANEL_BORDER_WIDTH)
+	var y: float = rect.position.y + 25.0
+	canvas.draw_string(font, Vector2(x, y), "Found another town here", HORIZONTAL_ALIGNMENT_LEFT, width, 17, VisualStyle.COLOR_UI_SECTION_HEADER)
+	y += 30.0
+	for line: String in site_rows:
+		y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT)
+	if not meaning_rows.is_empty():
+		y = text(canvas, font, "What this land means", x, y + MEANING_GAP, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+		for line: String in meaning_rows:
+			y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	y = text(canvas, font, "Who goes", x, y + MEANING_GAP, width, VisualStyle.COLOR_UI_SECTION_HEADER)
+	for line: String in settler_rows:
+		y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	y += 12.0
+	var third: float = (width - 16.0) / 3.0
+	button(canvas, font, "Send them", Rect2(x, y, third, BUTTON_HEIGHT + 4.0), {"action": "found_player_city"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
+	button(canvas, font, "Keep them home", Rect2(x + third + 8.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
 # What the wagons carry: one load of four, and what the chosen one buys.

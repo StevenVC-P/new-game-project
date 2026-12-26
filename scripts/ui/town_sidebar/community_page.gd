@@ -36,6 +36,11 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Town rules (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
+	# In a town someone keeps for the player, who keeps it and how it stands with them come first.
+	var is_kept: bool = TownSteward.is_kept(city)
+	blocks.append_array(Realm.get_blocks(city))
+	if is_kept:
+		blocks.append_array(TownSteward.get_blocks(city))
 	if OwnNation.is_ruled(city) and TownBattle.is_on(city):
 		blocks.append(OwnNation.get_card(city))
 	if TownPetitions.is_on(city):
@@ -44,6 +49,9 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_wisdom(city))
 	if WayOfLife.is_on(city):
 		blocks.append(WayOfLife.get_card(city))
+	if not is_kept:
+		blocks.append_array(TownSteward.get_blocks(city))
+	blocks.append_array(DaughterTown.get_blocks(city))
 	blocks.append_array(TownHalls.get_blocks(city))
 	blocks.append_array(GreatFamilies.get_blocks(city))
 	if city.influence.enabled:
