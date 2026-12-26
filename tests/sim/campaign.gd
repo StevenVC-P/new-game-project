@@ -184,7 +184,8 @@ func live(world_seed: int) -> void:
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
 					TownRule.act(town, day, get_style(town, day), note)
-			if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
+			# A careless player looks to the realm as seldom as to the town.
+			if day % (Calendar.DAYS_PER_MONTH * (int(Playstyles.TEMPERS["careless"]["every"]) if temper == "careless" else 1)) == Calendar.DAYS_PER_MONTH - 1:
 				lead_the_realm(towns, day, picker, note)
 		if (day + 1) % Calendar.DAYS_PER_YEAR == 0:
 			report((day + 1) / Calendar.DAYS_PER_YEAR, world_seed)
