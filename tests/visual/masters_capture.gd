@@ -39,13 +39,19 @@ func run() -> void:
 	for day in range(60):
 		main.run_simulation_day()
 	town.add_resource("food", 9000)
+	# The first page shown after founding is always the Overview.
+	await show("overview", "overview")
 	await show("draft", "trade")
 	main.apply_city_action({"action": "town_master", "do": "send"})
 	await show("offer", "trade")
+	var master: Household = TownMasters.arrive(town)
+	TownMasters.get_part(town, "master")["came"] = town.construction.day - EconomyBalance.MASTER_WARN_DAYS
+	await show("no_home", "overview")
 	for i in range(20):
 		if town.get_empty_house_building_ids().is_empty():
 			town.add_building(Building.new(-1, Building.BUILDING_HOUSE, Vector2i(4 + 3 * i, 4)))
-	var master: Household = TownMasters.arrive(town)
+	if TownMasters.is_homeless(master):
+		master.move_to_house(town.get_empty_house_building_ids()[0])
 	await show("whom_to_teach", "overview")
 	main.apply_city_action({"action": "town_master", "do": "pupil", "id": TownMasters.get_candidates(town)[0]["household"].id})
 	await show("master", "trade")
@@ -59,6 +65,8 @@ func run() -> void:
 
 func show(file_name: String, tab: String) -> void:
 	main.show_sidebar_tab(tab)
+	for _frame in range(6):
+		await process_frame
 	for step in range(4):
 		main.town_sidebar.scroll_to(600.0 * step)
 		main.town_sidebar.dirty = true

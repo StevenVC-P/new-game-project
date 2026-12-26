@@ -23,7 +23,9 @@ These answer the first of the world-view questions, who owns what's made, for kn
 
 | System | What passes between them |
 |---|---|
-| Food | The community owes the master food every month for three years. In a hungry month the families going short see it fed, and trust falls, most among the egalitarian. Two months unpaid and it leaves |
+| Food | The community owes the master food every month for three years. In a hungry month the families going short see it fed, and trust falls, most among the egalitarian. Where the community is short, a family learning from it pays, if it keeps two months of its own food. Two months unpaid, it teaches no one, and leaves if it can't feed itself |
+| Homes | With no house empty it lodges, and builds its own from the community's timber as any family does. With none in half a year it leaves |
+| The town's word | If it leaves unpaid or homeless, every family trusts the town less, and for three years other masters are slow to come |
 | Culture | The master holds its own region's values, not the town's. A pupil slowly takes one on |
 | Families' ties | Teacher and pupil grow close; those set below the master, or passed over, do not |
 | Generations | A child who takes up the trade takes the way along. A family that leaves the trade forgets it in some years |
@@ -40,8 +42,14 @@ These answer the first of the world-view questions, who owns what's made, for kn
 ## Rules it keeps
 
 - The player assigns no one. A pupil is offered teaching; what the family then works at is its own choice.
-- A town houses its own families first. A master promised a home waits for one.
+- A town houses its own families first. A master gets no house ahead of them.
 - Nothing is taken from a town without masters: no trade is capped for want of one.
+
+## Why a master comes before its home (2026-12-25)
+
+At first a master who had agreed waited on the road until a house stood empty, and the town planned one from the community's goods. In eight-year runs that house often never came: nobody had reason to give their time to it, and where families own what they make the community had no timber. One town waited more than five years. Keep failed the same way: a town of the merchant lord sent for nine masters and lost each to an empty community store, with months of food in its families' larders. So the master now comes and builds for itself, and a pupil's family may pay.
+
+That was still not enough where families own what they make: guild and merchant-lord towns went on losing masters over a stipend no common store of theirs could pay. So a master who can live by its craft now stays unpaid, and teaches no one. The terms then suit different world views: open teaching needs a community that pays, one family's learning can be bought by that family, and secrets cost nothing.
 
 ## Not built
 
@@ -58,9 +66,9 @@ The owner left the definition to Claude (2026-12-25). Town trades (second craft,
 - [ ] **It happens in play.** In the eight-year runs, masters come, find a home, take up their craft and finish teaching in most towns that send for one.
 - [ ] **The choice matters.** The three kinds of teaching leave visibly different towns: who holds the way, and whether it is lost.
 - [ ] **It does no hidden harm.** Against the same towns without masters: no more towns die, and any added hunger is explained by something the player was shown.
-- [ ] **The control is untouched.** `free_town`, which sends for no one, plays the same with the switch on or off.
-- [ ] **The cards read well** on screen: nothing cut off, every choice showing its cost.
-- [ ] **The second craft's food question is answered:** balanced start 1 made 18% less food with as many farms.
+- [x] **The control is untouched.** `free_town`, which sends for no one, plays the same with the switch on or off (4 towns, 8 years: the same people, food, hunger and trust).
+- [x] **The cards read well** on screen: nothing cut off, every choice showing its cost (`tests/visual/masters_capture.gd`, 2026-12-25).
+- [x] **The second craft's food question is answered.** Balanced start 1 made 18% less food with as many farms. Over ten towns the craft costs 3% of the food made (3.4% and 2.9% in two versions of the game), and no more towns die. That town swings by chance: with the craft it made 36,805 in one version and 40,787 in the other.
 - [ ] A save and determinism audit finds nothing open, including a save through a real file.
 - [ ] The full gate is green on the final commit.
 - [ ] Merged into `develop`, off by default and on with the whole world, with `docs/HANDOFF.md` and `docs/TOWN_TRADES_PROPOSAL.md` up to date.

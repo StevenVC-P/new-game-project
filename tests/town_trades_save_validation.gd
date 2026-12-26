@@ -33,7 +33,11 @@ func run_all() -> void:
 	CraftWays.give(city, other, CRAFT, master.id)
 	ProductLines.get_table(city, TownMasters.KEY)["bid"] = {"id": other.id, "craft": CRAFT, "town": "Highmarket", "until": city.construction.day + 40}
 	ProductLines.get_table(city, TownMasters.KEY)["last_bid"] = city.construction.day
-	var restored: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	# Through a save file, as the game writes them.
+	var store: SaveStore = SaveStore.new("user://test_town_trades")
+	check(store.write("trades", {}, GameState.capture_city(city)) == OK, "the save is written")
+	var restored: City = GameState.restore_city(store.read_state(store.slot_path("trades")))
+	store.delete(store.slot_path("trades"))
 	check(state(restored) == state(city), "the save holds all of it: " + describe(city, restored))
 	for day in range(Calendar.DAYS_PER_YEAR + 30):
 		pass_day(city, 121 + day)

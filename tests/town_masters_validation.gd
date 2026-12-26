@@ -196,13 +196,18 @@ func test_its_keep() -> bool:
 	TownMasters.act(city, {"do": "keep", "keep": "stopped"})
 	month(city)
 	_check(int(TownMasters.get_part(city, "master")["unpaid"]) == 1 and not TownMasters.get_warnings(city).is_empty(), "unpaid once, the player is warned")
+	TownLedger.set_share(master, "food", 100 * owed)
 	month(city)
-	_check(city.get_household_by_id(master.id) == null and CraftWays.get_way(city, CRAFT).is_empty() and (city.product_lines[CraftWays.LOST] as Dictionary).has(CRAFT), "unpaid twice it leaves, and its way with it")
+	_check(city.get_household_by_id(master.id) != null and int(TownMasters.get_part(city, "master")["unpaid"]) == 2, "unpaid twice, one who lives by its craft stays")
+	TownLedger.set_share(master, "food", 0)
+	month(city)
+	_check(city.get_household_by_id(master.id) == null and CraftWays.get_way(city, CRAFT).is_empty() and (city.product_lines[CraftWays.LOST] as Dictionary).has(CRAFT), "one with an empty larder leaves, and its way with it")
 	return true
 
 func test_a_pupil() -> bool:
 	var city: City = town()
 	var master: Household = bring(city, "pupil")
+	TownLedger.set_share(master, "food", 1000)
 	master.set_values({"community": ["welcoming"]})
 	var candidates: Array = TownMasters.get_candidates(city)
 	_check(candidates.size() >= 2 and candidates.size() <= EconomyBalance.MASTER_CANDIDATES, "a few families to choose from")
@@ -217,6 +222,12 @@ func test_a_pupil() -> bool:
 	month(city)
 	_check((TownMasters.get_part(city, "master")["taught"] as Dictionary).is_empty(), "with no bench there is no teaching")
 	give_work(city, master, CRAFT)
+	TownMasters.act(city, {"do": "keep", "keep": "stopped"})
+	for i in range(3):
+		month(city)
+	_check(int(TownMasters.get_part(city, "master")["taught"].get(str(pupil.id), 0)) == 1, "it teaches no one for nothing")
+	TownMasters.act(city, {"do": "keep", "keep": "plain"})
+	TownMasters.get_part(city, "master")["taught"] = {}
 	for i in range(EconomyBalance.MASTER_TEACH_MONTHS):
 		_check(not CraftWays.holds(city, pupil, CRAFT), "not learned before its time")
 		month(city)

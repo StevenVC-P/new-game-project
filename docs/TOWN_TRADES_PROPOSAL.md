@@ -23,12 +23,9 @@ Branch `feature/second-craft`, worktree `ngg-town-trades`, with `develop` (ee593
 - **Where they don't fill:** two are towns of six families where no family ever reviewed its work for the order; in two larger ones families did review (147 and 133 times) and nobody sold a carving.
 - **Carvers make far more than the order buys** (804 made, 160 bought in the clearest town).
 - **The rise in hungry days did not repeat.** It was 110 to 197 at 640e695 and is 116 to 103 here. The dead town supplies most of both means, and among the rest one town got worse and one better.
-- **Stores are still lower with the second craft,** in seven live towns of nine. In code the craft takes only spare time, so it shouldn't cost field work directly. Of the four towns compared closely, three had a farm fewer in year 3 or 4. The fourth (balanced, start 1) had as many farms, made 18% less food, and is not explained. That families leave farming for trades learned at home is a guess, not traced.
+- **The second craft costs about 3% of a town's food** (3.4% and 2.9% over ten towns, in two versions of the game), and stores are lower in seven live towns of nine. No more towns die. Balanced start 1, which made 18% less, swings that much by chance.
 
-**Next, in order:**
-1. Trace balanced start 1 before the second craft is a default anywhere.
-2. T2, bringing in a master.
-3. Before merging: a save and determinism audit.
+**T2, masters, is built** (`docs/MASTERS_AND_WAYS.md`, with its checklist). T3 (who owns the workshop) and T4 (a merchant's advance) are not started.
 
 ## The problem
 
