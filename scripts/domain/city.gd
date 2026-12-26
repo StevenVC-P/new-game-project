@@ -102,6 +102,13 @@ var iron_line_stage: int = 0
 var product_lines: Dictionary = {}
 # The town's order to its families (TownOrders): empty until chosen.
 var town_orders: Dictionary = {}
+# The family that keeps the town for the player (TownSteward): empty until one is sent.
+var steward: Dictionary = {}
+# The names settlers brought from the town they left (DaughterTown): {"head": {id: name}, "lineage": {origin id: name}}.
+# Empty in a town founded from nowhere.
+var carried_names: Dictionary = {}
+# A town founded from another, and its bond to the player's realm (Realm): empty in the first.
+var realm: Dictionary = {}
 # Where each household stood in `households` when last asked for (get_household_by_id). Not saved: only a first guess.
 var _household_at: Dictionary = {}
 # What families hold of each good between them, as last counted (TownLedger.get_shares_total). Not saved.
@@ -1148,6 +1155,7 @@ func tick():
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
 	FamilyCarts.advance_day(self)
+	NeighboursCart.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
@@ -1163,6 +1171,10 @@ func tick():
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
 	# Families bring the player petitions, and the season's council sits (TownPetitions).
 	TownPetitions.advance_day(self)
+	# A family that keeps the town answers for the player (TownSteward; nothing where none does).
+	TownSteward.advance_day(self)
+	# An envoy comes home, or a crown has waited long enough (ForeignAffairs; nothing without a nation of its own).
+	ForeignAffairs.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
 	TownCommissions.advance_day(self)
 
@@ -1789,7 +1801,9 @@ func get_work_time_factor(building: Building) -> float:
 	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
-	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water)
+	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
+	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
+	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water - search)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.

@@ -133,6 +133,9 @@ static var water_time_on: bool = false
 # generation.
 const FUEL_SHORT_YEARS: float = 10.0
 const FOOD_TIGHT_RATIO: float = 2.0
+# Below this many years of firewood, with food tight as well, no town has lived: 64 played on four such sites, eight
+# years each, all died, most in the first (docs/HUNGRY_FAMILIES.md). Either alone was survived.
+const FUEL_DEADLY_YEARS: float = 3.0
 const SEASON_WORDS: Array[String] = ["spring", "summer", "autumn", "winter"]
 
 # The numbers behind the meaning lines. `climate` empty reads the profile's (or the default);
@@ -253,6 +256,11 @@ static func get_hardship(assessment: Dictionary) -> String:
 		return ""
 	return "fuel" if fuel_margin <= food_margin else "food"
 
+# Little to burn and little to eat at once: land that has killed every town tried on it.
+static func is_deadly(assessment: Dictionary) -> bool:
+	var fuel_years: float = float(assessment["fuel_years"])
+	return fuel_years >= 0.0 and fuel_years < FUEL_DEADLY_YEARS and float(assessment["people_fed_near"]) < FOOD_TIGHT_RATIO * float(assessment["people"])
+
 static func get_meaning_lines(assessment: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	for entry: Dictionary in get_meaning_entries(assessment):
@@ -268,6 +276,7 @@ const RANK_INVITES: int = 3
 const RANK_HARDSHIP: int = 4
 const RANK_FOOD: int = 5
 const RANK_FUEL: int = 6
+const RANK_DEADLY: int = 7
 
 # The meaning lines in reading order, each {"text", "rank"}; with `previous`, the comparison last.
 static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {}) -> Array[Dictionary]:
@@ -303,7 +312,11 @@ static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {
 		lacks.append("No drinking water near the heart: the founders' first work would be a well")
 	if not lacks.is_empty():
 		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})
-	entries.append({"text": _hardship_text(assessment), "rank": RANK_HARDSHIP})
+	# Deadly land says so first, and is never the line a short window drops.
+	if is_deadly(assessment):
+		entries.push_front({"text": _hardship_text(assessment), "rank": RANK_DEADLY})
+	else:
+		entries.append({"text": _hardship_text(assessment), "rank": RANK_HARDSHIP})
 	for line: String in get_comparison_lines(assessment, previous):
 		entries.append({"text": line, "rank": RANK_COMPARISON})
 	return entries
@@ -365,6 +378,8 @@ static func _wild_food_text(assessment: Dictionary) -> String:
 	return text.substr(0, 1).to_upper() + text.substr(1) + "."
 
 static func _hardship_text(assessment: Dictionary) -> String:
+	if is_deadly(assessment):
+		return "A town is likely to die here. There is little to burn and little to eat: the woods near the heart hold %s of firewood, and the land there may feed about %d people." % [_years(float(assessment["fuel_years"])), roundi(float(assessment["people_fed_near"]))]
 	match str(assessment["hardship"]):
 		"fuel":
 			if int(assessment["timber_near"]) == 0:

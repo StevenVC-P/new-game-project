@@ -117,6 +117,8 @@ var appeals_tipped: int = 0
 var _secondary_today: Dictionary = {}
 # The share of today each family gives a second craft (SecondCraft), its ease included.
 var _craft_today: Dictionary = {}
+# The share of today each hungry family gives to finding food (FoodSearch).
+var _search_today: Dictionary = {}
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)

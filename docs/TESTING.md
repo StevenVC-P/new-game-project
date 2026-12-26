@@ -418,6 +418,15 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Founding a nation in the real game, screenshots of its cards (needs a window)
 .\scripts\dev\godot_run.ps1 tests/visual/own_nation_capture.gd -Windowed -ScriptArgs "<output_dir>"
 
+# A realm (docs/REALM.md): a family sent to keep a town, a second town founded, and the realm's cards; then other nations
+# met, an envoy sent, home with a treaty, a word broken (both need a window)
+.\scripts\dev\godot_run.ps1 tests/visual/realm_capture.gd -Windowed -ScriptArgs "<output_dir>"
+.\scripts\dev\godot_run.ps1 tests/visual/foreign_capture.gd -Windowed -ScriptArgs "<output_dir>"
+
+# Two towns of one realm for some years, by dues; twenty years among other nations, with treaties, without, and false
+.\scripts\dev\godot_run.ps1 tests/sim/realm_play.gd -ScriptArgs "--meta=daughter_towns,dues_light" -Filter PLAY
+.\scripts\dev\godot_run.ps1 tests/sim/foreign_play.gd -Filter PLAY
+
 # Town interface screenshots at 1920x1080 and 1366x768: each page, a family selected, a tool placed, the community priority,
 # residential land, alerts, families finding nowhere to build (needs a window)
 & (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/town_ui_capture.gd -- <output_dir>

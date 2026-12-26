@@ -410,6 +410,17 @@ const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "veget
 # a town with the lines off is saved exactly as before.
 const LINE_FOODS: Array[String] = ["fruit", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish"]
 
+# Hungry families look for food (FoodSearch): the share of a day it takes, what a family of two workers finds in a
+# full day where the land is good, each season's part of that (spring, summer, autumn, winter), the woods tiles one
+# family can look over, a water tile's worth in those, and the days of food it wants before it stops. Set before any
+# comparison: a full day finds what a fisher's hut makes by hand and half as much again, so half a day feeds two of a
+# family of four in summer and hardly one in winter.
+const FOOD_SEARCH_SHARE: float = 0.5
+const FOOD_SEARCH_PER_DAY: float = 2.0
+const FOOD_SEARCH_SEASON: Array[float] = [0.7, 1.0, 1.2, 0.4]
+const FOOD_SEARCH_TILES: float = 40.0
+const FOOD_SEARCH_WATER_WORTH: float = 2.0
+const FOOD_SEARCH_KEEP_DAYS: float = 10.0
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
@@ -631,6 +642,10 @@ const FAMILY_CART_OWN_DAYS: float = 40.0
 const FAMILY_CART_TOWN_DAYS: float = 30.0
 const FAMILY_CART_WORTH: float = 150.0
 const FAMILY_CART_LEAST: int = 15
+# Hungry neighbours' cart, bought with their coins (NeighboursCart): the days of food each pays for, and the least worth
+# the road.
+const NEIGHBOURS_CART_DAYS: float = 30.0
+const NEIGHBOURS_CART_LEAST: int = 10
 # Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1
@@ -644,6 +659,9 @@ const TRADE_PEDLAR_INTERVAL_DAYS: int = 60
 # What a town of TRADE_USUAL_PEOPLE wants in stock of each good, in food's worth; it settles at more of
 # what it makes and less of what it lacks, and drifts back by a share each month.
 const TRADE_USUAL_PEOPLE: float = 2000.0
+# From how many people a town sells what crafts make and wants food, and under how many it is the other way (TradeLands).
+const TRADE_CITY_PEOPLE: int = 6000
+const TRADE_VILLAGE_PEOPLE: int = 1200
 const TRADE_TOWN_WORTH: float = 600.0
 const TRADE_PLENTY_PERCENT: int = 30
 const TRADE_SCARCE_PERCENT: int = 30
@@ -697,6 +715,37 @@ const WAY_OLD_DAYS: int = 2880
 const WAY_OLD_WORTH: float = 1.5
 const WAY_DRAWS_FAMILIES: int = 5
 const WAY_WORK_WEIGHT: float = 1.0
+# A family that keeps a town for the player (TownSteward): how many are offered, the hands that make a trade the
+# town's living, the letters kept, and what families feel: at the choice, and the keeper when it is dismissed.
+const STEWARD_CANDIDATES: int = 3
+const STEWARD_LIVING_FROM: int = 2
+const STEWARD_LETTERS: int = 8
+const STEWARD_WELCOME: float = 0.5
+const STEWARD_DISMISSED: float = 1.0
+# Founding a town from another (DaughterTown): the families that must stay behind, the fewest that can found one (the
+# most is FOUNDING_FAMILIES), and how much leading one draws a family.
+const DAUGHTER_KEEPS: int = 10
+const DAUGHTER_LEAST: int = 4
+const DAUGHTER_OFFICE: float = 1.0
+# A town's bond to the player's realm (Realm), 0 to 100: where it starts and drifts back to, below what it is uneasy,
+# breaks with the player, or is devoted above; the months it refuses before it goes. Dues are a part of a month's food.
+# The rest is what a month of each thing does to the bond. First guesses.
+const REALM_BOND_START: float = 60.0
+const REALM_UNEASY: float = 35.0
+const REALM_BREAKS: float = 20.0
+const REALM_DEVOTED: float = 80.0
+const REALM_PATIENCE: int = 6
+const REALM_DUES: Dictionary = {"none": 0.0, "light": 0.05, "heavy": 0.125}
+const REALM_DUES_FELT: float = 25.0
+const REALM_HELP_FELT: float = 15.0
+const REALM_HELP_MOST: float = 3.0
+const REALM_HUNGER_FELT: float = 5.0
+const REALM_TRUST_FELT: float = 0.75
+const REALM_KEEPER_FELT: float = 1.5
+const REALM_OWN_RULE_FELT: float = 0.3
+const REALM_STANDS_ALONE: int = 100
+const REALM_SIZE_FELT: float = 0.5
+const REALM_FADES: float = 0.03
 # A master brought in (TownMasters). First guesses: docs/RESEARCH_QUESTIONS.md, 6 and 7. The years it promises, how
 # many times what it eats its keep is, the chance a month that one comes (percent) and what moves it, and how long
 # the offer and the wait for a home last.
@@ -2041,6 +2090,51 @@ const OWN_DUTY_INCOME: float = 8.0
 const OWN_SETTLE_COST: Dictionary = {"food": 400, "tools": 8, "wood": 60}
 const OWN_HELP: float = 0.3
 const OWN_PEOPLE: float = 8000.0
+# What other crowns think of the player's nation (ForeignAffairs), 0 to 100: where each kind starts and fades back to;
+# from where one is friendly, cold, or means harm; and what moves it a month.
+const CROWN_REGARD_START: Dictionary = {"trading": 52.0, "hard_money": 46.0, "grasping": 34.0, "guarded": 40.0}
+const CROWN_FRIENDLY: float = 65.0
+const CROWN_COLD: float = 30.0
+const CROWN_GRUDGE: float = 18.0
+const CROWN_TRADE_FELT: float = 0.6
+const CROWN_TREATY_FELT: float = 0.3
+const CROWN_BROKEN_FELT: float = 0.7
+const CROWN_WAR_FELT: float = 3.0
+const CROWN_FADES: float = 0.03
+# For each land the nation holds beyond its first, and the most it comes to.
+const CROWN_LANDS_FELT: float = 0.25
+const CROWN_LANDS_MOST: float = 1.5
+# Treaties: the years one holds, the regard each needs, and how each kind of crown leans toward it.
+const TREATY_YEARS: int = 5
+const TREATY_NEEDS: Dictionary = {"trade": 55.0, "peace": 50.0, "alliance": 72.0}
+const CROWN_LEANS: Dictionary = {"trading": {"trade": 8.0, "alliance": -5.0}, "hard_money": {}, "grasping": {"trade": -4.0, "peace": -8.0, "alliance": 4.0}, "guarded": {"trade": -4.0, "peace": 8.0}}
+# An envoy: how much who they are can weigh, the luck of the day, the days spent there and the way to a crown whose
+# towns the nation doesn't trade with, how many families are shown, what a visit alone does, and the gifts, in
+# food's worth, with what each does.
+const ENVOY_FIT_MOST: float = 12.0
+const ENVOY_LUCK: float = 6.0
+const ENVOY_STAYS: int = 20
+const ENVOY_DAYS_UNKNOWN: int = 35
+const ENVOY_CANDIDATES: int = 3
+const ENVOY_VISIT_FELT: float = 2.0
+const ENVOY_GIFTS: Array[int] = [0, 150, 500]
+const ENVOY_GIFT_FELT: Array[float] = [0.0, 5.0, 11.0]
+# What a trading treaty leaves of each duty, and of the chest's take at the border; how much of an ally's strength
+# comes to the nation's defence, and its men to a besieged town.
+const TREATY_DUTY: float = 0.5
+const TREATY_INCOME: float = 0.85
+const ALLY_STRENGTH: float = 0.5
+const ALLY_MEN: int = 2
+# A word broken: to them, to every other crown, and the families who mind.
+const BROKEN_TO_THEM: float = 40.0
+const BROKEN_TO_OTHERS: float = 10.0
+const BROKEN_WORD_FELT: Array[String] = ["honor_bound", "fair_dealers", "honesty"]
+# What crowns ask, in months of the town's food, and what granting or refusing does.
+const CROWN_ASKS_FOOD: float = 0.5
+const FOREIGN_NEWS_KEPT: int = 3
+const CROWN_ASKS_TRIBUTE: float = 0.4
+const CROWN_GRANTED_FELT: Dictionary = {"food": 14.0, "fighters": 16.0, "tribute": 8.0, "duty": 8.0}
+const CROWN_REFUSED_FELT: Dictionary = {"food": 4.0, "tribute": 12.0, "duty": 4.0}
 # How families take each law as it comes into force, and a war of the nation's own making, by value.
 const OWN_LAWS_FELT: Dictionary = {
 	"weight:light": {"hard_money": -2, "fair_dealers": -1, "hagglers": 1}, "weight:full": {"hard_money": 2, "fair_dealers": 1},

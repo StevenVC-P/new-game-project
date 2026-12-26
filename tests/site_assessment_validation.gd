@@ -32,6 +32,7 @@ func run_all() -> void:
 	test_a_short_window_keeps_fuel_and_food()
 	test_a_cold_site_without_near_woods()
 	test_heating_on_one_site_only()
+	test_deadly_land_says_so()
 	if failure_count > 0:
 		push_error("Site assessment validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -268,6 +269,17 @@ func test_heating_on_one_site_only() -> void:
 	var cold_vs_warm: String = "\n".join(SiteSurvey.get_comparison_lines(cold(), warm_wooded))
 	_check(warm_vs_cold.contains("fewer woods (-2,700 timber)") and cold_vs_warm.contains("more woods (+2,700 timber)"), "timber compares both ways: " + warm_vs_cold + " / " + cold_vs_warm)
 	_check(not warm_vs_cold.contains("years of fuel") and not cold_vs_warm.contains("years of fuel"), "no years of fuel where one site burns none")
+
+# Little to burn and little to eat together is what killed every town tried on it (SiteSurvey.is_deadly); the window
+# says so first. Either alone isn't.
+func test_deadly_land_says_so() -> void:
+	var figures: Dictionary = SiteSurvey.get_assessment(cold_wooded_map(), null, cold(), PEOPLE)
+	for case: Array in [[1.0, 20.0, true], [1.0, 100.0, false], [12.0, 20.0, false], [-1.0, 20.0, false]]:
+		figures["fuel_years"] = case[0]
+		figures["people_fed_near"] = case[1]
+		figures["hardship"] = SiteSurvey.get_hardship(figures)
+		var first: String = str(SiteSurvey.get_meaning_entries(figures)[0]["text"])
+		_check(SiteSurvey.is_deadly(figures) == case[2] and first.contains("likely to die") == case[2], "%.0f years of firewood and food for %.0f: deadly %s; the window begins \"%s\"" % [case[0], case[1], case[2], first])
 
 func meaning_text(entries: Array[Dictionary]) -> String:
 	return "\n".join(entries.map(func(entry: Dictionary) -> String: return str(entry["text"])))
