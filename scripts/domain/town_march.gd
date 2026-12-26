@@ -98,9 +98,9 @@ static func get_bar(city: City, kind: String) -> String:
 		return "The community has too little food for the road: %d needed." % get_food(city, ids)
 	return ""
 
-# Away at the nation's war (NationArms), not on the town's own march.
+# Away at the nation's war (NationArms) or as its envoy (ForeignAffairs), not on the town's own march.
 static func is_serving(city: City, household_id: int) -> bool:
-	return (city.nation.get("serving", []) as Array).any(func(one: Dictionary) -> bool: return int(one["household_id"]) == household_id)
+	return (city.nation.get("serving", []) as Array).any(func(one: Dictionary) -> bool: return int(one["household_id"]) == household_id) or int((city.defense.front.get("abroad", {}) as Dictionary).get("family", -1)) == household_id
 
 static func set_out(city: City, kind: String) -> bool:
 	if (kind != SCOUT and not EconomyBalance.MARCH_COMPANIES.has(kind)) or get_bar(city, kind) != "":

@@ -160,7 +160,7 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 		var lean: String = NationTrade.get_lean(town, good)
 		if by_lean.has(lean):
 			(by_lean[lean] as Array).append(NationTrade.name_good(city, good))
-	var lines: Array = []
+	var lines: Array = [TradeLands.describe(town).capitalize() + "."] if town.has("land") and not (town["land"] as Array).is_empty() else []
 	if NationTrade.is_abroad(town):
 		var nation: Dictionary = ForeignCoin.get_nation(city, town["coin"])
 		lines.append("Of %s. Its duty and ours: %d%%." % [nation["name"], roundi(NationTrade.get_duty(city, town) * 100.0)])

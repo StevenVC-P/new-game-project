@@ -59,6 +59,8 @@ static func share_laws(places: Array[Dictionary]) -> void:
 		if NationPolicy.get_policy(city) != laws:
 			feel_change(city, NationPolicy.get_policy(city), laws)
 			city.nation["policy"] = laws.duplicate()
+		if seat.nation.has("open_to"):
+			city.nation["open_to"] = (seat.nation["open_to"] as Array).duplicate()
 		city.nation["coming"] = {} if coming.is_empty() else {"policy": (coming["policy"] as Dictionary).duplicate(), "day": city.construction.day + int(coming["day"]) - seat.construction.day}
 
 # --- Founding one --------------------------------------------------------------------------------------------
@@ -204,6 +206,9 @@ static func plan(city: City, what: String) -> bool:
 		plans[get_key(city)] = SETTLE
 	elif what.begins_with("war:"):
 		var foe: int = int(what.trim_prefix("war:"))
+		# Not on a crown the nation has given its word to: that is broken first (ForeignAffairs.break_word).
+		if ForeignAffairs.has_treaty(city, foe, ForeignAffairs.PEACE):
+			return false
 		if not (front.get("neighbours", []) as Array).any(func(one: Dictionary) -> bool: return int(one["id"]) == foe):
 			return false
 		if now == null:
@@ -253,7 +258,7 @@ static func advance_month(city: City) -> void:
 # A month's income, in food's worth: from each land held, and from duty on the trade passing through.
 static func get_income(city: City) -> float:
 	var policy: Dictionary = NationPolicy.get_policy(city)
-	return EconomyBalance.OWN_LAND_INCOME * (float(city.defense.front.get("lands", 0)) if is_seat(city) else 0.0) + float(policy["duty"]) * EconomyBalance.OWN_DUTY_INCOME * float(city.get_total_population()) * (0.6 if policy["traders"] == "licensed" else 1.0)
+	return EconomyBalance.OWN_LAND_INCOME * (float(city.defense.front.get("lands", 0)) if is_seat(city) else 0.0) + float(policy["duty"]) * EconomyBalance.OWN_DUTY_INCOME * float(city.get_total_population()) * (0.6 if policy["traders"] == "licensed" else 1.0) * pow(EconomyBalance.TREATY_INCOME, float((city.nation.get("open_to", []) as Array).size()))
 
 # --- For the player -------------------------------------------------------------------------------------------
 
@@ -289,6 +294,9 @@ static func get_card(city: City) -> Dictionary:
 			buttons.append({"text": "Send %d fighters" % get_fighters(city), "action": {"action": "train", "plan": "fighters"}})
 	elif now == null or int(now) != SETTLE:
 		for one: Dictionary in front.get("neighbours", []):
+			if ForeignAffairs.has_treaty(city, int(one["id"]), ForeignAffairs.PEACE):
+				words.append("You have given %s your word: no war." % one["name"])
+				continue
 			words.append("War on %s: with %d fighters sent it %s; without them it %s." % [one["name"], get_fighters(city), describe_odds(one, get_fighters(city)), describe_odds(one, 0)])
 			buttons.append({"text": "War on %s" % one["name"], "toggle": true, "active": now != null and int(now) == int(one["id"]), "action": {"action": "train", "plan": "war:%d" % int(one["id"])}})
 		if now != null:

@@ -51,6 +51,22 @@ static func get_nation(city: City, good: String) -> Dictionary:
 
 # --- The neighbours ------------------------------------------------------------------------------------
 
+# A nation whose coin the town will know.
+static func describe_nation(world: WorldMapData, kingdom: WorldMapData.Kingdom) -> Dictionary:
+	var nation: Dictionary = NationCoin.describe(world.world_seed, kingdom)
+	var coin_names: Array = NationCoin.NAMES[nation["metal"]]
+	nation["one"] = "%s %s" % [kingdom.name, coin_names[0]]
+	nation["many"] = "%s %s" % [kingdom.name, coin_names[1]]
+	nation["good"] = PREFIX + str(kingdom.id)
+	nation["character"] = NationPolicy.get_character(nation)
+	nation["event"] = NationPolicy.PEACE
+	nation["policy"] = NationPolicy.decide(nation["character"], NationPolicy.PEACE)
+	nation["value"] = get_metal_worth(nation)
+	nation["wanted"] = 0
+	nation["held"] = 0
+	nation["dealt"] = -1
+	return nation
+
 # The nearest town of each of the nearest other nations, for NationTrade's list of towns.
 static func meet(city: City, world: WorldMapData, position: Vector2) -> Array[Dictionary]:
 	var nearest: Dictionary = {}
@@ -68,18 +84,7 @@ static func meet(city: City, world: WorldMapData, position: Vector2) -> Array[Di
 	var abroad: Array[Dictionary] = []
 	var towns: Array[Dictionary] = []
 	for kingdom: WorldMapData.Kingdom in kingdoms.slice(0, EconomyBalance.FOREIGN_NATIONS_KNOWN):
-		var nation: Dictionary = NationCoin.describe(world.world_seed, kingdom)
-		var coin_names: Array = NationCoin.NAMES[nation["metal"]]
-		nation["one"] = "%s %s" % [kingdom.name, coin_names[0]]
-		nation["many"] = "%s %s" % [kingdom.name, coin_names[1]]
-		nation["good"] = PREFIX + str(kingdom.id)
-		nation["character"] = NationPolicy.get_character(nation)
-		nation["event"] = NationPolicy.PEACE
-		nation["policy"] = NationPolicy.decide(nation["character"], NationPolicy.PEACE)
-		nation["value"] = get_metal_worth(nation)
-		nation["wanted"] = 0
-		nation["held"] = 0
-		nation["dealt"] = -1
+		var nation: Dictionary = describe_nation(world, kingdom)
 		abroad.append(nation)
 		city.market_prices[nation["good"]] = nation["value"]
 		var town: Dictionary = NationTrade.describe_town(nearest[kingdom.id]["settlement"], float(nearest[kingdom.id]["distance"]))

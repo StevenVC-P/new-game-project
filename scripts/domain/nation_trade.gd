@@ -43,6 +43,7 @@ static func meet_towns(city: City, world: WorldMapData, position: Vector2) -> vo
 		found.append(describe_town(settlement, world.wrapped_distance(position, settlement.position)))
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) < int(b["id"]) if int(a["days"]) == int(b["days"]) else int(a["days"]) < int(b["days"]))
 	city.nation["towns"] = found.slice(0, EconomyBalance.TRADE_TOWNS_KNOWN) + ForeignCoin.meet(city, world, position)
+	TradeLands.mark(city, world)
 	city.nation["offers"] = []
 	city.nation["journeys"] = []
 	city.nation["news"] = ""
@@ -72,6 +73,8 @@ static func get_policy(city: City, town: Dictionary) -> Dictionary:
 
 # Why either nation's law forbids a deal, "" when neither does. "Give" goes to the town, "wanted" comes here.
 static func get_ban(city: City, town: Dictionary, give: String, wanted: String) -> String:
+	if bool(town.get("market", false)) and not ForeignAffairs.is_open_to(city, town):
+		return "Their great market is open to you only under a trading treaty."
 	var ban: String = NationPolicy.get_ban(city, give, wanted)
 	if ban != "":
 		return ban
@@ -80,7 +83,7 @@ static func get_ban(city: City, town: Dictionary, give: String, wanted: String) 
 	var policy: Dictionary = get_policy(city, town)
 	if ForeignCoin.is_coin(give) and give != str(town.get("coin", COIN)) and policy["foreign"] == ForeignCoin.BARRED:
 		return "Their law: no foreign coin may come in." if is_abroad(town) else "The nation's law: foreign coin can only go abroad."
-	if is_abroad(town):
+	if is_abroad(town) and not ForeignAffairs.is_open_to(city, town):
 		for good: String in [give, wanted]:
 			if good == str(policy["crown_good"]):
 				return "There, only the crown may trade %s." % NationPolicy.name_good(good)
@@ -101,7 +104,11 @@ static func get_after_crowns(city: City, town: Dictionary, give: String, wanted:
 # The duty on trade with a town: the nation's, and abroad the other nation's on top.
 static func get_duty(city: City, town: Dictionary) -> float:
 	var duty: float = NationPolicy.get_duty(city)
-	return 1.0 - (1.0 - duty) * (1.0 - float(get_policy(city, town)["duty"])) if is_abroad(town) else duty
+	if not is_abroad(town):
+		return duty
+	# Under a trading treaty each side takes half (ForeignAffairs).
+	var left: float = EconomyBalance.TREATY_DUTY if ForeignAffairs.is_open_to(city, town) else 1.0
+	return 1.0 - (1.0 - duty * left) * (1.0 - float(get_policy(city, town)["duty"]) * left)
 
 # The same on a visiting trader's deals (TownTrade).
 static func get_visit_duty(city: City) -> float:
@@ -126,6 +133,9 @@ static func get_goods(city: City) -> Array[String]:
 static func get_lean(town: Dictionary, good: String) -> String:
 	if good == COIN:
 		return USUAL
+	# Known by its land (TradeLands), or by lot.
+	if town.has("land"):
+		return TradeLands.get_lean(town, good)
 	var roll: int = posmod(hash([int(town["id"]), str(town["name"]), good]), 100)
 	if roll < EconomyBalance.TRADE_PLENTY_PERCENT:
 		return PLENTY
@@ -352,6 +362,9 @@ static func get_offer_amount(city: City, good: String) -> int:
 static func trader_arrives(trade: TownTrade) -> void:
 	var city: City = trade.city
 	var index: int = trade.make_rng("nation").randi_range(0, get_towns(city).size() - 1)
+	# None come from a great market that is shut (ForeignAffairs); a town of its own nation's, or the first known, sends one.
+	if bool(get_towns(city)[index].get("market", false)) and not ForeignAffairs.is_open_to(city, get_towns(city)[index]):
+		index = 0
 	var town: Dictionary = get_towns(city)[index]
 	trade.partner_name = town["name"]
 	city.nation["trader"] = {"town": index, "bought": {}, "sold": {}}
