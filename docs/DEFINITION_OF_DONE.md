@@ -62,6 +62,12 @@ Each ends with a full gate and a playable Windows build.
 - **M6. The long climb.** Campaigns by three roads, paced to 60 to 80 hours; faster clocks; each age asks something new; the player's mint, governors, lineages to the founders.
 - **M7. Finish and release.** Art, sound, settings, save compatibility, long runs, blind plays, store material.
 
+## Seen and not yet fixed
+
+- *M1, speed:* a day in the first campaign took 1.35 s (year 1) and 0.5 s (year 2); the usual day is 17 to 25 ms. Find what those days do.
+- *M2, the panel's first day:* the food card is 25 lines long. It says stores last about 27 days while the bar above says 150. It offers "a farm you plan yourself", which families do now.
+- *M2, the region panel:* "Cannot found here: Too clo" is cut off. Faint level seams cross the regional ground.
+
 ## Evidence
 
 Newest first; one entry a finished check.

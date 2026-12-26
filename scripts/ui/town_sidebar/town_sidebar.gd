@@ -195,6 +195,8 @@ func rebuild() -> void:
 		tab = TAB_OVERVIEW
 	var page_context: Dictionary = context.duplicate()
 	page_context["focused_household_id"] = focused_household_id
+	# Worked out once: the Overview shows it, and every tab counts it.
+	page_context["attention"] = SidebarOverviewPage.get_attention(city, page_context)
 	var blocks: Array = (get_tabs()[get_tab_index(tab)]["page"] as Script).call("build", page_context)
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
@@ -204,7 +206,7 @@ func rebuild() -> void:
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
 	content_height = float(laid["height"]) + 24.0
-	attention_count = SidebarOverviewPage.get_attention(city).size()
+	attention_count = (page_context["attention"] as Array).size()
 	dirty = false
 	built_day = city.construction.day
 	built_msec = Time.get_ticks_msec()

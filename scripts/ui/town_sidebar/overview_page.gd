@@ -20,7 +20,7 @@ static func build(context: Dictionary) -> Array:
 	if not tale.is_empty():
 		blocks.append({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]})
 	# What the player can act on comes first; how the town stands, after it.
-	var attention: Array[Dictionary] = get_attention(city, context)
+	var attention: Array[Dictionary] = context["attention"] if context.has("attention") else get_attention(city, context)
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
 	if attention.is_empty():
 		blocks.append({"kind": "text", "text": "Nothing needs you right now.", "tone": SP.TONE_GOOD})
