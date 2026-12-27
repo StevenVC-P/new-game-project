@@ -36,8 +36,8 @@ High-risk means: change it only for the assigned goal, avoid unrelated rewrites,
 
 - `main` is stable. Never work on it directly, and never merge into it without the owner's review. A merge the owner asked for says "owner approved merge" in its message.
 - `develop` is the integration branch. Branch from it as `feature/`, `fix/`, `chore/` or `docs/<short-name>`.
-- **Merge into `develop` only on the owner's word,** or under a standing authorization recorded in `docs/HANDOFF.md`. Passing the tests is not a merge word, and neither is the owner accepting a result. For Claude Code, the guard asks the owner to confirm every commit or merge on `develop` or `main`.
-- **The owner pushes.** Claude Code sessions don't: the guard, the permission rules and the repo's pre-push hook refuse it. This project narrows the workspace's autonomous commit, push and merge rule (`D:\AI\.claude\rules\git-workflow.md`): only committing on a feature branch is autonomous here.
+- **Merging into `develop` needs a full green gate** and no further word (owner, 2026-12-26). Claude Code sessions do it themselves. `main` waits for the owner: the guard asks them to confirm any commit, merge or push there.
+- **Claude Code sessions may push `develop` and task branches** (owner, 2026-12-26: "you can confirm merges and pushes without me"). Not `main`, never forced, never a deletion: the guard and the repo's pre-push hook refuse those.
 - **Autonomous sprints** (`docs/sprint/README.md`) run in their own worktree on `sprint/<name>/…` branches. They never commit to, merge into or change `develop` or `main`, never push, and never open or merge pull requests. The guard, the permission rules in `.claude/settings.json` and the repo's git hooks (`scripts/dev/install_git_hooks.ps1`) enforce this; `scripts/dev/test_guard.ps1` tests them.
 - Work in a `git worktree` beside the main folder, not in the main folder itself. The owner playtests from the main folder and may have the editor open there.
 - Commit logical units with clear messages. Keep `.godot/`, `.godot-exe` and other machine state out of commits.
