@@ -7,7 +7,7 @@ What a town does about the problems only size brings, and what it raises to last
 - **Fever** comes of crowding, summer and hunger. It runs two to five months, spreads from quarter to quarter and into the old town, and falls hardest on small children. The player may shut a sick quarter's gates: it spreads less, and no food goes in.
 - **Fire** comes of thatch and timber close together in a dry season. The poorer the quarter, the more of it is thatch.
 
-Neither can be bought off. Without laws or works a river city stops somewhere over 100,000 people.
+Neither can be bought off. Without laws or works a river city stops somewhere over 100,000 people; with both, one reached 759,000 (`DEFINITION_OF_DONE.md`, Evidence).
 
 ## Laws (`TownLaws`)
 
@@ -28,8 +28,9 @@ Conduit, bridge, walls, great shrine, great granary, college, quay. This also ch
 
 - **One at a time, from the Town stage**, paid month by month out of the quarters' common chest in stone, timber, tools and food. A lean chest leaves it half built for years.
 - **It costs the same whoever builds it**, so a town of a thousand begins what its grandchildren finish.
-- **Where it stands decides who it serves.** A conduit, bridge or quay serves its own side. Walls go round the quarters standing the day they are begun; what is built later lies outside.
+- **Where it stands decides who it serves.** A conduit, bridge or quay serves its own side. Walls go round the quarters standing the day they are begun; what comes later lies outside.
 - **A family of builders has the raising of it**, and it carries their name.
+- **It stands on the map** (`GreatWorkSites` finds the ground, `GreatWorkPainter` draws it as far up as it is paid for). A bridge needs a river; a sea or lake can only be landed on.
 
 A town left to its own leaders makes the law its families most want and begins the work they most want (`TownRule`).
 

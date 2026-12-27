@@ -17,7 +17,7 @@ const WORKS: Dictionary = {
 	"conduit": {"name": "conduit", "side": true, "does": {"fever": 0.4}, "cost": {"stone_blocks": 5000, "wood": 1500, "tools": 200, "food": 30000}, "years": 5,
 		"means": "Clean water from the hills runs in every street on that side. Fever comes there less than half as often.",
 		"felt": {"water": 0.3, "hearth_proud": 0.2, "town_loving": 0.2, "charitable": 0.2, "pragmatic": 0.2, "simple_living": -0.2, "old_ways": -0.2}},
-	"bridge": {"name": "bridge", "side": true, "river": true, "does": {"haul": 0.55, "ground": 1.4}, "cost": {"stone_blocks": 4000, "wood": 3000, "tools": 200, "food": 25000}, "years": 4,
+	"bridge": {"name": "bridge", "side": true, "river": true, "crosses": true, "does": {"haul": 0.55, "ground": 1.4}, "cost": {"stone_blocks": 4000, "wood": 3000, "tools": 200, "food": 25000}, "years": 4,
 		"means": "The far bank opens to the plough, and carts come home in half the time on that side.",
 		"felt": {"road": 0.4, "coin_minded": 0.2, "daring": 0.2, "cosmopolitan": 0.2, "industrious": 0.1, "insular": -0.3}},
 	"walls": {"name": "walls", "side": false, "does": {}, "cost": {"stone_blocks": 14000, "wood": 3000, "tools": 500, "food": 60000}, "years": 10,
@@ -74,10 +74,16 @@ static func get_guard(city: City) -> int:
 static func is_open(city: City) -> bool:
 	return is_on(city) and TownQuarters.is_open(city) and city.settlement.stage >= SettlementStage.TOWN
 
+# A sea or a lake can be landed on, but not bridged. A town without its land made (a simulation of quarters alone) may.
+static func can_be_crossed(city: City) -> bool:
+	return city.local_map.is_empty() or city.local_map.any(func(row: Array) -> bool: return row.any(func(tile: Dictionary) -> bool: return str(tile.get("water_kind", "")) == "river"))
+
 # The quarters a work could stand in. One that serves a side is raised once on each.
 static func get_places(city: City, id: String) -> Array[Dictionary]:
 	var places: Array[Dictionary] = []
 	var kind: Dictionary = WORKS[id]
+	if bool(kind.get("crosses", false)) and not can_be_crossed(city):
+		return places
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		var side: String = quarter["side"]
 		if bool(kind.get("river", false)) and not bool(TownQuarters.get_ground(city, side)["river"]):
@@ -107,6 +113,8 @@ static func begin(city: City, id: String, quarter_id: int) -> bool:
 		var master: Household = choose_master(city)
 		var title: String = "the %s" % WORKS[id]["name"] if master == null else "the %s %s" % [FamilyNames.get_lineage(city, master), WORKS[id]["name"]]
 		get_list(city).append({"id": id, "quarter": quarter_id, "side": quarter["side"], "begun": city.construction.day, "done": -1, "given": {}, "master": -1 if master == null else master.id, "name": title, "lean": 0})
+		if id == "walls":
+			get_list(city)[-1]["round"] = TownQuarters.get_list(city).map(func(one: Dictionary) -> int: return int(one["id"]))
 		city.works["plan"] = ""
 		city.works["asked"] = city.construction.day
 		city.settlement.record("work_%s_%d" % [id, city.construction.day], "The first stone of %s was laid in %s" % [title, quarter["name"]])
@@ -166,8 +174,6 @@ static func get_progress(work: Dictionary) -> float:
 static func finish(city: City, work: Dictionary) -> void:
 	work["done"] = city.construction.day
 	var years: int = maxi(1, (city.construction.day - int(work["begun"])) / Calendar.DAYS_PER_YEAR)
-	if work["id"] == "walls":
-		work["round"] = TownQuarters.get_list(city).map(func(quarter: Dictionary) -> int: return int(quarter["id"]))
 	city.settlement.record("work_done_%s_%d" % [work["id"], city.construction.day], "%s was finished, %d years in the building" % [str(work["name"]).left(1).to_upper() + str(work["name"]).substr(1), years])
 	TownLaws.feel_as(city, WORKS[work["id"]]["felt"], EconomyBalance.WORK_FELT * 1.5, "a great work finished", 0.1)
 

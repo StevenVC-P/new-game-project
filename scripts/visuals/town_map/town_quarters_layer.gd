@@ -20,12 +20,16 @@ const SLICES: int = QuarterPlan.CHUNK.x / SLICE
 const FRAME_MSEC: int = 5
 const NAME_SIZE: int = 15
 const WALKER_UNITS: float = 2.2
+const COLOR_FEVER: Color = Color(0.62, 0.12, 0.10)
 
 # (city, regional tiles from the town's own site, size in town tiles) -> rows of tiles. The game
 # gives the planet's land (main.gd); without it the ground is plain grass.
 var land_source: Callable = Callable()
 var above: Node2D = null
 var names: TownFeatureLayer.Canvas = null
+var great_works: TownFeatureLayer.Canvas = null
+# What was last drawn that the plan doesn't carry: how far up each great work is, and which quarters are ill.
+var shown_state: int = 0
 var sprites: MultiMeshInstance2D = null
 var people: MultiMeshInstance2D = null
 var walker_material: ShaderMaterial = null
@@ -70,6 +74,10 @@ func setup(map_view: TownMapView) -> void:
 	walker_material.set_shader_parameter("body", WALKER_UNITS)
 	people.material = walker_material
 	above.add_child(people)
+	great_works = TownFeatureLayer.Canvas.new()
+	great_works.name = "GreatWorks"
+	great_works.painter = paint_works
+	above.add_child(great_works)
 	names = TownFeatureLayer.Canvas.new()
 	names.name = "QuarterNames"
 	names.painter = paint_names
@@ -132,6 +140,11 @@ func read_town() -> void:
 		if shown_plan != null:
 			show_plan(null)
 		return
+	var state: int = hash([GreatWorks.get_list(view.city).map(get_built), QuarterTroubles.get_ill(view.city).map(func(quarter: Dictionary) -> Array: return [quarter["id"], QuarterTroubles.is_shut(view.city, quarter)])])
+	if state != shown_state:
+		shown_state = state
+		great_works.queue_redraw()
+		names.queue_redraw()
 	var found: Array[Dictionary] = QuarterPlan.read(view.city)
 	var signature: int = hash(found)
 	if signature == wanted_signature:
@@ -237,6 +250,7 @@ func show_plan(next: QuarterPlan) -> void:
 		buffer[walker * 12 + 11] = next.walkers[walker * 6 + 5]
 	people.multimesh = make_multimesh(buffer, count)
 	queue_redraw()
+	great_works.queue_redraw()
 	names.queue_redraw()
 	view.set_board(Rect2(position, Vector2(next.size) * unit))
 
@@ -262,6 +276,21 @@ func _draw() -> void:
 	if shown_plan != null:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(shown_plan.size) * TownMapStyle.TILE), Color.WHITE)
 
+# Redrawn as each twentieth of a work goes up.
+static func get_built(work: Dictionary) -> float:
+	return snappedf(GreatWorks.get_progress(work), 0.05)
+
+func paint_works(canvas: CanvasItem) -> void:
+	if shown_plan == null:
+		return
+	for work: Dictionary in GreatWorks.get_list(view.city):
+		if work["id"] == "walls":
+			GreatWorkPainter.walls(canvas, shown_plan, get_built(work))
+	for site: Dictionary in shown_plan.works:
+		for work: Dictionary in GreatWorks.get_list(view.city):
+			if work["id"] == site["id"] and int(work["quarter"]) == int(shown_plan.quarters[site["quarter"]]["id"]):
+				GreatWorkPainter.paint(canvas, site, get_built(work))
+
 # Each quarter's name at one size on screen, until the player is close enough to be inside it.
 func paint_names(canvas: CanvasItem) -> void:
 	if shown_plan == null or zoom >= TownMapStyle.NEAR_ZOOM:
@@ -275,6 +304,12 @@ func paint_names(canvas: CanvasItem) -> void:
 		var baseline: Vector2 = Vector2(-font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x * 0.5, 0.0)
 		canvas.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 4, RegionMapStyle.COLOR_LABEL_HALO)
 		canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, RegionMapStyle.COLOR_LABEL)
+		var quarter: Dictionary = TownQuarters.get_quarter(view.city, int(shown_plan.quarters[index]["id"]))
+		if QuarterTroubles.has_fever(quarter):
+			var trouble: String = "fever, gates shut" if QuarterTroubles.is_shut(view.city, quarter) else "fever"
+			var below: Vector2 = Vector2(-font.get_string_size(trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2).x * 0.5, NAME_SIZE)
+			canvas.draw_string_outline(font, below, trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2, 4, RegionMapStyle.COLOR_LABEL_HALO)
+			canvas.draw_string(font, below, trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2, COLOR_FEVER)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 # The id of the quarter whose ground is at a map position, or 0.

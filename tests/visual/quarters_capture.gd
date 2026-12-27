@@ -41,6 +41,7 @@ func run() -> void:
 		view.reset_camera()
 		await settle(town, [["e", 700], ["n", 400], ["s", 250], ["n", 60]])
 		await shot("%s_four" % label)
+		await raise_works(town, label)
 		if label == "river":
 			var many: Array = []
 			for index: int in 30:
@@ -52,6 +53,47 @@ func run() -> void:
 			await measure("great city")
 	terrain.wait_for_tasks()
 	quit()
+
+# The great works on a town of eight quarters: finished, then half built, then a quarter with fever.
+func raise_works(town: City, label: String) -> void:
+	await settle(town, [["e", 900], ["n", 700], ["s", 500], ["w", 600], ["n", 400], ["s", 400], ["e", 300], ["n", 200]])
+	GreatWorks.turn_on(town)
+	town.works["list"] = []
+	var river: String = "e"
+	for side: String in TownQuarters.SIDES:
+		if bool(TownQuarters.get_ground(town, side)["river"]):
+			river = side
+	var used: Array[int] = []
+	for id: String in ["walls", "bridge", "quay", "shrine", "granary", "college", "conduit"]:
+		for quarter: Dictionary in TownQuarters.get_list(town):
+			if used.has(int(quarter["id"])) or id in ["bridge", "quay"] and quarter["side"] != river and not used.is_empty() and TownQuarters.get_list(town).any(func(one: Dictionary) -> bool: return one["side"] == river and not used.has(int(one["id"]))):
+				continue
+			var work: Dictionary = {"id": id, "quarter": int(quarter["id"]), "side": quarter["side"], "begun": 0, "done": 1, "given": {}, "master": -1, "name": id, "lean": 0}
+			if id == "walls":
+				work["round"] = [1, 2, 3, 4]
+			else:
+				used.append(int(quarter["id"]))
+			town.works["list"].append(work)
+			break
+	view.quarters_layer.finish_now()
+	view.reset_camera()
+	await shot("%s_works" % label)
+	for site: Dictionary in view.quarters_layer.shown_plan.works:
+		view.focus_on(site["at"] * TownMapStyle.TILE, 3.4)
+		await shot("%s_work_%s" % [label, site["id"]])
+	if not view.quarters_layer.shown_plan.gates.is_empty():
+		view.focus_on(view.quarters_layer.shown_plan.gates[0] * TownMapStyle.TILE, 2.4)
+		await shot("%s_work_gate" % label)
+	for work: Dictionary in town.works["list"]:
+		work["done"] = -1
+		for good: String in GreatWorks.WORKS[work["id"]]["cost"]:
+			work["given"][good] = float(GreatWorks.WORKS[work["id"]]["cost"][good]) * 0.55
+	town.quarters["list"][0]["fever"] = 3
+	view.quarters_layer.finish_now()
+	view.focus_on(view.quarters_layer.shown_plan.centers[1] * TownMapStyle.TILE, 1.5)
+	await shot("%s_works_half" % label)
+	town.quarters["list"][0]["fever"] = 0
+	town.works["list"] = []
 
 # Quarters of so many families each, as they would come to live there, and the frames it takes to draw them.
 func settle(town: City, rows: Array) -> void:

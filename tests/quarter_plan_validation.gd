@@ -73,6 +73,23 @@ func run() -> void:
 	check(kept == homes.size(), "homes keep their places as a quarter grows (%d of %d)" % [kept, homes.size()])
 
 	check(QuarterPlan.count_roofs(40) == 40 and QuarterPlan.count_roofs(12000) > QuarterPlan.count_roofs(1500) and QuarterPlan.count_roofs(12000) < 1000, "a roof stands for more families in a bigger quarter (12,000 families: %d roofs)" % QuarterPlan.count_roofs(12000))
+	# Great works: a shrine by the green, a bridge over the river, and walls round both quarters with a gate on each road.
+	var one: Dictionary = make_quarter("e", 0, 200)
+	var two: Dictionary = make_quarter("n", 0, 200)
+	two["id"] = 2
+	one["works"] = ["bridge"]
+	two["works"] = ["shrine"]
+	one["walled"] = true
+	two["walled"] = true
+	var built: QuarterPlan = make_plan([one, two] as Array[Dictionary])
+	check(built.works.size() == 2, "each great work finds ground")
+	var span: Dictionary = built.works[0]
+	check(built.flag_at(span["at"]) & QuarterPlan.WATER == 0 and built.flag_at(span["to"]) & QuarterPlan.WATER == 0 and built.flag_at((span["at"] + span["to"]) * 0.5) & QuarterPlan.WATER != 0, "a bridge goes from bank to bank (%s to %s)" % [span["at"], span["to"]])
+	var hall: Rect2 = Rect2(built.works[1]["at"] - GreatWorkSites.HALL_SIZE * 0.5, GreatWorkSites.HALL_SIZE)
+	check(not get_buildings(built).any(func(home: Vector3) -> bool: return hall.has_point(Vector2(home.y, home.z))), "no home stands in the shrine")
+	check(built.wall.size() > 200 and built.gates.size() == 4 and built.wall_open.count(1) > 0, "the walls go round both quarters, with a gate on each side, open over the river (%d half tiles, %d open)" % [built.wall.size(), built.wall_open.count(1)])
+	check(built.homes_placed[0] >= 195 and built.homes_placed[1] >= 190, "homes fit round the works (%s of 200 each)" % str(built.homes_placed))
+
 	var many: Array[Dictionary] = []
 	for side: String in TownQuarters.SIDES:
 		for slot: int in 8 if side == "n" or side == "s" else 7:

@@ -28,6 +28,8 @@ const LAKE: int = 128
 const FREE: int = 0
 const STREET: int = 1
 const BUILT: int = 2
+# Under the town walls: no home, but a lane may pass.
+const WALL: int = 3
 
 # Up to this many homes each has its own roof. Past it a roof stands for more and more of them.
 const ROOFS_ONE_EACH: int = 60
@@ -85,6 +87,11 @@ var rows: Array[PackedFloat32Array] = []
 var sprite_count: int = 0
 var walkers: PackedFloat32Array = PackedFloat32Array()
 var masks: Dictionary = {}
+# Where the great works stand (GreatWorkSites): sites, the line of the walls in half tiles, its gaps over water, gates.
+var works: Array[Dictionary] = []
+var wall: PackedVector2Array = PackedVector2Array()
+var wall_open: PackedByteArray = PackedByteArray()
+var gates: PackedVector2Array = PackedVector2Array()
 
 # --- Reading the town (main thread) ------------------------------------------------------------------
 
@@ -97,6 +104,13 @@ static func count_roofs(homes: int) -> int:
 static func read(city: City) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var on_side: Dictionary = {}
+	var standing: Dictionary = {}
+	var walled: Array = []
+	for work: Dictionary in GreatWorks.get_list(city):
+		if work["id"] == "walls":
+			walled = work.get("round", [])
+		else:
+			(standing.get_or_add(int(work["quarter"]), []) as Array).append(work["id"])
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		var side: String = quarter["side"]
 		var slot: int = int(on_side.get(side, 0))
@@ -118,6 +132,7 @@ static func read(city: City) -> Array[Dictionary]:
 			"id": int(quarter["id"]), "name": str(quarter["name"]), "center": get_slot(side, slot), "roofs": roofs, "shops": shops,
 			"farms": clampi(ceili(float(share.get("fields", 0.0)) * roofs * 0.6), 0, 70),
 			"standing": snappedf(rung / maxf(1.0, families), 0.25),
+			"works": standing.get(int(quarter["id"]), []), "walled": walled.has(int(quarter["id"])),
 		})
 	return found
 
@@ -187,6 +202,7 @@ func build() -> void:
 	var ways: Array[PackedVector2Array] = []
 	for index: int in quarters.size():
 		ways.append(lay_road(index))
+	GreatWorkSites.place(self, ways)
 	for index: int in quarters.size():
 		settle(index, ways[index])
 	for index: int in quarters.size():
@@ -225,6 +241,9 @@ func flag_at(point: Vector2) -> int:
 	var x: int = floori(point.x) - origin.x
 	var y: int = floori(point.y) - origin.y
 	return flags[y * size.x + x] if x >= 0 and y >= 0 and x < size.x and y < size.y else WATER
+
+func is_on_land_shown(point: Vector2) -> bool:
+	return Rect2(Vector2(origin), Vector2(size)).has_point(point)
 
 func is_in_core(point: Vector2, margin: float = 0.6) -> bool:
 	return point.x > -margin and point.y > -margin and point.x < CHUNK.x + margin and point.y < CHUNK.y + margin
@@ -346,7 +365,7 @@ func walk(index: int, from: Vector2, heading: float, is_ring: bool, salt: int) -
 		if is_ring:
 			direction = ((point - center).normalized().orthogonal() * turn).rotated(drift * 0.6)
 		var next: Vector2 = point + direction * STEP
-		if next.distance_to(center) > get_reach(index, next) or not can_build(next, is_dense(index)) or not is_owned(next, index):
+		if next.distance_to(center) > get_reach(index, next) or not can_build(next, is_dense(index)) or not is_owned(next, index) or taken_at(next) == BUILT:
 			break
 		# Two lanes side by side would leave no room for homes between them.
 		if is_ring and step >= 5 and (taken_at(next + direction.orthogonal() * 1.75) == STREET or taken_at(next - direction.orthogonal() * 1.75) == STREET):

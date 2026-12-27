@@ -46,6 +46,13 @@ static func turn_on(city: City) -> void:
 static func get_list(city: City) -> Array:
 	return city.quarters.get("list", [])
 
+# {} when there is none by that id.
+static func get_quarter(city: City, id: int) -> Dictionary:
+	for quarter: Dictionary in get_list(city):
+		if int(quarter["id"]) == id:
+			return quarter
+	return {}
+
 static func is_open(city: City) -> bool:
 	return not get_list(city).is_empty()
 
