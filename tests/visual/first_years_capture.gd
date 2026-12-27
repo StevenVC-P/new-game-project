@@ -31,6 +31,11 @@ func run() -> void:
 		await process_frame
 	main.set_pending_founding_tile(main.region_founding_sites[0])
 	main.apply_region_action({"action": "open_founding_dialog"})
+	await shoot("00_founding")
+	main.founding_dialog.close()
+	main.set_pending_founding_tile(main.region_founding_sites[0])
+	await shoot("00_region")
+	main.apply_region_action({"action": "open_founding_dialog"})
 	main.apply_region_action({"action": "found_player_city"})
 	main.simulation_clock.is_paused = true
 	var town: City = main.cities[main.selected_city_index]
@@ -52,12 +57,26 @@ func run() -> void:
 	for day in range(300):
 		main.run_simulation_day()
 	await show("4_second_year", "overview", 2)
+	main.town_map_view.focus_on(Vector2(town.buildings[0].tile) * TownMapStyle.TILE, main.town_map_view.min_zoom() * 5.0)
+	main.simulation_clock.set_speed_by_index(0)
+	for _frame in range(20):
+		await process_frame
+	main.simulation_clock.pause()
+	await shoot("4_close")
+	main.town_map_view.reset_camera()
 	main.town_sidebar.expanded["overview_charts"] = true
 	await show("4_charts", "overview", 6)
 	await show("5_community", "community", 4)
 	await show("6_families", "families", 2)
 	main.regional_terrain.wait_for_tasks()
 	quit()
+
+func shoot(file_name: String) -> void:
+	for _frame in range(8):
+		main.queue_redraw()
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png(output_dir.path_join(file_name + ".png"))
 
 func show(file_name: String, tab: String, screens: int) -> void:
 	main.show_sidebar_tab(tab)

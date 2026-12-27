@@ -130,7 +130,7 @@ static func get_homes(city: City) -> Array:
 		var muted: Array = []
 		if slipping > 0:
 			muted.append("%d home%s will slip back a rung without it." % [slipping, "" if slipping == 1 else "s"])
-		blocks.append({"kind": "card", "title": "%d home%s lack %s" % [homes, "" if homes == 1 else "s", HomeLadder.NEED_NAMES[entry["need"]]], "tone": SP.TONE_CAUTION if slipping > 0 else SP.TONE_INFO, "lines": [entry["answer"]], "muted": muted, "buttons": [NEED_BUTTONS[entry["need"]]]})
+		blocks.append({"kind": "card", "title": "%d home%s %s" % [homes, " lacks" if homes == 1 else "s lack", HomeLadder.NEED_NAMES[entry["need"]]], "tone": SP.TONE_CAUTION if slipping > 0 else SP.TONE_INFO, "lines": [entry["answer"]], "muted": muted, "buttons": [NEED_BUTTONS[entry["need"]]]})
 	return blocks
 
 # How hard families work (HouseholdEffort): families at each stage, and a caution when most ease off.

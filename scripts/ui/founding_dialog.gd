@@ -9,7 +9,8 @@ extends RefCounted
 # main.gd (pending_founding_trades), so closing the window keeps them for the same site. A click
 # returns the region action main.gd applies.
 
-const WIDTH: float = 720.0
+const WIDTH: float = 940.0
+const COLUMN_GAP: float = 28.0
 const PADDING: float = 18.0
 const LINE: float = 18.0
 const BUTTON_HEIGHT: float = 22.0
@@ -75,12 +76,17 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	var font: Font = ThemeDB.fallback_font
 	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), 0.0)
 	var width: float = size.x - PADDING * 2.0
-	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
+	# Who they are on the left, where they are going on the right; under both, what they bring.
+	var half: float = (width - COLUMN_GAP) * 0.5 if not companies.is_empty() else width
 	var founder_count: int = founders.size() if trades_shown else 0
-	var company_rows: Array[String] = wrap_lines(font, ([FoundingCompany.describe_story(company)] as Array[String]) + FoundingCompany.describe_ways(company), width) if not companies.is_empty() else [] as Array[String]
-	var company_height: float = 8.0 + LINE * (company_rows.size() + 1) + BUTTON_HEIGHT + 4.0 if not companies.is_empty() else 0.0
-	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - company_height - get_height(site_rows.size(), founder_count))
-	size.y = get_height(site_rows.size(), founder_count, meaning_rows.size()) + company_height
+	var story: Array[String] = wrap_lines(font, [FoundingCompany.describe_story(company)] as Array[String], half) if not companies.is_empty() else [] as Array[String]
+	var ways: Array[String] = wrap_lines(font, FoundingCompany.describe_ways(company), half) if not companies.is_empty() else [] as Array[String]
+	var left: float = LINE * (story.size() + ways.size() + 1) + (BUTTON_HEIGHT + 4.0) * companies.size() + 12.0 if not companies.is_empty() else 0.0
+	var facts: Array[String] = wrap_lines(font, [", ".join(site_lines.slice(1)) + "."] as Array[String], half)
+	var below: float = get_height(0, founder_count)
+	var meaning_rows: Array[String] = fit_meaning(font, meaning, half, area.size.y - 16.0 - below - LINE * (facts.size() + 1))
+	var right: float = LINE * (meaning_rows.size() + facts.size() + 1) + MEANING_GAP
+	size.y = below + maxf(left, right)
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
 	var x: float = rect.position.x + PADDING
@@ -90,20 +96,21 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 38.0)), VisualStyle.COLOR_UI_POPUP_HEADER)
 	canvas.draw_rect(rect, VisualStyle.COLOR_SELECTION_OUTLINE, false, VisualStyle.PANEL_BORDER_WIDTH)
 	var y: float = rect.position.y + 25.0
-	canvas.draw_string(font, Vector2(x, y), "Prepare the founding", HORIZONTAL_ALIGNMENT_LEFT, width, 17, VisualStyle.COLOR_UI_SECTION_HEADER)
+	canvas.draw_string(font, Vector2(x, y), "%d families, looking for a home" % founders.size(), HORIZONTAL_ALIGNMENT_LEFT, width, 17, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 30.0
-	for line: String in site_rows:
-		y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT)
-	if not meaning_rows.is_empty():
-		y = text(canvas, font, "What this land means", x, y + MEANING_GAP, width, VisualStyle.COLOR_UI_SECTION_HEADER)
-		for line: String in meaning_rows:
-			y = text(canvas, font, line, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
 	if not companies.is_empty():
-		y = draw_companies(canvas, font, company_rows, x, y + 8.0, width)
+		draw_companies(canvas, font, story, ways, x, y, half)
+	var land_x: float = x + width - half
+	var land_y: float = text(canvas, font, "The land: %s" % site_lines[0].to_lower(), land_x, y, half, VisualStyle.COLOR_UI_SECTION_HEADER)
+	for line: String in meaning_rows:
+		land_y = text(canvas, font, line, land_x, land_y, half, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	land_y += MEANING_GAP
+	for line: String in facts:
+		land_y = text(canvas, font, line, land_x, land_y, half, VisualStyle.COLOR_MUTED)
+	y += maxf(left, right) + 8.0
 
-	y += 8.0
 	var percent: int = roundi(float(EconomyBalance.COMPACT_PRESETS[EconomyBalance.DEFAULT_COMPACT_PRESET]) * 100.0)
-	y = text(canvas, font, "%d families. The community takes %d%% of what they make; change it, and what it gives back, in town." % [founders.size(), percent], x, y, width, VisualStyle.COLOR_MUTED)
+	y = text(canvas, font, "Of all they make, %d parts in 100 go to the common store. You can change that, and what it gives back, once the town stands." % percent, x, y, width, VisualStyle.COLOR_MUTED)
 	if trades_shown:
 		y = draw_trades(canvas, font, founders, trades, x, y + 8.0, width)
 
@@ -121,7 +128,7 @@ func draw_settlers(canvas: CanvasItem, area: Rect2, site_lines: Array[String], m
 	var font: Font = ThemeDB.fallback_font
 	var size: Vector2 = Vector2(minf(WIDTH, area.size.x - 16.0), 0.0)
 	var width: float = size.x - PADDING * 2.0
-	var site_rows: Array[String] = wrap_lines(font, site_lines, width)
+	var site_rows: Array[String] = wrap_lines(font, ([site_lines[0] + ". " + ", ".join(site_lines.slice(1)) + "."] as Array[String]), width)
 	var settler_rows: Array[String] = wrap_lines(font, settlers, width)
 	var fixed: float = 55.0 + (site_rows.size() + settler_rows.size() + 1) * LINE + MEANING_GAP + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 	var meaning_rows: Array[String] = fit_meaning(font, meaning, width, area.size.y - 16.0 - fixed)
@@ -152,19 +159,21 @@ func draw_settlers(canvas: CanvasItem, area: Rect2, site_lines: Array[String], m
 	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
 # Who the player leads: one company of three, its story and its ways.
-func draw_companies(canvas: CanvasItem, font: Font, rows: Array[String], x: float, y: float, width: float) -> float:
+func draw_companies(canvas: CanvasItem, font: Font, story: Array[String], ways: Array[String], x: float, y: float, width: float) -> void:
 	y = text(canvas, font, "Who you lead", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
-	var wide: float = (width - 8.0 * (companies.size() - 1)) / companies.size()
 	for i in range(companies.size()):
-		var chip: Rect2 = Rect2(x + i * (wide + 8.0), y, wide, BUTTON_HEIGHT)
+		var chip: Rect2 = Rect2(x, y, width, BUTTON_HEIGHT)
 		var chosen: bool = companies[i] == company
 		button(canvas, font, FoundingCompany.get_company_name(companies[i]), chip, {"action": "choose_company", "company": i}, VisualStyle.COLOR_UI_BUTTON_ACTIVE if chosen else VisualStyle.COLOR_UI_BUTTON_DISABLED)
 		if chosen:
 			canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
-	y += BUTTON_HEIGHT + 4.0
-	for i in range(rows.size()):
-		y = text(canvas, font, rows[i], x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL if i < 2 else VisualStyle.COLOR_MUTED)
-	return y
+		y += BUTTON_HEIGHT + 4.0
+	y += 4.0
+	for row: String in story:
+		y = text(canvas, font, row, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	y += 4.0
+	for row: String in ways:
+		y = text(canvas, font, row, x, y, width, VisualStyle.COLOR_MUTED)
 
 # What the wagons carry: one load of four, and what the chosen one buys.
 func draw_load(canvas: CanvasItem, font: Font, x: float, y: float, width: float) -> float:

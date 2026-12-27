@@ -67,7 +67,7 @@ Each ends with a full gate and a playable Windows build.
 - *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
 - *Line 10, sound:* made and wired in on 2026-12-26, but nobody has listened to it. Tests show it loads, loops and doesn't clip, not that it is pleasant.
 - *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
-- *M2, the region panel:* "Cannot found here: Too clo" is cut off. Faint level seams cross the regional ground.
+- *M2, the regional map:* faint level seams cross the ground.
 
 ## Evidence
 

@@ -2535,14 +2535,13 @@ func draw_inspector_panel():
 	var title_size: int = 16
 	var text_pos: Vector2 = panel_pos + Vector2(PANEL_PADDING, PANEL_PADDING + 18)
 
+	var region_in_view: WorldMapData.Region = get_region_in_view() if world_map_data != null else null
 	# This is a drawn inspector area, not a UI panel node yet.
 	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BACKGROUND)
 	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
-	draw_string(font, text_pos, "Region Inspector", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, VisualStyle.COLOR_UI_SECTION_HEADER)
+	draw_string(font, text_pos, region_in_view.name if region_in_view != null else "The land", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, VisualStyle.COLOR_UI_SECTION_HEADER)
 
 	var y: float = text_pos.y + 32.0
-	y = draw_region_section_title(font, "Region Overview", text_pos.x, y)
-	var region_in_view: WorldMapData.Region = get_region_in_view() if world_map_data != null else null
 	if region_in_view != null:
 		y = draw_region_label_value(font, font_size, "Climate", region_in_view.climate, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		y = draw_region_label_value(font, font_size, "Land", region_in_view.landscape, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
@@ -2553,7 +2552,7 @@ func draw_inspector_panel():
 	if is_inside_map(hovered_tile.x, hovered_tile.y):
 		y = draw_region_hover_summary(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 	else:
-		y = draw_sidebar_like_line(font, font_size, "Hover a tile to inspect.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
+		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 
 	y += 12.0
 	y = draw_region_section_title(font, "Founding", text_pos.x, y)
@@ -2561,7 +2560,6 @@ func draw_inspector_panel():
 	if not pending_settlers.is_empty():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	if has_pending_founding_tile():
-		y = draw_region_label_value(font, font_size, "Pending", str(pending_founding_tile.x) + ", " + str(pending_founding_tile.y), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TITLE)
 		y = draw_sidebar_like_line(font, font_size, RegionTileDisplayHelper.describe_site_character(pending_site_profile), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		for survey_line: String in pending_site_survey:
 			y = draw_sidebar_like_line(font, font_size, survey_line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_NORMAL)
@@ -2583,15 +2581,14 @@ func draw_inspector_panel():
 				y = draw_sidebar_like_line(font, font_size, line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_WARNING if line == Realm.UNEASY_LINE or line == Realm.REFUSES_LINE else VisualStyle.COLOR_UI_TEXT_SOFT)
 			y += 4.0
 
+	# Nothing to trade between before there is a town.
+	if held.is_empty():
+		return
 	y += 12.0
-	y = draw_region_section_title(font, "Trade / Routes", text_pos.x, y)
+	y = draw_region_section_title(font, "Trade routes", text_pos.x, y)
 	y = draw_region_action_option(font, font_size, "Trade", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "new_trade_route"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	y += 8.0
-	y = draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
-
-	y += 12.0
-	y = draw_region_section_title(font, "Regional Signals", text_pos.x, y)
-	draw_region_label_value(font, font_size, "Day", str(world_calendar.get_day_of_year()), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 
 func draw_trade_route_summaries(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	if trade_routes.is_empty():
@@ -2703,8 +2700,10 @@ func draw_region_action_option(font: Font, font_size: int, text: String, x: floa
 	return y + 21.0
 
 func draw_sidebar_like_line(font: Font, font_size: int, text: String, x: float, y: float, width: float, color: Color) -> float:
-	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
-	return y + 18.0
+	for row: String in FoundingDialog.wrap_lines(font, [text] as Array[String], width):
+		draw_string(font, Vector2(x, y), row, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
+		y += 18.0
+	return y
 
 func get_trade_city_label(city_index: int) -> String:
 	if city_index < 0 or city_index >= cities.size():
