@@ -854,10 +854,13 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 	# What it builds the proper workplace of (MaterialChoice, sprint S4).
 	var material_choice: Dictionary = MaterialChoice.choose(city, household, proper)
 	var material: String = str(material_choice["material"])
-	var block: String = city.influence.get_funding_block(EconomyBalance.get_build_cost(proper, material), [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE] as Array[String], household)
+	var cost: Dictionary = EconomyBalance.get_build_cost(proper, material)
+	var serves: Array[String] = [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE]
+	var block: String = city.influence.get_funding_block(cost, serves, household)
 	if block != "":
 		city.influence.held_back_by_stores += 1
-		city.social.on_held_back(household)
+		if household.first_claim_until >= city.construction.day or city.influence.is_kept_back_by_leaders(cost, serves, household):
+			city.social.on_held_back(household)
 		note(city, household, "Wants to improve its %s, but %s" % [name, block])
 		return null
 	var project: ConstructionProject = city.construction.request_upgrade(holding.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, material)

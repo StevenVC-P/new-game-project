@@ -59,3 +59,16 @@ Worlds 13 to 24, eight years, `--site=any`, everything above on, three ways: wit
 - carelessly, fewer than with care in at least 8 of 12 and in the middle world. (It was "no better than left alone". Line 3 says careless play is worse still, so this is a step toward that and not the whole of it; the whole is judged in worlds 101 to 160.)
 
 Result: running.
+
+## 4. The right careful player (marks written 2026-12-26, before any run)
+
+**What was wrong with the question.** The player "with care" in sections 1 to 3 ruled as a merchant lord (`--road=trade`): most of what families make stays theirs, the common store is small, and the lord levies it when it runs low and refuses the angry their demands. That is one belief about how to rule, not careful play. The careless player was the same lord without the levies. So the careful lord was losing its families' trust (up to 33 points to levies and 37 to projects the bare store couldn't fund) for stores that stayed bare, and the careless one was better off for not trying.
+
+**Two faults of the game's, fixed.** Families blamed their leaders when a bare common store couldn't fund their project, even in a town that had agreed to keep the store small; now they blame them only for a rule that shuts it, for what the leaders hold back, or for a broken promise. And a common store short of wood or tools was shown as an alarm, which it isn't.
+
+**The next measure.** Worlds 25 to 36, eight years, `--site=any`, `--road=trade --view=middle` (asks before it buys, never levies, shares by the usual compact): with care, with `--temper=careless`, and left alone. All the people the player leads are counted. Marks, the same as section 3:
+- with care, somebody alive at year 8 in at least 10 of 12;
+- left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
+- carelessly, fewer than with care in at least 8 of 12 and in the middle world.
+
+Result: not run yet.
