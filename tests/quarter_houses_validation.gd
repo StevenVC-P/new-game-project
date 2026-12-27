@@ -27,7 +27,7 @@ func run() -> void:
 	print("quarter_houses_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)
 
-func make_town() -> City:
+static func make_town() -> City:
 	var town: City = ConstructionTest.make_city()
 	town.influence.enabled = true
 	town.social.set_enabled(true)
@@ -41,7 +41,7 @@ func make_town() -> City:
 	return town
 
 # A town with a quarter of so many toolmaking families, all alike, their homes on this rung.
-func make_city(families: int, rung: float, houses: int = 7) -> City:
+static func make_city(families: int, rung: float, houses: int = 7) -> City:
 	var town: City = make_town()
 	var quarter: Dictionary = TownQuarters.add(town, "n")
 	var cohort: Dictionary = TownQuarters.get_cohort(quarter, "tools")

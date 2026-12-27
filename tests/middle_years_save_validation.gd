@@ -52,7 +52,7 @@ func state(city: City) -> String:
 func describe(a: City, b: City) -> String:
 	return find_difference(GameState.capture_city(a), GameState.capture_city(b), "city")
 
-func find_difference(one: Variant, two: Variant, path: String) -> String:
+static func find_difference(one: Variant, two: Variant, path: String) -> String:
 	if var_to_str(one) == var_to_str(two):
 		return ""
 	if one is Dictionary and two is Dictionary:

@@ -232,6 +232,8 @@ func start_replay() -> void:
 	for _day in range(int(pending_replay["founding_days"])):
 		world_calendar.advance_day()
 	finish_day()
+	# Those seasons turned before anyone was here: they mustn't save over the game just left.
+	_save_is_due = false
 	_ensure_regional_terrain()
 	var origin: Vector2i = pending_replay["origin"]
 	place_neighbourhood(origin + NEIGHBOURHOOD_SIZE / 2)
@@ -848,6 +850,8 @@ func _process(_delta: float):
 			city_walker_time = fmod(city_walker_time, CITY_WALKER_CYCLE_SECONDS)
 
 	days_owed = mini(days_owed + simulation_clock.advance_realtime(_delta), MOST_DAYS_OWED)
+	if simulation_clock.is_paused and day_runner.is_idle():
+		days_owed = 0
 	var began: int = Time.get_ticks_usec()
 	live_days(DAY_MS_WHEN_BEHIND if days_owed > 1 else DAY_MS_A_FRAME)
 	# A frame that has done a day's heavy step leaves the map's redrawing to the next.
@@ -2101,7 +2105,13 @@ func begin_day() -> void:
 	day_runner.add([close_world_day])
 	if _save_is_due:
 		_save_is_due = false
-		day_runner.add([autosave_due.emit])
+		day_runner.add([save_the_season])
+
+# Asked for a decision first, so a town saved with a card just opened is loaded paused at it.
+func save_the_season() -> void:
+	if pause_for_new_decision():
+		days_owed = 0
+	autosave_due.emit()
 
 func open_town_day(city: City) -> Array:
 	if not city.should_tick_simulation():

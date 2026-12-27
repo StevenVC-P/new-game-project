@@ -155,3 +155,27 @@ Worlds 49 to 60, eight years, `--site=any --road=trade --view=middle`: with care
 - **The change** meets its first mark (9 alive against 8) and misses its second: more people in 3 worlds, fewer in 1, the same in 8. It only acts where tools run out. It is not proven, and stays on only until it is measured again on unused worlds with the fault below mended.
 - **All three marks of section 4 are missed.** 9 alive, not 10. Left alone, fewer people in 7 worlds, not 9, and 70% of the middle world, not half. Carelessly, fewer in 5, not 8.
 - **What it shows:** no town left alone died. Worlds 50, 54, 57 and 58 throve alone and died or withered when led. In worlds 54 and 57 the led town ended its first year with 7 and 10 days of food against 25 and 122. In 57 it made a quarter less food and three times the tools. So something a leader does, or how a led town is founded, starves small towns. Section 8 looks for which.
+
+## 8. Why led towns starve (2026-12-27)
+
+**One habit at a time.** Five worlds of section 7 that throve alone and withered or stayed small when led, three years, people at year 3 (be2e9cd):
+
+| World | 50 | 51 | 54 | 57 | 58 |
+|---|---|---|---|---|---|
+| Led | 15 | 0 | 0 | 0 | 43 |
+| Left alone | 28 | 14 | 28 | 32 | 41 |
+| Founded as the led town is, then left alone | 26 | 10 | 22 | 0 | 25 |
+| Led, no carts | 28 | 10 | 25 | 27 | 34 |
+| Led, no great works or projects | 53 | 5 | 18 | 0 | 32 |
+| Led, no rules or levy | 11 | 5 | 23 | 0 | 12 |
+| Led, refusing nothing | 15 | 0 | 0 | 0 | 43 |
+| Led, founders keep the work they came with | 40 | 7 | 0 | 40 | 27 |
+
+**Three causes, none of them leading as such:**
+- **The founding.** The scripted leader set three of its eight founding families to be toolmaker, woodcutter and herder. A town that small can't eat with so few on the land, and world 57 died of it even with nobody leading it afterwards.
+- **Newcomers.** It welcomed everyone a season's food could carry, though the newcomer's card said the town's work didn't feed those already there.
+- **Carts.** Food and wood by cart helped some worlds and cost others.
+
+**Changed.** For the player: the founding window warns when too few families raise food. For the scripted leader, who should read what the player is shown: founders choose their own work, and it takes in newcomers and builds for settlers only when the town's work feeds everyone. Hungry families with work of their own can also borrow from neighbours (`FamilyDebts`), which changes every town, led or not.
+
+**Marks, written before reading any run.** The five worlds only check that the cause is right: led, at least 4 of 5 alive at year 3. Then worlds 61 to 72, never used, eight years, `--site=any --road=trade --view=middle`: with care, `--temper=careless`, `--road=alone`, and with care `--no=makes_do`. The marks are section 7's, unchanged.

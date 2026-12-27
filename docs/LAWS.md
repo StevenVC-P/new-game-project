@@ -24,6 +24,14 @@ When a home ends, what it had goes to the homes its children founded. A family t
 
 Children who can't agree over something worth having bring it to the player. The judgement moves the goods, costs the losers' trust, and is remembered, so the town may ask for a law: one heir, or equal shares. The law then holds for every family, whatever it believes. In the quarters it decides how large the fortunes grow (`QuarterHouses`). With no child in the town, everything goes to the community.
 
+### What families owe one another (`FamilyDebts`)
+
+A hungry family that still has its own field or workshop asks a neighbour for food before it hires itself out. Whom it can ask, and at what return, depends on the lender's beliefs and their tie: kin ask for less in return, and some beliefs lend more freely than others. It pays out of what it can spare.
+
+A debt left too long is forgiven, given more time, or called in, again by the lender's beliefs. A lender may claim the workshop, and that comes to the player: let it go, pay from the common store, or forbid it. Either way someone remembers. A town that has seen it may ask for a law that no workshop is taken for debt. Then nobody loses one, and lenders are slower to lend. A debt is paid from an estate before the heirs see it.
+
+This changes the old rule of no credit or debt (`ECONOMY_MODEL.md` section 7).
+
 ### The price of bread
 
 This changes an owner rule ("the player never sets a price"), under the owner's leave of 2026-12-26. Prices still come from supply and demand. A law can hold bread below its price, and then growers keep part back, sell part at the back door, and in time leave the fields. It feeds the poor this month and can empty the market next year. Whether that trade is worth it is the player's to find out. No law sets a wage or a rent.
