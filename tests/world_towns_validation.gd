@@ -64,6 +64,42 @@ func check_a_town_in_it() -> void:
 	check(var_to_str(restored.defense.front) == var_to_str(city.defense.front) and WorldTowns.is_on(restored), "it saves whole")
 	print("  %s" % " | ".join(WorldTowns.get_map_lines(world, home)))
 
+# Crowns have rulers with aims; houses marry and die out; and land they settle gets towns, which the map shows.
+func check_crowns(world: WorldMapData, name: String, state: Dictionary, longer: Dictionary) -> void:
+	var print_of_world: int = GameState.world_fingerprint(world)
+	var kinds: Dictionary = {}
+	var aims: Dictionary = {}
+	var told: Dictionary = {}
+	for entry: Dictionary in longer["log"]:
+		kinds[entry["kind"]] = int(kinds.get(entry["kind"], 0)) + 1
+		if entry.has("aim"):
+			aims[entry["aim"]] = int(aims.get(entry["aim"], 0)) + 1
+		if not told.has(entry["kind"]):
+			told[entry["kind"]] = "  year %d: %s" % [entry["year"], WorldWars.describe(world, entry)]
+	print("\n".join(told.values()))
+	var held: Dictionary = {}
+	for owner: int in longer["owners"]:
+		held[owner] = int(held.get(owner, 0)) + 1
+	var own: int = WorldTowns.get_founding_people(world).size()
+	var new_ids: Array = (longer["towns"] as Dictionary).keys().filter(func(id: int) -> bool: return id >= own)
+	var lived: int = new_ids.filter(func(id: int) -> bool: return int(longer["towns"][id]["empty"]) < 0).size()
+	print("[CROWNS] %s, three centuries: %s; aims %s; regions held %s; %d towns founded, %d lived in still, the greatest %d" % [name, JSON.stringify(kinds), JSON.stringify(aims), JSON.stringify(held), new_ids.size(), lived, roundi(new_ids.reduce(func(most: float, id: int) -> float: return maxf(most, longer["towns"][id]["people"]), 0.0))])
+	check(int(kinds.get(WorldCrowns.WEDDING, 0)) >= 2 and int(kinds.get(WorldCrowns.REIGN, 0)) >= world.kingdoms.size() * 6, "%s: rulers follow one another, and houses marry" % name)
+	check(aims.size() >= 4, "%s: rulers want different things (%d aims)" % [name, aims.size()])
+	check(world.kingdoms.all(func(kingdom: WorldMapData.Kingdom) -> bool: return int(held.get(kingdom.id, 0)) > 0), "%s: no crown is wiped out" % name)
+	if int(kinds.get("settled", 0)) > 0:
+		check(new_ids.size() >= 1 and lived * 2 >= new_ids.size(), "%s: settled land has towns, and most live on" % name)
+	# The map shows the towns founded since, and an earlier history takes them off again.
+	WorldTowns.draw(world, longer)
+	check(world.settlements.size() == own + new_ids.size() and range(world.settlements.size()).all(func(id: int) -> bool: return world.settlements[id].id == id), "%s: the map shows them" % name)
+	var names: Dictionary = {}
+	for settlement: WorldMapData.Settlement in world.settlements:
+		names[settlement.name] = true
+	check(names.size() == world.settlements.size() and range(own, world.settlements.size()).all(func(id: int) -> bool: return world.is_land_at(world.settlements[id].position) and world.region_id_at(world.settlements[id].position) == world.settlements[id].region_id), "%s: each on its own land, with its own name" % name)
+	check(GameState.world_fingerprint(world) == print_of_world, "%s: a save still knows its world" % name)
+	WorldTowns.draw(world, {})
+	check(world.settlements.size() == own, "%s: a new game on it starts without them" % name)
+
 func check_world(world: WorldMapData, name: String) -> void:
 	var facts: Dictionary = {"living": true}
 	var peoples: Array = WorldPeoples.get_all(world)
@@ -85,10 +121,10 @@ func check_world(world: WorldMapData, name: String) -> void:
 	var shrank: int = 0
 	for id: int in state["towns"]:
 		var people: float = state["towns"][id]["people"]
-		before += int(founding[id])
+		before += int(founding.get(id, 0))
 		after += roundi(people)
-		grew += 1 if people > float(founding[id]) * 1.25 else 0
-		shrank += 1 if people < float(founding[id]) * 0.75 else 0
+		grew += 1 if people > float(founding.get(id, INF)) * 1.25 else 0
+		shrank += 1 if people < float(founding.get(id, 0.0)) * 0.75 else 0
 	var kinds: Dictionary = {}
 	for entry: Dictionary in state["town_log"]:
 		kinds[entry["kind"]] = int(kinds.get(entry["kind"], 0)) + 1
@@ -124,6 +160,7 @@ func check_world(world: WorldMapData, name: String) -> void:
 		now[id] = longer["towns"][id]["people"]
 	var stayed: int = (ranks.call(founding) as Array).filter(func(id: int) -> bool: return (ranks.call(now) as Array).has(id)).size()
 	check(stayed < 10 and stayed >= 3, "%s: %d of its ten greatest cities are still so" % [name, stayed])
+	check_crowns(world, name, state, longer)
 	WorldTowns.draw(world, state)
 	check(var_to_str(WorldWars.replay(world, 0, 100, facts)["towns"]) == var_to_str(state["towns"]), "%s: showing it on the map changes no history" % name)
 	WorldWars._told = {}

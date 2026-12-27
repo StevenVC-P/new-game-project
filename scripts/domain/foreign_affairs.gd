@@ -26,13 +26,16 @@ const TRADE: String = "trade"
 const PEACE: String = "peace"
 const ALLIANCE: String = "alliance"
 const GIFT: String = "gift"
-const KINDS: Array[String] = [TRADE, PEACE, ALLIANCE]
-const NAMES: Dictionary = {TRADE: "Trading treaty", PEACE: "Peace", ALLIANCE: "Alliance"}
-const OFFERS: Dictionary = {TRADE: "Offer a trading treaty", PEACE: "Offer five years' peace", ALLIANCE: "Offer an alliance", GIFT: "Send greetings"}
+# A child of a family here in its ruling house (CrownMarriage), where the world's crowns have rulers.
+const MARRIAGE: String = "marriage"
+const KINDS: Array[String] = [TRADE, PEACE, ALLIANCE, MARRIAGE]
+const NAMES: Dictionary = {TRADE: "Trading treaty", PEACE: "Peace", ALLIANCE: "Alliance", MARRIAGE: "Marriage"}
+const OFFERS: Dictionary = {TRADE: "Offer a trading treaty", PEACE: "Offer five years' peace", ALLIANCE: "Offer an alliance", MARRIAGE: "Offer a marriage", GIFT: "Send greetings"}
 const TERMS: Dictionary = {
 	TRADE: "Half the duty both ways, and what their crown keeps to itself is opened to you. Your chest takes less at the border.",
 	PEACE: "Neither makes war on the other.",
 	ALLIANCE: "Each comes to the other's defence. They will call for your fighters when they are at war.",
+	MARRIAGE: "A grown child of the envoy's family marries into the ruling house, and doesn't come back. There is peace while this ruler lives. After, your blood is at that court, and if the house ever dies out you may inherit.",
 	GIFT: "Nothing is asked. They will think better of you.",
 }
 const FOOD: String = "food"
@@ -123,6 +126,9 @@ static func open_year(city: City, year: int) -> void:
 	for key: String in get_crowns(city):
 		var crown: Dictionary = get_crowns(city)[key]
 		var ended: Array[String] = []
+		# A marriage ends with the ruler, before the new one chooses whom to fight.
+		if CrownMarriage.is_married(crown) and int(crown["treaties"][MARRIAGE]) <= year:
+			CrownMarriage.end(city, crown)
 		for kind: String in KINDS:
 			if not crown["treaties"].has(kind):
 				continue
@@ -140,7 +146,7 @@ static func open_year(city: City, year: int) -> void:
 	open_trade(city)
 
 # Once the year's map and wars are known (TownFront.turn): the crowns it touches or trades with, and whom each fights.
-static func meet(city: City, world: WorldMapData, foes: Dictionary) -> void:
+static func meet(city: City, world: WorldMapData, foes: Dictionary, state: Dictionary = {}) -> void:
 	if not is_on(city):
 		return
 	var front: Dictionary = city.defense.front
@@ -165,6 +171,7 @@ static func meet(city: City, world: WorldMapData, foes: Dictionary) -> void:
 		var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(int(crown["id"]), -1)))
 		crown["fights"] = "" if foe == null else foe.name
 		crown["borders"] = (front.get("neighbours", []) as Array).any(func(one: Dictionary) -> bool: return int(one["id"]) == int(crown["id"]))
+		CrownMarriage.note_ruler(city, crown, world, state)
 		for town: Dictionary in NationTrade.get_towns(city):
 			if str(town.get("coin", "")) == ForeignCoin.PREFIX + key:
 				crown["days"] = mini(EconomyBalance.ENVOY_DAYS_UNKNOWN, int(town["days"]))
@@ -234,6 +241,10 @@ static func weigh(city: City, crown: Dictionary) -> Array:
 		FamilyInitiative.add(terms, EconomyBalance.CROWN_TRADE_FELT, "your carts come and go")
 	if has_any_treaty(city, id):
 		FamilyInitiative.add(terms, EconomyBalance.CROWN_TREATY_FELT, "you have kept your word to it")
+	if crown.has("blood"):
+		FamilyInitiative.add(terms, EconomyBalance.MATCH_BLOOD_FELT, "%s blood is at its court" % crown["blood"])
+	if not (crown.get("wants", []) as Array).is_empty():
+		FamilyInitiative.add(terms, -EconomyBalance.CROWN_WANTS_FELT, "you hold %s, which it wants" % crown["wants"][0])
 	var broken: int = get_broken(city)
 	if broken > 0:
 		FamilyInitiative.add(terms, -EconomyBalance.CROWN_BROKEN_FELT * float(broken), "you have broken your word before")
@@ -273,11 +284,12 @@ static func get_fit(household: Household, character: String) -> float:
 	return clampf(fit, -EconomyBalance.ENVOY_FIT_MOST, EconomyBalance.ENVOY_FIT_MOST)
 
 # Families that can spare someone, those it would listen to first.
-static func get_candidates(city: City, crown: Dictionary) -> Array[Household]:
-	var able: Array[Household] = city.households.filter(func(h: Household) -> bool: return h.get_fit_adults() + h.adult_children >= 2 and not WarWounds.is_away(h) and h.id != int(city.steward.get("id", -1)) and not city.defense.called_household_ids.has(h.id))
+static func get_candidates(city: City, crown: Dictionary, what: String = GIFT) -> Array[Household]:
+	var weddings: bool = what == MARRIAGE
+	var able: Array[Household] = city.households.filter(func(h: Household) -> bool: return (not weddings or CrownMarriage.can_send(h)) and h.get_fit_adults() + h.adult_children >= 2 and not WarWounds.is_away(h) and h.id != int(city.steward.get("id", -1)) and not city.defense.called_household_ids.has(h.id))
 	able.sort_custom(func(a: Household, b: Household) -> bool:
-		var fit_a: float = get_fit(a, crown["character"])
-		var fit_b: float = get_fit(b, crown["character"])
+		var fit_a: float = get_fit(a, crown["character"]) + (CrownMarriage.get_standing(city, a) if weddings else 0.0)
+		var fit_b: float = get_fit(b, crown["character"]) + (CrownMarriage.get_standing(city, b) if weddings else 0.0)
 		return a.id < b.id if is_equal_approx(fit_a, fit_b) else fit_a > fit_b)
 	return able.slice(0, EconomyBalance.ENVOY_CANDIDATES)
 
@@ -286,7 +298,7 @@ static func get_gift_worth(city: City, size: int) -> int:
 
 # How far over the line an offer stands: above 0 it is taken, but for luck.
 static func get_margin(city: City, crown: Dictionary, what: String, household: Household, gift: int) -> float:
-	return get_regard(crown) + get_fit(household, crown["character"]) + float(EconomyBalance.ENVOY_GIFT_FELT[gift]) + float((EconomyBalance.CROWN_LEANS[crown["character"]] as Dictionary).get(what, 0.0)) - float(EconomyBalance.TREATY_NEEDS[what])
+	return get_regard(crown) + get_fit(household, crown["character"]) + float(EconomyBalance.ENVOY_GIFT_FELT[gift]) + float((EconomyBalance.CROWN_LEANS[crown["character"]] as Dictionary).get(what, 0.0)) + (CrownMarriage.get_standing(city, household) if what == MARRIAGE else 0.0) - float(EconomyBalance.TREATY_NEEDS[what])
 
 static func describe_margin(margin: float) -> String:
 	if margin >= EconomyBalance.ENVOY_LUCK:
@@ -305,12 +317,17 @@ static func get_bar(city: City, id: int, what: String) -> String:
 		return "It stands already."
 	if what == ALLIANCE and not has_treaty(city, id, PEACE):
 		return "Peace comes first."
+	if what == MARRIAGE:
+		if not CrownMarriage.is_known(get_crown(city, id)):
+			return "No one knows who rules there."
+		if get_candidates(city, get_crown(city, id), what).is_empty():
+			return "No family has a grown child to send."
 	return ""
 
 static func send(city: City, id: int, what: String, family: int, gift: int) -> bool:
 	var crown: Dictionary = get_crown(city, id)
 	var household: Household = city.get_household_by_id(family)
-	if not is_on(city) or crown.is_empty() or household == null or not OFFERS.has(what) or get_bar(city, id, what) != "" or WarWounds.is_away(household):
+	if not is_on(city) or crown.is_empty() or household == null or not OFFERS.has(what) or get_bar(city, id, what) != "" or WarWounds.is_away(household) or (what == MARRIAGE and not CrownMarriage.can_send(household)):
 		return false
 	var coins: int = get_gift_worth(city, gift)
 	if TownLedger.get_community(city, NationCoin.COIN) < coins:
@@ -361,6 +378,9 @@ static func come_home(city: City, away: Dictionary) -> void:
 	if margin + luck < 0.0:
 		var why: Array[String] = FamilyInitiative.get_reasons(crown["terms"], false, 2)
 		tell(city, "%s is home from %s without a treaty. %s" % [label, crown["name"], "It holds against you that " + " and that ".join(why) + "." if not why.is_empty() else "It doesn't know you well enough yet."])
+		return
+	if what == MARRIAGE:
+		CrownMarriage.wed(city, crown, household)
 		return
 	crown["treaties"][what] = get_year(city) + EconomyBalance.TREATY_YEARS
 	if what == ALLIANCE:
@@ -508,7 +528,7 @@ static func act(city: City, option: Dictionary) -> void:
 	match str(option.get("do", "")):
 		"draft":
 			var id: int = int(option["to"])
-			var able: Array[Household] = get_candidates(city, get_crown(city, id)) if not get_crown(city, id).is_empty() else []
+			var able: Array[Household] = get_candidates(city, get_crown(city, id), option["what"]) if not get_crown(city, id).is_empty() else []
 			if not able.is_empty() and OFFERS.has(option["what"]) and get_bar(city, id, option["what"]) == "":
 				front["draft"] = {"to": id, "what": option["what"], "family": able[0].id, "gift": 0}
 		"family":
@@ -547,7 +567,12 @@ static func get_blocks(city: City) -> Array:
 static func get_crown_card(city: City, crown: Dictionary) -> Dictionary:
 	var id: int = int(crown["id"])
 	var lines: Array = [str(NationPolicy.CHARACTER_NAMES[crown["character"]]) + (", at war with %s." % crown["fights"] if str(crown["fights"]) != "" else ".")]
+	lines.append_array(crown.get("rule", []))
+	if CrownMarriage.is_married(crown):
+		lines.append("A child of the %s family is married there. Peace holds while this ruler lives." % crown["blood"])
 	for kind: String in KINDS:
+		if kind == MARRIAGE or (kind == PEACE and CrownMarriage.is_married(crown)):
+			continue
 		if has_treaty(city, id, kind):
 			var left: int = int(crown["treaties"][kind]) - get_year(city)
 			lines.append("%s, for %s." % [NAMES[kind], "%d more year%s" % [left, "" if left == 1 else "s"] if left > 0 else "this year only"])
@@ -583,9 +608,9 @@ static func get_draft_card(city: City) -> Dictionary:
 	var what: String = draft["what"]
 	var lines: Array = [TERMS[what], "The envoy is away %d days, and the family is short a pair of hands." % get_days(crown)]
 	var buttons: Array = []
-	for one: Household in get_candidates(city, crown):
-		var fit: float = get_fit(one, crown["character"])
-		lines.append("%s: %s" % [FamilyNames.get_full(city, one), "they would like this envoy." if fit >= 4.0 else ("they would hear this envoy out." if fit > -3.0 else "they would take against this envoy.")])
+	for one: Household in get_candidates(city, crown, what):
+		var fit: float = get_fit(one, crown["character"]) + (CrownMarriage.get_standing(city, one) if what == MARRIAGE else 0.0)
+		lines.append("%s: %s" % [FamilyNames.get_full(city, one), "they would like this envoy." if fit >= 4.0 else ("they would hear this envoy out." if fit > -3.0 else "they would take against this envoy.")] + (" " + CrownMarriage.describe_standing(city, one) if what == MARRIAGE else ""))
 		buttons.append(button(FamilyNames.get_full(city, one), {"do": "family", "id": one.id}).merged({"toggle": true, "active": one.id == int(draft["family"])}))
 	for size in range(EconomyBalance.ENVOY_GIFTS.size()):
 		var coins: int = get_gift_worth(city, size)
@@ -595,6 +620,8 @@ static func get_draft_card(city: City) -> Dictionary:
 		lines.append(describe_margin(get_margin(city, crown, what, household, int(draft["gift"]))))
 	buttons.append(button("Send them", {"do": "send"}))
 	buttons.append(button("Not now", {"do": "drop"}))
+	if what == MARRIAGE:
+		lines[1] += " If they agree, a grown child stays there."
 	return {"kind": "card", "title": "To %s: %s" % [crown["name"], str(NAMES.get(what, "greetings")).to_lower()], "lines": lines, "buttons": buttons, "columns": 1}
 
 # For the first page: what is asked, and what has just been heard from a crown that has had enough.

@@ -80,7 +80,7 @@ static func get_since(places: Array[Dictionary]) -> int:
 
 # What all the player's towns know and did, for WorldWars.
 static func gather(places: Array[Dictionary]) -> Dictionary:
-	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}}
+	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}, "kin": {}}
 	# The world's towns live beside its wars where the first town began with them (WorldTowns).
 	facts["living"] = places.any(func(place: Dictionary) -> bool: return WorldTowns.is_on(place["city"]))
 	for place: Dictionary in places:
@@ -88,7 +88,7 @@ static func gather(places: Array[Dictionary]) -> Dictionary:
 		var region: int = int(front["region"])
 		facts["guarded"][region] = mini(int(front["from"]), int(facts["guarded"].get(region, 1 << 30)))
 		facts["fates"].merge(front["fates"])
-		for given: String in ["plans", "pacts", "grudges"]:
+		for given: String in ["plans", "pacts", "grudges", CrownMarriage.KIN]:
 			facts[given].merge(front.get(given, {}))
 		if front.has("own"):
 			facts["founded"].append(front["own"])
@@ -146,7 +146,8 @@ static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dicti
 			front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()
 			front["lands"] = (state["owners"] as PackedInt32Array).count(own) - 1
 		NationTrade.redraw_towns(city, world)
-		ForeignAffairs.meet(city, world, foes)
+		front["rule"] = WorldCrowns.get_lines(world, state, own)
+		ForeignAffairs.meet(city, world, foes, state)
 
 # --- The front reaches the town ------------------------------------------------------------------------------
 
@@ -353,6 +354,8 @@ static func get_lines(city: City) -> Array[String]:
 	var foe: Dictionary = city.nation.get("foe", {})
 	if not foe.is_empty():
 		lines.append("%s is fighting %s this year." % [city.nation["name"], foe["name"]])
+	for line: String in city.defense.front.get("rule", []):
+		lines.append("%s: %s" % [city.nation.get("name", "The crown"), line])
 	for line: String in city.defense.front.get("news", []):
 		lines.append("Last year: %s" % line)
 	if describe_unrest(city) != "":

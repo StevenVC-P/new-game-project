@@ -207,7 +207,8 @@ static func get_replay(state: Dictionary) -> Dictionary:
 static func world_fingerprint(world: WorldMapData) -> int:
 	var names: PackedStringArray = PackedStringArray()
 	for settlement: WorldMapData.Settlement in world.settlements:
-		names.append(settlement.name)
+		if not settlement.is_new:
+			names.append(settlement.name)
 	return hash([world.world_seed, world.region_grid, "|".join(names)])
 
 # What the load list shows about a save, readable without loading the whole game.

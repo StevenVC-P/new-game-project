@@ -11,7 +11,8 @@ extends RefCounted
 # A town in the replay's state["towns"], {settlement id: {
 #   "people", "land" (people its fields and waters feed in a fair year), "craft" (0 to 1: what its trades have come to),
 #   "folk" ({people id: part}), "food" (last year's food against its need), "empty" (the year it emptied, -1 while
-#   lived in), "peak"}}. What happened goes in state["town_log"]: [{"year", "town", "kind", "people", "to"}].
+#   lived in), "peak", "name", "at", "region", "port"}}. A town founded since the game began (found) comes after the
+# world's own, in the order they were founded, and has its roads in state["links"]. What happened goes in state["town_log"]: [{"year", "town", "kind", "people", "to"}].
 
 const HUNGER: String = "hunger"
 const FEVER: String = "fever"
@@ -19,6 +20,7 @@ const SACK: String = "sack"
 const EMPTIED: String = "emptied"
 const SETTLED: String = "settled_again"
 const GREW: String = "grew"
+const FOUNDED: String = "founded"
 
 const FOUNDING_PEOPLE: String = "founding_people"
 const LINKS: String = "town_links"
@@ -43,27 +45,33 @@ static func get_founding_people(world: WorldMapData) -> Dictionary:
 	if not world.has_meta(FOUNDING_PEOPLE):
 		var people: Dictionary = {}
 		for settlement: WorldMapData.Settlement in world.settlements:
-			people[settlement.id] = settlement.population
+			if not settlement.is_new:
+				people[settlement.id] = settlement.population
 		world.set_meta(FOUNDING_PEOPLE, people)
 	return world.get_meta(FOUNDING_PEOPLE)
 
 static func begin(world: WorldMapData, state: Dictionary) -> void:
 	state["towns"] = {}
 	state["town_log"] = []
+	state["links"] = {}
 	var founding: Dictionary = get_founding_people(world)
 	for settlement: WorldMapData.Settlement in world.settlements:
 		var region: WorldMapData.Region = world.get_region(settlement.region_id)
-		if region == null:
+		if region == null or settlement.is_new:
 			continue
-		var feeds: float = 1.0
-		for part: String in region.landscape.split(" and "):
-			feeds *= float(FEEDS.get(part, 1.0))
-		feeds *= 1.06 if settlement.is_port or region.has_river else 1.0
+		var feeds: float = get_feeds(region, settlement.is_port)
 		var people: float = float(founding[settlement.id])
 		# A great city never fed itself: it lives by what its trades bring in.
 		feeds *= 0.82 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 1.0
 		var luck: float = lerpf(0.92, 1.12, float(posmod(hash([world.world_seed, settlement.id, "land"]), 1000)) / 999.0)
-		state["towns"][settlement.id] = {"people": people, "land": people * feeds * luck, "craft": 0.45 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 0.2, "folk": {WorldPeoples.get_of_region(world, region.id): 1.0}, "food": 1.0, "empty": -1, "peak": people}
+		state["towns"][settlement.id] = {"people": people, "land": people * feeds * luck, "craft": 0.45 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 0.2, "folk": {WorldPeoples.get_of_region(world, region.id): 1.0}, "food": 1.0, "empty": -1, "peak": people, "name": settlement.name, "at": settlement.position, "region": region.id, "port": settlement.is_port}
+
+# How well a place feeds people, against a plain with no river.
+static func get_feeds(region: WorldMapData.Region, port: bool) -> float:
+	var feeds: float = 1.06 if port or region.has_river else 1.0
+	for part: String in region.landscape.split(" and "):
+		feeds *= float(FEEDS.get(part, 1.0))
+	return feeds
 
 # {settlement: {other settlement: how much of what it wants can come that way, 0 to 1}}, by road, and by sea between ports.
 static func get_links(world: WorldMapData) -> Dictionary:
@@ -71,14 +79,15 @@ static func get_links(world: WorldMapData) -> Dictionary:
 		return world.get_meta(LINKS)
 	var links: Dictionary = {}
 	for settlement: WorldMapData.Settlement in world.settlements:
-		links[settlement.id] = {}
+		if not settlement.is_new:
+			links[settlement.id] = {}
 	var ends: Callable = func(one: int, other: int, ease: float) -> void:
 		if links.has(one) and links.has(other) and one != other:
 			links[one][other] = maxf(ease, float(links[one].get(other, 0.0)))
 			links[other][one] = links[one][other]
 	for road: WorldMapData.Road in world.roads:
 		ends.call(road.from_settlement_id, road.to_settlement_id, [0.35, 0.6, 0.9][clampi(road.road_class, 0, 2)])
-	var ports: Array = world.settlements.filter(func(settlement: WorldMapData.Settlement) -> bool: return settlement.is_port)
+	var ports: Array = world.settlements.filter(func(settlement: WorldMapData.Settlement) -> bool: return settlement.is_port and not settlement.is_new)
 	for index: int in ports.size():
 		for other: int in range(index + 1, ports.size()):
 			var far: float = world.wrapped_distance(ports[index].position, ports[other].position)
@@ -92,17 +101,17 @@ static func get_links(world: WorldMapData) -> Dictionary:
 # After the year's wars (WorldWars.fight_year), which say whose land is whose and who fights whom.
 static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void:
 	var towns: Dictionary = state["towns"]
-	var links: Dictionary = get_links(world)
+	var links: Dictionary = get_all_links(world, state)
 	var crowns: Dictionary = {}
-	for settlement: WorldMapData.Settlement in world.settlements:
-		crowns[settlement.id] = state["owners"][settlement.region_id] if settlement.region_id >= 0 else -1
+	for id: int in towns:
+		crowns[id] = state["owners"][int(towns[id]["region"])]
 	var fought: Dictionary = get_fought_over(state, year)
 	var spare: Dictionary = {}
 	for id: int in towns:
 		var town: Dictionary = towns[id]
 		if int(town["empty"]) >= 0:
 			continue
-		var region: int = world.settlements[id].region_id
+		var region: int = town["region"]
 		var made: float = float(town["land"]) * get_harvest(world, state, crowns[id], region, year) * (1.0 + EconomyBalance.WORLD_CRAFT_FEEDS * float(town["craft"]))
 		town["made"] = made
 		spare[id] = made - float(town["people"])
@@ -113,13 +122,13 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 			continue
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = hash([world.world_seed, id, year, "town year"])
-		live_town(state, id, year, float(fought.get(world.settlements[id].region_id, 0.0)), rng)
+		live_town(state, id, year, float(fought.get(int(town["region"]), 0.0)), rng)
 	wander(state, links, crowns, year)
 	resettle(world, state, links, crowns, year)
 	for region: int in state["people"].keys():
 		state["people"][region] = 0
 	for id: int in towns:
-		var region: int = world.settlements[id].region_id
+		var region: int = towns[id]["region"]
 		state["people"][region] = int(state["people"].get(region, 0)) + roundi(towns[id]["people"])
 
 # The year's crop against a fair one: the whole people's weather, the region's own, and what its crown says of the year.
@@ -304,8 +313,113 @@ static func resettle(world: WorldMapData, state: Dictionary, links: Dictionary, 
 		welcome(town, sent, towns[from]["folk"])
 		tell(state, year, id, SETTLED, sent, from)
 
+# --- New towns -----------------------------------------------------------------------------------------------
+
+# The roads and sea ways, with those of the towns founded since.
+static func get_all_links(world: WorldMapData, state: Dictionary) -> Dictionary:
+	var links: Dictionary = get_links(world)
+	if (state["links"] as Dictionary).is_empty():
+		return links
+	links = links.duplicate()
+	for id: int in state["links"]:
+		links[id] = (links.get(id, {}) as Dictionary).merged(state["links"][id])
+	return links
+
+# A crown that settles empty land sends people to live there, from its greatest town within reach. Land with a town on
+# it already has all it needs.
+static func found(world: WorldMapData, state: Dictionary, crown: int, region: int, year: int) -> void:
+	var towns: Dictionary = state["towns"]
+	var from: int = -1
+	for id: int in towns:
+		if int(towns[id]["region"]) == region:
+			return
+		if int(towns[id]["empty"]) < 0 and state["owners"][int(towns[id]["region"])] == crown and float(towns[id]["people"]) > EconomyBalance.WORLD_SENDS_FROM and (from < 0 or float(towns[id]["people"]) > float(towns[from]["people"])):
+			from = id
+	if from < 0:
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([world.world_seed, region, "new town"])
+	var place: Dictionary = choose_place(world, region, rng)
+	if place.is_empty():
+		return
+	var land: WorldMapData.Region = world.get_region(region)
+	var sent: float = minf(float(towns[from]["people"]) * EconomyBalance.WORLD_FOUNDS_PART, EconomyBalance.WORLD_FOUNDS_MOST)
+	towns[from]["people"] = float(towns[from]["people"]) - sent
+	var id: int = towns.keys().max() + 1
+	id = maxi(id, get_founding_people(world).size())
+	towns[id] = {"people": sent, "land": lerpf(EconomyBalance.WORLD_NEW_LAND[0], EconomyBalance.WORLD_NEW_LAND[1], pow(rng.randf(), 2.0)) * get_feeds(land, place["port"]), "craft": 0.05, "folk": (towns[from]["folk"] as Dictionary).duplicate(), "food": 1.0, "empty": -1, "peak": sent, "name": name_town(world, state, region, rng), "at": place["at"], "region": region, "port": place["port"]}
+	# A track to the nearest towns, and the sea to any port in reach.
+	var near: Array = towns.keys().filter(func(other: int) -> bool: return other != id)
+	near.sort_custom(func(a: int, b: int) -> bool: return world.wrapped_distance(place["at"], towns[a]["at"]) < world.wrapped_distance(place["at"], towns[b]["at"]))
+	for index: int in near.size():
+		var far: float = world.wrapped_distance(place["at"], towns[near[index]]["at"])
+		var ease: float = 0.35 if index < 3 else 0.0
+		if place["port"] and towns[near[index]]["port"] and far < EconomyBalance.WORLD_SEA_REACH:
+			ease = maxf(ease, 0.8 * (1.0 - far / EconomyBalance.WORLD_SEA_REACH) + 0.1)
+		if ease > 0.0:
+			for pair: Array in [[id, near[index]], [near[index], id]]:
+				if not state["links"].has(pair[0]):
+					state["links"][pair[0]] = {}
+				state["links"][pair[0]][pair[1]] = ease
+	tell(state, year, id, FOUNDED, sent, from)
+
+# Where in a region people would build: near its heart, low and green, by the water if there is any. {"at", "port"}.
+static func choose_place(world: WorldMapData, region: int, rng: RandomNumberGenerator) -> Dictionary:
+	var land: WorldMapData.Region = world.get_region(region)
+	var width: int = world.political_size.x
+	var spread: int = ceili(sqrt(float(land.cell_count)))
+	var heart: Vector2i = world.political_cell_at(land.centroid)
+	var best: Dictionary = {}
+	var most: float = -INF
+	for step: int in 60:
+		var cell: Vector2i = Vector2i(posmod(heart.x + rng.randi_range(-spread, spread), width), clampi(heart.y + rng.randi_range(-spread, spread), 1, world.political_size.y - 2))
+		var at: Vector2 = world.political_cell_center(cell)
+		if world.region_grid[cell.y * width + cell.x] != region or not world.is_land_at(at):
+			continue
+		var ground: Color = world.terrain_at(at)
+		var port: bool = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(by: Vector2i) -> bool: return world.region_grid[(cell.y + by.y) * width + posmod(cell.x + by.x, width)] < 0)
+		var worth: float = ground.g - ground.r - ground.a * 2.0 + (0.6 if port else 0.0)
+		if worth > most:
+			most = worth
+			best = {"at": at, "port": port}
+	return best
+
+# Named in the tongue of whoever's homeland it is, and like no other town.
+static func name_town(world: WorldMapData, state: Dictionary, region: int, rng: RandomNumberGenerator) -> String:
+	var names: WorldNameGenerator = WorldNameGenerator.new(rng)
+	for id: int in state["towns"]:
+		names.used[state["towns"][id]["name"]] = true
+	return names.place_name(posmod(hash([world.world_seed, WorldPeoples.get_of_region(world, region), "tongue"]), 64))
+
+# Puts the towns founded since on the world map. Whether there were any it lacked. A loaded game, or another one on the
+# same world, starts from the world's own.
+static func show_new(world: WorldMapData, state: Dictionary) -> bool:
+	var own: int = get_founding_people(world).size()
+	var many: int = maxi(own, (state["towns"] as Dictionary).keys().max() + 1) if not (state.get("towns", {}) as Dictionary).is_empty() else own
+	var changed: bool = world.settlements.size() != many
+	world.settlements.resize(mini(world.settlements.size(), many))
+	for id: int in range(own, many):
+		var town: Dictionary = state["towns"][id]
+		if id < world.settlements.size() and world.settlements[id].name == town["name"]:
+			world.settlements[id].kingdom_id = state["owners"][int(town["region"])]
+			continue
+		var settlement: WorldMapData.Settlement = WorldMapData.Settlement.new()
+		settlement.id = id
+		settlement.name = town["name"]
+		settlement.position = town["at"]
+		settlement.region_id = town["region"]
+		settlement.kingdom_id = state["owners"][int(town["region"])]
+		settlement.is_port = town["port"]
+		settlement.is_new = true
+		if id < world.settlements.size():
+			world.settlements[id] = settlement
+		else:
+			world.settlements.append(settlement)
+		changed = true
+	return changed
+
 static func tell(state: Dictionary, year: int, id: int, kind: String, people: float, to: int = -1) -> void:
-	state["town_log"].append({"year": year, "town": id, "kind": kind, "people": roundi(people), "to": to})
+	state["town_log"].append({"year": year, "town": id, "kind": kind, "people": roundi(people), "to": to, "name": state["towns"][id]["name"], "to_name": state["towns"][to]["name"] if to >= 0 else ""})
 
 # --- What the game takes from it -----------------------------------------------------------------------------
 
@@ -313,9 +427,10 @@ static func tell(state: Dictionary, year: int, id: int, kind: String, people: fl
 static func draw(world: WorldMapData, state: Dictionary) -> bool:
 	var founding: Dictionary = get_founding_people(world)
 	var changed: bool = false
-	world.set_meta(SHOWN, {"towns": state.get("towns", {}), "town_log": state.get("town_log", [])})
+	world.set_meta(SHOWN, {"towns": state.get("towns", {}), "town_log": state.get("town_log", []), "crowns": state.get("crowns", {})})
+	changed = show_new(world, state)
 	for settlement: WorldMapData.Settlement in world.settlements:
-		var people: int = roundi((state["towns"] as Dictionary)[settlement.id]["people"]) if state.has("towns") and (state["towns"] as Dictionary).has(settlement.id) else int(founding[settlement.id])
+		var people: int = roundi((state["towns"] as Dictionary)[settlement.id]["people"]) if state.has("towns") and (state["towns"] as Dictionary).has(settlement.id) else int(founding.get(settlement.id, 0))
 		if settlement.population != people:
 			settlement.population = people
 			settlement.tier = get_tier(people)
@@ -336,15 +451,14 @@ static func get_sources(world: WorldMapData, state: Dictionary, position: Vector
 	var found: Array[Dictionary] = []
 	for id: int in state.get("towns", {}):
 		var town: Dictionary = state["towns"][id]
-		var settlement: WorldMapData.Settlement = world.settlements[id]
-		var far: float = world.wrapped_distance(position, settlement.position) / EconomyBalance.WORLD_WALK
+		var far: float = world.wrapped_distance(position, town["at"]) / EconomyBalance.WORLD_WALK
 		if far > 4.0:
 			continue
 		# Someone always leaves a town; many leave a bad year.
 		var set_out: float = float(town["people"]) * 0.002 + float((state.get("roads", {}) as Dictionary).get(id, 0.0))
 		var part: float = sqrt(set_out) * exp(-far)
 		if part > 0.0:
-			found.append({"town": id, "name": settlement.name, "part": part, "why": get_why(state, id, year), "folk": (town["folk"] as Dictionary).duplicate()})
+			found.append({"town": id, "name": town["name"], "part": part, "why": get_why(state, id, year), "folk": (town["folk"] as Dictionary).duplicate()})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["town"]) < int(b["town"]) if is_equal_approx(a["part"], b["part"]) else float(a["part"]) > float(b["part"]))
 	return found.slice(0, 6)
 
@@ -438,12 +552,13 @@ static func get_why(state: Dictionary, id: int, year: int) -> String:
 	return ""
 
 static func describe(world: WorldMapData, entry: Dictionary) -> String:
-	var name: String = world.settlements[int(entry["town"])].name
+	var name: String = entry["name"]
 	var people: String = "%d" % int(entry["people"])
 	match str(entry["kind"]):
 		HUNGER: return "%s went hungry, and lost %s people." % [name, people]
 		FEVER: return "Fever killed %s people in %s." % [people, name]
 		SACK: return "Soldiers sacked %s. %s people died." % [name, people]
 		EMPTIED: return "The last families left %s. It stands empty." % name
-		SETTLED: return "%s people from %s settled the empty houses of %s." % [people, world.settlements[int(entry["to"])].name, name]
+		SETTLED: return "%s people from %s settled the empty houses of %s." % [people, entry["to_name"], name]
+		FOUNDED: return "%s people from %s founded %s." % [people, entry["to_name"], name]
 	return "%s has grown to %s people." % [name, people]

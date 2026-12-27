@@ -12,7 +12,7 @@ extends RefCounted
 # new holder}); fighters they sent ("help", {"year:kingdom": how many}); nations of the player's own ("founded",
 # OwnNation) and what each does in a year ("plans", {"year:kingdom": a foe, or OwnNation.SETTLE}); and what stands
 # between them and other crowns (ForeignAffairs): "pacts" ({"year:own:other": peace or alliance}) and "grudges"
-# ({"year:kingdom": the nation it means to fight}).
+# ({"year:kingdom": the nation it means to fight}); and "kin" ({"own:other": the year}, CrownMarriage).
 #
 # Years are the world's own, from 0. A kingdom is at war in the years NationPolicy says it is.
 
@@ -71,7 +71,7 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 	var state: Dictionary = {"owners": get_founding_owners(world), "founding": get_founding_owners(world), "log": [], "threats": {}, "foes": {}, "facts": facts, "nations": {}, "people": {}}
 	var founding_people: Dictionary = WorldTowns.get_founding_people(world)
 	for settlement: WorldMapData.Settlement in world.settlements:
-		state["people"][settlement.region_id] = int(state["people"].get(settlement.region_id, 0)) + int(founding_people[settlement.id])
+		state["people"][settlement.region_id] = int(state["people"].get(settlement.region_id, 0)) + int(founding_people.get(settlement.id, 0))
 	var living: bool = facts.get("living", false)
 	if living:
 		WorldTowns.begin(world, state)
@@ -90,6 +90,8 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 		for own: Dictionary in facts.get("founded", []):
 			if int(own["year"]) < year:
 				state["founding"][int(own["region"])] = int(own["id"])
+		if living:
+			WorldCrowns.begin_year(world, state, year)
 		fight_year(world, state, year)
 		apply_fates(state, year)
 		if living:
@@ -108,6 +110,9 @@ static func hash_facts(facts: Dictionary, year: int) -> int:
 		for key: String in known:
 			if int(key.get_slice(":", 0)) < year:
 				past.append([part, key, known[key]])
+	for key: String in facts.get("kin", {}):
+		if int(facts["kin"][key]) < year:
+			past.append(["kin", key, facts["kin"][key]])
 	past.sort()
 	return hash([past, facts.get("guarded", {}), (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
 
@@ -143,6 +148,15 @@ static func get_border(world: WorldMapData, owners: PackedInt32Array, kingdom_id
 			border.append(region)
 	return border
 
+# Regions of any other crown that touch the kingdom's own, in order.
+static func get_foreign_border(world: WorldMapData, owners: PackedInt32Array, kingdom_id: int) -> Array[int]:
+	var border: Array[int] = []
+	var touching: Dictionary = get_neighbours(world)
+	for region: int in touching:
+		if owners[region] >= 0 and owners[region] != kingdom_id and (touching[region] as Array).any(func(other: int) -> bool: return owners[other] == kingdom_id):
+			border.append(region)
+	return border
+
 static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapData.Kingdom, year: int, chosen: int = -1) -> void:
 	var foes: Array[int] = []
 	# Whom it hates it marches on whatever else they are fighting that year.
@@ -150,6 +164,9 @@ static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapDa
 	for other: WorldMapData.Kingdom in world.kingdoms:
 		if other != kingdom and (chosen < 0 or other.id == chosen) and (other.id == hated or not state["foes"].has(other.id)) and (chosen >= 0 or get_pact(state, year, kingdom.id, other.id) == "") and not get_border(world, state["owners"], kingdom.id, other.id).is_empty():
 			foes.append(other.id)
+	# Its ruler's aim says which of them (WorldCrowns). What it hates, it marches on whatever its ruler wants.
+	if state.has("crowns") and chosen < 0 and not foes.has(hated):
+		foes = WorldCrowns.choose_foes(world, state, kingdom, foes, year)
 	if foes.is_empty():
 		return
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -171,17 +188,21 @@ static func campaign(world: WorldMapData, state: Dictionary, kingdom: WorldMapDa
 		entry["kind"] = "stalemate"
 		return
 	var capital: int = get_capital_region(world, world.get_kingdom(loser))
-	take(state, entry, get_border(world, state["owners"], winner, loser).filter(func(region: int) -> bool: return region != capital), rng, year)
+	var land: Array[int] = get_border(world, state["owners"], winner, loser).filter(func(region: int) -> bool: return region != capital)
+	take(state, entry, WorldCrowns.choose_land(world, state, world.get_kingdom(winner), land) if state.has("crowns") else land, rng, year)
 
-# What stands between two crowns in a year, "" for nothing. Only the player's nation makes treaties.
+# What stands between two crowns in a year, "" for nothing: a treaty of the player's nation, or a marriage between two
+# ruling houses (WorldCrowns).
 static func get_pact(state: Dictionary, year: int, one: int, other: int) -> String:
+	if WorldCrowns.are_wed(state, one, other):
+		return ForeignAffairs.ALLIANCE
 	var pacts: Dictionary = state["facts"].get("pacts", {})
 	return "" if pacts.is_empty() else str(pacts.get("%d:%d:%d" % [year, one, other], pacts.get("%d:%d:%d" % [year, other, one], "")))
 
 # What its allies bring to its defence.
 static func get_allied_strength(world: WorldMapData, state: Dictionary, defender: int, attacker: int, year: int) -> float:
 	var help: float = 0.0
-	if (state["facts"].get("pacts", {}) as Dictionary).is_empty():
+	if (state["facts"].get("pacts", {}) as Dictionary).is_empty() and not state.has("crowns"):
 		return help
 	for kingdom: WorldMapData.Kingdom in world.kingdoms:
 		if kingdom.id != defender and kingdom.id != attacker and get_pact(state, year, defender, kingdom.id) == ForeignAffairs.ALLIANCE:
@@ -217,7 +238,8 @@ static func settle(world: WorldMapData, state: Dictionary, kingdom: WorldMapData
 	var held: int = (state["owners"] as PackedInt32Array).count(kingdom.id)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([world.world_seed, kingdom.id, kingdom.name, year, "settle"])
-	if not OwnNation.is_own(kingdom) and (rng.randf() >= EconomyBalance.WAR_SETTLE_CHANCE or float(held) >= maxf(float(founding.count(kingdom.id)) * EconomyBalance.WAR_SETTLE_MOST, 2.0)):
+	var eager: float = EconomyBalance.AIM_SETTLES if WorldCrowns.is_settling(state, kingdom.id) else 1.0
+	if not OwnNation.is_own(kingdom) and (rng.randf() >= EconomyBalance.WAR_SETTLE_CHANCE * eager or float(held) >= maxf(float(founding.count(kingdom.id)) * EconomyBalance.WAR_SETTLE_MOST, 2.0) * eager):
 		return
 	var open: Array[int] = get_open_land(world, state["owners"], kingdom.id)
 	var claimed: Array[int] = open.filter(func(region: int) -> bool: return world.get_region(region).claimant_kingdom_ids.has(kingdom.id))
@@ -225,6 +247,8 @@ static func settle(world: WorldMapData, state: Dictionary, kingdom: WorldMapData
 	take(state, entry, claimed if not claimed.is_empty() else open, rng, year)
 	if int(entry["region"]) >= 0:
 		state["log"].append(entry)
+		if state.has("towns"):
+			WorldTowns.found(world, state, kingdom.id, int(entry["region"]), year)
 
 # One of these regions passes to whoever won it. One the player's town stands in doesn't: it is threatened.
 static func take(state: Dictionary, entry: Dictionary, regions: Array[int], rng: RandomNumberGenerator, year: int) -> void:
@@ -260,6 +284,8 @@ static func draw(world: WorldMapData, owners: PackedInt32Array) -> bool:
 	return true
 
 static func describe(world: WorldMapData, entry: Dictionary) -> String:
+	if entry["kind"] in [WorldCrowns.REIGN, WorldCrowns.WEDDING, WorldCrowns.INHERITED]:
+		return WorldCrowns.describe(world, entry)
 	var by: String = world.get_kingdom(int(entry["by"])).name
 	var place: String = world.get_region(int(entry["region"])).name if int(entry["region"]) >= 0 else ""
 	if entry["kind"] == "settled":

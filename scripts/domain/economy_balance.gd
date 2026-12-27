@@ -2362,7 +2362,7 @@ const CROWN_LANDS_FELT: float = 0.25
 const CROWN_LANDS_MOST: float = 1.5
 # Treaties: the years one holds, the regard each needs, and how each kind of crown leans toward it.
 const TREATY_YEARS: int = 5
-const TREATY_NEEDS: Dictionary = {"trade": 55.0, "peace": 50.0, "alliance": 72.0}
+const TREATY_NEEDS: Dictionary = {"trade": 55.0, "peace": 50.0, "alliance": 72.0, "marriage": 62.0}
 const CROWN_LEANS: Dictionary = {"trading": {"trade": 8.0, "alliance": -5.0}, "hard_money": {}, "grasping": {"trade": -4.0, "peace": -8.0, "alliance": 4.0}, "guarded": {"trade": -4.0, "peace": 8.0}}
 # An envoy: how much who they are can weigh, the luck of the day, the days spent there and the way to a crown whose
 # towns the nation doesn't trade with, how many families are shown, what a visit alone does, and the gifts, in
@@ -2381,6 +2381,15 @@ const TREATY_DUTY: float = 0.5
 const TREATY_INCOME: float = 0.85
 const ALLY_STRENGTH: float = 0.5
 const ALLY_MEN: int = 2
+# A marriage into a ruling house (CrownMarriage): what each home of the family's name is worth to the match beyond its first,
+# the most they come to, and what keeping the town is; how the family's own beliefs take it, over the pride most feel; what
+# its blood at that court adds to the crown's regard a month, and what holding land it wants takes from it.
+const MATCH_HOME: float = 2.5
+const MATCH_HOMES_MOST: float = 12.0
+const MATCH_KEEPER: float = 6.0
+const MATCH_FELT: Dictionary = {"strongest_line": 1, "proud": 1, "cosmopolitan": 1, "clannish": -2, "insular": -2, "close_knit": -1, "egalitarian": -1}
+const MATCH_BLOOD_FELT: float = 0.35
+const CROWN_WANTS_FELT: float = 0.7
 # A word broken: to them, to every other crown, and the families who mind.
 const BROKEN_TO_THEM: float = 40.0
 const BROKEN_TO_OTHERS: float = 10.0
@@ -2870,3 +2879,18 @@ const WORLD_GIVES_UP: float = 0.7
 const WORLD_EMPTY_YEARS: int = 6
 const WORLD_RESETTLE_PERCENT: int = 12
 const WORLD_SENDS_FROM: float = 1500.0
+# A town founded on land a crown has settled (WorldTowns.found): who comes, of the town that sends them, and the most the
+# land there may one day feed.
+const WORLD_FOUNDS_PART: float = 0.08
+const WORLD_FOUNDS_MOST: float = 900.0
+const WORLD_NEW_LAND: Array[float] = [1200.0, 9000.0]
+# Rulers (WorldCrowns): how long one reigns; how often a line dies out at a death, and a house marries in a year; the years
+# of marriage that leave an heir a claim; how a crown's aims weigh, and what each belief or habit that leans to one adds.
+const REIGN_YEARS: Array[int] = [8, 34]
+const LINE_ENDS: float = 0.16
+const WEDDING_CHANCE: float = 0.07
+const WEDDING_CLAIM_YEARS: int = 5
+const AIM_WEIGHTS: Dictionary = {"regain": 4.0, "claim": 3.0, "kin": 2.0, "riches": 1.0, "conquest": 1.0, "coast": 0.7, "new_land": 1.0, "quiet": 0.6}
+const AIM_LEAN: float = 1.2
+# A crown set on empty land: how much likelier it is to settle in a good year, and how much more it may hold.
+const AIM_SETTLES: float = 2.0
