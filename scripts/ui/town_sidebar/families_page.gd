@@ -30,7 +30,7 @@ static func build(context: Dictionary) -> Array:
 	if content > 0:
 		summary.append("%d content" % content)
 	if wanting > 0:
-		summary.append("%d with something they want of life here" % wanting)
+		summary.append("%d hoping for something more" % wanting)
 	if leaving > 0:
 		summary.append("%d thinking of leaving" % leaving)
 	blocks.append({"kind": "text", "text": ", ".join(summary) + "." if not summary.is_empty() else "All still finding their feet: none has settled, and none thinks of leaving.", "muted": true})

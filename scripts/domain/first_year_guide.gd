@@ -19,7 +19,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "time", "tab": ""},
 	{"id": "families", "tab": "families", "ask": "Meet the families"},
 	{"id": "food", "ask": "I'll keep an eye on it"},
-	{"id": "planning", "tab": "planning", "ask": "See what can be opened"},
+	{"id": "planning", "tab": "planning", "to": "Designate", "ask": "See what can be opened"},
 	{"id": "council", "tab": "community", "ask": "Open the Community page"},
 	{"id": "market", "tab": "trade", "ask": "See what sells"},
 	{"id": "wood", "ask": "Understood"},
@@ -150,7 +150,7 @@ static func get_card(city: City) -> Dictionary:
 	var told: Dictionary = tell(city, id)
 	var buttons: Array = []
 	if step.has("ask"):
-		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"]} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
+		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"], "to": step.get("to", "")} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
 	buttons.append({"text": "I know my way, thank you", "action": {"action": "guide", "do": "leave"}})
 	return {"kind": "card", "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
 

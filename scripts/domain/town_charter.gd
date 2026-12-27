@@ -406,6 +406,16 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	return cards
 
 # On the Community page: each line, how it stands this year and how long it has been kept.
+# How the town stands by what it swore, in a line: "" with nothing sworn.
+static func describe_standing(city: City) -> String:
+	if not is_on(city) or not is_sworn(city) or get_aims(city).is_empty():
+		return ""
+	var slipping: Array = get_aims(city).filter(func(aim: Dictionary) -> bool: return not bool(read(city, str(aim["id"]))["kept"]))
+	if slipping.is_empty():
+		return "The charter: every promise is being kept."
+	var id: String = str(slipping[0]["id"])
+	return "The charter: %d of %d promises kept. Slipping: \"%s\" (%s)" % [get_aims(city).size() - slipping.size(), get_aims(city).size(), AIMS[id]["words"], read(city, id)["now"]]
+
 static func get_blocks(city: City) -> Array:
 	if not is_on(city) or not is_sworn(city):
 		return []

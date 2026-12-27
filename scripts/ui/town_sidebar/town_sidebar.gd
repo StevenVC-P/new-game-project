@@ -166,6 +166,12 @@ func scroll_to(y: float) -> void:
 	scroll_by_tab[tab] = y
 	clamp_scroll()
 
+func scroll_to_heading(heading: String) -> void:
+	for prim: Dictionary in prims:
+		if str(prim["p"]) == "text" and str(prim["text"]) == heading.to_upper():
+			scroll_to((prim["pos"] as Vector2).y - HEADER_HEIGHT - 26.0)
+			return
+
 func get_scroll() -> float:
 	return float(scroll_by_tab.get(tab, 0.0))
 
@@ -244,7 +250,17 @@ func get_page_parts(page_context: Dictionary, blocks: Array) -> Array:
 	blocks.append_array(page.call("build", page_context))
 	return []
 
+# A card can come or go under a cursor that is about to press; a press this soon after belongs to what was there before.
+const SHIFTED_MSEC: int = 350
+var shifted_at: int = -SHIFTED_MSEC
+
 func set_page(city: City, page_context: Dictionary, blocks: Array) -> void:
+	var under_cursor: Dictionary = get_hovered_action()
+	lay_page(city, page_context, blocks)
+	if str(get_hovered_action()) != str(under_cursor):
+		shifted_at = Time.get_ticks_msec()
+
+func lay_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))
@@ -334,6 +350,8 @@ func click(point: Vector2) -> Dictionary:
 		handle_mouse_motion(point + position)
 		return {"action": ""}
 	var action: Dictionary = {}
+	if point == hover and point.y < get_view_bottom() and Time.get_ticks_msec() - shifted_at < SHIFTED_MSEC:
+		return {"action": ""}
 	pressed_text = SP.get_pressed_text(footer_prims, point) if point.y >= get_view_bottom() else SP.get_pressed_text(prims, point + Vector2(0.0, get_scroll()))
 	if point.y >= get_view_bottom():
 		action = SP.hit_test(footer_prims, point)
@@ -351,6 +369,9 @@ func apply_own_action(action: Dictionary) -> Dictionary:
 			return {"action": ""}
 		"show_tab":
 			show_tab(str(action["tab"]))
+			if str(action.get("to", "")) != "":
+				rebuild()
+				scroll_to_heading(str(action["to"]))
 			return {"action": ""}
 		"toggle_expand":
 			var id: String = str(action["id"])

@@ -299,7 +299,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		if FAILS_CROPS.has(now):
 			lines.append(describe_loss(city))
 			if can_answer(city) and get_crop_factor(city, false) < 1.0:
-				lines.append("Everyone out: saves %d%% of what would be lost, and all other work brings in %d%% less until the season turns; %s." % [roundi(EconomyBalance.WEATHER_SAVED * 100.0), roundi((1.0 - EconomyBalance.WEATHER_HANDS_LEFT) * 100.0), describe_feeling(city, SAVE_CROPS)])
+				lines.append("Everyone out to the fields: saves %d%% of what would be lost, and all other work brings in %d%% less until the season turns; %s." % [roundi(EconomyBalance.WEATHER_SAVED * 100.0), roundi((1.0 - EconomyBalance.WEATHER_HANDS_LEFT) * 100.0), describe_feeling(city, SAVE_CROPS)])
 				buttons.append({"text": "Everyone out to the fields", "action": {"action": "weather", "do": SAVE_CROPS}})
 				var cost: int = get_rites_cost(city)
 				if TownLedger.get_community(city, "food") >= cost:
@@ -313,7 +313,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var sign: Dictionary = city.weather["sign"]
 	if not sign.is_empty():
 		var reader: Household = city.get_household_by_id(int(sign["by"]))
-		var said: String = "%s say %s." % [city.get_household_label(reader.id) if reader != null else "The old people", SIGNS[sign["kind"]]]
+		var said: String = "%s %s." % [city.get_household_label(reader.id) + " says" if reader != null else "The old people say", SIGNS[sign["kind"]]]
 		var lines: Array = [said]
 		if PREPARE.has(sign["kind"]):
 			lines.append(PREPARE[sign["kind"]])

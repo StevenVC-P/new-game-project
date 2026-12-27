@@ -86,7 +86,7 @@ func refresh() -> void:
 	if view.walker_time != walked_at or is_stale:
 		walked_at = view.walker_time
 		(sheets[WALKERS] as TownOverlayLayer).queue_redraw()
-	var now: Array = [view.city.get_instance_id(), view.city.construction.day, view.city.buildings.size(), view.city.construction.projects.size(), zoom]
+	var now: Array = [view.city.get_instance_id(), view.city.construction.day, view.city.buildings.size(), view.city.construction.projects.size(), zoom, view.preview_type, view.lens]
 	if is_stale or now != drawn_for or Time.get_ticks_msec() - drawn_msec > STANDS_MSEC:
 		drawn_for = now
 		drawn_msec = Time.get_ticks_msec()
@@ -419,10 +419,13 @@ func draw_residential(city: City) -> void:
 func draw_clearing(city: City) -> void:
 	for tile: Vector2i in city.woodland.marked.keys():
 		draw_marked_tile(tile, float(city.woodland.marked[tile]) / EconomyBalance.CLEAR_DAYS_PER_TILE, COLOR_CLEARING)
-	for tile: Vector2i in city.woodland.protected.keys():
-		draw_marked_tile(tile, 0.0, COLOR_KEPT_WOODS)
 	for tile: Vector2i in city.farmland.marked.keys():
 		draw_marked_tile(tile, float(city.farmland.marked[tile]) / EconomyBalance.TILL_DAYS_PER_TILE, COLOR_TILLING)
+	# Rules that stand rather than work under way: a grid over the land all year hid it, so only with a tool or a lens.
+	if view.preview_type == "" and view.lens == "":
+		return
+	for tile: Vector2i in city.woodland.protected.keys():
+		draw_marked_tile(tile, 0.0, COLOR_KEPT_WOODS)
 	for tile: Vector2i in city.influence.get_work_ground():
 		draw_marked_tile(tile, 0.0, COLOR_WORK_GROUND)
 

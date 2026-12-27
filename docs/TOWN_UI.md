@@ -41,7 +41,15 @@ All in `scripts/ui/town_sidebar/`:
 - `sidebar_painter.gd` (`SidebarPainter`): lays blocks out into drawing primitives once and draws them each frame; block kinds are listed at the top of the file.
 - `decision_cards.gd` (`SidebarDecisions`): **one decision at a glance.** A card shows its first words and its answers, and each answer carries what follows from it (a button's `detail`, or a line that starts with the button's own words). The rest opens under "Why, and what follows". The three most pressing matters stand open, plus anything at priority 95 or above; the others wait behind one line. Cards with no answer are "Word about town". The number on the tab counts only matters that want an answer and have a priority of 50 or more. Pausing and the tests still read the whole list from `get_attention`.
 
-**The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from "what do you need?" to the year's end, with the town's own figures. The tab a step points at is ringed in green. A step whose season has passed is let go, and "I know my way, thank you" ends it for good. It never pauses the game.
+**The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from "what do you need?" to the year's end, with the town's own figures. A small green pointer under a tab shows where a step leads. A step whose season has passed is let go, and so is one left standing for 20 days, and "I know my way, thank you" ends it for good. It never pauses the game.
+
+**Every press is answered** (`SidebarAnswerNote`): what it did, in green at the foot of the panel, until the next press or ten days pass. The first stranger to play pressed "Ask families for wool", saw the button go and never knew whether anyone had been asked. A new action that needs more than "You chose ..." gets its own sentence there.
+
+**The town's course** opens the Community page: what comes first, what families give (each good with its own - and +), what they may draw, and the town's wisdom. The rest of the page is what follows from those four.
+
+**Before founding** (`FirstSites`): the regional map flags three surveyed places near the view, by the water, on good soil, and with timber and stone, and says what each would feed and burn. None is deadly or short of firewood. No day passes until there is a town.
+
+**Dates** are the calendar's, as in the top bar (`SettlementStage.get_date`), never days since the founding.
 
 **In the Families list** a family is its work, the one thing pressing on it and its temper. The rest opens with a click.
 
@@ -58,7 +66,8 @@ Pages are rebuilt when the day changes, after a click, and otherwise twice a sec
 - **The catalog folds away while families lead** (owner, 2026-10-31): land and shared works lead the Planning page; a family's own buildings are an optional commission, closed by default. Every tool and shortcut still works.
 - **Nothing in hand at the start** (2026-10-31): the game used to open with the House tool picked up, so a stray click on the town planned a house; now the player picks a tool first.
 - **Short priority and land buttons** ("Food", "Housing", "Mark", "Prefer"): the full names did not fit the 320-pixel sidebar; the card's tag and text give them in full.
-- **Food in the top bar** as days at today's rate, coloured by the town's own food pressure.
+- **Food in the top bar** as days at today's rate, coloured by the town's own food pressure. The chips spell out what they count where there is room, and shorten where there isn't.
+- **A young town opens near** (`TownMapView.look_at_homes`), a larger one whole.
 - **Status words** follow the simulation's own pressure states (food "Growing / Steady / Declining / Run out" from `get_food_pressure`); no new thresholds were invented for the interface.
 - **Trading and the militia** moved into Needs attention, because both are time-bound decisions; the militia key (M) is unchanged.
 

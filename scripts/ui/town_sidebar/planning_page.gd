@@ -254,8 +254,14 @@ static func get_designation_card(city: City, designation: String, selected: bool
 			muted.append("%d tiles kept" % city.woodland.protected.size() if not city.woodland.protected.is_empty() else "None kept")
 		TownFarmland.TILL:
 			title = "Till land"
-			lines.append("Open land for a field's family to till into farmland. Two corners.")
-			muted.append("%d tiles marked%s" % [city.farmland.marked.size(), "" if not city.farmland.get_farms().is_empty() or city.farmland.marked.is_empty() else "; needs a working field"])
+			lines.append("The families who work a field already break this ground a little each day. Once broken it is farmland, and a new field can be opened on it. Two corners.")
+			var tillers: int = city.farmland.get_farms().size()
+			if city.farmland.marked.is_empty():
+				muted.append("None marked" if city.farmland.tilled_count == 0 else "None marked; %s broken so far" % TownPetitions.plural(city.farmland.tilled_count, "tile", "tiles"))
+			elif tillers == 0:
+				muted.append("%d tiles marked; no one works a field yet, so no one is breaking them" % city.farmland.marked.size())
+			else:
+				muted.append("%d tiles marked; %s breaking them, %d broken so far" % [city.farmland.marked.size(), TownPetitions.plural(tillers, "field's family is", "fields' families are"), city.farmland.tilled_count])
 	return {"kind": "card", "title": title, "tag": "key " + str(TOOL_KEYS.get(designation, "")), "lines": lines, "muted": muted, "action": {"action": "select_tool", "tool": designation}, "selected": selected}
 
 static func get_project_blocks(city: City) -> Array:

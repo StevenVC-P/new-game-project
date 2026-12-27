@@ -3,7 +3,8 @@ extends RefCounted
 
 # Three good places to found a town, flagged on the regional map with what each is good for. A new player's country opens
 # on a thousand dots a town could stand on, with nothing to say which are kind; anyone who can read the land may still
-# choose any of them. Worked out a little a frame as the map is looked at, and again when the land in reach changes.
+# choose any of them. Worked out a little a frame as the map is looked at, and again when the player has moved on
+# from the land they lie on.
 # Reads the land only: it takes nothing from the game's chances (main.rng) and changes nothing.
 
 # What a place may be good for, in the order it is told, each with how it is scored (get_score).
@@ -24,7 +25,7 @@ const SURVEYS_EACH: int = 6
 const FIREWOOD_LEAST: float = 12.0
 
 var land_seen: Array = []
-# {"kind", "tile", "why"} for each place found.
+# {"kind", "tile", "global", "why"} for each place found.
 var found: Array[Dictionary] = []
 var to_look_at: Array[Vector2i] = []
 var looked: Array[Dictionary] = []
@@ -35,7 +36,8 @@ var tries: int = 0
 func step(main: Node2D) -> bool:
 	var land: Array = [main.neighbourhood_origin, main.region_founding_sites.size()]
 	if land != land_seen:
-		begin(main, land)
+		if not stay_flagged(main, land):
+			begin(main, land)
 		return true
 	if not to_look_at.is_empty():
 		for look in range(mini(LOOKED_AT_A_FRAME, to_look_at.size())):
@@ -43,6 +45,19 @@ func step(main: Node2D) -> bool:
 			looked.append({"tile": tile, "profile": SettlementSiteProfile.analyze(Vector2(tile), main.tiles, main.CITY_RESOURCE_RANGE)})
 		return false
 	return not kinds_left.is_empty() and survey_next(main)
+
+# Going to look at one place shifts the land in reach, and the others must still be there to compare it with: the same
+# three stay as long as they are all on the land in reach.
+func stay_flagged(main: Node2D, land: Array) -> bool:
+	if found.is_empty() or not to_look_at.is_empty() or not kinds_left.is_empty():
+		return false
+	var moved: Array = found.map(func(place: Dictionary) -> Vector2i: return main.global_to_local_tile(place["global"]))
+	if not moved.all(func(tile: Vector2i) -> bool: return main.is_inside_map(tile.x, tile.y)):
+		return false
+	land_seen = land
+	for index in range(found.size()):
+		found[index]["tile"] = moved[index]
+	return true
 
 func begin(main: Node2D, land: Array) -> void:
 	land_seen = land
@@ -67,16 +82,19 @@ func survey_next(main: Node2D) -> bool:
 			best = place
 	if best.is_empty() or get_score(best["profile"], kind) <= 0.0 or tries >= SURVEYS_EACH:
 		next_kind()
-		return false
+		return kinds_left.is_empty()
 	tries += 1
 	var profile: SettlementSiteProfile = main.analyze_site(best["tile"])
 	var read: Dictionary = SiteSurvey.get_assessment(main.make_town_map(best["tile"], profile), profile)
 	if SiteSurvey.is_deadly(read) or (float(read["fuel_years"]) >= 0.0 and float(read["fuel_years"]) < FIREWOOD_LEAST):
 		best["refused"] = true
 		return false
-	found.append({"kind": kind, "tile": best["tile"], "why": describe(read, kind)})
+	found.append({"kind": kind, "tile": best["tile"], "global": main.local_to_global_tile(best["tile"]), "why": describe(read, kind)})
 	next_kind()
 	return true
+
+func is_looking() -> bool:
+	return not to_look_at.is_empty() or not kinds_left.is_empty() or land_seen.is_empty() or int(land_seen[1]) == 0
 
 func next_kind() -> void:
 	kinds_left.pop_front()

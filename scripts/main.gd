@@ -28,7 +28,7 @@ const CITY_MAP_WIDTH: int = 64
 const CITY_MAP_HEIGHT: int = 44
 const TOP_BAR_HEIGHT: int = 42
 const CITY_SIDEBAR_MARGIN: int = VisualStyle.PANEL_MARGIN
-# The town sidebar is a fifth of the window, kept between these widths (about 384 at 1920).
+# The town sidebar is about a quarter of the window, kept between these widths (461 at 1920).
 const CITY_SIDEBAR_MIN_WIDTH: float = 320.0
 const CITY_SIDEBAR_MAX_WIDTH: float = 520.0
 const CITY_SIDEBAR_WINDOW_SHARE: float = 0.24
@@ -316,9 +316,13 @@ func sync_town_sidebar() -> void:
 		elif message != "Move over the city map to place.":
 			tone = SidebarPainter.TONE_ALERT
 		var cost: Dictionary = building_placement.get_building_cost(selected_building_type)
-		footer = TownSidebar.make_tool_footer(get_building_display_name(selected_building_type), SidebarPlanningPage.cost_text(cost) if not cost.is_empty() else "", message, tone)
+		var told: String = message.trim_prefix("Valid placement").trim_prefix(": ")
+		if told == "" or told.begins_with(" ("):
+			told = "It can stand here" + told
+		footer = TownSidebar.make_tool_footer(get_building_display_name(selected_building_type), SidebarPlanningPage.cost_text(cost) if not cost.is_empty() else "", told.left(1).to_upper() + told.substr(1), tone)
 	elif is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y):
-		footer = [{"kind": "status", "label": "Ground", "value": TownSidebar.describe_ground(city, city_hovered_tile), "tone": SidebarPainter.TONE_NEUTRAL}]
+		var stands: String = SidebarMapKey.describe(city, city_hovered_tile)
+		footer = [{"kind": "text", "text": stands}] if stands != "" else [{"kind": "status", "label": "Ground", "value": TownSidebar.describe_ground(city, city_hovered_tile), "tone": SidebarPainter.TONE_NEUTRAL}]
 	town_sidebar.update({"city": city, "map_household_id": resident.id if resident != null else -1, "tool": selected_building_type, "placing": is_placing_building}, footer)
 
 func show_sidebar_tab(tab: String) -> void:
@@ -887,13 +891,13 @@ func _process(_delta: float):
 		if is_choosing_site() and region_map_view != null and is_continuous_region_map() and first_sites.step(self):
 			region_map_view.set_flagged_sites(first_sites.found.map(func(place: Dictionary) -> Dictionary: return {"tile": place["tile"], "name": FirstSites.NAMES[place["kind"]]}))
 			queue_redraw()
-		var mouse_pos: Vector2 = get_local_mouse_position()
+		var mouse_pos: Vector2 = get_pointer()
 		update_hovered_tile(mouse_pos)
 		update_hovered_city(mouse_pos)
 		if hovered_city_index != -1:
 			queue_redraw()
 	elif current_view == VIEW_CITY:
-		update_city_hovered_tile(get_local_mouse_position())
+		update_city_hovered_tile(get_pointer())
 		if day_runner.is_idle():
 			sync_town_map_view()
 		if town_map_view != null:
@@ -908,7 +912,16 @@ func _process(_delta: float):
 			queue_redraw()
 		queue_redraw()
 
+# Where the mouse is, as its own events last told it. Asked of the system instead, a mouse sent to the game from outside
+# (tests/visual/remote_play.gd) clicked in one place and pointed in another, and whoever played so saw no previews.
+var pointed_at: Vector2 = Vector2.INF
+
+func get_pointer() -> Vector2:
+	return pointed_at if pointed_at.is_finite() else get_local_mouse_position()
+
 func _input(event: InputEvent):
+	if event is InputEventMouse:
+		pointed_at = (make_input_local(event) as InputEventMouse).position
 	finish_day_before(event)
 	# The world map handles its own input.
 	if current_view == VIEW_WORLD:
@@ -966,7 +979,10 @@ func _input(event: InputEvent):
 			if not sidebar_action.is_empty():
 				if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
 					action_taken.emit(str(sidebar_action.get("action", "")))
+				var chosen_in: City = cities[selected_city_index]
+				var foreseen: Dictionary = ChoiceEchoes.foresee(chosen_in, sidebar_action)
 				apply_city_action(sidebar_action)
+				ChoiceEchoes.note(chosen_in, foreseen)
 				if str(sidebar_action.get("action", "")) != "" and selected_city_index >= 0:
 					town_sidebar.say(SidebarAnswerNote.describe(cities[selected_city_index], sidebar_action, town_sidebar.pressed_text))
 				get_viewport().set_input_as_handled()
@@ -1025,11 +1041,11 @@ func _input(event: InputEvent):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		if current_view == VIEW_CITY and town_sidebar != null and town_sidebar.visible:
-			town_sidebar.handle_mouse_motion(get_local_mouse_position())
+			town_sidebar.handle_mouse_motion(get_pointer())
 		# Status chips in the top bar show their detail while hovered.
-		if current_view == VIEW_CITY and (get_local_mouse_position().y < TOP_BAR_HEIGHT or top_bar_tooltip_shown):
+		if current_view == VIEW_CITY and (get_pointer().y < TOP_BAR_HEIGHT or top_bar_tooltip_shown):
 			queue_redraw()
-		if current_view == VIEW_REGION and trade_menu.handle_mouse_motion(get_local_mouse_position(), get_viewport_rect().size):
+		if current_view == VIEW_REGION and trade_menu.handle_mouse_motion(get_pointer(), get_viewport_rect().size):
 			queue_redraw()
 		elif current_view == VIEW_REGION and region_map_view != null and region_map_view.handle_mouse_event(event):
 			queue_redraw()
@@ -1577,6 +1593,8 @@ func try_handle_top_bar_click(mouse_pos: Vector2) -> bool:
 			open_world_map()
 		elif action == "open_menu":
 			menu_requested.emit()
+		elif action == "open_page":
+			show_sidebar_tab(str(option_data["tab"]))
 		else:
 			apply_time_control_action(action)
 		return true
@@ -1807,9 +1825,18 @@ func try_handle_build_menu_click(mouse_pos: Vector2) -> bool:
 
 	return true
 
+# A press meant to stop the clock, just after the game stopped it for a decision, used to start it again.
+const STOPPED_ITSELF_MSEC: int = 700
+var stopped_itself_at: int = -STOPPED_ITSELF_MSEC
+
+func toggle_pause() -> void:
+	if simulation_clock.is_paused and Time.get_ticks_msec() - stopped_itself_at < STOPPED_ITSELF_MSEC:
+		return
+	simulation_clock.toggle_pause()
+
 func apply_time_control_action(action: String):
 	if action == "toggle_pause":
-		simulation_clock.toggle_pause()
+		toggle_pause()
 	elif action == "speed_1x":
 		simulation_clock.set_speed_by_index(0)
 	elif action == "speed_3x":
@@ -1832,7 +1859,7 @@ func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 	var unicode_value: int = key_event.unicode
 
 	if keycode == KEY_SPACE or physical_keycode == KEY_SPACE:
-		simulation_clock.toggle_pause()
+		toggle_pause()
 	elif current_view == VIEW_CITY and is_builder_town():
 		# There the numbers pick buildings.
 		return false
@@ -2125,14 +2152,18 @@ func place_block_corner(city: City) -> void:
 	elif HomeSites.TOOL_LEVELS.has(selected_building_type):
 		HomeSites.mark(city, block_start_tile, city_hovered_tile, int(HomeSites.TOOL_LEVELS[selected_building_type]))
 	elif selected_building_type == TownFarmland.TILL:
-		if city.farmland.mark_block(block_start_tile, city_hovered_tile) == 0:
-			print("No open ground to till there")
+		var tilled: int = city.farmland.mark_block(block_start_tile, city_hovered_tile)
+		town_sidebar.say(city.farmland.describe_why_none(block_start_tile, city_hovered_tile) if tilled == 0 else describe_block(tilled, "to be tilled: families turn it to farmland as they find the time", city.farmland.get_tillable_in_block(block_start_tile, city_hovered_tile).any(city.farmland.is_marked)))
 	elif selected_building_type == TownWoodland.PROTECT:
-		if city.woodland.protect_block(block_start_tile, city_hovered_tile) == 0:
-			print("No woods to keep there")
-	elif city.woodland.mark_block(block_start_tile, city_hovered_tile) == 0:
-		print("No woods to clear there")
+		var kept: int = city.woodland.protect_block(block_start_tile, city_hovered_tile)
+		town_sidebar.say("There are no woods there to keep." if kept == 0 else describe_block(kept, "of woods kept: no one may fell them", city.woodland.get_wooded_in_block(block_start_tile, city_hovered_tile).any(func(tile: Vector2i) -> bool: return city.woodland.protected.has(tile))))
+	else:
+		var felled: int = city.woodland.mark_block(block_start_tile, city_hovered_tile)
+		town_sidebar.say("There are no woods there to clear." if felled == 0 else describe_block(felled, "of woods to be cleared: families fell them for timber and firewood", city.woodland.get_wooded_in_block(block_start_tile, city_hovered_tile).any(func(tile: Vector2i) -> bool: return city.woodland.marked.has(tile))))
 	block_start_tile = Vector2i(-1, -1)
+
+static func describe_block(tiles: int, what: String, is_marked: bool) -> String:
+	return "%d tile%s %s." % [tiles, "" if tiles == 1 else "s", what] if is_marked else "The marks are taken off %d tile%s." % [tiles, "" if tiles == 1 else "s"]
 
 # The block the clearing or tilling tool would mark from its first click to the hovered tile.
 func get_block_preview(city: City) -> Rect2i:
@@ -2169,6 +2200,8 @@ func pause_for_new_decision() -> bool:
 	var is_new: bool = _decisions_seen >= 0 and opened > 0
 	_decisions_seen = maxi(0, _decisions_seen) + opened
 	if is_new and auto_pause_decisions:
+		if not simulation_clock.is_paused:
+			stopped_itself_at = Time.get_ticks_msec()
 		simulation_clock.pause()
 		return true
 	return false
@@ -2368,7 +2401,7 @@ func get_block_result(city: City, origin: Vector2i) -> Dictionary:
 	if selected_building_type == TownFarmland.TILL:
 		var open: int = city.farmland.get_tillable_in_block(block_start_tile, origin).size()
 		if open == 0:
-			return building_placement.make_result(false, "No open ground to till in that block", footprint)
+			return building_placement.make_result(false, city.farmland.describe_why_none(block_start_tile, origin), footprint)
 		return building_placement.make_result(true, "Valid placement: click the opposite corner (%d tiles to till; all marked: unmark)" % open, footprint)
 	var woods: int = city.woodland.get_wooded_in_block(block_start_tile, origin).size()
 	if woods == 0:
@@ -2546,8 +2579,19 @@ func draw_top_bar():
 		x = draw_top_bar_button(font, font_size, "World", x, y, 78.0, {"action": "open_world_map"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
 		x += 14.0
 
-	# Groups, divided by thin rules: where (the town and its stage), when (the date and the clock),
-	# and the town's status chips. Each takes the room its text needs, so the chips get the rest.
+	# The clock's buttons come before anything whose width changes: they slid sideways as the date's words grew, and a
+	# press meant for one speed hit another. The active button is the clock's state, so no label repeats it.
+	var paused: bool = simulation_clock.get_speed_label() == "Paused"
+	if has_player_city():
+		x = draw_top_bar_button(font, font_size, "Paused" if paused else "Pause", x, y, 66.0, {"action": "toggle_pause"}, get_time_control_color("Paused"))
+		x = draw_top_bar_button(font, font_size, "1x", x, y, 40.0, {"action": "speed_1x"}, get_time_control_color("1x"))
+		x = draw_top_bar_button(font, font_size, "3x", x, y, 40.0, {"action": "speed_3x"}, get_time_control_color("3x"))
+		x = draw_top_bar_button(font, font_size, "10x", x, y, 46.0, {"action": "speed_10x"}, get_time_control_color("10x"))
+		x = draw_top_bar_button(font, font_size, "30x", x, y, 46.0, {"action": "speed_30x"}, get_time_control_color("30x"))
+		x = draw_top_bar_divider(x + 2.0)
+
+	# Groups, divided by thin rules: where (the town and its stage), when (the date), and the town's
+	# status chips. Each takes the room its text needs, so the chips get the rest.
 	var in_town: bool = current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size()
 	var title: String = get_top_bar_title()
 	draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, 280.0, title_size, VisualStyle.COLOR_UI_TITLE)
@@ -2556,15 +2600,6 @@ func draw_top_bar():
 	var date: String = world_calendar.get_formatted_date()
 	draw_string(font, Vector2(x, y), date, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, VisualStyle.COLOR_POPULATION_LABOR)
 	x += font.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x + 12.0
-
-	# The active button is the clock's state, so no separate speed label repeats it.
-	var paused: bool = simulation_clock.get_speed_label() == "Paused"
-	if has_player_city():
-		x = draw_top_bar_button(font, font_size, "Paused" if paused else "Pause", x, y, 66.0, {"action": "toggle_pause"}, get_time_control_color("Paused"))
-		x = draw_top_bar_button(font, font_size, "1x", x, y, 40.0, {"action": "speed_1x"}, get_time_control_color("1x"))
-		x = draw_top_bar_button(font, font_size, "3x", x, y, 40.0, {"action": "speed_3x"}, get_time_control_color("3x"))
-		x = draw_top_bar_button(font, font_size, "10x", x, y, 46.0, {"action": "speed_10x"}, get_time_control_color("10x"))
-		x = draw_top_bar_button(font, font_size, "30x", x, y, 46.0, {"action": "speed_30x"}, get_time_control_color("30x"))
 	draw_top_bar_button(font, font_size, "Menu", get_viewport_rect().size.x - 78.0, y, 66.0, {"action": "open_menu"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
 	top_bar_tooltip_shown = false
 	if in_town:
@@ -2581,9 +2616,10 @@ func draw_town_status_chips(font: Font, font_size: int, city: City, x: float, y:
 	var chips: Array[Dictionary] = TownStatusBar.get_chips(city)
 	(chips[0]["tooltip"] as Array).append("Agrarian/Industrial homes: " + get_house_preference_count_text(city))
 	var drawn: Array[Dictionary] = TownStatusBar.draw_chips(self, font, font_size, chips, x, y, max_x)
-	var mouse: Vector2 = get_local_mouse_position()
+	var mouse: Vector2 = get_pointer()
 	for chip: Dictionary in drawn:
 		var rect: Rect2 = chip["rect"]
+		top_bar_action_options.append({"action": "open_page", "tab": chip["tab"], "rect": rect})
 		if rect.has_point(mouse):
 			TownStatusBar.draw_tooltip(self, font, font_size, chip["tooltip"], Vector2(rect.position.x, TOP_BAR_HEIGHT + 4.0), get_viewport_rect().size.x)
 			top_bar_tooltip_shown = true
@@ -2783,12 +2819,15 @@ func draw_inspector_panel():
 		var status: String = "Held by " + kingdom.name if kingdom != null else ("Contested frontier" if region_in_view.is_contested() else "Open frontier")
 		y = draw_region_label_value(font, font_size, "Status", status, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		y += 4.0
+	# What is under the pointer takes the same room whether or not the pointer is on the land, so that the buttons
+	# below don't move away from a hand on its way to them.
+	var below_pointed: float = y + REGION_POINTED_HEIGHT
 	if is_inside_map(hovered_tile.x, hovered_tile.y):
 		y = draw_region_hover_summary(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 	else:
 		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 
-	y += 12.0
+	y = maxf(y, below_pointed) + 12.0
 	y = draw_region_section_title(font, "Founding", text_pos.x, y)
 	y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
 	if not pending_settlers.is_empty():
@@ -2832,7 +2871,9 @@ func draw_good_places(font: Font, font_size: int, x: float, y: float, width: flo
 		var place: Dictionary = first_sites.found[index]
 		y = draw_region_action_option(font, font_size, "%d  %s" % [index + 1, FirstSites.NAMES[place["kind"]]], x, y, width, {"action": "choose_good_place", "tile": place["tile"]}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 		y = draw_sidebar_like_line(font, font_size, str(place["why"]), x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT) + 8.0
-	return draw_sidebar_like_line(font, font_size, "Or click any ground with a pale dot: a town can stand there. The panel tells what the land would give.", x, y, width, VisualStyle.COLOR_MUTED)
+	if first_sites.is_looking():
+		y = draw_sidebar_like_line(font, font_size, "Your people are looking over the land for good places...", x, y, width, VisualStyle.COLOR_UI_TITLE) + 8.0
+	return draw_sidebar_like_line(font, font_size, "%s any ground with a pale dot: a town can stand there. The panel tells what the land would give." % ("Click" if first_sites.found.is_empty() else "Or click"), x, y, width, VisualStyle.COLOR_MUTED)
 
 func draw_trade_route_summaries(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	if trade_routes.is_empty():
@@ -2856,6 +2897,9 @@ func draw_region_label_value(font: Font, font_size: int, label: String, value: S
 	draw_multiline_string(font, Vector2(x + 76.0, y), value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size, -1, color)
 	return y + maxf(18.0, font.get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size).y + 2.0)
 
+# Room for the tile, its ground, what it offers and whether a town can stand there.
+const REGION_POINTED_HEIGHT: float = 92.0
+
 func draw_region_hover_summary(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	var tile: Dictionary = tiles[hovered_tile.y][hovered_tile.x] as Dictionary
 	var city_name: String = get_city_name_at_tile(hovered_tile.x, hovered_tile.y)
@@ -2876,8 +2920,8 @@ func draw_region_hover_summary(font: Font, font_size: int, x: float, y: float, w
 	if is_valid_founding_tile(hovered_tile) and is_choosing_site():
 		founding_color = VisualStyle.COLOR_POSITIVE
 	else:
-		founding_color = VisualStyle.COLOR_WARNING
-	if is_choosing_site():
+		founding_color = VisualStyle.COLOR_UI_TEXT_SOFT
+	if is_choosing_site() and not has_pending_founding_tile():
 		y = draw_region_label_value(font, font_size, "Founding", founding_status, x, y, width, founding_color)
 
 	return y
@@ -2902,7 +2946,7 @@ func get_founding_hover_status_text(tile_pos: Vector2i) -> String:
 	var reason: String = get_founding_tile_invalid_reason(tile_pos)
 	if reason == FoundingSiteHelper.VALID_FOUNDING_SITE:
 		return "Valid founding site"
-	return "Cannot found here: " + reason
+	return "Not here: " + reason
 
 func draw_time_control_options(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	y = draw_region_action_option(font, font_size, "Pause", x, y, width, {"action": "toggle_pause"}, get_time_control_color("Paused"))
@@ -2978,7 +3022,7 @@ func draw_city_resource_tooltip():
 
 	var font: Font = ThemeDB.fallback_font
 	var font_size: int = 13
-	var mouse_pos: Vector2 = get_local_mouse_position()
+	var mouse_pos: Vector2 = get_pointer()
 	var tooltip_size: Vector2 = Vector2(230.0, 112.0)
 	var tooltip_pos: Vector2 = mouse_pos + Vector2(18.0, 16.0)
 	var map_rect: Rect2 = get_region_map_screen_rect()

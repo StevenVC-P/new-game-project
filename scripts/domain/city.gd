@@ -1273,6 +1273,7 @@ func keep_records() -> void:
 	TownCharter.advance_day(self)
 	FirstYearGuide.advance_day(self)
 	TownRecord.advance_day(self)
+	ChoiceEchoes.advance_day(self)
 
 func settle_stores() -> void:
 	HomeLadder.record_day(self)

@@ -77,7 +77,7 @@ func test_layout(main: Node2D) -> void:
 	var sidebar: TownSidebar = main.town_sidebar
 	var rect: Rect2 = main.get_city_sidebar_rect()
 	_check(sidebar.visible, "the sidebar shows in the town view")
-	_check(is_equal_approx(rect.size.x, 384.0), "a fifth of a 1920 window is 384, got %.0f" % rect.size.x)
+	_check(is_equal_approx(rect.size.x, 461.0), "a quarter or so of a 1920 window is 461, got %.0f" % rect.size.x)
 	_check(is_equal_approx(rect.end.x, 1920.0) and is_equal_approx(rect.end.y, 1080.0), "the sidebar runs to the window's edges, got " + str(rect))
 	_check(sidebar.position == rect.position and sidebar.size == rect.size, "the panel sits where main.gd says the sidebar is")
 	_check(main.get_town_map_screen_rect().end.x <= rect.position.x, "the map ends where the sidebar begins")
@@ -250,7 +250,7 @@ func test_footer(main: Node2D, city: City) -> void:
 
 func test_scrolling(main: Node2D) -> void:
 	var sidebar: TownSidebar = main.town_sidebar
-	root.size = Vector2i(1366, 768)
+	root.size = Vector2i(1280, 720)
 	await _settle()
 	_check(is_equal_approx(main.get_city_sidebar_rect().size.x, 320.0), "a small window keeps the sidebar at its least width")
 	main.show_sidebar_tab(TownSidebar.TAB_PLANNING)

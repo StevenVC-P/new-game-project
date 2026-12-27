@@ -103,7 +103,7 @@ func test_the_card_is_honest_about_the_wait() -> void:
 	var lines: Array = card["lines"]
 	_check(lines.any(func(l: String) -> bool: return l.begins_with("Has lived here %d days and works " % (SUMMER_COUNCIL_DAY - 51))), "it says how long it has lived here and its work: %s" % str(lines))
 	_check(lines.any(func(l: String) -> bool: return l.contains("their work goes to whoever takes it up")), "and what turning it away now costs")
-	_check(lines.any(func(l: String) -> bool: return l.begins_with("With them, food holds ")), "and the town's reading: %s" % str(lines))
+	_check(lines.any(func(l: String) -> bool: return l.begins_with("Food lasts ")), "and the town's reading: %s" % str(lines))
 	_check((card["buttons"] as Array).size() == 2, "the answers are the same two")
 
 func test_answers_are_unchanged() -> void:

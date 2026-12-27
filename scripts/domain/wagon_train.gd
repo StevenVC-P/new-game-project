@@ -393,7 +393,8 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if (choices["buttons"] as Array).is_empty():
 		return cards
 	var give: String = TownTrade.get_good_name(str(idea["give"]))
-	var lines: Array = ["The common store has %d %s to spare, and %d%% of the %s it should hold." % [get_surplus(city, str(idea["give"])), give, roundi(100.0 * get_cover(city, str(idea["get"]))), idea["get"]], describe_journey(city, idea)]
+	# In plain amounts: "11% of the food it should hold" stood under a bar that said the town had food for 90 days.
+	var lines: Array = ["The common store has %d %s to spare. It holds %d %s of the %d a careful town keeps; what families hold of their own is not counted." % [get_surplus(city, str(idea["give"])), give, TownLedger.get_community(city, str(idea["get"])), idea["get"], roundi(get_wanted(city, str(idea["get"])))], describe_journey(city, idea)]
 	cards.append({"title": "Plenty of %s, too little %s" % [give, idea["get"]], "lines": lines + (choices["lines"] as Array), "buttons": (choices["buttons"] as Array) + [{"text": "Plan it on the Trade page", "action": {"action": "show_tab", "tab": "trade"}}], "alert": true})
 	return cards
 
