@@ -11,10 +11,23 @@ Marks, for the first town of each world:
 - left alone, clearly weaker: fewer people in at least 9 of 12, and half as many or fewer in the middle world;
 - carelessly, no better than left alone in the middle world.
 
-Result so far (8 of 12 worlds in the two played arms, all 12 unled): every town is alive, and **leading hurts**. In the five worlds inside a nation (1, 2, 5, 6, 7) the first town ends with 20, 13, 59, 11 and 41 people when played with care, 37, 30, 87, 59 and 69 when left alone. Careless play is better than careful play in most. The careful player levies families' goods 40 to 90 times, sends 60 to 120 carts for food and wood, and ends with no tools.
+Result: **leading hurts, and the second mark fails.** People in the first town at year 8:
+
+| World | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 20 | 13 | 56 | 55 | 59 | 11 | 41 | 79 | 31 | 72 | 0 | 21 | 36 |
+| Carelessly | 27 | 61 | 99 | 71 | 34 | 3 | 53 | 40 | 31 | 31 | 19 | 36 | 35 |
+| Left alone | 37 | 30 | 85 | 92 | 87 | 59 | 69 | 52 | 81 | 99 | 12 | 22 | 64 |
+
+- Alive with care: 11 of 12. Mark met.
+- Left alone has fewer people in 1 world of 12 (world 8), and in 4 of 12 (3, 4, 8 and 10) if the player's later towns are counted: those realms hold 189, 109, 378 and 326 people. Mark failed.
+- Careless is far below left alone and level with careful. Met in words, but for the wrong reason: any leading costs a town, however it is done.
+- Left alone isn't safe either: four towns (6, 7, 8 and 12) lost a third to two thirds of their people in a late famine.
+
+The careful player levies families' goods 40 to 90 times, sends 60 to 120 carts for food and wood, and in the towns that never grew ends with almost no tools.
 
 ## 2. Which lever does it (2026-12-26)
 
-Worlds 1, 2, 5, 6 and 7, eight years, with the town's mood on: the careful trade player as it is, without levies, without carts, without asking families for work, without keeping families at their work, and the town left alone. One arm is the culprit if taking its lever away brings the middle world at least half way back to the town left alone. These worlds were picked because leading lost there, so the gap will look larger here than on fresh ones; the fix is judged on new worlds.
+Worlds 1, 2, 5, 6 and 7, eight years, with the town's mood on: the careful trade player as it is, without levies, without carts, without asking families for work, without keeping families at their work, with the usual share for the community instead of the small one it sets (a fifth, where a town left alone keeps three fifths), with an ordinary wagon load, and the town left alone. One arm is the culprit if taking its lever away brings the middle world at least half way back to the town left alone. These worlds were picked because leading lost there, so the gap will look larger here than on fresh ones; the fix is judged on new worlds.
 
 Result: running.
