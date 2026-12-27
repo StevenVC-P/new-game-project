@@ -19,7 +19,8 @@ const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 const HuntingTest = preload("res://tests/hunting_grounds_validation.gd")
 
 # Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
-const REFERENCE_MD5: String = "162f221ac39fbcb2b24d825772201fde"
+# And again the same day: shared water, woods and pasture are settled before anyone works, so the screen can't be first to ask.
+const REFERENCE_MD5: String = "5a00e0a8e7eb8883d540d9141c275c7b"
 const DAYS: int = 240
 const IRON_RECT: Rect2i = Rect2i(40, 4, 5, 6)
 const WOODS_RECT: Rect2i = Rect2i(46, 2, 14, 14)
