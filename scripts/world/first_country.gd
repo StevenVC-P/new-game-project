@@ -57,7 +57,8 @@ static func get_kindness(region: WorldMapData.Region) -> float:
 static func score_gentle(data: WorldMapData, region: WorldMapData.Region) -> float:
 	if region.owner_kingdom_id >= 0:
 		return 0.0
-	return 1.0 if get_nearest(data, region)["distance"] < MARKET_REACH else 0.4
+	# Water first: a newcomer without a river learns what drought is before anything else.
+	return (1.0 if get_nearest(data, region)["distance"] < MARKET_REACH else 0.4) * (1.0 if region.has_river else 0.2)
 
 static func score_crown(data: WorldMapData, region: WorldMapData.Region) -> float:
 	if region.owner_kingdom_id < 0:

@@ -29,7 +29,7 @@ static func get_hungry_share(quarter: Dictionary, families: int) -> float:
 static func get_fever_chance(city: City, quarter: Dictionary, families: int) -> float:
 	var crowding: float = pow(float(families) / EconomyBalance.QUARTER_CROWDED, EconomyBalance.QUARTER_FEVER_POWER)
 	var season: float = EconomyBalance.QUARTER_FEVER_SEASONS[city.get_season_index()]
-	return EconomyBalance.QUARTER_FEVER * crowding * season * (1.0 + 2.0 * get_hungry_share(quarter, families)) * TownLaws.get_factor(city, "fever") * TownHalls.get_fever(city) * GreatWorks.get_factor(city, "fever", quarter["side"])
+	return EconomyBalance.QUARTER_FEVER * crowding * season * (1.0 + 2.0 * get_hungry_share(quarter, families)) * TownLaws.get_factor(city, "fever") * TownHalls.get_fever(city) * GreatWorks.get_factor(city, "fever", quarter["side"]) * TownStalls.get_fever(city)
 
 static func get_fire_chance(city: City, quarter: Dictionary, families: int) -> float:
 	var close: float = sqrt(float(quarter["homes"]) / EconomyBalance.QUARTER_CROWDED)

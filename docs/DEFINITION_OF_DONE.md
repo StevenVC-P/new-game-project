@@ -86,6 +86,7 @@ Each ends with a full gate and a playable Windows build.
 
 ## Evidence
 
+- **2026-12-27, whose market it is (line 6, line 4): built, and no way is free.** A town of a thousand is now asked who may sell in it (`TownStalls`, `docs/LAWS.md`); between the first quarters and a city of ten thousand nothing new was asked before. `city_growth.gd --stalls=`, three deals each on river land, thousands of people at year 40: its own people only 103, all comers 128, for a tenth 100, one great fair 107. Three deals can't tell the last three apart. What differs is who is pleased, fever, and what is in the chest.
 Newest first; one entry a finished check.
 
 - **2026-12-27, careful against careless again, on 24 unused worlds (line 3): not met.** Worlds 161 to 184 at 470fd9f: 288 people against 275 in the middle world, 5% ahead where the mark is 25%. No world died. The cause is in the game: stores filled whoever led, and a lost war cost next to nothing. `docs/M1_BALANCE.md`, sections 11 and 12.

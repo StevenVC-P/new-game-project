@@ -534,6 +534,8 @@ static func act(city: City, option: Dictionary) -> void:
 		open(city, str(option.get("side", "")))
 	elif str(option.get("do", "")) == "bread":
 		CityBread.act(city, option)
+	elif str(option.get("do", "")) == "stalls":
+		TownStalls.act(city, option)
 	elif str(option.get("do", "")) in ["say", "grant", "chest", "watch"]:
 		CitySay.act(city, option)
 	else:
@@ -550,7 +552,7 @@ static func get_blocks(city: City) -> Array:
 
 # On the Overview, when people have nowhere to live.
 static func get_notices(city: City) -> Array[Dictionary]:
-	var asked: Array[Dictionary] = CitySay.get_notices(city) + CityBread.get_notices(city) + QuarterTroubles.get_notices(city)
+	var asked: Array[Dictionary] = CitySay.get_notices(city) + CityBread.get_notices(city) + TownStalls.get_notices(city) + QuarterTroubles.get_notices(city)
 	if not is_wanted(city):
 		return asked
 	var card: Dictionary = get_opening_card(city)

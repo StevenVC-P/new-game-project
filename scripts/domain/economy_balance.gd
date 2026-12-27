@@ -3041,5 +3041,32 @@ const BREAD_SPENDS: float = 0.5
 const BREAD_FROM_TOWNS: float = 0.1
 const BREAD_BROKEN: float = 0.1
 const BREAD_KEEPS_DAYS: int = 1800
+
+# --- The market place (TownStalls; docs/LAWS.md) ----------------------------------------------------------------
+# What strangers ask for goods and give for them, against what the goods are worth here in an ordinary year: the road
+# and their trouble are the difference.
+const STALLS_ASK: float = 1.2
+const STALLS_GIVE: float = 0.8
+# Food's worth of trade a month the carts would do for each person here, and the most the country round can fill
+# (bread for some sixteen hundred people).
+const STALLS_WORTH_EACH: float = 1.5
+const STALLS_CARTS_MOST: float = 24000.0
+const STALLS_TENTH: float = 0.1
+# No one sells a stranger the winter's bread or wood: how many times what they like to hold homes keep back first.
+const STALLS_KEEPS: Dictionary = {"food": 2.0, "wood": 3.0}
+# The fair: which month of the year (0 the first), how many months of carts come to it, and what the crowd does for fever.
+const STALLS_FAIR_MONTH: int = 8
+const STALLS_FAIR_MONTHS: float = 6.0
+const STALLS_FAIR_FEVER: float = 3.0
+# Fine things from far away: the part of what homes have to spare that goes for them, the worth a family buys in a month
+# when it is used to them, how fast it gets used to them, and what they do for a hard life and for how people feel.
+const STALLS_FINE_SPENDS: float = 0.25
+const STALLS_FINE_FULL: float = 6.0
+const STALLS_FINE_GROWS: float = 0.04
+const STALLS_FINE_EASE: float = 0.3
+const STALLS_FINE_FELT: float = 0.02
+const STALLS_FELT: float = 0.6
+const STALLS_NEED: float = 0.4
+const STALLS_KEEPS_DAYS: int = 1800
 # A crown set on empty land: how much likelier it is to settle in a good year, and how much more it may hold.
 const AIM_SETTLES: float = 2.0

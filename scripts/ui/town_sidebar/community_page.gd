@@ -40,6 +40,7 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(TownCharter.get_blocks(city))
 	blocks.append_array(CitySay.get_blocks(city))
 	blocks.append_array(CityBread.get_blocks(city))
+	blocks.append_array(TownStalls.get_blocks(city))
 	blocks.append_array(TownLaws.get_blocks(city))
 	blocks.append_array(GreatWorks.get_blocks(city))
 	# In a town someone keeps for the player, who keeps it and how it stands with them come first.

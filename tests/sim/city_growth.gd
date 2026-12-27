@@ -6,6 +6,7 @@ extends SceneTree
 #
 #   --years=100  --deals=3  --laws=none|best   (best: whatever law most people want when they ask, and great works too)
 #   --say=<way>|best  --bread=<way>|best       (what a city and a great city settle, CitySay and CityBread; needs --laws=best)
+#   --stalls=<way>|best                        (whose market it is, TownStalls; needs --laws=best)
 #   --land=river|dry                           (one kind of land only)
 
 var years: int = 100
@@ -13,6 +14,7 @@ var deals: int = 3
 var with_laws: bool = false
 var say: String = "best"
 var bread: String = "best"
+var stalls: String = "best"
 var lands: Array = [true, false]
 
 func _init() -> void:
@@ -30,6 +32,8 @@ func run() -> void:
 			say = argument.trim_prefix("--say=")
 		elif argument.begins_with("--bread="):
 			bread = argument.trim_prefix("--bread=")
+		elif argument.begins_with("--stalls="):
+			stalls = argument.trim_prefix("--stalls=")
 		elif argument.begins_with("--land="):
 			lands = [argument.trim_prefix("--land=") == "river"]
 	for river: bool in lands:
@@ -109,6 +113,8 @@ func grow(river: bool, deal: int) -> void:
 				CitySay.choose(town, say)
 			else:
 				CitySay.rule(town, {})
+		if TownStalls.is_asked(town):
+			TownStalls.choose(town, TownStalls.get_best(town) if stalls == "best" else stalls)
 		if CityBread.is_asked(town):
 			CityBread.choose(town, CityBread.get_best(town) if bread == "best" else bread)
 		GreatWorks.advance_month(town)
@@ -127,6 +133,8 @@ func grow(river: bool, deal: int) -> void:
 			TownQuarters.add(town, TownQuarters.get_best_side(town))
 		if month % 120 == 0:
 			report(town, river, deal, month, worst)
+			if TownStalls.is_open(town):
+				print("[STALLS] %s: strain %.2f, %s" % [TownStalls.get_way(town), TownStalls.get_strain(town), TownStalls.get_state(town)])
 			if CitySay.is_open(town):
 				report_say(town)
 

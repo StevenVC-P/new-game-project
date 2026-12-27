@@ -48,6 +48,15 @@ Conduit, bridge, walls, great shrine, great granary, college, quay. This also ch
 
 A town left to its own leaders makes the law its families most want and begins the work they most want (`TownRule`).
 
+## The market place (`TownStalls`)
+
+What a market town of a thousand asks: strangers' carts stop at the gate now, so whose market is it? The town's own people only (as it always was), all comers, all comers for a tenth of the load, or one great fair a year.
+
+- **Carts bring what is dear here and take what is cheap,** and go home with as much as they brought. A town short of bread with cloth to spare gets bread; a cloth-maker in a town short of cloth now competes with everyone's. Dear and cheap are told against the town's other prices.
+- **A town that lacks nothing buys fine things,** salt and spice and silk, out of what it can spare. Life is easier for it, the worldly are pleased and the austere are not, and what was sold isn't there in a bad year.
+- **What the choice moves:** open stalls draw people in and some of them bring fever, a tenth fills the chest that feeds the hungry and raises works, a fair brings a season's carts and a season's fever at once, closed stalls keep the crafts' prices up and the town short.
+- **It fades with size.** The country round fills only so many carts, about the bread of sixteen hundred people. A great city must ask about its bread instead.
+
 ## Who has a say (`CitySay`)
 
 What a city of ten thousand asks that no smaller town does. One leader can't hear everyone, so somebody sits for the rest: nobody (the leader decides alone), the old town's families, the well-off, the crafts' masters, or one from every quarter.
@@ -68,7 +77,7 @@ What a great city of a hundred thousand asks: each ring of quarters farms farthe
 | Camp, Hamlet | who joins, what is stored, the charter, first commissions |
 | Village (10 households) | council, standing policies, laws |
 | First quarters | where the town grows, fever and fire |
-| Market Town (1,000) | great works, and where they stand |
+| Market Town (1,000) | whose market it is; great works, and where they stand |
 | City (10,000) | who has a say; risings |
 | Great City (100,000) | where its bread comes from |
 | Beside these, by what the player does | second towns and their keepers, governors, a mint, a nation, treaties and wars |

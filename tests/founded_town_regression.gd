@@ -39,6 +39,8 @@ var TEST_DIRECTORY: String = "user://founded_town_regression_%d" % OS.get_proces
 var failure_count: int = 0
 # "-- --probe=N --trace": also print every family's first choice of work, ranked with its reasons.
 var trace: bool = false
+# "--no-rot": food lying in the open keeps as it does under a roof. "--river": found where a player entering the country would first look.
+var by_river: bool = false
 
 func _init() -> void:
 	call_deferred("run_all")
@@ -46,6 +48,7 @@ func _init() -> void:
 func run_all() -> void:
 	root.size = Vector2i(1600, 900)
 	trace = OS.get_cmdline_user_args().has("--trace")
+	by_river = OS.get_cmdline_user_args().has("--river")
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--probe="):
 			for seed_text: String in argument.trim_prefix("--probe=").split(","):
@@ -86,7 +89,12 @@ func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary
 	main.rng.seed = seed
 	await settle()
 	var region: WorldMapData.Region = main.world_map_data.find_region_by_name("Meander Plains")
-	main.world_map_view.request_region_entry(region.id)
+	if by_river:
+		main.world_map_view.request_region_entry(region.id)
+	else:
+		# The middle of the plains, the ground both foundings were chosen on. A player entering the country is shown its river.
+		main._ensure_regional_terrain()
+		main.enter_regional_map_at(main.regional_terrain.region_focus(region), main.REGION_ENTRY_ZOOM, Vector2(-1.0, -1.0))
 	main.wait_for_neighbourhood_job()
 	await settle()
 	var middle: Vector2 = Vector2(main.region_map_size) * 0.5
@@ -96,6 +104,8 @@ func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary
 			site = tile
 	main.set_pending_founding_tile(site)
 	_check(main.found_player_city_at_pending_site(), "founding should open the town (seed %d)" % seed)
+	if OS.get_cmdline_user_args().has("--no-rot"):
+		city_of(main).product_lines.erase(TownFood.ROTS)
 	main.simulation_clock.is_paused = true
 	var city: City = main.cities[main.selected_city_index]
 	if trace:
@@ -108,6 +118,8 @@ func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary
 		var month_before: int = calendar.current_month
 		var season_before: String = calendar.get_current_season()
 		calendar.advance_day()
+		# The game tells a town the date each day; without it the founding's spring would never end.
+		city.day_of_year = calendar.get_day_of_year()
 		city.tick()
 		if calendar.current_month != month_before:
 			city.advance_household_lifecycle_month(0)
@@ -129,6 +141,9 @@ func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary
 		present = ids
 		(record["consistent"] as Array).append_array(check_consistent(city, day))
 	return record
+
+func city_of(main: Node2D) -> City:
+	return main.cities[main.selected_city_index]
 
 # What would make a town's state corrupt, today: [problems].
 func check_consistent(city: City, day: int) -> Array:
@@ -209,9 +224,8 @@ func test_failed_founding() -> void:
 	await free_main(loaded)
 	main.regional_terrain.wait_for_tasks()
 	await free_main(main)
-	# The whole year, from the founding again: why it fails. Played by the early rules, by which these founders
-	# lose families; with the whole world they go hungry for a month and all stay.
-	record = await play_founding(FAILING_SEED, DAYS, false)
+	# The whole year, from the founding again: why it fails.
+	record = await play_founding(FAILING_SEED, DAYS)
 	city = record["city"]
 	print("Failed founding after a year: " + describe(record))
 	_check((record["consistent"] as Array).is_empty(), "its state stays consistent all year: %s" % str((record["consistent"] as Array).slice(0, 3)))
