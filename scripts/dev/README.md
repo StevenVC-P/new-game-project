@@ -29,4 +29,4 @@ python scripts/dev/project_index.py docs petition                               
 ```
 Python tools use only the standard library (Python 3.13+).
 
-- `python scripts/dev/token_budget.py [--since <ISO time>]`: the token split by kind of work (writing, planning, testing) against the owner's budget, from the session logs.
+- `python scripts/dev/token_budget.py [--since <ISO time>]`: the token split by kind of work (writing, planning, testing) against the owner's budget, from the session logs. Edits made through the shell count as writing since 2026-12-27; earlier reports filed them under planning, so their writing share reads far too low.
