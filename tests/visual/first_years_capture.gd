@@ -52,6 +52,8 @@ func run() -> void:
 	for day in range(300):
 		main.run_simulation_day()
 	await show("4_second_year", "overview", 2)
+	main.town_sidebar.expanded["overview_charts"] = true
+	await show("4_charts", "overview", 6)
 	await show("5_community", "community", 4)
 	await show("6_families", "families", 2)
 	main.regional_terrain.wait_for_tasks()

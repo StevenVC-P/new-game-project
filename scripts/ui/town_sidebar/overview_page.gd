@@ -58,6 +58,9 @@ static func build(context: Dictionary) -> Array:
 		for line: String in chronicle:
 			lines.append({"kind": "text", "text": line, "muted": true})
 		blocks.append({"kind": "expander", "id": "overview_chronicle", "title": "Chronicle (%d)" % chronicle.size(), "blocks": lines})
+	var charts: Array = TownRecord.get_blocks(city)
+	if not charts.is_empty():
+		blocks.append({"kind": "expander", "id": "overview_charts", "title": "How the town has fared", "blocks": charts})
 	var years: Array = YearTale.get_past(city)
 	if not years.is_empty():
 		blocks.append({"kind": "expander", "id": "overview_years", "title": "Years past (%d)" % years.size(), "blocks": years})

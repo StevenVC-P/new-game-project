@@ -135,6 +135,8 @@ var hired: Dictionary = {}
 var charter: Dictionary = {}
 # What the first-year guide has shown and been told (FirstYearGuide): empty in a town that has none. Nothing in the town reads it.
 var guide: Dictionary = {}
+# The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
+var record: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -1181,6 +1183,7 @@ func tick():
 	settlement.advance_day()
 	TownCharter.advance_day(self)
 	FirstYearGuide.advance_day(self)
+	TownRecord.advance_day(self)
 	YearTale.advance_day(self)
 
 	resolve_soft_needs()

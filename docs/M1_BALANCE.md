@@ -58,7 +58,17 @@ Worlds 13 to 24, eight years, `--site=any`, everything above on, three ways: wit
 - left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
 - carelessly, fewer than with care in at least 8 of 12 and in the middle world. (It was "no better than left alone". Line 3 says careless play is worse still, so this is a step toward that and not the whole of it; the whole is judged in worlds 101 to 160.)
 
-Result: running.
+Result (2767628): **one mark of three met.** All the player's people at year 8, worlds 13 to 24:
+
+| | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 340 | 115 | 110 | 76 | 396 | 476 | 224 | 57 | 55 | 129 | 219 | 17 | 122 |
+| carelessly | 167 | 277 | 170 | 246 | 104 | 305 | 189 | 242 | 188 | 236 | 187 | not in | |
+| left alone | 31 | 58 | 103 | 117 | 81 | 94 | 0 | 111 | 111 | 76 | 99 | 17 | 88 |
+
+- With care, alive in 12 of 12: met.
+- Left alone, fewer in 8 of 12 (9 wanted), and the middle world is more than half: missed.
+- Carelessly, fewer than with care in 5 of 11: missed. Section 4 says why.
 
 ## 4. The right careful player (marks written 2026-12-26, before any run)
 

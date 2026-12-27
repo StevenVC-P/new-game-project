@@ -12,6 +12,7 @@ extends RefCounted
 #   text      {text, muted?, tone?}
 #   buttons   {items: [{text, action, active?, toggle?, enabled?}], columns?}
 #   expander  {id, title, blocks}                        its blocks show while its id is expanded
+#   chart     {title, values, days, decimals}             one measure over the town's days; the pointer reads it
 #   gap       {size}
 #
 # A tone is never shown by colour alone: each has its own glyph shape, and the words say it too.
@@ -36,6 +37,8 @@ const CARD_ACCENT: float = 3.0
 const BLOCK_GAP: float = 8.0
 const STATUS_LABEL_WIDTH: float = 92.0
 const INDENT: float = 18.0
+const CHART_HEIGHT: float = 54.0
+const COLOR_CHART: Color = Color(0.62, 0.78, 0.95)
 
 const COLOR_CARD: Color = Color(0.145, 0.155, 0.135)
 const COLOR_CARD_SELECTED: Color = Color(0.19, 0.20, 0.15)
@@ -95,6 +98,8 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_buttons(prims, block["items"], int(block.get("columns", 1)), x, y, width) + BLOCK_GAP
 		"expander":
 			return layout_expander(prims, block, x, y, width, expanded)
+		"chart":
+			return layout_chart(prims, block, x, y, width)
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
@@ -108,6 +113,17 @@ func layout_heading(prims: Array, block: Dictionary, x: float, y: float, width: 
 		prims.append({"p": "text", "pos": Vector2(x + width - note_width, y + 12.0), "text": note, "size": SMALL_SIZE, "color": COLOR_MUTED, "width": note_width + 2.0})
 	prims.append({"p": "rect", "rect": Rect2(x, y + 18.0, width, 1.0), "color": COLOR_HEADING_RULE})
 	return y + 26.0
+
+# One measure as a line from the first day to today: its name and today's figure over it, the most it has been beside it.
+func layout_chart(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var values: Array = block["values"]
+	var format: String = "%." + str(int(block.get("decimals", 0))) + "f"
+	var today: String = format % float(values[-1])
+	var today_width: float = text_width(today, BODY_SIZE)
+	prims.append({"p": "text", "pos": Vector2(x, y + 13.0), "text": str(block["title"]), "size": SMALL_SIZE, "color": COLOR_MUTED, "width": width - today_width - 8.0})
+	prims.append({"p": "text", "pos": Vector2(x + width - today_width, y + 13.0), "text": today, "size": BODY_SIZE, "color": COLOR_TEXT, "width": today_width + 2.0})
+	prims.append({"p": "chart", "rect": Rect2(x, y + 20.0, width, CHART_HEIGHT), "values": values, "days": block["days"], "format": format})
+	return y + 20.0 + CHART_HEIGHT + SMALL_LINE + BLOCK_GAP
 
 func layout_status(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
 	var tone: String = str(block.get("tone", TONE_NEUTRAL))
@@ -281,6 +297,10 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 				var center: Vector2 = prim["center"] + offset
 				if center.y >= visible_top - 8.0 and center.y <= visible_bottom + 8.0:
 					draw_chevron(canvas, center, prim["open"], prim["color"])
+			"chart":
+				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
+				if rect.end.y + SMALL_LINE >= visible_top and rect.position.y <= visible_bottom:
+					draw_chart(canvas, rect, prim, rect.grow_individual(0.0, 18.0, 0.0, SMALL_LINE).has_point(hover) and hover.y >= visible_top and hover.y <= visible_bottom, hover.x)
 			"hit":
 				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
 				if rect.end.y < visible_top or rect.position.y > visible_bottom:
@@ -290,6 +310,42 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 					draw_button(canvas, rect, prim, hovered)
 				elif hovered:
 					canvas.draw_rect(rect, COLOR_HOVER)
+
+func draw_chart(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: bool, at: float) -> void:
+	var values: Array = prim["values"]
+	var days: Array = prim["days"]
+	var low: float = minf(0.0, float(values.min()))
+	var high: float = maxf(float(values.max()), low + 1.0)
+	var first: float = float(days[0])
+	var span: float = maxf(1.0, float(days[-1]) - first)
+	var place: Callable = func(index: int) -> Vector2:
+		return Vector2(rect.position.x + rect.size.x * (float(days[index]) - first) / span, rect.end.y - rect.size.y * (float(values[index]) - low) / (high - low))
+	# Nothing, and the most it has been.
+	var floor_y: float = rect.end.y - rect.size.y * (0.0 - low) / (high - low)
+	canvas.draw_line(Vector2(rect.position.x, floor_y), Vector2(rect.end.x, floor_y), COLOR_CARD_BORDER, 1.0)
+	canvas.draw_line(rect.position, Vector2(rect.end.x, rect.position.y), Color(COLOR_CARD_BORDER, 0.5), 1.0)
+	var points: PackedVector2Array = []
+	for index: int in range(values.size()):
+		points.append(place.call(index))
+	canvas.draw_polyline(points, COLOR_CHART, 2.0, true)
+	var foot: float = rect.end.y + SMALL_LINE - 2.0
+	if not hovered:
+		canvas.draw_circle(points[-1], 3.5, COLOR_CHART)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "Year %d" % year_of(days[0]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, SMALL_SIZE, COLOR_MUTED)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "most %s" % (str(prim["format"]) % float(values.max())), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, SMALL_SIZE, COLOR_MUTED)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "now", HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x, SMALL_SIZE, COLOR_MUTED)
+		return
+	var nearest: int = 0
+	for index: int in range(points.size()):
+		if absf(points[index].x - at) < absf(points[nearest].x - at):
+			nearest = index
+	canvas.draw_line(Vector2(points[nearest].x, rect.position.y), Vector2(points[nearest].x, rect.end.y), COLOR_MUTED, 1.0)
+	canvas.draw_circle(points[nearest], 4.0, COLOR_TITLE)
+	var said: String = "Year %d, %s: %s" % [year_of(days[nearest]), ["spring", "summer", "autumn", "winter"][clampi(posmod(int(days[nearest]) - 1, Calendar.DAYS_PER_YEAR) * 4 / Calendar.DAYS_PER_YEAR, 0, 3)], str(prim["format"]) % float(values[nearest])]
+	canvas.draw_string(font, Vector2(rect.position.x, foot), said, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, SMALL_SIZE, COLOR_TITLE)
+
+static func year_of(day: Variant) -> int:
+	return maxi(0, int(day) - 1) / Calendar.DAYS_PER_YEAR + 1
 
 func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: bool) -> void:
 	var enabled: bool = prim.get("enabled", true)
