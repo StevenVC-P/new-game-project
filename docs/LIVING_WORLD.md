@@ -44,3 +44,14 @@ With rulers and new towns, the same three worlds had 7 to 27 weddings, 1 to 7 in
 
 - In a war, land changes hands a whole region at a time, with the towns on it. A front of single towns would need the player to run many small sieges, and the choice that matters (which land is worth its price) is already the region's.
 - A town the player holds is always lived in full. It becomes a record only when it is let go, and taking it back is a new offer.
+
+## The hundred-year check (line 8)
+
+`tests/sim/world_century.gd`: 24 worlds never looked at (301 to 324), a hundred years each with no player. **Marks, set before the first run:**
+1. *Grow and fail:* in at least 20 of 24 worlds, a tenth of the towns have grown by a quarter and a tenth have shrunk by one.
+2. *For a reason:* towns are given up in at least 20 of 24, and at least nine in ten of those had hunger, fever or war in the fifteen years before.
+3. *Change hands:* land changes crowns at least three times in at least 20 of 24, never without an entry in the world's record.
+4. *Trade:* in at least 20 of 24, a tenth of towns or more eat by trade in a year (over a tenth of their food comes from elsewhere).
+5. *Steady:* every world ends with between half and three times the people it began with.
+
+A town the player takes keeping its people and goods exactly is a rules test (`tests/taken_town_validation.gd`).
