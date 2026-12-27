@@ -126,9 +126,15 @@ static func clear_month_counts(city: City) -> void:
 static func move_families(city: City, city_index: int) -> void:
 	var month_index: int = int(city.resources["migration_month_index"])
 	resolve_departure(city, city_index)
-	if month_index % POOL_REFILL_MONTHS == 0 or WorldTowns.are_roads_full(city):
+	if GoodName.is_on(city):
+		GoodName.advance_month(city)
+	elif month_index % POOL_REFILL_MONTHS == 0 or WorldTowns.are_roads_full(city):
 		city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	resolve_arrival(city, city_index, month_index)
+	# Where people come for what is said of a town, more than one family may come in a month (GoodName).
+	if GoodName.is_on(city):
+		for more: int in range(1, int(city.resources["regional_migrant_families"]) + 1):
+			resolve_arrival(city, city_index, month_index, more)
 
 	city.resources["households_considering_departure"] = get_households_considering_departure(city).size()
 	city.resources["shortage_days_this_month"] = 0
@@ -360,15 +366,18 @@ static func get_maintenance_output_factor(maintenance_level: int) -> float:
 		return 0.25
 	return 0.0
 
-static func resolve_arrival(city, city_index: int, month_index: int) -> void:
+# `more`: which of the month's families after the first.
+static func resolve_arrival(city, city_index: int, month_index: int, more: int = 0) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), month_index, "arrival"])
+	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), month_index, "arrival"] + ([] if more == 0 else [more]))
 	var newlywed: bool = rng.randi_range(0, 99) < NEWLYWED_ARRIVAL_CHANCE
 	var young_children: int = 0 if newlywed else rng.randi_range(1, 2)
 	var family_size: int = 2 + young_children
 
 	var blocker: String = get_arrival_blocker(city, family_size)
 	if blocker != "":
+		if more > 0:
+			return
 		if blocker == BLOCKER_NO_HOUSE:
 			TownQuarters.note_waiting(city)
 		# A family would have come but for want of a house: where families lead, it asks the player
@@ -386,7 +395,7 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	household.lifecycle_stage = Household.LIFECYCLE_NEWLYWED if newlywed else Household.LIFECYCLE_YOUNG_FAMILY
 	household.origin_household_id = household.id
 	household.generation = 0
-	var source: Dictionary = WorldTowns.choose_source(city, month_index)
+	var source: Dictionary = WorldTowns.choose_source(city, month_index + more * 1000)
 	household.set_values(CultureValuesScript.inherit_profile([], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city))))))
 	WorldTowns.remember_origin(city, household, source)
 	household.family_trade = get_family_trade_for_calling(household.values)

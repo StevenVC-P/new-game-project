@@ -768,7 +768,7 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		homeless += maxf(0.0, float(int(TownQuarters.count_quarter(quarter)["families"]) - int(quarter["homes"])))
 	var appeal: float = plenty * clampf(1.0 - 4.0 * homeless / float(families), 0.0, 1.0) * (0.4 + 0.3 * rung / float(families))
-	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals") * TownStalls.get_factor(city, "arrivals"))
+	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals") * TownStalls.get_factor(city, "arrivals") * GoodName.get_factor(city))
 	var quarter: Dictionary = TownQuarters.get_roomiest(city)
 	if coming == 0 or QuarterTroubles.is_shut(city, quarter):
 		return

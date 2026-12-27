@@ -3070,3 +3070,33 @@ const STALLS_NEED: float = 0.4
 const STALLS_KEEPS_DAYS: int = 1800
 # A crown set on empty land: how much likelier it is to settle in a good year, and how much more it may hold.
 const AIM_SETTLES: float = 2.0
+
+# --- What is said of a town (GoodName; docs/M1_BALANCE.md, section 13) -------------------------------------------
+# Out of 100. A new town is a rumour; at 30 nobody sets out for it, and each point above that is a fifth of a family a
+# year, so a middling town draws seven, about what every town drew before, and one people tell their children of twelve.
+const NAME_AT_FIRST: float = 45.0
+const NAME_BASE: float = 35.0
+const NAME_NOBODY_COMES: float = 30.0
+const NAME_FAMILIES_A_YEAR: float = 0.2
+const NAME_FULL_ROADS: float = 1.4
+# The part of the way it moves in a month toward what the town deserves: up slowly, down fast.
+const NAME_RISES: float = 0.08
+const NAME_FALLS: float = 0.33
+# For each step of its families' mean trust in the leaders, up to three either way.
+const NAME_TRUST: float = 7.0
+const NAME_TRUST_MOST: float = 3.0
+# For each point homes draw by living well (HomeLadder.get_attraction, 12 at most).
+const NAME_HOMES: float = 1.5
+# Where every family went short of food in the month; and a full year's third in store.
+const NAME_SHORT: float = 80.0
+const NAME_STORES: float = 8.0
+const NAME_STORES_DAYS: float = 120.0
+const NAME_SOLDIERS: float = 15.0
+# Told the same month: one death of want in a town of a hundred, one family in a hundred leaving, one turned away.
+const NAME_A_DEATH: float = 400.0
+const NAME_A_LEAVING: float = 60.0
+const NAME_A_REFUSAL: float = 1.0
+# How a name bears on those who come to a city's quarters.
+const NAME_MIDDLING: float = 62.0
+const NAME_FACTOR_LEAST: float = 0.1
+const NAME_FACTOR_MOST: float = 1.6

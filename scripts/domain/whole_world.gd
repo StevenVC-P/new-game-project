@@ -33,6 +33,8 @@ static func turn_on(city: City) -> void:
 	if not city.has_meta("no_rot"):
 		TownFood.turn_on_rot(city)
 	TownRecord.turn_on(city)
+	if not city.has_meta("no_good_name"):
+		GoodName.turn_on(city)
 	if not city.has_meta("no_quarters"):
 		TownQuarters.turn_on(city)
 	if not city.has_meta("no_laws"):
