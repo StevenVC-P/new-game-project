@@ -40,7 +40,7 @@ Three worlds of about a hundred towns, three centuries each, with no player (202
 
 With rulers and new towns, the same three worlds had 7 to 27 weddings, 1 to 7 inheritances and 16 to 25 new towns in three centuries. All but one of those towns were still lived in, and no crown was wiped out.
 
-## Not built yet
+## Where it stops, on purpose
 
-- The player's own far towns and these towns sharing one record, so either can become fully lived and go back.
-- Taking and losing cities one at a time. Land still changes hands a whole region at once.
+- In a war, land changes hands a whole region at a time, with the towns on it. A front of single towns would need the player to run many small sieges, and the choice that matters (which land is worth its price) is already the region's.
+- A town the player holds is always lived in full. It becomes a record only when it is let go, and taking it back is a new offer.

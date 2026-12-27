@@ -12,7 +12,8 @@ extends RefCounted
 # "load": the wagons. "compact": the share of work the community takes; "hold": the release from autumn to
 # spring; "reserve": the table's days kept back; "grants", "relief"; "priority"; "wisdoms".
 # "ask": asks for work that runs short. "keep": keeps the toolmaker (and the living's trade) at it.
-# "welcome": who is let in: "all", "fed" (30 days of food), "kin" (fed, and shares the town's ways).
+# "welcome": who is let in: "all", "fed" (30 days of food, or open ground that would feed them), "kin" (fed, and shares the
+# town's ways).
 # "give": relief petitions: "all", "spare", "". "callings": "all", "covered" (while others cover its work).
 # "call": how the families' stores are called on, "food_call" for food. "woods", "fields", "breakers".
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
@@ -109,6 +110,8 @@ const HOMES_ROOM: int = 3
 const TOOLS_KEPT_EACH: int = 3
 const WOOD_BOUGHT_BELOW: float = 0.2
 const DEAL_UNITS: int = 4
+# How long a new farm needs, with its field to break and a season to grow.
+const DAYS_TO_HARVEST: float = 120.0
 
 # The levers of someone who answers so, building on `living` ("" for no one trade).
 static func build_style(answers: Dictionary, living: String = "") -> Dictionary:
@@ -256,12 +259,13 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 		return true
 	if get_food_days(city) < 30.0 or int(city.resources.get("households_considering_departure", 0)) > 0:
 		return false
-	if not feeds_all(city):
-		return false
-	if how == "fed":
-		return true
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
-	return newcomer != null and shares_ways(city, newcomer)
+	if newcomer == null:
+		return false
+	# A town that doesn't feed itself still has room for a family that would, if stores last until its first harvest.
+	if not feeds_all(city) and (get_food_days(city) < DAYS_TO_HARVEST or OpenFields.feeds(city, newcomer) <= newcomer.total_population):
+		return false
+	return how == "fed" or shares_ways(city, newcomer)
 
 # As the card says (TownPetitions.get_table_line): what stands in store hides a town that can't feed itself.
 static func feeds_all(city: City) -> bool:

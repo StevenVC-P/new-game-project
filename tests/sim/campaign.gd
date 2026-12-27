@@ -15,6 +15,7 @@ extends SceneTree
 #   --flows             what the first town's stores gained and lost each year, by cause
 #   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City)
 #   --work              each month, who works at what in the first town, what food it brings and what the town eats
+#   --parts             each year, what the parts of a day cost, the dearest first
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
@@ -74,6 +75,7 @@ func run() -> void:
 			"--wood": watch_wood = true
 			"--flows": watch_flows = true
 			"--work": watch_work = true
+			"--parts": DayRunner.noting = true
 			"--no": left_out = value.split(",")
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
@@ -265,6 +267,13 @@ func report(year: int, world_seed: int) -> void:
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
 		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
+	if DayRunner.noting:
+		var names: Array = DayRunner.total.keys()
+		names.sort_custom(func(a: String, b: String) -> bool: return DayRunner.total[a] > DayRunner.total[b])
+		for named: String in names.slice(0, 16):
+			print("[PART] year %d %-46s %6.2f ms a day, worst %7.1f" % [int(line["year"]), named, float(DayRunner.total[named]) / Calendar.DAYS_PER_YEAR, float(DayRunner.worst[named])])
+		DayRunner.total.clear()
+		DayRunner.worst.clear()
 	if watch_flows and not get_towns().is_empty():
 		# What the first town's stores gained and lost of each good this year, by cause.
 		var flows: Dictionary = get_towns()[0]._flows

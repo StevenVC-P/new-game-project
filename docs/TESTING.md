@@ -56,6 +56,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crown_marriage_validation.gd
 # Taking a town of the world in hand (TakenTown): everyone counted, homes and work, the world's record; then in the real game: near and far, let go, broken away, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/taken_town_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/towns_abreast_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/take_town_in_game_validation.gd
 # The story of the realm (RealmTelling): what it picks and says, that it changes nothing, its page in the menu
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_telling_validation.gd

@@ -451,7 +451,7 @@ static func choose_side_work(city: City) -> Array:
 		ensure_seeded(city, household)
 		decide_time(city, household, claimed)
 		decide_larder(city, household)))
-	parts.append(FamilyInitiative.close_memo)
+	parts.append(FamilyInitiative.close_memo.bind(city))
 	return parts
 
 # Free ground near home for a garden, as a share of a full garden; claims it when `claim`.

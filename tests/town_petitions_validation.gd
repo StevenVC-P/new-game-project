@@ -261,6 +261,18 @@ func test_newcomer_card_shows_work_and_values() -> void:
 	_check(str(trade_reading["brings"].get("from", "")) == "trade" and str(trade_reading["brings"]["activity"]) == TownInfluence.ACTIVITY_FOOD and str(trade_reading["brings"]["how"]) == "none", "with no work, its trade is read: %s" % str(trade_reading["brings"]))
 	farmer.family_trade = "general"
 	_check((TownPetitions.get_reading(idle, {"kind": TownPetitions.NEWCOMER, "household": farmer.id})["brings"] as Dictionary).is_empty(), "a general trade brings nothing named")
+	# A town that doesn't feed itself says whether open ground would feed the newcomers (OpenFields).
+	var hungry: City = town()
+	hungry.logistics.ensure_ready()
+	var hopeful: Household = hungry.households.back()
+	var plea: Dictionary = {"kind": TownPetitions.NEWCOMER, "household": hopeful.id}
+	hungry.resources["food"] = 40 * hungry.get_food_consumption_for_population(hungry.get_total_population())
+	var ground: int = OpenFields.feeds(hungry, hopeful)
+	var said: String = " ".join(TownPetitions.describe(hungry, plea, hopeful)["lines"])
+	_check(FamilyInitiative.get_food_ratio(hungry) < 1.0 and ground > hopeful.total_population and said.contains("feed about %d. Working it" % ground), "the card says what open ground would feed (%d): %s" % [ground, said])
+	_check(not TownRule.lets_in(hungry, {"welcome": "fed"}, plea), "with 40 days in store there is no time for a harvest, so a careful ruler refuses")
+	hungry.resources["food"] = 200 * hungry.get_food_consumption_for_population(hungry.get_total_population())
+	_check(TownRule.lets_in(hungry, {"welcome": "fed"}, plea), "with 200 days in store the newcomers can break their own field")
 	# Reading the card changes nothing a save holds.
 	var live: City = town()
 	live.set_meta("fl1_newcomers_on_arrival", true)
@@ -272,7 +284,10 @@ func test_newcomer_card_shows_work_and_values() -> void:
 	TownPetitions.get_cards(live)
 	TownPetitions.get_reading(live, live.petitions[0])
 	TownPetitions.get_cards(live)
-	_check(JSON.stringify(GameState.capture_city(live)) == before, "reading the newcomer card leaves the saved town identical")
+	var after: Dictionary = GameState.capture_city(live)
+	var was: Dictionary = JSON.parse_string(before)
+	var differs: Array = after.keys().filter(func(key: Variant) -> bool: return JSON.stringify(after[key]) != JSON.stringify(was.get(str(key))) and JSON.stringify(JSON.parse_string(JSON.stringify(after[key]))) != JSON.stringify(was.get(str(key))))
+	_check(JSON.stringify(after) == before, "reading the newcomer card leaves the saved town identical, but for %s" % str(differs))
 
 # As they arise, FL1's pacing (with FL2's, a settler waits for the council: town_petitions_fl2_validation.gd).
 func test_settlers_ask_for_a_home() -> void:

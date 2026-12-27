@@ -2167,8 +2167,9 @@ func finish_day_before(event: InputEvent) -> void:
 func begin_day() -> void:
 	# The month's turn and the season's, if today begins one, come first (on_calendar_month_changed).
 	world_calendar.advance_day()
+	day_runner.add_abreast(cities.map(func(city: City) -> Array: return [open_town_day.bind(city)]))
 	for city: City in cities:
-		day_runner.add([open_town_day.bind(city)])
+		day_runner.add([end_town_day.bind(city)])
 	day_runner.add([close_world_day])
 	if _save_is_due:
 		_save_is_due = false
@@ -2186,6 +2187,9 @@ func open_town_day(city: City) -> Array:
 	city.day_of_year = world_calendar.get_day_of_year()
 	return city.get_day_parts()
 
+func end_town_day(city: City) -> Array:
+	return city.get_last_parts() if city.should_tick_simulation() else []
+
 func close_world_day() -> void:
 	# A town of the player's newly in danger, that another could stand with, stops the clock wherever they are looking.
 	if RealmGuard.advance_day(get_town_places()) and auto_pause_decisions:
@@ -2200,16 +2204,15 @@ func close_world_day() -> void:
 		queue_redraw()
 
 func on_calendar_month_changed(_calendar: Calendar):
-	for city_index in range(cities.size()):
-		day_runner.add([open_town_month.bind(cities[city_index], city_index)])
+	day_runner.add_abreast(range(cities.size()).map(func(city_index: int) -> Array: return [open_town_month.bind(cities[city_index], city_index)]))
 	day_runner.add([turn_world_month, turn_realm_month])
 
 func open_town_month(city: City, city_index: int) -> Array:
 	return city.get_month_parts(city_index) if city.should_tick_simulation() else []
 
-func turn_world_month() -> void:
-	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
-	SisterTowns.advance_month(get_town_places(), world_calendar.current_month)
+func turn_world_month() -> Array:
+	var parts: Array = TownFront.get_month_parts(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
+	return parts + [func() -> Array: return SisterTowns.get_month_parts(get_town_places(), world_calendar.current_month)]
 
 func turn_realm_month() -> void:
 	hear_from_the_realm(Realm.advance_month(get_town_places()))

@@ -89,21 +89,21 @@ func test_own_then_common_then_bought() -> bool:
 	var buyer: Household = city.households[1]
 	TownLedger.credit(city, maker, "soap", 3, "made")
 	city.add_resource("soap", 1, "made")
-	HomeNeeds.take(city, maker, "washing")
+	HomeNeeds.take(city, maker, "washing", EconomyBalance.HOME_NEED_GOODS["washing"].keys())
 	_check(TownLedger.get_share(maker, "soap") == 2 and TownLedger.get_community(city, "soap") == 1, "its own first")
-	HomeNeeds.take(city, buyer, "washing")
+	HomeNeeds.take(city, buyer, "washing", EconomyBalance.HOME_NEED_GOODS["washing"].keys())
 	_check(TownLedger.get_community(city, "soap") == 0 and TownLedger.get_share(maker, "soap") == 2, "then the community's")
 	city.resources["food"] = 0
 	TownLedger.credit(city, buyer, "food", 4000, "made")
-	_check(HomeNeeds.take(city, buyer, "washing") == "soap" and TownLedger.get_share(maker, "soap") == 1 and TownLedger.get_share(maker, "food") > 0, "then a neighbour's, paid for")
-	_check(HomeNeeds.take(city, buyer, "washing") == "", "but never the last one of its maker's own home")
+	_check(HomeNeeds.take(city, buyer, "washing", EconomyBalance.HOME_NEED_GOODS["washing"].keys()) == "soap" and TownLedger.get_share(maker, "soap") == 1 and TownLedger.get_share(maker, "food") > 0, "then a neighbour's, paid for")
+	_check(HomeNeeds.take(city, buyer, "washing", EconomyBalance.HOME_NEED_GOODS["washing"].keys()) == "", "but never the last one of its maker's own home")
 	return true
 
 func test_the_poor_go_without() -> bool:
 	var city: City = private_town()
 	city.resources["food"] = 0
 	TownLedger.credit(city, city.households[0], "wine", 5, "made")
-	_check(HomeNeeds.take(city, city.households[1], "treats") == "" and TownLedger.get_share(city.households[0], "wine") == 5, "a family with nothing to spare buys no wine")
+	_check(HomeNeeds.take(city, city.households[1], "treats", EconomyBalance.HOME_NEED_GOODS["treats"].keys()) == "" and TownLedger.get_share(city.households[0], "wine") == 5, "a family with nothing to spare buys no wine")
 	return true
 
 func test_off_is_the_old_heap() -> bool:

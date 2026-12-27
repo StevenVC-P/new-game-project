@@ -45,25 +45,23 @@ static func get_daily_need(city: City, season: int = -1) -> float:
 		return 0.0
 	if season < 0:
 		season = city.get_season_index()
-	if _held_city == city.get_instance_id() and _held.has(season):
-		return _held[season]
+	var held: Variant = city._notes.get(HELD)
+	if held != null and (held as Dictionary).has(season):
+		return held[season]
 	var need: float = count_daily_need(city, season)
-	if _held_city == city.get_instance_id():
-		_held[season] = need
+	if held != null:
+		held[season] = need
 	return need
 
 # While the workplaces work their day nobody moves house, so every workshop that asks what the hearths need gets the
 # same answer without its being counted again.
-static var _held: Dictionary = {}
-static var _held_city: int = 0
+const HELD: String = "hearths_need"
 
 static func hold(city: City) -> void:
-	_held = {}
-	_held_city = city.get_instance_id()
+	city._notes[HELD] = {}
 
-static func let_go() -> void:
-	_held = {}
-	_held_city = 0
+static func let_go(city: City) -> void:
+	city._notes.erase(HELD)
 
 static func count_daily_need(city: City, season: int) -> float:
 	var total: float = 0.0
@@ -278,7 +276,7 @@ static func get_reserve(city: City, good: String) -> int:
 	var days_reserve: int = int(ceil(get_daily_need(city) * EconomyBalance.FUEL_RESERVE_DAYS))
 	if not WinterOptions.is_on(city, WinterOptions.W4) or city.get_season_index() < AHEAD_FROM_SEASON:
 		return days_reserve
-	var noted: Array = _ahead.get(city.get_instance_id(), [])
+	var noted: Array = city._notes.get(FUEL_RESERVE_AHEAD, [])
 	var ahead: int = int(noted[1]) if not noted.is_empty() and int(noted[0]) == city.construction.day else get_reserve_ahead(city)
 	return maxi(days_reserve, ahead)
 
@@ -294,15 +292,13 @@ const FUEL_RESERVE_AHEAD: String = "fuel_reserve_ahead"
 const AHEAD_FROM_SEASON: int = 2
 
 # The day's reserve ahead, worked out once a day by burn (before the day's production) and read by
-# get_reserve: {city instance id: [construction day, reserve]}. Not saved: the next day's burn works it
+# get_reserve: [construction day, reserve] in the town's notes. Not saved: the next day's burn works it
 # out again from the town's state, and a read before that (a town just loaded) works it out itself.
-static var _ahead: Dictionary = {}
-
 static func note_reserve_ahead(city: City) -> void:
 	if WinterOptions.is_on(city, WinterOptions.W4) and city.get_season_index() >= AHEAD_FROM_SEASON:
-		_ahead[city.get_instance_id()] = [city.construction.day, get_reserve_ahead(city)]
+		city._notes[FUEL_RESERVE_AHEAD] = [city.construction.day, get_reserve_ahead(city)]
 	else:
-		_ahead.erase(city.get_instance_id())
+		city._notes.erase(FUEL_RESERVE_AHEAD)
 
 static func get_reserve_ahead(city: City) -> int:
 	var day_of_year: int = city.get_day_of_year()

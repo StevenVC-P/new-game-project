@@ -188,7 +188,7 @@ static func get_month_parts(city: City) -> Array:
 		return []
 	var parts: Array = [FamilyInitiative.open_memo.bind(city)]
 	parts.append_array(DayRunner.each(city.households, func(household: Household) -> void: decide(city, household)))
-	parts.append(FamilyInitiative.close_memo)
+	parts.append(FamilyInitiative.close_memo.bind(city))
 	return parts
 
 static func decide(city: City, household: Household) -> void:

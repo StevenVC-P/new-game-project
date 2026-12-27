@@ -30,6 +30,10 @@ const SORE: Array[String] = ["proud", "honor_bound", "defenders", "traditionalis
 
 # `places` is [{city, position, region}] for the player's towns; `year` counts from 0 and `month` from 1.
 static func advance_month(world: WorldMapData, places: Array[Dictionary], year: int, month: int) -> void:
+	DayRunner.run_all(get_month_parts(world, places, year, month))
+
+# In parts (DayRunner): the turn of a year works out a world's wars and harvests, and draws its borders.
+static func get_month_parts(world: WorldMapData, places: Array[Dictionary], year: int, month: int) -> Array:
 	var on: Array[Dictionary] = []
 	for place: Dictionary in places:
 		var city: City = place["city"]
@@ -47,7 +51,7 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 		front["towns_lived"] = places.size()
 		on.append(place)
 	if on.is_empty():
-		return
+		return []
 	var fallen: Array[Dictionary] = on.filter(func(place: Dictionary) -> bool: return (place["city"] as City).defense.front.has("fell"))
 	for place: Dictionary in fallen:
 		if int((place["city"] as City).defense.front["fell"]) == OwnNation.FREE:
@@ -67,21 +71,27 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 	if month == 1:
 		for place: Dictionary in on:
 			ForeignAffairs.open_year(place["city"], year)
+	var parts: Array = []
 	if month == 1 or opening or not fallen.is_empty():
-		turn(world, on, fallen, year)
-	OwnNation.share_laws(on)
-	for place: Dictionary in on:
-		# A nation just founded meets its neighbours at once.
-		if not (place["city"] as City).defense.front.has("crowns"):
-			ForeignAffairs.meet(place["city"], world, {})
-		ForeignAffairs.advance_month(place["city"])
-		ForeignAffairs.open_markets(place["city"], world, place["position"])
+		parts.append_array(get_turn_parts(world, on, fallen, year))
+	parts.append(OwnNation.share_laws.bind(on))
+	parts.append_array(DayRunner.each(on, deal_with_crowns.bind(world)))
 	if month == EconomyBalance.WAR_CAMPAIGN_MONTH:
-		var threats: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["threats"]
-		for place: Dictionary in on:
-			threaten(place["city"], world, threats.get(int(place["region"]), {}))
+		parts.append(march_out.bind(world, on, year))
+	parts.append_array(on.map(func(place: Dictionary) -> Callable: return calm.bind(place["city"])))
+	return parts
+
+static func deal_with_crowns(place: Dictionary, world: WorldMapData) -> void:
+	# A nation just founded meets its neighbours at once.
+	if not (place["city"] as City).defense.front.has("crowns"):
+		ForeignAffairs.meet(place["city"], world, {})
+	ForeignAffairs.advance_month(place["city"])
+	ForeignAffairs.open_markets(place["city"], world, place["position"])
+
+static func march_out(world: WorldMapData, on: Array[Dictionary], year: int) -> void:
+	var threats: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["threats"]
 	for place: Dictionary in on:
-		calm(place["city"])
+		threaten(place["city"], world, threats.get(int(place["region"]), {}))
 
 static func get_since(places: Array[Dictionary]) -> int:
 	return places.reduce(func(first: int, place: Dictionary) -> int: return mini(first, int((place["city"] as City).defense.front["since"])), 1 << 30)
@@ -164,49 +174,57 @@ static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) ->
 	WorldWars.draw(world, state["owners"])
 	WorldTowns.draw(world, state)
 
-# The year turns, or a town has fallen: the map, the news, and whom each nation fights this year.
-static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int) -> void:
-	for place: Dictionary in on:
-		TakenTown.note_people(place["city"], year)
-	var state: Dictionary = get_owners(world, on, year)
-	WorldWars.draw(world, state["owners"])
-	WorldTowns.draw(world, state)
-	for place: Dictionary in fallen:
-		change_crown(place["city"], world, world.get_kingdom(int((place["city"] as City).defense.front["fell"])), place["position"])
-	var foes: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["foes"]
-	for place: Dictionary in on:
-		var city: City = place["city"]
-		var front: Dictionary = city.defense.front
-		front["met"] = true
-		var own: int = int(city.nation.get("id", -1))
-		var news: Array[String] = []
-		for entry: Dictionary in state["log"]:
-			if int(entry["year"]) == year - 1:
-				# The town's own nation first.
-				if own >= 0 and (int(entry["by"]) == own or int(entry["from"]) == own):
-					news.push_front(WorldWars.describe(world, entry))
-				else:
-					news.append(WorldWars.describe(world, entry))
-		if state.has("towns"):
-			news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year)
-		front["news"] = news.slice(0, 5)
-		if own >= 0:
-			var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))
-			city.nation["foe"] = {} if foe == null else {"id": foe.id, "name": foe.name}
-		var was: int = int((front["was"] as Dictionary).get("id", -1))
-		front["can_rise"] = was >= 0 and (OwnNation.is_own(world.get_kingdom(was)) or WorldWars.get_border(world, state["owners"], was, own).has(int(front["region"])))
-		if OwnNation.is_ruled(city) and OwnNation.is_seat(city) and state.has("towns"):
-			var lived: Array[int] = []
-			for other: Dictionary in on:
-				lived.append(TakenTown.get_id(other["city"]))
-			TakenTown.note_held(city, world, state, lived)
-		if OwnNation.is_ruled(city):
-			front["neighbours"] = world.kingdoms.filter(func(other: WorldMapData.Kingdom) -> bool: return other.id != own and not WorldWars.get_border(world, state["owners"], own, other.id).is_empty()).map(func(other: WorldMapData.Kingdom) -> Dictionary: return {"id": other.id, "name": other.name, "might": WorldWars.get_strength(state, other.id, year) * EconomyBalance.WAR_HOME_GROUND / OwnNation.get_bare_strength(state, own, year)})
-			front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()
-			front["lands"] = (state["owners"] as PackedInt32Array).count(own) - 1
-		NationTrade.redraw_towns(city, world)
-		front["rule"] = WorldCrowns.get_lines(world, state, own)
-		ForeignAffairs.meet(city, world, foes, state)
+# The year turns, or a town has fallen: the map, the news, and whom each nation fights this year. A part each.
+static func get_turn_parts(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int) -> Array:
+	# What the parts hand on: "state", the world as the year opens, and "foes", whom each nation fights in it.
+	var known: Dictionary = {}
+	var parts: Array = [
+		func() -> void:
+			for place: Dictionary in on:
+				TakenTown.note_people(place["city"], year)
+			known["state"] = get_owners(world, on, year),
+		func() -> void: WorldWars.draw(world, known["state"]["owners"]),
+		func() -> void: WorldTowns.draw(world, known["state"]),
+		func() -> void:
+			for place: Dictionary in fallen:
+				change_crown(place["city"], world, world.get_kingdom(int((place["city"] as City).defense.front["fell"])), place["position"]),
+		func() -> void: known["foes"] = WorldWars.replay(world, get_since(on), year + 1, gather(on))["foes"]]
+	parts.append_array(DayRunner.each(on, func(place: Dictionary) -> void: hear_of_the_year(world, on, place, known["state"], known["foes"], year)))
+	return parts
+
+static func hear_of_the_year(world: WorldMapData, on: Array[Dictionary], place: Dictionary, state: Dictionary, foes: Dictionary, year: int) -> void:
+	var city: City = place["city"]
+	var front: Dictionary = city.defense.front
+	front["met"] = true
+	var own: int = int(city.nation.get("id", -1))
+	var news: Array[String] = []
+	for entry: Dictionary in state["log"]:
+		if int(entry["year"]) == year - 1:
+			# The town's own nation first.
+			if own >= 0 and (int(entry["by"]) == own or int(entry["from"]) == own):
+				news.push_front(WorldWars.describe(world, entry))
+			else:
+				news.append(WorldWars.describe(world, entry))
+	if state.has("towns"):
+		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year)
+	front["news"] = news.slice(0, 5)
+	if own >= 0:
+		var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))
+		city.nation["foe"] = {} if foe == null else {"id": foe.id, "name": foe.name}
+	var was: int = int((front["was"] as Dictionary).get("id", -1))
+	front["can_rise"] = was >= 0 and (OwnNation.is_own(world.get_kingdom(was)) or WorldWars.get_border(world, state["owners"], was, own).has(int(front["region"])))
+	if OwnNation.is_ruled(city) and OwnNation.is_seat(city) and state.has("towns"):
+		var lived: Array[int] = []
+		for other: Dictionary in on:
+			lived.append(TakenTown.get_id(other["city"]))
+		TakenTown.note_held(city, world, state, lived)
+	if OwnNation.is_ruled(city):
+		front["neighbours"] = world.kingdoms.filter(func(other: WorldMapData.Kingdom) -> bool: return other.id != own and not WorldWars.get_border(world, state["owners"], own, other.id).is_empty()).map(func(other: WorldMapData.Kingdom) -> Dictionary: return {"id": other.id, "name": other.name, "might": WorldWars.get_strength(state, other.id, year) * EconomyBalance.WAR_HOME_GROUND / OwnNation.get_bare_strength(state, own, year)})
+		front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()
+		front["lands"] = (state["owners"] as PackedInt32Array).count(own) - 1
+	NationTrade.redraw_towns(city, world)
+	front["rule"] = WorldCrowns.get_lines(world, state, own)
+	ForeignAffairs.meet(city, world, foes, state)
 
 # --- The front reaches the town ------------------------------------------------------------------------------
 

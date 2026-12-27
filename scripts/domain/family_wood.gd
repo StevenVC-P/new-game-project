@@ -1033,7 +1033,7 @@ static func get_work_want(city: City, household: Household) -> int:
 # and trade; elsewhere worked out on each call.
 static func get_unclosed(city: City) -> int:
 	if FamilyInitiative.has_memo(city):
-		var table: Dictionary = FamilyInitiative.get_memo_table("wood_unclosed")
+		var table: Dictionary = FamilyInitiative.get_memo_table(city, "wood_unclosed")
 		if not table.has("total"):
 			table["total"] = count_unclosed(city)
 		return int(table["total"])
@@ -1082,7 +1082,7 @@ static func count_unclosed(city: City, context: Dictionary = {}) -> int:
 
 # The town's need to winter's end (memoized with the unclosed count in the review's pass).
 static func get_town_need(city: City) -> float:
-	var table: Dictionary = FamilyInitiative.get_memo_table("wood_unclosed") if FamilyInitiative.has_memo(city) else {}
+	var table: Dictionary = FamilyInitiative.get_memo_table(city, "wood_unclosed") if FamilyInitiative.has_memo(city) else {}
 	if table.has("need"):
 		return float(table["need"])
 	var need: float = 0.0

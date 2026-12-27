@@ -1055,6 +1055,9 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				"They %shold to %s." % ["came %s, and " % WorldTowns.get_origin(city, household) if WorldTowns.get_origin(city, household) != "" else "", ", ".join(defining) if not defining.is_empty() else "the ways of the region"],
 				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
 			lines.append(get_table_line(city))
+			var ground: String = OpenFields.get_line(city, household)
+			if ground != "":
+				lines.append(ground)
 			# POL1e: where their work and their values meet the town's, after the line on their ways.
 			var brings: Dictionary = reading["brings"]
 			var at: int = 2
