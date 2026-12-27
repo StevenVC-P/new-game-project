@@ -8,11 +8,14 @@ extends RefCounted
 # Nothing of this is saved. The history is worked out from the world itself each time (replay): the same world
 # always has the same wars, so a loaded game finds its borders where it left them. What the player's towns
 # change is handed in as facts, which the towns keep (TownFront): regions that are theirs, and so never change
-# hands without them ("guarded", {region: the year they came}); those that did ("fates", {"year:region": the
+# hands without them ("guarded", {region: [[the year they came, the year they left]]}); those that did ("fates", {"year:region": the
 # new holder}); fighters they sent ("help", {"year:kingdom": how many}); nations of the player's own ("founded",
 # OwnNation) and what each does in a year ("plans", {"year:kingdom": a foe, or OwnNation.SETTLE}); and what stands
 # between them and other crowns (ForeignAffairs): "pacts" ({"year:own:other": peace or alliance}) and "grudges"
-# ({"year:kingdom": the nation it means to fight}); and "kin" ({"own:other": the year}, CrownMarriage).
+# ({"year:kingdom": the nation it means to fight}); and "kin" ({"own:other": the year}, CrownMarriage);
+# and "lived" ({settlement: {year: how many live there}}) and "let_go" ({settlement: [years]}): towns of the world the
+# player has taken in hand, and stopped (TakenTown). A town that leaves the player leaves all of its part behind
+# (TownFront.hand_over), or the years it was theirs would be worked out again without it.
 #
 # Years are the world's own, from 0. A kingdom is at war in the years NationPolicy says it is.
 
@@ -113,8 +116,27 @@ static func hash_facts(facts: Dictionary, year: int) -> int:
 	for key: String in facts.get("kin", {}):
 		if int(facts["kin"][key]) < year:
 			past.append(["kin", key, facts["kin"][key]])
-	past.sort()
-	return hash([past, facts.get("guarded", {}), (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
+	for region: int in facts.get("guarded", {}):
+		for span: Array in facts["guarded"][region]:
+			if int(span[0]) < year:
+				past.append(["guarded", region, span[0], mini(int(span[1]), year)])
+	for id: int in facts.get("let_go", {}):
+		for gone: int in facts["let_go"][id]:
+			if gone < year:
+				past.append(["let_go", id, gone])
+	for id: int in facts.get("lived", {}):
+		for lived: int in facts["lived"][id]:
+			if lived < year:
+				past.append(["lived", id, lived, facts["lived"][id][lived]])
+	past.sort_custom(func(a: Array, b: Array) -> bool: return str(a) < str(b))
+	return hash([past, (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
+
+# The year the player's town that stood in a region that year came to it; -1 where none did.
+static func get_guard(facts: Dictionary, region: int, year: int) -> int:
+	for span: Array in (facts.get("guarded", {}) as Dictionary).get(region, []):
+		if year >= int(span[0]) and year < int(span[1]):
+			return int(span[0])
+	return -1
 
 static func apply_fates(state: Dictionary, year: int) -> void:
 	for key: String in state["facts"].get("fates", {}):
@@ -255,10 +277,10 @@ static func take(state: Dictionary, entry: Dictionary, regions: Array[int], rng:
 	if regions.is_empty():
 		return
 	var region: int = regions[rng.randi_range(0, regions.size() - 1)]
-	var guarded: Dictionary = state["facts"].get("guarded", {})
-	if guarded.has(region):
+	var came: int = get_guard(state["facts"], region, year)
+	if came >= 0:
 		# A town new to its land has its first year in peace.
-		if year > int(guarded[region]):
+		if year > came:
 			state["threats"][region] = {"by": entry["by"], "from": entry["from"], "kind": entry["kind"]}
 		return
 	state["owners"][region] = entry["by"]

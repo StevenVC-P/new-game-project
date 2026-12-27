@@ -190,6 +190,7 @@ static func go(city: City, seat: City, because: String) -> void:
 	city.settlement.record("realm_left", "The town went its own way")
 	seat.settlement.record("realm_lost_%s" % city.name, "%s went its own way" % city.name)
 	seat.realm["news"] = "%s has gone its own way%s." % [city.name, because]
+	TownFront.hand_over(city, seat, true)
 	TownSteward.vacate(city, "")
 	SisterTowns.change_deal(seat, SisterTowns.get_key(city), {"how": SisterTowns.NONE})
 	city.realm = {"left": true}

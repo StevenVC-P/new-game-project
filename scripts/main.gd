@@ -1338,6 +1338,48 @@ func found_daughter_town() -> bool:
 	queue_redraw()
 	return true
 
+# A town on the nation's land becomes one the player lives in (TakenTown), wherever in the world it stands.
+func take_town(id: int) -> void:
+	var seat: City = cities[selected_city_index]
+	var settlement: WorldMapData.Settlement = world_map_data.get_settlement(id)
+	if not is_continuous_region_map() or settlement == null or TakenTown.get_why_not(seat, id, get_town_places().size()) != "":
+		return
+	var site: Vector2i = regional_terrain.settlement_tile(settlement)
+	var tile: Vector2i = global_to_local_tile(site)
+	var land: Array = regional_terrain.extract_window(site - Vector2i.ONE * CITY_RESOURCE_RANGE, Vector2i.ONE * (CITY_RESOURCE_RANGE * 2 + 1))
+	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2.ONE * CITY_RESOURCE_RANGE, land, CITY_RESOURCE_RANGE)
+	profile.climate = regional_terrain.climate_at(site)
+	var town: City = TakenTown.make(seat, TakenTown.get_place(seat, id), Vector2(tile), rng.randi(), {"map": make_town_map(tile, profile), "profile": profile, "global": site}, world_calendar.get_elapsed_years())
+	NationCoin.change_nation(town, world_map_data, world_map_data.get_kingdom(int(seat.nation["id"])), regional_terrain.tile_center_to_world(site))
+	town.trade.partner_name = seat.name
+	cities.append(town)
+	(seat.defense.front[TakenTown.HELD] as Array).erase(TakenTown.get_place(seat, id))
+	notify_region_map_changed()
+	selected_city_index = cities.size() - 1
+	current_view = VIEW_CITY
+	simulation_clock.pause()
+	queue_redraw()
+
+# A town of the world the player had in hand lives on in the world's own record, and leaves the player's list.
+func let_town_go(town: City) -> void:
+	var index: int = cities.find(town)
+	if index < 0 or not TakenTown.is_lived(town):
+		return
+	cities.remove_at(index)
+	# Trade routes know their towns by place in the list.
+	trade_routes = trade_routes.filter(func(route: TradeRoute) -> bool: return route.source_city_id != index and route.destination_city_id != index)
+	for route: TradeRoute in trade_routes:
+		route.source_city_id -= 1 if route.source_city_id > index else 0
+		route.destination_city_id -= 1 if route.destination_city_id > index else 0
+	if not pending_settlers.is_empty():
+		pending_settlers = {}
+	hovered_city_index = -1
+	if selected_city_index == index:
+		try_return_to_region(Vector2.ZERO)
+	elif selected_city_index > index:
+		selected_city_index -= 1
+	notify_region_map_changed()
+
 func get_player_city_index() -> int:
 	for city_index in range(cities.size()):
 		var city: City = cities[city_index]
@@ -1568,6 +1610,19 @@ func apply_city_action(option_data: Dictionary) -> void:
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "quarters":
 		TownQuarters.act(city, option_data)
+	elif action == "let_town_go":
+		if option_data.has("sure"):
+			var seat: City = get_player_city()
+			TownFront.hand_over(city, seat, false)
+			SisterTowns.change_deal(seat, SisterTowns.get_key(city), {"how": SisterTowns.NONE})
+			let_town_go(city)
+		else:
+			city.product_lines[TakenTown.KEY]["letting"] = not option_data.has("keep")
+	elif action == "take_town":
+		if option_data.has("leave"):
+			city.defense.front.erase(TakenTown.OFFER)
+		else:
+			take_town(int(option_data["id"]))
 	elif action == "settlers_chest":
 		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":
@@ -2156,6 +2211,8 @@ func hear_from_the_realm(gone: Array[City]) -> void:
 		simulation_clock.pause()
 	if current_view == VIEW_CITY and selected_city_index >= 0 and gone.has(cities[selected_city_index]):
 		try_return_to_region(Vector2.ZERO)
+	for town: City in gone:
+		let_town_go(town)
 
 # Where the player's towns stand in the world, for its wars (TownFront).
 func get_town_places() -> Array[Dictionary]:

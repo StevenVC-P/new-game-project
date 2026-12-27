@@ -2884,6 +2884,20 @@ const WORLD_SENDS_FROM: float = 1500.0
 const WORLD_FOUNDS_PART: float = 0.08
 const WORLD_FOUNDS_MOST: float = 900.0
 const WORLD_NEW_LAND: Array[float] = [1200.0, 9000.0]
+# A town taken under the player's hand (TakenTown): how many the player can live in at once, people to a family, how the
+# conquered feel, what its families hold each, its own store, what stands in its old town, and how many families' beliefs
+# are drawn to learn its people's.
+const TAKEN_TOWNS_MOST: int = 6
+const TAKEN_FAMILY: float = 3.6
+const TAKEN_BOND: float = 32.0
+const TAKEN_DISTRUST: float = 4.0
+const TAKEN_SKILL: float = 28.0
+const TAKEN_GOODS: Dictionary = {"food": 160.0, "wood": 14.0, "tools": 3.0, "clothing": 3.0, "stone_blocks": 1.0, "wares": 1.0}
+const TAKEN_STORES: Dictionary = {"food": 2400, "wood": 260, "tools": 60}
+const TAKEN_COMMONS: Array[String] = ["storehouse", "well", "well"]
+const TAKEN_SAMPLES: int = 60
+# Years before one that broke away can be taken in hand again.
+const TAKEN_REMEMBERS: int = 15
 # Rulers (WorldCrowns): how long one reigns; how often a line dies out at a death, and a house marries in a year; the years
 # of marriage that leave an heir a claim; how a crown's aims weigh, and what each belief or habit that leans to one adds.
 const REIGN_YEARS: Array[int] = [8, 34]

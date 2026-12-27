@@ -109,7 +109,8 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 	var spare: Dictionary = {}
 	for id: int in towns:
 		var town: Dictionary = towns[id]
-		if int(town["empty"]) >= 0:
+		follow_lived(state, id, year)
+		if int(town["empty"]) >= 0 or town.has("lived"):
 			continue
 		var region: int = town["region"]
 		var made: float = float(town["land"]) * get_harvest(world, state, crowns[id], region, year) * (1.0 + EconomyBalance.WORLD_CRAFT_FEEDS * float(town["craft"]))
@@ -118,7 +119,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 	trade(towns, links, crowns, state["foes"], spare)
 	for id: int in towns:
 		var town: Dictionary = towns[id]
-		if int(town["empty"]) >= 0:
+		if int(town["empty"]) >= 0 or town.has("lived"):
 			continue
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = hash([world.world_seed, id, year, "town year"])
@@ -130,6 +131,27 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 	for id: int in towns:
 		var region: int = towns[id]["region"]
 		state["people"][region] = int(state["people"].get(region, 0)) + roundi(towns[id]["people"])
+
+# A town the player lives in is as they have made it; the record only counts its people (TakenTown).
+static func follow_lived(state: Dictionary, id: int, year: int) -> void:
+	var told: Dictionary = (state["facts"].get("lived", {}) as Dictionary).get(id, {})
+	var last: int = told.keys().reduce(func(most: int, one: int) -> int: return maxi(most, one) if one <= year else most, -1)
+	if last < 0:
+		return
+	var town: Dictionary = state["towns"][id]
+	# Let go: it goes on from the people it had then.
+	if (state["facts"].get("let_go", {}) as Dictionary).get(id, []).any(func(gone: int) -> bool: return gone <= year and gone >= last):
+		town.erase("lived")
+		if last < year:
+			return
+		# The fields and trades that fed them then are still there.
+		town["land"] = maxf(float(town["land"]), float(told[last]) / (1.0 + EconomyBalance.WORLD_CRAFT_FEEDS * float(town["craft"])))
+	else:
+		town["lived"] = true
+	town["people"] = float(told[last])
+	town["food"] = 1.0
+	town["empty"] = -1
+	town["leaving"] = 0.0
 
 # The year's crop against a fair one: the whole people's weather, the region's own, and what its crown says of the year.
 static func get_harvest(world: WorldMapData, state: Dictionary, crown: int, region: int, year: int) -> float:
@@ -233,6 +255,8 @@ static func wander(state: Dictionary, links: Dictionary, crowns: Dictionary, yea
 	for id: int in towns:
 		var town: Dictionary = towns[id]
 		var leaving: float = float(town.get("leaving", 0.0))
+		if town.has("lived"):
+			continue
 		if int(town["empty"]) < 0 and is_given_up(town):
 			leaving += float(town["people"])
 			tell(state, year, id, EMPTIED, float(town["people"]))

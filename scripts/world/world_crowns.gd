@@ -101,7 +101,7 @@ static func inherit(world: WorldMapData, state: Dictionary, kingdom: WorldMapDat
 			if not claims.has(kingdom.id):
 				continue
 			claims.erase(kingdom.id)
-		var land: Array[int] = WorldWars.get_border(world, state["owners"], other.id, kingdom.id).filter(func(region: int) -> bool: return region != capital and not (state["facts"].get("guarded", {}) as Dictionary).has(region))
+		var land: Array[int] = WorldWars.get_border(world, state["owners"], other.id, kingdom.id).filter(func(region: int) -> bool: return region != capital and WorldWars.get_guard(state["facts"], region, year) < 0)
 		if land.is_empty():
 			continue
 		var entry: Dictionary = {"year": year, "kind": INHERITED, "by": other.id, "from": kingdom.id, "region": -1, "attacker": other.id}

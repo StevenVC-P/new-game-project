@@ -42,10 +42,12 @@ static func build(context: Dictionary) -> Array:
 	# In a town someone keeps for the player, who keeps it and how it stands with them come first.
 	var is_kept: bool = TownSteward.is_kept(city)
 	blocks.append_array(Realm.get_blocks(city))
+	blocks.append_array(TakenTown.get_own_blocks(city))
 	if is_kept:
 		blocks.append_array(TownSteward.get_blocks(city))
 	if OwnNation.is_ruled(city) and TownBattle.is_on(city):
 		blocks.append(OwnNation.get_card(city))
+		blocks.append_array(TakenTown.get_blocks(city))
 		blocks.append_array(ForeignAffairs.get_blocks(city))
 	if TownPetitions.is_on(city):
 		blocks.append(get_policies(city))

@@ -41,9 +41,9 @@ func draw_road(road: RegionMapGeometry.RoadShape) -> void:
 
 func draw_bridge(bridge: RegionMapGeometry.BridgeShape) -> void:
 	var half: Vector2 = Vector2(bridge.length * 0.5, bridge.width * 0.5)
-	draw_colored_polygon(rotated_rect(bridge.center + Vector2(0.9, 1.1), half, bridge.angle), Color(0.03, 0.08, 0.10, 0.35))
+	draw_convex(self, rotated_rect(bridge.center + Vector2(0.9, 1.1), half, bridge.angle), Color(0.03, 0.08, 0.10, 0.35))
 	var deck: Color = RegionMapStyle.COLOR_BRIDGE_STONE if bridge.is_stone else RegionMapStyle.COLOR_BRIDGE_DECK
-	draw_colored_polygon(rotated_rect(bridge.center, half, bridge.angle), deck)
+	draw_convex(self, rotated_rect(bridge.center, half, bridge.angle), deck)
 	var axis: Vector2 = Vector2(cos(bridge.angle), sin(bridge.angle))
 	var across: Vector2 = Vector2(-axis.y, axis.x)
 	var rail: Color = deck.darkened(0.45) if bridge.is_stone else RegionMapStyle.COLOR_BRIDGE_RAIL
@@ -93,8 +93,8 @@ func draw_building(building: RegionMapGeometry.BuildingShape) -> void:
 	var axis: Vector2 = Vector2(cos(building.angle), sin(building.angle))
 	if building.kind == "church":
 		var tower: Vector2 = building.position + axis * (half.x + 0.9)
-		draw_colored_polygon(rotated_rect(tower + Vector2(1.6, 2.0), Vector2(1.2, 1.2), building.angle), RegionMapStyle.COLOR_SHADOW)
-		draw_colored_polygon(rotated_rect(tower, Vector2(1.2, 1.2), building.angle), RegionMapStyle.COLOR_TOWN_WALL.darkened(0.15))
+		draw_convex(self, rotated_rect(tower + Vector2(1.6, 2.0), Vector2(1.2, 1.2), building.angle), RegionMapStyle.COLOR_SHADOW)
+		draw_convex(self, rotated_rect(tower, Vector2(1.2, 1.2), building.angle), RegionMapStyle.COLOR_TOWN_WALL.darkened(0.15))
 		draw_blob(self, tower + Vector2(-0.25, -0.3), Vector2(0.75, 0.75), RegionMapStyle.COLOR_ROOF_SLATE.lightened(0.2), 6)
 
 func draw_town_wall(settlement: RegionMapGeometry.SettlementShape) -> void:
@@ -111,4 +111,4 @@ func draw_banner(base: Vector2, color: Color) -> void:
 	var top: Vector2 = base + Vector2(0.0, -7.0)
 	draw_line(base + Vector2(1.2, 1.0), top + Vector2(4.0, 3.5), RegionMapStyle.COLOR_SHADOW, 0.6)
 	draw_line(base, top, Color(0.22, 0.17, 0.12), 0.5, true)
-	draw_colored_polygon(PackedVector2Array([top, top + Vector2(4.2, 1.2), top + Vector2(0.0, 2.6)]), color)
+	draw_convex(self, PackedVector2Array([top, top + Vector2(4.2, 1.2), top + Vector2(0.0, 2.6)]), color)

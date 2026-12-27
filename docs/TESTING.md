@@ -54,6 +54,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_towns_validation.gd
 # Marrying into a ruling house (CrownMarriage): the match, the peace, the ruler's death, an inheritance, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crown_marriage_validation.gd
+# Taking a town of the world in hand (TakenTown): everyone counted, homes and work, the world's record; then in the real game: near and far, let go, broken away, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/taken_town_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/take_town_in_game_validation.gd
 # Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/battle_smoke.gd > smoke.log
 # The family market (docs/MARKET_MODEL.md; metas family_market, market_work, market_worth): keeps over a family's horizon, prices with no cap or floor, work reads prices, work's worth, the market card

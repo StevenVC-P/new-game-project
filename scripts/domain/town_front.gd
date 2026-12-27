@@ -20,6 +20,10 @@ extends RefCounted
 # taken from), "unrest" (0-100), "can_rise", "refused" and "news".
 
 const ARMY: String = "army"
+# The parts of towns that are no longer the player's, on the seat (hand_over).
+const LEFT: String = "left"
+const FOREVER: int = 1 << 30
+const GIVEN: Array[String] = ["fates", "plans", "pacts", "grudges", "kin"]
 const SORE: Array[String] = ["proud", "honor_bound", "defenders", "traditionalist", "self_governing", "clannish"]
 
 # --- The month (main.on_calendar_month_changed) --------------------------------------------------------------
@@ -34,9 +38,11 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 		var front: Dictionary = city.defense.front
 		var is_new: bool = front.is_empty()
 		if is_new:
+			front.merge({"unrest": EconomyBalance.WAR_UNREST_TAKEN if str((city.product_lines.get(TakenTown.KEY, {}) as Dictionary).get("won", "")) == TakenTown.WON else 0.0})
 			front.merge({"since": year, "from": year, "region": place["region"], "fates": {}, "help": {}, "siege": {}, "envoy": {}, "was": {}, "unrest": 0.0, "can_rise": false, "refused": 0, "news": []})
 		front["year"] = year
 		front["region_name"] = world.get_region(int(place["region"])).name
+		front["towns_lived"] = places.size()
 		on.append(place)
 	if on.is_empty():
 		return
@@ -80,21 +86,53 @@ static func get_since(places: Array[Dictionary]) -> int:
 
 # What all the player's towns know and did, for WorldWars.
 static func gather(places: Array[Dictionary]) -> Dictionary:
-	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}, "kin": {}}
+	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}, "kin": {}, "lived": {}, "let_go": {}}
 	# The world's towns live beside its wars where the first town began with them (WorldTowns).
 	facts["living"] = places.any(func(place: Dictionary) -> bool: return WorldTowns.is_on(place["city"]))
 	for place: Dictionary in places:
-		var front: Dictionary = (place["city"] as City).defense.front
-		var region: int = int(front["region"])
-		facts["guarded"][region] = mini(int(front["from"]), int(facts["guarded"].get(region, 1 << 30)))
-		facts["fates"].merge(front["fates"])
-		for given: String in ["plans", "pacts", "grudges", CrownMarriage.KIN]:
-			facts[given].merge(front.get(given, {}))
-		if front.has("own"):
-			facts["founded"].append(front["own"])
-		for key: String in front["help"]:
-			facts["help"][key] = int(facts["help"].get(key, 0)) + int(front["help"][key])
+		add_part(facts, get_part(place["city"]))
+		for part: Dictionary in (place["city"] as City).defense.front.get(LEFT, []):
+			add_part(facts, part)
 	return facts
+
+# One town's part in them.
+static func get_part(city: City) -> Dictionary:
+	var front: Dictionary = city.defense.front
+	var part: Dictionary = {"region": int(front["region"]), "from": int(front["from"]), "until": FOREVER}
+	for given: String in GIVEN + ["help", "own"]:
+		if front.has(given):
+			part[given] = front[given]
+	if TakenTown.is_lived(city):
+		part["id"] = TakenTown.get_id(city)
+		part["people"] = city.product_lines[TakenTown.KEY]["people"]
+	return part
+
+static func add_part(facts: Dictionary, part: Dictionary) -> void:
+	(facts["guarded"].get_or_add(int(part["region"]), []) as Array).append([int(part["from"]), int(part["until"])])
+	for given: String in GIVEN:
+		facts[given].merge(part.get(given, {}))
+	if part.has("own"):
+		facts["founded"].append(part["own"])
+	for key: String in part.get("help", {}):
+		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
+	if part.has("id"):
+		(facts["lived"].get_or_add(int(part["id"]), {}) as Dictionary).merge(part["people"], true)
+		if int(part["until"]) < FOREVER:
+			(facts["let_go"].get_or_add(int(part["id"]), []) as Array).append(int(part["until"]))
+
+# A town stops being the player's. What it did still happened, so the seat keeps its part.
+static func hand_over(city: City, seat: City, broke_away: bool) -> void:
+	if city.defense.front.is_empty() or seat.defense.front.is_empty():
+		return
+	var year: int = int(seat.defense.front["year"])
+	TakenTown.note_people(city, year)
+	var part: Dictionary = get_part(city).duplicate(true)
+	part["until"] = year
+	part["broke_away"] = broke_away
+	var left: Array = seat.defense.front.get_or_add(LEFT, [])
+	left.append(part)
+	left.append_array(city.defense.front.get(LEFT, []))
+	seat.defense.front["since"] = mini(int(seat.defense.front["since"]), int(city.defense.front["since"]))
 
 # The borders as they stand: every year done, and what has already changed hands in this one.
 static func get_owners(world: WorldMapData, places: Array[Dictionary], year: int) -> Dictionary:
@@ -114,6 +152,8 @@ static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) ->
 
 # The year turns, or a town has fallen: the map, the news, and whom each nation fights this year.
 static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int) -> void:
+	for place: Dictionary in on:
+		TakenTown.note_people(place["city"], year)
 	var state: Dictionary = get_owners(world, on, year)
 	WorldWars.draw(world, state["owners"])
 	WorldTowns.draw(world, state)
@@ -141,6 +181,11 @@ static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dicti
 			city.nation["foe"] = {} if foe == null else {"id": foe.id, "name": foe.name}
 		var was: int = int((front["was"] as Dictionary).get("id", -1))
 		front["can_rise"] = was >= 0 and (OwnNation.is_own(world.get_kingdom(was)) or WorldWars.get_border(world, state["owners"], was, own).has(int(front["region"])))
+		if OwnNation.is_ruled(city) and OwnNation.is_seat(city) and state.has("towns"):
+			var lived: Array[int] = []
+			for other: Dictionary in on:
+				lived.append(TakenTown.get_id(other["city"]))
+			TakenTown.note_held(city, world, state, lived)
 		if OwnNation.is_ruled(city):
 			front["neighbours"] = world.kingdoms.filter(func(other: WorldMapData.Kingdom) -> bool: return other.id != own and not WorldWars.get_border(world, state["owners"], own, other.id).is_empty()).map(func(other: WorldMapData.Kingdom) -> Dictionary: return {"id": other.id, "name": other.name, "might": WorldWars.get_strength(state, other.id, year) * EconomyBalance.WAR_HOME_GROUND / OwnNation.get_bare_strength(state, own, year)})
 			front["open"] = not WorldWars.get_open_land(world, state["owners"], own).is_empty()

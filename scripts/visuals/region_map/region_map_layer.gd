@@ -44,7 +44,15 @@ static func draw_blob(canvas: CanvasItem, center: Vector2, radius: Vector2, colo
 	for i in range(sides):
 		var angle: float = TAU * i / sides
 		points[i] = center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y)
-	canvas.draw_colored_polygon(points, color)
+	draw_convex(canvas, points, color)
+
+# A shape with no dents, as a fan from its first corner. draw_colored_polygon works out the triangles itself, and can't
+# for something small thousands of tiles from the map's origin, where a town the player took may stand.
+static func draw_convex(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	var fan: PackedInt32Array = PackedInt32Array()
+	for corner in range(1, points.size() - 1):
+		fan.append_array([0, corner, corner + 1])
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), fan, points, PackedColorArray([color]))
 
 static func rotated_rect(center: Vector2, half: Vector2, angle: float) -> PackedVector2Array:
 	var axis: Vector2 = Vector2(cos(angle), sin(angle))

@@ -103,11 +103,15 @@ func test_guarded_land() -> bool:
 			taken = entry
 			break
 	var region: int = int(taken["region"])
-	var facts: Dictionary = {"guarded": {region: 0}, "fates": {}, "help": {}}
+	var facts: Dictionary = {"guarded": {region: [[0, TownFront.FOREVER]]}, "fates": {}, "help": {}}
 	var state: Dictionary = WorldWars.replay(world, 0, int(taken["year"]) + 1, facts)
 	_check(state["owners"][region] == WorldWars.get_founding_owners(world)[region] and (state["threats"] as Dictionary).has(region), "land with a town in it is threatened, not taken")
 	facts["fates"]["%d:%d" % [int(taken["year"]), region]] = int(taken["by"])
 	_check(WorldWars.replay(world, 0, int(taken["year"]) + 1, facts)["owners"][region] == int(taken["by"]), "until the town falls")
+	facts = {"guarded": {region: [[int(taken["year"]) + 1, TownFront.FOREVER]]}, "fates": {}, "help": {}}
+	_check(WorldWars.replay(world, 0, int(taken["year"]) + 1, facts)["owners"][region] == int(taken["by"]), "a town that came later doesn't undo what happened before it")
+	facts["guarded"][region] = [[0, int(taken["year"])]]
+	_check(WorldWars.replay(world, 0, int(taken["year"]) + 1, facts)["owners"][region] == int(taken["by"]), "and one that has left no longer holds its land")
 	return true
 
 func threat_from(key: String, kind: String = "war") -> Dictionary:

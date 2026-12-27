@@ -38,6 +38,8 @@ const ROOFS_POWER: float = 0.45
 # behind the first, trodden yards, and the loose rock carried off for its walls.
 const DENSE_FROM: int = 150
 const STEP: float = 0.5
+# How far a quarter marked out on water looks for its shore, in rings 2.5 tiles apart.
+const CENTER_RINGS: int = 18
 
 # --- Pictures: cell numbers in the atlas (TownQuartersLayer bakes them in this order) ---
 const HOUSE_VARIANTS: int = 4
@@ -254,11 +256,13 @@ func can_build(point: Vector2, clears_rock: bool = false) -> bool:
 func is_dense(index: int) -> bool:
 	return int(quarters[index]["roofs"]) >= DENSE_FROM
 
-# Dry open ground near where the quarter was marked out.
+# Dry open ground near where the quarter was marked out: farther off the more of it is sea.
 func find_center(wanted: Vector2) -> Vector2:
 	var best: Vector2 = wanted
 	var best_score: float = INF
-	for ring: int in 6:
+	for ring: int in CENTER_RINGS:
+		if ring > 5 and best_score < 60.0:
+			break
 		for turn: int in maxi(1, ring * 6):
 			var point: Vector2 = wanted + Vector2.from_angle(TAU * turn / maxf(1.0, ring * 6.0)) * ring * 2.5
 			var score: float = ring * 1.5
