@@ -18,6 +18,8 @@ extends RefCounted
 
 const FOUNDING_OWNERS: String = "founding_owners"
 static var _neighbours: Dictionary = {}
+# The last history worked out, to go on from: a game centuries old asks for it several times a year.
+static var _told: Dictionary = {}
 
 # --- The land ------------------------------------------------------------------------------------------------
 
@@ -67,11 +69,21 @@ static func get_capital_region(world: WorldMapData, kingdom: WorldMapData.Kingdo
 # last year only.
 static func replay(world: WorldMapData, since: int, until: int, facts: Dictionary) -> Dictionary:
 	var state: Dictionary = {"owners": get_founding_owners(world), "founding": get_founding_owners(world), "log": [], "threats": {}, "foes": {}, "facts": facts, "nations": {}, "people": {}}
+	var founding_people: Dictionary = WorldTowns.get_founding_people(world)
+	for settlement: WorldMapData.Settlement in world.settlements:
+		state["people"][settlement.region_id] = int(state["people"].get(settlement.region_id, 0)) + int(founding_people[settlement.id])
+	var living: bool = facts.get("living", false)
+	if living:
+		WorldTowns.begin(world, state)
+	var from: int = since
+	if living and _told.get("world", 0) == world.get_instance_id() and int(_told["since"]) == since and int(_told["until"]) <= until and int(_told["kingdoms"]) == world.kingdoms.size() and int(_told["facts"]) == hash_facts(facts, int(_told["until"])):
+		from = int(_told["until"])
+		state = (_told["state"] as Dictionary).duplicate(true)
+		state["facts"] = facts
+	state["nations"] = {}
 	for kingdom: WorldMapData.Kingdom in world.kingdoms:
 		state["nations"][kingdom.id] = NationCoin.describe(world.world_seed, kingdom)
-	for settlement: WorldMapData.Settlement in world.settlements:
-		state["people"][settlement.region_id] = int(state["people"].get(settlement.region_id, 0)) + settlement.population
-	for year in range(since, until):
+	for year in range(from, until):
 		state["threats"] = {}
 		state["foes"] = {}
 		# Home to the player's nation only once it is founded, or the wars before it would come out differently.
@@ -80,7 +92,24 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 				state["founding"][int(own["region"])] = int(own["id"])
 		fight_year(world, state, year)
 		apply_fates(state, year)
+		if living:
+			WorldTowns.live_year(world, state, year)
+	if living and until > from:
+		var kept: Dictionary = state.duplicate()
+		kept.erase("facts")
+		_told = {"world": world.get_instance_id(), "since": since, "until": until, "kingdoms": world.kingdoms.size(), "facts": hash_facts(facts, until), "state": kept.duplicate(true)}
 	return state
+
+# What the player's towns had done before a year, as one number: a history is gone on from only while its past is the same.
+static func hash_facts(facts: Dictionary, year: int) -> int:
+	var past: Array = []
+	for part: String in ["fates", "help", "plans", "pacts", "grudges"]:
+		var known: Dictionary = facts.get(part, {})
+		for key: String in known:
+			if int(key.get_slice(":", 0)) < year:
+				past.append([part, key, known[key]])
+	past.sort()
+	return hash([past, facts.get("guarded", {}), (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
 
 static func apply_fates(state: Dictionary, year: int) -> void:
 	for key: String in state["facts"].get("fates", {}):

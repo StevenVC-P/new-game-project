@@ -81,6 +81,8 @@ static func get_since(places: Array[Dictionary]) -> int:
 # What all the player's towns know and did, for WorldWars.
 static func gather(places: Array[Dictionary]) -> Dictionary:
 	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}}
+	# The world's towns live beside its wars where the first town began with them (WorldTowns).
+	facts["living"] = places.any(func(place: Dictionary) -> bool: return WorldTowns.is_on(place["city"]))
 	for place: Dictionary in places:
 		var front: Dictionary = (place["city"] as City).defense.front
 		var region: int = int(front["region"])
@@ -106,12 +108,15 @@ static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) ->
 	for place: Dictionary in on:
 		if (place["city"] as City).defense.front.has("own"):
 			OwnNation.add_kingdom(world, (place["city"] as City).defense.front["own"])
-	WorldWars.draw(world, WorldWars.get_founding_owners(world) if on.is_empty() else get_owners(world, on, year)["owners"])
+	var state: Dictionary = {"owners": WorldWars.get_founding_owners(world)} if on.is_empty() else get_owners(world, on, year)
+	WorldWars.draw(world, state["owners"])
+	WorldTowns.draw(world, state)
 
 # The year turns, or a town has fallen: the map, the news, and whom each nation fights this year.
 static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int) -> void:
 	var state: Dictionary = get_owners(world, on, year)
 	WorldWars.draw(world, state["owners"])
+	WorldTowns.draw(world, state)
 	for place: Dictionary in fallen:
 		change_crown(place["city"], world, world.get_kingdom(int((place["city"] as City).defense.front["fell"])), place["position"])
 	var foes: Dictionary = WorldWars.replay(world, get_since(on), year + 1, gather(on))["foes"]
@@ -128,7 +133,9 @@ static func turn(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dicti
 					news.push_front(WorldWars.describe(world, entry))
 				else:
 					news.append(WorldWars.describe(world, entry))
-		front["news"] = news.slice(0, 4)
+		if state.has("towns"):
+			news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year)
+		front["news"] = news.slice(0, 5)
 		if own >= 0:
 			var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))
 			city.nation["foe"] = {} if foe == null else {"id": foe.id, "name": foe.name}

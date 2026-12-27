@@ -1052,7 +1052,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				defining.append(CultureValues.get_display_name(value_id))
 			var lines: Array = [
 				"%d people, %s." % [household.total_population, household.family_trade],
-				"They hold to %s." % (", ".join(defining) if not defining.is_empty() else "the ways of the region"),
+				"They %shold to %s." % ["came %s, and " % WorldTowns.get_origin(city, household) if WorldTowns.get_origin(city, household) != "" else "", ", ".join(defining) if not defining.is_empty() else "the ways of the region"],
 				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
 			lines.append(get_table_line(city))
 			# POL1e: where their work and their values meet the town's, after the line on their ways.
