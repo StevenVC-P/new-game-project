@@ -42,6 +42,8 @@ Owner, 2026-12-25: players should be able to test their world views in the game,
 | Merchant lord, commune and march with luck dealt again, 30 | How far luck alone moves a town |
 | Commune with each of the three companies, 30 | How far the founders move it |
 
+Each view runs its realm by the road that suits it: march and strong office by conquest; merchant lord, guild and provider by trade; the other five by culture.
+
 | Mark | Passes if |
 |---|---|
 | A town shows who led it | The view is guessed from towns on the other nine worlds at least 5 times in 10 |
