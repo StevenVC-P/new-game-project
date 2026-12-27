@@ -3084,6 +3084,8 @@ const NAME_BASE: float = 35.0
 const NAME_NOBODY_COMES: float = 30.0
 const NAME_FAMILIES_A_YEAR: float = 0.2
 const NAME_FULL_ROADS: float = 1.4
+# How a realm's draw grows with its towns: two draw a third more than one between them, sixteen three times as many.
+const NAME_REALM_REACH: float = 0.4
 # The part of the way it moves in a month toward what the town deserves: up slowly, down fast.
 const NAME_RISES: float = 0.08
 const NAME_FALLS: float = 0.33
