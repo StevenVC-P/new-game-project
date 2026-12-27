@@ -48,6 +48,8 @@ var left_out: PackedStringArray = []
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
+var cards_this_season: int = 0
+var worst_day: Dictionary = {}
 var by_season: Array = []
 var livings: Dictionary = {}
 var hungry_days: int = 0
@@ -216,20 +218,30 @@ func live(world_seed: int) -> void:
 		acts[kind] = int(acts.get(kind, 0)) + 1
 		acts_this_season += 1
 	for day in range(years * Calendar.DAYS_PER_YEAR):
+		var asked_before: int = main._decisions_seen
+		var parts_before: Dictionary = DayRunner.total.duplicate() if DayRunner.noting else {}
 		var from: int = Time.get_ticks_usec()
 		main.run_simulation_day()
 		var took: float = float(Time.get_ticks_usec() - from) / 1000.0
 		day_ms += took
+		if DayRunner.noting and took > slowest_ms:
+			worst_day = {"day": day % Calendar.DAYS_PER_YEAR, "parts": {}}
+			for named: String in DayRunner.total:
+				worst_day["parts"][named] = float(DayRunner.total[named]) - float(parts_before.get(named, 0.0))
 		slowest_ms = maxf(slowest_ms, took)
-		if main.pause_for_new_decision():
+		# The season's own save may have looked first (main.save_the_season), so the count is compared, not the answer.
+		main.pause_for_new_decision()
+		if main._decisions_seen > asked_before and asked_before >= 0:
 			pauses_this_season += 1
+			cards_this_season += main._decisions_seen - asked_before
 		var towns: Array[City] = get_towns()
 		for town: City in towns:
 			family_days += town.households.size()
 			hungry_days += town.households.filter(func(h: Household) -> bool: return h.short_today).size()
 		if str(main.world_calendar.get_current_season()) != season:
 			season = str(main.world_calendar.get_current_season())
-			by_season.append([pauses_this_season, acts_this_season])
+			by_season.append([pauses_this_season, acts_this_season, cards_this_season])
+			cards_this_season = 0
 			pauses_this_season = 0
 			acts_this_season = 0
 		if watch_work and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and not towns[0].households.is_empty():
@@ -255,9 +267,11 @@ func live(world_seed: int) -> void:
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
+	var cards: Array = by_season.map(func(one: Array) -> int: return one[2])
+	cards.sort()
 	for part: Dictionary in RealmTelling.tell(get_towns()):
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 # One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
 func report_work(town: City, day: int) -> void:
@@ -294,6 +308,10 @@ func report(year: int, world_seed: int) -> void:
 		names.sort_custom(func(a: String, b: String) -> bool: return DayRunner.total[a] > DayRunner.total[b])
 		for named: String in names.slice(0, 16):
 			print("[PART] year %d %-46s %6.2f ms a day, worst %7.1f" % [int(line["year"]), named, float(DayRunner.total[named]) / Calendar.DAYS_PER_YEAR, float(DayRunner.worst[named])])
+		var on_it: Dictionary = worst_day.get("parts", {})
+		var dearest: Array = on_it.keys()
+		dearest.sort_custom(func(a: String, b: String) -> bool: return on_it[a] > on_it[b])
+		print("[WORST] year %d, day %s, %.0f ms: %s" % [int(line["year"]), worst_day.get("day", ""), slowest_ms, ", ".join(dearest.slice(0, 12).map(func(named: String) -> String: return "%s %.0f" % [named, on_it[named]]))])
 		DayRunner.total.clear()
 		DayRunner.worst.clear()
 	if watch_flows and not get_towns().is_empty():
