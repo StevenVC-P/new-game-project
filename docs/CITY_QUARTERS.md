@@ -23,6 +23,17 @@ Couples and newcomers the core has no home for. Until a side is opened they wait
 
 Once there are quarters, the first ground holds 48 families in comfort. Past that a few a month move out: first those with no workplace, then the newest of a trade the old town has plenty of. Office-holders and the keepers of a craft's ways stay. So the families the player knows by name stay few enough to know.
 
+## Families of note
+
+Owner's suggestion, 2026-12-26: powerful or wealthy families should still show in a city. `QuarterHouses`:
+
+- **Kin.** A family that leaves the old town keeps its line. Each quarter counts its homes of the lines the town knows, and they thrive and die out with the quarter, so a founder's name can come to be hundreds of homes. They count toward a great family (`GreatFamilies`).
+- **Voices.** A quarter of 60 families or more brings one of its own forward: one grown rich where a trade keeps its homes well, or one its neighbours trust where none does. It takes a house in the old town and is lived in full, as every named family is. The rich hold eight times what their neighbours do, **taken from what those neighbours hold**, and buy a house if none is empty.
+- **What it means for the player.** A quarter's feeling follows its voice's, a twentieth of the way each month. Petition, family and quarter cards say whom a family speaks for. So answering one family can turn a thousand.
+- **No protection.** One that comes down in the world speaks for nobody, and may have to leave the old town.
+
+**Who lives here** (`TownDemographics.get_card`, top of the Families page) counts everyone by work, age, home and belief from founding day, in the same words at eight families and at a hundred thousand people. Past a hundred families it gives shares.
+
 ## What limits a city
 
 - **Ground.** Fields spread outward as more families farm a side. What they grow is eaten by the haul home: most by cart, least by water. A town without a river or harbour stops growing far sooner than one with.
@@ -42,6 +53,7 @@ A quarter is counts, so where its homes stand is worked out for drawing only (`Q
 
 - `tests/quarter_plan_validation.gd`: no two quarters or homes share ground, nothing stands on the core or in the river, homes keep their places. Pictures: `tests/visual/quarters_capture.gd`.
 
+- `tests/quarter_houses_validation.gd`: a voice rises with nobody and nothing made up, its quarter follows it, and it can fall.
 - `tests/town_quarters_validation.gd`: folding conserves; the same seed plays the same; nobody and nothing appears or vanishes in a month but by a named cause.
 - `tests/sim/quarter_snap.gd`: a town lived on for three years against the same families folded into a quarter, beside the same town with its luck dealt again.
 

@@ -64,6 +64,13 @@ func make_town(river: bool, deal: int) -> City:
 		for good: String in ["wood", "tools", "clothing"]:
 			town.add_resource(good, 40, "test")
 			TownLedger.set_share(household, good, 40)
+		# Sixteen lines of three homes, two of each line in the first quarter.
+		household.origin_household_id = index % 16
+	town.influence.enabled = true
+	town.social.set_enabled(true)
+	ProductLines.turn_on(town)
+	for index: int in 16:
+		town.add_building(Building.new(-1, Building.BUILDING_HOUSE, Vector2i(index * 3, 0)))
 	return town
 
 func grow(river: bool, deal: int) -> void:
@@ -86,6 +93,7 @@ func grow(river: bool, deal: int) -> void:
 			TownLaws.act(town, {"do": "leave"})
 		QuarterLife.advance_month(town)
 		GreatWorks.advance_month(town)
+		GreatFamilies.advance_month(town)
 		if not GreatWorks.get_notices(town).is_empty():
 			var work: Array = GreatWorks.get_best(town)
 			GreatWorks.act(town, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
@@ -116,7 +124,12 @@ func report(town: City, river: bool, deal: int, month: int, worst: int) -> void:
 	for good: String in town.quarters["prices"]:
 		prices[good] = snappedf(town.quarters["prices"][good], 0.01)
 	var hauls: Dictionary = QuarterLife.get_hauls(town)
+	var voices: Dictionary = QuarterHouses.get_table(town, "voices")
+	print("[NOTE] year %d: %d quarters, %d with a voice (%d rich), %d ever rose, %d fell; old town %d families; of note: %s" % [month / 12, TownQuarters.get_list(town).size(), voices.size(), voices.values().filter(func(voice: Dictionary) -> bool: return voice["how"] == QuarterHouses.RICH).size(), count_told(town, "took a house"), count_told(town, "came down"), town.households.size(), ", ".join(TownDemographics.get_leading(town))])
 	print("[GROW] %s" % JSON.stringify({"river": river, "deal": deal, "month": month, "people": TownQuarters.get_people(town), "quarters": TownQuarters.get_list(town).size(), "work": work, "rung": snappedf(rung / families, 0.01), "born": tale["born"], "died": tale["died"], "came": tale["came"], "left": tale["left"], "prices": prices, "haul_e": snappedf(hauls["e_fields"], 0.01), "haul_n": snappedf(hauls["n_fields"], 0.01), "worst_ms": worst / 1000, "goods": get_stores(town), "ill": QuarterTroubles.get_ill(town).size(), "laws": TownLaws.get_book(town).map(func(law: Dictionary) -> String: return "%s@%d" % [law["id"], int(law["day"]) / Calendar.DAYS_PER_YEAR]) + GreatWorks.get_list(town).map(func(work: Dictionary) -> String: return "%s@%d-%d" % [work["id"], int(work["begun"]) / Calendar.DAYS_PER_YEAR, int(work["done"]) / Calendar.DAYS_PER_YEAR])}, "", false))
+
+func count_told(town: City, words: String) -> int:
+	return town.settlement.get_chronicle_lines().filter(func(line: String) -> bool: return line.contains(words)).size()
 
 func get_stores(town: City) -> Dictionary:
 	var held: Dictionary = {}

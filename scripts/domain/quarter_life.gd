@@ -59,11 +59,13 @@ static func advance_quarter(city: City) -> void:
 	if index >= list.size():
 		move_out(city, rng)
 		arrive(city, now["hauls"], now["outlook"], rng, tale)
+		tale["risen"] = QuarterHouses.advance_month(city, int(now["index"]))
 		city.quarters["last"] = tale
 		city.quarters.erase("month")
 		return
 	var quarter: Dictionary = list[index]
 	now["next"] = index + 1
+	var before: int = int(TownQuarters.count_quarter(quarter)["families"])
 	for livelihood: String in quarter["cohorts"]:
 		live(city, quarter["cohorts"][livelihood], tale)
 	raise_homes(city, quarter, rng, tale)
@@ -73,6 +75,7 @@ static func advance_quarter(city: City) -> void:
 		leave(quarter["cohorts"][livelihood], rng, tale)
 	change_work(quarter, now["hauls"], now["outlook"], rng, tale, TownLaws.get_factor(city, "craft_moves"))
 	QuarterTroubles.advance(city, quarter, rng, tale)
+	QuarterHouses.live_kin(city, quarter, before, rng)
 
 static func note(tale: Dictionary, table: String, good: String, amount: float) -> void:
 	tale[table][good] = float((tale[table] as Dictionary).get(good, 0.0)) + amount

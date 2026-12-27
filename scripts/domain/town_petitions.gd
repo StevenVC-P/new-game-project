@@ -942,6 +942,9 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		if household == null and int(record["household"]) != NO_HOUSEHOLD:
 			continue
 		var card: Dictionary = describe(city, record, household)
+		var speaks: String = QuarterHouses.describe(city, household)
+		if speaks != "":
+			(card["lines"] as Array).append(speaks)
 		var buttons: Array = []
 		for index in range((ANSWERS[str(record["kind"])] as Array).size()):
 			var choice: String = ANSWERS[str(record["kind"])][index]

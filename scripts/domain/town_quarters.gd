@@ -270,14 +270,15 @@ static func read_household(city: City, household: Household) -> Dictionary:
 static func fold(city: City, household: Household, quarter: Dictionary, livelihood: String = "") -> void:
 	var into: String = livelihood if livelihood != "" else get_livelihood(city, household)
 	var part: Dictionary = read_household(city, household)
+	QuarterHouses.note_kin(city, household, quarter)
 	DaughterTown.leave(city, household)
 	merge(get_cohort(quarter, into), part)
 
 # A family of a cohort made a household again, with nothing of its own invented. The caller finds it a home.
-static func unfold(city: City, quarter: Dictionary, livelihood: String, rng: RandomNumberGenerator) -> Household:
+static func unfold(city: City, quarter: Dictionary, livelihood: String, rng: RandomNumberGenerator, from_stage: int = -1) -> Household:
 	var cohort: Dictionary = get_cohort(quarter, livelihood)
 	var held: int = count_families(cohort)
-	var part: Dictionary = split(cohort, 1, rng)
+	var part: Dictionary = split(cohort, 1, rng, from_stage)
 	if count_families(part) == 0:
 		return null
 	for value: String in part["values"].keys():
@@ -464,15 +465,10 @@ static func leave_old_town(city: City) -> Array[Household]:
 	if not is_open(city) or over <= 0:
 		return gone
 	var trades: Dictionary = {}
-	var movers: Array = []
 	for household: Household in city.households:
-		var holding: Building = FamilyInitiative.get_holding(city, household)
 		var livelihood: String = get_livelihood(city, household)
 		trades[livelihood] = int(trades.get(livelihood, 0)) + 1
-		if not is_needed(city, household):
-			movers.append([0 if holding == null else 1, -household.id, household, livelihood])
-	movers.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
-	for mover: Array in movers:
+	for mover: Array in get_movers(city):
 		if gone.size() >= ceili(over / EconomyBalance.QUARTER_CORE_LEAVES):
 			break
 		if mover[0] == 1 and int(trades[mover[3]]) <= EconomyBalance.QUARTER_CORE_SAME:
@@ -485,8 +481,17 @@ static func leave_old_town(city: City) -> Array[Household]:
 		fold(city, household, quarter)
 	return gone
 
+# Those who could leave, readiest first: [0 without a workplace or 1 with, order, household, livelihood].
+static func get_movers(city: City) -> Array:
+	var movers: Array = []
+	for household: Household in city.households:
+		if not is_needed(city, household):
+			movers.append([0 if FamilyInitiative.get_holding(city, household) == null else 1, -household.id, household, get_livelihood(city, household)])
+	movers.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	return movers
+
 static func is_needed(city: City, household: Household) -> bool:
-	if household == TownRegard.get_speaker(city) or household == TownSteward.get_keeper(city) or not CraftWays.get_held(city, household).is_empty():
+	if not QuarterHouses.get_spoken_for(city, household).is_empty() or household == TownRegard.get_speaker(city) or household == TownSteward.get_keeper(city) or not CraftWays.get_held(city, household).is_empty():
 		return true
 	return TownLaws.get_book(city).any(func(law: Dictionary) -> bool: return int(law["keeper"]) == household.id) or GreatWorks.get_list(city).any(func(work: Dictionary) -> bool: return not GreatWorks.is_done(work) and int(work["master"]) == household.id)
 
@@ -560,6 +565,9 @@ static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	var fever: String = QuarterTroubles.describe(city, quarter)
 	if fever != "":
 		lines.append(fever)
+	var voice: String = QuarterHouses.describe_voice(city, quarter)
+	if voice != "":
+		lines.append(voice)
 	var homeless: int = maxi(0, int(count["families"]) - int(quarter["homes"]))
 	if int(quarter["homes"]) >= get_room(city):
 		lines.append("There is no room for another home." if homeless == 0 else "There is no room for another home, and %d families share one." % homeless)

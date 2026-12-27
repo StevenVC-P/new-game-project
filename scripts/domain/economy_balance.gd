@@ -2710,6 +2710,19 @@ const QUARTER_BIRTHS: float = 1.2
 const QUARTER_WEDS: float = 0.08
 const QUARTER_WEDS_OUTSIDER: float = 0.02
 const QUARTER_OLD_END: float = 0.03
+# Families of note (QuarterHouses). A quarter this large brings one forward about every year and a half it has none; one
+# grown rich holds so many times what its neighbours do, and never more than this part of all they hold.
+const QUARTER_VOICE_FAMILIES: int = 60
+const QUARTER_VOICE_CHANCE: float = 0.055
+const QUARTER_RICHES: float = 8.0
+const QUARTER_RICHES_MOST: float = 0.1
+# The part of all it has that it gives for a house in the old town when none stands empty.
+const QUARTER_HOUSE_PRICE: float = 0.25
+# How far a quarter's feeling moves toward its voice's in a month.
+const QUARTER_VOICE_PULL: float = 0.05
+# The luck of a line's homes in a quarter, a month, and how much readier the town is to look to a name it knows.
+const QUARTER_KIN_TURN: float = 0.004
+const QUARTER_KIN_NAME: float = 4.0
 
 # Troubles of size (QuarterTroubles). A quarter of QUARTER_CROWDED families has fever about one year in seven; it kills
 # a few in a hundred each month it runs. Tuned so a city without laws stops growing in the tens of thousands.

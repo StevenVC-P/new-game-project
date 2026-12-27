@@ -121,12 +121,18 @@ static func advance_month(city: City) -> void:
 
 static func watch_lines(city: City, lines: Dictionary) -> void:
 	for line: int in lines:
-		if (lines[line] as Array).size() >= EconomyBalance.GREAT_HOMES and not get_known(city).has(line):
+		var homes: int = (lines[line] as Array).size() + QuarterHouses.count_kin(city, line)
+		if get_known(city).has(line):
+			continue
+		if QuarterHouses.is_voice_line(city, line):
 			own_table(city, "known")[str(line)] = city.construction.day
-			city.settlement.record("great_%d" % line, "There were now %d homes of %s, and the town began to reckon with them as one" % [(lines[line] as Array).size(), name_line(city, line)])
+		elif homes >= EconomyBalance.GREAT_HOMES:
+			own_table(city, "known")[str(line)] = city.construction.day
+			city.settlement.record("great_%d" % line, "There were now %d homes of %s, and the town began to reckon with them as one" % [homes, name_line(city, line)])
 	for line: int in get_known(city):
-		# A great family is remembered as one until it is down to a single home.
-		if (lines.get(line, []) as Array).size() >= 2:
+		# A great family is remembered as one until it is down to a single home, or has none left in the old town.
+		var here: int = (lines.get(line, []) as Array).size()
+		if here >= 2 or here == 1 and (QuarterHouses.count_kin(city, line) > 0 or QuarterHouses.is_voice_line(city, line)):
 			continue
 		own_table(city, "known").erase(str(line))
 		for key: String in get_table(city, "feuds").keys():
@@ -346,6 +352,10 @@ static func get_card(city: City, line: int) -> Dictionary:
 	var character: Dictionary = get_character(city, line)
 	var trade: String = get_trade(city, line)
 	var lines: Array = ["Homes: %s." % ", ".join(homes.slice(0, 6).map(func(h: Household) -> String: return FamilyNames.get_head(city, h)))]
+	for household: Household in homes:
+		var speaks: String = QuarterHouses.describe(city, household)
+		if speaks != "":
+			lines.append("%s: %s" % [FamilyNames.get_head(city, household), speaks])
 	if trade != "":
 		lines.append("Most at the %s's trade." % FamilyInitiative.describe_type(trade, false))
 	if not (character["holds"] as Array).is_empty():
@@ -361,4 +371,8 @@ static func get_card(city: City, line: int) -> Dictionary:
 	elif may != "" and not get_table(city, "rights").has(may):
 		var others: Array = city.households.filter(func(h: Household) -> bool: return city.get_lineage_origin_id(h) != line)
 		buttons.append({"text": "Right to the %s: %d for, %d against" % [FamilyInitiative.describe_type(may, false), others.filter(func(h: Household) -> bool: return get_view(h) > 0).size(), others.filter(func(h: Household) -> bool: return get_view(h) < 0).size()], "action": {"action": "train", "give_right": line}})
-	return {"kind": "card", "title": TownHalls.capitalize(name_line(city, line)), "tag": "%d homes, %d people" % [homes.size(), people], "lines": lines, "buttons": buttons, "columns": 1, "muted": [] if buttons.is_empty() or right != "" else ["With the right, no other family may take the trade up; the community is paid each month. If they fall short, so does the town."]}
+	var kin: int = QuarterHouses.count_kin(city, line)
+	var tag: String = "%d %s, %d people" % [homes.size(), "home" if homes.size() == 1 else "homes", people]
+	if kin > 0:
+		tag = "%d homes, %d of them in the quarters" % [homes.size() + kin, kin]
+	return {"kind": "card", "title": TownHalls.capitalize(name_line(city, line)), "tag": tag, "lines": lines, "buttons": buttons, "columns": 1, "muted": [] if buttons.is_empty() or right != "" else ["With the right, no other family may take the trade up; the community is paid each month. If they fall short, so does the town."]}

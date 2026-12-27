@@ -49,6 +49,20 @@ What made games alike on 2026-12-26: founders all one mixture; no weather or bad
 
 **Tests of play.** Scripted players get a temperament (cautious, bold, careless), a change of course midway, a choice of site, and three roads (trade, conquest, culture). Each balance change runs the two or three views it touches and one it shouldn't, by land. Each milestone from M1 runs all ten views on the same three kinds of land, and the same towns with luck dealt again. M6 plays whole campaigns. Difference is measured in kind (trades, who owns what, beliefs, troubles met, looks, the order of events), and counts only beyond luck, which alone moves a town about 30 people at year 8. A way of playing may fail if its player could see why; one that wins everywhere is a fault too.
 
+## Small and early, then deeper
+
+Owner's suggestion, 2026-12-26 (not an order): bring every system in early and small, and let it deepen as the player's world grows. So each system still to come names its founding-day form, or says why it has none.
+
+| System | With eight families | In a city |
+|---|---|---|
+| Who lives here | One card counting the named families by work, age, home and belief | The same card, counting the quarters too |
+| Families of note | A founder's line and its homes | Lines with homes across the quarters; voices who speak for thousands |
+| Inheritance (M4) | A couple takes its share of the home's goods | Fortunes divided or kept whole, by what the family believes |
+| Debt (M4) | One family owes another for food | Quarters in debt, lenders, laws on lending |
+| Neighbours (M5) | Founders have kin and a debt back home | Peoples, crowns and rivals |
+| Office (M6) | Someone speaks for the camp | Governors and ruling houses |
+| Coin and a mint | Not at first: families barter until trade brings coin | The realm's own coin, and trust in it |
+
 ## Milestones
 
 Each ends with a full gate and a playable Windows build.

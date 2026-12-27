@@ -19,14 +19,20 @@ static func build(context: Dictionary) -> Array:
 		content += 1 if household.contentment > 0 else 0
 		wanting += 1 if household.ambition != "" else 0
 		leaving += 1 if HouseholdMigration.is_considering_departure(household) else 0
-	blocks.append({"kind": "heading", "text": "Families", "note": "%d families · %d people" % [city.households.size(), city.get_total_population()]})
+	# Everyone first, then the families the player knows by name.
+	var everyone: Dictionary = TownDemographics.get_card(city)
+	if not everyone.is_empty():
+		blocks.append(everyone)
+	var is_city: bool = TownQuarters.get_families(city) > 0
+	blocks.append({"kind": "heading", "text": "Families of the old town" if is_city else "Families", "note": "%d families" % city.households.size()})
 	var summary: Array[String] = ["%d content" % content, "%d wanting something" % wanting]
 	if leaving > 0:
 		summary.append("%d thinking of leaving" % leaving)
 	blocks.append({"kind": "text", "text": ", ".join(summary) + ".", "muted": true})
 	if HomeLadder.is_on(city):
-		var counts: Array[int] = HomeLadder.count_rungs(city)
-		blocks.append({"kind": "text", "text": "%d settlers, %d established, %d prosperous. A home climbs a rung after a season with all it needs, and slips back after a season without." % [counts[0], counts[1], counts[2]], "muted": true})
+		blocks.append({"kind": "text", "text": "A home climbs a rung after a season with all it needs, and slips back after a season without.", "muted": true})
+	if is_city:
+		blocks.append({"kind": "text", "text": "Those in the quarters are counted by what they do and believe (Community page). The families of note among them take a house here.", "muted": true})
 	if city.households.is_empty():
 		blocks.append({"kind": "text", "text": "No families live here.", "muted": true})
 	blocks.append({"kind": "gap", "size": 4.0})
@@ -82,8 +88,11 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 	if brief != "":
 		muted.append(sentence(brief))
 	# In the list a family is its work, the one thing that presses on it, and its temper; the rest opens with a click.
+	var speaks: String = QuarterHouses.describe(city, household)
 	if not focused:
 		lines = [lines[0], get_pressing(city, household, wants)]
+	if speaks != "":
+		lines.append(speaks)
 	var card: Dictionary = {"kind": "card", "title": city.get_household_label(household.id), "tag": "%d %s" % [household.total_population, "person" if household.total_population == 1 else "people"], "lines": lines, "muted": muted, "selected": focused, "action": {"action": "focus_household", "household": household.id}}
 	if tone != "":
 		card["tone"] = tone
