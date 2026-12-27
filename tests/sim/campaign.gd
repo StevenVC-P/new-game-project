@@ -265,7 +265,7 @@ func count_people() -> int:
 func report(year: int, world_seed: int) -> void:
 	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
-		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
+		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	if DayRunner.noting:
 		var names: Array = DayRunner.total.keys()
@@ -347,11 +347,47 @@ func lead_the_realm(towns: Array[City], day: int, picker: RandomNumberGenerator,
 				note.call("keeper")
 		elif town != towns[0] and KeeperClaims.accept(town):
 			note.call("claim_heard")
+		hear_governor(town, note)
 	var seat: City = towns[0]
 	if road != "culture" and OwnNation.get_bar(seat) == "" and OwnNation.declare(seat, "iron"):
 		note.call("nation")
 	if OwnNation.is_seat(seat):
 		rule_the_nation(seat, day / Calendar.DAYS_PER_MONTH, note)
+
+# With several towns, a loyal keeper is set over those around it. What a governor asks for is given, except by one who
+# means to hold the land themselves; and one about to leave finds its towns let off their dues.
+func hear_governor(town: City, note: Callable) -> void:
+	if Governors.can_govern(town) and (town.realm["near"] as Array).size() >= 2 and float(TownSteward.get_loyalty(town, TownSteward.get_keeper(town))["score"]) >= 0.0:
+		Realm.act(town, {"do": "govern"})
+		note.call("governor")
+	if not Governors.is_governor(town):
+		return
+	var state: Dictionary = town.realm[Governors.KEY]
+	if state.has("asked"):
+		Realm.act(town, {"do": "govern_no" if road == "conquest" else "govern_yes"})
+		note.call("governor_answered")
+	var ask: String = Governors.GENTLE if int(state["breaking"]) > 0 or road == "culture" else (Governors.FULL if road == "conquest" else Governors.FAIR)
+	if str(state["ask"]) != ask:
+		Realm.act(town, {"do": "govern_ask", "ask": ask})
+		note.call("governor_asked")
+
+# Steps a law on to the value wanted, as the card's button does.
+func set_law(seat: City, part: String, value: String, note: Callable) -> void:
+	var coming: Dictionary = seat.nation.get("coming", {})
+	var policy: Dictionary = coming["policy"] if not coming.is_empty() else NationPolicy.get_policy(seat)
+	var steps: int = posmod((OwnNation.LAWS[part] as Array).find(value) - (OwnNation.LAWS[part] as Array).find(policy[part]), (OwnNation.LAWS[part] as Array).size())
+	for step: int in range(steps):
+		OwnNation.change_law(seat, part)
+	if steps > 0:
+		note.call("law_%s_%s" % [part, value])
+
+# A conqueror pays for wars in light coin and mends it in peace; the others keep theirs whole.
+func mind_the_mint(seat: City, note: Callable) -> void:
+	var at_war: bool = road == "conquest" and OwnNation.is_at_war(seat)
+	set_law(seat, "weight", "light" if at_war else "full", note)
+	set_law(seat, "mint", "plentiful" if at_war else "steady", note)
+	if NationMint.recall(seat):
+		note.call("coin_recalled")
 
 func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: Callable) -> bool:
 	for leader: Household in DaughterTown.get_leaders(home):
@@ -371,6 +407,7 @@ func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: 
 	return false
 
 func rule_the_nation(seat: City, month: int, note: Callable) -> void:
+	mind_the_mint(seat, note)
 	for key: String in ForeignAffairs.get_crowns(seat):
 		var crown: Dictionary = ForeignAffairs.get_crown(seat, int(key))
 		if not (crown["ask"] as Dictionary).is_empty():
