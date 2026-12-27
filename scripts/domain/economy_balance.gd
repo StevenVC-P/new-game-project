@@ -3077,12 +3077,13 @@ const STALLS_KEEPS_DAYS: int = 1800
 const AIM_SETTLES: float = 2.0
 
 # --- What is said of a town (GoodName; docs/M1_BALANCE.md, section 13) -------------------------------------------
-# Out of 100. A new town is a rumour; at 30 nobody sets out for it, and each point above that is a fifth of a family a
-# year, so a middling town draws seven, about what every town drew before, and one people tell their children of twelve.
+# Out of 100. A new town is a rumour; at 35 nobody sets out for it, and each point above that is a quarter of a family a
+# year, so a middling town draws six or seven, about what every town drew before, and one people tell their children of
+# thirteen.
 const NAME_AT_FIRST: float = 45.0
 const NAME_BASE: float = 35.0
-const NAME_NOBODY_COMES: float = 30.0
-const NAME_FAMILIES_A_YEAR: float = 0.2
+const NAME_NOBODY_COMES: float = 35.0
+const NAME_FAMILIES_A_YEAR: float = 0.25
 const NAME_FULL_ROADS: float = 1.4
 # How a realm's draw grows with its towns: two draw a third more than one between them, sixteen three times as many.
 const NAME_REALM_REACH: float = 0.4
