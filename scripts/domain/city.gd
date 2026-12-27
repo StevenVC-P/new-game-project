@@ -1223,10 +1223,12 @@ func run_workplaces() -> Array:
 func open_work() -> void:
 	TownFuel.hold(self)
 	_notes[ProductLines.TARGETS] = {}
+	_notes[FamilyMarket.USE_TODAY] = {}
 
 func close_work() -> void:
 	TownFuel.let_go(self)
 	_notes.erase(ProductLines.TARGETS)
+	_notes.erase(FamilyMarket.USE_TODAY)
 
 func work_places(some: Array) -> void:
 	for building: Building in some:
@@ -1274,6 +1276,8 @@ func close_day() -> void:
 	ForeignAffairs.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
 	TownCommissions.advance_day(self)
+	# The month turns before the day's count goes up, and mustn't read this day's figure: a loaded town hasn't one.
+	_notes.erase(TownFuel.FUEL_RESERVE_AHEAD)
 
 func update_worker_counts():
 	update_shelter_counts()

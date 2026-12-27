@@ -206,16 +206,15 @@ static func get_glut_pace(city: City, building: Building) -> float:
 		return 1.0
 	return 1.0 - (1.0 - pace) * OutsideDemand.get_enough_part(city, BuildingTiers.get_base_type(building.type)) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
 
-# What the town will use of a good over GLUT_DAYS, counted once a day: every workplace of the trade asks, and a count goes
-# over them all. The first to ask today sets it, before or after a load alike.
+# What the town will use of a good over GLUT_DAYS. While the workplaces work it is counted once (City.open_work): every
+# workplace of the trade asks, and a count goes over them all. Any other time it is counted afresh, or a town saved and
+# loaded since would find another figure than one that wasn't.
 const USE_TODAY: String = "season_use"
 
 static func get_season_use(city: City, good: String) -> float:
-	var kept: Array = city._notes.get(USE_TODAY, [-1, {}])
-	if int(kept[0]) != city.construction.day:
-		kept = [city.construction.day, {}]
-		city._notes[USE_TODAY] = kept
-	var uses: Dictionary = kept[1]
+	if not city._notes.has(USE_TODAY):
+		return FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
+	var uses: Dictionary = city._notes[USE_TODAY]
 	if not uses.has(good):
 		uses[good] = FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
 	return float(uses[good])

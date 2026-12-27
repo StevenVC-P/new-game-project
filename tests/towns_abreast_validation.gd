@@ -13,6 +13,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
+	test_borrowed_trades_are_filled()
 	test_same_towns_either_way()
 	test_nothing_waits_on_nothing()
 	test_nothing_new_is_shared()
@@ -61,7 +62,9 @@ func found(index: int) -> City:
 	return city
 
 # As main.gd lays out a day: the month's turn, the day, and each town's end of it. Slices of `ms`, or whole days for 0.
-func live(ms: float) -> Array:
+# reload: at each month's end every town is saved and loaded, as a player who quits that evening would, in the bytes a
+# save file holds (SaveStore): the text form puts dictionaries in another order.
+func live(ms: float, reload: bool = false) -> Array:
 	var towns: Array = range(TOWNS).map(found)
 	for day: int in range(DAYS):
 		var runner: DayRunner = DayRunner.new()
@@ -74,6 +77,8 @@ func live(ms: float) -> Array:
 			runner.add([city.get_last_parts])
 		while not runner.is_idle():
 			runner.run(-1 if ms <= 0.0 else Time.get_ticks_usec() + int(ms * 1000.0))
+		if reload and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
+			towns = towns.map(func(city: City) -> City: return GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city)))))
 	return towns.map(func(city: City) -> String: return JSON.stringify(GameState.capture_city(city)))
 
 func test_same_towns_either_way() -> void:
@@ -86,10 +91,27 @@ func test_same_towns_either_way() -> void:
 	var abreast: Array = live(0.0)
 	print("[ABREAST] %d towns, %d days: %d ms one after another, %d ms abreast" % [TOWNS, DAYS, took, Time.get_ticks_msec() - began])
 	var sliced: Array = live(2.0)
+	var reloaded: Array = live(0.0, true)
 	for index: int in range(TOWNS):
 		_check(abreast[index] == in_turn[index], "town %d comes out the same lived abreast" % index)
 		_check(sliced[index] == in_turn[index], "town %d comes out the same lived abreast a slice at a time" % index)
+		_check(reloaded[index] == in_turn[index], "town %d comes out the same saved and loaded at every month's end: %s" % [index, differ(in_turn[index], reloaded[index])])
 	_check(in_turn[0] != in_turn[1], "the towns are not all one town")
+
+# Where two towns first part, for the message.
+func differ(first: String, second: String) -> String:
+	for at: int in range(mini(first.length(), second.length())):
+		if first[at] != second[at]:
+			return "...%s | %s" % [first.substr(maxi(0, at - 160), 200), second.substr(maxi(0, at - 20), 60)]
+	return ""
+
+func test_borrowed_trades_are_filled() -> void:
+	DayRunner.fill_tables()
+	var filled: int = LineSpecialties._reach.size()
+	for trade: String in EconomyBalance.LINE_STANDS_FOR:
+		for specialty: String in LineSpecialties.get_all(trade):
+			LineSpecialties.get_goods(trade, specialty)
+	_check(LineSpecialties._reach.size() == filled, "nothing is added to what every town reads once they are living")
 
 func test_nothing_waits_on_nothing() -> void:
 	var runner: DayRunner = DayRunner.new()
