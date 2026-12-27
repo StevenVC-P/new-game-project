@@ -1186,10 +1186,9 @@ const VALUE_IN_GRAIN: Dictionary = {
 	# C3a (IronLine): bar iron, worth five tools in upkeep less the smith's work. Only ever held under
 	# the meta "c3_iron", so the stores' temptation elsewhere is unchanged.
 	"iron": 30.0,
-	# C3b (IronLine): a basket of ore and a charcoal, each about a wood's worth of work; held only under
-	# the meta "c3_iron_line".
+	# C3b (IronLine): a basket of ore, about a wood's worth of work, and a charcoal, which four wood go into.
 	"ore": 4.0,
-	"charcoal": 4.0,
+	"charcoal": 7.0,
 }
 const TRADER_WANTS: Array[String] = ["food", "wood", "tools", "stone_blocks", "bricks", "carved_goods"]
 const TRADER_OFFERS: Array[String] = ["food", "wood", "tools", "stone_blocks", "wool"]
@@ -1752,7 +1751,7 @@ const LINE_RECIPES: Dictionary = {
 		{"good": "ploughs", "level": 2, "inputs": {"beams": 1, "iron": 1}, "yield": 2}, {"good": "ploughs", "level": 2, "inputs": {"beams": 1}},
 		{"good": "carts", "level": 3, "inputs": {"planks": 2, "iron": 1}, "yield": 2}, {"good": "carts", "level": 3, "inputs": {"planks": 2}},
 		{"good": "boats", "level": 3, "inputs": {"planks": 2, "pitch": 1}, "yield": 2}, {"good": "boats", "level": 3, "inputs": {"planks": 3}}, {"good": "carved_goods", "level": 3, "inputs": {"wood": 1, "tools": 1}},
-		{"good": "buckets", "level": 3, "inputs": {"planks": 1, "iron": 1}, "yield": 4}, {"good": "buckets", "level": 3, "inputs": {"planks": 1}, "yield": 2}, {"good": "lacquerware", "level": 3, "inputs": {"planks": 1, "resin": 1}, "yield": 2}, {"good": "treenware", "level": 3, "inputs": {"wood": 1}}, {"good": "mats", "level": 3, "inputs": {"straw": 2}},
+		{"good": "buckets", "level": 3, "inputs": {"planks": 1, "iron": 1}, "yield": 10}, {"good": "buckets", "level": 3, "inputs": {"planks": 1}, "yield": 2}, {"good": "lacquerware", "level": 3, "inputs": {"planks": 1, "resin": 1}, "yield": 2}, {"good": "treenware", "level": 3, "inputs": {"wood": 1}}, {"good": "mats", "level": 3, "inputs": {"straw": 2}},
 		{"good": "shields", "level": 2, "inputs": {"planks": 2, "leather": 1}, "yield": 2}, {"good": "shields", "level": 2, "inputs": {"planks": 2}}, {"good": "ballistas", "level": 3, "inputs": {"beams": 3, "rope": 3, "iron": 2}},
 		{"good": "catapults", "level": 3, "inputs": {"beams": 5, "rope": 4, "iron": 2}}, {"good": "rams", "level": 3, "inputs": {"beams": 4, "rope": 1, "iron": 1}}],
 	"stoneworks": [{"good": "cut_stone", "level": 1, "inputs": {"stone_blocks": 1}}, {"good": "paving_stones", "level": 2, "inputs": {"stone_blocks": 1}, "yield": 2}, {"good": "millstones", "level": 2, "inputs": {"stone_blocks": 3}},
@@ -1990,13 +1989,14 @@ const CRAFT_WINTER_WEIGHT: float = 0.75
 const CRAFT_DRAWN_WEIGHT: float = 0.75
 const CRAFT_VALUE_WEIGHT: float = 0.4
 const LINE_TRADER_EXTRA_KINDS: int = 2
-# Worth in grain, for dividing work's worth and for traders.
+# Worth in grain, for dividing work's worth and for traders. A good is worth at least what goes into it at these
+# prices, or no family would make it (FamilyMarket.inputs_outworth; product_lines_validation checks).
 const LINE_VALUE_IN_GRAIN: Dictionary = {
-	"logs": 2.0, "planks": 3.0, "beams": 4.0, "bark": 1.0, "straw": 0.5, "baskets": 3.0, "casks": 6.0, "furniture": 12.0, "carts": 20.0, "boats": 20.0, "ploughs": 18.0, "pitch": 5.0, "potash": 5.0,
-	"hides": 3.0, "furs": 10.0, "leather": 6.0, "tallow": 2.0, "candles": 4.0, "soap": 6.0, "milk": 1.0, "flour": 1.3, "ale": 3.0, "salt": 5.0, "glass": 14.0, "glazed_ware": 9.0,
-	"flax": 2.0, "linen": 8.0, "rope": 5.0, "fine_cloth": 16.0, "iron_tools": 45.0, "steel": 45.0, "weapons": 45.0, "metalware": 12.0, "copper": 8.0, "tin": 14.0, "coal": 3.0, "bronze": 18.0, "bronze_tools": 28.0, "millstones": 15.0,
+	"logs": 2.0, "planks": 3.0, "beams": 4.0, "bark": 1.0, "straw": 0.5, "baskets": 3.0, "casks": 5.0, "furniture": 12.0, "carts": 20.0, "boats": 20.0, "ploughs": 18.0, "pitch": 5.0, "potash": 5.0,
+	"hides": 3.0, "furs": 10.0, "leather": 6.0, "tallow": 2.0, "candles": 4.0, "soap": 6.0, "milk": 1.0, "flour": 1.1, "ale": 3.0, "salt": 5.0, "glass": 14.0, "glazed_ware": 9.0,
+	"flax": 2.0, "linen": 8.0, "rope": 5.0, "fine_cloth": 16.0, "iron_tools": 45.0, "steel": 48.0, "weapons": 45.0, "metalware": 12.0, "copper": 8.0, "tin": 14.0, "coal": 3.0, "bronze": 18.0, "bronze_tools": 28.0, "millstones": 15.0,
 	"cider": 3.0, "honey": 5.0, "wine": 8.0, "fine_wool": 9.0, "felt": 9.0, "oxen": 60.0, "horses": 90.0, "resin": 6.0, "lamp_oil": 4.0, "fur_coats": 24.0, "bows": 15.0, "sand": 0.5, "grindstones": 8.0, "buckets": 4.0, "lacquerware": 16.0, "treenware": 3.0, "mats": 2.0, "fine_ware": 18.0, "nails": 4.0, "cutlery": 16.0, "jewellery": 40.0, "blankets": 10.0, "sailcloth": 12.0, "nets": 7.0, "tailored_clothes": 20.0, "paper": 5.0, "books": 30.0, "shoes": 8.0, "harness": 16.0, "honey_cakes": 5.0,
-	"spears": 13.0, "shields": 8.0, "arrows": 1.5, "crossbows": 35.0, "padded_armour": 22.0, "leather_armour": 22.0, "helmets": 18.0, "mail": 75.0, "plate_armour": 120.0, "ballistas": 110.0, "catapults": 125.0, "rams": 65.0,
+	"spears": 13.0, "shields": 8.0, "arrows": 1.5, "crossbows": 35.0, "padded_armour": 25.0, "leather_armour": 22.0, "helmets": 18.0, "mail": 75.0, "plate_armour": 120.0, "ballistas": 110.0, "catapults": 125.0, "rams": 65.0,
 }
 # Arms, armour and engines (TownArms): the kind of each, what one adds to the guard of whoever carries it
 # (0: it only besieges), the share of the store that wears out in a year, and how many a town keeps to sell
@@ -2827,3 +2827,46 @@ const WORK_FELT: float = 0.6
 const WORK_USE: float = 0.4
 const WORK_WALLS_GUARD: int = 8
 const WORK_BUILDERS: Array[String] = ["mason_yard", "stonecutter", "quarry", "stoneworks", "brickworks", "woodcutter"]
+
+# --- The living world (WorldPeoples, WorldTowns; docs/LIVING_WORLD.md) ---
+# Regions to a people's homeland, how many peoples a world has, how many values one is known for, and how strongly.
+const PEOPLE_REGIONS: int = 5
+const PEOPLES_LEAST: int = 4
+const PEOPLES_MOST: int = 12
+const PEOPLE_VALUES: int = 4
+const PEOPLE_LEAN: int = 3
+# World units over the sea that ships still trade, and that count as one long walk for a family leaving home.
+const WORLD_SEA_REACH: float = 900.0
+const WORLD_WALK: float = 220.0
+# How far weather moves a year's crop either way, and what a crown's poor year takes from it.
+const WORLD_WEATHER: float = 0.13
+const WORLD_POOR_YEAR: float = 0.08
+# The most a region's climate swings its crop over a century or two, either way.
+const WORLD_CLIMATE: float = 0.38
+# Who leaves in a year for a greater town near by, with a good road to it.
+const WORLD_CITY_DRAWS: float = 0.009
+# What a town's trades add to what it can live on, how they grow in a good year for each neighbour to sell to, and fall.
+const WORLD_CRAFT_FEEDS: float = 0.5
+const WORLD_CRAFT_GROWS: float = 0.012
+const WORLD_CRAFT_FALLS: float = 0.04
+# The part of its spare food a town sells.
+const WORLD_SELLS: float = 0.7
+const WORLD_GROWTH: float = 0.013
+# For each part of its food a town lacks: who dies, who leaves. Told from this much short.
+const WORLD_HUNGER_KILLS: float = 0.25
+const WORLD_HUNGER_MOVES: float = 0.6
+const WORLD_HUNGER_TOLD: float = 0.06
+# Fever's chance in a year for a town of ten thousand; the most it and a sack take.
+const WORLD_FEVER: float = 0.02
+const WORLD_FEVER_MOST: float = 0.18
+const WORLD_SACK_MOST: float = 0.2
+# Of those who leave, the part who find another town. The rest are on the roads.
+const WORLD_FIND_A_HOME: float = 0.7
+# A hungry place this small empties; after so many years, each year has this chance in a hundred that people from a
+# neighbour of at least so many settle it again.
+const WORLD_EMPTY_BELOW: float = 180.0
+const WORLD_VILLAGE: float = 2000.0
+const WORLD_GIVES_UP: float = 0.7
+const WORLD_EMPTY_YEARS: int = 6
+const WORLD_RESETTLE_PERCENT: int = 12
+const WORLD_SENDS_FROM: float = 1500.0

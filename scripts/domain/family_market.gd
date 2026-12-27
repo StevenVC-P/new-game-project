@@ -226,13 +226,16 @@ const META_WORTH: String = "market_worth"
 static func is_worth_on(city: City) -> bool:
 	return has_part(city, META_WORTH) and is_on(city)
 
-static func inputs_outworth(city: City, output: String, inputs: Dictionary) -> bool:
+# `yields`: how many of the good the inputs make at once. Food put by is counted at what keeping it costs:
+# what goes into the smokehouse or the cheese press would have spoiled.
+static func inputs_outworth(city: City, output: String, inputs: Dictionary, yields: int = 1) -> bool:
 	if inputs.is_empty() or not is_worth_on(city):
 		return false
 	var cost: float = 0.0
 	for input: String in inputs.keys():
-		cost += TownMarket.get_price(city, input) * float(inputs[input])
-	return cost > maxf(TownMarket.get_price(city, output), TownMarket.get_base_price(output))
+		if output != "food" or not (input in ["food", "milk"]):
+			cost += TownMarket.get_price(city, input) * float(inputs[input])
+	return cost > maxf(TownMarket.get_price(city, output), TownMarket.get_base_price(output)) * float(yields)
 
 # --- The community's store comes to market (C1b, meta "community_market"; docs/MARKET_MODEL.md) -----
 # Under the shared compact the community holds most of a town's goods, and workshops drew them free, so

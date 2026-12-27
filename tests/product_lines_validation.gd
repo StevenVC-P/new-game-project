@@ -25,7 +25,7 @@ const TESTS: Array[String] = [
 	"test_levels_limit_the_goods",
 	"test_specialties",
 	"test_families_choose_what_to_become",
-	"test_enough_is_enough",
+	"test_goods_are_worth_making", "test_dear_wood_is_felled_not_burned", "test_enough_is_enough",
 	"test_families_specialise",
 	"test_specialised_buildings_are_built",
 	"test_taken_in_trades_turn_over",
@@ -256,6 +256,40 @@ func test_families_choose_what_to_become() -> bool:
 	for good: String in ["casks", "buckets", "planks", "beams", "furniture", "lacquerware", "carts", "ploughs", "boats", "treenware", "carved_goods", "baskets", "mats", "shields", "ballistas"]:
 		city.resources[good] = 5000
 	_check(LineSpecialties.choose(city, family, set_up[1]).is_empty(), "and with all of it in store there is nothing to become")
+	return true
+
+# At plain prices every good can be made at a gain, by one of its ways. Carving is the exception: it uses up a tool,
+# and waits until tools are cheap (FamilyMarket.inputs_outworth).
+func test_goods_are_worth_making() -> bool:
+	var ways: Dictionary = {}
+	for trade: String in EconomyBalance.LINE_RECIPES:
+		for recipe: Dictionary in ProductLines.get_recipes(trade):
+			var output: String = ProductLines.get_output_key(recipe)
+			var cost: float = 0.0
+			for input: String in recipe["inputs"]:
+				if output != "food" or not (input in ["food", "milk"]):
+					cost += TownMarket.get_base_price(input) * float(recipe["inputs"][input])
+			var good: String = str(recipe["good"])
+			ways[good] = bool(ways.get(good, false)) or cost <= TownMarket.get_base_price(output) * float(recipe.get("yield", 1))
+	var dear: Array = ways.keys().filter(func(good: String) -> bool: return not ways[good] and good != "carved_goods")
+	_check(dear.is_empty(), "goods worth less than what goes into them: %s" % str(dear))
+	return true
+
+# A family never gives its day to a good the worth rule then refuses. With wood dear, a woodcutter fells.
+func test_dear_wood_is_felled_not_burned() -> bool:
+	for dear: bool in [true, false]:
+		var set_up: Array = bench("woodcutter", 2, {"wood": 200})
+		var city: City = set_up[0]
+		var building: Building = set_up[1]
+		city.set_meta(FamilyMarket.META, true)
+		city.set_meta(FamilyMarket.META_WORTH, true)
+		city.market_prices["wood"] = 5.0 if dear else 1.0
+		city.market_prices["potash"] = 5.0
+		city.market_prices["pitch"] = 5.0
+		city.market_prices["charcoal"] = 7.0
+		var recipe: Dictionary = ProductLines.choose_recipe(city, building)
+		_check(recipe.is_empty() == dear, "wood %s: the woodcutter would make %s" % ["dear" if dear else "cheap", str(recipe)])
+		_check(ProductLines.take_day(city, building) != dear, "wood %s: its day" % ("dear" if dear else "cheap"))
 	return true
 
 func test_enough_is_enough() -> bool:
