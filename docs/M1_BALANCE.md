@@ -364,3 +364,12 @@ Careful was the bigger of the two in 12 of 24 worlds, which is a coin toss. No w
 - The same name bears on who comes to a city's quarters.
 
 **The scripted leaders:** one who would levy now asks first when asking would bring a quarter of what is wanted. The careful merchant lord levied wood about five times a game, which is why it was trusted less than the careless one, who never did.
+
+**First look, on used worlds 161 to 172.** On the best of ten sites, as in every measure above, led towns grew two thirds larger than before (506 people against 292), and careful was still level with careless: 506 against 496 in the middle world, bigger in 7 of 12. That was a third failure of the same check, so the next premise was tested: *the best site of ten is a fair place to judge care.* It isn't. Such a town holds four to six months of food whoever leads it, and there is nothing for care to prevent. On the first land that isn't deadly, which is what line 3 asks about, careful had 709 people against 480, was bigger in 8 of 12, and its families were hungry half as often (1.03% of days against 2.19%). In the same step a town's homes began to count by how the average one lives; before, any town with six established homes had full marks.
+
+**The mark, set before any run:** worlds 251 to 274, unused, trade road, eight years, **the first site that isn't deadly** (`--site=any`), the same three players. It passes if
+1. careful has at least a quarter more people than careless in the middle world, and is the bigger of the two in at least 16 of 24;
+2. the careful player's first town lives in at least 22 of 24;
+3. the town left alone is smaller than the careful realm in at least 22 of 24.
+
+Hunger, deaths and trust are reported beside it. Easy land staying easy is allowed: land is never made fair.
