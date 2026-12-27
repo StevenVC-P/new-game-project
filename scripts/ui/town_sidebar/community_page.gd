@@ -37,6 +37,8 @@ static func build(context: Dictionary) -> Array:
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
 	blocks.append_array(TownCharter.get_blocks(city))
+	blocks.append_array(CitySay.get_blocks(city))
+	blocks.append_array(CityBread.get_blocks(city))
 	blocks.append_array(TownLaws.get_blocks(city))
 	blocks.append_array(GreatWorks.get_blocks(city))
 	# In a town someone keeps for the player, who keeps it and how it stands with them come first.

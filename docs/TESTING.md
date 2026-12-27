@@ -495,5 +495,6 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
 - `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
 - `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.
+- `tests/city_say_validation.gd`: who has a say in a city, a quarter that rises over it, and where a great city's bread comes from. `tests/sim/city_growth.gd --laws=best --say=<way> --bread=<way>` lives a century of each.
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

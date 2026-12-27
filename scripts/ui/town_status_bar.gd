@@ -27,7 +27,7 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var resources: Dictionary = city.resources
 	var households: int = TownQuarters.get_town_families(city)
 	var people: int = TownQuarters.get_town_people(city)
-	chips.append({"icon": "people", "text": "%d · %d" % [households, people], "color": COLOR_OK, "tooltip": ["%d households, %d people" % [households, people]]})
+	chips.append({"icon": "people", "text": "%s · %s" % [TakenTown.format_people(households), TakenTown.format_people(people)], "color": COLOR_OK, "tooltip": ["%s households, %s people" % [TakenTown.format_people(households), TakenTown.format_people(people)]]})
 	# Food in days at today's rate, coloured by the town's own food pressure.
 	var food: Dictionary = city.get_pressure_summary()["food"]
 	var food_days: int = int(floor(float(food["values"]["days_stored"])))

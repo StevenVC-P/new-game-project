@@ -28,9 +28,13 @@ static func advance_month(city: City) -> void:
 	var laws: Dictionary = TownLaws.get_factors(city)
 	laws["wares"] = float(laws["wares"]) * GreatWorks.get_factor(city, "wares")
 	laws["learning"] = GreatWorks.get_factor(city, "learning")
+	laws["work"] = float(laws["work"]) * CityBread.get_factor(city, "work")
+	laws["heard"] = CitySay.get_mean_heard(city)
+	laws["say"] = CitySay.is_on(city)
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		for livelihood: String in quarter["cohorts"]:
 			work(city, quarter, livelihood, hauls, tale, laws)
+	CityBread.advance_month(city)
 	deal(city)
 	trade_with_core(city)
 	city.quarters["month"] = {"index": month, "next": 0, "hauls": hauls, "outlook": get_outlook(city, hauls), "tale": tale}
@@ -166,6 +170,7 @@ static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dic
 	# Work without a sound tool goes slower, and a hungry family works less.
 	made *= 1.0 if TownQuarters.get_goods(cohort, "tools") > 0.0 or livelihood == "tools" else 0.7
 	made *= 1.0 if int(cohort["hungry"]) == 0 else 0.8
+	made *= CitySay.get_work_factor(cohort) if laws.get("say", false) else 1.0
 	made *= float(laws.get("work", 1.0)) * (float(laws.get("cloth", 1.0)) if livelihood == "cloth" else float(laws.get("wares", 1.0)) if livelihood == "crafts" else 1.0)
 	var wood_each: float = float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0))
 	if wood_each > 0.0:
@@ -175,6 +180,8 @@ static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dic
 	var good: String = EconomyBalance.QUARTER_MAKES[livelihood]
 	note(tale, "made", good, made)
 	var dues: float = made * TownCompact.get_rate(city, good) * EconomyBalance.QUARTER_DUES
+	if laws.get("say", false):
+		dues = minf(made, dues * CitySay.get_dues_factor(city, quarter, livelihood, float(laws["heard"])) * (CityBread.get_factor(city, "dues") if good == "food" else 1.0))
 	TownQuarters.add_goods(cohort, good, made - dues)
 	city.quarters["chest"][good] = float((city.quarters["chest"] as Dictionary).get(good, 0.0)) + dues
 	cohort["skill"] = float(cohort["skill"]) + (1.0 - skill) * 0.02 * float(laws.get("learning", 1.0)) * float(families)
@@ -431,7 +438,7 @@ static func live(city: City, cohort: Dictionary, tale: Dictionary) -> void:
 	cohort["cold"] = int(cohort["cold"]) + 1 if float(met["wood"]) < FED else 0
 	var hardship: float = float(HouseholdMigration.HARDSHIP_SHORTAGE_POINTS) * clampf((1.0 - float(met["food"])) * 3.0, 0.0, 1.0) + float(EconomyBalance.COLD_HARDSHIP_POINTS) * clampf((1.0 - float(met["wood"])) * 3.0, 0.0, 1.0)
 	if hardship <= 0.0:
-		hardship = -float(HouseholdMigration.HARDSHIP_RECOVERY_POINTS) * TownLaws.get_factor(city, "ease") * GreatWorks.get_factor(city, "ease")
+		hardship = -float(HouseholdMigration.HARDSHIP_RECOVERY_POINTS) * TownLaws.get_factor(city, "ease") * GreatWorks.get_factor(city, "ease") * CityBread.get_factor(city, "ease")
 	cohort["hardship"] = maxf(0.0, float(cohort["hardship"]) + hardship * float(families))
 	var reached: float = 0.0
 	if float(met["food"]) >= FED and float(met["wood"]) >= FED:
@@ -750,7 +757,7 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		homeless += maxf(0.0, float(int(TownQuarters.count_quarter(quarter)["families"]) - int(quarter["homes"])))
 	var appeal: float = plenty * clampf(1.0 - 4.0 * homeless / float(families), 0.0, 1.0) * (0.4 + 0.3 * rung / float(families))
-	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals"))
+	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals"))
 	var quarter: Dictionary = TownQuarters.get_roomiest(city)
 	if coming == 0 or QuarterTroubles.is_shut(city, quarter):
 		return

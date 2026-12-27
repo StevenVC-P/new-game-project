@@ -48,6 +48,31 @@ Conduit, bridge, walls, great shrine, great granary, college, quay. This also ch
 
 A town left to its own leaders makes the law its families most want and begins the work they most want (`TownRule`).
 
+## Who has a say (`CitySay`)
+
+What a city of ten thousand asks that no smaller town does. One leader can't hear everyone, so somebody sits for the rest: nobody (the leader decides alone), the old town's families, the well-off, the crafts' masters, or one from every quarter.
+
+- **Who is heard decides who pays.** What the chest takes shifts from those with a voice to those without. The old families load the quarters and fill the chest; quarters that sit for themselves vote themselves lighter dues.
+- **Belief decides whether it is borne.** People who revere their elders are glad of the same rule that makes equals bar their gates.
+- **Feeling now has weight.** Quarters always had a feeling about the player, and it changed nothing. Bitter ones now work slower and hold back dues, at any size; glad ones work a little harder. In a town too small for a council the feeling only fades.
+- **A quarter bitter for half a year bars its gates** and asks for another way. The player grants it, opens the chest to buy time, or sends the watch in: people die, and with too few guards the quarter wins. Ignored, it takes its seats.
+- **Those who sit help or hinder the keeping of laws**, as they feel about them.
+- **Deciding alone wears out.** The larger the city, the worse one leader hears it.
+
+## The city's bread (`CityBread`)
+
+What a great city of a hundred thousand asks: each ring of quarters farms farther out and brings home less, so who answers for its bread? Its own fields (nobody), merchants paid out of the chest with what the crafts make, the realm's other towns, or the chest by right. Merchants' bread competes with great works, the realm's costs loyalty, and bread by right draws the poor and leans on growers. It can be settled from the City stage and is asked at the Great City.
+
+| Stage | What is new to decide |
+|---|---|
+| Camp, Hamlet | who joins, what is stored, the charter, first commissions |
+| Village (10 households) | council, standing policies, laws |
+| First quarters | where the town grows, fever and fire |
+| Market Town (1,000) | great works, and where they stand |
+| City (10,000) | who has a say; risings |
+| Great City (100,000) | where its bread comes from |
+| Beside these, by what the player does | second towns and their keepers, governors, a mint, a nation, treaties and wars |
+
 ## Checks
 
-`tests/town_laws_validation.gd` and `tests/great_works_validation.gd`. A century with and without laws: `tests/sim/city_growth.gd --laws=best|none`. Turn either off in a whole world with the metas `no_laws` and `no_works`.
+`tests/town_laws_validation.gd`, `tests/great_works_validation.gd` and `tests/city_say_validation.gd`. A century with and without laws: `tests/sim/city_growth.gd --laws=best|none`. Turn either off in a whole world with the metas `no_laws` and `no_works`.

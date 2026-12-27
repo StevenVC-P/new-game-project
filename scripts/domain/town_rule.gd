@@ -184,7 +184,7 @@ static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Cal
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return []
 	var style: Dictionary = keep_word(city, own_style)
-	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, mind_the_fields, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, mind_the_fields, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
 	if day % 28 == 0:
 		parts.append(trade)
 	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
@@ -204,6 +204,12 @@ static func make_law(city: City, style: Dictionary, note: Callable) -> void:
 	var law: String = TownLaws.get_best(city, style.get("beliefs", {}))
 	TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
 	note.call("law_" + law if law != "" else "law_none")
+
+# Who has a say in a city, a quarter that has risen over it, and where a great city's bread comes from.
+static func settle_the_city(city: City, style: Dictionary, note: Callable) -> void:
+	for done: String in [CitySay.rule(city, style.get("beliefs", {})), CityBread.rule(city, style.get("beliefs", {}))]:
+		if done != "":
+			note.call(done)
 
 static func begin_work(city: City, style: Dictionary, note: Callable) -> void:
 	if GreatWorks.get_notices(city).is_empty():

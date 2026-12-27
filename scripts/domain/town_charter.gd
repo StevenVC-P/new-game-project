@@ -43,7 +43,7 @@ const AIMS: Dictionary = {
 		"felt": {"daring": 0.3, "hopeful": 0.3, "monument_makers": 0.3, "proud": 0.2, "conquerors": 0.2, "simple_living": -0.4, "open_country": -0.3}},
 	"no_one_driven": {"words": "No one will have to leave a home again.", "means": "No family gives up and goes in the year.",
 		"felt": {"close_knit": 0.4, "rooted": 0.3, "peaceable": 0.2, "communal_labor": 0.2, "leave_the_nest": -0.3}},
-	"woods": {"words": "The woods will still be here for our grandchildren.", "means": "Half the timber that stood at the founding still stands.",
+	"woods": {"words": "The woods will still be here for our grandchildren.", "means": "Half the timber that stood around the town at the founding still stands.",
 		"felt": {"forest": 0.3, "open_country": 0.3, "old_ways": 0.2, "ancestral": 0.1, "simple_living": 0.2, "expedient": -0.2, "industrious": -0.1}},
 }
 
@@ -150,13 +150,25 @@ static func feel(city: City, id: String, by: float, others: float, why: String) 
 # --- The year ----------------------------------------------------------------------------------------------
 
 static func take_figures(city: City) -> Dictionary:
-	var timber: int = int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else 0
 	return {
 		"day": city.construction.day, "people": TownQuarters.get_town_people(city), "left": int(city.resources.get("departed_households", 0)),
 		"turned_away": int(city.resources.get("turned_away_households", 0)), "short": int(city.influence.household_short_days),
 		"deaths": city.hardship_deaths.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
-		"timber": int((city.charter.get("start", {}) as Dictionary).get("timber", timber)), "levies": count_levies(city),
+		"stood": int((city.charter.get("start", {}) as Dictionary).get("stood", count_timber(city))), "levies": count_levies(city),
 	}
+
+# What stands round the first store. Counted from the woodcutters' own places, as it once was, half the forest went
+# whenever one of them stopped work, and the families were told their charter was broken.
+static func count_timber(city: City) -> int:
+	if not city.woodland.has_map():
+		return 0
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var timber: int = 0
+	for y: int in range(heart.y - EconomyBalance.CHARTER_WOODS_REACH, heart.y + EconomyBalance.CHARTER_WOODS_REACH + 1):
+		for x: int in range(heart.x - EconomyBalance.CHARTER_WOODS_REACH, heart.x + EconomyBalance.CHARTER_WOODS_REACH + 1):
+			if city.woodland.is_wooded(Vector2i(x, y)):
+				timber += TownWoodland.get_timber(city.woodland.tile_data(Vector2i(x, y)))
+	return timber
 
 static func count_levies(city: City) -> int:
 	return CommonCall.count_calls(city, CommonCall.LEVY)
@@ -257,8 +269,8 @@ static func read(city: City, id: String) -> Dictionary:
 			var gone: int = int(city.resources.get("departed_households", 0)) - int(start.get("left", 0))
 			return {"kept": gone == 0, "now": "no one has gone" if gone == 0 else "%s gave up and went" % TownPetitions.plural(gone, "family", "families")}
 		"woods":
-			var stood: int = int(start.get("timber", 0))
-			var stands: int = int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else stood
+			var stands: int = count_timber(city)
+			var stood: int = int(start.get("stood", stands))
 			return {"kept": stands * 2 >= stood, "now": "%d of every 100 trees that stood still stand" % roundi(100.0 * float(stands) / maxf(1.0, float(stood)))}
 	return {"kept": true, "now": ""}
 

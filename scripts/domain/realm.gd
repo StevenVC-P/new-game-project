@@ -84,7 +84,10 @@ static func live_month(place: Dictionary, seat: Dictionary, governors: Dictionar
 	town.realm["months"] = int(town.realm["months"]) + 1
 	var paid: float = 0.0 if is_refusing(town) else pay(town, seat["city"], SisterTowns.get_days(place, seat), town if Governors.is_governor(town) else governors.get(str((town.realm.get(Governors.UNDER, {}) as Dictionary).get("key", ""))))
 	town.realm["paid"] = float(town.realm.get("paid", 0.0)) + paid
+	var bread: float = 0.0 if is_refusing(town) else CityBread.send(town, seat["city"], SisterTowns.get_days(place, seat))
 	var terms: Array = weigh(town, paid)
+	if bread > 0.0:
+		FamilyInitiative.add(terms, -EconomyBalance.REALM_DUES_FELT * EconomyBalance.BREAD_FROM_TOWNS * bread, "its food goes to feed %s" % (seat["city"] as City).name)
 	town.realm["terms"] = terms
 	town.realm["given"] = 0.0
 	town.realm["bond"] = clampf(get_bond(town) + FamilyInitiative.sum(terms), 0.0, 100.0)
@@ -266,9 +269,10 @@ static func has_just_refused(city: City) -> bool:
 # For the first page (SidebarOverviewPage.get_attention): the seat hears of any town in trouble, the town of its own.
 static func get_warnings(city: City) -> Array[Dictionary]:
 	var news: String = str(city.realm.get("news", ""))
-	if news == "":
-		return Governors.get_warnings(city)
-	return Governors.get_warnings(city) + [{"priority": 92 if is_refusing(city) or not is_held(city) else 70, "title": "Its bond to you is failing" if is_held(city) else "Word from your towns", "lines": [news], "buttons": []}]
+	var warnings: Array[Dictionary] = Governors.get_warnings(city)
+	if news != "":
+		warnings.append({"priority": 92 if is_refusing(city) or not is_held(city) else 70, "title": "Its bond to you is failing" if is_held(city) else "Word from your towns", "lines": [news], "buttons": []})
+	return warnings
 
 # One line for each town, for the regional map (main.gd): "Harrowstead: 34 people, food for 40 days, kept by Edda Harrow, uneasy".
 static func describe_town(city: City) -> String:

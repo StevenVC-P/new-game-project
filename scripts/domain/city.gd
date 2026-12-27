@@ -490,6 +490,7 @@ func age_families(city_index: int) -> void:
 func close_month() -> void:
 	TownLaws.advance_month(self)
 	QuarterLife.advance_month(self)
+	CitySay.advance_month(self)
 	GreatWorks.advance_month(self)
 	update_shelter_counts()
 	update_worker_counts()
@@ -1208,7 +1209,7 @@ func choose_work() -> Array:
 	FocusedAppeal.gather(self)
 	return FamilyInitiative.get_parts(self, [] as Array[ConstructionProject])
 
-const WORKPLACES_A_PART: int = 12
+const WORKPLACES_A_PART: int = 4
 
 func run_workplaces() -> Array:
 	var parts: Array = [open_work]

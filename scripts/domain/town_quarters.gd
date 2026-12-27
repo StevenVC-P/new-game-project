@@ -532,6 +532,10 @@ static func note_waiting(city: City) -> void:
 static func act(city: City, option: Dictionary) -> void:
 	if str(option.get("do", "")) == "open":
 		open(city, str(option.get("side", "")))
+	elif str(option.get("do", "")) == "bread":
+		CityBread.act(city, option)
+	elif str(option.get("do", "")) in ["say", "grant", "chest", "watch"]:
+		CitySay.act(city, option)
 	else:
 		QuarterTroubles.act(city, option)
 
@@ -546,11 +550,12 @@ static func get_blocks(city: City) -> Array:
 
 # On the Overview, when people have nowhere to live.
 static func get_notices(city: City) -> Array[Dictionary]:
+	var asked: Array[Dictionary] = CitySay.get_notices(city) + CityBread.get_notices(city) + QuarterTroubles.get_notices(city)
 	if not is_wanted(city):
-		return QuarterTroubles.get_notices(city)
+		return asked
 	var card: Dictionary = get_opening_card(city)
 	card["priority"] = 72 if get_why_not(city) == "" else 45
-	return QuarterTroubles.get_notices(city) + ([card] as Array[Dictionary])
+	return asked + ([card] as Array[Dictionary])
 
 static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	var count: Dictionary = count_quarter(quarter)
@@ -577,6 +582,9 @@ static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	var voice: String = QuarterHouses.describe_voice(city, quarter)
 	if voice != "":
 		lines.append(voice)
+	var feeling: String = CitySay.describe_feeling(quarter) if CitySay.is_on(city) and not work.is_empty() else ""
+	if feeling != "":
+		lines.append(feeling)
 	var homeless: int = maxi(0, int(count["families"]) - int(quarter["homes"]))
 	if int(quarter["homes"]) >= get_room(city):
 		lines.append("There is no room for another home." if homeless == 0 else "There is no room for another home, and %d families share one." % homeless)
