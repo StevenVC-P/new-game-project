@@ -65,15 +65,10 @@ func test_pending_site_creates_player_city() -> void:
 	_check(main.selected_city_index == 1, "founded city should become selected city")
 	_check(main.current_view == MainScript.VIEW_CITY, "founding should enter city view")
 	_check(main.simulation_clock.is_paused, "a newly founded town should start paused")
-	# Families lead (docs/FAMILIES_LEAD_PLAY.md). The retired builder rules stay in code for tests and
-	# "-- --builder" (docs/archive/BUILDER_DIRECTION.md). The home ladder runs under both.
+	# Families lead (docs/FAMILIES_LEAD_PLAY.md).
 	_check(founded_city.influence.enabled and founded_city.social.enabled and founded_city.hand_method_fallback, "a new town should be one where families lead")
 	_check(HomeLadder.is_on(founded_city) and TownPetitions.is_on(founded_city), "with the home ladder and petitions")
 	_check(main.get_player_city() == founded_city, "the Your town page should apply to the player's town")
-	main.set_families_lead(founded_city, false)
-	_check(not founded_city.influence.enabled and not founded_city.social.enabled and not founded_city.hand_method_fallback and HomeLadder.is_on(founded_city) and not TownPetitions.is_on(founded_city), "the player building the town turns both prototypes and petitions off, and keeps the ladder")
-	main.set_families_lead(founded_city, true)
-	_check(founded_city.influence.enabled and founded_city.social.enabled, "and families lead again when switched back")
 	main.free()
 
 func test_second_player_city_is_prevented() -> void:
@@ -111,22 +106,12 @@ func test_town_rules_page_reports_the_choice() -> void:
 	root.add_child(menu)
 	menu.show_pause()
 	_check(_menu_button(menu, "Your town").disabled, "Your town should wait until there is a town")
-	menu.town_rules = {"name": "Player Town", "families_lead": true}
+	menu.town_rules = {"name": "Player Town"}
 	menu.show_pause()
 	var rules_button: Button = _menu_button(menu, "Your town")
 	_check(not rules_button.disabled, "Your town should open once there is a town")
 	rules_button.pressed.emit()
-	# The builder mode is retired (docs/archive/BUILDER_DIRECTION.md): the page no longer offers it.
-	_check(_menu_button(menu, "You build the town") == null, "it should no longer offer building the town")
 	_check(_menu_button(menu, "Rename the town") != null, "it should offer a new name")
-	# A town saved under the builder rules can switch to families leading.
-	menu.town_rules = {"name": "Player Town", "families_lead": false}
-	menu.show_town_rules()
-	var chosen: Array = []
-	menu.families_lead_chosen.connect(func(on: bool) -> void: chosen.append(on))
-	_check(_menu_button(menu, "You build the town") == null, "nor to a town saved under the builder rules")
-	_menu_button(menu, "Let families lead").pressed.emit()
-	_check(chosen == [true], "switching a builder town to families leading should be reported to the app")
 	menu.free()
 
 # The live button whose text ends with `text` (the page may still hold the previous page's

@@ -82,8 +82,6 @@ func run_all() -> void:
 func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary:
 	var main: Node2D = MainScript.new()
 	main.whole_world = whole_world
-	# Families lead in this town, as in every new town.
-	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = seed

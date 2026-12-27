@@ -147,10 +147,6 @@ var world_map_data: WorldMapData = null
 # after "--" on the command line) to replay one; tests that look up places by name set
 # use_authored_world for the hand-authored planet.
 var world_seed: int = -1
-# New towns found with families leading (docs/FAMILIES_LEAD_PLAY.md). The builder mode is retired
-# (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): "-- --builder" or false still founds one,
-# for development and tests only.
-var families_lead_by_default: bool = true
 # Towns are founded with the whole game (WholeWorld). Tests of one early system turn it off.
 var whole_world: bool = true
 # The game pauses itself when a family brings a petition or the season's council sits
@@ -1454,14 +1450,6 @@ func get_town_in_hand() -> City:
 # Families lead: the influence prototype (families take up and improve their own work) and the
 # household social model (help, hours, land and trust decided by each family) together. Off: the
 # earlier rules, where the player places the work and help is automatic.
-func set_families_lead(town: City, on: bool) -> void:
-	town.influence.enabled = on
-	town.set_hand_method_fallback(on)
-	town.social.set_enabled(on)
-	if on:
-		HomeSites.ensure_starting_land(town)
-	queue_redraw()
-
 func found_player_city_at_pending_site() -> bool:
 	if not can_found_player_city():
 		return false
@@ -1473,23 +1461,15 @@ func found_player_city_at_pending_site() -> bool:
 	FoundingLoad.apply(founded_city, founding_dialog.wagon_load)
 	if is_continuous_region_map():
 		founded_city.global_site = local_to_global_tile(pending_founding_tile)
-	# Families lead (owner, 2026-11-21: docs/FAMILIES_LEAD_PLAY.md), with petitions and councils; the
-	# player builds what the town holds in common. "--builder" founds a town under the retired builder
-	# rules, for development and tests (docs/archive/BUILDER_DIRECTION.md); the menu no longer offers them.
-	var lead: bool = (families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")) and not OS.get_cmdline_user_args().has("--builder")
 	# A player's first town has a founder at their elbow through its first year.
-	if lead and whole_world and not has_player_city():
+	if whole_world and not has_player_city():
 		FirstYearGuide.turn_on(founded_city)
 	cities.append(founded_city)
-	set_families_lead(founded_city, lead)
+	# Families lead (docs/FAMILIES_LEAD_PLAY.md), with petitions and councils.
+	founded_city.influence.enabled = true
+	founded_city.set_hand_method_fallback(true)
+	founded_city.social.set_enabled(true)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
-	# Commissioned commons (C2, TownCommissions), off by default until measured: "-- --commissions"
-	# founds a town with them on, for a playtest.
-	if lead and OS.get_cmdline_user_args().has("--commissions"):
-		founded_city.commissions_enabled = true
-	for argument: String in OS.get_cmdline_user_args():
-		if argument.begins_with("--town-view="):
-			founded_city.influence.town_view = argument.trim_prefix("--town-view=")
 	var founded_city_index: int = cities.size() - 1
 	if not pending_local_map.is_empty():
 		founded_city.site_profile = pending_site_profile
@@ -1500,7 +1480,7 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
-	if lead and whole_world:
+	if whole_world:
 		WholeWorld.turn_on(founded_city)
 		TownWeather.turn_on(founded_city, world_map_data.world_seed if world_map_data != null else founded_city.founding_seed)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
@@ -1704,8 +1684,6 @@ func apply_city_action(option_data: Dictionary) -> void:
 		WagonTrain.act(city, option_data)
 	elif action == "common_woods":
 		CommonWoods.act(city, option_data)
-	elif action == "common_fields":
-		CommonFields.act(city, option_data)
 	elif action == "mood":
 		TownMood.act(city, option_data)
 	elif action == "guide":
@@ -1849,10 +1827,6 @@ func apply_time_control_action(action: String):
 	elif action == "speed_30x":
 		simulation_clock.set_speed_by_index(3)
 
-# A town still under the retired builder rules (docs/archive/BUILDER_DIRECTION.md).
-func is_builder_town() -> bool:
-	return selected_city_index >= 0 and selected_city_index < cities.size() and not cities[selected_city_index].influence.enabled
-
 func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 	if not key_event.pressed or key_event.echo:
 		return false
@@ -1863,9 +1837,6 @@ func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 
 	if keycode == KEY_SPACE or physical_keycode == KEY_SPACE:
 		toggle_pause()
-	elif current_view == VIEW_CITY and is_builder_town():
-		# There the numbers pick buildings.
-		return false
 	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_1, 49):
 		simulation_clock.set_speed_by_index(0)
 	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_2, 50):
@@ -1991,47 +1962,8 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 
 	var keycode: int = key_event.keycode
 	var physical_keycode: int = key_event.physical_keycode
-	var unicode_value: int = key_event.unicode
 
-	if is_building_key(keycode, physical_keycode, unicode_value, KEY_1, 49):
-		select_building_type(BUILDING_HOUSE)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_2, 50):
-		select_building_type(BUILDING_FARM)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_3, 51):
-		select_building_type(BUILDING_WOODCUTTER)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_4, 52):
-		select_building_type(BUILDING_TOOLMAKER)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_5, 53):
-		select_building_type(BUILDING_QUARRY)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_6, 54):
-		select_building_type(BUILDING_STONECUTTER)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_7, 55):
-		select_building_type(BUILDING_BRICKWORKS)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_8, 56):
-		select_building_type(BUILDING_LIME_KILN)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_9, 57):
-		select_building_type(BUILDING_MORTAR_YARD)
-	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_0, 48):
-		select_building_type(BUILDING_MASON_YARD)
-	elif is_letter_key(keycode, physical_keycode, KEY_Q):
-		select_building_type(BUILDING_SCULPTOR)
-	elif is_letter_key(keycode, physical_keycode, KEY_W):
-		select_building_type(BUILDING_CARVER)
-	elif is_letter_key(keycode, physical_keycode, KEY_E):
-		select_building_type(BUILDING_TILEWORKS)
-	elif is_letter_key(keycode, physical_keycode, KEY_R):
-		select_building_type(BUILDING_PAVER_YARD)
-	elif is_letter_key(keycode, physical_keycode, KEY_T):
-		select_building_type(BUILDING_STOREHOUSE)
-	elif is_letter_key(keycode, physical_keycode, KEY_Y):
-		select_building_type(Building.BUILDING_FISHER)
-	elif is_letter_key(keycode, physical_keycode, KEY_U):
-		select_building_type(Building.BUILDING_HUNTER)
-	elif is_letter_key(keycode, physical_keycode, KEY_O):
-		select_building_type(Building.BUILDING_WATCH_POST)
-	elif is_letter_key(keycode, physical_keycode, KEY_H):
-		select_building_type(Building.BUILDING_HERDER)
-	elif is_letter_key(keycode, physical_keycode, KEY_M):
+	if is_letter_key(keycode, physical_keycode, KEY_M):
 		if selected_city_index >= 0 and selected_city_index < cities.size():
 			cities[selected_city_index].defense.call_militia()
 	elif is_letter_key(keycode, physical_keycode, KEY_P):

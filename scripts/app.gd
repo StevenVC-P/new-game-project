@@ -30,7 +30,6 @@ func _ready() -> void:
 	menu.resume_requested.connect(resume)
 	menu.quit_to_start_requested.connect(quit_to_start)
 	menu.quit_requested.connect(quit)
-	menu.families_lead_chosen.connect(choose_families_lead)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.town_renamed.connect(rename_town)
 	settings = GameSettings.new()
@@ -151,7 +150,7 @@ func open_telling() -> void:
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_town_in_hand()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "auto_pause": game.auto_pause_decisions}
+	menu.town_rules = {} if town == null else {"name": town.name, "auto_pause": game.auto_pause_decisions}
 
 func rename_town(new_name: String) -> void:
 	var town: City = game.get_town_in_hand() if game != null else null
@@ -159,14 +158,6 @@ func rename_town(new_name: String) -> void:
 		return
 	town.name = new_name.strip_edges()
 	game.notify_region_map_changed()
-	refresh_town_rules()
-	menu.show_town_rules()
-
-func choose_families_lead(on: bool) -> void:
-	var town: City = game.get_town_in_hand() if game != null else null
-	if town == null:
-		return
-	game.set_families_lead(town, on)
 	refresh_town_rules()
 	menu.show_town_rules()
 

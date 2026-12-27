@@ -133,10 +133,10 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # saves, and a town whose petitions lapse playing exactly as one without them)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_validation.gd
 # FL2: non-urgent petitions wait for the council and open with it, urgent ones still come as they arise, the
-# calling card's cost against a hand computation, the FL1 switches, and what waits surviving a save
+# calling card's cost against a hand computation, FL1's card, and what waits surviving a save
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_petitions_fl2_validation.gd
 # FL3: newcomers noted on arrival and brought first to the council, the honest card, those not brought staying,
-# fl1_newcomers_on_arrival and fl1_petition_pacing restoring FL2 and FL1, and the waiting surviving a save
+# and the waiting surviving a save
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/fl3_newcomers_validation.gd
 # POL1a standing policies (meta pol1a_policies): unlock at Hamlet, each rule answering or passing up, the answer
 # the player's own, institutions pausing a rule, misfires and capped reviews, no rule set playing exactly as
@@ -270,12 +270,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # A family's own wood (WOOD2 slices 1-2 and 2c, meta wood_reckoning; docs/sprint/briefs/WOOD2_scarcity_value.md): the gap, make/buy/draw costs and culture terms, saved plans, the side-work, waiting-risk and market wiring, wood's price with no clamp, planning horizons by values, and surplus shared or given
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/wood_reckoning_validation.gd
 
-# Winter wood (FUEL1, metas fuel_card_shows_holders, hearths_warm_in_part, fuel_reserve_ahead; BOOM1 fixes 0, 1, 3, 4 in
+# Winter wood (FUEL1, metas hearths_warm_in_part, fuel_reserve_ahead; BOOM1 fixes 0, 1, 3, 4 in
 # docs/sprint/briefs/BOOM1_boom_bust.md): the rules, the harness readings, and "off plays as before" (an autumn-and-winter
 # reference town, tests/winter_wood_reference_town.gd, and TOOLR's); then the boom smoke, FIX arm without and with the metas.
 # growth_pressure_check's stores now give wood and fuel days by owner, SEASON lines the tools made, and LIMIT "cold_hearths"
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_wood_validation.gd
-& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --from=1 --starts=1 --years=6 --arrivals=4 --yearly --seasonal --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review,fuel_card_shows_holders,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood > grow_fuel1.log
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/growth_pressure_check.gd -- --environments=forested --from=1 --starts=1 --years=6 --arrivals=4 --yearly --seasonal --meta=upkeep_tools_reach,vacant_not_producer,arrivals_read_hunger,land_failing_review,hearths_warm_in_part,fuel_reserve_ahead,tool_reserve,community_buys_wood > grow_fuel1.log
 
 # Winter options (WIN1a, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md): W1, W2 and W4 as saved fields (the metas of the same names still turn them on), their unlock signals, locked/off/on/paused states, partial warming by stance (meta hearths_warm_by_stance), warmth counters and cold reasons, the saves, and "off plays as before" (FUEL1's and TOOLR's reference towns)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/winter_options_validation.gd

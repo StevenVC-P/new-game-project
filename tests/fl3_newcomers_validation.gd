@@ -3,8 +3,7 @@ extends SceneTree
 # FL3 (TownPetitions; owner, 2026-11-28: docs/sprint/briefs/POL1_standing_policies.md): a newcomer is
 # noted on arrival and nothing opens; at the next council it is brought first among the kinds the
 # council takes in turn, within PETITION_COUNCIL_MAX, its card saying how long it has lived here and
-# what work it would leave; one not brought stays, as an unanswered one does; the answers are FL2's;
-# the meta fl1_newcomers_on_arrival restores FL2 (and FL1's pacing keeps FL1's newcomers); and the
+# what work it would leave; one not brought stays, as an unanswered one does; the answers are FL2's; and the
 # newcomers waiting come back with a save.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
@@ -23,7 +22,6 @@ func run_all() -> void:
 	test_answers_are_unchanged()
 	test_those_not_brought_stay()
 	test_a_settler_crowded_out_waits()
-	test_fl2_and_fl1_restored()
 	test_waiting_survives_a_save()
 	if failure_count > 0:
 		push_error("FL3 newcomers validation failed: " + str(failure_count) + " failure(s)")
@@ -176,19 +174,6 @@ func test_a_settler_crowded_out_waits() -> void:
 	day(city, 2 * SUMMER_COUNCIL_DAY - 1)
 	_check(kinds(city).has(TownPetitions.SETTLER), "it is brought to the next council: %s" % str(kinds(city)))
 	_check(not city.petition_recent.has(TownPetitions.SETTLER_BLOCKED_KEY), "and its wait ends there")
-
-func test_fl2_and_fl1_restored() -> void:
-	for meta: String in ["fl1_newcomers_on_arrival", "fl1_petition_pacing"]:
-		var city: City = town([meta])
-		day(city, 5)
-		var opened: int = city.decisions_opened
-		arrive(city, city.households.back(), 40)
-		_check(kinds(city) == [TownPetitions.NEWCOMER] and city.decisions_opened == opened + 1, "with %s the newcomer asks on arrival: %s" % [meta, str(kinds(city))])
-		_check(city.newcomers_waiting.is_empty() and city.petition_last_day == 40, "and counts toward the pace as before")
-		_check(not city.petitions[0].has("arrived") if not city.petitions.is_empty() else false, "its card is FL2's")
-		city.petitions.clear()
-		arrive(city, city.households[3], 41)
-		_check(city.petitions.is_empty(), "the gap still holds the next back")
 
 func test_waiting_survives_a_save() -> void:
 	var original: City = town()

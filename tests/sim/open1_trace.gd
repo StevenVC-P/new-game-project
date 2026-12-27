@@ -180,7 +180,7 @@ static func describe_food_work(city: City) -> Dictionary:
 			"home": HomeLadder.get_output_factor(city, household),
 			"effort": HouseholdEffort.get_output_factor(city, household),
 			"trample": 1.0 - city.logistics.get_field_trample_loss(building),
-			"soil": city.land.get_field_yield(building.tile, building.size),
+			"soil": city.land.get_fertility_at(building.tile, building.size),
 			"fertile_part": float(fertile) / float(building.size.x * building.size.y),
 			"reach": 1.0 if base == Building.BUILDING_FARM else city.land.get_reach_factor(building),
 			"values": 0.01 * float(city.get_worker_output_percent(building)),

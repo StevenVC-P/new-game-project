@@ -287,7 +287,7 @@ static func describe_loss(city: City) -> String:
 		return "On land as dry as this, the fields are the better for it."
 	return "Fields bring in %d%% less this season." % away if away == near else "Fields bring in %d%% less this season, and %d%% less by the water." % [away, near]
 
-# Cards for Needs attention, as CommonFields.get_cards.
+# Cards for Needs attention, as CommonWoods.get_cards.
 static func get_cards(city: City) -> Array[Dictionary]:
 	var cards: Array[Dictionary] = []
 	if not is_on(city):

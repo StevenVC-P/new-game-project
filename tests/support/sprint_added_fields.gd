@@ -22,8 +22,7 @@ const CITY: Array[String] = [
 	"wagon_train",
 	# The rule for the town's woods (CommonWoods).
 	"common_woods",
-	# The rule for the town's fields (CommonFields).
-	"town_orders", "common_fields",
+	"town_orders",
 	"year_tale",
 	# A town kept by a leader, and one founded from another (TownSteward, DaughterTown, Realm).
 	"steward", "carried_names", "realm",

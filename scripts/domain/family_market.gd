@@ -27,10 +27,10 @@ const META: String = "family_market"
 const META_WORK: String = "market_work"
 
 # The whole living market as a town plays with it (City.live_market, saved; WholeWorld turns it on). The metas
-# turn one part on alone, for comparison runs, and "old_market" keeps a whole-world town on the earlier market.
+# turn one part on alone, for comparison runs.
 # Not among the parts: "community_inputs_paid", which charges a workshop twice under the shared compact.
 static func turn_on(city: City) -> void:
-	city.live_market = not city.has_meta("old_market")
+	city.live_market = true
 
 static func has_part(city: City, part: String) -> bool:
 	return city.live_market or city.has_meta(part)

@@ -30,7 +30,7 @@ func run_all() -> void:
 	test_cards_offer_the_answers()
 	test_petitions_survive_a_save()
 	test_unanswered_town_plays_as_before()
-	test_unanswered_town_plays_as_before(["fl1_petition_pacing", "no_calling_cost"])
+	test_unanswered_town_plays_as_before(["no_calling_cost"])
 	test_a_saved_town_plays_on_with_its_petitions()
 	test_a_family_asks_for_a_commons()
 	test_a_commons_refused_or_left_to_lapse()
@@ -160,25 +160,25 @@ func test_backing_pulls_a_family_to_the_work() -> void:
 	TownPetitions.clear_backing(city, city.construction.day)
 	_check(family.backed_activity == "", "the backing ends when it runs out")
 
-# As they arrive, FL2's newcomers (FL3 has them wait for the council: tests/fl3_newcomers_validation.gd).
+# When they come to be asked about, tests/fl3_newcomers_validation.gd.
+func ask(city: City, kind: String, household_id: int) -> void:
+	TownPetitions.open(city, {"kind": kind, "household": household_id}, city.construction.day)
+
 func test_newcomers_ask_to_stay() -> void:
 	var city: City = town()
-	city.set_meta("fl1_newcomers_on_arrival", true)
 	var newcomer: Household = city.households.back()
 	var pool: int = int(city.resources["regional_migrant_families"])
 	var families: int = city.households.size()
-	TownPetitions.on_arrival(city, newcomer)
+	ask(city, TownPetitions.NEWCOMER, newcomer.id)
 	_check(city.petitions.size() == 1 and str(city.petitions[0]["kind"]) == TownPetitions.NEWCOMER, "a newcomer asks to stay")
 	_check("\n".join(TownPetitions.describe(city, city.petitions[0], city.get_household_by_id(int(city.petitions[0]["household"])))["lines"]).contains("%d live here" % city.get_total_population()), "its card says how many the town feeds, and how many live there")
 	TownPetitions.answer(city, int(city.petitions[0]["id"]), TownPetitions.TURN_AWAY)
 	_check(city.households.size() == families - 1 and not city.households.has(newcomer), "turned away, it leaves at once")
 	_check(int(city.resources["regional_migrant_families"]) == mini(HouseholdMigration.POOL_MAX_FAMILIES, pool + 1), "back to the region's families looking for a home")
 	var welcomed: City = town()
-	welcomed.set_meta("fl1_newcomers_on_arrival", true)
 	var guest: Household = welcomed.households.back()
 	var content: int = guest.contentment
-	welcomed.petition_last_day = -1
-	TownPetitions.on_arrival(welcomed, guest)
+	ask(welcomed, TownPetitions.NEWCOMER, guest.id)
 	TownPetitions.answer(welcomed, int(welcomed.petitions[0]["id"]), TownPetitions.WELCOME)
 	_check(welcomed.households.has(guest) and guest.contentment == mini(EconomyBalance.MAX_CONTENTMENT, content + 1), "welcomed, it stays and is content")
 
@@ -275,11 +275,10 @@ func test_newcomer_card_shows_work_and_values() -> void:
 	_check(TownRule.lets_in(hungry, {"welcome": "fed"}, plea), "with 200 days in store the newcomers can break their own field")
 	# Reading the card changes nothing a save holds.
 	var live: City = town()
-	live.set_meta("fl1_newcomers_on_arrival", true)
 	var guest_two: Household = live.households.back()
 	workplace(live, "toolmaker", guest_two)
 	guest_two.set_values(values_of("steady", "lavish"))
-	TownPetitions.on_arrival(live, guest_two)
+	ask(live, TownPetitions.NEWCOMER, guest_two.id)
 	var before: String = JSON.stringify(GameState.capture_city(live))
 	TownPetitions.get_cards(live)
 	TownPetitions.get_reading(live, live.petitions[0])
@@ -289,22 +288,18 @@ func test_newcomer_card_shows_work_and_values() -> void:
 	var differs: Array = after.keys().filter(func(key: Variant) -> bool: return JSON.stringify(after[key]) != JSON.stringify(was.get(str(key))) and JSON.stringify(JSON.parse_string(JSON.stringify(after[key]))) != JSON.stringify(was.get(str(key))))
 	_check(JSON.stringify(after) == before, "reading the newcomer card leaves the saved town identical, but for %s" % str(differs))
 
-# As they arise, FL1's pacing (with FL2's, a settler waits for the council: town_petitions_fl2_validation.gd).
+# How it waits for the council: town_petitions_fl2_validation.gd.
 func test_settlers_ask_for_a_home() -> void:
 	var city: City = town()
-	city.set_meta("fl1_petition_pacing", true)
-	TownPetitions.on_settler_blocked(city)
+	TownPetitions.open(city, TownPetitions.find_settler(city, city.construction.day), city.construction.day)
 	_check(city.petitions.size() == 1 and str(city.petitions[0]["kind"]) == TownPetitions.SETTLER, "a family that would settle asks for a home")
-	city.petition_last_day = -1
-	TownPetitions.on_settler_blocked(city)
-	_check(city.petitions.size() == 1, "one settler petition at a time")
+	_check(TownPetitions.find_settler(city, city.construction.day + 1).is_empty(), "one settler petition at a time")
 	var homes: int = city.construction.projects.filter(func(p: ConstructionProject) -> bool: return p.is_home()).size()
 	_check(TownPetitions.answer(city, int(city.petitions[0]["id"]), TownPetitions.BUILD_HOME), "the answer is taken without a family to name")
 	var built: int = city.construction.projects.filter(func(p: ConstructionProject) -> bool: return p.is_home()).size()
 	_check(built == homes + 1 or int(city.petition_counts.get("settler:no_room", 0)) == 1, "a home for newcomers is planned: %d -> %d" % [homes, built])
 	var lapsing: City = town()
-	lapsing.set_meta("fl1_petition_pacing", true)
-	TownPetitions.on_settler_blocked(lapsing)
+	TownPetitions.open(lapsing, TownPetitions.find_settler(lapsing, lapsing.construction.day), lapsing.construction.day)
 	lapsing.construction.day += EconomyBalance.PETITION_EXPIRY_DAYS
 	TownPetitions.advance_day(lapsing)
 	_check(lapsing.petitions.is_empty() and int(lapsing.petition_counts.get("settler:lapsed", 0)) == 1, "a settler petition lapses like any other")
@@ -382,7 +377,7 @@ func test_petitions_survive_a_save() -> void:
 # The petition records and the counters that only watch them, left out of the comparison.
 const WATCHING: Array[String] = ["petitions", "petition_next_id", "petition_last_day", "petition_counts", "petition_recent", "council_season", "council_day", "decisions_opened", "newcomers_waiting", "policies", "policy_unlocked", "policy_log", "founders_values", "policies_enabled"]
 
-# Under FL2's pacing and, with the metas fl1_petition_pacing and no_calling_cost, FL1's.
+# And with the meta no_calling_cost.
 func test_unanswered_town_plays_as_before(metas: Array = []) -> void:
 	var with: City = town()
 	var without: City = town()

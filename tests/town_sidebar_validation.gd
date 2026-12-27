@@ -27,7 +27,6 @@ func run_all() -> void:
 	main.whole_world = false # the building tools, which a town whose families build has no use for
 	# Families lead in this town, so every page shows (a town the player builds has no Community page;
 	# tests/home_ladder_validation.gd).
-	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = FOUNDING_SEED
@@ -270,29 +269,13 @@ func test_scrolling(main: Node2D) -> void:
 # Every key the Planning page lists picks up the tool it names.
 func test_shortcuts(main: Node2D) -> void:
 	var town: City = main.cities[main.selected_city_index]
-	var influence_was: bool = town.influence.enabled
-	town.influence.enabled = true
 	for tool: String in SidebarPlanningPage.TOOL_KEYS.keys():
 		var key: String = SidebarPlanningPage.TOOL_KEYS[tool]
-		# The numbers pick buildings only in a town the player builds; elsewhere they set the speed.
-		town.influence.enabled = not key.is_valid_int()
-		var keycode: int = (KEY_0 + int(key)) if key.is_valid_int() else (KEY_A + key.unicode_at(0) - "A".unicode_at(0))
 		main.is_placing_building = false
-		_key(main, keycode)
+		_key(main, KEY_A + key.unicode_at(0) - "A".unicode_at(0))
 		_check(main.is_placing_building and main.selected_building_type == tool, "key %s should pick up %s, got %s" % [key, tool, main.selected_building_type])
-	town.influence.enabled = true
-	# Commissioned commons (C2b): with commissions on, T and O pick up nothing and a click with a commons
-	# tool places nothing; the other keys are as before.
+	# Commissioned commons (C2b): a click with a commons tool places nothing.
 	town.set_meta(TownCommissions.META, true)
-	for tool: String in [Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]:
-		var letter: String = SidebarPlanningPage.TOOL_KEYS[tool]
-		main.is_placing_building = false
-		main.selected_building_type = ""
-		_key(main, KEY_A + letter.unicode_at(0) - "A".unicode_at(0))
-		_check(not main.is_placing_building and main.selected_building_type == "", "with commissions on, key %s picks up nothing" % letter)
-	main.is_placing_building = false
-	_key(main, KEY_G)
-	_check(main.is_placing_building and main.selected_building_type == TownConstruction.ROAD, "and G still picks up the road")
 	var projects: int = town.construction.projects.size()
 	main.selected_building_type = Building.BUILDING_STOREHOUSE
 	main.is_placing_building = true
@@ -301,7 +284,6 @@ func test_shortcuts(main: Node2D) -> void:
 	_check(town.construction.projects.size() == projects and not main.is_placing_building, "a click with a storehouse tool places nothing")
 	town.remove_meta(TownCommissions.META)
 	town.commissions_enabled = false
-	town.influence.enabled = influence_was
 	main.is_placing_building = false
 
 # Residential land in play: the Planning card's tools, marking and clearing a block on the map, the

@@ -58,24 +58,6 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
-# Good land (TownLand.GOOD_LAND): what a field gives with no farmland under it, and what a whole field of
-# new farmland adds. Judged before any comparison: fields had farmland under half their ground on the mean
-# (12 towns, 2026-12-25) and gave in full, so half a field of it still gives about what it did.
-const POOR_FIELD_YIELD: float = 0.5
-const FARMLAND_YIELD: float = 0.9
-# The town's way with its fields (CommonFields). Judged before any comparison: beans in part of a field
-# give an eighth less food and tire it half as fast, so it settles near 0.77 for 0.62 (0.68 in food), ahead
-# from about the fourth year; with muck near 0.85 (0.75 in food), for a week or so of every hand.
-const BEANS_YIELD: float = 0.88
-const BEANS_TIRING: float = 0.5
-const MUCK_RECOVERY_FACTOR: float = 1.75
-const MUCK_DAYS: int = 8
-const MUCK_FIELDS_PER_FAMILY: float = 0.6
-# A family with no lean either way takes up the town's rule; one this much worse off than those it can see
-# comes round by itself; and the soil at which the town begins to talk about it.
-const FIELDS_HEED: float = 0.0
-const FIELDS_SEEN_BETTER: float = 0.08
-const FIELDS_WARN_SOIL: float = 0.85
 # Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
 # worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
 # carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
@@ -1407,7 +1389,7 @@ const COMMUNITY_WOOD_DAYS: int = 30
 # "fuel_reserve_ahead" (TownFuel.get_reserve_ahead): from autumn the hearths' reserve that workshops
 # leave in store is the coming winter's expected shortfall, at most this many days of the hearths'
 # winter need: one cold season, the 90 days a family keeps for its own hearth (GIVE_KEEPS_FUEL_DAYS,
-# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
+# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" adds no numbers.
 const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
 
 # --- Winter options (WIN1, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md) ---
@@ -1466,8 +1448,6 @@ const EFFORT_PREPARED_PLENTY: float = 1.5
 const PETITION_MIN_GAP_DAYS: int = 40
 const PETITION_MAX_OPEN: int = 2
 const PETITION_EXPIRY_DAYS: int = 30
-# LEAD5 (meta "neglect_lapses"): a relief petition left to lapse costs the family this much trust.
-const NEGLECT_REGARD_STEP: float = 1.0
 const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3

@@ -482,8 +482,6 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("wagon_train")
 	_check((saved["fields"]["common_woods"] as Dictionary).is_empty(), "and the woods have no rule")
 	(saved["fields"] as Dictionary).erase("common_woods")
-	_check((saved["fields"]["common_fields"] as Dictionary).is_empty(), "nor have the fields")
-	(saved["fields"] as Dictionary).erase("common_fields")
 	_check((saved["fields"]["town_orders"] as Dictionary).is_empty(), "nor has the town ordered anything")
 	(saved["fields"] as Dictionary).erase("town_orders")
 	for key: String in ["steward", "carried_names", "realm"]:

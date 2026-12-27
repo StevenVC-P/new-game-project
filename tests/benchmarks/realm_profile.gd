@@ -61,7 +61,7 @@ func run() -> void:
 			" trample": func(b: Building) -> void: town.logistics.get_field_trample_loss(b),
 			" land": func(b: Building) -> void: town.land.get_output_factor(b),
 			"  land_reach": func(b: Building) -> void: town.land.get_reach_factor(b) if BuildingTiers.get_base_type(b.type) in ["fisher", "hunter"] else 0.0,
-			"  land_field": func(b: Building) -> void: town.land.get_field_yield(b.tile, b.size) * CommonFields.get_yield(town, b) if TownLogistics.is_field(b) else 0.0,
+			"  land_field": func(b: Building) -> void: town.land.get_fertility_at(b.tile, b.size) if TownLogistics.is_field(b) else 0.0,
 			"  land_felling": func(b: Building) -> void: town.woodland.get_felling_factor(b) if BuildingTiers.get_base_type(b.type) == "woodcutter" else 0.0,
 			"  land_wolves": func(b: Building) -> void: town.land.is_wolf_exposed(b),
 			"  land_weather": func(b: Building) -> void: TownWeather.get_output_factor(town, b),

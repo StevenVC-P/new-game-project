@@ -153,8 +153,6 @@ var laws: Dictionary = {}
 var makes_do: bool = false
 # What the town has raised to last (GreatWorks), {} when off.
 var works: Dictionary = {}
-# The town's way with its fields (CommonFields).
-var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
 var year_tale: Dictionary = {}
 var iron_line: Dictionary = {}
@@ -227,7 +225,7 @@ var founders_values: Dictionary = {}
 # Commissioned commons (TownCommissions, C2; docs/COMMISSIONING_BRIEF.md): the player names a common
 # work and an area, a family sites it, builders raise it. The commissions open and lately closed
 # (plain records), the next id, and the town's switch (off by default, so a save from before it loads
-# with it off; the meta "c2_commissions" or the "--commissions" founding flag sets it).
+# with it off; WholeWorld or the meta "c2_commissions" sets it).
 var commissions: Array = []
 var next_commission_id: int = 1
 var commissions_enabled: bool = false
@@ -1694,8 +1692,6 @@ func skips_work_today(household_id: int) -> bool:
 		return true
 	# Spring planting, where the town's rule for its woods asks it.
 	if not common_woods.is_empty() and CommonWoods.is_planting(self, household):
-		return true
-	if not common_fields.is_empty() and CommonFields.is_carting(self, household):
 		return true
 	if not should_skip_for_food_shortage():
 		return false
