@@ -232,6 +232,12 @@ const TENURE_LANDLORD_LETS: int = 2
 # The part of a town's families that must go without before the town itself is hungry (TownCommons.is_town_hungry).
 const TOWN_HUNGRY_PART: float = 0.15
 
+# When more of a good is a glut (FamilyMarket.get_glut_pace): more in store than GLUT_FLOOR and GLUT_DAYS of its use.
+# At twice that, those who make it work at GLUT_LEAST of their pace.
+const GLUT_FLOOR: float = 200.0
+const GLUT_DAYS: int = 360
+const GLUT_LEAST: float = 0.15
+
 # --- Hired hands (HiredHands): hungry families that work for others' food ---
 # Half its day for a day's food. What its hands add to the host's workplace: less than its own would make, untrained.
 const HIRED_SHARE: float = 0.5

@@ -1802,6 +1802,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= ProductLines.get_gear_factor(self, building)
 	# One of the family away with its cart (FamilyCarts).
 	family_output *= FamilyCarts.get_hands_left(self, household)
+	# No one wears itself out over what no one will take (1 with the living market off).
+	family_output *= FamilyMarket.get_glut_pace(self, building)
 	# Families it feeds for their work (HiredHands; 1 off).
 	family_output *= HiredHands.get_output_factor(self, household)
 	# A family called up to the militia leaves its work until the band is dealt with.

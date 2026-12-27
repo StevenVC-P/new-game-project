@@ -189,6 +189,21 @@ static func add_price_term(city: City, good: String, terms: Array) -> void:
 	else:
 		FamilyInitiative.add(terms, weight, "%s fetch only %s food at market, under their worth" % [name, price])
 
+# How hard a family goes on making wood or tools no one will take: at full pace while the town holds less than
+# GLUT_DAYS of its use, then less and less, down to GLUT_LEAST. What other towns or the town's order want counts as
+# wanted. Two woodcutters once cut 14,000 wood in five years for a town that burned 500 a year. Food is never a glut
+# here (it feeds and spoils), and the product lines keep their own targets. 1 with the living market off.
+static func get_glut_pace(city: City, building: Building) -> float:
+	var good: String = FamilyInitiative.get_activity(building.type)
+	if not city.live_market or not good in [TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS]:
+		return 1.0
+	var stock: float = float(int(city.resources.get(good, 0)))
+	if stock <= EconomyBalance.GLUT_FLOOR:
+		return 1.0
+	var enough: float = EconomyBalance.GLUT_FLOOR + FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
+	var pace: float = clampf(2.0 - stock / enough, EconomyBalance.GLUT_LEAST, 1.0)
+	return 1.0 - (1.0 - pace) * OutsideDemand.get_enough_part(city, BuildingTiers.get_base_type(building.type)) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
+
 # What its own holding will bring it of a good over `horizon` days: its output at today's pace, less the
 # compact's share. Goods made all year only: wood's seasons are FamilyWood's, and food is kept whole.
 static func get_making_over(city: City, household: Household, good: String, horizon: int) -> float:

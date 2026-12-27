@@ -34,6 +34,7 @@ var company: int = -1
 var without: PackedStringArray = []
 var moves_were: Dictionary = {}
 var kept_out: Dictionary = {}
+var watch_wood: bool = false
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -63,6 +64,7 @@ func run() -> void:
 			"--then": turn = value
 			"--company": company = int(value)
 			"--without": without = value.split(",")
+			"--wood": watch_wood = true
 	if view == "":
 		view = ROADS[road]
 	if view != "":
@@ -242,6 +244,12 @@ func take_moves(town: City) -> Dictionary:
 	worst.sort_custom(func(a: String, b: String) -> bool: return float(causes[a]) < float(causes[b]))
 	moves["trust"] = worst.slice(0, 4).map(func(cause: String) -> String: return "%s %.1f" % [cause, float(causes[cause])])
 	kept_out.erase(town)
+	# Who cuts, and what the woods have left, when --wood is given.
+	if watch_wood:
+		var cutters: Array = town.buildings.filter(func(building: Building) -> bool: return building.assigned_household_id >= 0 and FamilyInitiative.get_activity(building.type) == TownInfluence.ACTIVITY_WOOD)
+		moves["wood"] = {"cutters": cutters.map(func(building: Building) -> Array:
+			var family: Household = town.get_household_by_id(building.assigned_household_id)
+			return [building.type, snappedf(FamilyInitiative.get_building_output(town, building), 0.01), snappedf(FamilyInitiative.get_wood_plenty(town, family), 0.01), family.work_review_note]), "beside_other_work": roundi(float(town.influence.secondary_output.get(TownInfluence.ACTIVITY_WOOD, 0.0))), "community": TownLedger.get_community(town, "wood"), "flows": town._flows.get("wood", {}), "price": snappedf(TownMarket.get_price(town, "wood"), 0.01)}
 	return moves
 
 func watch_the_gate(town: City) -> void:

@@ -31,6 +31,7 @@ func run_all() -> void:
 	test_prices_prompt_a_review()
 	test_work_weighs_its_inputs()
 	test_the_market_card()
+	test_no_one_works_at_a_glut()
 	test_a_played_town()
 	if failure_count > 0:
 		push_error("Family market validation failed: " + str(failure_count) + " failure(s)")
@@ -364,6 +365,19 @@ func test_a_played_town() -> void:
 	var off: City = Reference.make()
 	Reference.play(off, 150)
 	_check(Reference.fingerprint(off) != Reference.fingerprint(first), "the meta changes play (so this test can fail)")
+
+# Past a year's use in store, those who make wood ease off; at twice that they do a little. Not with the market off.
+func test_no_one_works_at_a_glut() -> void:
+	var city: City = town(false)
+	var cutter: Building = holding(city, city.households[0], Building.BUILDING_WOODCUTTER, Vector2i(20, 20))
+	city.resources["wood"] = 50000
+	_check(FamilyMarket.get_glut_pace(city, cutter) == 1.0, "with the living market off a glut slows no one")
+	city.live_market = true
+	_check(is_equal_approx(FamilyMarket.get_glut_pace(city, cutter), EconomyBalance.GLUT_LEAST) and OccupationReview.is_oversupplied(city, cutter), "with it on, a great glut leaves little work and a reason to look at it again")
+	city.resources["wood"] = int(EconomyBalance.GLUT_FLOOR)
+	_check(FamilyMarket.get_glut_pace(city, cutter) == 1.0, "a store the town will use slows no one")
+	var farm: Building = holding(city, city.households[1], Building.BUILDING_FARM, Vector2i(30, 30))
+	_check(FamilyMarket.get_glut_pace(city, farm) == 1.0, "and food is never a glut")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

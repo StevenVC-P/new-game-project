@@ -288,6 +288,9 @@ static func is_oversupplied(city: City, holding: Building) -> bool:
 		return false
 	if activity == TownInfluence.ACTIVITY_FOOD:
 		return FamilyInitiative.get_food_ratio(city) > FOOD_PLENTY_RATIO
+	# So is a pile it already works half-heartedly at (FamilyMarket.get_glut_pace; never with the living market off).
+	if FamilyMarket.get_glut_pace(city, holding) <= 0.5:
+		return true
 	# A pile no one uses (sprint S4 review) is more than enough, however few make it.
 	if FamilyInitiative.has_no_use(city, activity):
 		return true
