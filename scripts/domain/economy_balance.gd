@@ -2663,8 +2663,10 @@ const QUARTER_OUTLOOK: float = 1.5
 const QUARTER_HOLDS_MONTHS: Dictionary = {"food": 3.0, "wood": 3.0, "tools": 2.0, "clothing": 2.0, "wares": 1.0, "stone_blocks": 1.0}
 const QUARTER_PRICE_STEP: float = 0.15
 const QUARTER_PRICE_RANGE: float = 6.0
-# How many months of its own food a family can owe for.
+# How many months of its own food a family can owe for, and how much longer for food itself: the hungry work for a
+# neighbour's bread (HiredHands), and only a town without bread starves them.
 const QUARTER_CREDIT_MONTHS: float = 1.5
+const QUARTER_FOOD_CREDIT: float = 5.0
 # A home's wood, and the part of the homeless who can raise one in a month.
 const QUARTER_HOME_WOOD: float = 20.0
 const QUARTER_HOMES_A_MONTH: float = 0.35
@@ -2693,7 +2695,9 @@ const QUARTER_DUES: float = 0.15
 const QUARTER_SPOILS: float = 0.01
 # The part of a purse a family will spend on comforts in a month.
 const QUARTER_SPENDS: float = 0.4
+# Births against the core's chances: counted by the hundred, families lose the lucky timing single ones have.
+const QUARTER_BIRTHS: float = 1.2
 # How fast grown children wed and an old couple with none left at home passes on, a month.
-const QUARTER_WEDS: float = 0.25
-const QUARTER_WEDS_OUTSIDER: float = 0.05
-const QUARTER_OLD_END: float = 0.06
+const QUARTER_WEDS: float = 0.08
+const QUARTER_WEDS_OUTSIDER: float = 0.02
+const QUARTER_OLD_END: float = 0.03

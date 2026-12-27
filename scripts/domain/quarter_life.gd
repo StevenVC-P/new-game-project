@@ -239,7 +239,7 @@ static func clear(rows: Array, good: String, price: float) -> void:
 	for row: Dictionary in rows:
 		var cohort: Dictionary = row["cohort"]
 		var over: float = TownQuarters.get_goods(cohort, good) - float(row["wanted"][good])
-		var can_pay: float = float(cohort["purse"]) * EconomyBalance.QUARTER_SPENDS if COMFORTS.has(good) else float(cohort["purse"]) + float(row["credit"])
+		var can_pay: float = float(cohort["purse"]) * EconomyBalance.QUARTER_SPENDS if COMFORTS.has(good) else float(cohort["purse"]) + float(row["credit"]) * (EconomyBalance.QUARTER_FOOD_CREDIT if good == "food" else 1.0)
 		var claim: float = minf(maxf(0.0, -over), maxf(0.0, can_pay) / price)
 		claims.append(claim)
 		offered += maxf(0.0, over)
@@ -396,7 +396,8 @@ static func bear(quarter: Dictionary, cohort: Dictionary, rng: RandomNumberGener
 		return
 	var families: int = int(TownQuarters.count_quarter(quarter)["families"])
 	var housed: float = clampf(float(quarter["homes"]) / float(maxi(1, families)), 0.0, 1.0)
-	var bonus: int = City.BIRTH_FOOD_SURPLUS_BONUS + (City.BIRTH_HOUSING_HEADROOM_BONUS if int(quarter["homes"]) > families else 0)
+	# The housed have room to spare, as nearly all homes in the core do; the homeless are left out below.
+	var bonus: int = City.BIRTH_FOOD_SURPLUS_BONUS + City.BIRTH_HOUSING_HEADROOM_BONUS
 	for index: int in BIRTHS.size():
 		var stage: Array = cohort["stages"][index]
 		var here: int = int(stage[TownQuarters.FAMILIES])
@@ -404,18 +405,13 @@ static func bear(quarter: Dictionary, cohort: Dictionary, rng: RandomNumberGener
 			continue
 		# No family bears while two are small or four are at home.
 		var free: float = have_fewer(float(stage[TownQuarters.YOUNG]) / here, 2) * have_fewer(float(int(stage[TownQuarters.YOUNG]) + int(stage[TownQuarters.OLDER]) + int(stage[TownQuarters.GROWN])) / here, 4)
-		var born: int = TownQuarters.draw(rng, here, float(BIRTHS[index] + bonus) / 300.0 * free * housed)
+		var born: int = TownQuarters.draw(rng, here, float(BIRTHS[index] + bonus) / 300.0 * free * housed * EconomyBalance.QUARTER_BIRTHS)
 		stage[TownQuarters.YOUNG] = int(stage[TownQuarters.YOUNG]) + born
 		tale["born"] = int(tale["born"]) + born
 
-# The part of families with fewer than so many children, when they have this many on average.
+# The part of families that haven't yet as many children as a home bears, when they have this many on average.
 static func have_fewer(mean: float, limit: int) -> float:
-	var term: float = exp(-mean)
-	var sum: float = 0.0
-	for count: int in limit:
-		sum += term
-		term *= mean / float(count + 1)
-	return sum
+	return 1.0 - pow(clampf(mean / float(limit), 0.0, 1.0), limit)
 
 # Grown children pair off; one left over may bring a partner home from outside. The new family takes up its parents' work.
 static func wed(cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
