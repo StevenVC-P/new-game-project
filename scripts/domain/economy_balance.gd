@@ -2343,6 +2343,29 @@ const WAR_UNREST_RISES: float = 30.0
 const OWN_NATION_FAMILIES: int = 8
 const OWN_LAND_INCOME: float = 60.0
 const OWN_DUTY_INCOME: float = 8.0
+# Its mint (NationMint): the coin struck a month against what families want, by law, and the most of the community's
+# metal it may take; trust in a new coin, what light coin, too much coin (from how many times what is wanted) and war
+# take off where it settles, and how far it moves a month down and up; what calling light coin in wins back; from where
+# trust is poor and where a coin is famed.
+const MINT_STRUCK: Dictionary = {"scarce": 0.02, "steady": 0.05, "plentiful": 0.15}
+const MINT_METAL_SHARE: float = 0.5
+const MINT_TRUST_AT_FIRST: float = 0.6
+const MINT_TRUST_LIGHT: float = 0.65
+const MINT_TRUST_GLUT: float = 0.25
+const MINT_TRUST_GLUT_MOST: float = 0.4
+const MINT_GLUT_FROM: float = 1.5
+const MINT_TRUST_WAR: float = 0.1
+const MINT_TRUST_LOST: float = 0.03
+const MINT_TRUST_WON: float = 0.015
+const MINT_TRUST_RECALL: float = 0.2
+const MINT_TRUST_POOR: float = 0.45
+const MINT_TRUST_FAMED: float = 0.95
+# Who finds light coin out, who doubts a coin more (or less) than others, and how far doubt turns a family from it.
+const MINT_WEIGHERS: Array[String] = ["hard_money", "hagglers", "coin_minded"]
+const MINT_DOUBTERS: Dictionary = {"hard_money": 1, "old_ways": 1, "self_governing": 1, "lawful": -1, "hierarchical": -1, "deferential": -1}
+const MINT_DOUBT_PER_POINT: float = 0.35
+const MINT_DOUBT_PULL: float = 0.6
+const MINT_FAITH_LEAST: float = 0.25
 const OWN_SETTLE_COST: Dictionary = {"food": 400, "tools": 8, "wood": 60}
 const OWN_HELP: float = 0.3
 const OWN_PEOPLE: float = 8000.0

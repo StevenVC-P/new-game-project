@@ -13,7 +13,7 @@ static func build(context: Dictionary) -> Array:
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
 		return SisterTowns.get_blocks(city) + WagonTrain.get_blocks(city) + TownOrders.get_blocks(city) + TownMasters.get_blocks(city)
-	var blocks: Array = SisterTowns.get_blocks(city) + [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)]
+	var blocks: Array = SisterTowns.get_blocks(city) + [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)] + ([NationMint.get_card(city)] if OwnNation.is_ruled(city) else [])
 	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
 		blocks.append(get_coming_card(city))
 	blocks.append(TownCredit.get_card(city))

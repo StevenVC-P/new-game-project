@@ -51,6 +51,7 @@ static func share_laws(places: Array[Dictionary]) -> void:
 			seat = city
 			break
 	seat.defense.front["seat"] = true
+	NationMint.share(seat, ruled)
 	var coming: Dictionary = seat.nation.get("coming", {})
 	for city: City in ruled:
 		if city == seat:
@@ -143,6 +144,7 @@ static func take_office(city: City, laws: Dictionary) -> void:
 	city.nation["event"] = NationPolicy.PEACE
 	city.nation["policy"] = policy
 	city.nation["coming"] = {}
+	city.nation[NationMint.KEY] = NationMint.begin(policy)
 
 # --- Its laws ------------------------------------------------------------------------------------------------
 
@@ -253,6 +255,7 @@ static func advance_month(city: City) -> void:
 	var worth: float = get_income(city)
 	if worth > 0.0:
 		city.add_resource(NationCoin.COIN, NationCoin.to_coins(city, worth), "crown_income")
+	NationMint.advance_month(city)
 
 # A month's income, in food's worth: from each land held, and from duty on the trade passing through.
 static func get_income(city: City) -> float:
@@ -268,6 +271,8 @@ static func answer(city: City, change: Dictionary) -> void:
 		change_law(city, str(change["law"]))
 	if change.has("plan"):
 		plan(city, str(change["plan"]))
+	if change.has("recall"):
+		NationMint.recall(city)
 
 # The Community page's card, for a town that has a nation of its own or could.
 static func get_card(city: City) -> Dictionary:

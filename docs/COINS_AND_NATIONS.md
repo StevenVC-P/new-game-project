@@ -65,6 +65,19 @@ Trade among a town's own families is untouched, apart from what the coin is wort
 
 With battles on, a town of eight families can found its own nation, choose its coin's metal and set the laws above. Under another crown the player still sets none of them. Details: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md`, Section 17.
 
+### Your own mint
+
+Built 2026-12-27 (M6). Under a crown, none of this runs. In your own nation, coin is struck at the seat once a month from metal **the community holds**, and goes to its chest. The coin's metal decides what the town must dig or buy; without it the mint stands idle.
+
+- **How much and how heavy are the laws above.** Light coin makes a third more coins from the same metal.
+- **Trust** runs from 0 to 1 and starts at 0.6: a new nation's coin has no name yet. At home a light coin passes for a whole one as far as it is trusted; abroad it goes by its metal. So striking light pays at once and is paid for over the next few years.
+- **What moves it:** light coin about, much more coin than families want, and war wear it down. Whole coin and time build it, at half the speed or less. A town where many are hard-money, hagglers or coin-minded finds out sooner.
+- **Belief decides who minds.** At the same trust, hard-money, old-ways and self-governing families go back to goods for goods first; lawful, hierarchical and deferential ones go on taking it.
+- **Calling it in:** once the law is back at full weight, the community can make the light coins whole for the metal they lack, and wins some trust back at once.
+- One trust and one mint for the whole nation. The chronicle keeps the first coin, the coin losing its name, and becoming one people ask for.
+
+Code: `scripts/domain/nation_mint.gd` (`NationMint`), numbers under Its mint in `economy_balance.gd`, saved in `City.nation["coinage"]`. Test: `tests/nation_mint_validation.gd`.
+
 ## Borrowing
 
 Built 2026-12-24 (`TownCredit`), because a town in trouble had nothing to reach for. A nation's town can borrow food, wood or tools: from its crown, by its standing, or from merchants, who lend less and want more. The cart takes 8 days and the debt is due in a year, in coin, spare food or other goods.
@@ -130,7 +143,7 @@ Without coin those towns traded little or nothing: families had no spare food to
 
 ## Not built yet
 
-- Lending, banks, and the player's own mint. A nation's policies don't answer to its towns: no petitions, no trust in a coin, no smuggling.
+- Banks. Another nation's policies don't answer to its towns: no petitions, no trust in a crown's coin, no smuggling.
 - Danger on the road; carts and drivers taken from the town's work.
 - The player's own second town as a partner (only one settlement can be founded today).
 - Numbers are first guesses; nobody has played this yet.

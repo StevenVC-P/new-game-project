@@ -227,7 +227,9 @@ static func get_issuer(city: City, town: Dictionary, coin: String) -> Dictionary
 # The part of a town's usual want of coin that goes to this one.
 static func get_town_want(city: City, town: Dictionary, coin: String) -> float:
 	var issuer: Dictionary = get_issuer(city, town, coin)
-	return 1.0 if issuer["own"] else EconomyBalance.FOREIGN_TOWN_SHARE * get_standing(issuer["policy"], issuer["event"])
+	# Coin of the player's own is wanted anywhere only as far as it is trusted (NationMint).
+	var trust: float = NationMint.get_trust(city) if coin == COIN else 1.0
+	return trust * (1.0 if issuer["own"] else EconomyBalance.FOREIGN_TOWN_SHARE * get_standing(issuer["policy"], issuer["event"]))
 
 # What a town settles at against a usual want: more of a coin much struck, and of foreign coins more or
 # less by whom it trades with. So one coin is dear in one town and cheap in another.

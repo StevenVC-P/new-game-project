@@ -523,7 +523,7 @@ static func get_best_coin(trade: TownTrade, household: Household, good: String, 
 static func get_coin_worth(city: City, household: Household, coin: String = COIN) -> float:
 	if ForeignCoin.is_foreign(coin):
 		return maxf(0.0001, TownMarket.get_price(city, coin) * ForeignCoin.get_feeling(city, household, coin))
-	return maxf(0.0001, NationCoin.get_value(city)) * CoinMarket.feel(NationCoin.get_taste(household), NationCoin.get_purse(household), CoinMarket.get_wanted_coins(city, household))
+	return maxf(0.0001, NationCoin.get_value(city)) * CoinMarket.feel(NationCoin.get_taste(household) * NationMint.get_faith(city, household), NationCoin.get_purse(household), CoinMarket.get_wanted_coins(city, household))
 
 # The trader's own books after a deal, with a family or the community: what it took and what it gave.
 static func settle(trade: TownTrade, took: String, took_amount: int, gave: String, gave_amount: int) -> void:

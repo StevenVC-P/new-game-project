@@ -66,7 +66,7 @@ static func get_duty(city: City) -> float:
 
 # The metal in a coin against a full one.
 static func get_weight(city: City) -> float:
-	return get_weight_of(get_policy(city))
+	return NationMint.get_weight(city) if OwnNation.is_ruled(city) else get_weight_of(get_policy(city))
 
 static func get_weight_of(policy: Dictionary) -> float:
 	return EconomyBalance.NATION_LIGHT_COIN if str(policy["weight"]) == "light" else 1.0

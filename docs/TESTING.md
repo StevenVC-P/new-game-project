@@ -44,6 +44,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Values in a fight, trust, pay, kinds of band, tribute, fighting traditions, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/war_culture_validation.gd
 
+# Your own mint: striking from the community's metal, light coin and trust, belief, calling it in, two towns, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_mint_validation.gd
 # The nation's military laws, the summons and its answers, standing, the forecast, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_arms_validation.gd
 
