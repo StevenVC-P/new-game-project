@@ -30,6 +30,10 @@ static func turn_on(city: City) -> void:
 	TownRecord.turn_on(city)
 	if not city.has_meta("no_quarters"):
 		TownQuarters.turn_on(city)
+	if not city.has_meta("no_laws"):
+		TownLaws.turn_on(city)
+	if not city.has_meta("no_works"):
+		GreatWorks.turn_on(city)
 	city.defense.battles = true
 	city.commissions_enabled = true
 	TownPolicies.set_enabled(city, true)

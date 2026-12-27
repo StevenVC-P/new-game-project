@@ -457,6 +457,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 
 - `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>`, `--flows` for each good's sources and uses).
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
-- `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`).
+- `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
+- `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

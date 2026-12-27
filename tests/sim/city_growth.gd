@@ -4,10 +4,11 @@ extends SceneTree
 # first quarter and lived for a century by month, a new side opened whenever the last quarter fills. On land with a
 # river on two sides, and on the same land without one. Nothing here is the core's; it is the quarters alone.
 #
-#   --years=100  --deals=3
+#   --years=100  --deals=3  --laws=none|best   (best: whatever law most people want when they ask, and great works too)
 
 var years: int = 100
 var deals: int = 3
+var with_laws: bool = false
 
 func _init() -> void:
 	call_deferred("run")
@@ -18,6 +19,8 @@ func run() -> void:
 			years = int(argument.trim_prefix("--years="))
 		elif argument.begins_with("--deals="):
 			deals = int(argument.trim_prefix("--deals="))
+		elif argument.begins_with("--laws="):
+			with_laws = argument.trim_prefix("--laws=") == "best"
 	for river: bool in [true, false]:
 		for deal: int in deals:
 			grow(river, deal)
@@ -40,7 +43,11 @@ func make_town(river: bool, deal: int) -> City:
 		profile.directional_counts["river_e"] = 5
 	town.site_profile = profile
 	TownQuarters.turn_on(town)
-	for index: int in 40:
+	if with_laws:
+		TownLaws.turn_on(town)
+		GreatWorks.turn_on(town)
+	# Eight more stay in the old town, for someone has to keep the laws.
+	for index: int in 48:
 		var household: Household = Household.new(index, -1, Household.WORK_PREF_NEUTRAL, 4, Household.RESIDENCE_TEMPORARY)
 		household.lifecycle_stage = Household.LIFECYCLE_ESTABLISHED_FAMILY
 		household.young_children = 1
@@ -63,14 +70,25 @@ func grow(river: bool, deal: int) -> void:
 	var town: City = make_town(river, deal)
 	var quarter: Dictionary = TownQuarters.add(town, "s")
 	quarter["homes"] = 40
-	for household: Household in town.households.duplicate():
+	for household: Household in town.households.slice(0, 40):
 		TownQuarters.fold(town, household, quarter)
 	var worst: int = 0
 	for month: int in range(1, years * 12 + 1):
 		town.day_of_year = (town.day_of_year + Calendar.DAYS_PER_MONTH - 1) % Calendar.DAYS_PER_YEAR + 1
 		town.resources["migration_month_index"] = month
+		town.construction.day = month * Calendar.DAYS_PER_MONTH
 		var began: int = Time.get_ticks_usec()
+		TownLaws.advance_month(town)
+		var law: String = TownLaws.get_best(town)
+		if law != "":
+			TownLaws.act(town, {"do": "make", "law": law})
+		elif with_laws and not (town.laws["asked"] as Dictionary).is_empty():
+			TownLaws.act(town, {"do": "leave"})
 		QuarterLife.advance_month(town)
+		GreatWorks.advance_month(town)
+		if not GreatWorks.get_notices(town).is_empty():
+			var work: Array = GreatWorks.get_best(town)
+			GreatWorks.act(town, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
 		worst = maxi(worst, Time.get_ticks_usec() - began)
 		for day: int in Calendar.DAYS_PER_MONTH:
 			began = Time.get_ticks_usec()
@@ -98,7 +116,7 @@ func report(town: City, river: bool, deal: int, month: int, worst: int) -> void:
 	for good: String in town.quarters["prices"]:
 		prices[good] = snappedf(town.quarters["prices"][good], 0.01)
 	var hauls: Dictionary = QuarterLife.get_hauls(town)
-	print("[GROW] %s" % JSON.stringify({"river": river, "deal": deal, "month": month, "people": TownQuarters.get_people(town), "quarters": TownQuarters.get_list(town).size(), "work": work, "rung": snappedf(rung / families, 0.01), "born": tale["born"], "died": tale["died"], "came": tale["came"], "left": tale["left"], "prices": prices, "haul_e": snappedf(hauls["e_fields"], 0.01), "haul_n": snappedf(hauls["n_fields"], 0.01), "worst_ms": worst / 1000, "goods": get_stores(town)}, "", false))
+	print("[GROW] %s" % JSON.stringify({"river": river, "deal": deal, "month": month, "people": TownQuarters.get_people(town), "quarters": TownQuarters.get_list(town).size(), "work": work, "rung": snappedf(rung / families, 0.01), "born": tale["born"], "died": tale["died"], "came": tale["came"], "left": tale["left"], "prices": prices, "haul_e": snappedf(hauls["e_fields"], 0.01), "haul_n": snappedf(hauls["n_fields"], 0.01), "worst_ms": worst / 1000, "goods": get_stores(town), "ill": QuarterTroubles.get_ill(town).size(), "laws": TownLaws.get_book(town).map(func(law: Dictionary) -> String: return "%s@%d" % [law["id"], int(law["day"]) / Calendar.DAYS_PER_YEAR]) + GreatWorks.get_list(town).map(func(work: Dictionary) -> String: return "%s@%d-%d" % [work["id"], int(work["begun"]) / Calendar.DAYS_PER_YEAR, int(work["done"]) / Calendar.DAYS_PER_YEAR])}, "", false))
 
 func get_stores(town: City) -> Dictionary:
 	var held: Dictionary = {}

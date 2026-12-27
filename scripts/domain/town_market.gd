@@ -322,6 +322,7 @@ static func hold(city: City) -> void:
 			if FamilyMarket.get_paying_demand(buying, in_work, budget, ids, EconomyBalance.WOOD_PRICE_EPSILON) <= 0:
 				continue
 			price = FamilyMarket.get_paying_price(good, priced_supply, buying, in_work, budget, ids, price)
+		price = TownLaws.hold_price(city, good, price)
 		city.market_prices[good] = snappedf(price, 0.01)
 		FamilyMarket.note_priced(city, good)
 		if supply <= 0:

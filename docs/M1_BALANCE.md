@@ -102,3 +102,23 @@ Worlds 25 and 35 traced by where goods went (`campaign.gd --flows`). In its firs
 Changed in `TownRule`, which the leaders of the player's other towns rule by too: it keeps three tools a building and buys wood only when a fifth of what is needed is left. To be measured on worlds 37 to 48, with the marks of section 4.
 
 The same four worlds on a later build gave 31, 141, 297 and 0 where they had given 47, 55, 82 and 20, so any one world says little.
+
+### Worlds 37 to 48 (96ea7dc): all three marks missed
+
+| | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 377 | 20 | 0 | 28 | 71 | 56 | 0 | 144 | 231 | 0 | 0 | 35 | 32 |
+| carelessly | 288 | 151 | 155 | 6 | 299 | 86 | 0 | 238 | 68 | 0 | 383 | 80 | 118 |
+| left alone | 114 | 119 | 32 | 10 | 85 | 11 | 0 | 92 | 57 | 37 | 72 | 43 | 50 |
+
+- With care, alive in 8 of 12 (10 wanted). Left alone, fewer people in only 5 of 12. Carelessly, fewer in only 3 of 12.
+- Over both sets, 24 worlds, the careful player beat the careless one in 8. So section 4's good middle world was luck.
+- Without carts, worlds 25, 28, 29, 31, 33 and 35 ended with 0, 249, 263, 9, 309 and 181 people: no steady effect.
+
+**The premise, tested next.** Both fixes (what a common store is blamed for; what is sold for wood) assumed the careful player's levers help and only their settings were wrong. The careless player differs in two ways: it acts once in five weeks, not weekly, and it leaves the woods, fields, weather and calls on the stores alone.
+
+## 6. Which of the careful player's levers hurt (marks written 2026-12-26, before any run)
+
+Worlds 37 to 48 again, six years, the same careful player with one group of levers taken away: `carts`; `asks,keeping`; `rules,levy` (woods, fields, weather, calls on the stores); `haste` (acts once in five weeks); `caution` (lets every newcomer in). Beside the full player on the same build. This finds a cause, so used worlds will do. The fix is measured on new ones.
+
+A group **hurts** if the town without it has more people at year 6 in at least 8 of 12 worlds and is alive in at least as many. If no group does, the harm isn't in one lever, and what is left is that players of this kind gain nothing from acting: a fault in the game, not in the script.

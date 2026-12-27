@@ -475,6 +475,8 @@ static func note_waiting(city: City) -> void:
 static func act(city: City, option: Dictionary) -> void:
 	if str(option.get("do", "")) == "open":
 		open(city, str(option.get("side", "")))
+	else:
+		QuarterTroubles.act(city, option)
 
 static func get_blocks(city: City) -> Array:
 	if not is_on(city) or not is_wanted(city) and not is_open(city):
@@ -488,10 +490,10 @@ static func get_blocks(city: City) -> Array:
 # On the Overview, when people have nowhere to live.
 static func get_notices(city: City) -> Array[Dictionary]:
 	if not is_wanted(city):
-		return []
+		return QuarterTroubles.get_notices(city)
 	var card: Dictionary = get_opening_card(city)
 	card["priority"] = 72 if get_why_not(city) == "" else 45
-	return [card]
+	return QuarterTroubles.get_notices(city) + ([card] as Array[Dictionary])
 
 static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	var count: Dictionary = count_quarter(quarter)
@@ -512,6 +514,9 @@ static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 		lines.append("Marked out and empty. The next couples without a home will build here.")
 	else:
 		lines.append("Most live by %s." % " and ".join(work.slice(0, 2).map(func(row: Array) -> String: return "%s (%d)" % [row[1], row[0]])))
+	var fever: String = QuarterTroubles.describe(city, quarter)
+	if fever != "":
+		lines.append(fever)
 	var homeless: int = maxi(0, int(count["families"]) - int(quarter["homes"]))
 	if int(quarter["homes"]) >= get_room(city):
 		lines.append("There is no room for another home." if homeless == 0 else "There is no room for another home, and %d families share one." % homeless)
@@ -524,7 +529,7 @@ static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	common.sort_custom(func(a: String, b: String) -> bool: return int(counts[a]) > int(counts[b]) or counts[a] == counts[b] and a < b)
 	if not common.is_empty() and int(count["families"]) >= 5:
 		lines.append("Most widely held: %s." % ", ".join(common.slice(0, 3).map(func(value: String) -> String: return CultureValues.get_display_name(value).to_lower())))
-	return {"kind": "card", "title": quarter["name"], "tag": "%d families · %d people" % [count["families"], count["people"]], "tone": "warning" if hungry * 4 > families else "", "lines": lines}
+	return {"kind": "card", "title": quarter["name"], "tag": "%d families · %d people" % [count["families"], count["people"]], "tone": "warning" if hungry * 4 > families or fever != "" else "", "lines": lines}
 
 static func get_opening_card(city: City) -> Dictionary:
 	var why_not: String = get_why_not(city)

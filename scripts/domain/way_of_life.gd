@@ -149,8 +149,11 @@ static func get_fever_chance(city: City, household: Household, ill_homes: int) -
 	if homes < EconomyBalance.WAY_FEVER_FAMILIES:
 		return 0.0
 	var crowd: float = minf(float(homes) / float(EconomyBalance.WAY_FEVER_FAMILIES), EconomyBalance.WAY_FEVER_CROWD)
+	# What is about: the ill among them, and any quarter with fever beyond the gate.
 	var about: float = 1.0 + EconomyBalance.WAY_FEVER_SPREADS * float(ill_homes) / float(homes)
-	return EconomyBalance.WAY_FEVER * crowd * about * (EconomyBalance.WAY_FEVER_WASHED if helps(city, household, "washing") else 1.0) * TownHalls.get_fever(city)
+	for quarter: Dictionary in QuarterTroubles.get_ill(city):
+		about += EconomyBalance.WAY_FEVER_FROM_QUARTER * (0.2 if QuarterTroubles.is_shut(city, quarter) else 1.0)
+	return EconomyBalance.WAY_FEVER * crowd * about * (EconomyBalance.WAY_FEVER_WASHED if helps(city, household, "washing") else 1.0) * TownHalls.get_fever(city) * TownLaws.get_factor(city, "fever")
 
 static func is_ill(household: Household) -> bool:
 	return household.wounds.any(func(wound: Dictionary) -> bool: return bool(wound.get("ill", false)))

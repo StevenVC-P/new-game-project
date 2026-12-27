@@ -2701,3 +2701,57 @@ const QUARTER_BIRTHS: float = 1.2
 const QUARTER_WEDS: float = 0.08
 const QUARTER_WEDS_OUTSIDER: float = 0.02
 const QUARTER_OLD_END: float = 0.03
+
+# Troubles of size (QuarterTroubles). A quarter of QUARTER_CROWDED families has fever about one year in seven; it kills
+# a few in a hundred each month it runs. Tuned so a city without laws stops growing in the tens of thousands.
+const QUARTER_CROWDED: float = 300.0
+const QUARTER_FEVER: float = 0.012
+const QUARTER_FEVER_POWER: float = 0.6
+const QUARTER_FEVER_SEASONS: Array[float] = [0.8, 1.7, 1.0, 0.5]
+const QUARTER_FEVER_MONTHS: Array[int] = [2, 5]
+const QUARTER_FEVER_KILLS: float = 0.03
+# How much of that each falls on: the couples, small children, older ones, the grown.
+const QUARTER_FEVER_AGES: Array[float] = [0.7, 1.8, 1.0, 0.6]
+const QUARTER_FEVER_CAUGHT: float = 0.03
+const WAY_FEVER_FROM_QUARTER: float = 1.0
+const QUARTER_FIRE: float = 0.004
+const QUARTER_FIRE_SEASONS: Array[float] = [0.8, 1.6, 1.2, 0.8]
+const QUARTER_FIRE_MOST: float = 0.6
+const QUARTER_FIRE_GOODS: float = 0.6
+const QUARTER_FIRE_GREAT: float = 0.08
+const QUARTER_FIRE_HARDSHIP: float = 3.0
+# Fewer dead or homes lost than this, and the town talks of it no longer than any bad week.
+const QUARTER_REMEMBERED: int = 8
+
+# --- Laws (TownLaws; docs/LAWS.md) --------------------------------------------------------------------------------
+# How long after one asking before another, before the same trouble is asked about again, and how long an asking waits.
+const LAW_GAP_DAYS: int = 540
+const LAW_SAME_DAYS: int = 1800
+const LAW_WAIT_DAYS: int = 90
+# What a law does in the hands of an ordinary keeper, and of none.
+const LAW_KEPT: float = 0.75
+const LAW_UNKEPT: float = 0.35
+const LAW_KEEPER_TRUST: float = 0.5
+const LAW_FELT: float = 0.8
+const LAW_ROOF_STONE: float = 6.0
+# Bread worth twice what the law allows: half of it is kept back.
+const LAW_KEPT_BACK: float = 0.5
+const LAW_KEPT_BACK_MOST: float = 0.8
+const LAW_HUNGER_SHARE: float = 0.2
+const LAW_DEBT_MONTHS: float = 2.0
+const LAW_DEBT_SHARE: float = 0.3
+const LAW_GLUT: float = 0.5
+const LAW_GLUT_FAMILIES: int = 300
+const LAW_GLUT_MONTHS: int = 12
+const LAW_CAME_SHARE: float = 0.12
+const LAW_LEFT_SHARE: float = 0.08
+
+# --- Great works (GreatWorks; docs/LAWS.md) -----------------------------------------------------------------------
+# How long before the town asks for another, and the stone in the chest that makes it ask at all.
+const WORK_GAP_DAYS: int = 1440
+const WORK_STONE_FIRST: float = 800.0
+const WORK_FELT: float = 0.6
+# How much a thing's use weighs against how people feel about it, when the families choose for themselves.
+const WORK_USE: float = 0.4
+const WORK_WALLS_GUARD: int = 8
+const WORK_BUILDERS: Array[String] = ["mason_yard", "stonecutter", "quarry", "stoneworks", "brickworks", "woodcutter"]

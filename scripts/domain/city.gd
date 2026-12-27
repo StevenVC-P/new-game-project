@@ -141,6 +141,10 @@ var record: Dictionary = {}
 var settlers_chest: Dictionary = {}
 # The quarters opened beyond the first ground, and who lives there (TownQuarters): empty while they are off.
 var quarters: Dictionary = {}
+# The law book (TownLaws), {} when off.
+var laws: Dictionary = {}
+# What the town has raised to last (GreatWorks), {} when off.
+var works: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -468,7 +472,9 @@ func advance_household_lifecycle_month(city_index: int = 0):
 	recalculate_household_succession_pressures(city_index)
 	advance_work_succession_vacancies(city_index)
 	HouseholdMigrationScript.advance_month(self, city_index)
+	TownLaws.advance_month(self)
 	QuarterLife.advance_month(self)
+	GreatWorks.advance_month(self)
 	update_shelter_counts()
 	update_worker_counts()
 
@@ -1843,7 +1849,8 @@ func get_work_time_factor(building: Building) -> float:
 	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
 	# And the half day a family works for another's food (HiredHands).
 	search += HiredHands.get_share_of(self, building.assigned_household_id)
-	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water - search)
+	# And what the town's laws ask of everyone's time (TownLaws).
+	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - search)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.

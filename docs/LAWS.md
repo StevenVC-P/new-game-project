@@ -1,0 +1,38 @@
+# Troubles, laws and great works
+
+What a town does about the problems only size brings, and what it raises to last (M4 of `DEFINITION_OF_DONE.md`). Quarters themselves: `CITY_QUARTERS.md`. Every number is in `EconomyBalance` (Troubles of size, Laws, Great works).
+
+## Troubles (`QuarterTroubles`)
+
+- **Fever** comes of crowding, summer and hunger. It runs two to five months, spreads from quarter to quarter and into the old town, and falls hardest on small children. The player may shut a sick quarter's gates: it spreads less, and no food goes in.
+- **Fire** comes of thatch and timber close together in a dry season. The poorer the quarter, the more of it is thatch.
+
+Neither can be bought off. Without laws or works a river city stops somewhere over 100,000 people.
+
+## Laws (`TownLaws`)
+
+**A law is only proposed because something happened here:** a fire, a fever, a hungry season, more strangers than the town could take in, a year when many left, debts, a year of too many shops. The event stays on the law's card. So a town's book of laws is its own history, and no two books match.
+
+- **Each helps with one thing and costs somebody something**, and families feel about it as their beliefs lean. The card says both before the player decides.
+- **A named family of the old town keeps each one.** An upright keeper makes it bite. One who loses by it looks away, so who is appointed matters. When the line ends, the town finds another.
+- **A law can be struck out.** Those who held to it mind more the longer it has stood.
+- **One asking at a time**, at least a year and a half apart. Leaving it unanswered lets it lapse.
+
+### The price of bread
+
+This changes an owner rule ("the player never sets a price"), under the owner's leave of 2026-12-26. Prices still come from supply and demand. A law can hold bread below its price, and then growers keep part back, sell part at the back door, and in time leave the fields. It feeds the poor this month and can empty the market next year. Whether that trade is worth it is the player's to find out. No law sets a wage or a rent.
+
+## Great works (`GreatWorks`)
+
+Conduit, bridge, walls, great shrine, great granary, college, quay. This also changes an owner rule ("the player never places a building"): the player picks **which of these few, and in which quarter**. Everything a family owns, it still places itself.
+
+- **One at a time, from the Town stage**, paid month by month out of the quarters' common chest in stone, timber, tools and food. A lean chest leaves it half built for years.
+- **It costs the same whoever builds it**, so a town of a thousand begins what its grandchildren finish.
+- **Where it stands decides who it serves.** A conduit, bridge or quay serves its own side. Walls go round the quarters standing the day they are begun; what is built later lies outside.
+- **A family of builders has the raising of it**, and it carries their name.
+
+A town left to its own leaders makes the law its families most want and begins the work they most want (`TownRule`).
+
+## Checks
+
+`tests/town_laws_validation.gd` and `tests/great_works_validation.gd`. A century with and without laws: `tests/sim/city_growth.gd --laws=best|none`. Turn either off in a whole world with the metas `no_laws` and `no_works`.

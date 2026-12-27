@@ -155,7 +155,7 @@ func get_keepers() -> Array[int]:
 	return keepers
 
 func get_guard() -> int:
-	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD + TownArms.get_guard(city)
+	return get_watch_posts_kept() * EconomyBalance.WATCH_POST_GUARD + called_household_ids.size() * EconomyBalance.MILITIA_GUARD + TownArms.get_guard(city) + GreatWorks.get_guard(city)
 
 # Away from its work, with the militia or at drill.
 func is_called_up(household_id: int) -> bool:

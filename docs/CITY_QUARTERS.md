@@ -45,4 +45,4 @@ A quarter is counts, so where its homes stand is worked out for drawing only (`Q
 
 ## Next
 
-Great works, by-laws, water, fire and fever at size, and bridges (M4). Far towns kept as the same record (M5).
+Great works on the map, and families of the old town moving out (M4). Far towns kept as the same record (M5). Fire, fever, laws and great works: `LAWS.md`.

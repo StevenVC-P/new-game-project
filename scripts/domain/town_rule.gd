@@ -128,6 +128,14 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 		sit_in_council(city, style, note)
 	ask_for_work(city, style, note)
 	open_home_land(city, note)
+	var law: String = TownLaws.get_best(city)
+	if not (city.laws.get("asked", {}) as Dictionary).is_empty():
+		TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
+		note.call("law_" + law if law != "" else "law_none")
+	if not GreatWorks.get_notices(city).is_empty():
+		var work: Array = GreatWorks.get_best(city)
+		GreatWorks.act(city, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
+		note.call("work_" + str(work[0]) if not work.is_empty() else "work_none")
 	if TownQuarters.is_wanted(city) and not TownQuarters.open(city, TownQuarters.get_best_side(city)).is_empty():
 		note.call("quarter")
 	keep_at_work(city, style, note)

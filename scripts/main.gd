@@ -1566,6 +1566,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownMood.act(city, option_data)
 	elif action == "guide":
 		FirstYearGuide.act(city, option_data)
+	elif action == "works":
+		GreatWorks.act(city, option_data)
+	elif action == "laws":
+		TownLaws.act(city, option_data)
 	elif action == "charter":
 		TownCharter.act(city, option_data)
 	elif action == "tenure":

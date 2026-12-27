@@ -35,6 +35,7 @@ const WITHOUT: Dictionary = {
 	"levy": {"call": "", "food_call": ""}, "carts": {"trade": "", "wagons": false}, "asks": {"ask": false}, "keeping": {"keep": false},
 	"works": {"works": []}, "wisdoms": {"wisdoms": []}, "hold": {"hold": 1.0}, "toll": {"toll": 0.0}, "refusals": {"give": "spare", "callings": "covered"},
 	"compact": {"compact": "shared"}, "load": {"load": "mixed"},
+	"rules": {"woods": "", "fields": "", "failing": "leave"}, "haste": {"every": 5}, "caution": {"welcome": "all"},
 }
 
 const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}
