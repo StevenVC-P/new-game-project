@@ -3085,8 +3085,8 @@ const NAME_FALLS: float = 0.33
 # For each step of its families' mean trust in the leaders, up to three either way.
 const NAME_TRUST: float = 7.0
 const NAME_TRUST_MOST: float = 3.0
-# For each point homes draw by living well (HomeLadder.get_attraction, 12 at most).
-const NAME_HOMES: float = 1.5
+# Where every home is established; twice this where every home is prosperous (HomeLadder).
+const NAME_HOMES: float = 12.0
 # Where every family went short of food in the month; and a full year's third in store.
 const NAME_SHORT: float = 80.0
 const NAME_STORES: float = 8.0

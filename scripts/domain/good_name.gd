@@ -32,14 +32,16 @@ static func count_dead(city: City) -> int:
 static func weigh(city: City) -> Array:
 	var homes: float = maxf(1.0, city.households.size())
 	var trust: float = 0.0
+	var living: float = 0.0
 	var profiles: Array = []
 	for household: Household in city.households:
 		trust += float(household.trust) + household.trust_progress
+		living += float(household.ladder_rung)
 		profiles.append(household.values)
 	var short: float = float(HouseholdMigration.count_short_families(city)) / homes
 	var reasons: Array = [
 		["what its families say of who leads them", clampf(trust / homes, -EconomyBalance.NAME_TRUST_MOST, EconomyBalance.NAME_TRUST_MOST) * EconomyBalance.NAME_TRUST],
-		["how its homes live", float(HomeLadder.get_attraction(city)) * EconomyBalance.NAME_HOMES],
+		["how its homes live", living / homes * EconomyBalance.NAME_HOMES],
 		["families short of food", -short * EconomyBalance.NAME_SHORT],
 		["the kind of people they are", float(CultureEffects.get_community_attraction(profiles))],
 		["work few others can do", float(CraftWays.get_draw(city))],
@@ -117,3 +119,26 @@ static func get_warnings(city: City) -> Array:
 	against.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) < float(b[1]))
 	var told: Array = against.slice(0, 2).map(func(reason: Array) -> String: return str(reason[0]))
 	return [{"priority": 58, "title": "People are warned off this town", "lines": ["No family would set out for it now." + (" They tell of %s." % " and ".join(told) if not told.is_empty() else ""), "A name is lost in a month and mended over years."], "buttons": []}]
+
+# What a newcomer had heard before setting out, in its own words, "" where no name is kept. A bad name brings a few all
+# the same: they had nowhere better.
+const HEARD: Dictionary = {
+	"what its families say of who leads them": "They were told the leaders here can be trusted.",
+	"how its homes live": "They were told people live well here.",
+	"the kind of people they are": "They were told the people here are their sort.",
+	"work few others can do": "They were told of work done here that few others can do.",
+	"its word, kept for years": "They were told this town keeps its word.",
+	"food put by for the winter": "They were told nobody goes hungry here in winter.",
+}
+
+static func get_heard(city: City, household_id: int) -> String:
+	if not is_on(city):
+		return ""
+	if (city.record[KEY]["why"] as Array).is_empty():
+		return " Nobody at home had heard of this town."
+	var good: Array = (city.record[KEY]["why"] as Array).filter(func(reason: Array) -> bool: return float(reason[1]) >= 2.0 and HEARD.has(reason[0]))
+	if get_said(city) < 45.0 or good.is_empty():
+		return " They had heard little good of this town, and had nowhere better."
+	good.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+	# Not everyone hears the same thing.
+	return " " + HEARD[good[household_id % mini(3, good.size())][0]]

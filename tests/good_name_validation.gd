@@ -90,7 +90,9 @@ func test_told() -> bool:
 	var block: Dictionary = GoodName.get_blocks(city)[0]
 	_check("Most for it: what its families say" in str(block["detail"]), "the player is told what makes the name: %s" % block["detail"])
 	_check(GoodName.get_warnings(city).is_empty(), "and isn't warned of a good one")
+	_check("trusted" in GoodName.get_heard(city, 0), "a newcomer says what it was told: %s" % GoodName.get_heard(city, 0))
 	city.record[GoodName.KEY]["said"] = 10.0
+	_check("nowhere better" in GoodName.get_heard(city, 0), "or that it had nowhere better")
 	_check(GoodName.get_warnings(city).size() == 1, "but is warned when nobody would come")
 	return true
 
