@@ -315,6 +315,12 @@ func trace_families(town: City, day: int) -> void:
 		if not now.has(id):
 			print("[TRACE] day %d %s is gone; was %s, hardship %d; town: food %d, wood %d, tools %d" % [day, traced[id]["name"], traced[id]["work"], traced[id]["hardship"], int(town.resources["food"]), int(town.resources["wood"]), int(town.resources["tools"])])
 	traced = now
+	if day % 15 == 7:
+		var held: Array = town.households.map(func(household: Household) -> String:
+			var need: float = maxf(0.1, HouseholdEconomy.get_daily_need(household))
+			var lender: Household = FamilyDebts.find_lender(town, household, need * EconomyBalance.DEBT_DAYS)
+			return "%s %d+%dd%s" % [FamilyNames.get_full(town, household), roundi(float(TownLedger.get_share(household, "food")) / need), roundi(household.larder / need), "" if household.short_days_this_month == 0 else " short %d%s" % [household.short_days_this_month, ", none would lend" if lender == null else ", could borrow"]])
+		print("[TRACE] day %d food in days, in the store and at home: %s; common %d; call: %s (wants %d)" % [day, ", ".join(held), TownLedger.get_community(town, "food"), CommonCall.find(town), CommonCall.get_want(town, "food")])
 
 func count_people() -> int:
 	return get_towns().reduce(func(sum: int, town: City) -> int: return sum + town.get_total_population() + TownQuarters.get_people(town), 0)

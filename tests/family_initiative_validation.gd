@@ -243,10 +243,10 @@ func test_the_last_maker_is_not_asked_away() -> void:
 	smith.assigned_workers = 1
 	_check(FamilyInitiative.get_holding(city, smith) == bench and FamilyInitiative.is_last_maker(city, "tools"), "it works the only bench")
 	FocusedAppeal.ask_more(city, "food")
-	_check(float(FamilyInitiative.get_work_desire(city, smith, Building.BUILDING_FARM, bench)["focused"]) == 0.0, "asked for food, the only toolmaker isn't moved")
+	_check(float(FamilyInitiative.get_work_desire(city, smith, Building.BUILDING_FARM)["focused"]) == 0.0, "asked for food, the only toolmaker isn't moved")
 	var second: Building = Building.new(-1, "tool_mender", Vector2i(24, 6))
 	city.add_building(second)
-	_check(not FamilyInitiative.is_last_maker(city, "tools"), "with a second bench it is free to answer")
+	_check(not FamilyInitiative.is_last_maker(city, "tools") and float(FamilyInitiative.get_work_desire(city, smith, Building.BUILDING_FARM)["focused"]) > 0.0, "with a second bench it is free to answer")
 
 func test_saved_with_the_town() -> void:
 	var city: City = enabled_city()

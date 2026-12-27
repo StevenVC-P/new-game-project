@@ -401,7 +401,9 @@ static func open_home_land(city: City, _style: Dictionary, note: Callable) -> vo
 	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
 		note.call("home_land")
 
-# A stretched town keeps one of each such trade fed first, and an easy one keeps them all.
+# A stretched town keeps one of each such trade fed first, and an easy one keeps them all. The toolmaker makes no food,
+# and neither does a town's only woodcutter: once it goes hungry it is kept too, or it leaves the axe for a garden and the
+# tools end with the wood.
 static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	if not style["keep"]:
 		return
@@ -411,7 +413,11 @@ static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	for household: Household in city.households:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		var trade: String = "" if holding == null else BuildingTiers.get_base_type(holding.type)
-		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and count_kept(city, trade) > 1:
+		var last_cutter: bool = holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_WOOD and FamilyInitiative.is_last_maker(city, TownInfluence.ACTIVITY_WOOD)
+		if last_cutter and not household.kept_at_work and household.short_days_this_month > 0:
+			KeptAtWork.set_kept(household, true)
+			note.call("keep_at_work")
+		elif household.kept_at_work and trades.has(trade) and is_stretched(city, style) and count_kept(city, trade) > 1:
 			KeptAtWork.set_kept(household, false)
 			note.call("let_go_from_work")
 		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and count_kept(city, trade) > 0):
@@ -517,12 +523,28 @@ static func hear_the_families(city: City, style: Dictionary, note: Callable) -> 
 
 static func call_on_stores(city: City, style: Dictionary, note: Callable) -> void:
 	var good: String = CommonCall.find(city)
+	var how: String = get_call(city, style, good)
+	if how != "" and CommonCall.answer(city, good, how) > 0:
+		note.call("call_%s_%s" % [good, how])
+
+# How to call on the families' stores for `good`, "" to leave them be. It reads what each answer would bring, as the
+# player's card shows it: a call that brings nothing only puts off the next one.
+static func get_call(city: City, style: Dictionary, good: String) -> String:
 	var how: String = str(style.get("food_call" if good == "food" else "call", ""))
+	if good == "" or how == "":
+		return ""
 	# No sensible ruler levies a town that is already grumbling over it.
 	if how == CommonCall.LEVY and TownMood.get_stage(city) > TownMood.CALM:
 		how = CommonCall.ASK if good == "food" else CommonCall.BUY
-	if good != "" and how != "" and CommonCall.answer(city, good, how) > 0:
-		note.call("call_%s_%s" % [good, how])
+	if how == CommonCall.BUY and int(CommonCall.get_forecast(city, good, how)["units"]) <= 0:
+		how = CommonCall.ASK
+	# Those who have it won't give, and others starve beside a full store: it is taken, whatever the town swore about it.
+	if how == CommonCall.ASK and good == "food" and is_starving(city) and int(CommonCall.get_forecast(city, good, how)["units"]) < ceili(CommonCall.get_want(city, good) * EconomyBalance.LEADER_ASK_ENOUGH):
+		how = CommonCall.LEVY
+	return how if int(CommonCall.get_forecast(city, good, how)["units"]) > 0 else ""
+
+static func is_starving(city: City) -> bool:
+	return city.households.any(func(household: Household) -> bool: return household.short_days_this_month >= EconomyBalance.LEADER_STARVING_DAYS)
 
 static func send_wagons(city: City, style: Dictionary, note: Callable) -> void:
 	if not style["wagons"]:

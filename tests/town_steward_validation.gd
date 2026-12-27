@@ -140,6 +140,13 @@ func test_it_keeps_its_mind() -> bool:
 	for _week: int in 6:
 		TownRule.keep_at_work(city, style, func(what: String) -> void: changes.append(what))
 	_check(changes == (["let_go_from_work"] as Array[String]) and TownRule.count_kept(city, "toolmaker") == 1, "one change in six weeks, and one smith kept: %s" % [changes])
+	var cutter: Household = city.households[2]
+	city.add_building(Building.new(-1, "woodcutter", Vector2i(14, 4), city.construction.get_size("woodcutter")), cutter)
+	TownRule.keep_at_work(city, style, func(_what: String) -> void: pass)
+	_check(not cutter.kept_at_work, "a town's only woodcutter is left to itself while it eats")
+	cutter.short_days_this_month = 1
+	TownRule.keep_at_work(city, style, func(_what: String) -> void: pass)
+	_check(cutter.kept_at_work, "and is fed first once it goes hungry")
 	return true
 
 func test_the_letter() -> bool:

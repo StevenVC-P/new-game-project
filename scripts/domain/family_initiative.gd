@@ -522,7 +522,9 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		if knows >= HouseholdEconomy.FORGOTTEN_BELOW:
 			add(terms, HouseholdEconomy.KNOWN_WORK_WEIGHT * minf(1.0, knows / HouseholdEconomy.ESTABLISHED), "it knows the work (%s)" % HouseholdEconomy.describe_level(knows))
 	# Nobody means its only toolmaker or woodcutter when the town is asked for more hands in the fields.
-	var is_needed_here: bool = own != null and get_activity(own.type) != activity and is_last_maker(city, get_activity(own.type))
+	# (`own` is given only when it weighs the work it already does.)
+	var present: Building = own if own != null else get_holding(city, household)
+	var is_needed_here: bool = present != null and get_activity(present.type) != activity and is_last_maker(city, get_activity(present.type))
 	var appeal: float = add_encouragement(city, household, activity, terms, "the gathering asks for " + TownInfluence.get_activity_name(activity)) if reads_town and not is_needed_here else 0.0
 	# A focused appeal for this good, while it stands (FocusedAppeal): apart from the priority's ask.
 	result["focused"] = 0.0 if is_needed_here else FocusedAppeal.add_appeal(city, household, activity, terms, 1.0 if essential else 1.0 - level)
