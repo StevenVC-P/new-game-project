@@ -9,6 +9,7 @@ const MainScene: PackedScene = preload("res://scenes/main.tscn")
 var store: SaveStore = SaveStore.new()
 var game: Node = null
 var menu: GameMenu
+var sound: TownSound
 
 func _ready() -> void:
 	# Closing the window autosaves first; _notification quits afterwards.
@@ -31,6 +32,13 @@ func _ready() -> void:
 	menu.families_lead_chosen.connect(choose_families_lead)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.town_renamed.connect(rename_town)
+	sound = TownSound.new()
+	add_child(sound)
+	for setting: String in TownSound.VOLUMES:
+		menu.volumes[setting] = float(load_setting(setting, TownSound.VOLUMES[setting]))
+		TownSound.set_volume(setting, menu.volumes[setting])
+	menu.pressed.connect(sound.play.bind("click"))
+	menu.volume_changed.connect(change_volume)
 	menu.show_start()
 	if SelfCheck.is_asked():
 		var check: SelfCheck = SelfCheck.new()
@@ -75,7 +83,9 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 	game.menu_requested.connect(open_menu)
 	game.autosave_due.connect(autosave)
 	game.load_failed.connect(on_load_failed)
+	game.action_taken.connect(sound.note_action)
 	add_child(game)
+	sound.game = game
 	menu.hide_menu()
 
 func load_game(path: String) -> void:
@@ -107,6 +117,7 @@ func on_load_failed(message: String) -> void:
 func close_game() -> void:
 	if game == null:
 		return
+	sound.game = null
 	remove_child(game)
 	game.queue_free()
 	game = null
@@ -165,6 +176,10 @@ static func save_setting(key: String, value: Variant) -> void:
 	config.load(SETTINGS_PATH)
 	config.set_value("game", key, value)
 	config.save(SETTINGS_PATH)
+
+func change_volume(setting: String, value: float) -> void:
+	TownSound.set_volume(setting, value)
+	save_setting(setting, value)
 
 func resume() -> void:
 	if game == null:

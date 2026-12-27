@@ -2,6 +2,8 @@ extends Node2D
 
 # The game menu (save, load, quit) is the app's (scripts/app.gd); this asks for it.
 signal menu_requested
+# The player asked something of a town ("" where the panel answered for itself); the sound listens.
+signal action_taken(action: String)
 # Once a season, for the app's autosave.
 signal autosave_due
 # A saved game given in pending_save_state could not be restored.
@@ -909,6 +911,8 @@ func _input(event: InputEvent):
 		if current_view == VIEW_CITY and town_sidebar != null and town_sidebar.visible:
 			var sidebar_action: Dictionary = town_sidebar.handle_mouse_button(mouse_event, local_mouse_pos)
 			if not sidebar_action.is_empty():
+				if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+					action_taken.emit(str(sidebar_action.get("action", "")))
 				apply_city_action(sidebar_action)
 				get_viewport().set_input_as_handled()
 				queue_redraw()

@@ -17,6 +17,9 @@ signal quit_requested
 signal families_lead_chosen(on: bool)
 signal auto_pause_chosen(on: bool)
 signal town_renamed(new_name: String)
+# A button was pressed (for its sound), and a volume moved (TownSound.VOLUMES).
+signal pressed
+signal volume_changed(setting: String, value: float)
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -29,6 +32,8 @@ var suggested_save_name: String = ""
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
 var in_game: bool = false
+# The player's volumes, by setting (TownSound.VOLUMES).
+var volumes: Dictionary = {}
 var backdrop: ColorRect
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
@@ -76,6 +81,7 @@ func show_start() -> void:
 	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
+	add_button("Sound", show_sound.bind(show_start))
 	add_button("Quit", quit_requested.emit)
 	(new_button if latest.is_empty() else continue_button).grab_focus()
 
@@ -87,10 +93,30 @@ func show_pause() -> void:
 	add_button("Save game", show_save)
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
+	add_button("Sound", show_sound.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
 	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
+
+# How loud each part of the game is; heard as it is moved, and kept across games.
+func show_sound(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Sound")
+	for row: Array in [["volume_all", "Everything"], ["volume_music", "Music"], ["volume_country", "Wind, birds and the town at work"], ["volume_events", "Bells and other signals"]]:
+		var label: Label = Label.new()
+		label.text = row[1]
+		content.add_child(label)
+		var slider: HSlider = HSlider.new()
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.custom_minimum_size = Vector2(0.0, 28.0)
+		slider.value = float(volumes.get(row[0], TownSound.VOLUMES[row[0]]))
+		slider.value_changed.connect(func(value: float) -> void:
+			volumes[row[0]] = value
+			volume_changed.emit(row[0], value))
+		content.add_child(slider)
+	add_button("Back", back).grab_focus()
 
 # The town's name, and how the game treats its decisions. Families lead in every town. The builder mode is
 # retired (docs/archive/BUILDER_DIRECTION.md); a town saved under it can switch to families leading here.
@@ -229,6 +255,7 @@ func add_button(text: String, action: Callable, parent: Container = null) -> But
 	var button: Button = Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(150.0 if parent != null else 0.0, 36.0)
+	button.pressed.connect(pressed.emit)
 	button.pressed.connect(action)
 	(parent if parent != null else content).add_child(button)
 	return button
