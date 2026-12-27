@@ -102,6 +102,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	GreatFamilies.advance_month(city)
 	TownMood.advance_month(city)
 	TownTenure.advance_month(city)
+	SettlersChest.review_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0

@@ -137,6 +137,8 @@ var charter: Dictionary = {}
 var guide: Dictionary = {}
 # The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
 var record: Dictionary = {}
+# Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.
+var settlers_chest: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.

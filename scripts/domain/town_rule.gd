@@ -134,6 +134,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	hear_the_families(city, style, note)
 	settle_tenure(city, style, note)
 	keep_the_charter(city, note)
+	put_by_for_settlers(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -350,6 +351,23 @@ static func settle_tenure(city: City, style: Dictionary, note: Callable) -> void
 
 # What the town is for (TownCharter): what the founders put first, and later whatever most hold to. A line no one keeps
 # is struck out.
+# Stores for a town of their own (SettlersChest), where the player could send one: the bold all they can, the cautious none,
+# and nobody while families here go hungry beside it.
+static func put_by_for_settlers(city: City, style: Dictionary, note: Callable) -> void:
+	if not SettlersChest.is_on(city) or not city.is_player_city() or TownSteward.is_kept(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS:
+		return
+	var hungry: bool = TownCommons.is_town_hungry(city, CommonCall.count_hungry(city))
+	if SettlersChest.get_held(city, "food") > 0 and hungry:
+		SettlersChest.open(city)
+		note.call("chest_opened")
+		return
+	var pace: String = str({"eager": SettlersChest.ALL, "": SettlersChest.NONE}.get(str(style.get("settlers", "some")), SettlersChest.SOME))
+	if hungry:
+		pace = SettlersChest.NONE
+	if pace != SettlersChest.get_pace(city):
+		SettlersChest.act(city, {"do": "pace", "pace": pace})
+		note.call("chest_" + pace)
+
 static func keep_the_charter(city: City, note: Callable) -> void:
 	if not TownCharter.is_on(city) or city.households.is_empty():
 		return

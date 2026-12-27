@@ -918,6 +918,10 @@ const GRANT_BROKEN_BOND: float = 20.0
 const DAUGHTER_KEEPS: int = 10
 const DAUGHTER_LEAST: int = 4
 const DAUGHTER_OFFICE: float = 1.0
+# The settlers' chest (SettlersChest): days of food the community keeps before any is locked away, and the trust each
+# hungry family loses a month while there is food in it.
+const CHEST_FOOD_DAYS_KEPT: int = 45
+const CHEST_RESENTED: float = 0.75
 # A town's bond to the player's realm (Realm), 0 to 100: where it starts and drifts back to, below what it is uneasy,
 # breaks with the player, or is devoted above; the months it refuses before it goes. Dues are a part of a month's food.
 # The rest is what a month of each thing does to the bond. First guesses.

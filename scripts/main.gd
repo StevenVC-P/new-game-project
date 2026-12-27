@@ -1533,6 +1533,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		Realm.act(city, option_data)
 	elif action == "realm_guard":
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
+	elif action == "settlers_chest":
+		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":
 		send_settlers(int(option_data["id"]))
 	elif action == "town_steward":
