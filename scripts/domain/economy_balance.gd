@@ -229,6 +229,17 @@ const TENURE_SETTLED_MONTHS: int = 24
 const TENURE_ASK_MONTHS: int = 36
 const TENURE_LANDLORD_LETS: int = 2
 
+# Estates (Inheritance). Beliefs that keep a home whole against those that share it out; how little a child may lean
+# toward keeping it whole and still mind being passed over; the least, in food, worth bringing to the player, and how
+# long they wait for an answer; what an answer does to trust; and how many children may hold one workshop together.
+const ESTATE_LEANS: Dictionary = {"fathers_line": 0.8, "mothers_line": 0.8, "strongest_line": 1.0, "elder_reverence": 0.4, "hierarchical": 0.4, "traditionalist": 0.3, "ancestral": 0.3, "private_holdings": 0.2,
+	"egalitarian": -0.8, "sharing": -0.5, "leave_the_nest": -0.4, "youth_ascendant": -0.3, "charitable": -0.2, "common_stores": -0.3, "many_children": -0.2}
+const ESTATE_ACCEPTS: float = 0.5
+const ESTATE_QUARREL_WORTH: float = 80.0
+const ESTATE_WAIT_DAYS: int = 60
+const ESTATE_TRUST: float = 1.0
+const ESTATE_PARTNERS: int = 3
+
 # The part of a town's families that must go without before the town itself is hungry (TownCommons.is_town_hungry).
 const TOWN_HUNGRY_PART: float = 0.15
 

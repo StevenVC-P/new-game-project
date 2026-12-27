@@ -103,6 +103,7 @@ static func take_dues(city: City, building: Building, household: Household, good
 static func advance_month(city: City) -> void:
 	if not is_on(city):
 		return
+	Inheritance.advance_month(city)
 	var holds: Dictionary = city.tenure["holds"]
 	var standing: Dictionary = {}
 	for building: Building in city.buildings:
@@ -330,6 +331,9 @@ static func set_limit(city: City, limit: bool) -> void:
 	city.settlement.record("tenure_limit_%d" % city.construction.day, "The town ruled that no family may hold a workshop it doesn't work" if limit else "The town let families hold as many workshops as they can")
 
 static func act(city: City, option: Dictionary) -> void:
+	if str(option.get("do", "")) == "estate":
+		Inheritance.act(city, option)
+		return
 	match str(option.get("do", "")):
 		"way": set_way(city, str(option.get("way", "")))
 		"limit": set_limit(city, bool(option.get("limit", false)))

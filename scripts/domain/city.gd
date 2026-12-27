@@ -777,6 +777,7 @@ func get_old_couple_lifecycle_completion_roll(household: Household, city_index: 
 
 func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 	var house_id: int = household.residence_building_id
+	Inheritance.pass_estate(self, household)
 	log_household_lifecycle_event(city_index, household.id, "OldCoupleLifecycleComplete", "age_in_stage=" + str(household.age_in_stage))
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
@@ -788,6 +789,7 @@ func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 # passes to an heir or stands vacant, its house is freed.
 func end_household(household: Household, reason: String, city_index: int = 0):
 	var house_id: int = household.residence_building_id
+	Inheritance.pass_estate(self, household)
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
 		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))

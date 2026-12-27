@@ -195,7 +195,7 @@ static func choose_line(city: City, quarter: Dictionary, rng: RandomNumberGenera
 static func take_riches(city: City, household: Household, cohort: Dictionary, families: int) -> void:
 	for good: String in QuarterLife.BOUGHT:
 		var held: float = TownQuarters.get_goods(cohort, good)
-		var amount: float = minf(held / float(maxi(1, families - 1)) * (EconomyBalance.QUARTER_RICHES - 1.0), held * EconomyBalance.QUARTER_RICHES_MOST)
+		var amount: float = minf(held / float(maxi(1, families - 1)) * (EconomyBalance.QUARTER_RICHES * TownLaws.get_factor(city, "riches") - 1.0), held * EconomyBalance.QUARTER_RICHES_MOST)
 		if good != "food":
 			amount = floorf(amount)
 		if amount <= 0.0:
