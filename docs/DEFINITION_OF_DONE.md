@@ -83,12 +83,14 @@ Each ends with a full gate and a playable Windows build.
 - *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
 - *Line 10, sound:* made and wired in on 2026-12-26, but nobody has listened to it. Tests show it loads, loops and doesn't clip, not that it is pleasant.
 - *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
-- *M2, the regional map:* faint level seams cross the ground.
 
 ## Evidence
 
 Newest first; one entry a finished check.
 
+- **2026-12-27, the regional map's level lines (line 10): gone.** The noise that paints the ground rounded each row of its grid differently on either side. The same pictures before and after differ almost only along single rows, where the lines were.
+- **2026-12-27, low trust in a conqueror's coin (line 6): the scripted player's doing.** All 175 town-years with trust under 0.4 had light coin about. War alone takes a tenth. The scripted conqueror struck light coin from its first day and never stopped; it now reads the mint's card.
+- **2026-12-27, a day of a grown realm (line 9): half the work.** World 201 at year 18, under the profiler: 2,206 ms a day before, 1,158 after (08f3b07). Not timed again in the Windows build yet.
 - **2026-12-27, careful against careless on unused worlds (line 3): not met.** Worlds 85 to 96, trade road, eight years, at dacd71f: 346 people against 304 in the middle world, where the mark was a quarter more. Left alone, 102. No world died. `docs/M1_BALANCE.md`, section 11.
 - **2026-12-27, cards a season (line 5): met in small realms.** The same runs: 3 cards in the middle season for every kind of play, and no season without one. Larger realms and cities not measured yet.
 - **2026-12-27, cities in real play (line 6): they had stopped growing, now they grow.** World 201, culture road. Before, the capital's first quarter held 22 people five years after it opened: its families couldn't buy from the old town or be paid in food, and newcomers were drawn by the quarter's own size. With both fixed (d41a622) the same realm, played on from its year 15, has 2,862 people in 14 towns at year 20, and quarters in 13 of them. Earlier city measures began with 40 families in a quarter and hid it.

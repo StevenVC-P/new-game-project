@@ -8,6 +8,7 @@ extends Node2D
 const TOP_BAR_HEIGHT: float = 42.0
 const INSPECTOR_WIDTH: float = 300.0
 const INSPECTOR_MARGIN: float = 12.0
+const COUNTRIES_WIDTH: float = 400.0
 const PADDING: float = 14.0
 const ROW_HEIGHT: float = 17.0
 const LEGEND_SIZE: Vector2 = Vector2(214.0, 150.0)
@@ -16,6 +17,9 @@ var view: WorldMapView = null
 var buttons: Array[Dictionary] = []
 var blocking_rects: Array[Rect2] = []
 var show_legend: bool = true
+# Where a new player might begin (FirstCountry), worked out once a world; shown until a region is chosen.
+var countries: Array[Dictionary] = []
+var countries_of: WorldMapData = null
 
 func _draw() -> void:
 	if view == null or view.data == null:
@@ -25,6 +29,7 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	draw_top_bar(font)
 	draw_inspector(font)
+	draw_first_countries(font)
 	if show_legend:
 		draw_legend(font)
 	draw_tooltip(font)
@@ -65,7 +70,7 @@ func draw_top_bar(font: Font) -> void:
 		x += 8.0
 	draw_string(font, Vector2(x, baseline), "World Atlas", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, VisualStyle.COLOR_UI_TITLE)
 	x += 108.0
-	var help: String = "Drag to pan, wheel to zoom, click a region to inspect"
+	var help: String = "Drag to move, wheel to zoom, click a country to read about it"
 	draw_string(font, Vector2(x, baseline), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, VisualStyle.COLOR_UI_TEXT_MUTED)
 	if view.data.world_seed >= 0:
 		# The seed replays this planet: --world-seed=N on the command line.
@@ -96,6 +101,43 @@ func draw_button(font: Font, text: String, x: float, width: float, action: Strin
 	var text_color: Color = VisualStyle.COLOR_UI_TEXT if enabled else VisualStyle.COLOR_UI_TEXT_MUTED
 	draw_string(font, Vector2(x + 9.0, y + 17.0), text, HORIZONTAL_ALIGNMENT_LEFT, width - 14.0, 13, text_color)
 	return x + width + 6.0
+
+# --- Where to begin --------------------------------------------------------
+
+func draw_first_countries(font: Font) -> void:
+	if view.home_region_id >= 0 or view.selected_region_id >= 0:
+		return
+	if countries_of != view.data:
+		countries_of = view.data
+		countries = FirstCountry.suggest(view.data)
+	var text_width: float = COUNTRIES_WIDTH - PADDING * 2.0
+	var intro: PackedStringArray = wrap_text(font, "A few families have left their old homes and look to you to lead them. Choose the country they will settle in, then the ground for their town. You can click any land on the map, or begin with one of these.", text_width, 13)
+	var told: Array[PackedStringArray] = []
+	var height: float = PADDING * 2.0 + 28.0 + intro.size() * ROW_HEIGHT
+	for country: Dictionary in countries:
+		var why: PackedStringArray = wrap_text(font, str(country["why"]), text_width, 12)
+		told.append(why)
+		height += 40.0 + why.size() * 15.0
+	var frame: Rect2 = Rect2(Vector2(INSPECTOR_MARGIN, TOP_BAR_HEIGHT + INSPECTOR_MARGIN), Vector2(COUNTRIES_WIDTH, height))
+	blocking_rects.append(frame)
+	draw_rect(frame, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
+	draw_rect(frame, VisualStyle.COLOR_UI_OVERLAY_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
+	var x: float = frame.position.x + PADDING
+	var y: float = frame.position.y + PADDING + 16.0
+	draw_string(font, Vector2(x, y), "Where will your families settle?", HORIZONTAL_ALIGNMENT_LEFT, text_width, 17, VisualStyle.COLOR_UI_TITLE)
+	y += 10.0
+	for row: String in intro:
+		y += ROW_HEIGHT
+		draw_string(font, Vector2(x, y), row, HORIZONTAL_ALIGNMENT_LEFT, text_width, 13, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	for index: int in countries.size():
+		var country: Dictionary = countries[index]
+		y += 10.0
+		draw_button(font, "%s (%s)" % [country["title"], view.data.get_region(int(country["region"])).name], x, text_width, "country_%d" % int(country["region"]), true, VisualStyle.COLOR_UI_BUTTON_CONFIRM, y)
+		y += 27.0
+		for row: String in told[index]:
+			y += 15.0
+			draw_string(font, Vector2(x, y), row, HORIZONTAL_ALIGNMENT_LEFT, text_width, 12, VisualStyle.COLOR_UI_TEXT_SOFT)
+		y += 3.0
 
 # --- Inspector -------------------------------------------------------------
 

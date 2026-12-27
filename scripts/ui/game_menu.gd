@@ -22,6 +22,8 @@ signal pressed
 signal volume_changed(setting: String, value: float)
 
 const PANEL_WIDTH: float = 900.0
+# The first page has short words on it, and a picture behind it to see.
+const START_WIDTH: float = 440.0
 const LIST_HEIGHT: float = 260.0
 const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 const TELLING_SIZE: Vector2 = Vector2(760.0, 620.0)
@@ -42,6 +44,9 @@ var settings: GameSettings = null
 # What was written about a session that never closed (CrashRecord), "" when the last one did.
 var crash_record: String = ""
 var backdrop: ColorRect
+# Behind every page while no game is open.
+var painting: TitlePainting
+var panel: PanelContainer
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
 var back_action: Callable = Callable()
@@ -54,10 +59,12 @@ func _init() -> void:
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
+	painting = TitlePainting.new()
+	add_child(painting)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel: PanelContainer = PanelContainer.new()
+	panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	center.add_child(panel)
 	var margin: MarginContainer = MarginContainer.new()
@@ -76,6 +83,7 @@ func setup(save_store: SaveStore) -> void:
 func show_start() -> void:
 	in_game = false
 	open_page(VisualStyle.COLOR_UI_BACKGROUND, Callable())
+	panel.custom_minimum_size.x = START_WIDTH
 	add_title(ProjectSettings.get_setting("application/config/name", "New Game"))
 	var latest: Dictionary = store.latest()
 	var continue_button: Button = add_button("Continue", func() -> void: continue_requested.emit(latest["path"]))
@@ -351,6 +359,8 @@ func go_back() -> void:
 func open_page(backdrop_color: Color, back: Callable) -> void:
 	visible = true
 	backdrop.color = backdrop_color
+	painting.visible = not in_game
+	panel.custom_minimum_size.x = PANEL_WIDTH
 	back_action = back
 	for child: Node in content.get_children():
 		content.remove_child(child)

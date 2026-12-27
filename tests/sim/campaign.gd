@@ -454,9 +454,13 @@ func set_law(seat: City, part: String, value: String, note: Callable) -> void:
 	if steps > 0:
 		note.call("law_%s_%s" % [part, value])
 
-# A conqueror pays for wars in light coin and mends it in peace; the others keep theirs whole.
+# A conqueror pays for wars in light coin while people still take it, and mends it before they won't, as the mint's card
+# warns; the careless don't read the card. The others keep theirs whole.
 func mind_the_mint(seat: City, note: Callable) -> void:
 	var at_war: bool = road == "conquest" and OwnNation.is_at_war(seat)
+	if at_war and temper != "careless":
+		var struck_light: bool = str(NationPolicy.get_policy(seat)["weight"]) == "light"
+		at_war = NationMint.get_trust(seat) >= (EconomyBalance.MINT_TRUST_POOR if struck_light else 0.75)
 	set_law(seat, "weight", "light" if at_war else "full", note)
 	set_law(seat, "mint", "plentiful" if at_war else "steady", note)
 	if NationMint.recall(seat):
