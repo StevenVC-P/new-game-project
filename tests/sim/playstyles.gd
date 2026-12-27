@@ -11,7 +11,7 @@ extends "res://scripts/domain/town_rule.gd"
 # - the living: what the town is built on (LIVING's keys, or "land" for whatever the site is richest in).
 #   Left out, the player plugs what is short and leans to no trade.
 # And three that may follow, each after a dot (style_guild@land.bold.from-levellers.then-march-5):
-# - the temper (TEMPERS): cautious, bold or careless;
+# - the temper (TEMPERS): cautious, bold, careless or grasping;
 # - from-<company>: which founding company it leads (FoundingCompany.KINDS), or from-any for one the site's seed
 #   picks; left out, founders drawn at random;
 # - no-<lever> (WITHOUT): the same player without one of its levers, to find which of them helps or hurts;
@@ -28,14 +28,18 @@ const TEMPERS: Dictionary = {
 	"cautious": {"load": "grain", "priority": "food", "food_days": 240, "buy_below": 120, "settlers": "", "reserve": 60},
 	"bold": {"load": "tools", "priority": "investment", "food_days": 25, "buy_below": 10, "settlers": "eager", "welcome": "all", "heeds": false},
 	# Looks in once in five weeks, and lets the woods, the fields and the weather see to themselves.
-	"careless": {"every": 5, "woods": "", "fields": "", "failing": "leave", "wagons": false, "call": "", "food_call": "", "heeds": false},
+	"careless": {"every": 5, "woods": "", "failing": "leave", "wagons": false, "call": "", "food_call": "", "heeds": false},
+	# Looks in every week and takes: all work into the common store, little let out of it, a levy whenever one brings
+	# anything, and no to whoever asks. Careless is not looking; this is leading badly.
+	"grasping": {"compact": "communal", "grants": "none", "relief": false, "give": "", "callings": "", "call": "levy", "food_call": "levy", "restrained": false, "hold": 0.0, "reserve": 60, "toll": 0.1,
+		"breakers": "fine", "failing": "leave", "demands": "refuse", "heeds": false},
 }
 
 const WITHOUT: Dictionary = {
 	"levy": {"call": "", "food_call": ""}, "carts": {"trade": "", "wagons": false}, "asks": {"ask": false}, "keeping": {"keep": false},
 	"works": {"works": []}, "wisdoms": {"wisdoms": []}, "hold": {"hold": 1.0}, "toll": {"toll": 0.0}, "refusals": {"give": "spare", "callings": "covered"},
 	"compact": {"compact": "shared"}, "load": {"load": "mixed"},
-	"rules": {"woods": "", "fields": "", "failing": "leave"}, "haste": {"every": 5}, "caution": {"welcome": "all"},
+	"rules": {"woods": "", "failing": "leave"}, "haste": {"every": 5}, "caution": {"welcome": "all"},
 	# Founded as led and then left to itself; and led, with half the founders set to trades (what every led town had
 	# until docs/M1_BALANCE.md, section 8).
 	"rule": {"every": 1000000}, "heed": {"heeds": false}, "free_founders": {"set_trades": true},

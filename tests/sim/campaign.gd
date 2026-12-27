@@ -9,7 +9,7 @@ extends SceneTree
 #   --years=10
 #   --view=commune      another world view than the road's own
 #   --site=best|any     the best of the sites it looks at (as a careful player would), or the first
-#   --temper=bold       cautious, bold or careless (Playstyles.TEMPERS)
+#   --temper=bold       cautious, bold, careless or grasping (Playstyles.TEMPERS)
 #   --then=commune-5    the view it turns to, and the year
 #   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
 #   --flows             what the first town's stores gained and lost each year, by cause
@@ -449,7 +449,7 @@ func lead_the_realm(towns: Array[City], day: int, picker: RandomNumberGenerator,
 
 # The odds the card gives, and how good they must be: the careless don't read them.
 func dares_rise(seat: City, day: int) -> bool:
-	if temper == "careless" or not NationCoin.is_on(seat):
+	if temper in ["careless", "grasping"] or not NationCoin.is_on(seat):
 		return true
 	return TownFront.get_rising_odds(seat) >= {"bold": 0.35, "cautious": 0.9}.get(temper, 0.65)
 
