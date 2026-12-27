@@ -71,6 +71,8 @@ static func get_bar(city: City) -> String:
 	var front: Dictionary = city.defense.front
 	if front.is_empty() or is_ruled(city) or front.has("fell") or city.defense.is_band_coming():
 		return "Not now."
+	if LostWar.is_quartered(city):
+		return "The soldiers of %s are quartered here since the last rising." % front[LostWar.KEY]["by"]
 	if city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
 		return "A nation needs a town of %d families; there are %d." % [EconomyBalance.OWN_NATION_FAMILIES, city.households.size()]
 	return ""

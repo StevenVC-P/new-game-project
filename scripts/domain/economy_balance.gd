@@ -624,6 +624,13 @@ const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "f
 # spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
 const STOREHOUSE_SPOIL_FACTOR: float = 0.4
 const STOREHOUSE_FOOD_KEPT: float = 600.0
+# In the whole world (TownFood.ROTS) grain with no roof over it spoils this many times as fast: a third or more of a heap
+# in a year, to damp, sprouting, birds and rats. A home's loft keeps this much dry, and a storehouse this much.
+const FOOD_OPEN_GRAIN: float = 5.0
+const FOOD_LOFT_KEEPS: float = 45.0
+const FOOD_STOREHOUSE_KEEPS: float = 1500.0
+# The town is told when a season's rot would have fed it this many days.
+const FOOD_ROT_TOLD_DAYS: float = 6.0
 const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish", "grain"]
 # The product lines' foods: they join a town's food_mix only once it has some (TownFood.reconcile), so
 # a town with the lines off is saved exactly as before.
@@ -2363,6 +2370,14 @@ const WAR_RISING_FRIENDS: int = 2
 const WAR_RELIEF_MOST: int = 6
 const WAR_RELIEF_SKILL: float = 1.2
 const WAR_PLUNDER: float = 0.35
+# After a rising that failed (LostWar): the part of the army that stays, for how long, what a soldier eats and burns a
+# day, and what it does to a family's trust, by what it holds.
+const WAR_QUARTERED_PART: float = 0.5
+const WAR_QUARTERED_DAYS: int = 720
+const WAR_SOLDIER_EATS: float = 1.0
+const WAR_SOLDIER_BURNS: float = 0.3
+const WAR_LOST_TRUST: float = 0.9
+const WAR_LOST_LEANS: Dictionary = {"deferential": 0.3, "hierarchical": 0.2, "cautious": 0.2, "steady": 0.1, "self_governing": -0.3, "free_spirited": -0.2, "shield": -0.2, "daring": -0.2}
 # Unrest (0-100) in a town taken, or that opened its gates, and after a failed rising; how much fades a month; and
 # from how much it may rise.
 const WAR_UNREST_TAKEN: float = 65.0

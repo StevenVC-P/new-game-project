@@ -15,7 +15,18 @@ extends RefCounted
 # The store keeps the jars its uncovered food fills before homes get pots (get_jars_wanted, read by
 # City.get_need_good_amount), and jars in use break (break_jars). Off, nothing here changes.
 
+# In the whole world (City.product_lines[ROTS]) grain in the open rots (EconomyBalance.FOOD_OPEN_GRAIN): a town could
+# heap up a year's food in a field and lose a tenth of it, so every store filled, no bad season ever hurt, and the
+# storehouse only the player can commission was worth little (docs/M1_BALANCE.md, 12).
+
 const GRAIN: String = "grain"
+const ROTS: String = "rots"
+
+static func turn_on_rot(city: City) -> void:
+	city.product_lines[ROTS] = true
+
+static func does_rot(city: City) -> bool:
+	return bool(city.product_lines.get(ROTS, false))
 
 static func kind_of(building_type: String) -> String:
 	return str(EconomyBalance.FOOD_KIND_OF.get(building_type, EconomyBalance.FOOD_KIND_OF.get(BuildingTiers.get_base_type(building_type), GRAIN)))
@@ -38,9 +49,10 @@ static func advance_day(city: City) -> void:
 	reconcile(city)
 	var spoiling: float = 0.0
 	var kept: float = get_kept_factor(city)
+	var open: float = get_open_share(city)
 	for kind: String in city.food_mix:
 		var amount: float = float(city.food_mix[kind])
-		var lost: float = amount * float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)) * kept
+		var lost: float = amount * get_rate(kind, kept, open)
 		city.food_mix[kind] = amount - lost
 		spoiling += lost
 	city.food_spoil_owed += spoiling
@@ -74,9 +86,42 @@ static func reconcile(city: City) -> void:
 static func get_expected_loss(city: City, days: int) -> float:
 	var loss: float = 0.0
 	var kept: float = get_kept_factor(city)
+	var open: float = get_open_share(city)
 	for kind: String in city.food_mix:
-		loss += float(city.food_mix[kind]) * (1.0 - pow(1.0 - float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)) * kept, days))
+		loss += float(city.food_mix[kind]) * (1.0 - pow(1.0 - get_rate(kind, kept, open), days))
 	return loss
+
+# The part of one kind that spoils in a day.
+static func get_rate(kind: String, kept: float, open: float) -> float:
+	return float(EconomyBalance.FOOD_SPOIL_PER_DAY.get(kind, 0.0)) * (kept + (open * (EconomyBalance.FOOD_OPEN_GRAIN - 1.0) if kind == GRAIN else 0.0))
+
+# The part of the store with no roof, jar or cask to keep it; 0 where food doesn't rot in the open.
+static func get_open_share(city: City) -> float:
+	var total: float = get_mix_total(city)
+	if total <= 0.0 or not does_rot(city):
+		return 0.0
+	var open: float = maxf(0.0, total - get_roofed(city))
+	if Industries.is_pottery_on(city):
+		open = maxf(0.0, open - float(get_jars_in_use(city)) * EconomyBalance.JAR_FOOD_KEPT)
+	return ProductLines.get_left_open(city, open) / total
+
+# What the open part will lose in the season to come, in food and in days of the town's eating.
+static func get_rot_days(city: City) -> float:
+	if get_open_share(city) <= 0.0:
+		return 0.0
+	return get_expected_loss(city, Calendar.DAYS_PER_YEAR / 4) / TownRule.get_eating(city)
+
+static func is_rotting(city: City) -> bool:
+	return does_rot(city) and get_rot_days(city) >= EconomyBalance.FOOD_ROT_TOLD_DAYS and city.construction.count_planned(Building.BUILDING_STOREHOUSE) == 0
+
+static func get_cards(city: City) -> Array[Dictionary]:
+	if not is_rotting(city):
+		return []
+	var open: float = get_open_share(city) * get_mix_total(city)
+	return [{"priority": 58, "title": "Food is rotting in the open", "lines": [
+		"%d food lies under no roof. By the season's end about %d will have spoiled, enough to feed the town %d days." % [roundi(open), roundi(get_expected_loss(city, Calendar.DAYS_PER_YEAR / 4)), roundi(get_rot_days(city))],
+		"Lofts are full. A storehouse keeps %d dry; pots and casks keep more." % roundi(EconomyBalance.FOOD_STOREHOUSE_KEEPS)],
+		"buttons": [{"text": "Commission a storehouse", "action": {"action": "show_tab", "tab": "planning"}}] if TownCommissions.is_on(city) else []}]
 
 # How fast the store spoils against the open rate: the share of it kept under storehouse roofs
 # spoils at STOREHOUSE_SPOIL_FACTOR; under ind1_pottery the share of the rest in jars at
@@ -97,8 +142,14 @@ static func get_kept_factor(city: City) -> float:
 # The food storehouse roofs can keep.
 static func get_roofed(city: City) -> float:
 	var roofs: int = 0
+	var lofts: int = 0
 	for building: Building in city.buildings:
-		roofs += 1 if building.type == "storehouse" else 0
+		if building.type == "storehouse":
+			roofs += 1
+		elif building.is_house() and not building.is_tier0():
+			lofts += 1
+	if does_rot(city):
+		return roofs * EconomyBalance.FOOD_STOREHOUSE_KEEPS + lofts * EconomyBalance.FOOD_LOFT_KEEPS
 	return roofs * EconomyBalance.STOREHOUSE_FOOD_KEPT
 
 # The jars the store's food would fill beyond what roofs keep (0 off): the pots kept back from homes.

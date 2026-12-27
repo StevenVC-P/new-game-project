@@ -30,6 +30,8 @@ static func turn_on(city: City) -> void:
 	if not city.has_meta("no_hired"):
 		HiredHands.turn_on(city)
 	city.makes_do = not city.has_meta("no_making_do")
+	if not city.has_meta("no_rot"):
+		TownFood.turn_on_rot(city)
 	TownRecord.turn_on(city)
 	if not city.has_meta("no_quarters"):
 		TownQuarters.turn_on(city)

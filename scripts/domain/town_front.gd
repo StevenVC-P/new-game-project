@@ -274,7 +274,7 @@ static func get_rising_odds(city: City) -> float:
 
 # What the player is told before it does.
 static func describe_rising(city: City) -> String:
-	return "Its garrison would come with about %d soldiers. With the militia called, the town %s. If it's beaten they take what they can carry." % [get_army_size(city.households.size()), TownBattle.describe_forecast(get_rising_odds(city))]
+	return "Its garrison would come with about %d soldiers. With the militia called, the town %s. %s" % [get_army_size(city.households.size()), TownBattle.describe_forecast(get_rising_odds(city)), LostWar.describe_price(city)]
 
 static func get_siege(city: City) -> Dictionary:
 	return city.defense.front.get("siege", {})
@@ -310,6 +310,7 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 		else:
 			front.erase("founding")
 			front["unrest"] = EconomyBalance.WAR_UNREST_CRUSHED
+			LostWar.begin(city, str(siege["name"]))
 			NationArms.change_standing(city, -EconomyBalance.NATION_STANDING_MOST)
 			city.settlement.record("nation_crushed_%d" % city.construction.day, "The town declared itself free of %s, and was beaten down" % siege["name"])
 	elif bool(siege["rising"]):
@@ -318,6 +319,7 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 			city.settlement.record("rose_%d" % city.construction.day, "The town rose against %s, and won its old crown back" % siege["name"])
 		else:
 			front["unrest"] = EconomyBalance.WAR_UNREST_CRUSHED
+			LostWar.begin(city, str(siege["name"]))
 			NationArms.change_standing(city, -EconomyBalance.NATION_STANDING_MOST)
 			city.settlement.record("rising_crushed_%d" % city.construction.day, "The town rose against %s, and was beaten down" % siege["name"])
 	elif held:
@@ -365,7 +367,7 @@ static func answer(city: City, how: String) -> bool:
 
 static func may_rise(city: City) -> bool:
 	var front: Dictionary = city.defense.front
-	return bool(front.get("can_rise", false)) and get_siege(city).is_empty() and not front.has("fell") and float(front["unrest"]) >= EconomyBalance.WAR_UNREST_RISES and city.households.size() >= EconomyBalance.NATION_LEVY_FROM
+	return bool(front.get("can_rise", false)) and get_siege(city).is_empty() and not front.has("fell") and not LostWar.is_quartered(city) and float(front["unrest"]) >= EconomyBalance.WAR_UNREST_RISES and city.households.size() >= EconomyBalance.NATION_LEVY_FROM
 
 # --- Under a new crown ----------------------------------------------------------------------------------------
 
@@ -377,6 +379,7 @@ static func change_crown(city: City, world: WorldMapData, kingdom: WorldMapData.
 	var before: Dictionary = {} if not NationCoin.is_on(city) else {"id": int(city.nation["id"]), "name": str(city.nation["name"])}
 	if before.get("id", -1) == kingdom.id:
 		return
+	LostWar.leave(city)
 	var home_again: bool = int((front["was"] as Dictionary).get("id", -1)) == kingdom.id
 	NationCoin.change_nation(city, world, kingdom, position)
 	front["envoy"] = {}
@@ -395,6 +398,7 @@ static func is_sore(household: Household) -> bool:
 # Each month a taken town grows used to its crown, sooner to one that treats it well. While it is restless, the
 # proud are unhappy at each season's turn.
 static func calm(city: City) -> void:
+	LostWar.advance_month(city)
 	var front: Dictionary = city.defense.front
 	if float(front["unrest"]) <= 0.0:
 		return

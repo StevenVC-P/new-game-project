@@ -554,18 +554,29 @@ static func send_wagons(city: City, style: Dictionary, note: Callable) -> void:
 	if not leaders.is_empty() and WagonTrain.send(city, str(idea["give"]), str(idea["get"]), int(idea["wagons"]), leaders[0].id):
 		note.call("wagons_for_" + str(idea["get"]))
 
+# One who reads the cards has a roof put over food that is rotting, before anything else.
+static func is_storehouse_wanted(city: City, style: Dictionary) -> bool:
+	return bool(style.get("heeds", true)) and TownFood.is_rotting(city)
+
+static func get_works(city: City, style: Dictionary) -> Array:
+	var works: Array = (style.get("works", []) as Array).duplicate()
+	if is_storehouse_wanted(city, style):
+		works.push_front(Building.BUILDING_STOREHOUSE)
+	return works
+
 # Its works in turn, one at a time, once the first months are past; twice in the list, two of them.
 static func commission(city: City, style: Dictionary, note: Callable) -> void:
 	if city.construction.day < 60 or not TownCommissions.is_on(city) or TownCommissions.count_open(city) > 0:
 		return
 	var counted: Dictionary = {}
-	for work: String in style.get("works", []):
+	for work: String in get_works(city, style):
 		counted[work] = int(counted.get(work, 0)) + 1
 		# The second storehouse or post waits for a town that needs it.
-		if int(counted[work]) > 1 and city.households.size() < 12 * (int(counted[work]) - 1):
+		var is_wanted: bool = work == Building.BUILDING_STOREHOUSE and is_storehouse_wanted(city, style)
+		if int(counted[work]) > 1 and city.households.size() < 12 * (int(counted[work]) - 1) and not is_wanted:
 			return
 		var have: int = city.buildings.filter(func(b: Building) -> bool: return b.type == work).size() + city.construction.projects.filter(func(p: ConstructionProject) -> bool: return p.building_type == work).size()
-		if have >= int(counted[work]) or not TownCommissions.get_works(city).has(work):
+		if have >= int(counted[work]) and not is_wanted or not TownCommissions.get_works(city).has(work):
 			continue
 		var area: String = TownCommissions.EDGE if work == Building.BUILDING_WATCH_POST else TownCommissions.HOMES
 		if TownCommissions.get_sites(city, work, TownCommissions.get_area(city, area)).is_empty():

@@ -308,3 +308,36 @@ The change didn't help, and the table says more about the measure than about the
 Two things hold in both runs. Careful play goes hungry about twice as often. And world 77 kills it both times, while the careless player lives.
 
 **So the next measure uses 24 unused worlds, 161 to 184**, with the mark as it was: a quarter more people in the middle world and no more worlds dead. It is run once, after world 77 is understood.
+
+### Worlds 161 to 184 (470fd9f): the mark is missed again
+
+| Player | People, middle world | Towns, on average | Family-days hungry | Deaths of want (all 24) | Worlds dead |
+|---|---|---|---|---|---|
+| Careful | 288 | 7.9 | 1.25% | 29 | 0 |
+| Careless | 275 | 6.3 | 1.94% | 40 | 0 |
+| Left alone | 108 | 1.0 | 2.23% | 59 | 0 |
+
+Careful play has 5% more people, where the mark was 25%. It goes hungry a third less and loses a quarter fewer to want. By what was written above before the run, the fault is now taken to be the game's: neglect costs too little. The second blind player said the same without being asked: "the town did fine whatever I did".
+
+## 12. Nothing that went wrong hurt (2026-12-27)
+
+**What the 72 towns of worlds 161 to 184 had in common.** At the end of winter, when stores should be lowest, the founders' town held:
+
+| Year | Careful | Careless | Left alone |
+|---|---|---|---|
+| 1 | 62 days of food | 43 | 60 |
+| 2 | 126 | 85 | 106 |
+| 4 | 151 | 148 | 125 |
+| 8 | 244 | 222 | 126 |
+
+A drought halves the fields for one season. Against half a year's food it can't be felt, so neither can a leader who prepared for one.
+
+**Two causes, both in the game's numbers:**
+1. **Food kept almost for ever.** Grain heaped in the open lost 10% a year, so every store filled whoever led. The storehouse, which only the player can commission, was hardly worth building.
+2. **A lost war cost some goods and nothing else.** The careless player declared the town free of its crown 8 times a game, was beaten nearly every time, and had as many people as the careful one, who did it once. Its families even trusted it slightly more (1.34 against 1.21).
+
+**Changed, in the whole world only:**
+- Grain with no roof over it spoils five times as fast, a third or more of a heap in a year. A home's loft keeps 45 food dry and a storehouse 1,500. Jars and casks count as before. A card says how much will rot by the season's end. Leaders who heed cards build for it, and so do the keepers of the player's other towns.
+- After a failed rising, half the army stays two years at the town's cost, nobody can rise while it does, and families trust the leaders less: those who hold with order most, those who would rather lose free least. The card says so before the player chooses (`scripts/domain/lost_war.gd`).
+
+**The mark, set before any run:** worlds 209 to 232, unused, trade road, best site, eight years, the same three players. It passes if careful has at least a quarter more people than careless in the middle world, with no more worlds dead, and if the careful player's towns live in at least 22 of 24. Hunger and deaths are reported beside it. If hunger in careful towns more than doubles from 1.25%, the rot is too fast whatever the rest says.

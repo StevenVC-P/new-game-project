@@ -88,6 +88,9 @@ Each ends with a full gate and a playable Windows build.
 
 Newest first; one entry a finished check.
 
+- **2026-12-27, careful against careless again, on 24 unused worlds (line 3): not met.** Worlds 161 to 184 at 470fd9f: 288 people against 275 in the middle world, 5% ahead where the mark is 25%. No world died. The cause is in the game: stores filled whoever led, and a lost war cost next to nothing. `docs/M1_BALANCE.md`, sections 11 and 12.
+- **2026-12-27, the second blind play (line 2): reached year 2, two of two.** A fresh agent, at de832cc, with 12 families, 38 people and no deaths after about 130 commands. It knew its job from the start. Its complaints were buttons that slid sideways, a tilling tool that seemed to do nothing, marks on the map nobody explained and figures that disagreed. Its larger one: the town did fine whatever it did.
+- **2026-12-27, the first blind play (line 2): reached year 2, one of one.** A fresh agent, at 9a69b31, with 9 families, 30 people and no deaths after about 100 commands. It found the game readable but often couldn't tell what a press had done, swore an aim by accident, and read two dates that were wrong. Those are fixed in de832cc. The mark is four of five.
 - **2026-12-27, the regional map's level lines (line 10): gone.** The noise that paints the ground rounded each row of its grid differently on either side. The same pictures before and after differ almost only along single rows, where the lines were.
 - **2026-12-27, low trust in a conqueror's coin (line 6): the scripted player's doing.** All 175 town-years with trust under 0.4 had light coin about. War alone takes a tenth. The scripted conqueror struck light coin from its first day and never stopped; it now reads the mint's card.
 - **2026-12-27, a day of a grown realm (line 9): half the work.** World 201 at year 18, under the profiler: 2,206 ms a day before, 1,158 after (08f3b07). Not timed again in the Windows build yet.

@@ -633,6 +633,13 @@ static func keep_with_better_tool(city: City, building: Building, interval: int)
 				return true
 	return false
 
+# What casks and baskets leave of the food that lies open.
+static func get_left_open(city: City, open: float) -> float:
+	if is_on(city):
+		for good: String in EconomyBalance.LINE_KEEPERS:
+			open -= minf(open, float(get_stock(city, good)) * float(EconomyBalance.LINE_KEEPERS[good]["holds"]))
+	return open
+
 # The share of the store's spoiling that casks and baskets save, on the food roofs and jars leave open.
 static func get_kept_by_containers(city: City, total: float) -> float:
 	if not is_on(city) or total <= 0.0:
