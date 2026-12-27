@@ -198,7 +198,11 @@ func test_view_reads_when_needed() -> void:
 	await process_frame
 	_check(view.lens_layer.read_key == key and kind_at(view.lens_layer.tiles, Vector2i(0, 0)) == "marker", "frames on the same day do not read the town again")
 	city.construction.day += 1
-	await _settle()
+	# The map redraws a day's changes a piece a frame, and reads the lens once that is done.
+	for _frame in range(40):
+		await process_frame
+		if view.lens_layer.read_key != key:
+			break
 	_check(view.lens_layer.read_key != key and kind_at(view.lens_layer.tiles, Vector2i(0, 0)) == "fertile", "a new day reads it again")
 	view.set_lens(TownLenses.WATER)
 	_check(view.lens_layer.lens == TownLenses.WATER and view.lens_layer.summary.begins_with("Water: lake"), "another lens reads that lens")

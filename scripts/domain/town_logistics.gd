@@ -494,6 +494,7 @@ func refresh_cell(cell: Vector2i) -> void:
 	if grid_version != layout_version:
 		stale_cells[cell] = true
 		return
+	stale_cells.erase(cell)
 	compute_cell(cell.x, cell.y)
 	var effort: float = cell_effort[cell.y * cell_size().x + cell.x]
 	if not is_inf(effort):
@@ -822,6 +823,8 @@ func set_cell_path_level(cell: Vector2i, level: int) -> void:
 		cell_levels.erase(cell)
 	else:
 		cell_levels[cell] = level
+	# Whoever changes a path, the grid's next mending reads this cell again.
+	stale_cells[cell] = true
 
 func set_tile_path_level(tile: Vector2i, level: int) -> void:
 	set_cell_path_level(tile_cell(tile), level)
