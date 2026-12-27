@@ -125,6 +125,8 @@ var common_woods: Dictionary = {}
 var founding_company: Dictionary = {}
 # The season's weather and the one to come (TownWeather): empty while it is off.
 var weather: Dictionary = {}
+# How the families stand toward their leaders, and what they ask (TownMood): empty while it is off.
+var mood: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.

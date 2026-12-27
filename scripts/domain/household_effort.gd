@@ -134,6 +134,7 @@ static func get_desire(city: City, household: Household) -> Dictionary:
 		var strength: int = HouseholdCharacter.get_strength(household, value_id)
 		if strength > 0:
 			SocialDecisions.add(terms, float(CRAFT_VALUES[value_id][0]) * strength, str(CRAFT_VALUES[value_id][1]))
+	TownMood.add_work_term(city, household, terms)
 	var appeals: Dictionary = add_wisdom_appeals(city, household, plenty, terms)
 	var survival: bool = get_food_days(household) < EconomyBalance.EFFORT_SURVIVAL_DAYS and met < 1.0
 	return {"score": SocialDecisions.sum(terms) + FamilyInitiative.get_noise(city, household, "effort"), "terms": terms, "appeals": appeals, "survival": survival}

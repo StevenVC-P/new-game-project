@@ -11,6 +11,7 @@ extends SceneTree
 #   --site=best|any     the best of the sites it looks at (as a careful player would), or the first
 #   --temper=bold       cautious, bold or careless (Playstyles.TEMPERS)
 #   --then=commune-5    the view it turns to, and the year
+#   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
@@ -30,6 +31,7 @@ var style_name: String = ""
 var temper: String = ""
 var turn: String = ""
 var company: int = -1
+var without: PackedStringArray = []
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -58,10 +60,11 @@ func run() -> void:
 			"--temper": temper = value
 			"--then": turn = value
 			"--company": company = int(value)
+			"--without": without = value.split(",")
 	if view == "":
 		view = ROADS[road]
 	if view != "":
-		style_name = Playstyles.PREFIX + view + "@land" + ("." + temper if temper != "" else "") + (".then-" + turn if turn != "" else "")
+		style_name = Playstyles.PREFIX + view + "@land" + ("." + temper if temper != "" else "") + (".then-" + turn if turn != "" else "") + "".join(Array(without).map(func(lever: String) -> String: return ".no-" + lever))
 	for world_seed: String in seeds:
 		await play(int(world_seed))
 	quit()
@@ -194,7 +197,7 @@ func live(world_seed: int) -> void:
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 func get_towns() -> Array[City]:
 	var towns: Array[City] = []
@@ -209,7 +212,7 @@ func count_people() -> int:
 func report(year: int, world_seed: int) -> void:
 	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
-		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town)})
+		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	hungry_days = 0
 	family_days = 0

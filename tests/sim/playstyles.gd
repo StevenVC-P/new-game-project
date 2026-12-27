@@ -14,6 +14,7 @@ extends "res://scripts/domain/town_rule.gd"
 # - the temper (TEMPERS): cautious, bold or careless;
 # - from-<company>: which founding company it leads (FoundingCompany.KINDS), or from-any for one the site's seed
 #   picks; left out, founders drawn at random;
+# - no-<lever> (WITHOUT): the same player without one of its levers, to find which of them helps or hurts;
 # - then-<view>-<year>: it changes its mind, and rules by another view from that year on.
 # All act once a week, only through controls the game gives the player, and all in the same town: commissions
 # on, as a real founding has, and in a nation with neighbours to trade with (set_the_world). What each does in its
@@ -28,6 +29,11 @@ const TEMPERS: Dictionary = {
 	"bold": {"load": "tools", "priority": "investment", "food_days": 25, "buy_below": 10, "settlers": "eager", "welcome": "all"},
 	# Looks in once in five weeks, and lets the woods, the fields and the weather see to themselves.
 	"careless": {"every": 5, "woods": "", "fields": "", "failing": "leave", "wagons": false, "call": "", "food_call": ""},
+}
+
+const WITHOUT: Dictionary = {
+	"levy": {"call": "", "food_call": ""}, "carts": {"trade": "", "wagons": false}, "asks": {"ask": false}, "keeping": {"keep": false},
+	"works": {"works": []}, "wisdoms": {"wisdoms": []}, "hold": {"hold": 1.0}, "toll": {"toll": 0.0}, "refusals": {"give": "spare", "callings": "covered"},
 }
 
 const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}
@@ -52,6 +58,8 @@ static func get_style(policy: String, land: String, day: int = 0) -> Dictionary:
 	for aside: String in asides.slice(1):
 		if TEMPERS.has(aside):
 			temper = TEMPERS[aside]
+		elif aside.begins_with("no-"):
+			temper = temper.merged(WITHOUT[aside.trim_prefix("no-")], true)
 		elif aside.begins_with("from-"):
 			company = aside.trim_prefix("from-")
 		elif aside.begins_with("then-") and day >= int(aside.get_slice("-", 2)) * Calendar.DAYS_PER_YEAR:
@@ -67,6 +75,8 @@ static func get_style(policy: String, land: String, day: int = 0) -> Dictionary:
 		living = name.get_slice("@", 1)
 	var style: Dictionary = build_style(answers, land if living == "land" else living)
 	style.merge(temper, true)
+	if asides.has("no-asks"):
+		style.erase("main")
 	if company != "":
 		style["company"] = company
 	return style

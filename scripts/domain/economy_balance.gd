@@ -164,6 +164,35 @@ const WEATHER_FELT: Dictionary = {
 	"leave": {"self_reliant": 0.3, "each_to_their_own": 0.3, "communal_labor": -0.3, "sharing": -0.2, "devout": -0.2},
 }
 
+# --- Mood (TownMood): what families do about leaders they trust or resent ---
+# How far a step of trust moves how hard a family works (a stage of effort is 1.0, EFFORT_STAGE_SCORES), and what a
+# strength of each value adds to that.
+const MOOD_WORK_WEIGHT: float = 0.35
+const MOOD_WORK_LEANS: Dictionary = {"self_governing": 0.1, "free_spirited": 0.05, "egalitarian": 0.05, "deferential": -0.1, "industrious": -0.05}
+# The part of the families that has lost faith at which the town grumbles, is angry and is defiant; a family that only
+# doubts counts MOOD_DOUBT_COUNTS of one.
+const MOOD_STAGES: Array[float] = [0.2, 0.35, 0.55]
+const MOOD_DOUBT_COUNTS: float = 0.5
+# Hungry this many days in a month while the common store holds this many days of food is a grudge; a month without
+# hardship mends a little of one.
+const MOOD_HUNGRY_DAYS: int = 8
+const MOOD_PLENTY_DAYS: float = 20.0
+const MOOD_HUNGER_GRUDGE: float = 0.4
+const MOOD_MENDS: float = 0.05
+const MOOD_CAUSE_WORTH_NAMING: float = 0.5
+# A demand waits a season; after it is settled there is none for a while.
+const MOOD_DEMAND_MONTHS: int = 3
+const MOOD_QUIET_MONTHS: int = 9
+# Opened stores: this part of the community's food beyond so many days of the town's eating.
+const MOOD_STORES_KEEP_DAYS: float = 30.0
+const MOOD_STORES_PART: float = 0.5
+const MOOD_GRANTED: float = 1.0
+const MOOD_MINDED: float = 0.25
+const MOOD_REFUSED: float = 0.4
+const MOOD_IGNORED: float = 0.6
+# Steps the community's take falls when defiant families stop paying (COMPACT_RATE_STEP each).
+const MOOD_TAKEN_STEPS: int = 3
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a

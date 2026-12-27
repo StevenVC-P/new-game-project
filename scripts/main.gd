@@ -1540,6 +1540,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonWoods.act(city, option_data)
 	elif action == "common_fields":
 		CommonFields.act(city, option_data)
+	elif action == "mood":
+		TownMood.act(city, option_data)
 	elif action == "weather":
 		TownWeather.act(city, option_data)
 	elif action == "year_tale":

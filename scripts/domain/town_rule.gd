@@ -18,8 +18,9 @@ extends RefCounted
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
 # "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
 # "drill"; "fight": calls the militia; "toll"; "speaker". "failing": the answer when crops fail (TownWeather).
+# "demands": what an angry town is told (TownMood).
 const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
-	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save"}
+	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save", "demands": "grant"}
 
 const QUESTIONS: Dictionary = {
 	# Who owns what's made?
@@ -30,7 +31,7 @@ const QUESTIONS: Dictionary = {
 	# Who decides?
 	"decide": {
 		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "fields": "", "failing": "leave", "wisdoms": ["respect_what_others_build"]},
-		"office": {"callings": "", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
+		"office": {"callings": "", "demands": "refuse", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
 	},
 	# Who belongs?
 	"belong": {
@@ -130,6 +131,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	mind_the_woods(city, style, note)
 	mind_the_fields(city, style, note)
 	meet_the_weather(city, style, note)
+	hear_the_families(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -329,6 +331,12 @@ static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> v
 	TownWeather.act(city, {"do": str(style.get("failing", TownWeather.LEAVE))})
 	if not TownWeather.can_answer(city):
 		note.call("weather_" + str(city.weather["answer"]))
+
+# An angry town's demand (TownMood).
+static func hear_the_families(city: City, style: Dictionary, note: Callable) -> void:
+	if TownMood.is_on(city) and not (city.mood["demand"] as Dictionary).is_empty():
+		TownMood.act(city, {"do": str(style.get("demands", TownMood.GRANT))})
+		note.call("demand_" + str(style.get("demands", TownMood.GRANT)))
 
 static func call_on_stores(city: City, style: Dictionary, note: Callable) -> void:
 	var good: String = CommonCall.find(city)

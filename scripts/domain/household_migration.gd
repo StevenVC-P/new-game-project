@@ -100,6 +100,7 @@ static func advance_month(city, city_index: int = 0) -> void:
 	WayOfLife.advance_month(city)
 	TownHalls.advance_month(city)
 	GreatFamilies.advance_month(city)
+	TownMood.advance_month(city)
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0
