@@ -126,17 +126,13 @@ static func land_allows(city: City, building_type: String) -> bool:
 		return true
 	# Looked for once a day: a whole map without ore used to be searched for every family.
 	var today: Array = [city.construction.day, city.logistics.layout_version]
-	var kept: Dictionary = _land_has.get(city.get_instance_id(), {})
+	var kept: Dictionary = city._notes.get("land_has", {})
 	if kept.get("day", []) != today:
 		kept = {"day": today}
-		if _land_has.size() > 64:
-			_land_has.clear()
-		_land_has[city.get_instance_id()] = kept
+		city._notes["land_has"] = kept
 	if not kept.has(kind):
 		kept[kind] = has_on_land(city, kind)
 	return kept[kind]
-
-static var _land_has: Dictionary = {}
 
 static func has_on_land(city: City, kind: String) -> bool:
 	for row: Array in city.local_map:

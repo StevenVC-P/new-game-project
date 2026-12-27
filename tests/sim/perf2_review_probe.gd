@@ -99,7 +99,7 @@ func probe_memo(city: City) -> void:
 			total += Time.get_ticks_usec() - started
 			n += 1
 		parts[name] = snappedf(float(total) / 1000.0 / maxf(1.0, float(n)), 0.01)
-	FamilyInitiative.close_memo()
+	FamilyInitiative.close_memo(city)
 	print("[PERF2] MEMO " + JSON.stringify({"weighed": weighed, "first_pass_ms": snappedf(first_pass_ms, 0.1), "ms_per_family_call": parts}))
 
 # choose_site's ring search, replayed with a clock on each part.

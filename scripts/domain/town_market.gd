@@ -262,7 +262,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 		ids.append(household.id)
 		by_id[household.id] = household
 	city.market_last = {}
-	_wood_bought_today.erase(city.get_instance_id())
+	city._notes.erase(WOOD_BOUGHT)
 	var goods: Array = []
 	for id: int in ids:
 		for good: String in (offers[id] as Dictionary).keys():
@@ -366,7 +366,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 			if traded <= 0:
 				continue
 		if good == "wood":
-			_wood_bought_today[city.get_instance_id()] = bought.duplicate()
+			city._notes[WOOD_BOUGHT] = bought.duplicate()
 		var sold_from: Dictionary = {}
 		for id: int in ids:
 			var offered: int = int((offers[id] as Dictionary).get(good, 0))
@@ -406,7 +406,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 
 # The wood each family bought today, for the community's sale after it.
 static func note_wood_bought(city: City, bought: Dictionary) -> void:
-	_wood_bought_today[city.get_instance_id()] = bought
+	city._notes[WOOD_BOUGHT] = bought
 
 # The community's own dealings in wood, after the families' market, by the player's winter options.
 static func hold_community_wood(city: City, ordered: Array[Household]) -> void:
@@ -542,11 +542,11 @@ static func get_spare_wood(city: City) -> int:
 # (scaled by its share), by household id.
 # Wood a family already bought on this market day is not wanted again (under wood_reckoning a buying
 # family's want is its whole planned gap, which hold() does not lower). Not saved: set by hold each month.
-static var _wood_bought_today: Dictionary = {}
+const WOOD_BOUGHT: String = "wood_bought_today"
 
 static func get_wood_wants(city: City, ordered: Array[Household]) -> Dictionary:
 	var wants: Dictionary = {}
-	var already: Dictionary = _wood_bought_today.get(city.get_instance_id(), {})
+	var already: Dictionary = city._notes.get(WOOD_BOUGHT, {})
 	for household: Household in ordered:
 		var units: int = int(floor(float(maxi(0, get_want(city, household, "wood") - FamilyWood.get_work_want(city, household))) * get_market_share(household))) - int(already.get(household.id, 0))
 		if units > 0:

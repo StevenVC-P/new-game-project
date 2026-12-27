@@ -151,7 +151,7 @@ static func look_in_turn(city: City, candidates: Array[Household], memo: bool) -
 	var so_far: Dictionary = {"changes": 0}
 	var parts: Array = DayRunner.each(candidates, func(household: Household) -> Variant: return look_again(city, household, so_far, memo))
 	if memo:
-		parts.append(FamilyInitiative.close_memo)
+		parts.append(FamilyInitiative.close_memo.bind(city))
 	return parts
 
 static func look_again(city: City, household: Household, so_far: Dictionary, memo: bool) -> Variant:
@@ -176,7 +176,7 @@ static func settle(city: City, household: Household, holding: Building, triggers
 	household.work_review_day = city.construction.day
 	var changed: bool = bool(decision["change"]) and change_work(city, household, holding, decision)
 	if memo and bool(decision["change"]):
-		FamilyInitiative.clear_memo()
+		FamilyInitiative.clear_memo(city)
 	if changed:
 		so_far["changes"] += 1
 	else:

@@ -103,7 +103,7 @@ static func get_price(worth: float, wanted: float, held: float, last: float) -> 
 
 # The coins a family wants by it: its usual purse and part of what it means to spend.
 static func get_wanted_coins(city: City, household: Household, spending: float = 0.0) -> int:
-	return NationCoin.to_coins(city, NationCoin.get_purse_worth(household) + spending * EconomyBalance.COIN_SPENDING_SHARE)
+	return NationCoin.to_coins(city, (NationCoin.get_purse_worth(household) + spending * EconomyBalance.COIN_SPENDING_SHARE) * NationMint.get_faith(city, household))
 
 # Food's price in the yardstick: two months of the town's eating against the food there is.
 static func get_food_price(city: City) -> float:
@@ -174,7 +174,7 @@ static func open_stalls(day: Day, ordered: Array[Household]) -> void:
 	set_prices(day)
 	for index in range(ordered.size()):
 		var household: Household = ordered[index]
-		day.taste[household.id] = NationCoin.get_taste(household)
+		day.taste[household.id] = NationCoin.get_taste(household) * NationMint.get_faith(city, household)
 		day.asks[household.id] = get_ask(household)
 		day.wanted_coins[household.id] = get_wanted_coins(city, household)
 		day.hungry[household.id] = is_hungry(household)
@@ -370,7 +370,7 @@ static func buy_food(city: City, household: Household, wanted: float) -> float:
 	var bought: int = 0
 	var need: int = int(ceil(wanted - 0.001))
 	for seller: Household in sellers:
-		var coin_worth: float = value * feel(NationCoin.get_taste(seller), NationCoin.get_purse(seller), get_wanted_coins(city, seller))
+		var coin_worth: float = value * feel(NationCoin.get_taste(seller) * NationMint.get_faith(city, seller), NationCoin.get_purse(seller), get_wanted_coins(city, seller))
 		var units: int = mini(need - bought, int(floor(TownMarket.get_food_budget(city, seller))))
 		var coins: int = int(ceil(float(units) / coin_worth - 0.0001))
 		if coins > NationCoin.get_purse(household):

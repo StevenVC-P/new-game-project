@@ -106,7 +106,7 @@ static func kill(city: City, household: Household, grown_child: bool, how: Strin
 	city.defense.killed += 1
 	var whom: String = name_fighter(grown_child)
 	city.log_household_lifecycle_event(0, household.id, "BattleDeath", "who=%s how=%s" % [whom.replace(" ", "_"), how.replace(" ", "_")])
-	city.settlement.record("battle_death_%d_%d" % [household.id, city.construction.day], "%s of %s was %s" % [whom.capitalize(), city.get_household_label(household.id), how])
+	city.settlement.record("battle_death_%d_%d" % [household.id, city.construction.day], "%s of %s was %s" % [whom.left(1).to_upper() + whom.substr(1), city.get_household_label(household.id), how])
 	if household.working_adults <= 0:
 		city.end_household(household, "battle")
 

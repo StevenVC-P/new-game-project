@@ -58,12 +58,16 @@ static func advance_month(places: Array[Dictionary]) -> Array[City]:
 		return gone
 	var seat: Dictionary = places[0]
 	(seat["city"] as City).realm["news"] = ""
+	Governors.prepare(places)
+	var governors: Dictionary = {}
+	for place: Dictionary in Governors.get_governors(places):
+		governors[SisterTowns.get_key(place["city"])] = place["city"]
 	for place: Dictionary in places.slice(1):
 		var town: City = place["city"]
 		if not is_held(town) or town.households.is_empty():
 			continue
 		town.realm["months"] = int(town.realm["months"]) + 1
-		var paid: float = 0.0 if is_refusing(town) else pay(town, seat["city"], SisterTowns.get_days(place, seat))
+		var paid: float = 0.0 if is_refusing(town) else pay(town, seat["city"], SisterTowns.get_days(place, seat), town if Governors.is_governor(town) else governors.get(str((town.realm.get(Governors.UNDER, {}) as Dictionary).get("key", ""))))
 		town.realm["paid"] = float(town.realm.get("paid", 0.0)) + paid
 		var terms: Array = weigh(town, paid)
 		town.realm["terms"] = terms
@@ -73,6 +77,7 @@ static func advance_month(places: Array[Dictionary]) -> Array[City]:
 			gone.append(town)
 		elif KeeperClaims.get_claimant(town) != null and str((seat["city"] as City).realm["news"]) == "":
 			(seat["city"] as City).realm["news"] = "Families of %s want %s to keep their town. Go there to answer." % [town.name, FamilyNames.get_full(town, KeeperClaims.get_claimant(town))]
+	gone.append_array(Governors.judge(places))
 	return gone
 
 # What came from the realm's other towns, by cart (SisterTowns.advance_day).
@@ -88,8 +93,9 @@ static func get_month_food(city: City) -> float:
 static func get_due(city: City) -> float:
 	return get_month_food(city) * float(EconomyBalance.REALM_DUES[city.realm.get("dues", NONE)])
 
-# The dues, as a cart to the seat: what the seat lacks first, then coin, then food. Returns their worth.
-static func pay(city: City, seat: City, days: int) -> float:
+# The dues, as a cart to the seat: what the seat lacks first, then coin, then food. Returns their worth. governor: the town
+# of the family set over this one, which keeps its part (Governors).
+static func pay(city: City, seat: City, days: int, governor: City = null) -> float:
 	var due: float = get_due(city)
 	if due < 1.0:
 		return 0.0
@@ -119,6 +125,8 @@ static func pay(city: City, seat: City, days: int) -> float:
 			left -= float(amount) * each
 	if goods.is_empty():
 		return 0.0
+	if governor != null:
+		Governors.take_cut(governor, goods)
 	if not seat.trade.sisters.has("carts"):
 		seat.trade.sisters["carts"] = []
 	seat.trade.sisters["carts"].append({"from": city.name, "goods": goods, "arrives": seat.construction.day + days})
@@ -202,10 +210,12 @@ static func go(city: City, seat: City, because: String) -> void:
 static func act(city: City, option: Dictionary) -> void:
 	if is_held(city) and str(option.get("do", "")) == "dues" and DUES.has(option.get("dues", "")):
 		city.realm["dues"] = option["dues"]
+	Governors.act(city, option)
 
 static func get_blocks(city: City) -> Array:
 	if not is_held(city):
-		return [] if str(city.realm.get("news", "")) == "" else [{"kind": "heading", "text": "Your realm"}, {"kind": "text", "text": str(city.realm["news"])}]
+		var word: Array = ([] if str(city.realm.get("news", "")) == "" else [str(city.realm["news"])]) + (city.realm.get("governors", []) as Array)
+		return [] if word.is_empty() else [{"kind": "heading", "text": "Your realm"}] + word.map(func(line: String) -> Dictionary: return {"kind": "text", "text": line})
 	var lines: Array = []
 	if str(city.realm["news"]) != "":
 		lines.append(str(city.realm["news"]))
@@ -216,10 +226,11 @@ static func get_blocks(city: City) -> Array:
 	var due: float = get_due(city)
 	lines.append("It pays nothing." if due < 1.0 else ("It owes %d food's worth a month, and refuses." if is_refusing(city) else "It pays about %d food's worth a month.") % roundi(due))
 	var buttons: Array = []
-	for dues: String in DUES:
+	# A governor sets them for its towns.
+	for dues: String in ([] if Governors.is_governor(city) or Governors.is_under(city) else DUES):
 		buttons.append({"text": DUES_NAMES[dues], "toggle": true, "active": city.realm["dues"] == dues, "action": {"action": "realm", "do": "dues", "dues": dues}})
 	return [{"kind": "heading", "text": "Your realm"}, {"kind": "card", "title": "Its bond to you: %d of 100" % roundi(get_bond(city)), "tag": describe_bond(city), "lines": lines, "buttons": buttons, "columns": 1,
-		"muted": ["Dues are a part of what its people eat in a month: a twentieth, or an eighth. They go to %s." % city.realm["from"]]}]
+		"muted": ["Dues are a part of what its people eat in a month: a twentieth, or an eighth. They go to %s." % city.realm["from"]]}] + Governors.get_blocks(city)
 
 const UNEASY_LINE: String = "Uneasy about belonging to you"
 const REFUSES_LINE: String = "Refuses you"
@@ -243,8 +254,8 @@ static func has_just_refused(city: City) -> bool:
 static func get_warnings(city: City) -> Array[Dictionary]:
 	var news: String = str(city.realm.get("news", ""))
 	if news == "":
-		return []
-	return [{"priority": 92 if is_refusing(city) or not is_held(city) else 70, "title": "Its bond to you is failing" if is_held(city) else "Word from your towns", "lines": [news], "buttons": []}]
+		return Governors.get_warnings(city)
+	return Governors.get_warnings(city) + [{"priority": 92 if is_refusing(city) or not is_held(city) else 70, "title": "Its bond to you is failing" if is_held(city) else "Word from your towns", "lines": [news], "buttons": []}]
 
 # One line for each town, for the regional map (main.gd): "Harrowstead: 34 people, food for 40 days, kept by Edda Harrow, uneasy".
 static func describe_town(city: City) -> String:

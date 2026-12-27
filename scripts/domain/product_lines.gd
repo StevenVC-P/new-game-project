@@ -375,7 +375,16 @@ static func has_tile(city: City, test: Callable) -> bool:
 
 # How much of a good the town wants in store, its order's months ahead among it (TownOrders).
 static func get_target(city: City, good: String) -> float:
-	return get_own_target(city, good) + TownOrders.get_wanted(city, good)
+	var settled: Variant = city._notes.get(TARGETS)
+	if settled == null:
+		return get_own_target(city, good) + TownOrders.get_wanted(city, good)
+	if not (settled as Dictionary).has(good):
+		settled[good] = get_own_target(city, good) + TownOrders.get_wanted(city, good)
+	return float(settled[good])
+
+# What the town wants of each good is settled once for the day's work (City.run_workplaces): every workshop asks it of all
+# it could make.
+const TARGETS: String = "targets"
 
 static func get_own_target(city: City, good: String) -> float:
 	var arms: float = float(TownArms.get_wanted(city, good)) if TownArms.is_arms(good) else 0.0

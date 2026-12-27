@@ -131,6 +131,8 @@ static func get_entry(base_type: String, specialty: String) -> Dictionary:
 # Every good a specialised building may make at its level: its own, and what its own are worked from
 # that its trade can make.
 static func get_goods(base_type: String, specialty: String) -> Array[String]:
+	# Trades that borrow another's lines share its entry, so all are filled before towns live side by side (DayRunner.fill_tables).
+	base_type = str(EconomyBalance.LINE_STANDS_FOR.get(base_type, base_type))
 	var key: String = base_type + ":" + specialty
 	if not _reach.has(key):
 		var goods: Array[String] = []

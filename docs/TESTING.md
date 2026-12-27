@@ -44,6 +44,12 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Values in a fight, trust, pay, kinds of band, tribute, fighting traditions, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/war_culture_validation.gd
 
+# Your own mint: striking from the community's metal, light coin and trust, belief, calling it in, two towns, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_mint_validation.gd
+# Governors: who they are over, dues by what is asked, the cut, keepers named, following, demands, leading towns out, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/governors_validation.gd
+# Family lines: homes that came and went, forebears, children, forgetting, the card, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_lines_validation.gd
 # The nation's military laws, the summons and its answers, standing, the forecast, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_arms_validation.gd
 
@@ -56,6 +62,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crown_marriage_validation.gd
 # Taking a town of the world in hand (TakenTown): everyone counted, homes and work, the world's record; then in the real game: near and far, let go, broken away, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/taken_town_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/towns_abreast_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/take_town_in_game_validation.gd
 # The story of the realm (RealmTelling): what it picks and says, that it changes nothing, its page in the menu
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_telling_validation.gd

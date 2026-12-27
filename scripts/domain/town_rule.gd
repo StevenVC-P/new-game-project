@@ -12,7 +12,8 @@ extends RefCounted
 # "load": the wagons. "compact": the share of work the community takes; "hold": the release from autumn to
 # spring; "reserve": the table's days kept back; "grants", "relief"; "priority"; "wisdoms".
 # "ask": asks for work that runs short. "keep": keeps the toolmaker (and the living's trade) at it.
-# "welcome": who is let in: "all", "fed" (30 days of food), "kin" (fed, and shares the town's ways).
+# "welcome": who is let in: "all", "fed" (30 days of food, or open ground that would feed them), "kin" (fed, and shares the
+# town's ways).
 # "give": relief petitions: "all", "spare", "". "callings": "all", "covered" (while others cover its work).
 # "call": how the families' stores are called on, "food_call" for food. "woods", "fields", "breakers".
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
@@ -109,8 +110,44 @@ const HOMES_ROOM: int = 3
 const TOOLS_KEPT_EACH: int = 3
 const WOOD_BOUGHT_BELOW: float = 0.2
 const DEAL_UNITS: int = 4
+# How long a new farm needs, with its field to break and a season to grow.
+const DAYS_TO_HARVEST: float = 120.0
 
 # The levers of someone who answers so, building on `living` ("" for no one trade).
+# What a ruler who keeps the town's word does for each aim it swore (TownCharter), whatever it would do otherwise. "all"
+# lets in everyone; "creed" those who hold what the founders held, and others while enough do.
+const FOR_AIM: Dictionary = {
+	"our_ways": {"welcome": "creed"}, "open_gate": {"welcome": "all"}, "no_landlord": {"tenure": TownTenure.FAMILIES, "landlords": false},
+	"light_hand": {"light_hand": true}, "ready": {"drill": "regular"}, "none_want": {"give": "all", "buy_below": 60},
+	"full_store": {"food_days": 150, "buy_below": 75},
+}
+# Two aims no town can keep both of.
+const CLASHING: Array = [["our_ways", "open_gate"]]
+
+# The careless and the bold don't heed it ("heeds").
+static func keep_word(city: City, style: Dictionary) -> Dictionary:
+	if not bool(style.get("heeds", true)) or not TownCharter.is_sworn(city):
+		return style
+	var kept: Dictionary = style.duplicate()
+	for aim: Dictionary in TownCharter.get_aims(city):
+		var levers: Dictionary = FOR_AIM.get(str(aim["id"]), {})
+		for lever: String in levers:
+			kept[lever] = maxi(int(style.get(lever, 0)), int(levers[lever])) if lever in ["food_days", "buy_below"] else levers[lever]
+	if kept.has("light_hand"):
+		for lever: String in ["call", "food_call"]:
+			if str(kept.get(lever, "")) == CommonCall.LEVY:
+				kept[lever] = CommonCall.ASK
+	return kept
+
+# Whether letting a family in leaves enough who hold the founders' first belief.
+static func keeps_creed(city: City, newcomer: Household) -> bool:
+	var creed: String = str(city.charter.get("creed", ""))
+	if creed == "" or HouseholdCharacter.get_strength(newcomer, creed) > 0:
+		return true
+	var others: Array = city.households.filter(func(household: Household) -> bool: return household != newcomer)
+	var holders: int = others.filter(func(household: Household) -> bool: return HouseholdCharacter.get_strength(household, creed) > 0).size()
+	return float(holders) >= EconomyBalance.LEADER_CREED_MARGIN * float(others.size() + 1)
+
 static func build_style(answers: Dictionary, living: String = "") -> Dictionary:
 	var style: Dictionary = MIDDLE.duplicate(true)
 	var wisdoms: Array = []
@@ -138,10 +175,14 @@ static func will(beliefs: Dictionary, felt: Dictionary) -> float:
 
 # --- The week ---------------------------------------------------------------------------------------------
 
-static func act(city: City, day: int, style: Dictionary, note: Callable) -> void:
+static func act(city: City, day: int, own_style: Dictionary, note: Callable) -> void:
 	# One who looks in only every few weeks ("every").
-	if style.is_empty() or (day / 7) % int(style.get("every", 1)) != 0:
+	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return
+	var style: Dictionary = keep_word(city, own_style)
+	if style.get("light_hand", false) and TownCompact.is_set(city) and TownMood.get_take(city) > 0.4001:
+		TownMood.lower_take(city, 1)
+		note.call("take_lowered")
 	answer_petitions(city, style, note)
 	if TownPetitions.is_council_open(city):
 		sit_in_council(city, style, note)
@@ -224,7 +265,8 @@ static func get_eating(city: City) -> float:
 static func get_food_days(city: City) -> float:
 	return float(int(city.resources.get("food", 0))) / get_eating(city)
 
-static func answer_petitions(city: City, style: Dictionary, note: Callable) -> void:
+static func answer_petitions(city: City, own_style: Dictionary, note: Callable) -> void:
+	var style: Dictionary = keep_word(city, own_style)
 	for record: Dictionary in city.petitions.duplicate():
 		var kind: String = str(record["kind"])
 		var answers: Array = TownPetitions.ANSWERS[kind]
@@ -256,12 +298,13 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 		return true
 	if get_food_days(city) < 30.0 or int(city.resources.get("households_considering_departure", 0)) > 0:
 		return false
-	if not feeds_all(city):
-		return false
-	if how == "fed":
-		return true
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
-	return newcomer != null and shares_ways(city, newcomer)
+	if newcomer == null:
+		return false
+	# A town that doesn't feed itself still has room for a family that would, if stores last until its first harvest.
+	if not feeds_all(city) and (get_food_days(city) < DAYS_TO_HARVEST or OpenFields.feeds(city, newcomer) <= newcomer.total_population):
+		return false
+	return how == "fed" or (keeps_creed(city, newcomer) if how == "creed" else shares_ways(city, newcomer))
 
 # As the card says (TownPetitions.get_table_line): what stands in store hides a town that can't feed itself.
 static func feeds_all(city: City) -> bool:
@@ -344,6 +387,7 @@ static func open_home_land(city: City, note: Callable) -> void:
 	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
 		note.call("home_land")
 
+# A stretched town keeps one of each such trade fed first, and an easy one keeps them all.
 static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	if not style["keep"]:
 		return
@@ -353,17 +397,17 @@ static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	for household: Household in city.households:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		var trade: String = "" if holding == null else BuildingTiers.get_base_type(holding.type)
-		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and FamilyInitiative.count_producers(city, FamilyInitiative.get_activity(holding.type)) > 1:
+		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and count_kept(city, trade) > 1:
 			KeptAtWork.set_kept(household, false)
 			note.call("let_go_from_work")
-		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and kept_already(city, trade)):
+		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and count_kept(city, trade) > 0):
 			KeptAtWork.set_kept(household, true)
 			note.call("keep_at_work")
 
-static func kept_already(city: City, trade: String) -> bool:
-	return city.households.any(func(household: Household) -> bool:
+static func count_kept(city: City, trade: String) -> int:
+	return city.households.filter(func(household: Household) -> bool:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
-		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade)
+		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade).size()
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
 	if style["woods"] == "":
@@ -401,8 +445,9 @@ static func settle_tenure(city: City, style: Dictionary, note: Callable) -> void
 		TownTenure.act(city, {"do": "way", "way": way})
 		note.call("tenure_" + way)
 	if not TownTenure.get_cards(city).is_empty():
-		TownTenure.act(city, {"do": "limit", "limit": true} if common else {"do": "leave"})
-		note.call("landlord_forbidden" if common else "landlord_let_be")
+		var forbids: bool = common or not bool(style.get("landlords", true))
+		TownTenure.act(city, {"do": "limit", "limit": true} if forbids else {"do": "leave"})
+		note.call("landlord_forbidden" if forbids else "landlord_let_be")
 
 # What the town is for (TownCharter): what the founders put first, and later whatever most hold to. A line no one keeps
 # is struck out.
@@ -433,8 +478,11 @@ static func keep_the_charter(city: City, note: Callable, beliefs: Dictionary = {
 			wished[id] = TownCharter.get_support(city, id) + will(beliefs, TownCharter.AIMS[id]["felt"])
 		if not beliefs.is_empty():
 			offers.sort_custom(func(a: String, b: String) -> bool: return a < b if is_equal_approx(wished[a], wished[b]) else float(wished[a]) > float(wished[b]))
-		for id: String in offers.slice(0, EconomyBalance.CHARTER_MOST_AT_FIRST):
-			TownCharter.act(city, {"do": "choose", "aim": id})
+		var chosen: Array[String] = []
+		for id: String in offers:
+			if chosen.size() < EconomyBalance.CHARTER_MOST_AT_FIRST and not CLASHING.any(func(pair: Array) -> bool: return pair.has(id) and chosen.any(func(other: String) -> bool: return pair.has(other))):
+				chosen.append(id)
+				TownCharter.act(city, {"do": "choose", "aim": id})
 		TownCharter.act(city, {"do": "swear"})
 		note.call("charter_sworn")
 	elif not TownCharter.get_dead_letter(city).is_empty():

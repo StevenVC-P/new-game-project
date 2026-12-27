@@ -286,7 +286,7 @@ func test_review_memo_changes_nothing() -> void:
 			_check(FamilyInitiative.choose_site(city, family, type) == old, "the ring search should find the old search's site for %s from %s" % [type, anchor])
 			FamilyInitiative.open_memo(city)
 			_check(FamilyInitiative.choose_site(city, family, type) == old and FamilyInitiative.choose_site(city, family, type) == old, "the memo should give the same site for %s from %s" % [type, anchor])
-			FamilyInitiative.close_memo()
+			FamilyInitiative.close_memo(city)
 	city.logistics.stockpile_tile = Vector2i(40, 20)
 	var food: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true)
 	FamilyInitiative.open_memo(city)
@@ -294,18 +294,18 @@ func test_review_memo_changes_nothing() -> void:
 	var site: Vector2i = FamilyInitiative.choose_site(city, family, "fish_weir")
 	var project: ConstructionProject = city.construction.request_building("fish_weir", site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, family.id, family.id)
 	_check(project != null, "a weir should be plannable at the chosen site")
-	FamilyInitiative.clear_memo()
+	FamilyInitiative.clear_memo(city)
 	var fresh: Vector2i = full_square_site(city, family, "fish_weir")
 	_check(fresh != site and FamilyInitiative.choose_site(city, family, "fish_weir") == fresh, "after a change the memo should search afresh")
 	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD, true) == FamilyInitiative.count_working_output(city, TownInfluence.ACTIVITY_FOOD, true, -1), "after a change the memo should count afresh")
-	FamilyInitiative.close_memo()
+	FamilyInitiative.close_memo(city)
 	month(city)
 	_check(not FamilyInitiative.has_memo(city), "nothing should be kept after the month's review")
 	# A memo left open (a pass that never closed it) holds for its own day only.
 	FamilyInitiative.open_memo(city)
 	city.construction.day += 1
 	_check(not FamilyInitiative.has_memo(city), "a memo left open should not hold the next day")
-	FamilyInitiative.close_memo()
+	FamilyInitiative.close_memo(city)
 
 # PERF2: a month in which several families change their work, one after another in one pass, decides
 # the same with the memo as without it (meta "no_review_memo"): the same reviews, in the same order

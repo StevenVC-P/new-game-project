@@ -288,7 +288,7 @@ static func get_responses(city: City, good: String) -> Array[Dictionary]:
 				outlook = MIGHT if looking else NOT_LOOKING
 		responses.append({"household": household, "outlook": outlook, "reasons": FamilyInitiative.get_reasons(best_asked["terms"], outlook != UNLIKELY, 2)})
 	if own_memo:
-		FamilyInitiative.close_memo()
+		FamilyInitiative.close_memo(city)
 	if had.is_empty():
 		city.influence.appeals.erase(good)
 	else:

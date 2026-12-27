@@ -71,6 +71,8 @@ It was to be designed after R3 is played. The owner asked for it to go on withou
 
 Each ships off by default, and on with the whole world.
 
+**R7. Governors.** Done when a player with many towns can hand the small choices of several to one family; when who they choose changes how those towns are run and what the realm gets; when a governor can grow too strong, with warning and a way to stop it; and when it saves.
+
 ## Built
 
 Code written on `feature/realm`, 2026-12-26. "Built" here means written with its test; each step is done only when its line above is met.
@@ -143,6 +145,13 @@ Taking either back breaks a word to the town.
 In the same 12 towns over four years of a leader (first town only, so no grants), families asked in 4 of the sharing leader's towns and 2 of the owning leader's, 5 times and 4. Refusing them changed no town's size to speak of; hearing them added 11 and 33 people over all 12, which is within chance. What a refusal costs is trust, and in a founded town its bond.
 
 **R6. Towns stand together** (`RealmGuard`). When a band or an army is on the road to one of the player's towns, any other near enough can send up to three fighters, from families that can spare someone. They take their town's best arms, eat its food on the way, and are missed at work until they are home. Whoever falls is lost to the family that sent them. The town they came to is closer to the player for it. One beaten while help stayed home remembers that. A town in danger itself, or kept by someone who takes no orders, sends no one.
+
+**R7. Governors** (`Governors`, 2026-12-27). A family that already keeps a town, once there are others near it, can be set over up to six towns around.
+- **What it takes off the player.** It sets each town's dues by what the player asks (*take what each can bear*, *take all you can*, *keep them content*) and names a keeper wherever a town has none, without stopping the clock. One that isn't loyal goes its own way: grasping families take all they can, kindly ones ease off.
+- **What it costs.** It keeps a tenth of the dues, a quarter when it goes its own way, more once its house holds the land; that goes to its family's store. The keepers it names are those who think as it does.
+- **Its following** (0 to 100) is how far its towns look to it before the player: years in the post, keepers who owe it theirs, towns tired of the player, being liked at home, homes of its name.
+- **Ambition.** A loyal governor never asks for more. One that isn't, with a following of 45, asks for its house to hold the land for good. Refused, or later once it does, it may give five months' warning and leave, taking every town whose bond to the player is below its following. It stays if it comes to trust the player, or if its towns' bond passes its following: ease their dues, send them carts. Taking its towns back ends it at once, and costs their bond.
+- Numbers under Governors in `economy_balance.gd`; kept in `City.realm`. Test: `tests/governors_validation.gd`.
 
 **Reaching a second town is rare in the runs** (2026-12-26, a commune on four sites, seven years). One of four towns founded another, just after its third year. One never grew to the 14 families it takes. One stood ready but for wood in 47 months. One shrank to 10 people by year 3, was too small in some months and had no one who would lead in the rest, and died. The stand-in never asks for wood with settlers in mind, as a player could, so this shows a hurdle, not yet a fault. The pair saw no raid in nearly four years, so fighters going to another town have been seen only in the test and in a staged raid in the real game.
 

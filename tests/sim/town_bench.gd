@@ -33,7 +33,7 @@ func run() -> void:
 	for day: int in range(1, days + 1):
 		var from: int = Time.get_ticks_usec()
 		if by_part:
-			time_parts(city.get_day_parts(), "day", parts)
+			time_parts(city.get_day_parts() + city.get_last_parts(), "day", parts)
 		else:
 			city.tick()
 		day_ms.append(float(Time.get_ticks_usec() - from) / 1000.0)

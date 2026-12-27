@@ -116,15 +116,22 @@ func is_meeting_hall() -> bool:
 static func is_unclaimed_type(building_type: String) -> bool:
 	return building_type == BUILDING_WELL or building_type == BUILDING_MEETING_HALL
 
-# By type, looked up: it is asked of every building many times a day.
+# By type, looked up: it is asked of every building many times a day. Filled once (sort_types, from DayRunner.fill_tables) and
+# only read after, since towns live their days side by side.
 static var _is_workplace: Dictionary = {}
+
+static func sort_types() -> void:
+	var one: Building = Building.new()
+	for kind: String in BuildingTiersScript.DISPLAY_NAMES.keys() + EconomyBalance.PRODUCTION.keys():
+		one.type = kind
+		_is_workplace[kind] = one.is_worked()
 
 func is_production_building() -> bool:
 	var known: Variant = _is_workplace.get(type)
-	if known == null:
-		known = not is_house() and not is_store() and not is_well() and not is_meeting_hall()
-		_is_workplace[type] = known
-	return known
+	return is_worked() if known == null else known
+
+func is_worked() -> bool:
+	return not is_house() and not is_store() and not is_well() and not is_meeting_hall()
 
 func is_tier0() -> bool:
 	return BuildingTiersScript.is_tier0(type)

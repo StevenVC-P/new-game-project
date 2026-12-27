@@ -15,6 +15,7 @@ func _init() -> void:
 	test_dead_letter()
 	test_known()
 	test_generation()
+	test_a_ruler_keeps_it()
 	if failure_count > 0:
 		push_error("Town charter validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -44,6 +45,30 @@ func sworn(aims: Array) -> City:
 		TownCharter.add_aim(city, id)
 	TownCharter.swear(city)
 	return city
+
+# Whoever rules by TownRule, a keeper or a stand-in player, does what the town swore to.
+func test_a_ruler_keeps_it() -> void:
+	var style: Dictionary = TownRule.MIDDLE.merged({"call": CommonCall.LEVY, "food_days": 90}, true)
+	_check(TownRule.keep_word(make_town(), style) == style, "nothing sworn, nothing changes")
+	_check(TownRule.keep_word(sworn(["open_gate"]), style)["welcome"] == "all", "an open gate lets everyone in")
+	_check(TownRule.keep_word(sworn(["open_gate"]), style.merged({"heeds": false}))["welcome"] == style["welcome"], "unless they are careless")
+	var light: Dictionary = TownRule.keep_word(sworn(["light_hand"]), style)
+	_check(light["call"] == CommonCall.ASK and bool(light["light_hand"]), "a light hand levies nothing")
+	_check(int(TownRule.keep_word(sworn(["full_store"]), style)["food_days"]) == 150 and TownRule.keep_word(sworn(["ready"]), style)["drill"] == "regular", "stores are filled, and people drilled")
+	var city: City = sworn(["our_ways", "woods"])
+	city.charter["creed"] = "devout"
+	hold(city, "devout", city.households.size())
+	var newcomer: Household = city.households.back()
+	newcomer.value_strengths = {}
+	_check(TownRule.keeps_creed(city, newcomer), "a stranger to the founders' ways can come while most hold to them")
+	for household: Household in city.households.slice(0, city.households.size() / 2):
+		household.value_strengths = {}
+	_check(not TownRule.keeps_creed(city, newcomer), "and not when too few do")
+	# Asked for together, only one of two aims that clash is sworn.
+	var torn: City = make_town("dissenters")
+	hold(torn, "welcoming", torn.households.size())
+	TownRule.keep_the_charter(torn, func(_kind: String) -> void: pass)
+	_check(TownCharter.is_sworn(torn) and not (TownCharter.get_aim(torn, "our_ways").is_empty() == false and TownCharter.get_aim(torn, "open_gate").is_empty() == false), "no one swears to both the founders' ways and an open gate")
 
 func test_off() -> void:
 	var bare: City = City.new("Bare", Vector2(3, 4), City.ROLE_PLAYER, EconomyBalance.FOUNDING_FAMILIES, 7)

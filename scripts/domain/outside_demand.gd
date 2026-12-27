@@ -25,7 +25,7 @@ static func read(city: City, occupation: String) -> Dictionary:
 		return nothing
 	if not FamilyInitiative.has_memo(city):
 		return work_out(city, occupation, nothing)
-	var memo: Dictionary = FamilyInitiative.get_memo_table("outside_demand")
+	var memo: Dictionary = FamilyInitiative.get_memo_table(city, "outside_demand")
 	if not memo.has(occupation):
 		memo[occupation] = work_out(city, occupation, nothing)
 	return memo[occupation]

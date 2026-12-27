@@ -106,27 +106,21 @@ const HEART_PULL: float = FamilyDevelopment.HEART_PULL
 # call would have returned, so every decision is the same. The memo holds for one town on one day
 # only, so a pass that never closed it can't leave stale figures for later callers. The comparison
 # can turn it off (meta "no_review_memo").
-static var _memo: Dictionary = {}
-static var _memo_city: int = 0
-static var _memo_day: int = -1
-
 static func open_memo(city: City) -> void:
-	if _memo_city != 0:
+	if city._memo_day >= 0:
 		push_error("FamilyInitiative.open_memo: a memo is already open (a pass that never closed it)")
-	_memo = {}
-	_memo_city = city.get_instance_id()
-	_memo_day = city.construction.day
+	city._memo = {}
+	city._memo_day = city.construction.day
 
-static func clear_memo() -> void:
-	_memo = {}
+static func clear_memo(city: City) -> void:
+	city._memo = {}
 
-static func close_memo() -> void:
-	_memo = {}
-	_memo_city = 0
-	_memo_day = -1
+static func close_memo(city: City) -> void:
+	city._memo = {}
+	city._memo_day = -1
 
 static func has_memo(city: City) -> bool:
-	return _memo_city != 0 and _memo_city == city.get_instance_id() and _memo_day == city.construction.day
+	return city._memo_day >= 0 and city._memo_day == city.construction.day
 
 # With the memo open, `count`'s answer the first time it is asked for `key`, and the same answer after; closed, `count`
 # itself. R0 (docs/REALM.md): the monthly choices of side work and effort, and the weekly look at work, open the memo
@@ -138,18 +132,19 @@ static var memo_misses: Dictionary = {}
 static func remember(city: City, key: String, count: Callable) -> Variant:
 	if not has_memo(city):
 		return count.call()
-	if not _memo.has(key):
-		_memo[key] = count.call()
-	elif check_memo and count.call() != _memo[key]:
+	var memo: Dictionary = city._memo
+	if not memo.has(key):
+		memo[key] = count.call()
+	elif check_memo and count.call() != memo[key]:
 		var kind: String = key.get_slice("|", 0)
 		memo_misses[kind] = int(memo_misses.get(kind, 0)) + 1
-	return _memo[key]
+	return memo[key]
 
 # One kind of memoized value, by its key (a site search's tiles, by tile).
-static func get_memo_table(kind: String) -> Dictionary:
-	if not _memo.has(kind):
-		_memo[kind] = {}
-	return _memo[kind]
+static func get_memo_table(city: City, kind: String) -> Dictionary:
+	if not city._memo.has(kind):
+		city._memo[kind] = {}
+	return city._memo[kind]
 
 const OUTLOOK_LIKELY: String = "likely"
 const OUTLOOK_UNCERTAIN: String = "uncertain"
@@ -167,7 +162,7 @@ static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
 		return []
 	var parts: Array = [open_memo.bind(city)]
 	parts.append_array(DayRunner.each(city.households, func(household: Household) -> Variant: return look_at_work(city, household, started)))
-	parts.append(close_memo)
+	parts.append(close_memo.bind(city))
 	return parts
 
 # Returns more parts for a family that has a trade to choose: a thought for each trade, then the choice.
@@ -181,18 +176,18 @@ static func look_at_work(city: City, household: Household, started: Array[Constr
 			if stays_free_to_build(city):
 				note(city, household, "Stays free to build while the town's sites wait")
 				return null
-			return think_over(city, household, func() -> void: begin_project(take_up_work(city, household), started))
+			return think_over(city, household, func() -> void: begin_project(city, take_up_work(city, household), started))
 	elif holding.is_tier0() and get_activity(holding.type) != "":
 		project = consider_improving(city, household, holding)
 	elif ProductLines.is_on(city):
 		project = ProductLines.consider_specialising(city, household, holding)
-	begin_project(project, started)
+	begin_project(city, project, started)
 	return null
 
-static func begin_project(project: ConstructionProject, started: Array[ConstructionProject]) -> void:
+static func begin_project(city: City, project: ConstructionProject, started: Array[ConstructionProject]) -> void:
 	if project != null:
 		started.append(project)
-		clear_memo()
+		clear_memo(city)
 
 # A family weighs every trade in town before it chooses, up to a quarter of a second for the first to look after
 # something has changed. So each trade is a part of its own (DayRunner), kept in the memo until the choice, which
@@ -202,17 +197,17 @@ static func think_over(city: City, household: Household, then: Callable) -> Arra
 		return [then]
 	var parts: Array = DayRunner.each(get_occupations(city), func(occupation: String) -> void:
 		if not is_vetoed(city, household, occupation):
-			_memo["desire|%d|%s" % [household.id, occupation]] = get_work_desire(city, household, occupation))
+			city._memo["desire|%d|%s" % [household.id, occupation]] = get_work_desire(city, household, occupation))
 	parts.append(then)
 	return parts
 
 # What it thought, taken once: whoever chooses writes on it.
 static func take_desire(city: City, household: Household, occupation: String) -> Dictionary:
 	var key: String = "desire|%d|%s" % [household.id, occupation]
-	if not has_memo(city) or not _memo.has(key):
+	if not has_memo(city) or not city._memo.has(key):
 		return get_work_desire(city, household, occupation)
-	var desire: Dictionary = _memo[key]
-	_memo.erase(key)
+	var desire: Dictionary = city._memo[key]
+	city._memo.erase(key)
 	return desire
 
 # --- Taking up work -----------------------------------------------------------------------------
@@ -1275,7 +1270,7 @@ static func choose_site(city: City, household: Household, building_type: String)
 	# Families who live in one place and feel alike about the town's heart look over the same ground.
 	if not has_memo(city):
 		return search_site(city, building_type, anchor, pull)
-	var found: Dictionary = get_memo_table("best_site|%s|%.2f" % [building_type, pull])
+	var found: Dictionary = get_memo_table(city, "best_site|%s|%.2f" % [building_type, pull])
 	if not found.has(anchor):
 		found[anchor] = search_site(city, building_type, anchor, pull)
 	return found[anchor]
@@ -1348,7 +1343,7 @@ static func is_open_site(city: City, building_type: String, origin: Vector2i, si
 	var ground: Variant = get_ground(city, building_type, size)
 	if ground != null and not (ground as Dictionary).has(origin):
 		return false
-	var sites: Dictionary = get_memo_table("site|" + building_type)
+	var sites: Dictionary = get_memo_table(city, "site|" + building_type)
 	if not sites.has(origin):
 		sites[origin] = city.influence.allows_site(origin, size) and city.construction.validate(building_type, origin)["is_valid"] == true
 	return bool(sites[origin])
@@ -1385,7 +1380,7 @@ static func find_ground(local_map: Array, kind: String, size: Vector2i) -> Dicti
 static func get_site_reach(city: City, building_type: String, origin: Vector2i, size: Vector2i) -> float:
 	if not has_memo(city):
 		return city.land.get_reach_factor_at(building_type, origin, size)
-	var reaches: Dictionary = get_memo_table("reach|%s|%d|%d" % [building_type, size.x, size.y])
+	var reaches: Dictionary = get_memo_table(city, "reach|%s|%d|%d" % [building_type, size.x, size.y])
 	if not reaches.has(origin):
 		reaches[origin] = city.land.get_reach_factor_at(building_type, origin, size)
 	return float(reaches[origin])

@@ -209,6 +209,9 @@ static func advance_day(city: City) -> void:
 		if keeper == null:
 			KeeperClaims.lapse(city)
 			vacate(city, "No one is left to keep the town, and it looks to you again.")
+			# A governor names the next (Governors.name_keeper).
+			if Governors.is_under(city):
+				return
 			# The player hears at once: this stops the clock as a petition does (main.pause_for_new_decision).
 			city.decisions_opened += 1
 			return
@@ -269,6 +272,9 @@ static func get_living(city: City) -> String:
 
 # One step a council toward what it thinks is right, so a town isn't turned over in a night.
 static func move_compact(city: City, answers: Dictionary) -> void:
+	# A town that swore to a light hand holds its keeper to it (TownRule.keep_word).
+	if not TownCharter.get_aim(city, "light_hand").is_empty():
+		return
 	if not answers.has("own"):
 		return
 	var wanted: float = float(EconomyBalance.COMPACT_PRESETS[PRESETS[answers["own"]]])

@@ -72,10 +72,14 @@ static func get_spare(city: City, good: String) -> int:
 
 # The goods a town is shortest of, the staples before the rest, by how little of what it wants it has.
 static func list_lacks(city: City) -> Array[String]:
-	var goods: Array[String] = get_goods(city).filter(func(good: String) -> bool: return float(get_lack(city, good)) >= maxf(1.0, get_wanted(city, good) * EconomyBalance.SISTER_LACKS_FROM))
+	var goods: Array[String] = []
 	var fill: Dictionary = {}
-	for good: String in goods:
-		fill[good] = 1.0 - float(get_lack(city, good)) / maxf(1.0, get_wanted(city, good)) + (0.0 if STAPLES.has(good) else 1.0)
+	for good: String in get_goods(city):
+		var wanted: float = get_wanted(city, good)
+		var lack: float = maxf(0.0, floorf(wanted) - float(int(city.resources.get(good, 0)) + get_coming(city, good)))
+		if lack >= maxf(1.0, wanted * EconomyBalance.SISTER_LACKS_FROM):
+			goods.append(good)
+			fill[good] = 1.0 - lack / maxf(1.0, wanted) + (0.0 if STAPLES.has(good) else 1.0)
 	goods.sort_custom(func(a: String, b: String) -> bool: return fill[a] < fill[b] or (fill[a] == fill[b] and a < b))
 	return goods
 
@@ -83,32 +87,43 @@ static func list_lacks(city: City) -> Array[String]:
 
 # places: the player's towns, [{"city", "position"}] (main.get_town_places).
 static func advance_month(places: Array[Dictionary], month: int) -> void:
+	DayRunner.run_all(get_month_parts(places, month))
+
+# A part a town (DayRunner). What each lacks is worked out once for all who ask, or the work grows with the square of the
+# towns: seven of them took a fifth of a second.
+static func get_month_parts(places: Array[Dictionary], month: int) -> Array:
 	var towns: Array[Dictionary] = places.filter(func(place: Dictionary) -> bool: return not (place["city"] as City).households.is_empty())
 	if places.size() < 2:
-		return
-	for place: Dictionary in towns:
+		return []
+	var lacks: Dictionary = {}
+	var parts: Array = DayRunner.each(towns, func(place: Dictionary) -> void:
 		for other: Dictionary in towns:
 			if place["city"] != other["city"]:
-				send(place["city"], other["city"], get_days(place, other))
+				send(place["city"], other["city"], get_days(place, other)))
 	if month % 3 == 0:
-		for place: Dictionary in towns:
-			judge(place["city"])
-	for place: Dictionary in places:
-		meet(place, towns)
+		parts.append_array(DayRunner.each(towns, func(place: Dictionary) -> void: judge(place["city"])))
+	parts.append_array(DayRunner.each(towns, func(place: Dictionary) -> void: lacks[place["city"]] = list_lacks(place["city"])))
+	parts.append_array(DayRunner.each(places, func(place: Dictionary) -> void: meet(place, towns, lacks)))
+	return parts
 
 static func get_days(from: Dictionary, to: Dictionary) -> int:
 	return maxi(1, ceili((from["position"] as Vector2).distance_to(to["position"]) / RegionalTerrain.TILE_WORLD_UNITS / EconomyBalance.TRADE_TILES_PER_DAY))
 
 # What each town knows of the others, for the page.
-static func meet(place: Dictionary, towns: Array[Dictionary]) -> void:
+static func meet(place: Dictionary, towns: Array[Dictionary], all_lacks: Dictionary) -> void:
 	var city: City = place["city"]
+	var spare: Dictionary = {}
+	var can_spare: Callable = func(good: String) -> bool:
+		if not spare.has(good):
+			spare[good] = get_spare(city, good) > 0
+		return spare[good]
 	var known: Array = []
 	for other: Dictionary in towns:
 		var sister: City = other["city"]
 		if sister == city:
 			continue
-		var lacks: Array[String] = list_lacks(sister)
-		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": TownQuarters.get_town_people(sister), "lacks": lacks.slice(0, 4), "spares": lacks.filter(func(good: String) -> bool: return get_spare(city, good) > 0).slice(0, 4), "buys": can_sell(city, sister)})
+		var lacks: Array[String] = all_lacks[sister]
+		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": TownQuarters.get_town_people(sister), "lacks": lacks.slice(0, 4), "spares": lacks.filter(can_spare).slice(0, 4), "buys": can_sell(city, sister)})
 	city.trade.sisters["towns"] = known
 
 static func can_sell(city: City, sister: City) -> bool:

@@ -233,3 +233,30 @@ The same rule forgot that some recipes make several goods at once, and charged f
 So towns no longer die of being led, and leading now helps. But paying attention doesn't: a player who looks in every five weeks and ignores the woods, fields and warnings does as well. In world 76 the careful town had 5 to 30 days of food year after year, and the careless one more than 200. The careless player differs in five habits; which of them costs so much is being measured by taking each away from the careful player, on these same worlds. That can show a cause, not prove a cure.
 
 Making do changed the outcome in 2 worlds of 12.
+
+## 10. Which habits cost a careful player, and why (2026-12-27)
+
+Worlds 73 to 84, the trade road, any site, eight years. Every town was alive at the end of every run, so the table gives the middle world's people. Luck alone moves a town a great deal; only large gaps mean anything.
+
+At 0e71e3f:
+
+| Player | People |
+|---|---|
+| careful | 136 |
+| careless (looks in one week in five, minds no woods, fields or weather) | 140 |
+| alone | 107 |
+| careful without the woods, field and weather rules | 140.5 |
+| careful without calling on families' stores | 110.5 |
+| careful, but looking in one week in five | 154 |
+| careful without carts | 136 |
+
+Leading beat not leading. **Care beat nothing.** What the runs showed:
+
+1. **It swapped its kept workers about 200 times a world,** the careless one 9 times. Each let go cost trust. Fixed: a keeper keeps one smith (4457d79).
+2. **It turned away four newcomers in five.** The card said only that the town feeds fewer than live there, though open ground would have fed most of them. Fixed: the card says whether they could feed themselves, and a careful ruler lets those in (`OpenFields`).
+
+With both fixed (7897f82), the same worlds: **careful 206, careless 210.** Both players gained by half, because the fixes were to the game as much as to the player. The gap didn't open.
+
+3. **Both broke their charter most years,** by far the largest loss of trust in either run (about 113 points a world; the next was 18). The careful player swore what the founders wanted, then ruled as if it hadn't. In its twelve worlds, years kept against years broken: a light hand 0 to 6, the founders' ways 1 to 15, ready to fight 2 to 11, an open gate 5 to 10. A person who meant to lead well would keep their word. Fixed: whoever rules by `TownRule`, a keeper or a careful player, acts on each aim (`keep_word`), and swears to no two that clash. The careless and the bold still don't.
+
+The careful player already differs in kind: families hungry on 0.8 days in a hundred against 1.9, and half as many deaths of want in the first town. The size of a town alone may be the wrong mark for care; section 11 has to say what the mark is before the next run on unused worlds.

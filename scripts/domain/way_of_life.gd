@@ -52,11 +52,8 @@ static func get_taste(household: Household, need: String) -> int:
 		taste -= HouseholdCharacter.get_strength(household, value)
 	return taste
 
-# What each household wants, kept until its values change: it is asked thousands of times a month, by way of what a
-# home would spend. Never saved; worked out again from the values alone.
-static var _wants: Dictionary = {}
-const WANTS_KEPT: int = 4000
-
+# What each household wants is kept with it until its values change (Household._leanings): it is asked thousands of times a
+# month, by way of what a home would spend. Never saved; worked out again from the values alone.
 # The needs that matter most to it, dearest first, two at most.
 static func get_wants(household: Household) -> Array:
 	return get_leanings(household)["wants"]
@@ -64,13 +61,11 @@ static func get_wants(household: Household) -> Array:
 # {"values" (what they were worked out from), "wants", "spurns"}. Not to be changed by whoever asks.
 static func get_leanings(household: Household) -> Dictionary:
 	var values: int = hash([household.values, household.value_strengths])
-	var kept: Dictionary = _wants.get(household.get_instance_id(), {})
+	var kept: Dictionary = household._leanings
 	if not kept.is_empty() and int(kept["values"]) == values:
 		return kept
-	if _wants.size() > WANTS_KEPT:
-		_wants.clear()
 	kept = {"values": values, "wants": find_wants(household), "spurns": HomeNeeds.get_needs().filter(func(need: String) -> bool: return get_taste(household, need) < 0)}
-	_wants[household.get_instance_id()] = kept
+	household._leanings = kept
 	return kept
 
 static func find_wants(household: Household) -> Array:

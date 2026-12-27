@@ -15,6 +15,7 @@ Where things live and the rules that keep them working, moved from `CLAUDE.md`.
   - A step reads what it needs when it runs, never before, and keeps nothing for a later step that isn't passed to it.
   - Whoever acts or saves calls `main.finish_day()` first. Any mouse button or key does it in `_input`; the autosave is the last step of a season's first day.
   - The side panel and the town map read the town only between days (`DayRunner.is_idle`). They are made up a little a frame too: the panel's page behind the one shown, the map one sheet at a time (`TownMapView.redraw_soon`).
+  - **The player's towns live side by side**, each on a thread (`DayRunner.add_abreast`), and the frame waits for them all, so pages and maps never see a town half done. So a step of a town's day or month touches nothing but its own town: what it wants to remember goes in `City._notes`, never a static variable. What deals with other towns, crowns or the world runs after, one at a time (`City.get_last_parts`, `main.turn_world_month`). `tests/towns_abreast_validation.gd` checks that towns come out the same either way, and refuses a new static variable. Six towns take half the time they took in turn.
   - A new monthly or daily system is a step of its own, and one part a family if it asks every family something slow.
 - Performance limits and their causes are measured in `docs/phase1/P1-5_scale.md`.
 - Every economy number (starting stock, outputs, upkeep, construction costs and work, travel) lives in `scripts/domain/economy_balance.gd`.

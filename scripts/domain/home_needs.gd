@@ -57,10 +57,14 @@ static func resolve_day(city: City) -> Dictionary:
 	var homes: Array[Household] = get_housed(city)
 	homes.sort_custom(func(a: Household, b: Household) -> bool: return a.ladder_rung > b.ladder_rung or (a.ladder_rung == b.ladder_rung and a.id < b.id))
 	var furnished: int = 0
+	# What the town has any of today, by need: most homes that go without look through goods no one has.
+	var about: Dictionary = {}
+	for need: String in get_needs():
+		about[need] = (EconomyBalance.HOME_NEED_GOODS[need] as Dictionary).keys().filter(func(good: String) -> bool: return int(city.resources.get(good, 0)) > 0)
 	for household: Household in homes:
 		for need: String in WayOfLife.get_order(city, household):
 			if not has(city, household, need):
-				var good: String = take(city, household, need)
+				var good: String = take(city, household, need, about[need]) if not (about[need] as Array).is_empty() else ""
 				if good != "":
 					household.ladder_supplied[PREFIX + need] = city.construction.day + int(EconomyBalance.HOME_NEED_GOODS[need][good])
 		if is_furnished(city, household):
@@ -70,8 +74,7 @@ static func resolve_day(city: City) -> Dictionary:
 	return city.make_soft_need_result(bucket, status, severity, homes.size(), before, city.get_available_need_bucket_amount(bucket), furnished)
 
 # Uses up one thing for a need and returns it, "" when the home must go without.
-static func take(city: City, household: Household, need: String) -> String:
-	var goods: Array = (EconomyBalance.HOME_NEED_GOODS[need] as Dictionary).keys()
+static func take(city: City, household: Household, need: String, goods: Array) -> String:
 	for good: String in goods:
 		if TownLedger.get_share(household, good) > 0 and int(city.resources.get(good, 0)) > 0:
 			use(city, household, good, need)
@@ -93,24 +96,26 @@ static func use(city: City, owner: Household, good: String, need: String) -> voi
 
 # One of a good from the family with the most of it, more than the one it keeps for its own home.
 static func buy(city: City, household: Household, good: String, spending: float = EconomyBalance.HOME_NEED_SPENDING) -> bool:
-	var seller: Household = null
-	for other: Household in city.households:
-		if other != household and TownLedger.get_share(other, good) > (1 if seller == null else TownLedger.get_share(seller, good)):
-			seller = other
-	if seller == null:
-		return false
+	# Whether it can pay comes first, the cheapest question first: most homes that go without can't, and reckoning a
+	# family's budget and looking through every other's goods for each cost a city's worth of time.
 	var price: float = TownMarket.get_price(city, good)
 	var payment: String = "food"
 	var paid: int = int(ceil(price))
-	var budget: float = TownMarket.get_food_budget(city, household)
 	if NationCoin.is_on(city) and NationCoin.get_value(city) > 0.0:
 		var coins: int = int(ceil(price / NationCoin.get_value(city)))
 		if float(coins) <= float(NationCoin.get_purse(household)) * spending:
 			payment = NationCoin.COIN
 			paid = coins
-	if payment == "food" and float(paid) > budget * spending:
+	var held: int = TownLedger.get_share(household, payment)
+	if held < paid:
 		return false
-	if TownLedger.get_share(household, payment) < paid:
+	if payment == "food" and (float(paid) > float(held) * spending or float(paid) > TownMarket.get_food_budget(city, household) * spending):
+		return false
+	var seller: Household = null
+	for other: Household in city.households:
+		if other != household and TownLedger.get_share(other, good) > (1 if seller == null else TownLedger.get_share(seller, good)):
+			seller = other
+	if seller == null:
 		return false
 	CoinMarket.move(household, seller, payment, paid)
 	CoinMarket.move(seller, household, good, 1)

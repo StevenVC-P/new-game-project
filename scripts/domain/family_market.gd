@@ -200,9 +200,24 @@ static func get_glut_pace(city: City, building: Building) -> float:
 	var stock: float = float(int(city.resources.get(good, 0)))
 	if stock <= EconomyBalance.GLUT_FLOOR:
 		return 1.0
-	var enough: float = EconomyBalance.GLUT_FLOOR + FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
+	var enough: float = EconomyBalance.GLUT_FLOOR + get_season_use(city, good)
 	var pace: float = clampf(2.0 - stock / enough, EconomyBalance.GLUT_LEAST, 1.0)
+	if pace >= 1.0:
+		return 1.0
 	return 1.0 - (1.0 - pace) * OutsideDemand.get_enough_part(city, BuildingTiers.get_base_type(building.type)) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
+
+# What the town will use of a good over GLUT_DAYS. While the workplaces work it is counted once (City.open_work): every
+# workplace of the trade asks, and a count goes over them all. Any other time it is counted afresh, or a town saved and
+# loaded since would find another figure than one that wasn't.
+const USE_TODAY: String = "season_use"
+
+static func get_season_use(city: City, good: String) -> float:
+	if not city._notes.has(USE_TODAY):
+		return FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
+	var uses: Dictionary = city._notes[USE_TODAY]
+	if not uses.has(good):
+		uses[good] = FamilyInitiative.get_use(city, good, EconomyBalance.GLUT_DAYS)
+	return float(uses[good])
 
 # What its own holding will bring it of a good over `horizon` days: its output at today's pace, less the
 # compact's share. Goods made all year only: wood's seasons are FamilyWood's, and food is kept whole.
@@ -404,34 +419,30 @@ static func pay_for_inputs(city: City, worker: Household, paid: Dictionary) -> v
 
 # Inputs workshops bought from the community, by good, for traces (not saved; the harness reads and
 # clears it each year).
-static var _bought_inputs: Dictionary = {}
-
 static func note_bought_input(city: City, good: String, units: int) -> void:
-	var town: Dictionary = _bought_inputs.get(city.get_instance_id(), {})
+	var town: Dictionary = city._notes.get("bought_inputs", {})
 	town[good] = int(town.get(good, 0)) + units
-	_bought_inputs[city.get_instance_id()] = town
+	city._notes["bought_inputs"] = town
 
 static func take_bought_inputs(city: City) -> Dictionary:
-	var town: Dictionary = _bought_inputs.get(city.get_instance_id(), {})
-	_bought_inputs.erase(city.get_instance_id())
+	var town: Dictionary = city._notes.get("bought_inputs", {})
+	city._notes.erase("bought_inputs")
 	return town
 
 # --- What the player reads (M3) ------------------------------------------------------------------
 # The last market day's offers and wants by good, noted as the market day reckons them (TownMarket.hold),
 # so the Overview reads them without working anything out again: a page read never touches the town.
 # Not saved: a loaded game shows its market from the next market day.
-static var _readings: Dictionary = {}
-
 static func clear_reading(city: City) -> void:
-	_readings[city.get_instance_id()] = {}
+	city._notes["market_reading"] = {}
 
 static func note_good(city: City, good: String, reading: Dictionary) -> void:
-	var town: Dictionary = _readings.get(city.get_instance_id(), {})
+	var town: Dictionary = city._notes.get("market_reading", {})
 	town[good] = reading
-	_readings[city.get_instance_id()] = town
+	city._notes["market_reading"] = town
 
 static func get_reading(city: City) -> Dictionary:
-	return _readings.get(city.get_instance_id(), {})
+	return city._notes.get("market_reading", {})
 
 # How far from its worth a good counts as dear or cheap on the card.
 const DEAR_RATIO: float = 1.5

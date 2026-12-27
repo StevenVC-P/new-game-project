@@ -111,8 +111,16 @@ var carried_names: Dictionary = {}
 var realm: Dictionary = {}
 # Where each household stood in `households` when last asked for (get_household_by_id). Not saved: only a first guess.
 var _household_at: Dictionary = {}
-# What families hold of each good between them, as last counted (TownLedger.get_shares_total). Not saved.
+# What families hold of each good between them, as last counted (TownLedger.get_shares_total), and how often the shares of
+# each good have changed since the town came to be. Not saved.
 var _share_totals: Dictionary = {}
+var _share_changes: Dictionary = {}
+# What the town's systems have worked out and keep for a while, by name, and what a pass over its families remembers
+# (FamilyInitiative.open_memo). Not saved. A town's own and never kept in a static variable: the player's towns live their
+# days side by side, each on a thread of its own (DayRunner.add_abreast).
+var _notes: Dictionary = {}
+var _memo: Dictionary = {}
+var _memo_day: int = -1
 # The nation that holds the town's land, and its coin here (NationCoin): empty where none does.
 var nation: Dictionary = {}
 # The player's calls on the families' stores (CommonCall): empty until one is answered.
@@ -1162,14 +1170,21 @@ func get_season_index() -> int:
 
 func tick():
 	DayRunner.run_all(get_day_parts())
+	DayRunner.run_all(get_last_parts())
 
 # A day in parts, in the order they are lived. The game spreads them over its frames (DayRunner), so a long day never holds
 # one up; anything the player does first lets the day finish. Each part asks what it needs when it is reached, never before.
+# These touch nothing outside the town, so the player's towns live them side by side (DayRunner.add_abreast): a part may
+# not write to a static variable, another town or the world. What must goes in get_last_parts or the turn of the month.
 func get_day_parts() -> Array:
 	return [open_day, look_at_homes, choose_work, hear_appeals, social.advance_day, land.advance_day,
 		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
-		TownPetitions.advance_day.bind(self), TownSteward.advance_day.bind(self), close_day]
+		TownPetitions.advance_day.bind(self)]
+
+# The end of the day, one town after another: who keeps the town may deal with the others and with crowns.
+func get_last_parts() -> Array:
+	return [TownSteward.advance_day.bind(self), close_day]
 
 func open_day() -> Array:
 	update_shelter_counts()
@@ -1198,11 +1213,22 @@ func choose_work() -> Array:
 const WORKPLACES_A_PART: int = 12
 
 func run_workplaces() -> Array:
-	var parts: Array = [TownFuel.hold.bind(self)]
+	var parts: Array = [open_work]
 	for from: int in range(0, buildings.size(), WORKPLACES_A_PART):
 		parts.append(work_places.bind(buildings.slice(from, from + WORKPLACES_A_PART)))
-	parts.append(TownFuel.let_go)
+	parts.append(close_work)
 	return parts
+
+# What every workplace asks is worked out once while they work.
+func open_work() -> void:
+	TownFuel.hold(self)
+	_notes[ProductLines.TARGETS] = {}
+	_notes[FamilyMarket.USE_TODAY] = {}
+
+func close_work() -> void:
+	TownFuel.let_go(self)
+	_notes.erase(ProductLines.TARGETS)
+	_notes.erase(FamilyMarket.USE_TODAY)
 
 func work_places(some: Array) -> void:
 	for building: Building in some:
@@ -1250,6 +1276,8 @@ func close_day() -> void:
 	ForeignAffairs.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
 	TownCommissions.advance_day(self)
+	# The month turns before the day's count goes up, and mustn't read this day's figure: a loaded town hasn't one.
+	_notes.erase(TownFuel.FUEL_RESERVE_AHEAD)
 
 func update_worker_counts():
 	update_shelter_counts()

@@ -157,7 +157,11 @@ var wood_work_cutter: int = -1
 var stores_share: Dictionary = {}:
 	set(value):
 		stores_share = value
-		TownLedger.mark_all_changed()
+		TownLedger.mark_changed(self, TownLedger.EVERY_GOOD)
+# The tally of changes of the town that counts it (City._share_changes, the same Dictionary), and what its values lead it
+# to want in a home (WayOfLife.get_leanings). Not saved.
+var _share_changes: Dictionary = {}
+var _leanings: Dictionary = {}
 # Under a compact (TownCompact): food and fuel eaten or burned from its share but not yet taken as a
 # whole unit, and goods it has given the community beyond the compact.
 var share_food_owed: float = 0.0

@@ -988,6 +988,33 @@ const REALM_OWN_RULE_FELT: float = 0.3
 const REALM_STANDS_ALONE: int = 100
 const REALM_SIZE_FELT: float = 0.5
 const REALM_FADES: float = 0.03
+# Governors (Governors): the towns one can be over; below which bond it spares a town dues and from which it presses it,
+# when asked to take what each can bear; the part of the dues it keeps, when it goes its own way, and more when its house
+# holds the land; what the post and its loss do to its trust, and its loss to its towns' bond at a full following.
+const GOVERNOR_TOWNS: int = 6
+const GOVERNOR_SPARES: float = 45.0
+const GOVERNOR_PRESSES: float = 72.0
+const GOVERNOR_CUT: float = 0.1
+const GOVERNOR_CUT_OWN_WAY: float = 0.25
+const GOVERNOR_CUT_HOUSE: float = 0.1
+const GOVERNOR_HONOURED: float = 1.0
+const GOVERNOR_RECALLED: float = 1.5
+const GOVERNOR_RECALL_FELT: float = 15.0
+# Its following, out of 100: for each year in the post, up to a most; if it named every keeper; for each point its towns'
+# bond is from where bonds start; if everyone at home likes it; for each home of its name, up to a most.
+const GOVERNOR_YEARS_FELT: float = 4.0
+const GOVERNOR_YEARS_MOST: float = 32.0
+const GOVERNOR_NAMED_FELT: float = 20.0
+const GOVERNOR_BOND_FELT: float = 0.6
+const GOVERNOR_LIKED_FELT: float = 15.0
+const GOVERNOR_HOMES_FELT: float = 2.0
+const GOVERNOR_HOMES_MOST: float = 12.0
+# From what following one that isn't loyal asks for more; the days it waits for an answer, and until it would ask again;
+# and the months between saying it will leave and leaving.
+const GOVERNOR_ASKS_AT: float = 45.0
+const GOVERNOR_ASK_DAYS: int = 60
+const GOVERNOR_QUIET_DAYS: int = 720
+const GOVERNOR_BREAKS_MONTHS: int = 5
 # One town's fighters standing with another (RealmGuard): what it does to the bond and to trust in the town they came
 # to, in one beaten while others could have come, and in one that loses a fighter so. The days its news is shown.
 const GUARD_CAME_BOND: float = 8.0
@@ -2343,6 +2370,29 @@ const WAR_UNREST_RISES: float = 30.0
 const OWN_NATION_FAMILIES: int = 8
 const OWN_LAND_INCOME: float = 60.0
 const OWN_DUTY_INCOME: float = 8.0
+# Its mint (NationMint): the coin struck a month against what families want, by law, and the most of the community's
+# metal it may take; trust in a new coin, what light coin, too much coin (from how many times what is wanted) and war
+# take off where it settles, and how far it moves a month down and up; what calling light coin in wins back; from where
+# trust is poor and where a coin is famed.
+const MINT_STRUCK: Dictionary = {"scarce": 0.02, "steady": 0.05, "plentiful": 0.15}
+const MINT_METAL_SHARE: float = 0.5
+const MINT_TRUST_AT_FIRST: float = 0.6
+const MINT_TRUST_LIGHT: float = 0.65
+const MINT_TRUST_GLUT: float = 0.25
+const MINT_TRUST_GLUT_MOST: float = 0.4
+const MINT_GLUT_FROM: float = 1.5
+const MINT_TRUST_WAR: float = 0.1
+const MINT_TRUST_LOST: float = 0.03
+const MINT_TRUST_WON: float = 0.015
+const MINT_TRUST_RECALL: float = 0.2
+const MINT_TRUST_POOR: float = 0.45
+const MINT_TRUST_FAMED: float = 0.95
+# Who finds light coin out, who doubts a coin more (or less) than others, and how far doubt turns a family from it.
+const MINT_WEIGHERS: Array[String] = ["hard_money", "hagglers", "coin_minded"]
+const MINT_DOUBTERS: Dictionary = {"hard_money": 1, "old_ways": 1, "self_governing": 1, "lawful": -1, "hierarchical": -1, "deferential": -1}
+const MINT_DOUBT_PER_POINT: float = 0.35
+const MINT_DOUBT_PULL: float = 0.6
+const MINT_FAITH_LEAST: float = 0.25
 const OWN_SETTLE_COST: Dictionary = {"food": 400, "tools": 8, "wood": 60}
 const OWN_HELP: float = 0.3
 const OWN_PEOPLE: float = 8000.0
@@ -2813,6 +2863,8 @@ const LAW_KEEPER_TRUST: float = 0.5
 const QUARTER_SMOKE_DAYS: int = 12
 const QUARTER_SCAR_DAYS: int = 270
 const LEADER_WILL: float = 0.4
+# One who swore the founders' ways would last takes in a stranger to them only while this part would still hold to them (TownRule).
+const LEADER_CREED_MARGIN: float = 0.7
 const LAW_FELT: float = 0.8
 const LAW_ROOF_STONE: float = 6.0
 # Bread worth twice what the law allows: half of it is kept back.

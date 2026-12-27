@@ -303,7 +303,7 @@ func test_review_fixes() -> void:
 	var ordered: Array[Household] = sorted(city)
 	var before: Dictionary = TownMarket.get_wood_wants(city, ordered)
 	var first: int = ordered[0].id
-	TownMarket._wood_bought_today[city.get_instance_id()] = {first: int(before.get(first, 0))}
+	city._notes[TownMarket.WOOD_BOUGHT] = {first: int(before.get(first, 0))}
 	var after: Dictionary = TownMarket.get_wood_wants(city, ordered)
 	_check(int(before.get(first, 0)) > 0 and not after.has(first), "a family's wood bought today comes off what it still wants")
 	# W2 on and still wanting wood: neither sells nor trades, though it bought nothing.

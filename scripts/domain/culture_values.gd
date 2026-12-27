@@ -108,14 +108,17 @@ static func get_category_display_name(category: String) -> String:
 	return str(CATEGORY_DISPLAY_NAMES.get(category, category))
 
 # Looked up, not searched: it is asked thousands of times a day in a grown town.
-static var _category_of: Dictionary = {}
+static var _category_of: Dictionary = sort_by_category()
+
+static func sort_by_category() -> Dictionary:
+	var found: Dictionary = {}
+	for category: String in CATEGORY_ORDER:
+		for value: String in CATEGORY_VALUES[category]:
+			if not found.has(value):
+				found[value] = category
+	return found
 
 static func get_category_of(value_id: String) -> String:
-	if _category_of.is_empty():
-		for category: String in CATEGORY_ORDER:
-			for value: String in CATEGORY_VALUES[category]:
-				if not _category_of.has(value):
-					_category_of[value] = category
 	return str(_category_of.get(value_id, ""))
 
 static func values_conflict(first: String, second: String) -> bool:

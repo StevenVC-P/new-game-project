@@ -111,7 +111,8 @@ static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData
 
 # What a coin's metal is worth, in food: where its value starts before supply and demand.
 static func get_metal_worth(city: City) -> float:
-	return get_worth_of(str(city.nation["metal"]), NationPolicy.get_weight(city))
+	# The player's own coin passes at home for more than its metal while it is trusted (NationMint).
+	return get_worth_of(str(city.nation["metal"]), NationMint.get_passing_weight(city) if OwnNation.is_ruled(city) else NationPolicy.get_weight(city))
 
 static func get_worth_of(metal: String, weight: float) -> float:
 	return TownCompact.get_value(metal) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL) * weight
