@@ -1,6 +1,6 @@
 # How a town comes to a trade: proposal
 
-**Status:** T0 (the second craft) and T1 (the town's order) built 2026-12-25 on `feature/second-craft`, off by default and on with the whole world. T2 (masters) built the same day on the same terms: `docs/MASTERS_AND_WAYS.md`. T3 and T4 are not built. The owner took the four recommendations the same day. T1 as built: see First milestone.
+**Status:** T0 (the second craft) and T1 (the town's order) built 2026-12-25 on `feature/second-craft`, off by default and on with the whole world. T2 (masters) built the same day on the same terms: `docs/MASTERS_AND_WAYS.md`. T3 (who owns the workshop) built 2026-12-26 on `feature/v1`; T4 is not built. The owner took the four recommendations the same day. T1 as built: see First milestone.
 **From:** the owner's research on historical settlement economics (2026-12-25). Its cases are at the end; they were not checked against sources here.
 **Code read:** `feature/common-fields` at 685e253, which is ahead of `develop`. `docs/PLAYSTYLES.md`, `docs/MIDDLE_YEARS.md` and `OutsideDemand` are on that branch.
 
@@ -104,6 +104,14 @@ Each step has its own switch, off by default.
 - **T2. Bringing in a master.** Orders then have trades the town never knew.
 - **T3. Who owns the workshop.** The largest step: ownership has to be saved, inherited, and settled when a family leaves.
 - **T4. The merchant's advance,** after ownership, since a debt needs something to be held against.
+
+## T3 as built (2026-12-26)
+
+`scripts/domain/town_tenure.gd` (`TownTenure`, saved on `City.tenure`, numbers `TENURE_*`, test `tests/town_tenure_validation.gd`), on with the whole world. Where it differs from the table above:
+- The town has one way of holding workshops, not a choice at each building, so the decision stays one at city size. It takes nothing from anyone: it holds for new workshops, and for old ones as they change hands. It can be raised again after two years.
+- A family keeps its workshop when it turns to other work, and whoever works it then pays a fifth of their own part in goods. Hungry owners sell cheap to families with food to spare who like to own. So a famine moves workshops into fewer hands, and nobody chose it.
+- When one family lets two or more, the player is asked whether to forbid it.
+- Partners join by belief and by how they get on; a feud breaks the partnership up.
 
 The trade standings can come with T1, as text only.
 

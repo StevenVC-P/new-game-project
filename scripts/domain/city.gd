@@ -127,6 +127,8 @@ var founding_company: Dictionary = {}
 var weather: Dictionary = {}
 # How the families stand toward their leaders, and what they ask (TownMood): empty while it is off.
 var mood: Dictionary = {}
+# Who owns the workshops, and the town's way of holding them (TownTenure): empty while it is off.
+var tenure: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -2187,6 +2189,8 @@ func get_upkeep_tool_reserve() -> int:
 # Who keeps a workplace up: the family working it when it paid for most of it (its holding,
 # PROPERTY_AND_COMMUNAL_RESOURCES.md §4.2), from its own tools first; otherwise the community.
 func get_upkeep_payer(building: Building) -> Household:
+	if not TownTenure.get_hold(self, building).is_empty():
+		return TownTenure.get_upkeep_payer(self, building)
 	if building.assigned_household_id < 0 or TownLedger.get_funded_share(building.funded, building.assigned_household_id) <= 0.5:
 		return null
 	return get_household_by_id(building.assigned_household_id)

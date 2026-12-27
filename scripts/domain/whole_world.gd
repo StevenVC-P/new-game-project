@@ -21,6 +21,8 @@ static func turn_on(city: City) -> void:
 	FamilyMarket.turn_on(city)
 	if not city.has_meta("no_mood"):
 		TownMood.turn_on(city)
+	if not city.has_meta("no_tenure"):
+		TownTenure.turn_on(city)
 	city.defense.battles = true
 	city.commissions_enabled = true
 	TownPolicies.set_enabled(city, true)

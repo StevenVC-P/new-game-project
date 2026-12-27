@@ -193,6 +193,42 @@ const MOOD_IGNORED: float = 0.6
 # Steps the community's take falls when defiant families stop paying (COMPACT_RATE_STEP each).
 const MOOD_TAKEN_STEPS: int = 3
 
+# --- Tenure (TownTenure): who owns the workshops ---
+# The part of a working family's own goods that goes to the family it rents from, to the town, and to each partner.
+const TENURE_RENT: float = 0.2
+const TENURE_TOWN_PART: float = 0.15
+const TENURE_PARTNER_PART: float = 0.1
+const TENURE_MOST_PARTNERS: int = 3
+# A workshop's price in food, as a part of the worth of what went into it; a hungry owner takes less.
+const TENURE_PRICE: float = 0.6
+const TENURE_LEAST_PRICE: int = 20
+const TENURE_HUNGRY_DAYS: int = 8
+const TENURE_HUNGRY_PRICE: float = 0.4
+const TENURE_BUYER_KEEPS_DAYS: float = 60.0
+const TENURE_TOWN_KEEPS_DAYS: float = 45.0
+# Who buys, who joins a partnership, and who minds working in another's shop, by a strength of each value.
+const TENURE_BENCH_WANTS: float = 1.0
+const TENURE_BUYS_ABOVE: float = 0.6
+const TENURE_BUYS: Dictionary = {"acquisitive": 0.4, "private_holdings": 0.3, "landholding": 0.3, "daring": 0.1, "common_stores": -0.4, "egalitarian": -0.3, "simple_living": -0.2}
+const TENURE_JOINS: Dictionary = {"communal_labor": 0.5, "sharing": 0.3, "common_stores": 0.3, "egalitarian": 0.2, "close_knit": 0.1, "solitary": -0.5, "private_holdings": -0.4, "self_reliant": -0.3, "each_to_their_own": -0.3, "keepers_of_craft": -0.1}
+const TENURE_JOINS_ABOVE: float = 0.4
+const TENURE_TENANT_WEARS: float = 0.1
+const TENURE_TENANT_LEANS: Dictionary = {"self_governing": 0.15, "private_holdings": 0.1, "egalitarian": 0.1, "proud": 0.1, "deferential": -0.1, "hierarchical": -0.05}
+const TENURE_OWN_DRAWS: float = 0.4
+# What each way means to those who hold each value, in trust for a change of way.
+const TENURE_FELT: Dictionary = {
+	"families": {"private_holdings": 0.2, "acquisitive": 0.15, "self_reliant": 0.1, "self_governing": 0.1, "common_stores": -0.15, "egalitarian": -0.1},
+	"town": {"common_stores": 0.2, "deferential": 0.15, "lawful": 0.05, "private_holdings": -0.2, "self_governing": -0.15, "free_spirited": -0.1},
+	"neighbours": {"communal_labor": 0.2, "sharing": 0.15, "egalitarian": 0.1, "close_knit": 0.05, "solitary": -0.2, "acquisitive": -0.1, "hierarchical": -0.1},
+}
+const TENURE_FELT_MOST: float = 0.8
+const TENURE_LIMIT_FELT: Dictionary = {"egalitarian": 0.2, "common_stores": 0.1, "sharing": 0.1, "acquisitive": -0.2, "private_holdings": -0.15, "hierarchical": -0.1}
+const TENURE_TAKEN: float = 0.5
+# The town takes the question up again after so many months; it is asked about a great landlord no oftener than this.
+const TENURE_SETTLED_MONTHS: int = 24
+const TENURE_ASK_MONTHS: int = 36
+const TENURE_LANDLORD_LETS: int = 2
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a

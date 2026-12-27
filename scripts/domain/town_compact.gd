@@ -112,6 +112,10 @@ static func deliver_output(city: City, building: Building, good: String, made: i
 	var family_units: float = float(made) * family_worth / maxf(0.0001, maxf(output_worth, inputs_worth)) + building.share_carry
 	var whole: int = mini(made, int(floor(family_units)))
 	building.share_carry = family_units - float(whole)
+	# Rent, or the partners' part, out of the family's own (TownTenure; nothing off).
+	var dues: int = TownTenure.take_dues(city, building, household, good, whole)
+	made -= dues
+	whole -= dues
 	TownLedger.credit(city, household, good, whole, "made")
 	city.add_resource(good, made - whole, "made")
 	TownOrders.note_share(city, household, good, made - whole)

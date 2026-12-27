@@ -1542,6 +1542,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonFields.act(city, option_data)
 	elif action == "mood":
 		TownMood.act(city, option_data)
+	elif action == "tenure":
+		TownTenure.act(city, option_data)
 	elif action == "weather":
 		TownWeather.act(city, option_data)
 	elif action == "year_tale":

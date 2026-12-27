@@ -18,7 +18,7 @@ extends RefCounted
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
 # "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
 # "drill"; "fight": calls the militia; "toll"; "speaker". "failing": the answer when crops fail (TownWeather).
-# "demands": what an angry town is told (TownMood).
+# "demands": what an angry town is told (TownMood). "tenure": who owns the workshops, else it follows from the rest.
 const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
 	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save", "demands": "grant"}
 
@@ -132,6 +132,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	mind_the_fields(city, style, note)
 	meet_the_weather(city, style, note)
 	hear_the_families(city, style, note)
+	settle_tenure(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -331,6 +332,20 @@ static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> v
 	TownWeather.act(city, {"do": str(style.get("failing", TownWeather.LEAVE))})
 	if not TownWeather.can_answer(city):
 		note.call("weather_" + str(city.weather["answer"]))
+
+# Who owns the workshops (TownTenure): what is held in common is the town's where an office rules, the neighbours' where
+# families do.
+static func settle_tenure(city: City, style: Dictionary, note: Callable) -> void:
+	if not TownTenure.is_on(city):
+		return
+	var common: bool = style.get("compact", "") == "communal"
+	var way: String = str(style.get("tenure", TownTenure.FAMILIES if not common else (TownTenure.TOWN if style.get("call", "") == "levy" else TownTenure.NEIGHBOURS)))
+	if way != TownTenure.get_way(city) and TownTenure.can_change(city):
+		TownTenure.act(city, {"do": "way", "way": way})
+		note.call("tenure_" + way)
+	if not TownTenure.get_cards(city).is_empty():
+		TownTenure.act(city, {"do": "limit", "limit": true} if common else {"do": "leave"})
+		note.call("landlord_forbidden" if common else "landlord_let_be")
 
 # An angry town's demand (TownMood).
 static func hear_the_families(city: City, style: Dictionary, note: Callable) -> void:

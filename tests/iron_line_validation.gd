@@ -511,8 +511,8 @@ func test_c3b_off_plays_as_before() -> void:
 	_check((saved["fields"]["market_priced_days"] as Dictionary).is_empty(), "a town without market_review keeps no price days")
 	(saved["fields"] as Dictionary).erase("market_priced_days")
 	# What only a town founded in the game has: its company, its weather and the living market.
-	_check((saved["fields"]["founding_company"] as Dictionary).is_empty() and (saved["fields"]["weather"] as Dictionary).is_empty() and (saved["fields"]["mood"] as Dictionary).is_empty() and not bool(saved["fields"]["live_market"]), "a bare town has no company, weather or living market")
-	for key: String in ["founding_company", "weather", "mood", "live_market"]:
+	_check((saved["fields"]["founding_company"] as Dictionary).is_empty() and (saved["fields"]["weather"] as Dictionary).is_empty() and (saved["fields"]["mood"] as Dictionary).is_empty() and (saved["fields"]["tenure"] as Dictionary).is_empty() and not bool(saved["fields"]["live_market"]), "a bare town has no company, weather or living market")
+	for key: String in ["founding_company", "weather", "mood", "tenure", "live_market"]:
 		(saved["fields"] as Dictionary).erase(key)
 	# Families had numbers then, not names.
 	Reference.SprintAddedFields.unname(saved, Reference.SprintAddedFields.get_numbers(saved))
