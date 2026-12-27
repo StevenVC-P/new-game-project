@@ -315,6 +315,15 @@ func is_wolf_exposed(building: Building) -> bool:
 func get_reach_factor(building: Building) -> float:
 	return get_land_factor(building) * get_stock(get_stock_kind(building.type))
 
+# Every sharer's part at once, as the town stands when the key is read. Reckoned one by one when each was first asked
+# for, a part could be taken after a family had left its work that day and kept for days after under the morning's key,
+# and a town loaded from a save, reckoning afresh, went another way.
+func share_land_out() -> void:
+	_shared_reach.clear()
+	for building: Building in city.buildings:
+		if is_shared(get_reach_kind(building.type)):
+			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
+
 func get_land_factor(building: Building) -> float:
 	if not has_map():
 		return 1.0
@@ -335,10 +344,9 @@ func get_land_factor(building: Building) -> float:
 		var key: int = city.settle("shared_reach", get_shared_reach_key)
 		if _shared_reach_key != key:
 			_shared_reach_key = key
-			_shared_reach.clear()
-		if not _shared_reach.has(building.id):
-			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
-		return float(_shared_reach[building.id])
+			share_land_out()
+		# One that came since the shares were made is reckoned, but not kept under a key that doesn't know of it.
+		return float(_shared_reach[building.id]) if _shared_reach.has(building.id) else get_land_factor_at(building.type, building.tile, building.size, false)
 	if _reach_version != city.logistics.layout_version:
 		_reach_version = city.logistics.layout_version
 		_reach.clear()

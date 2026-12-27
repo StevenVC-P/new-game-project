@@ -14,7 +14,8 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
 # TOOL0b (34462da): the pin passed there and is unchanged; its list equalled the shared one.
-const REFERENCE_MD5: String = "dd9a7e83573cc452e31271d7150e0284"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+const REFERENCE_MD5: String = "913041d29b17ec18e3decc97590423c3"
 const DAYS: int = 240
 
 static func profile(calling: String) -> Dictionary:
