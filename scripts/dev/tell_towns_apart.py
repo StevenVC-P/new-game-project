@@ -102,13 +102,14 @@ def main():
 
     points = scale(rows, False)
     at = {(r["seed"], r["view"], r["luck"], r["chosen"]): p for r, p in zip(rows, points)}
+    company = {(r["seed"], r["view"], r["luck"], r["chosen"]): r["company"] for r in rows}
     pairs = defaultdict(list)
     for (one, p), (two, q) in itertools.combinations(at.items(), 2):
         if "alone" in (one[1], two[1]):
             continue
         same = [one[i] == two[i] for i in range(4)]
         name = {(True, False, True, True): "view", (False, True, True, True): "land and company", (True, True, False, True): "luck", (True, True, True, False): "company"}.get(tuple(same))
-        if name:
+        if name and not (name == "company" and company[one] == company[two]):
             pairs[name].append(apart(p, q))
     print("\nHow far apart two towns are that differ only in:")
     for name, values in pairs.items():
