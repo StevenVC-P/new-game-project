@@ -36,6 +36,9 @@ const WITHOUT: Dictionary = {
 	"works": {"works": []}, "wisdoms": {"wisdoms": []}, "hold": {"hold": 1.0}, "toll": {"toll": 0.0}, "refusals": {"give": "spare", "callings": "covered"},
 	"compact": {"compact": "shared"}, "load": {"load": "mixed"},
 	"rules": {"woods": "", "fields": "", "failing": "leave"}, "haste": {"every": 5}, "caution": {"welcome": "all"},
+	# Founded as led and then left to itself; and led, with half the founders set to trades (what every led town had
+	# until docs/M1_BALANCE.md, section 8).
+	"rule": {"every": 1000000}, "own_trades": {"set_trades": true},
 }
 
 const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}
@@ -136,10 +139,10 @@ static func found(city: City, style: Dictionary) -> void:
 	FoundingPreparation.apply(city, choose_trades(city, style))
 
 # The founders' trades: a toolmaker, a woodcutter and farmers, with one more at the main work where founders can
-# take it up; the family each suits best goes first. A player who lets families decide leaves each to its own.
+# take it up; the family each suits best goes first. Only with "set_trades": the founding window warns against it.
 static func choose_trades(city: City, style: Dictionary) -> Dictionary:
 	var choices: Dictionary = {}
-	if not style.get("ask", false):
+	if not style.get("set_trades", false):
 		return choices
 	var slots: Array[String] = ["toolmaker", "woodcutter"]
 	var trade: String = str(LIVING[style["main"]]["trade"]) if style.has("main") else "farm"

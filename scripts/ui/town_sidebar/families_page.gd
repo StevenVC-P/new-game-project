@@ -169,6 +169,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		var hired: String = HiredHands.describe(city, household)
 		if hired != "":
 			lines.append(hired)
+		var debts: String = FamilyDebts.describe(city, household)
+		if debts != "":
+			lines.append(debts)
 		if household.economy_note != "":
 			lines.append("Its time (%s): %s" % [SidebarOverviewPage.days_ago(today - household.economy_note_day), household.economy_note])
 		if household.larder > 0.5 or household.larder_target_days > 0:

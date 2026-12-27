@@ -595,5 +595,5 @@ static func get_opening_card(city: City) -> Dictionary:
 		lines.append(why_not)
 	var buttons: Array = []
 	for side: String in SIDES:
-		buttons.append({"text": "Open the %s side" % SIDE_NAMES[side], "detail": describe_ground(city, side), "disabled": why_not != "", "action": {"action": "quarters", "do": "open", "side": side}})
+		buttons.append({"text": "Open the %s side" % SIDE_NAMES[side], "detail": describe_ground(city, side), "enabled": why_not == "", "action": {"action": "quarters", "do": "open", "side": side}})
 	return {"kind": "card", "title": "Ground for more homes" if not is_open(city) else "Open another side", "lines": lines, "buttons": buttons}

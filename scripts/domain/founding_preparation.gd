@@ -46,6 +46,13 @@ static func next_choice(trade: String) -> String:
 static func get_trade_name(trade: String) -> String:
 	return str(TRADE_NAMES.get(trade, trade))
 
+# What the founding window says of the trades chosen, "" when there is nothing to say.
+static func get_counsel(choices: Dictionary, families: int) -> String:
+	var elsewhere: int = choices.values().filter(func(trade: Variant) -> bool: return str(trade) in ["woodcutter", "toolmaker", "herder"]).size()
+	if elsewhere <= EconomyBalance.FOUNDING_OTHER_WORK:
+		return ""
+	return "%d of %d families would come set to other work than raising food, and hold to it. Small towns founded so often starve in their second year. Left to choose, a family turns to what the town is short of." % [elsewhere, families]
+
 # A founding family in one short line for the founding panel: its life stage, size and callings
 # ("Young (4): Soil, Forest").
 static func describe_family(household: Household) -> String:

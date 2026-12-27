@@ -61,6 +61,7 @@ static func plan_day(city: City) -> void:
 		elif get_spare_days(city, host) < EconomyBalance.HIRED_HOST_KEEPS_DAYS or get_food_days(worker) >= EconomyBalance.HIRED_UNTIL_DAYS:
 			end(city, worker, host)
 	if city.households.any(func(household: Household) -> bool: return household.short_today):
+		FamilyDebts.lend(city)
 		hire(city)
 	for id: int in jobs:
 		feed(city, city.get_household_by_id(id), jobs[id])
@@ -83,7 +84,7 @@ static func get_pride_days(household: Household) -> float:
 	return maxf(1.0, EconomyBalance.HIRED_PRIDE_DAYS + get_lean(household, EconomyBalance.HIRED_PRIDE))
 
 static func hire(city: City) -> void:
-	var seeking: Array[Household] = city.households.filter(func(household: Household) -> bool: return household.short_today and get_job(city, household.id).is_empty() and is_able(city, household) and float(household.short_days_this_month) >= get_pride_days(household))
+	var seeking: Array[Household] = city.households.filter(func(household: Household) -> bool: return household.short_today and get_job(city, household.id).is_empty() and get_food_days(household) < 1.0 and is_able(city, household) and float(household.short_days_this_month) >= get_pride_days(household))
 	if seeking.is_empty():
 		return
 	seeking.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id if a.short_days_this_month == b.short_days_this_month else a.short_days_this_month > b.short_days_this_month)

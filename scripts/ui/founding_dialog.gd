@@ -13,6 +13,8 @@ const WIDTH: float = 940.0
 const COLUMN_GAP: float = 28.0
 const PADDING: float = 18.0
 const LINE: float = 18.0
+# Kept free under the trades for FoundingPreparation.get_counsel.
+const COUNSEL_LINES: float = 3.0
 const BUTTON_HEIGHT: float = 22.0
 const FAMILY_COLUMN: float = 236.0
 const CHIP_WIDTH: float = 60.0
@@ -205,11 +207,13 @@ func draw_trades(canvas: CanvasItem, font: Font, founders: Array[Household], tra
 				canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
 			chip_x += CHIP_WIDTH + CHIP_GAP
 		y += BUTTON_HEIGHT + 4.0
-	return y
+	# Its room is kept whether or not there is anything to say, so the window doesn't jump under the pointer.
+	text(canvas, font, FoundingPreparation.get_counsel(trades, founders.size()), x, y, width, VisualStyle.COLOR_WARNING)
+	return y + LINE * COUNSEL_LINES
 
 # `founder_count` 0 when the trades are hidden; line counts after wrapping.
 func get_height(site_line_count: int, founder_count: int, meaning_line_count: int = 0) -> float:
-	var trades: float = 8.0 + LINE * 2.0 + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
+	var trades: float = 8.0 + LINE * (2.0 + COUNSEL_LINES) + founder_count * (BUTTON_HEIGHT + 4.0) if founder_count > 0 else 0.0
 	var meaning: float = MEANING_GAP + LINE * (meaning_line_count + 1) if meaning_line_count > 0 else 0.0
 	return 55.0 + site_line_count * LINE + meaning + 8.0 + LINE + trades + LOAD_HEIGHT + 12.0 + BUTTON_HEIGHT + 4.0 + PADDING
 

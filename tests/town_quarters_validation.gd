@@ -186,7 +186,7 @@ func check_opening() -> void:
 	for good: String in EconomyBalance.QUARTER_COST:
 		town.add_resource(good, int(EconomyBalance.QUARTER_COST[good]), "test")
 	var card: Dictionary = TownQuarters.get_opening_card(town)
-	check((card["buttons"] as Array).size() == 4 and not card["buttons"][0]["disabled"], "the player may open any side")
+	check((card["buttons"] as Array).size() == 4 and card["buttons"][0]["enabled"], "the player may open any side")
 	TownQuarters.act(town, card["buttons"][2]["action"])
 	check(TownQuarters.is_open(town) and TownQuarters.get_newest(town)["side"] == "s", "and it opens")
 	var couple: Household = town.households[4]

@@ -54,6 +54,9 @@ const LAWS: Dictionary = {
 	"equal_shares": {"name": "Every child has an equal share", "after": "estate", "office": "Keeper of the deeds", "group": "heirs",
 		"does": {"riches": 0.5, "homes": 1.15, "work": 0.98}, "means": "No family grows very rich, and couples build sooner. Land and tools cut up among many are a little worse worked.",
 		"felt": {"egalitarian": 0.5, "sharing": 0.4, "charitable": 0.2, "youth_ascendant": 0.2, "many_children": 0.3, "fathers_line": -0.3, "mothers_line": -0.3, "strongest_line": -0.5, "hierarchical": -0.3, "acquisitive": -0.2}},
+	"no_seizure": {"name": "No one's workshop is taken for a debt", "after": "debt", "office": "Keeper of the reckonings",
+		"does": {"credit": 0.75}, "means": "A family in debt keeps its bench. Those with something to lend lend less, for they may never see it again.",
+		"felt": {"egalitarian": 0.4, "sharing": 0.3, "charitable": 0.3, "communal_labor": 0.1, "self_reliant": 0.1, "private_holdings": -0.4, "acquisitive": -0.4, "hard_money": -0.3, "honor_bound": -0.2}},
 	"masters_only": {"name": "Only a master's pupil may open a shop", "after": "glut", "office": "Master of the guilds",
 		"does": {"craft_moves": 0.35, "wares": 1.08}, "means": "Few new hands come to the crafts, and those in them do better work. The rest stay at the land.",
 		"felt": {"keepers_of_craft": 0.5, "perfectionist": 0.4, "hierarchical": 0.3, "traditionalist": 0.2, "teachers": 0.1, "daring": -0.3, "self_reliant": -0.4, "egalitarian": -0.2, "youth_ascendant": -0.3}},
@@ -255,6 +258,8 @@ static func watch_year(city: City, day: int) -> void:
 
 # Debts within the quarters are owed to others there, so what the poor are let off, the better off lose.
 static func forgive(city: City) -> void:
+	if FamilyDebts.forgive_all(city) > 0:
+		city.settlement.record("forgiven_old_%d" % city.construction.day, "The seventh year came, and neighbours' debts were forgiven")
 	var cohorts: Array = QuarterLife.get_cohorts(city)
 	var owed: float = 0.0
 	var held: float = 0.0

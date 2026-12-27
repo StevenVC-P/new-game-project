@@ -6,11 +6,13 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Start here
 
-- Work is on **`feature/v1`**, in the worktree `ngg-v1` beside the main folder. One merge into `develop` is offered per milestone (the guard asks the owner); pushes and `main` are the owner's.
+- Work is on **`feature/v1`**, in the worktree `ngg-v1` beside the main folder. Claude Code sessions merge it into `develop` when every test passes, and push both; `main` is the owner's.
 - **M0** is built, bar the last dead switches (line 1). Every town founded in the game has the whole world on; the game is called Hearthlines (a working title).
-- **M1, a town worth leading:** built. The balance measures are in `docs/M1_BALANCE.md`. Careful play leads the middle world well, but still loses some worlds that careless play survives; section 5 has the latest cause and fix. The final check is on worlds 101 to 160, not used yet.
+- **M1, a town worth leading:** built. The balance measures are in `docs/M1_BALANCE.md`. Section 6 traced the towns that die to their tools running out, and a workplace without tools now makes do at 0.6 of its pace (`City.makes_do`); section 7 holds the marks that measure has to meet. The final check is on worlds 101 to 160, not used yet.
 - **M2, the first hour:** built, bar the seams on the regional map and a blind play. Nobody has listened to the sound.
-- **M3, quarters:** in progress (`docs/CITY_QUARTERS.md`). A town past 24 families whose couples find no home may open a side; from there it can grow to a great city. Not yet: drawing them on the map (M4), and the comparison with fully lived towns (`tests/sim/quarter_snap.gd`).
+- **M3, quarters:** built (`docs/CITY_QUARTERS.md`). A town past 24 families whose couples find no home may open a side; from there it can grow to a great city, drawn on the map. Families of note rise out of the quarters by name (`QuarterHouses`).
+- **M4, cities:** laws, fire, fever, great works and inheritance are in the game (`docs/LAWS.md`). Left: debts between families, signs of fire on the map, campaigns that make laws by world view.
+- **Line 9, smoothness:** the day is lived in parts a few milliseconds long (`docs/ARCHITECTURE.md`, "The day runs in parts"). Normal speed is smooth; ten times speed still has frames over 50 ms. The exported build is not measured yet.
 - A bare `City.new()` still has none of the whole world, so the pinned reference towns hold. A test that founds through `main.gd` gets the whole game unless it sets `main.whole_world = false`.
 
 ## Decisions that stand (don't reopen without the owner)

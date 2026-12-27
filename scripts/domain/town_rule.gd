@@ -219,7 +219,7 @@ static func says_yes(city: City, style: Dictionary, record: Dictionary) -> bool:
 		TownPetitions.NEWCOMER:
 			return lets_in(city, style, record)
 		TownPetitions.SETTLER:
-			return get_food_days(city) >= (15.0 if style.get("settlers", "") == "eager" else 45.0)
+			return get_food_days(city) >= (15.0 if style.get("settlers", "") == "eager" else 45.0) and (style.get("settlers", "") == "eager" or feeds_all(city))
 		TownPetitions.CALLING:
 			if style["callings"] != "covered":
 				return style["callings"] == "all"
@@ -235,10 +235,16 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 		return true
 	if get_food_days(city) < 30.0 or int(city.resources.get("households_considering_departure", 0)) > 0:
 		return false
+	if not feeds_all(city):
+		return false
 	if how == "fed":
 		return true
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
 	return newcomer != null and shares_ways(city, newcomer)
+
+# As the card says (TownPetitions.get_table_line): what stands in store hides a town that can't feed itself.
+static func feeds_all(city: City) -> bool:
+	return FamilyInitiative.get_food_ratio(city) >= 1.0
 
 # Holds at least one of the three values commonest in the town.
 static func shares_ways(city: City, newcomer: Household) -> bool:

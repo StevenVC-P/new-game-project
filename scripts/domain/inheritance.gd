@@ -55,6 +55,7 @@ static func choose_first(gone: Household, heirs: Array[Household]) -> Household:
 static func pass_estate(city: City, gone: Household) -> void:
 	if not is_on(city):
 		return
+	FamilyDebts.settle_estate(city, gone)
 	var heirs: Array[Household] = get_heirs(city, gone)
 	if heirs.is_empty():
 		# What the home had laid in is the town's, with its share of the stores.

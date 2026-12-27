@@ -142,3 +142,16 @@ Result (3ab1863), all the player's people at year 6:
 Worlds 49 to 60, eight years, `--site=any --road=trade --view=middle`: with care, with `--temper=careless`, left alone (`--road=alone`), and with care but without the change (`--no=makes_do`). Marks:
 - the change itself: with care, alive in at least as many worlds as without it, and more people in at least 7 of 12;
 - the three of section 4, unchanged: with care alive at year 8 in at least 10 of 12; left alone, fewer people in at least 9 of 12 and half as many or fewer in the middle world; carelessly, fewer in at least 8 of 12 and in the middle world.
+
+**Result (be2e9cd): it fails.** People at year 8, all the player's towns together:
+
+| World | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | Alive | Middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 338 | 19 | 0 | 77 | 108 | 0 | 145 | 312 | 0 | 19 | 166 | 304 | 9 | 92.5 |
+| With care, without the change | 338 | 0 | 0 | 77 | 17 | 0 | 100 | 312 | 0 | 23 | 166 | 304 | 8 | 50 |
+| Carelessly | 322 | 34 | 0 | 56 | 75 | 0 | 100 | 81 | 0 | 69 | 182 | 451 | 9 | 72 |
+| Left alone | 113 | 108 | 13 | 58 | 65 | 45 | 53 | 111 | 88 | 109 | 50 | 64 | 12 | 64.5 |
+
+- **The change** meets its first mark (9 alive against 8) and misses its second: more people in 3 worlds, fewer in 1, the same in 8. It only acts where tools run out. It is not proven, and stays on only until it is measured again on unused worlds with the fault below mended.
+- **All three marks of section 4 are missed.** 9 alive, not 10. Left alone, fewer people in 7 worlds, not 9, and 70% of the middle world, not half. Carelessly, fewer in 5, not 8.
+- **What it shows:** no town left alone died. Worlds 50, 54, 57 and 58 throve alone and died or withered when led. In worlds 54 and 57 the led town ended its first year with 7 and 10 days of food against 25 and 122. In 57 it made a quarter less food and three times the tools. So something a leader does, or how a led town is founded, starves small towns. Section 8 looks for which.

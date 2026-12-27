@@ -150,7 +150,7 @@ Decided; full model in `docs/ECONOMY_MODEL.md`. In short:
 
 - No universal gold. Money is mined metal stamped by an issuer; a coin is worth its metal plus trust in whoever minted it.
 - Established civilizations have their own coin from the start. The player can use a neighbor's coin (easy, creates dependency and gives the issuer influence) or mint their own (needs metal, a mint, and trust; keeps independence).
-- Inside the settlement, shared stores and in-kind tithes come first. No credit or debt.
+- Inside the settlement, shared stores and in-kind tithes come first. Neighbours may lend one another food (changed 2026-12-26, `ECONOMY_MODEL.md` 7).
 - Coin is adopted because it makes life simpler and more stable, not because a feature unlocks.
 
 ## Knowledge And Technology

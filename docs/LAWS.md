@@ -11,12 +11,18 @@ Neither can be bought off. Without laws or works a river city stops somewhere ov
 
 ## Laws (`TownLaws`)
 
-**A law is only proposed because something happened here:** a fire, a fever, a hungry season, more strangers than the town could take in, a year when many left, debts, a year of too many shops. The event stays on the law's card. So a town's book of laws is its own history, and no two books match.
+**A law is only proposed because something happened here:** a fire, a fever, a hungry season, more strangers than the town could take in, a year when many left, debts, a year of too many shops, a quarrel over an inheritance. The event stays on the law's card. So a town's book of laws is its own history, and no two books match.
 
 - **Each helps with one thing and costs somebody something**, and families feel about it as their beliefs lean. The card says both before the player decides.
 - **A named family of the old town keeps each one.** An upright keeper makes it bite. One who loses by it looks away, so who is appointed matters. When the line ends, the town finds another.
 - **A law can be struck out.** Those who held to it mind more the longer it has stood.
 - **One asking at a time**, at least a year and a half apart. Leaving it unanswered lets it lapse.
+
+### What a family leaves (`Inheritance`)
+
+When a home ends, what it had goes to the homes its children founded. A family that believed in a line of descent leaves it **whole** to one child, and one that believed in equals **shares** it among all. Shared, no one quarrels and no fortune lasts. Whole, one home grows strong and the others may never forgive it.
+
+Children who can't agree over something worth having bring it to the player. The judgement moves the goods, costs the losers' trust, and is remembered, so the town may ask for a law: one heir, or equal shares. The law then holds for every family, whatever it believes. In the quarters it decides how large the fortunes grow (`QuarterHouses`). With no child in the town, everything goes to the community.
 
 ### The price of bread
 

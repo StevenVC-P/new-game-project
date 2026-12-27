@@ -298,6 +298,39 @@ const HIRED_FELT_LEANS: Dictionary = {"deferential": 0.2, "communal_labor": 0.2,
 const HIRED_KIND: Dictionary = {"charitable": 0.3, "sharing": 0.2, "fair_dealers": 0.1, "hierarchical": -0.2, "acquisitive": -0.2}
 const HIRED_STANDING: float = 0.3
 
+# The founders who may come set to other work before the founding window warns that too few raise food. Towns founded
+# with two at the bench and the axe starved in their second year (docs/M1_BALANCE.md, section 8).
+const FOUNDING_OTHER_WORK: int = 1
+
+# Family debts (FamilyDebts). A family hungry this many days asks for this many days' food, if its beliefs let it. A
+# lender keeps so many days for itself; what it believes says whether it lends, what it asks over what it gave, and
+# whether it lets a late debt go.
+const DEBT_PRIDE_DAYS: float = 2.0
+const DEBT_DAYS: float = 30.0
+const DEBT_LENDER_KEEPS_DAYS: float = 60.0
+const DEBT_BORROWS: Dictionary = {"self_reliant": -0.5, "proud": -0.3, "simple_living": -0.2, "honor_bound": 0.1, "pragmatic": 0.2, "daring": 0.2, "self_governing": 0.1, "communal_labor": -0.1}
+const DEBT_WANTS: float = 0.1
+const DEBT_LENDS: Dictionary = {"charitable": 0.4, "sharing": 0.3, "acquisitive": 0.3, "coin_minded": 0.2, "fair_dealers": 0.2, "welcoming": 0.1, "each_to_their_own": -0.4, "hard_money": -0.1, "clannish": -0.2, "cautious": -0.2}
+const DEBT_KIN: float = 0.5
+const DEBT_RATE: float = 0.2
+const DEBT_RATE_MOST: float = 0.6
+const DEBT_KIN_RATE: float = 0.2
+const DEBT_FAIR_RATE: float = 0.2
+const DEBT_ASKS: Dictionary = {"acquisitive": 0.15, "hagglers": 0.1, "coin_minded": 0.1, "private_holdings": 0.05, "charitable": -0.2, "sharing": -0.15, "fair_dealers": -0.05, "devout": -0.1}
+# It pays each month this part of what it holds past so many days of its own food. A year late, a lender this mild
+# forgives; another claims the workshop if the debt is worth this part of it, and gives up after so many years.
+const DEBT_KEEPS_DAYS: float = 45.0
+const DEBT_PAYS: float = 0.5
+const DEBT_FORGIVES: Dictionary = {"charitable": 0.4, "sharing": 0.3, "devout": 0.2, "egalitarian": 0.2, "close_knit": 0.1, "acquisitive": -0.4, "hard_money": -0.3, "coin_minded": -0.2, "honor_bound": -0.2}
+const DEBT_FORGIVES_ABOVE: float = 0.3
+const DEBT_CLAIM_WORTH: float = 0.5
+const DEBT_CLAIM_DAYS: int = 30
+const DEBT_YEARS_MOST: int = 3
+const DEBT_TRUST: float = 1.0
+# How long, and how much, a claim the player forbade makes everyone slower to lend.
+const DEBT_SHAKEN_DAYS: int = 720
+const DEBT_SHAKEN: float = 0.6
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a
