@@ -48,7 +48,8 @@ func nation(on: bool = true) -> City:
 	if on:
 		ForeignAffairs.turn_on(city)
 	city.defense.battles = true
-	while city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
+	city.realm["people"] = EconomyBalance.OWN_NATION_PEOPLE
+	while city.households.size() < 8:
 		var household: Household = ConstructionTest.make_city().households[0]
 		household.id = 900 + city.households.size()
 		city.households.append(household)

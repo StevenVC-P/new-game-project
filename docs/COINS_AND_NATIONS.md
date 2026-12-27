@@ -63,7 +63,7 @@ Trade among a town's own families is untouched, apart from what the coin is wort
 
 ## A nation of your own
 
-With battles on, a town of eight families can found its own nation, choose its coin's metal and set the laws above. Under another crown the player still sets none of them. Details: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md`, Section 17.
+With battles on, a people of 150, in all the player's towns together, can found its own nation (eight families in one town until 2026-12-27), choose its coin's metal and set the laws above. Under another crown the player still sets none of them. Details: `docs/MILITARY_UNITS_AND_BATTLES_PROPOSAL.md`, Section 17.
 
 ### Your own mint
 

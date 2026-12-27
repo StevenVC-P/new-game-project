@@ -396,3 +396,21 @@ Hunger, deaths and trust are reported beside it. Easy land staying easy is allow
 On used worlds 161 to 172 a careful realm then had 391 people in 10 towns, a careless one 290 in 7, hungry on 0.16% of days against 1.60%; careful was bigger in 7 of 12. A careful first town took in 4.8 families a year and a careless one 3.0. One of the five losses is a merchant lord over people of the old rites, who dislike most of what that lord does: the more it acts, the worse its name. That is meant.
 
 **The mark, set before any run:** the same three as above, on worlds 275 to 298, unused, at the commit that holds this line.
+
+**The result: missed, on one part of the first mark.** 72 games at 2ab34bc. In the middle world:
+
+| | Careful | Careless | Left alone |
+|---|---|---|---|
+| People | 302 | 225 | 104 |
+| Towns, mean | 7.8 | 5.5 | 1 |
+| Family-days hungry, mean | 3.65% | 5.20% | 5.68% |
+
+1. Careful is 34% ahead (the mark: 25%), but bigger in only 13 of 24 (the mark: 16).
+2. 23 of 24 careful first towns lived (the mark: 22).
+3. The town left alone was the smaller in 23 of 24.
+
+**World 293 is the one to learn from:** both led towns died and the one left alone lived. Both led ones had declared themselves free of their crown, were beaten, and had its soldiers in their houses eating what was left of a hungry year.
+
+**The premise that fell:** that these eight years are about leading a town. In 16 of 24 worlds the careful player had founded *its own kingdom* before the third year, with 8 to 13 families, because eight families in one town were enough. Ten careless rulers rose and lost three or four times each; thirteen won, most in the first two years. One battle in the first two years was deciding more than anything done after it, and a hamlet with a crown of its own is neither gradual nor plausible.
+
+**Changed:** a nation takes 150 people, in all the player's towns together (`OWN_NATION_PEOPLE`), which a careful realm reaches in about its sixth year. The card says how many there are.

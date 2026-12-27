@@ -212,7 +212,9 @@ func test_a_rising() -> bool:
 
 func rule(places: Array[Dictionary]) -> City:
 	var city: City = places[0]["city"]
-	while city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
+	# The rest of its people live in the player's other towns.
+	city.realm["people"] = EconomyBalance.OWN_NATION_PEOPLE
+	while city.households.size() < 8:
 		var more: City = town()
 		var household: Household = more.households[0]
 		household.id = 900 + city.households.size()
@@ -223,7 +225,7 @@ func test_a_nation_founded() -> bool:
 	world = FixedWorldDefinition.build()
 	var places: Array[Dictionary] = border_town("Tarrow Plain", ["peaceable"])
 	var city: City = places[0]["city"]
-	_check(OwnNation.get_bar(city) != "", "six families are no nation")
+	_check(OwnNation.get_bar(city) != "", "a hamlet is no nation")
 	rule(places)
 	var started: int = Time.get_ticks_usec()
 	var told: String = str(OwnNation.get_card(city)["lines"])
