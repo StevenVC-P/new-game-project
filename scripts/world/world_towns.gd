@@ -63,7 +63,11 @@ static func begin(world: WorldMapData, state: Dictionary) -> void:
 		var people: float = float(founding[settlement.id])
 		# A great city never fed itself: it lives by what its trades bring in.
 		feeds *= 0.82 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 1.0
-		var luck: float = lerpf(0.92, 1.12, float(posmod(hash([world.world_seed, settlement.id, "land"]), 1000)) / 999.0)
+		# A place goods come to easily needn't be where the bread grows: some live on poor ground by what is carted in, and
+		# others have it to sell. Where the roads are bad a town is as big as its land.
+		var ease: float = (get_links(world)[settlement.id] as Dictionary).values().reduce(func(most: float, link: float) -> float: return maxf(most, link), 0.0)
+		var apart: float = EconomyBalance.WORLD_LANDS_APART * clampf(ease / 0.6, 0.0, 1.0)
+		var luck: float = lerpf(0.92 - apart, 1.12 + apart, float(posmod(hash([world.world_seed, settlement.id, "land"]), 1000)) / 999.0)
 		state["towns"][settlement.id] = {"people": people, "land": people * feeds * luck, "craft": 0.45 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 0.2, "folk": {WorldPeoples.get_of_region(world, region.id): 1.0}, "food": 1.0, "empty": -1, "peak": people, "name": settlement.name, "at": settlement.position, "region": region.id, "port": settlement.is_port}
 
 # How well a place feeds people, against a plain with no river.

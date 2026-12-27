@@ -2937,7 +2937,9 @@ const WORLD_POOR_YEAR: float = 0.08
 # The most a region's climate swings its crop over a century or two, either way.
 const WORLD_CLIMATE: float = 0.38
 # Who leaves in a year for a greater town near by, with a good road to it.
-const WORLD_CITY_DRAWS: float = 0.009
+const WORLD_CITY_DRAWS: float = 0.024
+# How much further from what its people eat a town's land may be, either way, where the roads or the sea are good.
+const WORLD_LANDS_APART: float = 0.25
 # What a town's trades add to what it can live on, how they grow in a good year for each neighbour to sell to, and fall.
 const WORLD_CRAFT_FEEDS: float = 0.5
 const WORLD_CRAFT_GROWS: float = 0.012

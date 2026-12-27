@@ -55,3 +55,9 @@ With rulers and new towns, the same three worlds had 7 to 27 weddings, 1 to 7 in
 5. *Steady:* every world ends with between half and three times the people it began with.
 
 A town the player takes keeping its people and goods exactly is a rules test (`tests/taken_town_validation.gd`).
+
+**First run, worlds 301 to 324 (2026-12-27): three marks of five.** Towns were given up in all 24 worlds, 292 of 294 with hunger, fever or war behind them; land changed hands 30 to 86 times in each, always on the record; and every world ended with 0.9 to 1.4 times its people. Missed: a tenth of the towns had shrunk in only 6 worlds of 24, and about 4% of towns ate by trade, not 10%.
+
+**Changed since:** a place with good roads or a harbour may now live on land a quarter poorer or richer than its people need, and the young go to the greater towns faster. Judged again on worlds 331 to 354, same marks.
+
+**Trade is still small, and four attempts didn't move it** (poorer and richer land, a stronger pull to the city, trades that conjure less food, cities that keep drawing until they are short). A town that can't feed itself shrinks to its land instead of living off its neighbours, and a town with grain to spare grows until it eats it. Cities that live by others' grain need a different model of who farms, not another number.
