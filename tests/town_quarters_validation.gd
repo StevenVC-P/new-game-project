@@ -78,8 +78,24 @@ func run() -> void:
 	check_months()
 	check_ground()
 	check_opening()
+	check_kept_town()
 	print("town_quarters_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)
+
+# In a realm of many towns, one left to its keeper keeps fewer of its families by name, and loses nobody by it.
+func check_kept_town() -> void:
+	var town: City = make_town(30)
+	town.realm["towns"] = 20
+	check(TownQuarters.get_core_most(town) == EconomyBalance.QUARTER_CORE_MOST, "where the player rules the old town holds as many as ever")
+	town.steward = {"id": town.households[0].id, "charge": TownSteward.FREE}
+	var most: int = TownQuarters.get_core_most(town)
+	check(most == 18 and TownQuarters.is_wanted(town), "a keeper's town in a realm of twenty holds %d by name, and wants ground for the rest" % most)
+	TownQuarters.add(town, "n")
+	var people: int = TownQuarters.get_town_people(town)
+	for _month: int in 40:
+		TownQuarters.leave_old_town(town)
+	check(town.households.size() == most and TownQuarters.get_town_people(town) == people, "the rest go to it over the months, and nobody is lost: %d by name" % town.households.size())
+	check(TownSteward.get_keeper(town) != null, "the keeper stays")
 
 func check_folding() -> void:
 	var town: City = make_town()

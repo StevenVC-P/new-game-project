@@ -176,51 +176,59 @@ static func will(beliefs: Dictionary, felt: Dictionary) -> float:
 # --- The week ---------------------------------------------------------------------------------------------
 
 static func act(city: City, day: int, own_style: Dictionary, note: Callable) -> void:
+	DayRunner.run_all(get_act_parts(city, day, own_style, note))
+
+# The week's round, a matter at a time, so that a keeper's never holds up a frame (DayRunner).
+static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Callable) -> Array:
 	# One who looks in only every few weeks ("every").
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
-		return
+		return []
 	var style: Dictionary = keep_word(city, own_style)
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, mind_the_fields, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	if day % 28 == 0:
+		parts.append(trade)
+	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
+
+static func mind_the_take(city: City, style: Dictionary, note: Callable) -> void:
 	if style.get("light_hand", false) and TownCompact.is_set(city) and TownMood.get_take(city) > 0.4001:
 		TownMood.lower_take(city, 1)
 		note.call("take_lowered")
-	answer_petitions(city, style, note)
+
+static func sit_if_open(city: City, style: Dictionary, note: Callable) -> void:
 	if TownPetitions.is_council_open(city):
 		sit_in_council(city, style, note)
-	ask_for_work(city, style, note)
-	open_home_land(city, note)
-	var beliefs: Dictionary = style.get("beliefs", {})
-	var law: String = TownLaws.get_best(city, beliefs)
-	if not (city.laws.get("asked", {}) as Dictionary).is_empty():
-		TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
-		note.call("law_" + law if law != "" else "law_none")
-	if not GreatWorks.get_notices(city).is_empty():
-		var work: Array = GreatWorks.get_best(city, beliefs)
-		GreatWorks.act(city, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
-		note.call("work_" + str(work[0]) if not work.is_empty() else "work_none")
+
+static func make_law(city: City, style: Dictionary, note: Callable) -> void:
+	if (city.laws.get("asked", {}) as Dictionary).is_empty():
+		return
+	var law: String = TownLaws.get_best(city, style.get("beliefs", {}))
+	TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
+	note.call("law_" + law if law != "" else "law_none")
+
+static func begin_work(city: City, style: Dictionary, note: Callable) -> void:
+	if GreatWorks.get_notices(city).is_empty():
+		return
+	var work: Array = GreatWorks.get_best(city, style.get("beliefs", {}))
+	GreatWorks.act(city, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
+	note.call("work_" + str(work[0]) if not work.is_empty() else "work_none")
+
+static func open_quarter(city: City, _style: Dictionary, note: Callable) -> void:
 	if TownQuarters.is_wanted(city) and not TownQuarters.open(city, TownQuarters.get_best_side(city)).is_empty():
 		note.call("quarter")
-	keep_at_work(city, style, note)
+
+static func give_relief(city: City, style: Dictionary, note: Callable) -> void:
 	if style.get("relief", false) and not city.commons_relief:
 		TownCommons.set_relief(city, true)
 		note.call("relief_work")
-	mind_the_woods(city, style, note)
-	mind_the_fields(city, style, note)
-	meet_the_weather(city, style, note)
-	hear_the_families(city, style, note)
-	settle_tenure(city, style, note)
-	keep_the_charter(city, note, beliefs)
-	put_by_for_settlers(city, style, note)
-	call_on_stores(city, style, note)
-	send_wagons(city, style, note)
+
+static func commission_unless_stretched(city: City, style: Dictionary, note: Callable) -> void:
 	if not is_stretched(city, style):
 		commission(city, style, note)
-	guard(city, style, note)
-	keep_a_master(city, style, note)
+
+static func mind_the_toll(city: City, style: Dictionary, note: Callable) -> void:
 	if style.has("toll") and NationCoin.is_on(city) and not is_equal_approx(CommunityLevers.get_toll(city), float(style["toll"])):
 		CommunityLevers.set_toll(city, float(style["toll"]))
 		note.call("toll")
-	if day % 28 == 0:
-		trade(city, style, note)
 
 # Who may learn follows who owns what's made and who decides; a town that stands apart sends for no one.
 static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void:
@@ -380,7 +388,7 @@ static func ask(city: City, good: String, wanted: int, note: Callable) -> void:
 	if not FocusedAppeal.is_active(city, good) and FocusedAppeal.make(city, good, wanted):
 		note.call("ask_" + good)
 
-static func open_home_land(city: City, note: Callable) -> void:
+static func open_home_land(city: City, _style: Dictionary, note: Callable) -> void:
 	if HomeSites.count_room(city) >= HOMES_ROOM:
 		return
 	var best: Vector2i = HomeSites.find_home_block(city)
@@ -456,7 +464,9 @@ static func settle_tenure(city: City, style: Dictionary, note: Callable) -> void
 static func put_by_for_settlers(city: City, style: Dictionary, note: Callable) -> void:
 	if not SettlersChest.is_on(city) or not city.is_player_city() or TownSteward.is_kept(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS:
 		return
-	var hungry: bool = TownCommons.is_town_hungry(city, CommonCall.count_hungry(city))
+	# Hungry families beside a full store are no reason to stop: the chest takes only what the town can spare, and what
+	# they lack is not in it.
+	var hungry: bool = TownCommons.is_town_hungry(city, CommonCall.count_hungry(city)) and get_food_days(city) < float(style["food_days"])
 	if SettlersChest.get_held(city, "food") > 0 and hungry:
 		SettlersChest.open(city)
 		note.call("chest_opened")
@@ -468,7 +478,8 @@ static func put_by_for_settlers(city: City, style: Dictionary, note: Callable) -
 		SettlersChest.act(city, {"do": "pace", "pace": pace})
 		note.call("chest_" + pace)
 
-static func keep_the_charter(city: City, note: Callable, beliefs: Dictionary = {}) -> void:
+static func keep_the_charter(city: City, style: Dictionary, note: Callable) -> void:
+	var beliefs: Dictionary = style.get("beliefs", {})
 	if not TownCharter.is_on(city) or city.households.is_empty():
 		return
 	if not TownCharter.is_sworn(city):

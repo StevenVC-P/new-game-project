@@ -9,6 +9,11 @@ extends Node
 # loads, checks that both play on alike, and quits. The folder gets a picture of each screen and report.json: frame and
 # day times, and "ok". Exit code 0 when all held. The player's saves and autosave are never touched.
 # scripts/dev/export_build.ps1 runs it after each export.
+#
+#   Hearthlines.exe -- --self-check=<folder> --speed-from=<save> [--seconds=30]
+#
+# Only times a saved game instead: at each of the faster speeds, how long the frames took and whether the days kept up
+# (docs/DEFINITION_OF_DONE.md, line 9), then what a day costs with its towns abreast and one after another.
 
 const ARGUMENT: String = "--self-check="
 const SAVES: String = "user://self_check"
@@ -20,6 +25,8 @@ const LOAD_LIMIT_MSEC: int = 120000
 var app: Node = null
 var folder: String = ""
 var days: int = 360
+var speed_from: String = ""
+var seconds: float = CLOCK_SECONDS
 var report: Dictionary = {"ok": false, "failed": [], "shots": []}
 
 static func is_asked() -> bool:
@@ -31,6 +38,10 @@ func _ready() -> void:
 			folder = argument.trim_prefix(ARGUMENT)
 		elif argument.begins_with("--days="):
 			days = int(argument.trim_prefix("--days="))
+		elif argument.begins_with("--speed-from="):
+			speed_from = argument.trim_prefix("--speed-from=")
+		elif argument.begins_with("--seconds="):
+			seconds = float(argument.trim_prefix("--seconds="))
 	DirAccess.make_dir_recursive_absolute(folder)
 	run()
 
@@ -39,6 +50,10 @@ func run() -> void:
 	report["debug_build"] = OS.is_debug_build()
 	report["screen"] = str(DisplayServer.window_get_size())
 	await get_tree().create_timer(0.5).timeout
+	if speed_from != "":
+		await time_a_save()
+		finish()
+		return
 	await shot("1_title")
 	var started: int = Time.get_ticks_msec()
 	await app.start_game({})
@@ -84,16 +99,45 @@ func found_a_town() -> bool:
 	expect(false, "a town can be founded somewhere")
 	return false
 
-# What a player sees: the clock at its fastest, frames counted.
-func play_on_the_clock(game: Node) -> void:
+func time_a_save() -> void:
+	var state: Dictionary = SaveStore.new(SAVES).read_state(speed_from) if speed_from.ends_with(".save") else bytes_to_var(FileAccess.get_file_as_bytes(speed_from))
+	expect(not state.is_empty(), "the save can be read")
+	if state.is_empty():
+		return
+	var started: int = Time.get_ticks_msec()
+	await app.start_game(state)
+	for _frame in range(3):
+		await get_tree().process_frame
+	var game: Node = app.game
+	report["load_ms"] = Time.get_ticks_msec() - started
+	var towns: Array = game.cities.filter(func(city: City) -> bool: return city.is_player_city() and not city.households.is_empty())
+	report["towns"] = towns.size()
+	report["families"] = towns.reduce(func(sum: int, city: City) -> int: return sum + city.households.size(), 0)
+	report["speeds"] = {}
+	DayRunner.watching = true
+	for index: int in range(1, game.simulation_clock.speed_options.size()):
+		await play_on_the_clock(game, index)
+		var speed: Dictionary = game.simulation_clock.speed_options[index]
+		report["speeds"][speed["label"]] = {"days": report["fastest_days"], "due": int(seconds * float(speed["multiplier"]) / game.simulation_clock.day_seconds_at_1x), "frame_ms": report["frame_ms"]}
+	DayRunner.watching = false
+	report["long_parts"] = DayRunner.long
+	report["town_days"] = {}
+	for in_turn: bool in [false, true]:
+		DayRunner.in_turn = in_turn
+		await play_at_once(game, towns[0], 40)
+		report["town_days"]["in_turn" if in_turn else "abreast"] = report["day_ms"]
+	DayRunner.in_turn = false
+
+# What a player sees: the clock at its fastest (or at a speed of its own), frames counted.
+func play_on_the_clock(game: Node, speed: int = -1) -> void:
 	game.auto_pause_decisions = false
 	game.simulation_clock.is_paused = false
-	game.simulation_clock.set_speed_by_index(game.simulation_clock.speed_options.size() - 1)
+	game.simulation_clock.set_speed_by_index(speed if speed >= 0 else game.simulation_clock.speed_options.size() - 1)
 	var day: int = game.world_calendar.total_days_elapsed
 	var frames: Array[float] = []
 	var began: int = Time.get_ticks_usec()
 	var last: int = began
-	while Time.get_ticks_usec() - began < CLOCK_SECONDS * 1000000.0:
+	while Time.get_ticks_usec() - began < seconds * 1000000.0:
 		await get_tree().process_frame
 		var now: int = Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
@@ -104,9 +148,9 @@ func play_on_the_clock(game: Node) -> void:
 	report["frame_ms"] = {"middle": snappedf(frames[frames.size() / 2], 0.1), "worst_in_100": snappedf(frames[int(frames.size() * 0.99)], 0.1), "worst": snappedf(frames[-1], 0.1), "over_50": frames.filter(func(ms: float) -> bool: return ms > 50.0).size(), "frames": frames.size()}
 	expect(int(report["fastest_days"]) > 0, "time passes on the clock")
 
-func play_at_once(game: Node, town: City) -> void:
+func play_at_once(game: Node, town: City, count: int = -1) -> void:
 	var costs: Array[float] = []
-	for day in range(maxi(0, days - int(report["fastest_days"]))):
+	for day in range(count if count >= 0 else maxi(0, days - int(report["fastest_days"]))):
 		var began: int = Time.get_ticks_usec()
 		game.run_simulation_day()
 		costs.append((Time.get_ticks_usec() - began) / 1000.0)

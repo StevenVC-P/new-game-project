@@ -67,7 +67,7 @@ func test_a_ruler_keeps_it() -> void:
 	# Asked for together, only one of two aims that clash is sworn.
 	var torn: City = make_town("dissenters")
 	hold(torn, "welcoming", torn.households.size())
-	TownRule.keep_the_charter(torn, func(_kind: String) -> void: pass)
+	TownRule.keep_the_charter(torn, {}, func(_kind: String) -> void: pass)
 	_check(TownCharter.is_sworn(torn) and not (TownCharter.get_aim(torn, "our_ways").is_empty() == false and TownCharter.get_aim(torn, "open_gate").is_empty() == false), "no one swears to both the founders' ways and an open gate")
 
 func test_off() -> void:

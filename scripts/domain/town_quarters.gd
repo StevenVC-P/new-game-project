@@ -392,7 +392,7 @@ static func is_wanted(city: City) -> bool:
 	if not is_on(city):
 		return false
 	if not is_open(city):
-		return city.households.size() >= EconomyBalance.QUARTER_CORE and int(city.quarters.get("waiting", 0)) >= EconomyBalance.QUARTER_ASKED_AT
+		return city.households.size() > get_core_most(city) or city.households.size() >= EconomyBalance.QUARTER_CORE and int(city.quarters.get("waiting", 0)) >= EconomyBalance.QUARTER_ASKED_AT
 	return get_list(city).all(func(quarter: Dictionary) -> bool: return is_full(city, quarter))
 
 static func get_room(city: City) -> int:
@@ -455,13 +455,22 @@ static func settle(city: City, household: Household) -> bool:
 	fold(city, household, get_roomiest(city), str(FAMILY_TRADES.get(household.family_trade, "crafts")))
 	return true
 
+# How many families the first ground holds before some go to the quarters: as many as it has room for where the player
+# rules, and fewer in a town left to its keeper, the more towns there are (Realm.advance_month counts them).
+static func get_core_most(city: City) -> int:
+	var towns: int = int(city.realm.get("towns", 1))
+	if towns < 2 or not TownSteward.is_kept(city) or city.has_meta("no_small_cores"):
+		return EconomyBalance.QUARTER_CORE_MOST
+	return clampi(EconomyBalance.QUARTER_CORES_IN_ALL / towns, EconomyBalance.QUARTER_CORE_LEAST, EconomyBalance.QUARTER_CORE_MOST)
+
 # --- Out of the old town ----------------------------------------------------------------------------------------------
 
 # The first ground grows crowded, and families go to the quarters: first those with no workplace to leave, then the
 # newest of a trade the old town has plenty of. Nobody goes who holds an office, or the only knowledge of a craft's way.
 static func leave_old_town(city: City) -> Array[Household]:
 	var gone: Array[Household] = []
-	var over: int = city.households.size() - EconomyBalance.QUARTER_CORE_MOST
+	var most: int = get_core_most(city)
+	var over: int = city.households.size() - most
 	if not is_open(city) or over <= 0:
 		return gone
 	var trades: Dictionary = {}
@@ -471,7 +480,7 @@ static func leave_old_town(city: City) -> Array[Household]:
 	for mover: Array in get_movers(city):
 		if gone.size() >= ceili(over / EconomyBalance.QUARTER_CORE_LEAVES):
 			break
-		if mover[0] == 1 and int(trades[mover[3]]) <= EconomyBalance.QUARTER_CORE_SAME:
+		if mover[0] == 1 and int(trades[mover[3]]) <= ceili(float(EconomyBalance.QUARTER_CORE_SAME * most) / float(EconomyBalance.QUARTER_CORE_MOST)):
 			continue
 		trades[mover[3]] -= 1
 		gone.append(mover[2])

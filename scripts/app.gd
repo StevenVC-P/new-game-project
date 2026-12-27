@@ -89,7 +89,7 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		game.pending_replay = replay
 	game.menu_requested.connect(open_menu)
 	game.telling_requested.connect(open_telling)
-	game.autosave_due.connect(autosave)
+	game.autosave_due.connect(autosave_later)
 	game.load_failed.connect(on_load_failed)
 	game.action_taken.connect(sound.note_action)
 	add_child(game)
@@ -202,6 +202,7 @@ func quit_to_start() -> void:
 
 func quit() -> void:
 	autosave()
+	store.wait()
 	CrashRecord.end()
 	get_tree().quit()
 
@@ -218,6 +219,11 @@ func autosave() -> void:
 	var error: Error = write_save(SaveStore.AUTOSAVE_SLOT)
 	if error != OK:
 		push_warning("Autosave failed: " + error_string(error))
+
+# The season's, while the game plays on.
+func autosave_later() -> void:
+	if game != null and game.has_shown_region_map:
+		store.write_later(SaveStore.AUTOSAVE_SLOT, GameState.describe(game, SaveStore.AUTOSAVE_SLOT), GameState.capture(game))
 
 func suggested_save_name() -> String:
 	var place: String = String(GameState.describe(game, "")["place"]).trim_prefix("Exploring ")

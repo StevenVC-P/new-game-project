@@ -158,6 +158,8 @@ var whole_world: bool = true
 # loading (so a loaded game doesn't pause for petitions it already showed).
 var auto_pause_decisions: bool = true
 var _decisions_seen: int = -1
+# What each town had asked by then: {instance id: [claims, cards]}.
+var _asked_by_town: Dictionary = {}
 var use_authored_world: bool = false
 # A saved game (GameState.capture) to restore once the world is built; set before _ready,
 # together with world_seed and use_authored_world from the save.
@@ -856,6 +858,8 @@ func _process(_delta: float):
 		days_owed = 0
 	var began: int = Time.get_ticks_usec()
 	live_days(DAY_MS_WHEN_BEHIND if days_owed > 1 else DAY_MS_A_FRAME)
+	if DayRunner.watching:
+		DayRunner.watch("main.live_days", Time.get_ticks_usec() - began)
 	# A frame that has done a day's heavy step leaves the map's redrawing to the next.
 	if town_map_view != null:
 		town_map_view.is_frame_spent = Time.get_ticks_usec() - began > int(DAY_MS_A_FRAME * 1000.0)
@@ -2119,12 +2123,17 @@ func pause_for_new_decision() -> bool:
 	if not has_player_city():
 		return false
 	# Every town of the player's. Where a family keeps it for them, only its people asking for another keeper is theirs to answer.
+	# Each town is counted by itself: what a keeper answered isn't new when the town comes back to the player.
 	var opened: int = 0
 	for town: City in cities:
-		if town.is_player_city():
-			opened += KeeperClaims.get_claims_made(town) + (0 if TownSteward.is_kept(town) else town.decisions_opened)
-	var is_new: bool = _decisions_seen >= 0 and opened > _decisions_seen
-	_decisions_seen = opened
+		if not town.is_player_city():
+			continue
+		var asked: Array[int] = [KeeperClaims.get_claims_made(town), town.decisions_opened]
+		var seen: Array = _asked_by_town.get(town.get_instance_id(), [0, 0])
+		_asked_by_town[town.get_instance_id()] = asked
+		opened += maxi(0, asked[0] - int(seen[0])) + (0 if TownSteward.is_kept(town) else maxi(0, asked[1] - int(seen[1])))
+	var is_new: bool = _decisions_seen >= 0 and opened > 0
+	_decisions_seen = maxi(0, _decisions_seen) + opened
 	if is_new and auto_pause_decisions:
 		simulation_clock.pause()
 		return true
@@ -2177,10 +2186,18 @@ func begin_day() -> void:
 		day_runner.add([save_the_season])
 
 # Asked for a decision first, so a town saved with a card just opened is loaded paused at it.
-func save_the_season() -> void:
+func save_the_season() -> Array:
 	if pause_for_new_decision():
 		days_owed = 0
+	captured_towns = []
+	return DayRunner.each(cities, func(city: City) -> void: captured_towns.append(GameState.capture_city(city))) + [announce_save]
+
+# The towns as they stand, taken one at a time for the save that follows (GameState.capture).
+var captured_towns: Array = []
+
+func announce_save() -> void:
 	autosave_due.emit()
+	captured_towns = []
 
 func open_town_day(city: City) -> Array:
 	if not city.should_tick_simulation():
@@ -2215,8 +2232,12 @@ func turn_world_month() -> Array:
 	var parts: Array = TownFront.get_month_parts(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
 	return parts + [func() -> Array: return SisterTowns.get_month_parts(get_town_places(), world_calendar.current_month)]
 
-func turn_realm_month() -> void:
-	hear_from_the_realm(Realm.advance_month(get_town_places()))
+func turn_realm_month() -> Array:
+	var gone: Array[City] = []
+	return Realm.get_month_parts(get_town_places(), gone) + [close_realm_month.bind(gone)]
+
+func close_realm_month(gone: Array[City]) -> void:
+	hear_from_the_realm(gone)
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
 		notify_region_map_changed()

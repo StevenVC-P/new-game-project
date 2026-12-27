@@ -8,11 +8,8 @@ extends RefCounted
 
 static func capture(object: Object, skip: Array[String] = []) -> Dictionary:
 	var data: Dictionary = {}
-	for property: Dictionary in object.get_property_list():
-		if not (int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
-			continue
-		var property_name: String = property["name"]
-		if property_name.begins_with("_") or skip.has(property_name):
+	for property_name: String in get_names(object):
+		if skip.has(property_name):
 			continue
 		var value: Variant = object.get(property_name)
 		if value is Object or contains_objects(value):
@@ -20,6 +17,15 @@ static func capture(object: Object, skip: Array[String] = []) -> Dictionary:
 		# Deep copy: the save must not change when the game plays on after it is captured.
 		data[property_name] = value.duplicate(true) if value is Array or value is Dictionary else value
 	return data
+
+# The variables a script's objects save, found once for each script.
+static var _names: Dictionary = {}
+
+static func get_names(object: Object) -> Array:
+	var script: Script = object.get_script()
+	if not _names.has(script):
+		_names[script] = object.get_property_list().filter(func(property: Dictionary) -> bool: return int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE != 0 and not str(property["name"]).begins_with("_")).map(func(property: Dictionary) -> String: return property["name"])
+	return _names[script]
 
 # Restores what capture() took. Variables the object no longer has (a save from an older
 # build) are ignored; ones the save lacks keep the object's defaults.

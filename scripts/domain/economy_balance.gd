@@ -2797,6 +2797,11 @@ const QUARTER_CORE: int = 24
 # The most families the first ground holds in comfort once there are quarters. Past it, for every so many over, one a month
 # moves out. It also keeps the town's day quick, since every family of the first ground is lived out in full.
 const QUARTER_CORE_MOST: int = 48
+# A town left to its keeper has fewer of its families lived out by name the more towns its realm has: about this many in
+# all of them, and never fewer than the least. The rest are its quarters' people, who marry, work, trade, go hungry and
+# rise to a name of their own by the same causes (QuarterLife, QuarterHouses).
+const QUARTER_CORES_IN_ALL: int = 360
+const QUARTER_CORE_LEAST: int = 12
 const QUARTER_CORE_LEAVES: float = 6.0
 # A family with its own workplace goes only where this many others in the first ground do its work.
 const QUARTER_CORE_SAME: int = 4

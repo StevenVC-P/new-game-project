@@ -332,7 +332,7 @@ func get_land_factor(building: Building) -> float:
 	if get_reach_kind(building.type) == ORE:
 		return TownDeposits.get_factor(city, building)
 	if is_shared(get_reach_kind(building.type)):
-		var key: int = get_shared_reach_key()
+		var key: int = city.settle("shared_reach", get_shared_reach_key)
 		if _shared_reach_key != key:
 			_shared_reach_key = key
 			_shared_reach.clear()

@@ -277,3 +277,21 @@ Fixed, in the game first:
 - The scripted player reads the card: it rises when the town "would likely hold" (the cautious when it almost surely would, the bold when it might). The careless don't read it.
 
 **The mark for care, set before any run on unused worlds:** the trade road on worlds 85 to 96, best site, eight years. Careful passes if the middle world has at least a quarter more people than careless play, with no more worlds dead. Hunger and deaths of want are reported beside it, but don't pass it alone. Worlds 73 to 84 are for tuning and prove nothing.
+
+### Worlds 85 to 96 (dacd71f): the mark is missed
+
+| Player | People, middle world | Towns, on average | Family-days hungry | Deaths of want (all 12) | Worlds dead |
+|---|---|---|---|---|---|
+| Careful | 346 | 8.5 | 1.31% | 20 | 0 |
+| Careless | 304 | 7.1 | 1.23% | 18 | 0 |
+| Left alone | 102 | 1.0 | 2.85% | 18 | 0 |
+
+Careful play has 14% more people, not 25%. World by world it is ahead in 8 of 12 and by about 6% on the usual measure of paired gains, which is no more than luck. Playing at all is worth three times the town left alone.
+
+**What decides size is how many towns are founded, and how soon.** In each of the four worlds the careful player lost (88, 94, 95, 96) it had one town fewer by year 3. World 86 is the other way round: 17 towns against 1.
+
+**Part of the cause** is the settlers' chest. The careful player looks at it every week and stops saving when a few families go hungry, whatever is in the store; the careless one looks one week in five. It stopped 9 and 7 times in worlds 96 and 95 and 3 times in 88, against 1 or none. But it never stopped in 94, and stopped 7 times in 93, which it won, so this is not the whole of it.
+
+Fixed in `TownRule`, so keepers have it too: hungry families stop the saving only when the store itself is below what that leader keeps. The chest takes only what a town can spare.
+
+**The next mark, written before any run:** first the tuning worlds 73 to 84, to see the change does what it should. Then worlds 161 to 172, not used before, the same three players and the same mark: a quarter more people in the middle world, no more worlds dead. If that fails too, the fault is taken to be the game's (neglect costs too little), not the player's, and the next change goes there.

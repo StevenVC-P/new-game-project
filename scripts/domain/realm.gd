@@ -16,7 +16,7 @@ extends RefCounted
 # Kept in City.realm, empty in a town founded from nowhere: "bond", "dues", "from", "terms" (the last month's), "given"
 # (food's worth got from the realm this month), "paid" (dues since the last letter), "refusing" (the months it has), "news", "months" (as the player's town), and what
 # was granted it (KeeperClaims).
-# The seat keeps only "news".
+# The seat keeps only "news", and every town "towns", how many the realm has (TownQuarters.get_core_most).
 
 const NONE: String = "none"
 const LIGHT: String = "light"
@@ -54,31 +54,44 @@ static func describe_bond(city: City) -> String:
 # carts count as the realm's help. Returns the towns that went their own way.
 static func advance_month(places: Array[Dictionary]) -> Array[City]:
 	var gone: Array[City] = []
+	DayRunner.run_all(get_month_parts(places, gone))
+	return gone
+
+# A town at a time, so that a great realm's month never holds up a frame (DayRunner). Those that go their own way are added
+# to `gone`.
+static func get_month_parts(places: Array[Dictionary], gone: Array[City]) -> Array:
+	for place: Dictionary in places:
+		if places.size() > 1 or (place["city"] as City).realm.has("towns"):
+			(place["city"] as City).realm["towns"] = places.size()
 	if places.size() < 2:
-		return gone
+		return []
 	var seat: Dictionary = places[0]
 	(seat["city"] as City).realm["news"] = ""
 	Governors.prepare(places)
 	var governors: Dictionary = {}
 	for place: Dictionary in Governors.get_governors(places):
 		governors[SisterTowns.get_key(place["city"])] = place["city"]
+	var parts: Array = []
 	for place: Dictionary in places.slice(1):
-		var town: City = place["city"]
-		if not is_held(town) or town.households.is_empty():
-			continue
-		town.realm["months"] = int(town.realm["months"]) + 1
-		var paid: float = 0.0 if is_refusing(town) else pay(town, seat["city"], SisterTowns.get_days(place, seat), town if Governors.is_governor(town) else governors.get(str((town.realm.get(Governors.UNDER, {}) as Dictionary).get("key", ""))))
-		town.realm["paid"] = float(town.realm.get("paid", 0.0)) + paid
-		var terms: Array = weigh(town, paid)
-		town.realm["terms"] = terms
-		town.realm["given"] = 0.0
-		town.realm["bond"] = clampf(get_bond(town) + FamilyInitiative.sum(terms), 0.0, 100.0)
-		if judge(town, seat["city"]):
-			gone.append(town)
-		elif KeeperClaims.get_claimant(town) != null and str((seat["city"] as City).realm["news"]) == "":
-			(seat["city"] as City).realm["news"] = "Families of %s want %s to keep their town. Go there to answer." % [town.name, FamilyNames.get_full(town, KeeperClaims.get_claimant(town))]
-	gone.append_array(Governors.judge(places))
-	return gone
+		parts.append(live_month.bind(place, seat, governors, gone))
+	parts.append(func() -> void: gone.append_array(Governors.judge(places)))
+	return parts
+
+static func live_month(place: Dictionary, seat: Dictionary, governors: Dictionary, gone: Array[City]) -> void:
+	var town: City = place["city"]
+	if not is_held(town) or town.households.is_empty():
+		return
+	town.realm["months"] = int(town.realm["months"]) + 1
+	var paid: float = 0.0 if is_refusing(town) else pay(town, seat["city"], SisterTowns.get_days(place, seat), town if Governors.is_governor(town) else governors.get(str((town.realm.get(Governors.UNDER, {}) as Dictionary).get("key", ""))))
+	town.realm["paid"] = float(town.realm.get("paid", 0.0)) + paid
+	var terms: Array = weigh(town, paid)
+	town.realm["terms"] = terms
+	town.realm["given"] = 0.0
+	town.realm["bond"] = clampf(get_bond(town) + FamilyInitiative.sum(terms), 0.0, 100.0)
+	if judge(town, seat["city"]):
+		gone.append(town)
+	elif KeeperClaims.get_claimant(town) != null and str((seat["city"] as City).realm["news"]) == "":
+		(seat["city"] as City).realm["news"] = "Families of %s want %s to keep their town. Go there to answer." % [town.name, FamilyNames.get_full(town, KeeperClaims.get_claimant(town))]
 
 # What came from the realm's other towns, by cart (SisterTowns.advance_day).
 static func on_cart(city: City, goods: Dictionary) -> void:
