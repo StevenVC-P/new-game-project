@@ -344,6 +344,7 @@ static func open_home_land(city: City, note: Callable) -> void:
 	if best.x >= 0 and HomeSites.mark(city, best, best + Vector2i(6, 6), HomeSites.LAND_PERMITTED) > 0:
 		note.call("home_land")
 
+# A stretched town keeps one of each such trade fed first, and an easy one keeps them all.
 static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	if not style["keep"]:
 		return
@@ -353,17 +354,17 @@ static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 	for household: Household in city.households:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		var trade: String = "" if holding == null else BuildingTiers.get_base_type(holding.type)
-		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and FamilyInitiative.count_producers(city, FamilyInitiative.get_activity(holding.type)) > 1:
+		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and count_kept(city, trade) > 1:
 			KeptAtWork.set_kept(household, false)
 			note.call("let_go_from_work")
-		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and kept_already(city, trade)):
+		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and count_kept(city, trade) > 0):
 			KeptAtWork.set_kept(household, true)
 			note.call("keep_at_work")
 
-static func kept_already(city: City, trade: String) -> bool:
-	return city.households.any(func(household: Household) -> bool:
+static func count_kept(city: City, trade: String) -> int:
+	return city.households.filter(func(household: Household) -> bool:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
-		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade)
+		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade).size()
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
 	if style["woods"] == "":

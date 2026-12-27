@@ -13,7 +13,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_its_view", "test_the_charge", "test_it_answers", "test_the_compact", "test_other_towns", "test_the_letter", "test_after_it", "test_dismissed", "test_saved", "test_off"]:
+	for test: String in ["test_its_view", "test_the_charge", "test_it_answers", "test_the_compact", "test_other_towns", "test_it_keeps_its_mind", "test_the_letter", "test_after_it", "test_dismissed", "test_saved", "test_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town steward validation failed: %d failure(s)" % failure_count)
@@ -125,6 +125,21 @@ func test_other_towns() -> bool:
 	hold(keeper, {"insular": 2})
 	TownSteward.deal_with_sisters(city, TownSteward.get_answers(city, keeper, TownSteward.SEND))
 	_check(how.call() == SisterTowns.SHARE and SisterTowns.get_deal(city, "9,9")["what"] == SisterTowns.EVERYTHING, "a loyal one sends home what it can")
+	return true
+
+# A stretched town keeps one smith fed first and leaves it at that. It used to let the one go and keep the other, and
+# the other way round the week after, for as long as food was short.
+func test_it_keeps_its_mind() -> bool:
+	var city: City = town()
+	for index: int in 2:
+		city.add_building(Building.new(-1, "toolmaker", Vector2i(4 + index * 5, 4), city.construction.get_size("toolmaker")), city.households[index])
+		city.households[index].kept_at_work = true
+	var style: Dictionary = {"keep": true}
+	_check(TownRule.is_stretched(city, style), "no one grows food here")
+	var changes: Array[String] = []
+	for _week: int in 6:
+		TownRule.keep_at_work(city, style, func(what: String) -> void: changes.append(what))
+	_check(changes == (["let_go_from_work"] as Array[String]) and TownRule.count_kept(city, "toolmaker") == 1, "one change in six weeks, and one smith kept: %s" % [changes])
 	return true
 
 func test_the_letter() -> bool:

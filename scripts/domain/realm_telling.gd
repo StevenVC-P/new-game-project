@@ -21,7 +21,7 @@ const WEIGHTS: Dictionary = {
 	"charter_struck_": 8.0, "charter_resworn_": 7.0, "charter_added_": 7.0, "fever_": 8.0, "held_": 8.0, "risen_": 8.0, "rising_crushed_": 8.0,
 	"nation_crushed_": 9.0, "feud_wedding_": 8.0, "great_": 7.5, "stage_": 7.0, "fire_": 7.0, "fallen_": 7.0, "feud_": 6.5, "feud_over_": 6.0,
 	"way_old_": 6.0, "way_lost_": 6.0, "treaty_": 6.0, "broke_word_": 7.0, "refused_summons_": 7.0, "camp_burned_": 6.5, "seized_": 6.5,
-	"death_": 6.0, "quarter_": 5.5, "law_struck_": 5.0, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
+	"death_": 6.0, "battle_death_": 6.5, "quarter_": 5.5, "law_struck_": 5.0, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
 	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 4.5, "master_": 4.5,
 	"hall_for_": 4.5, "sent_to_war_": 6.0, "tenure_": 4.0, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
 }
