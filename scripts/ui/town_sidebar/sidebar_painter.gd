@@ -101,6 +101,9 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_expander(prims, block, x, y, width, expanded)
 		"chart":
 			return layout_chart(prims, block, x, y, width)
+		"picture":
+			prims.append({"p": "picture", "rect": Rect2(x, y, width, roundf(width * ScenePictures.SHAPE)), "name": str(block["name"])})
+			return y + roundf(width * ScenePictures.SHAPE) + BLOCK_GAP
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
@@ -313,6 +316,11 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 				var center: Vector2 = prim["center"] + offset
 				if center.y >= visible_top - 8.0 and center.y <= visible_bottom + 8.0:
 					draw_chevron(canvas, center, prim["open"], prim["color"])
+			"picture":
+				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
+				var picture: Texture2D = ScenePictures.get_picture(prim["name"])
+				if picture != null and rect.end.y >= visible_top and rect.position.y <= visible_bottom:
+					canvas.draw_texture_rect(picture, rect, false)
 			"chart":
 				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
 				if rect.end.y + SMALL_LINE >= visible_top and rect.position.y <= visible_bottom:

@@ -55,9 +55,25 @@ func write_file(slot_name: String, header: Dictionary, state: Dictionary) -> Err
 		return FileAccess.get_open_error()
 	file.store_var(header)
 	file.store_var(state)
+	var error: Error = file.get_error()
 	file.close()
+	# A full disk shows only once the file is closed, and must not cost the last good save.
+	if error == OK and not is_whole(temporary):
+		error = ERR_FILE_CANT_WRITE
+	if error != OK:
+		DirAccess.remove_absolute(temporary)
+		return error
 	# Rename replaces the old file in one step.
 	return DirAccess.rename_absolute(temporary, path)
+
+# Whether a compressed file was written to its end: Godot closes one with the same four letters it opens it with.
+static func is_whole(path: String) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 8:
+		return false
+	var first: PackedByteArray = file.get_buffer(4)
+	file.seek_end(-4)
+	return file.get_buffer(4) == first
 
 # Headers of every readable save, newest first, each with its "path".
 func list() -> Array[Dictionary]:

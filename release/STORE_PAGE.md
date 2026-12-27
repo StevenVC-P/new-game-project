@@ -36,7 +36,7 @@ Lead a handful of families into empty country. They choose their own work, build
 
 ## Made with AI
 
-Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its drawings, sounds and music are made by programs written the same way. Nothing is generated while the game is played.
+Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its maps, sounds and music are made by programs written the same way. The painted scenes, in the game and on this page, were made with an AI picture model (FLUX.2 klein 4B). Nothing is generated while the game is played.
 
 ## Still needed before it can go up
 

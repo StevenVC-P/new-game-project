@@ -23,6 +23,7 @@ const FONT_SIZE: int = 14
 const LOAD_HEIGHT: float = 8.0 + LINE * 2.0 + BUTTON_HEIGHT + 4.0
 # Space above the "What this land means" heading.
 const MEANING_GAP: float = 8.0
+const PICTURE_GAP: float = 6.0
 # Short names for the trade chips; FoundingPreparation.TRADE_NAMES has the long ones.
 const CHIP_NAMES: Dictionary = {"": "Own", "farm": "Farm", "woodcutter": "Wood", "toolmaker": "Tools", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd"}
 
@@ -88,6 +89,13 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	var below: float = get_height(0, founder_count)
 	var meaning_rows: Array[String] = fit_meaning(font, meaning, half, area.size.y - 16.0 - below - LINE * (facts.size() + 1))
 	var right: float = LINE * (meaning_rows.size() + facts.size() + 1) + MEANING_GAP
+	# The people's picture only where the window has room for it: the words come first.
+	var picture: Texture2D = ScenePictures.get_picture(ScenePictures.name_company(str(company.get("kind", "")))) if not companies.is_empty() else null
+	var picture_height: float = roundf(half * ScenePictures.SHAPE) + PICTURE_GAP
+	if picture != null and below + left + picture_height <= area.size.y - 16.0:
+		left += picture_height
+	else:
+		picture = null
 	size.y = below + maxf(left, right)
 	rect = Rect2(area.position + (area.size - size) * 0.5, size)
 	rect.position.y = maxf(rect.position.y, area.position.y + 8.0)
@@ -101,7 +109,7 @@ func draw(canvas: CanvasItem, area: Rect2, site_lines: Array[String], founders: 
 	canvas.draw_string(font, Vector2(x, y), "%d families, looking for a home" % founders.size(), HORIZONTAL_ALIGNMENT_LEFT, width, 17, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 30.0
 	if not companies.is_empty():
-		draw_companies(canvas, font, story, ways, x, y, half)
+		draw_companies(canvas, font, story, ways, x, y, half, picture)
 	var land_x: float = x + width - half
 	var land_y: float = text(canvas, font, "The land: %s" % site_lines[0].to_lower(), land_x, y, half, VisualStyle.COLOR_UI_SECTION_HEADER)
 	for line: String in meaning_rows:
@@ -161,7 +169,7 @@ func draw_settlers(canvas: CanvasItem, area: Rect2, site_lines: Array[String], m
 	button(canvas, font, "Back to the map (Esc)", Rect2(x + (third + 8.0) * 2.0, y, third, BUTTON_HEIGHT + 4.0), {"action": "close_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
 # Who the player leads: one company of three, its story and its ways.
-func draw_companies(canvas: CanvasItem, font: Font, story: Array[String], ways: Array[String], x: float, y: float, width: float) -> void:
+func draw_companies(canvas: CanvasItem, font: Font, story: Array[String], ways: Array[String], x: float, y: float, width: float, picture: Texture2D = null) -> void:
 	y = text(canvas, font, "Who you lead", x, y, width, VisualStyle.COLOR_UI_SECTION_HEADER)
 	for i in range(companies.size()):
 		var chip: Rect2 = Rect2(x, y, width, BUTTON_HEIGHT)
@@ -171,6 +179,9 @@ func draw_companies(canvas: CanvasItem, font: Font, story: Array[String], ways: 
 			canvas.draw_rect(chip, VisualStyle.COLOR_SELECTION_OUTLINE, false, 2.0)
 		y += BUTTON_HEIGHT + 4.0
 	y += 4.0
+	if picture != null:
+		canvas.draw_texture_rect(picture, Rect2(x, y, width, roundf(width * ScenePictures.SHAPE)), false)
+		y += roundf(width * ScenePictures.SHAPE) + PICTURE_GAP
 	for row: String in story:
 		y = text(canvas, font, row, x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
 	y += 4.0

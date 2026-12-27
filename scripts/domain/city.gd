@@ -1224,6 +1224,7 @@ func open_work() -> void:
 	_notes[ProductLines.TARGETS] = {}
 	_notes[FamilyMarket.USE_TODAY] = {}
 	_notes[SETTLED] = {}
+	land.settle_shares()
 
 func close_work() -> void:
 	_notes.erase(SETTLED)
@@ -1232,18 +1233,23 @@ func close_work() -> void:
 	_notes.erase(FamilyMarket.USE_TODAY)
 
 # What every workplace asks of the whole town is reckoned once for the day's work, by the first to ask. At any other time
-# it is reckoned afresh.
+# it is reckoned afresh. A day may be lived over several frames, and the screen asks in between: it is told what is
+# settled but settles nothing itself, or what a town does would depend on when it was looked at.
 const SETTLED: String = "settled"
+const AT_WORK: String = "at_work"
 
 func settle(what: String, reckon: Callable) -> Variant:
 	if not _notes.has(SETTLED):
 		return reckon.call()
 	var settled: Dictionary = _notes[SETTLED]
 	if not settled.has(what):
+		if not _notes.has(AT_WORK):
+			return reckon.call()
 		settled[what] = reckon.call()
 	return settled[what]
 
 func work_places(some: Array) -> void:
+	_notes[AT_WORK] = true
 	for building: Building in some:
 		if building.is_house():
 			continue
@@ -1254,6 +1260,7 @@ func work_places(some: Array) -> void:
 				update_building_maintenance(building)
 		if building.can_produce():
 			apply_building_production(building)
+	_notes.erase(AT_WORK)
 
 func move_goods() -> Array:
 	return [logistics.get_day_parts, woodland.advance_day, farmland.advance_day, trade.get_day_parts]

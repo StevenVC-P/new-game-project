@@ -224,6 +224,9 @@ func _ready():
 		pending_save_state = {}
 		if error != "":
 			load_failed.emit.call_deferred(error)
+		else:
+			# What was already asked when it was saved isn't new, and what the first day asks is.
+			pause_for_new_decision()
 	elif not pending_replay.is_empty():
 		start_replay()
 

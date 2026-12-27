@@ -136,8 +136,38 @@ func run() -> void:
 	check(TownLaws.get_strength(lawful, TownLaws.get_law(lawful, "bread_usual")) < strength, "a law those who sit don't want is kept worse")
 
 	test_bread()
+	test_saved()
 	print("%s city_say_validation (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+# A city with everything settled, saved in the middle of it, lives the next months as the one never saved does.
+func test_saved() -> void:
+	var town: City = make_great(6000, SettlementStage.GREAT_CITY)
+	pass_months(town, 1)
+	CitySay.act(town, {"do": "say", "way": "quarters"})
+	CityBread.act(town, {"way": "right"})
+	TownStalls.act(town, {"way": "tenth"})
+	town.product_lines["rots"] = true
+	town.defense.front[LostWar.KEY] = {"men": 12, "until": town.construction.day + 40, "by": "Rii"}
+	var live: Callable = func(one: City, days: int) -> void:
+		for _day in range(days):
+			one.day_of_year = posmod(one.construction.day, Calendar.DAYS_PER_YEAR) + 1
+			one.tick()
+	seed(11)
+	live.call(town, 35)
+	var saved: PackedByteArray = var_to_bytes(GameState.capture_city(town))
+	var again: City = GameState.restore_city(bytes_to_var(saved))
+	check(var_to_bytes(GameState.capture_city(again)) == saved, "a city with its say, bread, stalls and soldiers comes back as it was saved")
+	seed(12)
+	live.call(town, 65)
+	seed(12)
+	live.call(again, 65)
+	check(TownStalls.get_way(again) == "tenth" and CityBread.get_way(again) == "right" and CitySay.get_way(again) == "quarters", "and holds to what was settled")
+	# Soldiers go with the realm's month, which a town by itself doesn't have.
+	for one: City in [town, again]:
+		LostWar.advance_month(one)
+	check(not LostWar.is_quartered(town) and not LostWar.is_quartered(again), "the soldiers leave both on the same day")
+	check(GameState.capture_city(again) == GameState.capture_city(town), "and lives the next months the same")
 
 func test_bread() -> void:
 	var town: City = make_great(6000)

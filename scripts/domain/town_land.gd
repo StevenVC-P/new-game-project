@@ -324,6 +324,16 @@ func share_land_out() -> void:
 		if is_shared(get_reach_kind(building.type)):
 			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
 
+# Who works the shared water, woods and pasture today, settled before anyone works, so it is the same day whoever asks
+# first (City.settle). Trees felled during the day count from tomorrow.
+func settle_shares() -> void:
+	if not has_map() or not city.buildings.any(func(building: Building) -> bool: return is_shared(get_reach_kind(building.type))):
+		return
+	city._notes[City.SETTLED]["shared_reach"] = get_shared_reach_key()
+	if _shared_reach_key != int(city._notes[City.SETTLED]["shared_reach"]):
+		_shared_reach_key = int(city._notes[City.SETTLED]["shared_reach"])
+		share_land_out()
+
 func get_land_factor(building: Building) -> float:
 	if not has_map():
 		return 1.0

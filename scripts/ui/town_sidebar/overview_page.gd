@@ -23,6 +23,9 @@ static func get_parts(context: Dictionary, blocks: Array) -> Array:
 	return [add_the_year.bind(city, blocks), add_attention.bind(context, blocks), add_the_town.bind(city, blocks), add_homes_and_effort.bind(city, blocks), add_activity.bind(city, blocks), add_records.bind(city, blocks)]
 
 static func add_the_year(city: City, blocks: Array) -> void:
+	var scene: Dictionary = ScenePictures.get_stage_block(city.settlement, city.construction.day)
+	if not scene.is_empty():
+		blocks.append(scene)
 	blocks.append(get_stage_card(city))
 	var guide: Dictionary = FirstYearGuide.get_card(city)
 	if not guide.is_empty():
