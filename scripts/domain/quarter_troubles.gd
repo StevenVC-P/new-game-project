@@ -7,7 +7,7 @@ extends RefCounted
 # quarter and into the old town. Fire comes of thatch and timber close together, in a dry season. Neither can be bought
 # off. A town answers them with laws (TownLaws), and those cost somebody something.
 #
-# On a quarter: "fever" (months it has still to run), "dead" (of this fever), "shut" (its gates, while it lasts).
+# On a quarter: "burnt" ({day, homes, share} of its last fire), "fever" (months it has still to run), "dead" (of this fever), "shut" (its gates, while it lasts).
 
 static func has_fever(quarter: Dictionary) -> bool:
 	return int(quarter.get("fever", 0)) > 0
@@ -106,6 +106,7 @@ static func burn(city: City, quarter: Dictionary, rng: RandomNumberGenerator, ta
 		return
 	quarter["homes"] = int(quarter["homes"]) - homes
 	tale["burnt"] = int(tale.get("burnt", 0)) + homes
+	quarter["burnt"] = {"day": city.construction.day, "homes": homes, "share": share}
 	for livelihood: String in quarter["cohorts"]:
 		var cohort: Dictionary = quarter["cohorts"][livelihood]
 		for good: String in cohort["goods"].keys():
@@ -117,6 +118,17 @@ static func burn(city: City, quarter: Dictionary, rng: RandomNumberGenerator, ta
 		var name: String = "the %s fire" % quarter["name"]
 		city.settlement.record("fire_%d_%d" % [int(quarter["id"]), city.construction.day], "%s took %d homes" % [name.left(1).to_upper() + name.substr(1), homes])
 		TownLaws.remember(city, "fire", name)
+
+# How fresh its last fire is: 1 on the day, 0 once the ground has grown over.
+static func get_scar(city: City, quarter: Dictionary) -> float:
+	var burnt: Dictionary = quarter.get("burnt", {})
+	if burnt.is_empty():
+		return 0.0
+	return clampf(1.0 - float(city.construction.day - int(burnt["day"])) / EconomyBalance.QUARTER_SCAR_DAYS, 0.0, 1.0)
+
+static func is_smoking(city: City, quarter: Dictionary) -> bool:
+	var burnt: Dictionary = quarter.get("burnt", {})
+	return not burnt.is_empty() and city.construction.day - int(burnt["day"]) < EconomyBalance.QUARTER_SMOKE_DAYS
 
 # --- What the player reads ------------------------------------------------------------------------------------------
 

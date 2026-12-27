@@ -2,6 +2,8 @@ extends Node2D
 
 # The game menu (save, load, quit) is the app's (scripts/app.gd); this asks for it.
 signal menu_requested
+# The story of the realm (RealmTelling), asked for in the game.
+signal telling_requested
 # The player asked something of a town ("" where the panel answered for itself); the sound listens.
 signal action_taken(action: String)
 # Once a season, for the app's autosave.
@@ -1338,6 +1340,48 @@ func found_daughter_town() -> bool:
 	queue_redraw()
 	return true
 
+# A town on the nation's land becomes one the player lives in (TakenTown), wherever in the world it stands.
+func take_town(id: int) -> void:
+	var seat: City = cities[selected_city_index]
+	var settlement: WorldMapData.Settlement = world_map_data.get_settlement(id)
+	if not is_continuous_region_map() or settlement == null or TakenTown.get_why_not(seat, id, get_town_places().size()) != "":
+		return
+	var site: Vector2i = regional_terrain.settlement_tile(settlement)
+	var tile: Vector2i = global_to_local_tile(site)
+	var land: Array = regional_terrain.extract_window(site - Vector2i.ONE * CITY_RESOURCE_RANGE, Vector2i.ONE * (CITY_RESOURCE_RANGE * 2 + 1))
+	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2.ONE * CITY_RESOURCE_RANGE, land, CITY_RESOURCE_RANGE)
+	profile.climate = regional_terrain.climate_at(site)
+	var town: City = TakenTown.make(seat, TakenTown.get_place(seat, id), Vector2(tile), hash([world_map_data.world_seed, id, world_calendar.get_elapsed_years(), "taken"]), {"map": make_town_map(tile, profile), "profile": profile, "global": site}, world_calendar.get_elapsed_years())
+	NationCoin.change_nation(town, world_map_data, world_map_data.get_kingdom(int(seat.nation["id"])), regional_terrain.tile_center_to_world(site))
+	town.trade.partner_name = seat.name
+	cities.append(town)
+	(seat.defense.front[TakenTown.HELD] as Array).erase(TakenTown.get_place(seat, id))
+	notify_region_map_changed()
+	selected_city_index = cities.size() - 1
+	current_view = VIEW_CITY
+	simulation_clock.pause()
+	queue_redraw()
+
+# A town of the world the player had in hand lives on in the world's own record, and leaves the player's list.
+func let_town_go(town: City) -> void:
+	var index: int = cities.find(town)
+	if index < 0 or not TakenTown.is_lived(town):
+		return
+	cities.remove_at(index)
+	# Trade routes know their towns by place in the list.
+	trade_routes = trade_routes.filter(func(route: TradeRoute) -> bool: return route.source_city_id != index and route.destination_city_id != index)
+	for route: TradeRoute in trade_routes:
+		route.source_city_id -= 1 if route.source_city_id > index else 0
+		route.destination_city_id -= 1 if route.destination_city_id > index else 0
+	pending_settlers = {}
+	trade_menu.close()
+	hovered_city_index = -1
+	if selected_city_index == index:
+		try_return_to_region(Vector2.ZERO)
+	elif selected_city_index > index:
+		selected_city_index -= 1
+	notify_region_map_changed()
+
 func get_player_city_index() -> int:
 	for city_index in range(cities.size()):
 		var city: City = cities[city_index]
@@ -1349,6 +1393,10 @@ func get_player_city_index() -> int:
 func get_player_city() -> City:
 	var index: int = get_player_city_index()
 	return cities[index] if index != -1 else null
+
+# The seat first.
+func get_player_towns() -> Array[City]:
+	return cities.filter(func(city: City) -> bool: return city.is_player_city())
 
 # The town being looked at if it is the player's, else the first: what the menu's Your town page is about.
 func get_town_in_hand() -> City:
@@ -1568,6 +1616,21 @@ func apply_city_action(option_data: Dictionary) -> void:
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "quarters":
 		TownQuarters.act(city, option_data)
+	elif action == "hear_telling":
+		telling_requested.emit()
+	elif action == "let_town_go":
+		if option_data.has("sure"):
+			var seat: City = get_player_city()
+			TownFront.hand_over(city, seat, false)
+			SisterTowns.change_deal(seat, SisterTowns.get_key(city), {"how": SisterTowns.NONE})
+			let_town_go(city)
+		else:
+			city.product_lines[TakenTown.KEY]["letting"] = not option_data.has("keep")
+	elif action == "take_town":
+		if option_data.has("leave"):
+			city.defense.front.erase(TakenTown.OFFER)
+		else:
+			take_town(int(option_data["id"]))
 	elif action == "settlers_chest":
 		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":
@@ -1715,6 +1778,8 @@ func apply_time_control_action(action: String):
 		simulation_clock.set_speed_by_index(1)
 	elif action == "speed_10x":
 		simulation_clock.set_speed_by_index(2)
+	elif action == "speed_30x":
+		simulation_clock.set_speed_by_index(3)
 
 func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 	if not key_event.pressed or key_event.echo:
@@ -1734,6 +1799,8 @@ func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 		simulation_clock.set_speed_by_index(1)
 	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_3, 51):
 		simulation_clock.set_speed_by_index(2)
+	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_4, 52):
+		simulation_clock.set_speed_by_index(3)
 	else:
 		return false
 
@@ -2156,6 +2223,8 @@ func hear_from_the_realm(gone: Array[City]) -> void:
 		simulation_clock.pause()
 	if current_view == VIEW_CITY and selected_city_index >= 0 and gone.has(cities[selected_city_index]):
 		try_return_to_region(Vector2.ZERO)
+	for town: City in gone:
+		let_town_go(town)
 
 # Where the player's towns stand in the world, for its wars (TownFront).
 func get_town_places() -> Array[Dictionary]:
@@ -2435,6 +2504,7 @@ func draw_top_bar():
 	x = draw_top_bar_button(font, font_size, "1x", x, y, 40.0, {"action": "speed_1x"}, get_time_control_color("1x"))
 	x = draw_top_bar_button(font, font_size, "3x", x, y, 40.0, {"action": "speed_3x"}, get_time_control_color("3x"))
 	x = draw_top_bar_button(font, font_size, "10x", x, y, 46.0, {"action": "speed_10x"}, get_time_control_color("10x"))
+	x = draw_top_bar_button(font, font_size, "30x", x, y, 46.0, {"action": "speed_30x"}, get_time_control_color("30x"))
 	draw_top_bar_button(font, font_size, "Menu", get_viewport_rect().size.x - 78.0, y, 66.0, {"action": "open_menu"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
 	top_bar_tooltip_shown = false
 	if in_town:
@@ -2769,6 +2839,7 @@ func draw_time_control_options(font: Font, font_size: int, x: float, y: float, w
 	y = draw_region_action_option(font, font_size, "1x", x, y, width, {"action": "speed_1x"}, get_time_control_color("1x"))
 	y = draw_region_action_option(font, font_size, "3x", x, y, width, {"action": "speed_3x"}, get_time_control_color("3x"))
 	y = draw_region_action_option(font, font_size, "10x", x, y, width, {"action": "speed_10x"}, get_time_control_color("10x"))
+	y = draw_region_action_option(font, font_size, "30x", x, y, width, {"action": "speed_30x"}, get_time_control_color("30x"))
 	return y
 
 func get_time_control_color(label: String) -> Color:

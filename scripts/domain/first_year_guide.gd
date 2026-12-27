@@ -156,7 +156,7 @@ static func tell(city: City, id: String) -> Dictionary:
 				"\"Start with the matter below. Each answer says what it would hold you to, and how many of us believe in it.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
-				"\"Space starts and stops the days. 1x, 3x and 10x, at the top, are how fast they go.\"",
+				"\"Space starts and stops the days. 1x, 3x, 10x and 30x, at the top, are how fast they go.\"",
 				"\"They stop by themselves when one of us needs an answer.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [

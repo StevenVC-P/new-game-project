@@ -125,7 +125,7 @@ static func clear_month_counts(city: City) -> void:
 static func move_families(city: City, city_index: int) -> void:
 	var month_index: int = int(city.resources["migration_month_index"])
 	resolve_departure(city, city_index)
-	if month_index % POOL_REFILL_MONTHS == 0:
+	if month_index % POOL_REFILL_MONTHS == 0 or WorldTowns.are_roads_full(city):
 		city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	resolve_arrival(city, city_index, month_index)
 
@@ -385,7 +385,9 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 	household.lifecycle_stage = Household.LIFECYCLE_NEWLYWED if newlywed else Household.LIFECYCLE_YOUNG_FAMILY
 	household.origin_household_id = household.id
 	household.generation = 0
-	household.set_values(CultureValuesScript.inherit_profile([], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, get_regional_value_counts(city)))))
+	var source: Dictionary = WorldTowns.choose_source(city, month_index)
+	household.set_values(CultureValuesScript.inherit_profile([], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city))))))
+	WorldTowns.remember_origin(city, household, source)
 	household.family_trade = get_family_trade_for_calling(household.values)
 	household.move_to_house(house_id)
 	household.update_labor_capacity()

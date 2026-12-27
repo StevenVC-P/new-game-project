@@ -117,10 +117,16 @@ func draw_inspector(font: Font) -> void:
 		lines.append(line(describe_settlement(settlement), 13, VisualStyle.COLOR_UI_TEXT_NORMAL))
 		lines.append(line("Population about " + format_population(settlement.population), 13, VisualStyle.COLOR_UI_TEXT_SOFT))
 		lines.append(line(describe_allegiance(settlement.kingdom_id, settlement.is_capital), 13, allegiance_color(settlement.kingdom_id)))
+		for told: String in WorldTowns.get_map_lines(view.data, settlement):
+			for part: String in wrap_text(font, told, text_width, 13):
+				lines.append(line(part, 13, VisualStyle.COLOR_UI_TEXT_SOFT))
 		lines.append(spacer())
 		lines.append(line("Region", 12, VisualStyle.COLOR_UI_SECTION_HEADER))
 	lines.append(line(region.name, 16 if settlement != null else 18, VisualStyle.COLOR_UI_TITLE))
 	lines.append(line(describe_control(region), 13, allegiance_color(region.owner_kingdom_id)))
+	for told: String in WorldCrowns.get_lines(view.data, view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id):
+		for part: String in wrap_text(font, told, text_width, 13):
+			lines.append(line(part, 13, VisualStyle.COLOR_UI_TEXT_SOFT))
 	lines.append(line(region.climate, 13, VisualStyle.COLOR_UI_TEXT_NORMAL))
 	lines.append(line(region.landscape + describe_water(region), 13, VisualStyle.COLOR_UI_TEXT_NORMAL))
 	var residents: Array[WorldMapData.Settlement] = view.data.get_settlements_in_region(region.id)

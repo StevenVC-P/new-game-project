@@ -400,18 +400,21 @@ static func get_good_fill(city: City, good: String) -> float:
 	var target: float = get_target(city, good)
 	return clampf(float(get_stock(city, good)) / maxf(1.0, target), 0.0, 1.0) if target > 0.0 else 1.0
 
-# Runs of a recipe the inputs in the family's reach allow: its own share and the community's beyond
-# the hearths' reserve, as for every workshop (City.apply_input_output_production).
+# Runs of a recipe the family would really work: none when its inputs are worth more than what they make, else
+# what City.get_drawable_output allows. Choosing and working must agree. When choosing asked only whether wood was
+# held, every woodcutter gave its days to charcoal that the worth rule then refused, felled nothing, and so kept
+# wood dear (docs/M1_BALANCE.md, section 9).
 static func get_runs(city: City, building: Building, recipe: Dictionary, runs: int) -> int:
-	var worker: Household = city.get_household_by_id(building.assigned_household_id)
-	for good: String in recipe["inputs"]:
-		var usable: int = maxi(0, TownLedger.get_community(city, good) - TownFuel.get_reserve(city, good))
-		if worker != null:
-			usable += TownLedger.get_share(worker, good)
-		if good == "food":
-			usable = mini(usable, get_workable_food(city, recipe))
-		runs = mini(runs, usable / int(recipe["inputs"][good]))
-	return maxi(0, runs)
+	var good: String = get_output_key(recipe)
+	if FamilyMarket.inputs_outworth(city, good, recipe["inputs"], int(recipe.get("yield", 1))):
+		return 0
+	if (recipe["inputs"] as Dictionary).has("food"):
+		runs = mini(runs, get_workable_food(city, recipe) / int(recipe["inputs"]["food"]))
+	return city.get_drawable_output(good, runs, recipe["inputs"], city.get_household_by_id(building.assigned_household_id))
+
+# What a recipe adds to the store: a kind of food is food.
+static func get_output_key(recipe: Dictionary) -> String:
+	return "food" if bool(recipe.get("food", false)) else str(recipe["good"])
 
 # The food a recipe may work: a smokehouse what spoils soonest; a mill or brewery grain, and only
 # beyond LINE_FOOD_LEFT_DAYS of the town's eating.
@@ -509,8 +512,8 @@ static func work(city: City, building: Building, recipe: Dictionary, runs: int) 
 	if runs <= 0:
 		return 0
 	var is_food: bool = bool(recipe.get("food", false))
-	var good: String = "food" if is_food else str(recipe["good"])
-	var done: int = city.apply_input_output_production(good, runs, recipe["inputs"], building)
+	var good: String = get_output_key(recipe)
+	var done: int = city.apply_input_output_production(good, runs, recipe["inputs"], building, int(recipe.get("yield", 1)))
 	if done <= 0:
 		return 0
 	if digs:

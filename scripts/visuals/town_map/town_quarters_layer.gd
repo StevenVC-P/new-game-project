@@ -20,6 +20,9 @@ const SLICES: int = QuarterPlan.CHUNK.x / SLICE
 const FRAME_MSEC: int = 5
 const NAME_SIZE: int = 15
 const WALKER_UNITS: float = 2.2
+const COLOR_SOOT: Color = Color(0.13, 0.10, 0.08)
+const COLOR_ASH: Color = Color(0.34, 0.31, 0.28)
+const COLOR_SMOKE: Color = Color(0.42, 0.40, 0.38)
 const COLOR_FEVER: Color = Color(0.62, 0.12, 0.10)
 
 # (city, regional tiles from the town's own site, size in town tiles) -> rows of tiles. The game
@@ -30,6 +33,7 @@ var names: TownFeatureLayer.Canvas = null
 var great_works: TownFeatureLayer.Canvas = null
 # What was last drawn that the plan doesn't carry: how far up each great work is, and which quarters are ill.
 var shown_state: int = 0
+static var _soft: GradientTexture2D = null
 var sprites: MultiMeshInstance2D = null
 var people: MultiMeshInstance2D = null
 var walker_material: ShaderMaterial = null
@@ -140,7 +144,7 @@ func read_town() -> void:
 		if shown_plan != null:
 			show_plan(null)
 		return
-	var state: int = hash([GreatWorks.get_list(view.city).map(get_built), QuarterTroubles.get_ill(view.city).map(func(quarter: Dictionary) -> Array: return [quarter["id"], QuarterTroubles.is_shut(view.city, quarter)])])
+	var state: int = hash([GreatWorks.get_list(view.city).map(get_built), QuarterTroubles.get_ill(view.city).map(func(quarter: Dictionary) -> Array: return [quarter["id"], QuarterTroubles.is_shut(view.city, quarter)]), TownQuarters.get_list(view.city).map(func(quarter: Dictionary) -> Array: return [ceili(QuarterTroubles.get_scar(view.city, quarter) * 6.0), QuarterTroubles.is_smoking(view.city, quarter)])])
 	if state != shown_state:
 		shown_state = state
 		great_works.queue_redraw()
@@ -283,6 +287,7 @@ static func get_built(work: Dictionary) -> float:
 func paint_works(canvas: CanvasItem) -> void:
 	if shown_plan == null:
 		return
+	paint_fires(canvas)
 	for work: Dictionary in GreatWorks.get_list(view.city):
 		if work["id"] == "walls":
 			GreatWorkPainter.walls(canvas, shown_plan, get_built(work))
@@ -290,6 +295,49 @@ func paint_works(canvas: CanvasItem) -> void:
 		for work: Dictionary in GreatWorks.get_list(view.city):
 			if work["id"] == site["id"] and int(work["quarter"]) == int(shown_plan.quarters[site["quarter"]]["id"]):
 				GreatWorkPainter.paint(canvas, site, get_built(work))
+
+# Where a quarter last burned: black ground with the posts still standing, greening over the seasons, and smoke at first.
+# As large as the part of the quarter that went.
+func paint_fires(canvas: CanvasItem) -> void:
+	var unit: float = TownMapStyle.TILE
+	for index: int in shown_plan.centers.size():
+		var quarter: Dictionary = TownQuarters.get_quarter(view.city, int(shown_plan.quarters[index]["id"]))
+		var scar: float = QuarterTroubles.get_scar(view.city, quarter)
+		if scar <= 0.0:
+			continue
+		var burnt: Dictionary = quarter["burnt"]
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = hash([int(quarter["id"]), int(burnt["day"])])
+		var reach: float = maxf(2.0, float(shown_plan.edges[index]) * sqrt(float(burnt["share"])))
+		var middle: Vector2 = shown_plan.centers[index] + Vector2.from_angle(rng.randf() * TAU) * maxf(0.0, float(shown_plan.edges[index]) * 0.55 - reach * 0.5)
+		for _patch: int in 26:
+			var at: Vector2 = middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.75
+			blot(canvas, at * unit, reach * unit * rng.randf_range(0.35, 0.65), Color(COLOR_SOOT, 0.2 * scar))
+		for _home: int in clampi(int(burnt["homes"]) / 2, 3, 60):
+			var plot: Vector2 = (middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.85) * unit
+			canvas.draw_set_transform(plot, rng.randf_range(-0.2, 0.2))
+			canvas.draw_rect(Rect2(Vector2(-0.34, -0.2) * unit, Vector2(0.68, 0.4) * unit), Color(COLOR_SOOT, 0.35 + 0.5 * scar))
+			canvas.draw_rect(Rect2(Vector2(-0.26, -0.13) * unit, Vector2(0.52, 0.26) * unit), Color(COLOR_ASH, 0.5 * scar))
+			canvas.draw_line(Vector2(-0.2, 0.14) * unit, Vector2(0.24, -0.1) * unit, Color(COLOR_SOOT, 0.9), unit * 0.06)
+			canvas.draw_set_transform(Vector2.ZERO)
+		if QuarterTroubles.is_smoking(view.city, quarter):
+			for _plume: int in 4:
+				var from: Vector2 = middle + Vector2.from_angle(rng.randf() * TAU) * reach * 0.6 * rng.randf()
+				for puff: int in 16:
+					var up: float = float(puff) / 15.0
+					blot(canvas, (from + Vector2(up * up * reach * 0.9 + sin(up * 7.0 + from.x) * 0.3, -up * reach * 1.5)) * unit, unit * lerpf(0.6, reach * 0.55, up), Color(COLOR_SMOKE, 0.42 * (1.0 - up * 0.85)))
+
+# A soft-edged round of colour.
+static func blot(canvas: CanvasItem, at: Vector2, radius: float, color: Color) -> void:
+	if _soft == null:
+		_soft = GradientTexture2D.new()
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+		_soft.gradient = Gradient.new()
+		_soft.gradient.set_color(0, Color.WHITE)
+		_soft.gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	canvas.draw_texture_rect(_soft, Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, color)
 
 # Each quarter's name at one size on screen, until the player is close enough to be inside it.
 func paint_names(canvas: CanvasItem) -> void:
@@ -305,8 +353,8 @@ func paint_names(canvas: CanvasItem) -> void:
 		canvas.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 4, RegionMapStyle.COLOR_LABEL_HALO)
 		canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, RegionMapStyle.COLOR_LABEL)
 		var quarter: Dictionary = TownQuarters.get_quarter(view.city, int(shown_plan.quarters[index]["id"]))
-		if QuarterTroubles.has_fever(quarter):
-			var trouble: String = "fever, gates shut" if QuarterTroubles.is_shut(view.city, quarter) else "fever"
+		if QuarterTroubles.has_fever(quarter) or QuarterTroubles.is_smoking(view.city, quarter):
+			var trouble: String = "%d homes burnt" % int(quarter["burnt"]["homes"]) if QuarterTroubles.is_smoking(view.city, quarter) else ("fever, gates shut" if QuarterTroubles.is_shut(view.city, quarter) else "fever")
 			var below: Vector2 = Vector2(-font.get_string_size(trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2).x * 0.5, NAME_SIZE)
 			canvas.draw_string_outline(font, below, trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2, 4, RegionMapStyle.COLOR_LABEL_HALO)
 			canvas.draw_string(font, below, trouble, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE - 2, COLOR_FEVER)

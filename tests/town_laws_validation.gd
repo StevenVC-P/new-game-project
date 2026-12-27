@@ -53,6 +53,9 @@ func run() -> void:
 	TownLaws.remember(town, "fever", "the Longfield fever")
 	check(TownLaws.get_cards(town).is_empty(), "nobody asks for another so soon")
 	check(TownLaws.get_blocks(town).size() == 2, "the community page shows the book")
+	ask(town, "hunger", "the hungry winter")
+	check(TownLaws.get_best(town, {"devout": 3, "leisurely": 3}) == "rest_day" and TownLaws.get_best(town, {"charitable": 3, "egalitarian": 3}) == "bread_usual", "a leader makes the law it believes in")
+	town.laws["asked"] = {}
 	var firm: float = TownLaws.get_factor(town, "fire")
 	law["keeper"] = -1
 	check(firm < TownLaws.get_factor(town, "fire") and TownLaws.get_factor(town, "fire") < 1.0, "a law nobody keeps does less (%.2f, %.2f)" % [firm, TownLaws.get_factor(town, "fire")])

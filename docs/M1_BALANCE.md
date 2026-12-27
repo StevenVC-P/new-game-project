@@ -179,3 +179,57 @@ Worlds 49 to 60, eight years, `--site=any --road=trade --view=middle`: with care
 **Changed.** For the player: the founding window warns when too few families raise food. For the scripted leader, who should read what the player is shown: founders choose their own work, and it takes in newcomers and builds for settlers only when the town's work feeds everyone. Hungry families with work of their own can also borrow from neighbours (`FamilyDebts`), which changes every town, led or not.
 
 **Marks, written before reading any run.** The five worlds only check that the cause is right: led, at least 4 of 5 alive at year 3. Then worlds 61 to 72, never used, eight years, `--site=any --road=trade --view=middle`: with care, `--temper=careless`, `--road=alone`, and with care `--no=makes_do`. The marks are section 7's, unchanged.
+
+**The five known worlds, year 3.** First pass (e387382): 25, 5, 0, 37 and 29 people, 4 of 5 alive. World 54 fell with the food card up: its leader had sent for a master, ordered wool, built a storehouse and kept two toolmakers at their benches while four farms fed 28 people. So the leader now heeds the card ("heeds": it asks for nothing but food, wood and tools while the town's work doesn't feed it); the careless and the bold don't. Second pass (a32bdaa): 31, 7, 23, 39 and 34, all alive, 134 people; carelessly 36, 8, 11, 2 and 10, which is 67; left alone 143. The cause holds. These worlds were used to find it, so they prove nothing more.
+
+**Worlds 61 to 72, year 8 (a32bdaa). Two of the three marks missed.** People, in world order; a dash is a town that ended:
+
+| Player | People | Alive | Middle of all 12 |
+|---|---|---|---|
+| With care | 56, 76, 27, 55, 301, –, 12, 137, 17, 195, –, 20 | 10 | 41 |
+| Carelessly | 53, 46, 2, 27, 216, –, –, 126, 86, 333, 80, – | 9 | 50 |
+| Left alone | 67, 12, 82, 102, 112, –, 39, 89, 62, 88, 80, 111 | 11 | 81 |
+| With care, no making do | 93, 76, 12, 61, 301, –, –, 44, –, 195, –, – | 7 | 28 |
+
+Care kept 10 alive, which is its mark. But the towns left alone were the larger in the middle world, and careless play was no worse than careful. Making do earns its place: 10 alive against 7.
+
+That was the third fix aimed at food to miss, so I stopped fixing food and tested what the three shared.
+
+## 9. The premise: led towns are short of wood, not food (2026-12-27)
+
+**What the failures had in common.** In worlds 64, 67, 69 and 72 the led town held 2 to 30 wood and almost no tools for years. The same towns left alone held hundreds of each. Without tools a field's yield falls, so the hunger came last, not first.
+
+**The fault.** In world 72 the led town's two woodcutters could have felled 3 to 9 wood a day. They felled almost nothing, because every day they chose to burn charcoal, and in 330 days they made none:
+- Choosing the day's work asked only whether the wood was there.
+- Doing it asked whether four wood (worth 6) were worth burning for one charcoal (worth 4), and refused.
+- The day was spent either way. So no wood was felled, wood stayed dear, and the next day went the same.
+
+It let go only where wood was so plentiful that its price fell. Towns left alone build less and sometimes got there. Led towns, which build and make more, seldom did. So the game punished leading by a mistake, not by design.
+
+The same rule forgot that some recipes make several goods at once, and charged for milk and fish that would have spoiled. Cheese and smoked food were refused too, and bread was worth less than its flour and fuel.
+
+**The fix** (c2d8141). Choosing and doing now ask one question (`ProductLines.get_runs`). Goods are worth what goes into them. `product_lines_validation` fails if either comes undone.
+
+**On the worlds it was found in.** Led, wood after one year: world 72 had 100 and now has 644; world 69 now has 642. This shows the cause was right and nothing more.
+
+**Marks, written before any run, unchanged from section 7.** Worlds 73 to 84, never used, eight years, `--site=any`, at 0e71e3f:
+- With care, at least 10 of 12 alive.
+- Left alone, fewer people than with care in at least 9 of 12, and half as many or fewer in the middle world.
+- Carelessly, fewer people than with care in at least 8 of 12, and in the middle world.
+
+**Result** (2026-12-27). People at year 8, worlds 73 to 84:
+
+| | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | Alive | Middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 193 | 234 | 155 | 152 | 85 | 180 | 120 | 21 | 215 | 50 | 86 | 103 | 12 | 136 |
+| Carelessly | 50 | 164 | 275 | 461 | 119 | 317 | 101 | 63 | 155 | 114 | 125 | 346 | 12 | 140 |
+| Left alone | 111 | 113 | 123 | 117 | 82 | 94 | 96 | 107 | 102 | 102 | 107 | 108 | 12 | 107 |
+| With care, no making do | 104 | 234 | 155 | 152 | 87 | 180 | 120 | 21 | 215 | 50 | 86 | 103 | 12 | 112 |
+
+- **Alive with care: met,** 12 of 12 (the mark was 10). Before the fix, on worlds 61 to 72, it was 10, and the middle town had 41 people.
+- **Alone against care: missed.** Fewer in 8 of 12 (the mark was 9), and 107 against 136 in the middle, not half.
+- **Careless against care: missed.** Fewer in only 4 of 12, and the middle careless town is the larger.
+
+So towns no longer die of being led, and leading now helps. But paying attention doesn't: a player who looks in every five weeks and ignores the woods, fields and warnings does as well. In world 76 the careful town had 5 to 30 days of food year after year, and the careless one more than 200. The careless player differs in five habits; which of them costs so much is being measured by taking each away from the careful player, on these same worlds. That can show a cause, not prove a cure.
+
+Making do changed the outcome in 2 worlds of 12.

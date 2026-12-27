@@ -51,6 +51,16 @@ const QUESTIONS: Dictionary = {
 	},
 }
 
+# What someone who answers so believes, on the families' own scale of 1 to 3: it decides which laws they make, what they
+# raise and what they have the town swear to. A keeper goes by what its family believes instead (TownSteward).
+const BELIEFS: Dictionary = {
+	"own": {"family": {"private_holdings": 2, "self_reliant": 1}, "common": {"common_stores": 2, "sharing": 2, "egalitarian": 1}},
+	"decide": {"families": {"self_governing": 2, "free_spirited": 1}, "office": {"hierarchical": 2, "lawful": 1}},
+	"belong": {"anyone": {"welcoming": 2, "cosmopolitan": 1}, "ours": {"clannish": 2, "traditionalist": 1}},
+	"good": {"growth": {"industrious": 1, "daring": 1, "acquisitive": 1}, "security": {"cautious": 2, "steady": 1}},
+	"outsiders": {"trade": {"road": 1, "coin_minded": 2}, "apart": {"insular": 2, "simple_living": 1}, "arm": {"martial": 2, "defenders": 2}},
+}
+
 # Ten views with an answer to every question, each somebody's honest attempt at a good town. Any two differ
 # on two questions or more. With the ten livings below: a hundred ways to play (owner, 2026-12-25).
 const VIEWS: Dictionary = {
@@ -104,8 +114,10 @@ const DEAL_UNITS: int = 4
 static func build_style(answers: Dictionary, living: String = "") -> Dictionary:
 	var style: Dictionary = MIDDLE.duplicate(true)
 	var wisdoms: Array = []
+	style["beliefs"] = {}
 	for question: String in QUESTIONS:
 		if answers.has(question):
+			(style["beliefs"] as Dictionary).merge(BELIEFS[question][answers[question]])
 			var levers: Dictionary = QUESTIONS[question][answers[question]]
 			for wisdom: String in levers.get("wisdoms", []):
 				if not wisdoms.has(wisdom):
@@ -116,6 +128,13 @@ static func build_style(answers: Dictionary, living: String = "") -> Dictionary:
 		style["main"] = living
 		style["load"] = LIVING[living]["load"]
 	return style
+
+# What a leader's own beliefs add to the town's wishes, for something each belief feels so about.
+static func will(beliefs: Dictionary, felt: Dictionary) -> float:
+	var lean: float = 0.0
+	for value: String in felt:
+		lean += float(felt[value]) * float(beliefs.get(value, 0))
+	return lean * EconomyBalance.LEADER_WILL
 
 # --- The week ---------------------------------------------------------------------------------------------
 
@@ -128,12 +147,13 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 		sit_in_council(city, style, note)
 	ask_for_work(city, style, note)
 	open_home_land(city, note)
-	var law: String = TownLaws.get_best(city)
+	var beliefs: Dictionary = style.get("beliefs", {})
+	var law: String = TownLaws.get_best(city, beliefs)
 	if not (city.laws.get("asked", {}) as Dictionary).is_empty():
 		TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
 		note.call("law_" + law if law != "" else "law_none")
 	if not GreatWorks.get_notices(city).is_empty():
-		var work: Array = GreatWorks.get_best(city)
+		var work: Array = GreatWorks.get_best(city, beliefs)
 		GreatWorks.act(city, {"do": "begin", "work": work[0], "quarter": work[1]} if not work.is_empty() else {"do": "later"})
 		note.call("work_" + str(work[0]) if not work.is_empty() else "work_none")
 	if TownQuarters.is_wanted(city) and not TownQuarters.open(city, TownQuarters.get_best_side(city)).is_empty():
@@ -147,11 +167,12 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	meet_the_weather(city, style, note)
 	hear_the_families(city, style, note)
 	settle_tenure(city, style, note)
-	keep_the_charter(city, note)
+	keep_the_charter(city, note, beliefs)
 	put_by_for_settlers(city, style, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
-	commission(city, style, note)
+	if not is_stretched(city, style):
+		commission(city, style, note)
 	guard(city, style, note)
 	keep_a_master(city, style, note)
 	if style.has("toll") and NationCoin.is_on(city) and not is_equal_approx(CommunityLevers.get_toll(city), float(style["toll"])):
@@ -176,7 +197,7 @@ static func keep_a_master(city: City, style: Dictionary, note: Callable) -> void
 		if str(record["teach"]) == TownMasters.PUPIL and int(record["pupil"]) < 0 and not candidates.is_empty() and TownMasters.choose_pupil(city, candidates[0]["household"].id):
 			note.call("master_pupil")
 		return
-	if not TownMasters.get_part(city, "offer").is_empty() or get_food_days(city) < 60.0 or TownMasters.get_crafts(city).is_empty():
+	if is_stretched(city, style) or not TownMasters.get_part(city, "offer").is_empty() or get_food_days(city) < 60.0 or TownMasters.get_crafts(city).is_empty():
 		return
 	var crafts: Array[String] = TownMasters.get_crafts(city)
 	var wanted: String = ProductLines.get_converted(str(LIVING[style["main"]]["trade"])) if style.has("main") else ""
@@ -246,6 +267,11 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 static func feeds_all(city: City) -> bool:
 	return FamilyInitiative.get_food_ratio(city) >= 1.0
 
+# Too few hands on the land for anything else to be asked of them, as the overview's food card warns. The careless and the
+# bold don't heed it ("heeds").
+static func is_stretched(city: City, style: Dictionary) -> bool:
+	return bool(style.get("heeds", true)) and not feeds_all(city)
+
 # Holds at least one of the three values commonest in the town.
 static func shares_ways(city: City, newcomer: Household) -> bool:
 	var profiles: Array = []
@@ -290,7 +316,7 @@ static func ask_for_work(city: City, style: Dictionary, note: Callable) -> void:
 		ask(city, tools, 1, note)
 	if float(int(city.resources["wood"])) < FamilyInitiative.get_wood_need(city):
 		ask(city, wood, 1, note)
-	if not style.has("main"):
+	if not style.has("main") or is_stretched(city, style):
 		return
 	# The town's living, once nobody will go hungry for it.
 	var main: Dictionary = LIVING[style["main"]]
@@ -326,9 +352,18 @@ static func keep_at_work(city: City, style: Dictionary, note: Callable) -> void:
 		trades.append(str(LIVING[style["main"]]["trade"]))
 	for household: Household in city.households:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
-		if holding != null and not household.kept_at_work and trades.has(BuildingTiers.get_base_type(holding.type)):
+		var trade: String = "" if holding == null else BuildingTiers.get_base_type(holding.type)
+		if household.kept_at_work and trades.has(trade) and is_stretched(city, style) and FamilyInitiative.count_producers(city, FamilyInitiative.get_activity(holding.type)) > 1:
+			KeptAtWork.set_kept(household, false)
+			note.call("let_go_from_work")
+		elif holding != null and not household.kept_at_work and trades.has(trade) and not (is_stretched(city, style) and kept_already(city, trade)):
 			KeptAtWork.set_kept(household, true)
 			note.call("keep_at_work")
+
+static func kept_already(city: City, trade: String) -> bool:
+	return city.households.any(func(household: Household) -> bool:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade)
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
 	if style["woods"] == "":
@@ -388,11 +423,17 @@ static func put_by_for_settlers(city: City, style: Dictionary, note: Callable) -
 		SettlersChest.act(city, {"do": "pace", "pace": pace})
 		note.call("chest_" + pace)
 
-static func keep_the_charter(city: City, note: Callable) -> void:
+static func keep_the_charter(city: City, note: Callable, beliefs: Dictionary = {}) -> void:
 	if not TownCharter.is_on(city) or city.households.is_empty():
 		return
 	if not TownCharter.is_sworn(city):
-		for id: String in TownCharter.get_offers(city).slice(0, EconomyBalance.CHARTER_MOST_AT_FIRST):
+		var offers: Array[String] = TownCharter.get_offers(city)
+		var wished: Dictionary = {}
+		for id: String in offers:
+			wished[id] = TownCharter.get_support(city, id) + will(beliefs, TownCharter.AIMS[id]["felt"])
+		if not beliefs.is_empty():
+			offers.sort_custom(func(a: String, b: String) -> bool: return a < b if is_equal_approx(wished[a], wished[b]) else float(wished[a]) > float(wished[b]))
+		for id: String in offers.slice(0, EconomyBalance.CHARTER_MOST_AT_FIRST):
 			TownCharter.act(city, {"do": "choose", "aim": id})
 		TownCharter.act(city, {"do": "swear"})
 		note.call("charter_sworn")

@@ -1734,12 +1734,33 @@ func apply_building_production(building: Building):
 
 # Returns what was made. A workshop's inputs come from its family's own share first, then the
 # community's goods (TownLedger); who gets the output is TownCompact's (pooled: the community).
-func apply_input_output_production(output_key: String, output_amount: int, input_costs: Dictionary, building: Building = null) -> int:
+func apply_input_output_production(output_key: String, output_amount: int, input_costs: Dictionary, building: Building = null, yields: int = 1) -> int:
 	var worker: Household = get_household_by_id(building.assigned_household_id) if building != null and building.assigned_household_id >= 0 else null
 	# C1 (meta "market_worth"): no family uses up inputs that fetch more at market than its goods are
 	# worth (FamilyMarket.inputs_outworth).
-	if FamilyMarket.inputs_outworth(self, output_key, input_costs):
+	if FamilyMarket.inputs_outworth(self, output_key, input_costs, yields):
 		return 0
+	var capped_output: int = get_drawable_output(output_key, output_amount, input_costs, worker)
+	if capped_output <= 0:
+		if output_amount > 0:
+			WinterOptions.note_wait(self, output_key, input_costs, building)
+		return 0
+
+	var paid: Dictionary = {}
+	for input_key: String in input_costs.keys():
+		var input_cost: int = int(input_costs[input_key])
+		if input_cost > 0:
+			remove_resource(input_key, capped_output * input_cost, "used")
+			paid[input_key] = TownLedger.charge(worker, input_key, capped_output * input_cost)
+	if FamilyMarket.buys_inputs(self, worker):
+		FamilyMarket.pay_for_inputs(self, worker, paid)
+
+	TownCompact.deliver_output(self, building, output_key, capped_output, paid)
+	return capped_output
+
+# How much of `output_amount` the inputs in a family's reach allow. It changes nothing, so a family choosing
+# its day's work asks the same question the work will (ProductLines.get_runs).
+func get_drawable_output(output_key: String, output_amount: int, input_costs: Dictionary, worker: Household) -> int:
 	var capped_output: int = output_amount
 	for input_key: String in input_costs.keys():
 		var input_cost: int = int(input_costs[input_key])
@@ -1763,26 +1784,9 @@ func apply_input_output_production(output_key: String, output_amount: int, input
 	# C1b (meta "community_inputs_paid", with "community_market"): the family buys what it draws of the
 	# community's goods at the last market price, so it draws only what its food pays for
 	# (FamilyMarket.pay_for_inputs).
-	var buys: bool = FamilyMarket.buys_inputs(self, worker)
-	if buys:
+	if FamilyMarket.buys_inputs(self, worker):
 		capped_output = FamilyMarket.get_affordable_output(self, worker, input_costs, capped_output)
-
-	if capped_output <= 0:
-		if output_amount > 0:
-			WinterOptions.note_wait(self, output_key, input_costs, building)
-		return 0
-
-	var paid: Dictionary = {}
-	for input_key: String in input_costs.keys():
-		var input_cost: int = int(input_costs[input_key])
-		if input_cost > 0:
-			remove_resource(input_key, capped_output * input_cost, "used")
-			paid[input_key] = TownLedger.charge(worker, input_key, capped_output * input_cost)
-	if buys:
-		FamilyMarket.pay_for_inputs(self, worker, paid)
-
-	TownCompact.deliver_output(self, building, output_key, capped_output, paid)
-	return capped_output
+	return maxi(0, capped_output)
 
 # `base_override` (0 or more): the day's base pace in place of the type's (a bloomery smelting bought
 # inputs, C3b).

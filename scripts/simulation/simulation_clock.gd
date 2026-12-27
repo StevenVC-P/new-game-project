@@ -8,7 +8,10 @@ const DEFAULT_DAY_SECONDS_AT_1X: float = 2.0
 var speed_options: Array[Dictionary] = [
 	{"label": "1x", "multiplier": 1.0},
 	{"label": "3x", "multiplier": 3.0},
-	{"label": "10x", "multiplier": 10.0}
+	{"label": "10x", "multiplier": 10.0},
+	# For the later ages, when a town answers most things by its laws and keepers: a year in 24 seconds. Where the days
+	# take longer than that to live, the clock goes as fast as it can.
+	{"label": "30x", "multiplier": 30.0}
 ]
 var day_seconds_at_1x: float = DEFAULT_DAY_SECONDS_AT_1X
 var speed_index: int = 0
@@ -66,4 +69,4 @@ func get_speed_label() -> String:
 	return option["label"] as String
 
 func get_controls_text() -> String:
-	return "Space pause, 1/2/3 speed"
+	return "Space pause, 1/2/3/4 speed"

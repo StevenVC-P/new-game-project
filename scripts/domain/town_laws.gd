@@ -321,15 +321,15 @@ static func act(city: City, option: Dictionary) -> void:
 		"strike": strike(city, str(option.get("law", "")))
 		"keeper": set_keeper(city, str(option.get("law", "")), int(option.get("household", -1)))
 
-# The law a leader who asks everyone would make, "" for none.
-static func get_best(city: City) -> String:
+# The law a leader who asks everyone would make, "" for none; one with beliefs of its own weighs those too.
+static func get_best(city: City, beliefs: Dictionary = {}) -> String:
 	var asked: Dictionary = city.laws.get("asked", {})
 	if asked.is_empty():
 		return ""
 	var best: String = ""
 	var most: float = 0.0
 	for id: String in get_proposals(city, str(asked["why"])):
-		var support: float = get_support(city, id)
+		var support: float = get_support(city, id) + TownRule.will(beliefs, LAWS[id]["felt"])
 		if support > most:
 			best = id
 			most = support

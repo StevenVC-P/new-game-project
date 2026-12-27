@@ -130,6 +130,16 @@ static func swear(city: City, by_leader: bool = true) -> void:
 	city.settlement.record("charter", "%s swore their charter: %s" % ["The founders" if by_leader else "Unled, the founders", " ".join(vows)])
 
 # Those who care about an aim feel what becomes of it; the rest a little (`others`).
+# A town older than the player's hand on it (TakenTown) already lives by what its families feel most for.
+static func hold_already(city: City) -> void:
+	if not is_on(city) or is_sworn(city) or city.households.is_empty():
+		return
+	for id: String in get_offers(city, EconomyBalance.CHARTER_LEAST):
+		add_aim(city, id)
+	city.charter["sworn"] = city.construction.day
+	city.charter["asked"] = city.construction.day
+	city.charter["start"] = take_figures(city)
+
 static func feel(city: City, id: String, by: float, others: float, why: String) -> void:
 	for household: Household in city.households:
 		var feeling: float = get_feeling(household, id)
@@ -258,6 +268,8 @@ static func judge(city: City) -> void:
 		var id: String = str(aim["id"])
 		var found: Dictionary = read(city, id)
 		var words: String = str(AIMS[id]["words"])
+		aim["years"] = int(aim.get("years", 0)) + 1
+		aim["held"] = int(aim.get("held", 0)) + int(bool(found["kept"]))
 		if bool(found["kept"]):
 			aim["kept"] = int(aim["kept"]) + 1
 			aim["broken"] = 0

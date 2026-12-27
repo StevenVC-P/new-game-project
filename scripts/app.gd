@@ -81,6 +81,7 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		game.world_seed = int(replay["world_seed"])
 		game.pending_replay = replay
 	game.menu_requested.connect(open_menu)
+	game.telling_requested.connect(open_telling)
 	game.autosave_due.connect(autosave)
 	game.load_failed.connect(on_load_failed)
 	game.action_taken.connect(sound.note_action)
@@ -132,7 +133,12 @@ func open_menu() -> void:
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	menu.suggested_save_name = suggested_save_name()
 	refresh_town_rules()
+	menu.telling = RealmTelling.tell(game.get_player_towns())
 	menu.show_pause()
+
+func open_telling() -> void:
+	open_menu()
+	menu.show_telling(resume)
 
 func refresh_town_rules() -> void:
 	var town: City = game.get_town_in_hand()

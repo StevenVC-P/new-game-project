@@ -18,6 +18,8 @@ static func turn_on(city: City) -> void:
 	DaughterTown.turn_on(city)
 	ForeignAffairs.turn_on(city)
 	TradeLands.turn_on(city)
+	if not city.has_meta("no_living_world"):
+		WorldTowns.turn_on(city)
 	FamilyMarket.turn_on(city)
 	if not city.has_meta("no_mood"):
 		TownMood.turn_on(city)

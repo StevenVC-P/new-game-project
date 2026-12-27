@@ -41,6 +41,7 @@ func run() -> void:
 		view.reset_camera()
 		await settle(town, [["e", 700], ["n", 400], ["s", 250], ["n", 60]])
 		await shot("%s_four" % label)
+		await burn(town, label)
 		await raise_works(town, label)
 		if label == "river":
 			var many: Array = []
@@ -53,6 +54,20 @@ func run() -> void:
 			await measure("great city")
 	terrain.wait_for_tasks()
 	quit()
+
+# A quarter with a fire still smoking, then the same ground half a year on.
+func burn(town: City, label: String) -> void:
+	var quarter: Dictionary = town.quarters["list"][0]
+	quarter["burnt"] = {"day": town.construction.day, "homes": 90, "share": 0.13}
+	view.quarters_layer.finish_now()
+	await shot("%s_fire" % label)
+	view.focus_on(view.quarters_layer.shown_plan.centers[0] * TownMapStyle.TILE, 1.8)
+	await shot("%s_fire_near" % label)
+	quarter["burnt"]["day"] = town.construction.day - 150
+	view.quarters_layer.finish_now()
+	await shot("%s_fire_later" % label)
+	quarter.erase("burnt")
+	view.reset_camera()
 
 # The great works on a town of eight quarters: finished, then half built, then a quarter with fever.
 func raise_works(town: City, label: String) -> void:

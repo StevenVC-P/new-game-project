@@ -73,6 +73,8 @@ class Settlement:
 	var region_id: int = -1
 	# -1 for independent settlements.
 	var kingdom_id: int = -1
+	# Founded since the game began (WorldTowns.found), so not part of the world its seed makes.
+	var is_new: bool = false
 
 class Road:
 	var id: int = -1
