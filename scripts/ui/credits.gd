@@ -5,7 +5,7 @@ extends RefCounted
 # always those of the version the game was built on.
 
 const MADE: Array[String] = [
-	"The maps, sounds and music were made for the game by programs written for it. The painted scenes were made with an AI picture model (FLUX.2 klein 4B, by Black Forest Labs, under the Apache 2.0 licence). Large parts of the game were written with the help of AI.",
+	"The maps and the plain signals were made for the game by programs written for it. The music was made with an AI music model (ACE-Step 1.5, under the MIT licence), and the countryside, the town and most other sounds with an AI sound model (Stable Audio 3 small, by Stability AI, under its community licence). The painted scenes were made with an AI picture model (FLUX.2 klein 4B, by Black Forest Labs, under the Apache 2.0 licence). Large parts of the game were written with the help of AI.",
 	"It runs on the Godot Engine, made by Juan Linietsky, Ariel Manzur and its contributors, and given freely to everyone.",
 ]
 
