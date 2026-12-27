@@ -111,6 +111,10 @@ static func get_card_lines(city: City, household: Household) -> Array[String]:
 			lines.append("On the other side, of %s." % name_home(city, other))
 	elif is_founder(city, household.id):
 		lines.append("It came with the founders.")
+	# As people there would say when: "in the year of the fire", where that year has a name.
+	var when: String = YearNames.tell_when(city, int(get_homes(city)[household.id][BEGAN]))
+	if when != "" and not is_founder(city, household.id):
+		lines.append(("It set up house %s." if not forebears.is_empty() else "It came to the town %s.") % when)
 	var children: Array[int] = get_children(city, household.id)
 	if not children.is_empty():
 		var named: Array = children.slice(0, 4).map(func(id: int) -> String: return name_home(city, id) + ("" if int(get_homes(city)[id][GONE]) < 0 else " (gone)"))

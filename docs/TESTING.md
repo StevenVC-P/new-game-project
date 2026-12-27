@@ -44,6 +44,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Values in a fight, trust, pay, kinds of band, tribute, fighting traditions, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/war_culture_validation.gd
 
+# What a town calls its years: by what happened and by what its families hold dear, no name twice, with a picture each
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/year_names_validation.gd
+
 # Every people to lead and every size of town has its painted scene, of one shape
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/scene_pictures_validation.gd
 

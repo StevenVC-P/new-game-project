@@ -8,6 +8,7 @@ extends RefCounted
 #
 # Saved in City.year_tale: "start" (the figures when the year began), "made" ({good: {family id: units}}),
 # "did" ({what the player's decisions came to: times}), "past" ([{year, lines}], oldest first),
+# "called" on a year of "past" is what the town remembers it by (YearNames),
 # "last_made" ({good: units}, the year before) and "read" (whether the latest has been put away).
 
 const SWITCH: String = "year_tale"
@@ -79,7 +80,12 @@ static func advance_day(city: City) -> void:
 	# A town that took this up late in a year has too little of it to tell.
 	if day - int(city.year_tale["start"]["day"]) >= Calendar.DAYS_PER_YEAR / 2:
 		var past: Array = city.year_tale.get("past", [])
-		past.append({"year": day / Calendar.DAYS_PER_YEAR, "lines": tell(city)})
+		var entry: Dictionary = {"year": day / Calendar.DAYS_PER_YEAR, "lines": tell(city)}
+		var now: Dictionary = take_figures(city)
+		var called: Dictionary = YearNames.name_year(city, int(city.year_tale["start"]["day"]), int(now["deaths"]) - int(city.year_tale["start"]["deaths"]), int(city.year_tale["start"]["people"]), YearNames.get_used(city))
+		if not called.is_empty():
+			entry["called"] = called
+		past.append(entry)
 		city.year_tale["past"] = past
 		city.year_tale["read"] = false
 		var totals: Dictionary = {}
@@ -235,12 +241,20 @@ static func get_card(city: City) -> Dictionary:
 	var past: Array = city.year_tale.get("past", [])
 	if past.is_empty() or bool(city.year_tale.get("read", true)) or not is_on(city):
 		return {}
-	return {"title": "What year %d came to" % int(past[-1]["year"]), "lines": past[-1]["lines"], "buttons": [{"text": "Put it away", "action": {"action": "year_tale"}}]}
+	return {"title": "What year %d came to" % int(past[-1]["year"]), "called": past[-1].get("called", {}), "lines": describe_name(past[-1]) + past[-1]["lines"], "buttons": [{"text": "Put it away", "action": {"action": "year_tale"}}]}
+
+# How the town will speak of the year, and what happened to make it so.
+static func describe_name(entry: Dictionary) -> Array:
+	var called: Dictionary = entry.get("called", {})
+	return [] if called.is_empty() else ["They will call it %s. %s" % [called["name"], called["event"]]]
 
 static func get_past(city: City) -> Array:
 	var blocks: Array = []
 	var past: Array = city.year_tale.get("past", []).duplicate()
 	past.reverse()
 	for entry: Dictionary in past:
-		blocks.append({"kind": "card", "title": "Year %d" % int(entry["year"]), "tag": "", "lines": [], "muted": entry["lines"]})
+		var called: Dictionary = entry.get("called", {})
+		if not called.is_empty():
+			blocks.append({"kind": "picture", "name": YearNames.get_scene(called)})
+		blocks.append({"kind": "card", "title": "Year %d%s" % [int(entry["year"]), "" if called.is_empty() else ", " + str(called["name"])], "tag": "", "lines": [] if called.is_empty() else [called["event"]], "muted": entry["lines"]})
 	return blocks

@@ -14,6 +14,7 @@ const CHAPTERS: Array[Array] = [[3, "The first years"], [10, "Putting down roots
 const LATER: int = 30
 const EVENTS_MOST: int = 5
 const FAMILIES_MOST: int = 4
+const YEARS_MOST: int = 8
 # How much each kind of event matters to the story, by the start of its key in the chronicle (SettlementStage.record).
 # The longest that fits counts; the rest are everyday.
 const WEIGHTS: Dictionary = {
@@ -41,7 +42,7 @@ static func tell(towns: Array[City]) -> Array[Dictionary]:
 	var told: Array[Dictionary] = [{"heading": "The telling of %s" % seat.name, "lines": [describe_span(seat)]}]
 	told.append({"heading": "How it began", "lines": get_beginning(seat)})
 	told.append_array(get_chapters(seat))
-	for part: Array in [["What they swore", get_charter(seat)], ["The families who made it", get_families(seat)], ["What it cost", get_cost(seat)], ["The other towns", get_others(towns.slice(1))], ["What is left of the founders", get_legacy(seat)]]:
+	for part: Array in [["What they swore", get_charter(seat)], ["The years they speak of", YearNames.get_remembered(seat, YEARS_MOST)], ["The families who made it", get_families(seat)], ["What it cost", get_cost(seat)], ["The other towns", get_others(towns.slice(1))], ["What is left of the founders", get_legacy(seat)]]:
 		if not (part[1] as Array).is_empty():
 			told.append({"heading": part[0], "lines": part[1]})
 	return told

@@ -35,6 +35,8 @@ static func add_the_year(city: City, blocks: Array) -> void:
 		blocks.append(echoes)
 	var tale: Dictionary = YearTale.get_card(city)
 	if not tale.is_empty():
+		if not (tale["called"] as Dictionary).is_empty():
+			blocks.append({"kind": "picture", "name": YearNames.get_scene(tale["called"])})
 		blocks.append(SidebarDecisions.shape({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]}, "The rest of the year"))
 
 static func add_attention(context: Dictionary, blocks: Array) -> void:
