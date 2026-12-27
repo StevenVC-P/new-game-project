@@ -118,9 +118,23 @@ func get_village_conditions() -> Dictionary:
 		"winter": winters_survived > 0,
 	}
 
-# "Year 2, autumn": years counted from the founding.
-static func format_entry_time(entry: Dictionary) -> String:
-	return "Year %d, %s" % [maxi(0, int(entry["day"]) - 1) / Calendar.DAYS_PER_YEAR + 1, SEASON_NAMES[clampi(int(entry.get("season", 0)), 0, 3)]]
+# "Year 2, autumn": years as the calendar turns them, counted from the one the town was founded in.
+static func format_entry_time(town: City, entry: Dictionary) -> String:
+	return "Year %d, %s" % [get_date(town, int(entry["day"]))["year"], SEASON_NAMES[clampi(int(entry.get("season", 0)), 0, 3)]]
+
+# The calendar's date for a day counted from the founding: the top bar's date, not the town's own count, is the one the
+# player reads, and a town is founded some days into its first spring.
+static func get_date(town: City, day: int) -> Dictionary:
+	var founded_on: int = posmod(town.get_day_of_year() - town.construction.day - 1, Calendar.DAYS_PER_YEAR)
+	var days: int = founded_on + maxi(0, day)
+	var day_of_year: int = days % Calendar.DAYS_PER_YEAR
+	return {"year": days / Calendar.DAYS_PER_YEAR + 1, "season": day_of_year / Calendar.DAYS_PER_MONTH / 3, "month": day_of_year / Calendar.DAYS_PER_MONTH + 1, "day": day_of_year % Calendar.DAYS_PER_MONTH + 1}
+
+# "spring, month 1, day 22", as the top bar has it; the year too when it isn't this one.
+static func format_day(town: City, day: int) -> String:
+	var date: Dictionary = get_date(town, day)
+	var year: int = int(get_date(town, town.construction.day)["year"])
+	return "%s, month %d, day %d%s" % [SEASON_NAMES[int(date["season"])], date["month"], date["day"], "" if int(date["year"]) == year else ", year %d" % date["year"]]
 
 # "Hamlet", or "A declining village" for a village shrunk below village size.
 func get_title() -> String:
@@ -146,7 +160,7 @@ func get_display_lines(with_title: bool = true) -> Array[String]:
 		lines.append("Village: %s winter  %s households %d/%d" % [tick(met["winter"]), tick(met["households"]), households, VILLAGE_HOUSEHOLDS])
 		lines.append("%s a family formed  %s a stable season" % [tick(met["new_family"]), tick(met["stable_season"])])
 	for entry: Dictionary in chronicle.slice(maxi(0, chronicle.size() - CHRONICLE_SHOWN)):
-		lines.append("%s: %s" % [format_entry_time(entry), entry["text"]])
+		lines.append("%s: %s" % [format_entry_time(city, entry), entry["text"]])
 	return lines
 
 static func tick(met: bool) -> String:
@@ -156,5 +170,5 @@ static func tick(met: bool) -> String:
 func get_chronicle_lines() -> Array[String]:
 	var lines: Array[String] = []
 	for entry: Dictionary in chronicle:
-		lines.append("%s: %s" % [format_entry_time(entry), entry["text"]])
+		lines.append("%s: %s" % [format_entry_time(city, entry), entry["text"]])
 	return lines

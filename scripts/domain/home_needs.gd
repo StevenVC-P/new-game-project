@@ -18,8 +18,8 @@ extends RefCounted
 
 const PREFIX: String = "home:"
 const NAMES: Dictionary = {
-	"table": "Table", "light": "Light", "washing": "Washing", "comfort": "Comfort",
-	"treats": "Treats", "beauty": "Beauty", "learning": "Learning",
+	"table": "A well-laid table", "light": "Light after dark", "washing": "Soap and washing", "comfort": "Comfortable rooms",
+	"treats": "Drink and sweet things", "beauty": "Fine things to look at", "learning": "Books and learning",
 }
 
 static func is_on(city: City) -> bool:

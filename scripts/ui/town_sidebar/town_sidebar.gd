@@ -94,7 +94,9 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 		dirty = true
 	if city != null and focused_household_id >= 0 and city.get_household_by_id(focused_household_id) == null:
 		focused_household_id = -1
-	footer_blocks = new_footer
+	if said != "" and city != null and absi(city.construction.day - said_day) > SAID_DAYS:
+		said = ""
+	footer_blocks = ([{"kind": "text", "text": said, "tone": SP.TONE_GOOD}] if said != "" and city == said_city else []) + new_footer
 	if city != null:
 		# What the player did shows at once. What only the passing days changed is made up a little a frame.
 		if dirty or size.x != built_width:
@@ -129,6 +131,8 @@ func show_tab(id: String) -> void:
 	if get_tab_index(id) < 0 or id == tab:
 		return
 	tab = id
+	# A page opens at its top.
+	scroll_by_tab[tab] = 0.0
 	dirty = true
 	dragging_thumb = false
 
@@ -139,6 +143,18 @@ func cycle_tab(step: int) -> void:
 func focus_household(household_id: int) -> void:
 	focused_household_id = household_id
 	dirty = true
+
+# What the last press did (SidebarAnswerNote), at the foot of the panel until the next press or some days pass.
+const SAID_DAYS: int = 10
+var said: String = ""
+var said_day: int = 0
+var said_city: City = null
+var pressed_text: String = ""
+
+func say(text: String) -> void:
+	said = text
+	said_city = context.get("city")
+	said_day = said_city.construction.day if said_city != null else 0
 
 func expand_all(open: bool) -> void:
 	rebuild()
@@ -318,6 +334,7 @@ func click(point: Vector2) -> Dictionary:
 		handle_mouse_motion(point + position)
 		return {"action": ""}
 	var action: Dictionary = {}
+	pressed_text = SP.get_pressed_text(footer_prims, point) if point.y >= get_view_bottom() else SP.get_pressed_text(prims, point + Vector2(0.0, get_scroll()))
 	if point.y >= get_view_bottom():
 		action = SP.hit_test(footer_prims, point)
 	else:
@@ -385,8 +402,9 @@ func draw_header() -> void:
 		var active: bool = id == tab
 		# Where the first year's guide would send the player next.
 		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
-			draw_rect(rect.grow(-3.0), Color(SP.tone_color(SP.TONE_GOOD), 0.18))
-			draw_rect(rect.grow(-3.0), SP.tone_color(SP.TONE_GOOD), false, 1.5)
+			# A small pointer, not an outline: an outline reads as the page that is open.
+			var tip: Vector2 = Vector2(rect.get_center().x, HEADER_HEIGHT - 9.0)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5.0, 6.0), tip + Vector2(5.0, 6.0)]), SP.tone_color(SP.TONE_GOOD))
 		if rect.has_point(hover) and not active:
 			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.04))
 		var title: String = get_tabs()[index]["title"]

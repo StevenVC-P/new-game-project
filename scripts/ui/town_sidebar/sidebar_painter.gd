@@ -31,6 +31,7 @@ const BODY_LINE: float = 18.0
 const SMALL_LINE: float = 15.0
 const BUTTON_HEIGHT: float = 26.0
 const BUTTON_GAP: float = 5.0
+const STEP_WIDTH: float = 30.0
 const BUTTON_LINE: float = 16.0
 const CARD_PADDING: float = 10.0
 const CARD_ACCENT: float = 3.0
@@ -169,6 +170,8 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		if open:
 			for line: String in more["lines"]:
 				cy = add_wrapped(content, line, inner_x + 10.0, cy, inner_width - 10.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
+	if block.has("steppers"):
+		cy = layout_steppers(content, block["steppers"], inner_x, cy + 4.0, inner_width)
 	var buttons: Array = block.get("buttons", [])
 	if not buttons.is_empty():
 		cy = layout_buttons(content, buttons, int(block.get("columns", 1)), inner_x, cy + 4.0, inner_width)
@@ -228,6 +231,19 @@ func layout_buttons(prims: Array, items: Array, columns: int, x: float, y: float
 			prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "label": wrapped[column][0], "detail": wrapped[column][1], "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
 		y += height + BUTTON_GAP
 	return y - BUTTON_GAP + 2.0 if not items.is_empty() else y
+
+# A figure to a row, with its own - and + beside it: {"label", "value", "less", "more"} (actions).
+func layout_steppers(prims: Array, steppers: Array, x: float, y: float, width: float) -> float:
+	for stepper: Dictionary in steppers:
+		var value_width: float = 48.0
+		var plus: Rect2 = Rect2(x + width - STEP_WIDTH, y, STEP_WIDTH, BUTTON_HEIGHT)
+		var minus: Rect2 = Rect2(plus.position.x - value_width - STEP_WIDTH, y, STEP_WIDTH, BUTTON_HEIGHT)
+		prims.append({"p": "text", "pos": Vector2(x, y + 17.0), "text": str(stepper["label"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": minus.position.x - x - 6.0})
+		prims.append({"p": "text", "pos": Vector2(minus.end.x, y + 17.0), "text": str(stepper["value"]), "size": BODY_SIZE - 1, "color": COLOR_TITLE, "width": value_width, "align": HORIZONTAL_ALIGNMENT_CENTER})
+		for side: Array in [[minus, "-", stepper["less"]], [plus, "+", stepper["more"]]]:
+			prims.append({"p": "hit", "rect": side[0], "action": side[2], "style": "button", "text": side[1], "label": PackedStringArray([side[1]]), "detail": PackedStringArray(), "active": false, "toggle": false, "enabled": true})
+		y += BUTTON_HEIGHT + BUTTON_GAP
+	return y
 
 func layout_expander(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary) -> float:
 	var id: String = str(block["id"])
@@ -398,6 +414,13 @@ static func draw_chevron(canvas: CanvasItem, center: Vector2, open: bool, color:
 		canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-2.5, -4.5), center + Vector2(3.5, 0.0), center + Vector2(-2.5, 4.5)]), color)
 
 # The action of the last hit under `point` (in layout coordinates), or {}.
+# The words on the button under a point, "" where there is none.
+static func get_pressed_text(prims: Array, point: Vector2) -> String:
+	for index in range(prims.size() - 1, -1, -1):
+		if str(prims[index]["p"]) == "hit" and (prims[index]["rect"] as Rect2).has_point(point):
+			return str(prims[index].get("text", "")) if prims[index].get("enabled", true) else ""
+	return ""
+
 static func hit_test(prims: Array, point: Vector2) -> Dictionary:
 	for index in range(prims.size() - 1, -1, -1):
 		var prim: Dictionary = prims[index]

@@ -127,8 +127,8 @@ static func get_commission_blocks(city: City) -> Array:
 			# No clear ground there: the player can commission it and open the land (C2c).
 			var to_fell: int = TownLandOpening.count_offer(city, work, area) if count == 0 else 0
 			opens = opens or to_fell > 0
-			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else str(count)], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
-		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "Each area's number is its clear sites today."]
+			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else TownPetitions.plural(count, "site", "sites")], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
+		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "A site is a place clear enough to build on today."]
 		if opens:
 			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
@@ -211,7 +211,8 @@ static func get_tool_row(city: City, id: String, display_name: String, tool: Str
 	var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
 	var ready: bool = city.construction.can_supply(cost)
 	var row: Dictionary = {"kind": "row", "label": display_name, "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
-	if TOOL_KEYS.has(id):
+	# Where families build for themselves the numbers set the clock's speed.
+	if TOOL_KEYS.has(id) and not (city.influence.enabled and str(TOOL_KEYS[id]).is_valid_int()):
 		row["key"] = TOOL_KEYS[id]
 	return row
 

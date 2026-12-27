@@ -25,10 +25,15 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(everyone)
 	var is_city: bool = TownQuarters.get_families(city) > 0
 	blocks.append({"kind": "heading", "text": "Families of the old town" if is_city else "Families", "note": "%d families" % city.households.size()})
-	var summary: Array[String] = ["%d content" % content, "%d wanting something" % wanting]
+	# Only what is so: "0 content, 0 wanting something" told a new player their town was miserable.
+	var summary: Array[String] = []
+	if content > 0:
+		summary.append("%d content" % content)
+	if wanting > 0:
+		summary.append("%d with something they want of life here" % wanting)
 	if leaving > 0:
 		summary.append("%d thinking of leaving" % leaving)
-	blocks.append({"kind": "text", "text": ", ".join(summary) + ".", "muted": true})
+	blocks.append({"kind": "text", "text": ", ".join(summary) + "." if not summary.is_empty() else "All still finding their feet: none has settled, and none thinks of leaving.", "muted": true})
 	if HomeLadder.is_on(city):
 		blocks.append({"kind": "text", "text": "A home climbs a rung after a season with all it needs, and slips back after a season without.", "muted": true})
 	if is_city:

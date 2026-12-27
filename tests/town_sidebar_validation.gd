@@ -274,10 +274,13 @@ func test_shortcuts(main: Node2D) -> void:
 	town.influence.enabled = true
 	for tool: String in SidebarPlanningPage.TOOL_KEYS.keys():
 		var key: String = SidebarPlanningPage.TOOL_KEYS[tool]
+		# The numbers pick buildings only in a town the player builds; elsewhere they set the speed.
+		town.influence.enabled = not key.is_valid_int()
 		var keycode: int = (KEY_0 + int(key)) if key.is_valid_int() else (KEY_A + key.unicode_at(0) - "A".unicode_at(0))
 		main.is_placing_building = false
 		_key(main, keycode)
 		_check(main.is_placing_building and main.selected_building_type == tool, "key %s should pick up %s, got %s" % [key, tool, main.selected_building_type])
+	town.influence.enabled = true
 	# Commissioned commons (C2b): with commissions on, T and O pick up nothing and a click with a commons
 	# tool places nothing; the other keys are as before.
 	town.set_meta(TownCommissions.META, true)

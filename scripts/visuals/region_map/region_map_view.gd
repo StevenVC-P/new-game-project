@@ -109,6 +109,12 @@ var selected_city: int = -1
 var pending_tile: Vector2i = Vector2i(-1, -1)
 var founding_active: bool = false
 var founding_sites: Array[Vector2i] = []
+# Good places to found (FirstSites): {"tile", "name"}.
+var flagged_sites: Array = []
+
+func set_flagged_sites(sites: Array) -> void:
+	flagged_sites = sites
+	overlay_layer.queue_redraw()
 var exclusion_radius_tiles: float = 24.0
 var catchment_radius_tiles: float = 7.0
 

@@ -150,6 +150,22 @@ func set_city(town: City) -> void:
 	for layer: TownMapLayer in layers:
 		layer.rebuild()
 	reset_camera()
+	look_at_homes()
+
+# A young town is a few roofs on a wide map: it opens near enough to see them. A larger one opens whole.
+func look_at_homes() -> void:
+	if city == null or city.logistics.stockpile_tile.x < 0 or city.buildings.size() > YOUNG_TOWN_BUILDINGS or screen_rect.size.x <= 0.0:
+		return
+	var around: Rect2 = Rect2(Vector2(city.logistics.stockpile_tile), Vector2(TownLogistics.STOCKPILE_SIZE))
+	for building: Building in city.buildings:
+		around = around.expand(Vector2(building.tile)).expand(Vector2(building.tile + building.size))
+	around = around.grow(YOUNG_TOWN_MARGIN)
+	var near: float = minf(screen_rect.size.x / (around.size.x * TownMapStyle.TILE), screen_rect.size.y / (around.size.y * TownMapStyle.TILE))
+	focus_on(around.get_center() * TownMapStyle.TILE, clampf(near, min_zoom(), min_zoom() * YOUNG_TOWN_NEAREST))
+
+const YOUNG_TOWN_BUILDINGS: int = 80
+const YOUNG_TOWN_MARGIN: float = 6.0
+const YOUNG_TOWN_NEAREST: float = 2.2
 
 # The map lens to show, "" for none (docs/TOWN_MAP.md, Lenses). The lens layer reads the town
 # when the lens changes, and again once a day or when the land changes, while it is on.

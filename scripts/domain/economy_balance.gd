@@ -252,7 +252,7 @@ const GLUT_LEAST: float = 0.15
 # --- Charter (TownCharter): the aims a town swears to, and what keeping or breaking them does to trust ---
 # The woods the charter speaks of: so many tiles each way from the first store.
 const CHARTER_WOODS_REACH: int = 14
-const CHARTER_OFFERS: int = 5
+const CHARTER_OFFERS: int = 6
 const CHARTER_LEAST: int = 2
 const CHARTER_MOST_AT_FIRST: int = 3
 const CHARTER_MOST: int = 5

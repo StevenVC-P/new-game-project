@@ -642,7 +642,8 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 			continue
 		if kind == "" or building.assigned_household_id < 0 or building.peak_land_yield < FAILING_MIN_PEAK:
 			continue
-		var now: float = city.land.get_reach_factor(building)
+		# What its own land would give: felling woods the player marked farther off is a choice, not the trees giving out.
+		var now: float = city.land.get_reach_factor(building) if kind != TownLand.TIMBER else city.land.get_land_factor_at(building.type, building.tile, building.size) * city.land.get_stock(TownLand.TIMBER)
 		if now <= building.peak_land_yield * FAILING_SHARE:
 			var row: Array = failing.get(kind, [0, 0.0, 0.0, 0])
 			row[0] = int(row[0]) + 1
@@ -990,7 +991,7 @@ static func get_fuel_card(city: City) -> Dictionary:
 	var lines: Array = []
 	if cold > 0:
 		lines.append("%d famil%s no firewood. A cold hearth costs working days, and hardship builds." % [cold, "y has" if cold == 1 else "ies have"])
-	lines.append("The hearths will burn about %d wood in the coming season; the store holds %d." % [roundi(need), wood])
+	lines.append("The hearths will burn about %d wood in the coming season; the town holds %d, the common store's and the families' together." % [roundi(need), wood])
 	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
 	lines.append("No one cuts wood." if makers == 0 else "%d famil%s cut wood; building and toolmaking use it too." % [makers, "y" if makers == 1 else "ies"])
 	var buttons: Array = []
