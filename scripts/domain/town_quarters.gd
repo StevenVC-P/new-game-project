@@ -454,6 +454,42 @@ static func settle(city: City, household: Household) -> bool:
 	fold(city, household, get_roomiest(city), str(FAMILY_TRADES.get(household.family_trade, "crafts")))
 	return true
 
+# --- Out of the old town ----------------------------------------------------------------------------------------------
+
+# The first ground grows crowded, and families go to the quarters: first those with no workplace to leave, then the
+# newest of a trade the old town has plenty of. Nobody goes who holds an office, or the only knowledge of a craft's way.
+static func leave_old_town(city: City) -> Array[Household]:
+	var gone: Array[Household] = []
+	var over: int = city.households.size() - EconomyBalance.QUARTER_CORE_MOST
+	if not is_open(city) or over <= 0:
+		return gone
+	var trades: Dictionary = {}
+	var movers: Array = []
+	for household: Household in city.households:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		var livelihood: String = get_livelihood(city, household)
+		trades[livelihood] = int(trades.get(livelihood, 0)) + 1
+		if not is_needed(city, household):
+			movers.append([0 if holding == null else 1, -household.id, household, livelihood])
+	movers.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	for mover: Array in movers:
+		if gone.size() >= ceili(over / EconomyBalance.QUARTER_CORE_LEAVES):
+			break
+		if mover[0] == 1 and int(trades[mover[3]]) <= EconomyBalance.QUARTER_CORE_SAME:
+			continue
+		trades[mover[3]] -= 1
+		gone.append(mover[2])
+	for household: Household in gone:
+		var quarter: Dictionary = get_roomiest(city)
+		city.settlement.record("moved_out", "%s and others began to leave the crowded old town for %s" % [FamilyNames.get_full(city, household), quarter["name"]])
+		fold(city, household, quarter)
+	return gone
+
+static func is_needed(city: City, household: Household) -> bool:
+	if household == TownRegard.get_speaker(city) or household == TownSteward.get_keeper(city) or not CraftWays.get_held(city, household).is_empty():
+		return true
+	return TownLaws.get_book(city).any(func(law: Dictionary) -> bool: return int(law["keeper"]) == household.id) or GreatWorks.get_list(city).any(func(work: Dictionary) -> bool: return not GreatWorks.is_done(work) and int(work["master"]) == household.id)
+
 static func get_newest(city: City) -> Dictionary:
 	return get_list(city).back()
 

@@ -22,6 +22,7 @@ static func advance_month(city: City) -> void:
 		city.quarters["waiting"] = 0
 	if not TownQuarters.is_open(city):
 		return
+	TownQuarters.leave_old_town(city)
 	var tale: Dictionary = {"born": 0, "died": 0, "wed": 0, "came": 0, "families_came": 0, "left": 0, "families_left": 0, "moved": 0, "homes": 0, "made": {}, "used": {}, "spoiled": 0.0}
 	var hauls: Dictionary = get_hauls(city)
 	var laws: Dictionary = TownLaws.get_factors(city)

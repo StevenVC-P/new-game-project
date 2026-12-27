@@ -205,3 +205,18 @@ func check_opening() -> void:
 	var before: int = TownQuarters.get_families(town)
 	QuarterLife.move_out(town, rng)
 	check(int(TownQuarters.count_quarter(next)["families"]) > 0 and TownQuarters.get_families(town) == before, "and those without a home move there")
+
+	# The old town past what it holds: the ones with least to leave go first, and everyone is still somewhere.
+	var crowded: City = make_town(EconomyBalance.QUARTER_CORE_MOST + 20)
+	TownQuarters.add(crowded, "e")
+	var people: int = TownQuarters.get_town_people(crowded)
+	var kept: Household = crowded.households[-1]
+	TownLaws.turn_on(crowded)
+	crowded.laws["book"] = [{"id": "night_watch", "day": 0, "after": "", "keeper": kept.id}]
+	var months: int = 0
+	while crowded.households.size() > EconomyBalance.QUARTER_CORE_MOST and months < 60:
+		TownQuarters.leave_old_town(crowded)
+		months += 1
+	check(crowded.households.size() == EconomyBalance.QUARTER_CORE_MOST and months > 3, "a crowded old town empties a little each month (%d months)" % months)
+	check(TownQuarters.get_town_people(crowded) == people, "nobody is lost on the way")
+	check(crowded.households.has(kept), "the captain of the watch stays")

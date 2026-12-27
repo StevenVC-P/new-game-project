@@ -2686,6 +2686,12 @@ const QUARTER_FULL: float = 0.85
 const QUARTER_ASKED_AT: int = 3
 # And families the first ground holds before anyone thinks of more: until then a couple waits for a home to be built.
 const QUARTER_CORE: int = 24
+# The most families the first ground holds in comfort once there are quarters. Past it, for every so many over, one a month
+# moves out. It also keeps the town's day quick, since every family of the first ground is lived out in full.
+const QUARTER_CORE_MOST: int = 48
+const QUARTER_CORE_LEAVES: float = 6.0
+# A family with its own workplace goes only where this many others in the first ground do its work.
+const QUARTER_CORE_SAME: int = 4
 # Days of a month over which its quarters live it.
 const QUARTER_DAYS: float = 25.0
 const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}

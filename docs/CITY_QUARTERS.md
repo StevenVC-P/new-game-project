@@ -21,6 +21,8 @@ A quarter holds its families by **livelihood** (fields, water, herds, woods, too
 
 Couples and newcomers the core has no home for. Until a side is opened they wait, as before. The player decides **which side opens and when**. Families decide the rest.
 
+Once there are quarters, the first ground holds 48 families in comfort. Past that a few a month move out: first those with no workplace, then the newest of a trade the old town has plenty of. Office-holders and the keepers of a craft's ways stay. So the families the player knows by name stay few enough to know.
+
 ## What limits a city
 
 - **Ground.** Fields spread outward as more families farm a side. What they grow is eaten by the haul home: most by cart, least by water. A town without a river or harbour stops growing far sooner than one with.
@@ -45,4 +47,4 @@ A quarter is counts, so where its homes stand is worked out for drawing only (`Q
 
 ## Next
 
-Families of the old town moving out (M4). Far towns kept as the same record (M5). Fire, fever, laws and great works: `LAWS.md`.
+Far towns kept as the same record (M5). Fire, fever, laws and great works: `LAWS.md`.
