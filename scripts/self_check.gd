@@ -156,4 +156,5 @@ func finish() -> void:
 	var file: FileAccess = FileAccess.open(folder.path_join("report.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "\t"))
 	file.close()
+	CrashRecord.end()
 	get_tree().quit(0 if report["ok"] else 1)

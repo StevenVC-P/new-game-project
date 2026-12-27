@@ -43,6 +43,9 @@ func _ready() -> void:
 		TownSound.set_volume(setting, menu.volumes[setting])
 	menu.pressed.connect(sound.play.bind("click"))
 	menu.volume_changed.connect(change_volume)
+	# A game run from the editor is stopped without closing as a matter of course.
+	if not OS.is_debug_build():
+		menu.crash_record = CrashRecord.begin()
 	menu.show_start()
 	if SelfCheck.is_asked():
 		var check: SelfCheck = SelfCheck.new()
@@ -199,6 +202,7 @@ func quit_to_start() -> void:
 
 func quit() -> void:
 	autosave()
+	CrashRecord.end()
 	get_tree().quit()
 
 # --- Saving --------------------------------------------------------------------------------------

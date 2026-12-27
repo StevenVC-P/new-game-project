@@ -44,6 +44,12 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Values in a fight, trust, pay, kinds of band, tribute, fighting traditions, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/war_culture_validation.gd
 
+# Saves of earlier versions (tests/old_saves, one a milestone, never replaced): each still loads, plays on and saves again
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/old_saves_validation.gd
+
+# What the game writes down when it stopped without closing, and the credits
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crash_record_validation.gd
+
 # Your own mint: striking from the community's metal, light coin and trust, belief, calling it in, two towns, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_mint_validation.gd
 

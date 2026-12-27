@@ -39,6 +39,8 @@ var in_game: bool = false
 var volumes: Dictionary = {}
 # The player's other settings (App), null where a tool shows the menu alone.
 var settings: GameSettings = null
+# What was written about a session that never closed (CrashRecord), "" when the last one did.
+var crash_record: String = ""
 var backdrop: ColorRect
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
@@ -88,6 +90,9 @@ func show_start() -> void:
 	load_button.disabled = latest.is_empty()
 	add_button("Settings", show_settings.bind(show_start))
 	add_button("Quit", quit_requested.emit)
+	if crash_record != "":
+		add_note("Last time the game stopped without closing. Your games are kept up to their last save. What it was doing is written down in a file on this computer; nothing has been sent anywhere.")
+		add_button("Show the file", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(crash_record)))
 	(new_button if latest.is_empty() else continue_button).grab_focus()
 
 func show_pause() -> void:
@@ -107,18 +112,24 @@ func show_pause() -> void:
 
 # The realm's story (RealmTelling.tell), to scroll through; `back` is where it was opened from.
 func show_telling(back: Callable) -> void:
-	open_page(BACKDROP_IN_GAME, back)
-	if telling.is_empty():
-		add_note("There is nothing to tell yet.")
+	show_parts(telling if not telling.is_empty() else [{"heading": "Your story so far", "lines": ["There is nothing to tell yet."]}], back)
+
+func show_credits(back: Callable) -> void:
+	show_parts(Credits.tell(), back)
+
+# A long piece in parts, [{heading, lines}], the first its title.
+func show_parts(parts: Array, back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title(str(parts[0]["heading"]))
+	add_note(" ".join(parts[0]["lines"]))
+	if parts.size() == 1:
 		add_button("Back", back).grab_focus()
 		return
-	add_title(str(telling[0]["heading"]))
-	add_note(" ".join(telling[0]["lines"]))
 	var page: RichTextLabel = RichTextLabel.new()
 	page.custom_minimum_size = Vector2(TELLING_SIZE.x, minf(TELLING_SIZE.y, get_viewport_rect().size.y - 260.0))
 	page.focus_mode = Control.FOCUS_ALL
 	page.add_theme_constant_override("line_separation", 4)
-	for part: Dictionary in telling.slice(1):
+	for part: Dictionary in parts.slice(1):
 		page.push_color(VisualStyle.COLOR_UI_TITLE)
 		page.push_font_size(19)
 		page.add_text(str(part["heading"]) + "\n")
@@ -145,6 +156,7 @@ func show_settings(back: Callable) -> void:
 		add_button("Window: %s" % ("the whole screen" if settings.full_screen else "a window"), func() -> void:
 			settings.set_full_screen(not settings.full_screen)
 			again.call())
+	add_button("Credits and licences", show_credits.bind(again))
 	add_button("Back", back)
 
 func show_sizes(back: Callable) -> void:

@@ -116,7 +116,7 @@ func play(world_seed: int) -> void:
 	founded = 0
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.world_seed = world_seed
-	var state: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes(from_path)) if from_path != "" else {}
+	var state: Dictionary = {} if from_path == "" else (SaveStore.new().read_state(from_path) if from_path.ends_with(".save") else bytes_to_var(FileAccess.get_file_as_bytes(from_path)))
 	if not state.is_empty():
 		main.world_seed = int(state["world_seed"])
 		main.use_authored_world = bool(state["authored_world"])
@@ -248,7 +248,8 @@ func live(world_seed: int) -> void:
 		if (day + 1) % Calendar.DAYS_PER_YEAR == 0:
 			report(main.world_calendar.get_elapsed_years(), world_seed)
 			if keep_at.has(str(main.world_calendar.get_elapsed_years())):
-				FileAccess.open("%s_%d" % [keep_path, main.world_calendar.get_elapsed_years()], FileAccess.WRITE).store_buffer(var_to_bytes(GameState.capture(main)))
+				var kept: String = "%s_%d" % [keep_path.get_file(), main.world_calendar.get_elapsed_years()]
+				SaveStore.new(keep_path.get_base_dir()).write(kept, GameState.describe(main, kept), GameState.capture(main))
 			if towns.all(func(town: City) -> bool: return town.households.is_empty()):
 				break
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
