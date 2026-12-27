@@ -27,8 +27,7 @@ const MAX_PROJECTS_PER_PASS: int = 3
 # The goods the community's asks and the wisdoms speak of (TownInfluence, GuidingWisdom).
 const ACTIVITIES: Array[String] = [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS]
 # The first three trades, by the good each makes. Their decisions keep these names (get_choice_key),
-# so the unknown in them is what it was before other trades could be chosen; the comparison can
-# leave families only these (meta "occupations_first_three").
+# so the unknown in them is what it was before other trades could be chosen.
 const PROPER_WORK: Dictionary = {"food": "farm", "wood": "woodcutter", "tools": "toolmaker"}
 
 # Seeing an essential shortage coming (get_shortage): how far ahead a family looks, and how much the
@@ -239,8 +238,6 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 		desire["score"] = float(desire["score"]) + get_noise(city, household, get_choice_key(occupation))
 		choices.append(desire)
 	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
-	if is_comfort_calling_faded(city) and not choices.is_empty():
-		count_fade_changed(city, household, "first_choice", choices[0]["occupation"], get_unfaded_best(choices))
 	if city.has_meta("trace_choices"):
 		record_choices(city, household, choices)
 	if city.social.enabled and not choices.is_empty() and contest_for_land(city, household, choices):
@@ -353,14 +350,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	var match_quality: String = household.get_match_quality(occupation)
 	if match_quality == CultureEffects.MATCH_GOOD:
 		# For work making what the town only goes without (wool), the calling yields to hunger fully,
-		# as that good's own need terms do (owner, 2026-11-02; is_comfort_calling_faded). Food, wood and
-		# tools keep half the calling's pull. "calling_faded" is what fading took away, so its effect on
-		# decisions can be counted.
-		var pull: float = prosperity
-		if is_comfort_calling_faded(city) and not essential:
-			pull = 1.0 - level
-			result["calling_faded"] = 3.0 * (prosperity - pull)
-		add(terms, 3.0 * pull, "it is the family's calling" + hard_times)
+		# as that good's own need terms do (owner, 2026-11-02). Food, wood and tools keep half the calling's pull.
+		add(terms, 3.0 * (prosperity if essential else 1.0 - level), "it is the family's calling" + hard_times)
 	elif match_quality == CultureEffects.MATCH_POOR:
 		add(terms, -2.0 * prosperity, "it is not the family's calling")
 	FoundingPreparation.add_prepared_term(household, occupation, prosperity, hard_times, terms)
@@ -609,10 +600,9 @@ static func get_food_coverage(city: City) -> float:
 	return coming / eats
 
 # Whether a family choosing its work judges the town's food by the coming months (survival
-# awareness), rather than by today's output against today's eating. The comparison can keep the
-# older term beside the survival term, as before 2026-11-01 (meta "hunger_counted_twice").
+# awareness), rather than by today's output against today's eating.
 static func weighs_food_ahead(city: City) -> bool:
-	return not city.has_meta("no_survival_awareness") and not city.has_meta("hunger_counted_twice")
+	return not city.has_meta("no_survival_awareness")
 
 # A workplace's output over the coming SURVIVAL_HORIZON_DAYS, in days of its average output: fields
 # follow the farming year and hunting its own seasons (EconomyBalance).
@@ -676,9 +666,8 @@ static func get_unmet_need(city: City, good: String) -> String:
 # not counted: a family judges by the store it can see. A good the town only goes without (wool for
 # clothing) is never an essential shortage.
 # Narrow by the owner's decision (2026-11-01): a deficit in a good the town does make (food grown,
-# but too little) is not this danger; families weigh it in choosing their work (get_hardship). The
-# comparison can count deficits too (meta "shortage_counts_deficits", what the first comparison
-# measured as "broad") or turn recognition off (meta "no_shortage_recognition").
+# but too little) is not this danger; families weigh it in choosing their work (get_hardship). A
+# comparison can turn recognition off (meta "no_shortage_recognition").
 static func get_shortage(city: City, good: String) -> float:
 	if city.has_meta("no_shortage_recognition"):
 		return 0.0
@@ -691,16 +680,13 @@ static func get_shortage(city: City, good: String) -> float:
 	# are ore and charcoal (C3b): a bloomery without them supplies itself.
 	if IronLine.is_line_good(good):
 		return 0.0
-	var making: float = 0.0
 	if count_producers(city, good) > 0:
-		if not city.has_meta("shortage_counts_deficits"):
-			return 0.0
-		making = get_expected_output(city, good) * SHORTAGE_HORIZON_DAYS
-	var ahead: float = EssentialsFirst.get_tool_foresight(city) if good == TownInfluence.ACTIVITY_TOOLS and making <= 0.0 else 0.0
+		return 0.0
+	var ahead: float = EssentialsFirst.get_tool_foresight(city) if good == TownInfluence.ACTIVITY_TOOLS else 0.0
 	var use: float = get_use(city, good, SHORTAGE_HORIZON_DAYS)
 	if use <= 0.0:
 		return ahead
-	return maxf(ahead, clampf(1.0 - (float(int(city.resources.get(good, 0))) + making) / use, 0.0, 1.0))
+	return maxf(ahead, clampf(1.0 - float(int(city.resources.get(good, 0))) / use, 0.0, 1.0))
 
 # How far the town is from food security, 0 (secure) to 1 (nothing in store or coming): its food
 # in store, in larders and coming from its work over the coming SURVIVAL_HORIZON_DAYS, against
@@ -1153,14 +1139,11 @@ static func get_spending_risk(city: City, cost: Dictionary, household: Household
 	return minf(1.5, risk)
 
 # The food the town's work really brings in a day (get_working_output) against what it eats: what
-# families weigh as "the town grows less food than it eats" or "plenty". Until 2026-11-01 it counted
-# every workplace standing or planned at full yield, empty ones included, and families saw plenty in
-# towns about to starve (docs/AUTONOMOUS_OCCUPATIONS.md); the comparison can restore that (meta
-# "food_ratio_counts_empty").
+# families weigh as "the town grows less food than it eats" or "plenty". Counting every workplace standing or
+# planned at full yield, empty ones included, families saw plenty in towns about to starve
+# (docs/AUTONOMOUS_OCCUPATIONS.md).
 static func get_food_ratio(city: City) -> float:
 	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
-	if city.has_meta("food_ratio_counts_empty"):
-		return get_expected_output(city, TownInfluence.ACTIVITY_FOOD) / eats
 	return get_working_output(city, TownInfluence.ACTIVITY_FOOD) / eats
 
 # What one worked workplace really brings in a day, as get_working_output counts it.
@@ -1415,10 +1398,6 @@ static func use_first_claim(city: City, household: Household, project: Construct
 # (BuildingTiers), in its order, so the first three keep their places.
 static func get_occupations(city: City) -> Array[String]:
 	var occupations: Array[String] = []
-	if city.has_meta("occupations_first_three"):
-		for activity: String in ACTIVITIES:
-			occupations.append(PROPER_WORK[activity])
-		return occupations
 	# Comparison only: trades left out, to tell their effects apart (meta "occupations_left_out"),
 	# for the whole game or until a day (meta "occupations_left_out_until").
 	var left_out: Array = city.get_meta("occupations_left_out", [])
@@ -1448,35 +1427,6 @@ static func record_choices(city: City, household: Household, choices: Array[Dict
 	for choice: Dictionary in choices.slice(0, 4):
 		ranked.append({"occupation": choice["occupation"], "score": snappedf(float(choice["score"]), 0.01), "for": get_reasons(choice["terms"], true, 4), "against": get_reasons(choice["terms"], false, 2)})
 	(city.get_meta("trace_choices") as Array).append({"day": city.construction.day, "household": household.id, "hardship": snappedf(float(get_hardship(city, household)["level"]), 0.01), "coverage": snappedf(get_food_coverage(city), 0.01), "ratio": snappedf(get_food_ratio(city), 0.01), "ranked": ranked})
-
-# Whether a calling for work the town only goes without fades fully with hunger (the default since
-# 2026-11-02). Meta "comfort_calling_kept" restores the old rule, half the pull surviving, for comparison.
-static func is_comfort_calling_faded(city: City) -> bool:
-	return not city.has_meta("comfort_calling_kept")
-
-# What fading changed: the choice that would have come first without it, from choices carrying
-# "calling_faded".
-static func get_unfaded_best(choices: Array) -> String:
-	var best: String = ""
-	var best_score: float = -INF
-	for choice: Dictionary in choices:
-		var score: float = float(choice["score"]) + float(choice.get("calling_faded", 0.0))
-		if score > best_score:
-			best_score = score
-			best = choice["occupation"]
-	return best
-
-# Counts (meta "comfort_calling_changed": {kind: count}) and lists (meta "comfort_calling_cases")
-# the decisions fading changed: what the family did against what it would have done.
-static func count_fade_changed(city: City, household: Household, kind: String, chosen: String, unfaded: String) -> void:
-	if chosen == unfaded:
-		return
-	var counts: Dictionary = city.get_meta("comfort_calling_changed", {})
-	counts[kind] = int(counts.get(kind, 0)) + 1
-	city.set_meta("comfort_calling_changed", counts)
-	var cases: Array = city.get_meta("comfort_calling_cases", [])
-	cases.append({"day": city.construction.day, "household": household.id, "kind": kind, "chose": chosen, "instead_of": unfaded, "hardship": snappedf(float(get_hardship(city, household)["level"]), 0.01)})
-	city.set_meta("comfort_calling_cases", cases)
 
 # What a decision about a trade is called in its unknown (get_noise).
 static func get_choice_key(occupation: String) -> String:

@@ -31,7 +31,7 @@ extends SceneTree
 # Records when each warning first showed (could the player see it in time?), what the player did
 # and when, and what families decided (takeups, reviews, changes, decisions the priority tipped).
 #   <godot> --headless --path . --script res://tests/sim/intervention_check.gd -- --conditions=stressed --policies=none,informed > int.log
-# Options: --years=N (6), --sites=N (12), --from=K, --mode=all|shortage_survival|existing (the rules),
+# Options: --years=N (6), --sites=N (12), --from=K, --mode=all|blind (the rules),
 # --seed=N (only that town) with --trace (its timeline: warnings, the player's acts, every family's
 # choice and review of its work with reasons, and the town each month; filter for [TRACE]).
 # Diagnostics (Priority 5): --leave-out=hunter,herder with --leave-out-until=DAY (trades families may
@@ -52,8 +52,7 @@ const Layouts = preload("res://tests/sim/residential_layouts.gd")
 
 const BASE: Dictionary = {"hand_method": true, "families_develop": true, "homes_on_plots": true, "social": true, "land_food": false, "never": ["herder", "fisher", "hunter", "house"]}
 const MODES: Dictionary = {
-	"existing": ["occupations_first_three", "no_shortage_recognition", "no_survival_awareness", "food_ratio_counts_empty", "stay_value_ignores_yield"],
-	"shortage_survival": ["occupations_first_three"],
+	"blind": ["no_shortage_recognition", "no_survival_awareness"],
 	"all": [],
 }
 const DIFFICULT_POOL_REGIONS: int = 30
@@ -561,7 +560,6 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		"appeals_made": influence.appeals_made, "appeals_answered": influence.appeals_answered, "appeals_tipped": influence.appeals_tipped, "kept_woods": city.woodland.protected.size(), "first_card": state["first_card"], "actions": state["actions"], "takeups": state["takeups"],
 		"years": state["years"], "first_year_food_short_days": state["first_year_food_short_days"], "first_year_tools_out_days": state["first_year_tools_out_days"],
 		"work": summarize_work(state), "woodcutter_days_lost": snappedf(float(state["woodcutter_days_lost"]), 0.1), "made": (state["made"] as Dictionary).keys().reduce(func(acc: Dictionary, k: String) -> Dictionary: acc[k] = roundi(float(state["made"][k])); return acc, {}), "hunting_warning": state["hunting_warning"], "felled": city.woodland.felled_count,
-		"fade_changed": city.get_meta("comfort_calling_changed", {}), "fade_cases": city.get_meta("comfort_calling_cases", []),
 	}
 
 func get_difficult_sites() -> Array:

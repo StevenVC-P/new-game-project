@@ -370,14 +370,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Save-using tests (save_game_validation, community_play_validation) write to a folder of their own process and found a fixed
 # town, so they may run side by side and pass or fail the same way every run.
 # Fifth round (docs/AUTONOMOUS_OCCUPATIONS.md): policy keep_on_warning answers the early hunting-grounds card with its keep
-# button; keep_hunting now keeps only once a lodge has lost a third of its best yield (the late rule). Metas:
-# comfort_calling_kept (the old calling rule; the fading adjustment is the default since the sixth round), woods_not_shared,
-# water_not_shared, pasture_not_shared (the old double-counted land), late_hunting_card. Previous defaults (before the sixth
-# round): --meta=comfort_calling_kept,water_not_shared,pasture_not_shared. Results also carry "made" (fish, game, wool).
+# button; keep_hunting now keeps only once a lodge has lost a third of its best yield (the late rule). Results also carry
+# "made" (fish, game, wool).
 # --provisions=food:N,wood:N,tools:N sets the starting stores (founding-provisions diagnostic); --trace-tools (with --seed=N)
 # prints the tool and wood stores, reserve, upkeep and every family's word on improving its work ([TOOLS]).
-# Results now carry people at years 1 and 3, first-year shortage days, work taken up, founding herders, the candidate's
-# changed decisions (fade_changed, fade_cases), woodcutter-days lost to kept woods and the early card's first showing.
+# Results now carry people at years 1 and 3, first-year shortage days, work taken up, founding herders,
+# woodcutter-days lost to kept woods and the early card's first showing.
 
 # Hunting grounds (fifth round): woods shared among lodges (seven cases), the early warning's timing, no false warnings,
 # keeping binding and its cost to woodcutters, reading changes nothing, clearing obstacles, and the card answered by real

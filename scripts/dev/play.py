@@ -1,0 +1,48 @@
+"""Sends one command to a game started by tests/visual/remote_play.gd and waits for its picture.
+
+    python scripts/dev/play.py <session folder> click 800 450
+    python scripts/dev/play.py <session folder> wait 20
+
+Prints the picture's path. The commands are listed at the top of tests/visual/remote_play.gd.
+"""
+import pathlib
+import sys
+import time
+
+WAITS = 240.0
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 1
+    folder = pathlib.Path(sys.argv[1])
+    taken = [int(p.stem) for p in folder.glob("[0-9]*.png") if p.stem.isdigit()]
+    if not taken:
+        print("no game is running in", folder)
+        return 1
+    latest = max(taken)
+    if len(sys.argv) == 2:
+        print(folder / f"{latest:04d}.png")
+        return 0
+    number = latest + 1
+    command = " ".join(sys.argv[2:])
+    (folder / "ask.txt").write_text(f"{number} {command}\n", encoding="utf-8", newline="\n")
+    if command == "quit":
+        return 0
+    picture = folder / f"{number:04d}.png"
+    until = time.monotonic() + WAITS
+    while time.monotonic() < until:
+        if picture.exists():
+            note = folder / f"{number:04d}.txt"
+            if note.exists():
+                print("not understood:", note.read_text(encoding="utf-8"))
+            print(picture)
+            return 0
+        time.sleep(0.05)
+    print("the game did not answer")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

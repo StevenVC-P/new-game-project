@@ -4,21 +4,16 @@ extends SceneTree
 # seeds and founders under four modes, families leading and the social model on, the stand-in player
 # building only homes and shared works (as wisdom_check):
 #
-# - existing: today's game (the first three trades; no shortage seen; no survival weighing; the old
-#   food judgement counting every workplace; a holding's worth to its family in full);
-# - corrections: the two reasoning corrections alone (food judged by work actually done; a holding
-#   worth what its land still yields);
-# - shortage, survival, shortage_survival: narrow recognition and survival awareness, with the
-#   corrections and the first three trades;
-# - all: everything, the new trades included; all_uncorrected, all_food_only, all_stay_only isolate
-#   the corrections.
+# - all: the game as it is;
+# - shortage, survival: only one of the two ways families see danger coming;
+# - occupations_blind: neither. (The older rules it once compared went on 2026-12-27.)
 #
 # Measured at three and six years: the trades families work (and which callings chose them), how
 # varied and how improved the town's work is, food and clothing going short, tools running out and
 # whether the town recovers, families and people kept, and families' reviews of their work.
 #
 # One condition and some modes per process (write to a file, filter for [OCC]):
-#   <godot> --headless --path . --script res://tests/sim/occupation_check.gd -- --conditions=ordinary --modes=existing,both > occ.log
+#   <godot> --headless --path . --script res://tests/sim/occupation_check.gd -- --conditions=ordinary --modes=occupations_blind,all > occ.log
 # Options: --years=N (6, with a year-3 snapshot), --sites=N (12), --from=K (only towns K to N-1 of
 # those, to split a comparison across processes), --priority=investment|food|...,
 # --leave-out=herder,hunter (trades families may not choose, to tell their effects apart).
@@ -31,23 +26,9 @@ const Layouts = preload("res://tests/sim/residential_layouts.gd")
 
 const BASE: Dictionary = {"hand_method": true, "families_develop": true, "homes_on_plots": true, "social": true, "land_food": false, "never": ["herder", "fisher", "hunter", "house"]}
 const MODES: Dictionary = {
-	# Today's game.
-	"existing": ["occupations_first_three", "no_shortage_recognition", "no_survival_awareness", "food_ratio_counts_empty", "stay_value_ignores_yield"],
-	# The two reasoning corrections alone (the food judgement from work actually done; a holding's
-	# worth to its family by what its land still yields).
-	"corrections": ["occupations_first_three", "no_shortage_recognition", "no_survival_awareness"],
-	"shortage": ["occupations_first_three", "no_survival_awareness"],
-	"survival": ["occupations_first_three", "no_shortage_recognition"],
-	"shortage_survival": ["occupations_first_three"],
+	"survival": ["no_shortage_recognition"],
+	"shortage": ["no_survival_awareness"],
 	"all": [],
-	# Everything without the corrections, and with each alone.
-	"all_uncorrected": ["food_ratio_counts_empty", "stay_value_ignores_yield"],
-	"all_food_only": ["stay_value_ignores_yield"],
-	"all_stay_only": ["food_ratio_counts_empty"],
-	# Hunger counted twice (the older food term beside the survival term), for the correction's effect.
-	"survival_twice": ["occupations_first_three", "no_shortage_recognition", "hunger_counted_twice"],
-	"shortage_survival_twice": ["occupations_first_three", "hunger_counted_twice"],
-	"all_twice": ["hunger_counted_twice"],
 	# Earlier diagnostics.
 	"occupations_blind": ["no_shortage_recognition", "no_survival_awareness"],
 }
@@ -68,7 +49,7 @@ func run() -> void:
 	var site_count: int = 12
 	var first: int = 0
 	var conditions: Array[String] = ["ordinary", "stressed", "difficult"]
-	var modes: Array[String] = ["existing", "occupations", "shortage", "both"]
+	var modes: Array[String] = ["occupations_blind", "all"]
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--years="):
 			years = int(argument.trim_prefix("--years="))

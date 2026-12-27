@@ -38,7 +38,13 @@ if ($ResPath -notlike "res://*") { $ResPath = "res://" + $ResPath.TrimStart('./'
 if ($Label -eq "") { $Label = [IO.Path]::GetFileNameWithoutExtension($ResPath) }
 $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $LogDir = Join-Path $Here "test-logs/run/$Stamp-$Label"
-New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+# Runs started in the same second each get a folder of their own: creating one that exists fails without -Force.
+$Try = 1
+while (-not (New-Item -ItemType Directory -Path $LogDir -ErrorAction SilentlyContinue)) {
+	$Try++
+	if ($Try -gt 50) { Write-Host "ERROR: can't make a log folder at $LogDir"; exit 3 }
+	$LogDir = Join-Path $Here "test-logs/run/$Stamp-$Try-$Label"
+}
 $Log = Join-Path $LogDir "godot.log"
 
 $GodotArgs = @()

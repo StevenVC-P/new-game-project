@@ -387,8 +387,7 @@ static func get_reach_kind(building_type: String) -> String:
 # What a workplace of this type would make at `origin`. Its land is shared: every tile also in reach
 # of other workplaces of its kind counts only its share, so two lodges in the same woods take half the
 # game each, two huts on the same water half the fish, two folds on the same pasture half the grazing
-# (owner, 2026-11-02; until then each counted the whole, which the comparison can restore with metas
-# "woods_not_shared", "water_not_shared", "pasture_not_shared"). A workplace already standing shares
+# (owner, 2026-11-02). A workplace already standing shares
 # with those families work (that is what it brings in); a place still being judged or built shares
 # also with those families are setting up, since those will work there too (`planned`).
 func get_reach_factor_at(building_type: String, origin: Vector2i, size: Vector2i, planned: bool = true) -> float:
@@ -418,17 +417,9 @@ func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i,
 
 # --- Shared land (hunting grounds, fishing water, pasture) -----------------------------------------
 
-# Land whose yield is divided among the workplaces that share it, unless a comparison meta restores
-# the old double counting for that kind.
-func is_shared(kind: String) -> bool:
-	match kind:
-		"woods":
-			return not city.has_meta("woods_not_shared")
-		"water":
-			return not city.has_meta("water_not_shared")
-		"pasture":
-			return not city.has_meta("pasture_not_shared")
-	return false
+# Land whose yield is divided among the workplaces that share it.
+static func is_shared(kind: String) -> bool:
+	return kind in ["woods", "water", "pasture"]
 
 static func get_reach_distance(kind: String) -> int:
 	match kind:

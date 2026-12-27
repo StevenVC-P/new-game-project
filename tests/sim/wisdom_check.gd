@@ -125,7 +125,7 @@ var disrupt: String = ""
 # Comparison only: proficiency tracked but without effect on output or choices, or no secondary work.
 var economy_meta: String = ""
 # Comparison only: switches set on each town before its first day (occupation_check's modes, e.g.
-# "occupations_first_three,no_shortage_recognition" for the behaviour before autonomous occupations).
+# "no_shortage_recognition,no_survival_awareness" for families blind to what is coming).
 var metas: Array[String] = []
 
 func play(site: Dictionary, strategy: Dictionary, stress: bool, years: int) -> Dictionary:

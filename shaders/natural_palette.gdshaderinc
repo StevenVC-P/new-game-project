@@ -20,10 +20,13 @@ float vnoise(vec2 p, float period) {
 	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	float x0 = mod(i.x, period);
 	float x1 = mod(i.x + 1.0, period);
+	// Rounded, so that the compiler can't fold the 1 into the hash: rounded differently there, the row above and the row
+	// below gave their shared edge two slightly different gradients, and faint level lines crossed the ground.
+	float y1 = floor(i.y + 1.5);
 	float a = dot(lattice_gradient(vec2(x0, i.y)), f);
 	float b = dot(lattice_gradient(vec2(x1, i.y)), f - vec2(1.0, 0.0));
-	float c = dot(lattice_gradient(vec2(x0, i.y + 1.0)), f - vec2(0.0, 1.0));
-	float d = dot(lattice_gradient(vec2(x1, i.y + 1.0)), f - vec2(1.0, 1.0));
+	float c = dot(lattice_gradient(vec2(x0, y1)), f - vec2(0.0, 1.0));
+	float d = dot(lattice_gradient(vec2(x1, y1)), f - vec2(1.0, 1.0));
 	return clamp(0.5 + 0.75 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y), 0.0, 1.0);
 }
 

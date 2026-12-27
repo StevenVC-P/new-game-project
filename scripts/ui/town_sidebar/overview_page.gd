@@ -570,8 +570,7 @@ static func add_land_failing(city: City, cards: Array[Dictionary], pressure: Dic
 	if families_lead:
 		cards.append_array(get_no_land_cards(city))
 		cards.append_array(get_failing_livelihood_cards(city))
-		if not city.has_meta("late_hunting_card"):
-			cards.append_array(get_hunting_ground_cards(city))
+		cards.append_array(get_hunting_ground_cards(city))
 
 # "The iron line is short of <stage>" (C3b; IronLine's line note): shown while a stage held up the
 # next on IRON_LINE_WAIT_DAYS of this month or last, one line a stage naming who works it, with the
@@ -638,9 +637,8 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 	var failing: Dictionary = {}
 	for building: Building in city.buildings:
 		var kind: String = TownLand.get_reach_kind(building.type)
-		# Woods have their own, earlier card (get_hunting_ground_cards), unless the comparison asks
-		# for the late one (meta "late_hunting_card").
-		if kind == "woods" and not city.has_meta("late_hunting_card"):
+		# Woods have their own, earlier card (get_hunting_ground_cards).
+		if kind == "woods":
 			continue
 		if kind == "" or building.assigned_household_id < 0 or building.peak_land_yield < FAILING_MIN_PEAK:
 			continue
@@ -663,19 +661,6 @@ static func get_failing_livelihood_cards(city: City) -> Array[Dictionary]:
 		var lines: Array = []
 		var buttons: Array = []
 		match kind:
-			"woods":
-				title = "Hunting grounds are being felled"
-				lines.append("The woods round %d hunting workplace%s now give %d%% of the game they did." % [count, plural, share])
-				var felling: Array[String] = []
-				if city.buildings.any(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == "woodcutter" and b.assigned_household_id >= 0):
-					felling.append("the town's woodcutters fell the trees nearest them")
-				if not city.woodland.marked.is_empty():
-					felling.append("woods are marked for clearing")
-				if not felling.is_empty():
-					var cause: String = " and ".join(felling)
-					lines.append(cause.substr(0, 1).to_upper() + cause.substr(1) + ".")
-				lines.append("Woodcutters fell woods marked for clearing before any others.")
-				buttons.append({"text": "Mark woods to fell elsewhere (C)", "action": {"action": "select_tool", "tool": TownWoodland.CLEAR}})
 			TownLand.CLAY:
 				title = "Clay is running out"
 				lines.append("The clay under %d brickworks now gives %d%% of what it did." % [count, share])
