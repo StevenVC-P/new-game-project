@@ -2798,6 +2798,12 @@ const LAW_WAIT_DAYS: int = 90
 const LAW_KEPT: float = 0.75
 const LAW_UNKEPT: float = 0.35
 const LAW_KEEPER_TRUST: float = 0.5
+# How far a scripted leader's or a keeper's own beliefs count against the town's wishes when a law is made, a great work
+# begun or a charter sworn (TownRule.will).
+# Days a fire's smoke hangs over a quarter, and days its black ground can still be seen.
+const QUARTER_SMOKE_DAYS: int = 12
+const QUARTER_SCAR_DAYS: int = 270
+const LEADER_WILL: float = 0.4
 const LAW_FELT: float = 0.8
 const LAW_ROOF_STONE: float = 6.0
 # Bread worth twice what the law allows: half of it is kept back.

@@ -188,11 +188,11 @@ static func act(city: City, option: Dictionary) -> void:
 			city.works["asked"] = city.construction.day
 
 # What a leader who asks everyone would raise, and where the most people would have the good of it. [] for nothing.
-static func get_best(city: City) -> Array:
+static func get_best(city: City, beliefs: Dictionary = {}) -> Array:
 	var best: String = ""
 	var most: float = 0.0
 	for id: String in get_choices(city):
-		var support: float = get_support(city, id) + EconomyBalance.WORK_USE * get_use(city, id)
+		var support: float = get_support(city, id) + EconomyBalance.WORK_USE * get_use(city, id) + TownRule.will(beliefs, WORKS[id]["felt"])
 		if support > most:
 			best = id
 			most = support

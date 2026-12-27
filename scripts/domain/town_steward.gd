@@ -223,6 +223,9 @@ static func advance_day(city: City) -> void:
 		return
 	var answers: Dictionary = get_answers(city, keeper, str(city.steward["charge"]))
 	var style: Dictionary = TownRule.build_style(answers, get_living(city))
+	style["beliefs"] = {}
+	for value: String in HouseholdCharacter.get_held_values(keeper):
+		style["beliefs"][value] = HouseholdCharacter.get_strength(keeper, value)
 	var note: Callable = func(kind: String) -> void: count(city, kind)
 	if council:
 		move_compact(city, answers)

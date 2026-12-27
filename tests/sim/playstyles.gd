@@ -26,9 +26,9 @@ const HANDS_OFF: String = "hands_off"
 # What a temper changes in any view's levers.
 const TEMPERS: Dictionary = {
 	"cautious": {"load": "grain", "priority": "food", "food_days": 240, "buy_below": 120, "settlers": "", "reserve": 60},
-	"bold": {"load": "tools", "priority": "investment", "food_days": 25, "buy_below": 10, "settlers": "eager", "welcome": "all"},
+	"bold": {"load": "tools", "priority": "investment", "food_days": 25, "buy_below": 10, "settlers": "eager", "welcome": "all", "heeds": false},
 	# Looks in once in five weeks, and lets the woods, the fields and the weather see to themselves.
-	"careless": {"every": 5, "woods": "", "fields": "", "failing": "leave", "wagons": false, "call": "", "food_call": ""},
+	"careless": {"every": 5, "woods": "", "fields": "", "failing": "leave", "wagons": false, "call": "", "food_call": "", "heeds": false},
 }
 
 const WITHOUT: Dictionary = {
@@ -38,7 +38,7 @@ const WITHOUT: Dictionary = {
 	"rules": {"woods": "", "fields": "", "failing": "leave"}, "haste": {"every": 5}, "caution": {"welcome": "all"},
 	# Founded as led and then left to itself; and led, with half the founders set to trades (what every led town had
 	# until docs/M1_BALANCE.md, section 8).
-	"rule": {"every": 1000000}, "free_founders": {"set_trades": true},
+	"rule": {"every": 1000000}, "heed": {"heeds": false}, "free_founders": {"set_trades": true},
 }
 
 const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}
