@@ -18,14 +18,13 @@ static func build(context: Dictionary) -> Array:
 	blocks.append(get_stage_card(city))
 	var tale: Dictionary = YearTale.get_card(city)
 	if not tale.is_empty():
-		blocks.append({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]})
+		blocks.append(SidebarDecisions.shape({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]}, "The rest of the year"))
 	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = context["attention"] if context.has("attention") else get_attention(city, context)
-	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % attention.size() if not attention.is_empty() else ""})
-	if attention.is_empty():
+	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % SidebarDecisions.count(attention) if SidebarDecisions.count(attention) > 0 else ""})
+	if SidebarDecisions.count(attention) == 0:
 		blocks.append({"kind": "text", "text": "Nothing needs you right now.", "tone": SP.TONE_GOOD})
-	for card: Dictionary in attention:
-		blocks.append(card)
+	blocks.append_array(SidebarDecisions.get_blocks(attention))
 	# What standing rules did lately (TownPolicies): notices, not decisions, so they sit apart from
 	# Needs attention and never pause the game; a misfire offers its rule.
 	for notice: Dictionary in TownPolicies.get_notices(city):

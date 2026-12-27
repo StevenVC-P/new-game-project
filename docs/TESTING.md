@@ -193,6 +193,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_mood_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_tenure_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/hired_hands_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_charter_validation.gd
+# Screenshots of the charter and the first two years: tests/visual/first_years_capture.gd (-Windowed)
 
 # The middle years (docs/MIDDLE_YEARS.md): calls on families' stores, the wagon train, the woods' rule. The divergence
 # check's led_wise player takes --meta=calls_ask|calls_buy|calls_levy|calls_judged, wagons|wagons_rash,

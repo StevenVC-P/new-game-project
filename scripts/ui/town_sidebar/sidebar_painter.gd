@@ -30,6 +30,7 @@ const BODY_LINE: float = 18.0
 const SMALL_LINE: float = 15.0
 const BUTTON_HEIGHT: float = 26.0
 const BUTTON_GAP: float = 5.0
+const BUTTON_LINE: float = 16.0
 const CARD_PADDING: float = 10.0
 const CARD_ACCENT: float = 3.0
 const BLOCK_GAP: float = 8.0
@@ -83,7 +84,7 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 		"status":
 			return layout_status(prims, block, x, y, width)
 		"card":
-			return layout_card(prims, block, x, y, width)
+			return layout_card(prims, block, x, y, width, expanded)
 		"row":
 			return layout_row(prims, block, x, y, width)
 		"text":
@@ -120,7 +121,7 @@ func layout_status(prims: Array, block: Dictionary, x: float, y: float, width: f
 		y = add_wrapped(prims, detail, value_x, y - 2.0, width - INDENT - STATUS_LABEL_WIDTH, SMALL_SIZE, COLOR_MUTED)
 	return y + 3.0
 
-func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary = {}) -> float:
 	var tone: String = str(block.get("tone", ""))
 	var content: Array = []
 	var inner_x: float = x + CARD_PADDING + (CARD_ACCENT if tone != "" else 0.0)
@@ -141,6 +142,17 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		cy = add_wrapped(content, line, inner_x, cy, inner_width, BODY_SIZE - 1, COLOR_TEXT)
 	for line: String in block.get("muted", []):
 		cy = add_wrapped(content, line, inner_x, cy, inner_width, SMALL_SIZE, COLOR_MUTED)
+	# What a card keeps back until asked (SidebarDecisions).
+	if block.has("more"):
+		var more: Dictionary = block["more"]
+		var open: bool = expanded.get(str(more["id"]), false)
+		content.append({"p": "hit", "rect": Rect2(inner_x - 4.0, cy + 1.0, inner_width + 8.0, 21.0), "action": {"action": "toggle_expand", "id": str(more["id"])}, "style": "row"})
+		content.append({"p": "chevron", "center": Vector2(inner_x + 5.0, cy + 11.0), "open": open, "color": COLOR_MUTED})
+		content.append({"p": "text", "pos": Vector2(inner_x + INDENT, cy + 15.0), "text": str(more["title"]), "size": SMALL_SIZE, "color": COLOR_MUTED, "width": inner_width - INDENT})
+		cy += 23.0
+		if open:
+			for line: String in more["lines"]:
+				cy = add_wrapped(content, line, inner_x + 10.0, cy, inner_width - 10.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
 	var buttons: Array = block.get("buttons", [])
 	if not buttons.is_empty():
 		cy = layout_buttons(content, buttons, int(block.get("columns", 1)), inner_x, cy + 4.0, inner_width)
@@ -184,14 +196,22 @@ func layout_row(prims: Array, block: Dictionary, x: float, y: float, width: floa
 func layout_buttons(prims: Array, items: Array, columns: int, x: float, y: float, width: float) -> float:
 	columns = maxi(1, columns)
 	var button_width: float = (width - BUTTON_GAP * (columns - 1)) / columns
-	for index in range(items.size()):
-		var item: Dictionary = items[index]
-		var column: int = index % columns
-		if column == 0 and index > 0:
-			y += BUTTON_HEIGHT + BUTTON_GAP
-		var rect: Rect2 = Rect2(x + column * (button_width + BUTTON_GAP), y, button_width, BUTTON_HEIGHT)
-		prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
-	return y + BUTTON_HEIGHT + 2.0 if not items.is_empty() else y
+	# A label too long for its button wraps, and the row is as tall as its tallest; "detail" is what follows from it.
+	for row: int in range(0, items.size(), columns):
+		var wrapped: Array = []
+		var height: float = BUTTON_HEIGHT
+		for item: Dictionary in items.slice(row, row + columns):
+			var room: float = button_width - 14.0 - (18.0 if item.get("toggle", false) else 0.0)
+			var label: PackedStringArray = wrap_text(str(item["text"]), room, BODY_SIZE - 1)
+			var detail: PackedStringArray = wrap_text(str(item["detail"]), room, SMALL_SIZE) if str(item.get("detail", "")) != "" else PackedStringArray()
+			wrapped.append([label, detail])
+			height = maxf(height, BUTTON_HEIGHT + (label.size() - 1) * BUTTON_LINE + detail.size() * SMALL_LINE + (2.0 if not detail.is_empty() else 0.0))
+		for column: int in range(wrapped.size()):
+			var item: Dictionary = items[row + column]
+			var rect: Rect2 = Rect2(x + column * (button_width + BUTTON_GAP), y, button_width, height)
+			prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "label": wrapped[column][0], "detail": wrapped[column][1], "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
+		y += height + BUTTON_GAP
+	return y - BUTTON_GAP + 2.0 if not items.is_empty() else y
 
 func layout_expander(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary) -> float:
 	var id: String = str(block["id"])
@@ -288,7 +308,16 @@ func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: boo
 			canvas.draw_rect(box.grow(-3.0), TONE_COLORS[TONE_GOOD])
 		text_x += 18.0
 	var color: Color = COLOR_TEXT if enabled else COLOR_MUTED.darkened(0.2)
-	canvas.draw_string(font, Vector2(text_x, rect.position.y + rect.size.y * 0.5 + 5.0), prim["text"], HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, BODY_SIZE - 1, color)
+	var label: PackedStringArray = prim.get("label", PackedStringArray([prim["text"]]))
+	var detail: PackedStringArray = prim.get("detail", PackedStringArray())
+	var tall: float = label.size() * BUTTON_LINE + detail.size() * SMALL_LINE
+	var text_y: float = rect.position.y + (rect.size.y - tall) * 0.5 + 13.0
+	for line: String in label:
+		canvas.draw_string(font, Vector2(text_x, text_y), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, BODY_SIZE - 1, color)
+		text_y += BUTTON_LINE
+	for line: String in detail:
+		canvas.draw_string(font, Vector2(text_x, text_y - 1.0), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, SMALL_SIZE, COLOR_MUTED)
+		text_y += SMALL_LINE
 
 # Each tone has its own shape: a dot for good, a triangle for caution, a diamond for alert, a ring
 # for information, a dash for neutral.

@@ -54,6 +54,9 @@ func run() -> void:
 
 func show(file_name: String, tab: String, screens: int) -> void:
 	main.show_sidebar_tab(tab)
+	if tab == "overview":
+		for card: Dictionary in SidebarOverviewPage.get_attention(main.cities[main.selected_city_index], main.town_sidebar.context):
+			print("[CARD] %s | %d | %s | %d answers" % [file_name, int(card["priority"]), card["title"], (card["buttons"] as Array).size()])
 	for _frame in range(6):
 		await process_frame
 	for step in range(screens):

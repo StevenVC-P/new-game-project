@@ -53,6 +53,7 @@ var content_height: float = 0.0
 var footer_prims: Array = []
 var footer_height: float = 0.0
 var attention_count: int = 0
+const BADGE_WIDTH: float = 18.0
 # Every expander id on the current page, for expand_all.
 var expander_ids: Array[String] = []
 
@@ -206,7 +207,7 @@ func rebuild() -> void:
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
 	content_height = float(laid["height"]) + 24.0
-	attention_count = (page_context["attention"] as Array).size()
+	attention_count = SidebarDecisions.count(page_context["attention"])
 	dirty = false
 	built_day = city.construction.day
 	built_msec = Time.get_ticks_msec()
@@ -257,8 +258,10 @@ func get_tab_index(id: String) -> int:
 	return -1
 
 func get_tab_rect(index: int) -> Rect2:
-	var width: float = size.x / get_tabs().size()
-	return Rect2(index * width, 0.0, width, HEADER_HEIGHT)
+	# The Overview's tab is wider by the room its count takes.
+	var badge: float = BADGE_WIDTH if get_tabs()[0]["id"] == TAB_OVERVIEW else 0.0
+	var width: float = (size.x - badge) / get_tabs().size()
+	return Rect2(index * width + (badge if index > 0 else 0.0), 0.0, width + (badge if index == 0 else 0.0), HEADER_HEIGHT)
 
 func get_scroll_track() -> Rect2:
 	return Rect2(size.x - SCROLLBAR_WIDTH - 4.0, get_view_top() + 4.0, SCROLLBAR_WIDTH, get_view_bottom() - get_view_top() - 8.0)
@@ -343,7 +346,7 @@ func draw_header() -> void:
 		var widest: float = 0.0
 		for entry: Dictionary in get_tabs():
 			widest = maxf(widest, font.get_string_size(entry["title"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
-		if widest + 12.0 <= size.x / get_tabs().size():
+		if widest + 8.0 <= get_tab_rect(1).size.x:
 			break
 		font_size -= 1
 	for index in range(get_tabs().size()):
@@ -355,7 +358,7 @@ func draw_header() -> void:
 		var title: String = get_tabs()[index]["title"]
 		var badge: String = str(attention_count) if id == TAB_OVERVIEW and attention_count > 0 else ""
 		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-		var badge_width: float = 18.0 if badge != "" else 0.0
+		var badge_width: float = BADGE_WIDTH if badge != "" else 0.0
 		var x: float = rect.position.x + (rect.size.x - title_width - badge_width) * 0.5
 		draw_string(font, Vector2(x, 25.0), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, font_size, COLOR_TAB_ACTIVE if active else SP.COLOR_MUTED)
 		if badge != "":

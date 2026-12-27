@@ -348,15 +348,13 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if not is_on(city) or city.households.is_empty():
 		return cards
 	if not is_sworn(city):
-		var lines: Array = ["Before the first winter the families want it said what this town is for. Choose two or three. Each year's end they will ask whether you lived by them."]
+		var lines: Array = ["The families want it said, before summer. Choose two or three.", "Each year's end they will ask whether you lived by them.", "If you say nothing by the end of the season, they will swear to what they hold dearest."]
 		var buttons: Array = []
 		var own: String = str(OF_COMPANY.get(str(city.founding_company.get("kind", "")), ""))
 		for id: String in get_offers(city):
-			lines.append("\"%s\" %s %s%s." % [AIMS[id]["words"], AIMS[id]["means"], describe_support(city, id), ". It is why they left home" if id == own else ""])
-			buttons.append({"text": str(AIMS[id]["words"]), "toggle": true, "active": not get_aim(city, id).is_empty(), "action": {"action": "charter", "do": "choose", "aim": id}})
+			buttons.append({"text": str(AIMS[id]["words"]), "detail": "%s %s%s." % [AIMS[id]["means"], describe_support(city, id), ". It is why they left home" if id == own else ""], "toggle": true, "active": not get_aim(city, id).is_empty(), "action": {"action": "charter", "do": "choose", "aim": id}})
 		if get_aims(city).size() >= EconomyBalance.CHARTER_LEAST:
 			buttons.append(button("Swear to these", {"do": "swear"}))
-		lines.append("If you say nothing by the end of the season, they will swear to what they hold dearest.")
 		cards.append({"title": "What is this town for?", "lines": lines, "buttons": buttons, "alert": true})
 		return cards
 	var dead: Dictionary = get_dead_letter(city)
@@ -371,8 +369,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		var lines: Array = ["Those who swore the charter are old or gone. Their children would add a line of their own."]
 		var buttons: Array = []
 		for id: String in get_offers(city, 3):
-			lines.append("\"%s\" %s %s." % [AIMS[id]["words"], AIMS[id]["means"], describe_support(city, id)])
-			buttons.append(button(str(AIMS[id]["words"]), {"do": "add", "aim": id}))
+			buttons.append(button(str(AIMS[id]["words"]), {"do": "add", "aim": id}).merged({"detail": "%s %s." % [AIMS[id]["means"], describe_support(city, id)]}))
 		buttons.append(button("Leave it as it is", {"do": "leave"}))
 		cards.append({"title": "A new hand at the charter", "lines": lines, "buttons": buttons})
 	return cards

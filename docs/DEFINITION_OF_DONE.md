@@ -65,7 +65,6 @@ Each ends with a full gate and a playable Windows build.
 ## Seen and not yet fixed
 
 - *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
-- *M2, the panel's first day:* the food card is 25 lines long.
 - *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
 - *M2, the region panel:* "Cannot found here: Too clo" is cut off. Faint level seams cross the regional ground.
 

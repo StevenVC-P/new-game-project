@@ -328,7 +328,7 @@ func test_the_market_card() -> void:
 	var city: City = town()
 	clamp_case(city)
 	var lines: Array = FamilyMarket.get_card_lines(city)
-	var tools_line: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Tools fetch"))
+	var tools_line: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Tools: dear"))
 	_check(tools_line.size() == 1 and str(tools_line[0]).contains("5 families wanted") and str(tools_line[0]).contains("1 offered"), "dear tools are told with who wanted and who offered: %s" % [lines])
 	_check(str(lines[0]).begins_with("No one offered"), "a good no one offers comes first: %s" % [lines])
 	# The stockpile as the first day places it: a town that never ticked would have it placed by any

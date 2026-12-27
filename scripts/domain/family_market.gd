@@ -451,9 +451,9 @@ static func get_card_lines(city: City) -> Array[String]:
 			continue
 		var ratio: float = get_price_ratio(city, good)
 		if ratio >= DEAR_RATIO:
-			notable.append([ratio, "%s fetch %.1f times their worth: %s, %s." % [name.capitalize(), ratio, wanted, offered]])
+			notable.append([ratio, "%s: dear, at %.1f times the usual worth. %s, %s." % [name.capitalize(), ratio, wanted, offered]])
 		elif ratio <= CHEAP_RATIO:
-			notable.append([ratio, "%s fetch under their worth: %s, %s." % [name.capitalize(), offered, wanted]])
+			notable.append([ratio, "%s: cheap, under the usual worth. %s, %s." % [name.capitalize(), offered, wanted]])
 	notable.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var lines: Array[String] = []
 	for entry: Array in notable:

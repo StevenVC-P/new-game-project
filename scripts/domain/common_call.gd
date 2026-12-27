@@ -302,7 +302,7 @@ static func describe_forecast(city: City, good: String, how: String, plan: Dicti
 				return "The community has too little food of its own to buy any." if get_purse(city) < get_price(city, good) else "No family has any to sell."
 			return "Bought, %d would cost %d of the community's %d food." % [int(plan["units"]), int(plan["food"]), TownLedger.get_community(city, "food")]
 	var hiders: int = (plan["hide"] as Dictionary).size()
-	return "Levied, %d would come in. It costs the trust of %d families%s%s." % [int(plan["units"]), givers, "; %d would hide some" % hiders if hiders > 0 else "", "; %d would go short themselves" % int(plan["cold"]) if int(plan["cold"]) > 0 else ""]
+	return "Levied, %d would come in. It costs the trust of %d famil%s%s%s." % [int(plan["units"]), givers, "y" if givers == 1 else "ies", "; %d would hide some" % hiders if hiders > 0 else "", "; %d would go short themselves" % int(plan["cold"]) if int(plan["cold"]) > 0 else ""]
 
 # Cards for Needs attention: {"title", "lines", "buttons", "alert"}; the call, or what the last one brought.
 static func get_cards(city: City) -> Array[Dictionary]:
@@ -321,9 +321,11 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		if how == BUY and good == "food":
 			continue
 		var plan: Dictionary = get_forecast(city, good, how)
-		lines.append(describe_forecast(city, good, how, plan))
+		var forecast: String = describe_forecast(city, good, how, plan)
 		if int(plan["units"]) > 0:
-			buttons.append({"text": {ASK: "Ask for it", BUY: "Buy %d" % int(plan["units"]), LEVY: "Levy %d" % int(plan["units"])}[how], "action": {"action": "common_call", "good": good, "how": how}})
+			buttons.append({"text": {ASK: "Ask for it", BUY: "Buy %d" % int(plan["units"]), LEVY: "Levy %d" % int(plan["units"])}[how], "action": {"action": "common_call", "good": good, "how": how}, "detail": forecast})
+		else:
+			lines.append(forecast)
 	buttons.append({"text": "Leave it to the families", "action": {"action": "common_call", "good": good, "how": LEAVE}})
 	cards.append({"title": {"wood": "The common store is out of wood; the families are not", "tools": "The common store is short of tools; the families are not", "food": "Some go hungry while others have food put by"}[good], "lines": lines, "buttons": buttons, "alert": true})
 	return cards
