@@ -373,3 +373,17 @@ Careful was the bigger of the two in 12 of 24 worlds, which is a coin toss. No w
 3. the town left alone is smaller than the careful realm in at least 22 of 24.
 
 Hunger, deaths and trust are reported beside it. Easy land staying easy is allowed: land is never made fair.
+
+**The result: passed, all three.** 72 games at 8c381e3. In the middle world:
+
+| | Careful | Careless | Left alone |
+|---|---|---|---|
+| People | 734 | 485 | 112 |
+| Towns, mean | 15.4 | 7.9 | 1 |
+| Family-days hungry, mean | 0.50% | 2.74% | 2.42% |
+
+1. Careful is 51% ahead (the mark: 25%) and bigger in 22 of 24 (the mark: 16).
+2. Every careful first town lived.
+3. The town left alone was the smaller in 23 of 24. In world 259, a poor site, it had 48 people against the careful player's 37.
+
+**What this doesn't show.** Line 3 also says careless play is "worse still", which can be read as worse than no leader. It isn't: a careless realm was bigger than the town left alone in 21 of 24, because even a careless leader founds other towns. Its first town was the smaller in only 8 of 24, though its families went hungry slightly more. And these are eight-year games on one road; the line asks for ten years on 60 sites (worlds 101 to 160, still untouched).
