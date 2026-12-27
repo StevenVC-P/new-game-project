@@ -2,6 +2,8 @@ extends Node2D
 
 # The game menu (save, load, quit) is the app's (scripts/app.gd); this asks for it.
 signal menu_requested
+# The player asked something of a town ("" where the panel answered for itself); the sound listens.
+signal action_taken(action: String)
 # Once a season, for the app's autosave.
 signal autosave_due
 # A saved game given in pending_save_state could not be restored.
@@ -120,6 +122,13 @@ var town_lens: String = ""
 var city_walker_time: float = 0.0
 var world_calendar: Calendar = Calendar.new()
 var simulation_clock: SimulationClock = SimulationClock.new()
+# The day under way, a few parts a frame (DayRunner), and the days the clock has passed that are still to be lived.
+var day_runner: DayRunner = DayRunner.new()
+var days_owed: int = 0
+# What a frame gives to the day, and what it gives when the days fall behind; past the most owed, time runs slower instead.
+const DAY_MS_A_FRAME: float = 8.0
+const DAY_MS_WHEN_BEHIND: float = 16.0
+const MOST_DAYS_OWED: int = 3
 var building_placement: BuildingPlacement = BuildingPlacement.new(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, WOODCUTTER_TREE_RADIUS)
 var city_building_overlay: CityBuildingOverlay = CityBuildingOverlay.new(CITY_TILE_SIZE, TOP_BAR_HEIGHT, CITY_MAP_WIDTH, CITY_MAP_HEIGHT)
 
@@ -139,8 +148,10 @@ var world_seed: int = -1
 # (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): "-- --builder" or false still founds one,
 # for development and tests only.
 var families_lead_by_default: bool = true
+# Towns are founded with the whole game (WholeWorld). Tests of one early system turn it off.
+var whole_world: bool = true
 # The game pauses itself when a family brings a petition or the season's council sits
-# (TownPetitions), so the player never misses a decision; Town rules turns it off. A setting, not
+# (TownPetitions), so the player never misses a decision; the menu's Your town page turns it off. A setting, not
 # part of a save. The count of decisions already seen, -1 until the first day after starting or
 # loading (so a loaded game doesn't pause for petitions it already showed).
 var auto_pause_decisions: bool = true
@@ -220,6 +231,9 @@ func start_replay() -> void:
 	# Nothing lives in the world before founding, so only the calendar has to catch up.
 	for _day in range(int(pending_replay["founding_days"])):
 		world_calendar.advance_day()
+	finish_day()
+	# Those seasons turned before anyone was here: they mustn't save over the game just left.
+	_save_is_due = false
 	_ensure_regional_terrain()
 	var origin: Vector2i = pending_replay["origin"]
 	place_neighbourhood(origin + NEIGHBOURHOOD_SIZE / 2)
@@ -229,7 +243,7 @@ func start_replay() -> void:
 	region_map_view.focus_on_global_tile(Vector2(local_to_global_tile(site)) + Vector2(0.5, 0.5), REGION_ENTRY_ZOOM)
 	simulation_clock.pause()
 	if set_pending_founding_tile(site):
-		founding_dialog.open()
+		open_founding_dialog()
 	queue_redraw()
 
 func is_replay_site(tile_pos: Vector2i) -> bool:
@@ -257,6 +271,7 @@ func _ensure_town_map_view() -> void:
 	town_map_view.set_shown(false)
 	town_map_layer.add_child(town_map_view)
 	town_map_view.map_clicked.connect(on_town_map_clicked)
+	town_map_view.quarters_layer.land_source = make_land_beside_town
 	city_building_overlay.screen_rect_of_building = func(building: Building) -> Rect2: return town_map_view.tile_rect_to_screen(building.tile, building.size)
 	city_building_overlay.screen_rect_of_footprint = func(tile_pos: Vector2i, size: Vector2i) -> Rect2: return town_map_view.tile_rect_to_screen(tile_pos, size)
 
@@ -347,6 +362,8 @@ func on_town_map_clicked(mouse_pos: Vector2, shift_pressed: bool) -> void:
 	update_city_hovered_tile(mouse_pos)
 	if is_placing_home_on_plot(city_hovered_tile):
 		try_place_selected_building()
+	elif city_hovered_tile.x < 0 and town_map_view.quarters_layer.quarter_at(town_map_view.screen_to_map(mouse_pos)) > 0:
+		show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
 	elif not try_handle_building_click_at_tile(city_hovered_tile, shift_pressed):
 		if city_building_overlay.has_selection():
 			clear_selected_household()
@@ -805,8 +822,11 @@ func _process(_delta: float):
 	if town_map_view != null:
 		town_map_view.set_shown(current_view == VIEW_CITY)
 		town_map_view.set_screen_rect(get_town_map_screen_rect())
-	if town_sidebar != null:
+	# Between days only: half a day's figures would flicker, and nothing on screen may look into a day under way.
+	if town_sidebar != null and day_runner.is_idle():
+		FocusedAppeal.in_passing = not simulation_clock.is_paused
 		sync_town_sidebar()
+		FocusedAppeal.in_passing = false
 	if terrain_build_task >= 0 and WorkerThreadPool.is_task_completed(terrain_build_task):
 		# The terrain finished building in the background: ready the regional view now, while the
 		# atlas is shown, rather than on the first zoom into it.
@@ -829,11 +849,14 @@ func _process(_delta: float):
 		if city_walker_time >= CITY_WALKER_CYCLE_SECONDS:
 			city_walker_time = fmod(city_walker_time, CITY_WALKER_CYCLE_SECONDS)
 
-	var days_to_advance: int = simulation_clock.advance_realtime(_delta)
-	for day_index in range(days_to_advance):
-		run_simulation_day()
-		if pause_for_new_decision():
-			break
+	days_owed = mini(days_owed + simulation_clock.advance_realtime(_delta), MOST_DAYS_OWED)
+	if simulation_clock.is_paused and day_runner.is_idle():
+		days_owed = 0
+	var began: int = Time.get_ticks_usec()
+	live_days(DAY_MS_WHEN_BEHIND if days_owed > 1 else DAY_MS_A_FRAME)
+	# A frame that has done a day's heavy step leaves the map's redrawing to the next.
+	if town_map_view != null:
+		town_map_view.is_frame_spent = Time.get_ticks_usec() - began > int(DAY_MS_A_FRAME * 1000.0)
 
 	if current_view == VIEW_REGION:
 		var mouse_pos: Vector2 = get_local_mouse_position()
@@ -843,7 +866,12 @@ func _process(_delta: float):
 			queue_redraw()
 	elif current_view == VIEW_CITY:
 		update_city_hovered_tile(get_local_mouse_position())
-		sync_town_map_view()
+		if day_runner.is_idle():
+			sync_town_map_view()
+		if town_map_view != null:
+			town_map_view.is_town_at_rest = day_runner.is_idle()
+			town_map_view.hovered_tile = city_hovered_tile
+			town_map_view.walker_time = city_walker_time
 		if hovered_tile != Vector2i(-1, -1):
 			hovered_tile = Vector2i(-1, -1)
 			queue_redraw()
@@ -853,6 +881,7 @@ func _process(_delta: float):
 		queue_redraw()
 
 func _input(event: InputEvent):
+	finish_day_before(event)
 	# The world map handles its own input.
 	if current_view == VIEW_WORLD:
 		return
@@ -907,6 +936,8 @@ func _input(event: InputEvent):
 		if current_view == VIEW_CITY and town_sidebar != null and town_sidebar.visible:
 			var sidebar_action: Dictionary = town_sidebar.handle_mouse_button(mouse_event, local_mouse_pos)
 			if not sidebar_action.is_empty():
+				if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+					action_taken.emit(str(sidebar_action.get("action", "")))
 				apply_city_action(sidebar_action)
 				get_viewport().set_input_as_handled()
 				queue_redraw()
@@ -1092,6 +1123,14 @@ func make_town_map(tile_pos: Vector2i, profile: SettlementSiteProfile) -> Array:
 		return generator.generate_from_terrain(regional_terrain, local_to_global_tile(tile_pos), profile.climate)
 	return generator.generate(tile_pos, tiles, Vector2i.ZERO, profile.climate)
 
+# The planet's land beside a town, for its quarters to stand on: a piece of land_size town tiles
+# whose middle is offset regional tiles from the town's own. Empty where there is no planet.
+func make_land_beside_town(town: City, offset: Vector2i, land_size: Vector2i) -> Array:
+	if not is_continuous_region_map():
+		return []
+	var climate: Dictionary = town.site_profile.climate if town.site_profile != null else get_site_climate(Vector2i(town.tile))
+	return LocalCityMapGenerator.new(land_size.x, land_size.y).generate_base_from_terrain(regional_terrain, local_to_global_tile(Vector2i(town.tile)) + offset, climate)
+
 func analyze_site(tile_pos: Vector2i) -> SettlementSiteProfile:
 	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2(tile_pos), tiles, CITY_RESOURCE_RANGE)
 	profile.climate = get_site_climate(tile_pos)
@@ -1138,7 +1177,7 @@ func try_select_founding_tile_at_position(mouse_pos: Vector2) -> bool:
 		return false
 	if set_pending_founding_tile(tile_pos):
 		print("Pending founding site: ", tile_pos)
-		founding_dialog.open()
+		open_founding_dialog()
 	else:
 		print(get_founding_tile_invalid_reason(tile_pos))
 	queue_redraw()
@@ -1183,11 +1222,11 @@ func set_pending_founding_tile(tile_pos: Vector2i) -> bool:
 func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_profile = analyze_site(tile_pos)
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
-	pending_site_survey = SiteSurvey.get_lines(pending_local_map, pending_site_profile)
+	pending_site_survey = SiteSurvey.get_lines(MineralDeposits.get_laid(pending_local_map, local_to_global_tile(tile_pos)) if whole_world else pending_local_map, pending_site_profile)
 	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos)))
 	pending_site_survey.append_array(NationCoin.describe_site(world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(tile_pos)))
 	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
-	pending_founders = get_settlers() if not pending_settlers.is_empty() else FoundingPreparation.preview_founders(tile_pos, pending_founding_seed)
+	pending_founders = get_settlers() if not pending_settlers.is_empty() else FoundingPreparation.preview_founders(tile_pos, pending_founding_seed, founding_dialog.company)
 	pending_founding_trades.clear()
 	var people: int = 0
 	for founder: Household in pending_founders:
@@ -1198,6 +1237,21 @@ func survey_pending_site(tile_pos: Vector2i) -> void:
 		site_compared_with = last_surveyed_site
 	last_surveyed_site = assessment
 	pending_site_meaning = SiteSurvey.get_meaning_entries(assessment, site_compared_with)
+
+# The founding window, with the companies this world has ready to leave (FoundingCompany).
+func open_founding_dialog() -> void:
+	if pending_settlers.is_empty() and founding_dialog.companies.is_empty():
+		founding_dialog.companies = FoundingCompany.get_offers(world_map_data)
+	founding_dialog.open()
+	if pending_settlers.is_empty() and founding_dialog.company.is_empty():
+		choose_company(founding_dialog.companies[0])
+
+# Who the founders are changes with the company ({} for founders drawn at random), so their trades are chosen again.
+func choose_company(company: Dictionary) -> void:
+	founding_dialog.company = company
+	pending_founders = FoundingPreparation.preview_founders(pending_founding_tile, pending_founding_seed, company)
+	pending_founding_trades.clear()
+	queue_redraw()
 
 func clear_pending_founding_tile() -> void:
 	pending_founding_tile = Vector2i(-1, -1)
@@ -1291,10 +1345,16 @@ func get_player_city_index() -> int:
 			return city_index
 	return -1
 
-# The player's town, or null before founding: the town the menu's Town rules page applies to.
+# The player's town, or null before founding: the town the menu's Your town page applies to.
 func get_player_city() -> City:
 	var index: int = get_player_city_index()
 	return cities[index] if index != -1 else null
+
+# The town being looked at if it is the player's, else the first: what the menu's Your town page is about.
+func get_town_in_hand() -> City:
+	if selected_city_index >= 0 and selected_city_index < cities.size() and cities[selected_city_index].is_player_city():
+		return cities[selected_city_index]
+	return get_player_city()
 
 # Families lead: the influence prototype (families take up and improve their own work) and the
 # household social model (help, hours, land and trust decided by each family) together. Off: the
@@ -1313,6 +1373,7 @@ func found_player_city_at_pending_site() -> bool:
 
 	var founded_city: City = create_player_city_at_tile(pending_founding_tile)
 	pending_replay = {}
+	FoundingCompany.apply(founded_city, founding_dialog.company)
 	FoundingPreparation.apply(founded_city, pending_founding_trades)
 	FoundingLoad.apply(founded_city, founding_dialog.wagon_load)
 	if is_continuous_region_map():
@@ -1321,6 +1382,9 @@ func found_player_city_at_pending_site() -> bool:
 	# player builds what the town holds in common. "--builder" founds a town under the retired builder
 	# rules, for development and tests (docs/archive/BUILDER_DIRECTION.md); the menu no longer offers them.
 	var lead: bool = (families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")) and not OS.get_cmdline_user_args().has("--builder")
+	# A player's first town has a founder at their elbow through its first year.
+	if lead and whole_world and not has_player_city():
+		FirstYearGuide.turn_on(founded_city)
 	cities.append(founded_city)
 	set_families_lead(founded_city, lead)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
@@ -1341,8 +1405,9 @@ func found_player_city_at_pending_site() -> bool:
 	HomeSites.ensure_starting_land(founded_city)
 	if pending_founding_compact != "":
 		TownCompact.set_preset(founded_city, pending_founding_compact)
-	if lead and founding_dialog.whole_world:
+	if lead and whole_world:
 		WholeWorld.turn_on(founded_city)
+		TownWeather.turn_on(founded_city, world_map_data.world_seed if world_map_data != null else founded_city.founding_seed)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
@@ -1374,7 +1439,12 @@ func get_nearest_neutral_town_name(town: City) -> String:
 
 func create_player_city_at_tile(tile_pos: Vector2i) -> City:
 	var founding_seed: int = pending_founding_seed if tile_pos == pending_founding_tile and not pending_founders.is_empty() else rng.randi()
-	return City.new("Player Town", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
+	var town: City = City.new("", Vector2(tile_pos.x, tile_pos.y), City.ROLE_PLAYER, FOUNDING_HOUSEHOLD_COUNT, founding_seed)
+	# Called after one of its founders until the player renames it (the menu's Your town page).
+	town.name = DaughterTown.get_name_for(town, town.households[0], cities)
+	# What its people eat, before the first day counts it: the bar told a new town its food would last five times as long.
+	town.resources["food_consumption_rate"] = town.get_food_consumption_for_population(town.get_total_population())
+	return town
 
 func configure_new_city_map(city: City) -> void:
 	city.site_profile = analyze_site(Vector2i(city.tile))
@@ -1448,15 +1518,14 @@ func apply_region_action(option_data: Dictionary):
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
 		pending_founding_trades[founder_id] = str(option_data["trade"]) if option_data.has("trade") else FoundingPreparation.next_choice(current)
 		queue_redraw()
+	elif action == "choose_company":
+		choose_company(founding_dialog.companies[int(option_data["company"])])
 	elif action == "choose_wagon_load":
 		founding_dialog.wagon_load = str(option_data["load"])
 		queue_redraw()
-	elif action == "toggle_whole_world":
-		founding_dialog.whole_world = not founding_dialog.whole_world
-		queue_redraw()
 	elif action == "open_founding_dialog":
 		if can_found_player_city():
-			founding_dialog.open()
+			open_founding_dialog()
 	elif action == "close_founding_dialog":
 		founding_dialog.close()
 	elif action == "open_town":
@@ -1497,6 +1566,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		Realm.act(city, option_data)
 	elif action == "realm_guard":
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
+	elif action == "quarters":
+		TownQuarters.act(city, option_data)
+	elif action == "settlers_chest":
+		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":
 		send_settlers(int(option_data["id"]))
 	elif action == "town_steward":
@@ -1511,6 +1584,20 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonWoods.act(city, option_data)
 	elif action == "common_fields":
 		CommonFields.act(city, option_data)
+	elif action == "mood":
+		TownMood.act(city, option_data)
+	elif action == "guide":
+		FirstYearGuide.act(city, option_data)
+	elif action == "works":
+		GreatWorks.act(city, option_data)
+	elif action == "laws":
+		TownLaws.act(city, option_data)
+	elif action == "charter":
+		TownCharter.act(city, option_data)
+	elif action == "tenure":
+		TownTenure.act(city, option_data)
+	elif action == "weather":
+		TownWeather.act(city, option_data)
 	elif action == "year_tale":
 		YearTale.act(city, option_data)
 	elif action == "call_militia":
@@ -1822,7 +1909,7 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 	elif is_letter_key(keycode, physical_keycode, KEY_N):
 		select_building_type(HomeSites.TOOL_LAND)
 	elif is_letter_key(keycode, physical_keycode, KEY_I) and selected_city_index >= 0 and selected_city_index < cities.size():
-		# Shortcut for the menu's Town rules page.
+		# Shortcut for the menu's Your town page.
 		var town: City = cities[selected_city_index]
 		set_families_lead(town, not town.influence.enabled)
 	elif is_letter_key(keycode, physical_keycode, KEY_Z):
@@ -1975,13 +2062,64 @@ func pause_for_new_decision() -> bool:
 		return true
 	return false
 
+# A whole day at once.
 func run_simulation_day():
-	world_calendar.advance_day()
+	finish_day()
+	begin_day()
+	finish_day()
 
+# As much of the day as fits in `ms` of this frame, and never past its end, so the panel and map see every day whole.
+# The same parts in the same order as a day lived at once, so a town comes out the same however its days were cut up.
+func live_days(ms: float) -> void:
+	if day_runner.is_idle():
+		if days_owed <= 0:
+			return
+		days_owed -= 1
+		begin_day()
+	day_runner.run(Time.get_ticks_usec() + int(ms * 1000.0))
+	if day_runner.is_idle() and pause_for_new_decision():
+		days_owed = 0
+
+# The rest of the day under way, before anything is saved or the player acts.
+func finish_day() -> void:
+	day_runner.run()
+
+func finish_day_before(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton or event is InputEventKey):
+		return
+	if town_sidebar != null:
+		town_sidebar.is_stale = true
+	if town_map_view != null and town_map_view.overlay_layer != null:
+		town_map_view.overlay_layer.is_stale = true
+	if day_runner.is_idle():
+		return
+	finish_day()
+	if pause_for_new_decision():
+		days_owed = 0
+
+func begin_day() -> void:
+	# The month's turn and the season's, if today begins one, come first (on_calendar_month_changed).
+	world_calendar.advance_day()
 	for city: City in cities:
-		if city.should_tick_simulation():
-			city.day_of_year = world_calendar.get_day_of_year()
-			city.tick()
+		day_runner.add([open_town_day.bind(city)])
+	day_runner.add([close_world_day])
+	if _save_is_due:
+		_save_is_due = false
+		day_runner.add([save_the_season])
+
+# Asked for a decision first, so a town saved with a card just opened is loaded paused at it.
+func save_the_season() -> void:
+	if pause_for_new_decision():
+		days_owed = 0
+	autosave_due.emit()
+
+func open_town_day(city: City) -> Array:
+	if not city.should_tick_simulation():
+		return []
+	city.day_of_year = world_calendar.get_day_of_year()
+	return city.get_day_parts()
+
+func close_world_day() -> void:
 	# A town of the player's newly in danger, that another could stand with, stops the clock wherever they are looking.
 	if RealmGuard.advance_day(get_town_places()) and auto_pause_decisions:
 		simulation_clock.pause()
@@ -1996,11 +2134,17 @@ func run_simulation_day():
 
 func on_calendar_month_changed(_calendar: Calendar):
 	for city_index in range(cities.size()):
-		var city: City = cities[city_index]
-		if city.should_tick_simulation():
-			city.advance_household_lifecycle_month(city_index)
+		day_runner.add([open_town_month.bind(cities[city_index], city_index)])
+	day_runner.add([turn_world_month, turn_realm_month])
+
+func open_town_month(city: City, city_index: int) -> Array:
+	return city.get_month_parts(city_index) if city.should_tick_simulation() else []
+
+func turn_world_month() -> void:
 	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
 	SisterTowns.advance_month(get_town_places(), world_calendar.current_month)
+
+func turn_realm_month() -> void:
 	hear_from_the_realm(Realm.advance_month(get_town_places()))
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
@@ -2023,14 +2167,20 @@ func get_town_places() -> Array[Dictionary]:
 			places.append({"city": city, "position": regional_terrain.tile_center_to_world(city.global_site), "region": regional_terrain.region_id_at_tile(city.global_site)})
 	return places
 
+# Saved once the season's first day has been lived, never in the middle of one.
+var _save_is_due: bool = false
+
 func on_calendar_season_changed(calendar: Calendar):
+	_save_is_due = true
+	day_runner.add([turn_season.bind(calendar)])
+
+func turn_season(calendar: Calendar) -> void:
 	for city_index in range(cities.size()):
 		var city: City = cities[city_index]
 		if city.should_tick_simulation():
 			city.advance_household_birth_rolls_season(calendar, city_index)
 
 	print("Season changed: ", calendar.get_current_season(), " - Year ", calendar.current_year)
-	autosave_due.emit()
 
 func apply_trade_routes():
 	for route: TradeRoute in trade_routes:
@@ -2489,14 +2639,13 @@ func draw_inspector_panel():
 	var title_size: int = 16
 	var text_pos: Vector2 = panel_pos + Vector2(PANEL_PADDING, PANEL_PADDING + 18)
 
+	var region_in_view: WorldMapData.Region = get_region_in_view() if world_map_data != null else null
 	# This is a drawn inspector area, not a UI panel node yet.
 	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BACKGROUND)
 	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
-	draw_string(font, text_pos, "Region Inspector", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, VisualStyle.COLOR_UI_SECTION_HEADER)
+	draw_string(font, text_pos, region_in_view.name if region_in_view != null else "The land", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, VisualStyle.COLOR_UI_SECTION_HEADER)
 
 	var y: float = text_pos.y + 32.0
-	y = draw_region_section_title(font, "Region Overview", text_pos.x, y)
-	var region_in_view: WorldMapData.Region = get_region_in_view() if world_map_data != null else null
 	if region_in_view != null:
 		y = draw_region_label_value(font, font_size, "Climate", region_in_view.climate, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		y = draw_region_label_value(font, font_size, "Land", region_in_view.landscape, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
@@ -2507,7 +2656,7 @@ func draw_inspector_panel():
 	if is_inside_map(hovered_tile.x, hovered_tile.y):
 		y = draw_region_hover_summary(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 	else:
-		y = draw_sidebar_like_line(font, font_size, "Hover a tile to inspect.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
+		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 
 	y += 12.0
 	y = draw_region_section_title(font, "Founding", text_pos.x, y)
@@ -2515,7 +2664,6 @@ func draw_inspector_panel():
 	if not pending_settlers.is_empty():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	if has_pending_founding_tile():
-		y = draw_region_label_value(font, font_size, "Pending", str(pending_founding_tile.x) + ", " + str(pending_founding_tile.y), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TITLE)
 		y = draw_sidebar_like_line(font, font_size, RegionTileDisplayHelper.describe_site_character(pending_site_profile), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		for survey_line: String in pending_site_survey:
 			y = draw_sidebar_like_line(font, font_size, survey_line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_NORMAL)
@@ -2537,15 +2685,14 @@ func draw_inspector_panel():
 				y = draw_sidebar_like_line(font, font_size, line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_WARNING if line == Realm.UNEASY_LINE or line == Realm.REFUSES_LINE else VisualStyle.COLOR_UI_TEXT_SOFT)
 			y += 4.0
 
+	# Nothing to trade between before there is a town.
+	if held.is_empty():
+		return
 	y += 12.0
-	y = draw_region_section_title(font, "Trade / Routes", text_pos.x, y)
+	y = draw_region_section_title(font, "Trade routes", text_pos.x, y)
 	y = draw_region_action_option(font, font_size, "Trade", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "new_trade_route"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	y += 8.0
-	y = draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
-
-	y += 12.0
-	y = draw_region_section_title(font, "Regional Signals", text_pos.x, y)
-	draw_region_label_value(font, font_size, "Day", str(world_calendar.get_day_of_year()), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 
 func draw_trade_route_summaries(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	if trade_routes.is_empty():
@@ -2657,8 +2804,10 @@ func draw_region_action_option(font: Font, font_size: int, text: String, x: floa
 	return y + 21.0
 
 func draw_sidebar_like_line(font: Font, font_size: int, text: String, x: float, y: float, width: float, color: Color) -> float:
-	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
-	return y + 18.0
+	for row: String in FoundingDialog.wrap_lines(font, [text] as Array[String], width):
+		draw_string(font, Vector2(x, y), row, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
+		y += 18.0
+	return y
 
 func get_trade_city_label(city_index: int) -> String:
 	if city_index < 0 or city_index >= cities.size():

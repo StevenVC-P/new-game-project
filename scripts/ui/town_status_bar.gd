@@ -25,8 +25,8 @@ const COLOR_TEXT: Color = Color(0.94, 0.94, 0.84)
 static func get_chips(city: City) -> Array[Dictionary]:
 	var chips: Array[Dictionary] = []
 	var resources: Dictionary = city.resources
-	var households: int = city.households.size()
-	var people: int = city.get_total_population()
+	var households: int = TownQuarters.get_town_families(city)
+	var people: int = TownQuarters.get_town_people(city)
 	chips.append({"icon": "people", "text": "%d · %d" % [households, people], "color": COLOR_OK, "tooltip": ["%d households, %d people" % [households, people]]})
 	# Food in days at today's rate, coloured by the town's own food pressure.
 	var food: Dictionary = city.get_pressure_summary()["food"]

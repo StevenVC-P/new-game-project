@@ -12,7 +12,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_who_goes", "test_why_not", "test_they_go", "test_names", "test_nothing_lost", "test_their_way", "test_they_live", "test_saved", "test_off"]:
+	for test: String in ["test_who_goes", "test_why_not", "test_they_go", "test_names", "test_nothing_lost", "test_their_way", "test_they_live", "test_the_chest", "test_saved", "test_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Daughter town validation failed: %d failure(s)" % failure_count)
@@ -55,6 +55,42 @@ func town(families: int = 16, on: bool = true) -> City:
 		household.ladder_rung = 2
 		household.house_building_id = 900 + household.id
 	return city
+
+# Stores put by a month at a time let settlers go from a town whose common store is bare.
+func test_the_chest() -> bool:
+	var city: City = town()
+	make_ready(city, 6)
+	var needs: Dictionary = DaughterTown.get_needs()
+	_check(not DaughterTown.get_notices(city).is_empty(), "the player is told that some would go")
+	SettlersChest.review_month(city)
+	_check(city.settlers_chest.is_empty(), "nothing is put by unasked")
+	SettlersChest.act(city, {"do": "pace", "pace": SettlersChest.SOME})
+	var before: int = int(city.resources["food"])
+	SettlersChest.review_month(city)
+	_check(SettlersChest.get_held(city, "food") > 0 and int(city.resources["food"]) == before - SettlersChest.get_held(city, "food"), "what is put by leaves the store")
+	SettlersChest.act(city, {"do": "pace", "pace": SettlersChest.ALL})
+	for _month: int in range(12):
+		SettlersChest.review_month(city)
+	_check(SettlersChest.is_full(city) and SettlersChest.get_held(city, "food") == int(needs["food"]), "no more than a founding needs")
+	for good: String in needs:
+		city.resources[good] = 0
+	var hungry: Household = city.households[-1]
+	hungry.short_days_this_month = 5
+	var trust: float = float(hungry.trust) + hungry.trust_progress
+	SettlersChest.review_month(city)
+	_check(float(hungry.trust) + hungry.trust_progress < trust, "a family hungry beside it minds")
+	hungry.short_days_this_month = 0
+	var leader: Household = DaughterTown.get_leaders(city)[0]
+	_check(DaughterTown.get_why_not(city, leader) == "", "bare stores don't hold them back: %s" % DaughterTown.get_why_not(city, leader))
+	var settled: City = DaughterTown.make_town(city, "Newham", Vector2(9, 9), 5)
+	_check(DaughterTown.settle(city, leader, settled) and int(settled.resources["food"]) >= int(needs["food"]) and SettlersChest.get_held(city, "food") == 0, "they go with what was put by")
+	var other: City = town()
+	SettlersChest.act(other, {"do": "pace", "pace": SettlersChest.ALL})
+	var whole: int = int(other.resources["wood"])
+	SettlersChest.review_month(other)
+	SettlersChest.act(other, {"do": "open"})
+	_check(int(other.resources["wood"]) == whole and SettlersChest.is_empty(other), "opened, it all comes back")
+	return true
 
 # The first `count` families are ready to go: no house, a taste for risk.
 func make_ready(city: City, count: int) -> void:

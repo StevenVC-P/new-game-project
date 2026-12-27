@@ -237,7 +237,7 @@ static func get_warnings(city: City) -> Array[Dictionary]:
 	var short: Array = GOODS.filter(func(good: String) -> bool: return is_short(city, good))
 	var buttons: Array = get_buttons(city, short)
 	if not buttons.is_empty():
-		cards.append({"priority": 94, "title": "The town could borrow", "lines": ["It is running out of %s. A lender's carts would be here in %d days." % [" and ".join(short), EconomyBalance.CREDIT_CART_DAYS], "It must be paid back in a year, with something over."], "buttons": buttons})
+		cards.append({"priority": 76, "title": "The town could borrow", "lines": ["It is running out of %s. A lender's carts would be here in %d days." % [" and ".join(short), EconomyBalance.CREDIT_CART_DAYS], "It must be paid back in a year, with something over."], "buttons": buttons})
 	for index in range(get_loans(city).size()):
 		var loan: Dictionary = get_loans(city)[index]
 		if int(loan["due"]) - city.construction.day <= EconomyBalance.CREDIT_WARN_DAYS:

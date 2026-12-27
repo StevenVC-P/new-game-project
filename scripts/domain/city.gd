@@ -93,7 +93,7 @@ var own_clothing_worn: int = 0
 # tomorrow (TownFood.break_jars, as food_spoil_owed carries spoiling). Empty while nothing is made.
 var pottery: Dictionary = {}
 # The iron line (C3; IronLine, docs/TOOLS_LINE_BRIEF.md): its stage (0 off, 1 C3a), set from the meta
-# "c3_iron" on the month step or by the Town rules trial toggle, and its tallies ("made" by source,
+# "c3_iron" on the month step or by the whole world (WholeWorld), and its tallies ("made" by source,
 # "worked" by toolmakers, the "month"'s and "last_month"'s, "last_made_day"). Plain values; an old save
 # loads with the line off and empty.
 var iron_line_stage: int = 0
@@ -121,6 +121,32 @@ var common_calls: Dictionary = {}
 var wagon_train: Dictionary = {}
 # The town's rule for its woods (CommonWoods): empty while they are felled freely.
 var common_woods: Dictionary = {}
+# The company that founded the town (FoundingCompany): empty for founders drawn at random.
+var founding_company: Dictionary = {}
+# The season's weather and the one to come (TownWeather): empty while it is off.
+var weather: Dictionary = {}
+# How the families stand toward their leaders, and what they ask (TownMood): empty while it is off.
+var mood: Dictionary = {}
+# Who owns the workshops, and the town's way of holding them (TownTenure): empty while it is off.
+var tenure: Dictionary = {}
+# Hungry families working for others' food (HiredHands): empty while it is off.
+var hired: Dictionary = {}
+# What the town swore it was for, and how it has kept to it (TownCharter): empty while it is off.
+var charter: Dictionary = {}
+# What the first-year guide has shown and been told (FirstYearGuide): empty in a town that has none. Nothing in the town reads it.
+var guide: Dictionary = {}
+# The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
+var record: Dictionary = {}
+# Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.
+var settlers_chest: Dictionary = {}
+# The quarters opened beyond the first ground, and who lives there (TownQuarters): empty while they are off.
+var quarters: Dictionary = {}
+# The law book (TownLaws), {} when off.
+var laws: Dictionary = {}
+# Whether a workplace out of tools makes do with mended ones (get_pace_without_tools).
+var makes_do: bool = false
+# What the town has raised to last (GreatWorks), {} when off.
+var works: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -213,6 +239,10 @@ var commons_help_month: Dictionary = {}
 var market_prices: Dictionary = {}
 var market_last: Dictionary = {}
 var market_traded: Dictionary = {}
+# Whether prices come from families' own reckoning and the community trades beside them (FamilyMarket.turn_on).
+var live_market: bool = false
+# The day paying demand last set each good's price (FamilyMarket, meta "market_review"; empty off).
+var market_priced_days: Dictionary = {}
 var market_emergency_sales: int = 0
 # Value counts of the region newcomers come from; generated on first arrival.
 var regional_value_counts: Dictionary = {}
@@ -431,6 +461,13 @@ func get_household_defining_values(household: Household, limit: int = 3) -> Arra
 	return CultureValuesScript.get_defining_values(household.values, get_settlement_value_counts(), households.size(), limit)
 
 func advance_household_lifecycle_month(city_index: int = 0):
+	DayRunner.run_all(get_month_parts(city_index))
+
+# The month's turn in parts (DayRunner): families age and marry, then the town's month, then the quarters'.
+func get_month_parts(city_index: int = 0) -> Array:
+	return [age_families.bind(city_index), HouseholdMigrationScript.get_month_parts.bind(self, city_index), close_month]
+
+func age_families(city_index: int) -> void:
 	log_household_lifecycle_event(city_index, -1, "MonthAgingPass", "households=" + str(households.size()))
 	for household: Household in households:
 		var before_state: Dictionary = get_household_lifecycle_log_state(household)
@@ -443,7 +480,11 @@ func advance_household_lifecycle_month(city_index: int = 0):
 	advance_old_couple_lifecycle_completion_month(city_index)
 	recalculate_household_succession_pressures(city_index)
 	advance_work_succession_vacancies(city_index)
-	HouseholdMigrationScript.advance_month(self, city_index)
+
+func close_month() -> void:
+	TownLaws.advance_month(self)
+	QuarterLife.advance_month(self)
+	GreatWorks.advance_month(self)
 	update_shelter_counts()
 	update_worker_counts()
 
@@ -485,10 +526,14 @@ func advance_new_family_formation_month(city_index: int = 0):
 		log_household_lifecycle_event(city_index, household.id, "NewFamilyFormationAttempted", "adult_children=" + str(household.adult_children) + " partner=" + partner_text)
 		var house_id: int = find_empty_house_building_id()
 		if house_id < 0:
+			TownQuarters.note_waiting(self)
+		if house_id < 0 and not TownQuarters.is_open(self):
 			log_household_lifecycle_event(city_index, household.id, "NewFamilyFormationBlocked", "reason=no_empty_house adult_children=" + str(household.adult_children))
 			return
 
 		form_family_by_marriage(household, partner, house_id, city_index)
+		if house_id < 0:
+			TownQuarters.settle(self, households.back())
 		married_this_month.append(household.id)
 		if partner != null:
 			married_this_month.append(partner.id)
@@ -732,6 +777,7 @@ func get_old_couple_lifecycle_completion_roll(household: Household, city_index: 
 
 func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 	var house_id: int = household.residence_building_id
+	Inheritance.pass_estate(self, household)
 	log_household_lifecycle_event(city_index, household.id, "OldCoupleLifecycleComplete", "age_in_stage=" + str(household.age_in_stage))
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
@@ -743,6 +789,7 @@ func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 # passes to an heir or stands vacant, its house is freed.
 func end_household(household: Household, reason: String, city_index: int = 0):
 	var house_id: int = household.residence_building_id
+	Inheritance.pass_estate(self, household)
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
 		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))
@@ -1069,8 +1116,8 @@ func log_household_lifecycle_state_changes(city_index: int, household: Household
 func log_household_lifecycle_event(city_index: int, household_id: int, event_name: String, detail: String = ""):
 	# Dev runs set NGG_QUIET_LOGS=1 (scripts/dev/godot_common.ps1): a print costs 50-200 ms when
 	# output goes to a file under the workspace (docs/sprint/briefs/PERF1_slow_days.md), and the
-	# digests drop these lines as noise anyway. Play keeps the log.
-	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS or OS.get_environment("NGG_QUIET_LOGS") == "1":
+	# digests drop these lines as noise anyway. A released build has no one to read them.
+	if not ENABLE_HOUSEHOLD_LIFECYCLE_LOGS or not OS.is_debug_build() or OS.get_environment("NGG_QUIET_LOGS") == "1":
 		return
 
 	var line: String = "[HouseholdLifecycle] City=" + str(city_index) + " Household=" + str(household_id) + " Event=" + event_name
@@ -1114,29 +1161,51 @@ func get_season_index() -> int:
 	return clampi((get_day_of_year() - 1) / Calendar.DAYS_PER_MONTH / 3, 0, 3)
 
 func tick():
+	DayRunner.run_all(get_day_parts())
+
+# A day in parts, in the order they are lived. The game spreads them over its frames (DayRunner), so a long day never holds
+# one up; anything the player does first lets the day finish. Each part asks what it needs when it is reached, never before.
+func get_day_parts() -> Array:
+	return [open_day, look_at_homes, choose_work, hear_appeals, social.advance_day, land.advance_day,
+		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
+		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
+		TownPetitions.advance_day.bind(self), TownSteward.advance_day.bind(self), close_day]
+
+func open_day() -> Array:
 	update_shelter_counts()
 	resources["production_tick_count"] = int(resources["production_tick_count"]) + 1
 	update_worker_counts()
 	consume_food()
 	refresh_operating_building_counts()
-	construction.advance_day()
-	# By today's date (the founding day would otherwise count as a winter's day).
-	TownFuel.burn(self)
-	if construction.day % FamilyDevelopment.INTERVAL_DAYS == 0:
-		FamilyDevelopment.advance(self)
-	# A day after families look at their homes, and from the first day, so founders take up work
-	# at once.
-	if influence.enabled and construction.day % FamilyInitiative.INTERVAL_DAYS == 1:
-		# Under the gathering's view, families choose by what the gathering last said (it meets first).
-		FocusedAppeal.gather(self)
-		FamilyInitiative.advance(self)
+	# The weather by today's date (the founding day would otherwise count as a winter's day).
+	return [construction.advance_day, TownWeather.advance_day.bind(self), TownFuel.burn.bind(self)]
+
+func look_at_homes() -> Array:
+	return FamilyDevelopment.get_parts(self, [] as Array[ConstructionProject]) if construction.day % FamilyDevelopment.INTERVAL_DAYS == 0 else []
+
+func hear_appeals() -> void:
 	if influence.enabled and (not influence.appeals.is_empty() or FocusedAppeal.is_gathering_view(self)):
 		FocusedAppeal.advance_day(self)
-	social.advance_day()
-	land.advance_day()
-	HouseholdEconomy.plan_day(self)
 
-	for building: Building in buildings:
+# A day after families look at their homes, and from the first day, so founders take up work at once.
+func choose_work() -> Array:
+	if not influence.enabled or construction.day % FamilyInitiative.INTERVAL_DAYS != 1:
+		return []
+	# Under the gathering's view, families choose by what the gathering last said (it meets first).
+	FocusedAppeal.gather(self)
+	return FamilyInitiative.get_parts(self, [] as Array[ConstructionProject])
+
+const WORKPLACES_A_PART: int = 12
+
+func run_workplaces() -> Array:
+	var parts: Array = [TownFuel.hold.bind(self)]
+	for from: int in range(0, buildings.size(), WORKPLACES_A_PART):
+		parts.append(work_places.bind(buildings.slice(from, from + WORKPLACES_A_PART)))
+	parts.append(TownFuel.let_go)
+	return parts
+
+func work_places(some: Array) -> void:
+	for building: Building in some:
 		if building.is_house():
 			continue
 		if building.needs_maintenance():
@@ -1146,11 +1215,11 @@ func tick():
 				update_building_maintenance(building)
 		if building.can_produce():
 			apply_building_production(building)
-	HouseholdEconomy.work_day(self)
-	logistics.advance_day()
-	woodland.advance_day()
-	farmland.advance_day()
-	trade.advance_day()
+
+func move_goods() -> Array:
+	return [logistics.get_day_parts, woodland.advance_day, farmland.advance_day, trade.get_day_parts]
+
+func meet_neighbours() -> void:
 	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
@@ -1159,20 +1228,24 @@ func tick():
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
-	settlement.advance_day()
-	YearTale.advance_day(self)
 
-	resolve_soft_needs()
+func keep_records() -> void:
+	settlement.advance_day()
+	TownCharter.advance_day(self)
+	FirstYearGuide.advance_day(self)
+	TownRecord.advance_day(self)
+
+func settle_stores() -> void:
 	HomeLadder.record_day(self)
 	TownLedger.settle(self)
 	# The store's food, by kind, spoils (TownFood, sprint S10).
 	TownFood.advance_day(self)
 	if resources["food_shortage"] == true:
 		resources["shortage_days_this_month"] = int(resources["shortage_days_this_month"]) + 1
-	# Families bring the player petitions, and the season's council sits (TownPetitions).
-	TownPetitions.advance_day(self)
-	# A family that keeps the town answers for the player (TownSteward; nothing where none does).
-	TownSteward.advance_day(self)
+
+# What answers the day's petitions and asks has come before: families bring them, and the season's council sits
+# (TownPetitions); a family that keeps the town answers for the player (TownSteward; nothing where none does).
+func close_day() -> void:
 	# An envoy comes home, or a crown has waited long enough (ForeignAffairs; nothing without a nation of its own).
 	ForeignAffairs.advance_day(self)
 	# Commissioned commons are sited the day after (TownCommissions; inert while none is open).
@@ -1720,7 +1793,7 @@ func get_current_building_output_amount(building: Building, base_override: float
 
 	# The building stays; only the method falls back, and returns when tools do.
 	if building.is_working_by_hand():
-		return apply_building_output_modifiers(base_output * EconomyBalanceScript.TIER0_OUTPUT_FRACTION, tick_count, building)
+		return apply_building_output_modifiers(base_output * get_pace_without_tools(building), tick_count, building)
 	if maintenance_level <= 0:
 		return 0
 	if maintenance_level >= 100:
@@ -1730,6 +1803,8 @@ func get_current_building_output_amount(building: Building, base_override: float
 			return 0
 		return apply_building_output_modifiers(base_output, tick_count, building)
 	if maintenance_level >= 50:
+		if makes_do and building.works_by_hand_without_tools:
+			return apply_building_output_modifiers(base_output * get_pace_without_tools(building), tick_count, building)
 		if tick_count % 2 == 1:
 			return 0
 		return apply_building_output_modifiers(base_output, tick_count, building)
@@ -1739,6 +1814,13 @@ func get_current_building_output_amount(building: Building, base_override: float
 		return 0
 
 	return 0
+
+# A field, a loom or a boat doesn't vanish with its last good tool. Its family makes do: mended handles, wooden shares,
+# a neighbour's saw. Without this a town out of tools fell to a settler's bare hands, a third of the pace, in one month.
+# A field then fed less than the family on it, and the town was dead within the year whatever its leaders did
+# (docs/M1_BALANCE.md, section 7).
+func get_pace_without_tools(building: Building) -> float:
+	return EconomyBalanceScript.MAKING_DO_PACE if makes_do and not building.is_tier0() else EconomyBalanceScript.TIER0_OUTPUT_FRACTION
 
 func get_base_building_output_amount(building_type: String) -> float:
 	if BuildingTiersScript.is_tier0(building_type):
@@ -1787,6 +1869,10 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= ProductLines.get_gear_factor(self, building)
 	# One of the family away with its cart (FamilyCarts).
 	family_output *= FamilyCarts.get_hands_left(self, household)
+	# No one wears itself out over what no one will take (1 with the living market off).
+	family_output *= FamilyMarket.get_glut_pace(self, building)
+	# Families it feeds for their work (HiredHands; 1 off).
+	family_output *= HiredHands.get_output_factor(self, household)
 	# A family called up to the militia leaves its work until the band is dealt with.
 	if defense.is_called_up(building.assigned_household_id):
 		family_output = 0.0
@@ -1803,7 +1889,10 @@ func get_work_time_factor(building: Building) -> float:
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
 	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
 	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
-	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water - search)
+	# And the half day a family works for another's food (HiredHands).
+	search += HiredHands.get_share_of(self, building.assigned_household_id)
+	# And what the town's laws ask of everyone's time (TownLaws).
+	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - search)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.
@@ -2176,6 +2265,8 @@ func get_upkeep_tool_reserve() -> int:
 # Who keeps a workplace up: the family working it when it paid for most of it (its holding,
 # PROPERTY_AND_COMMUNAL_RESOURCES.md §4.2), from its own tools first; otherwise the community.
 func get_upkeep_payer(building: Building) -> Household:
+	if not TownTenure.get_hold(self, building).is_empty():
+		return TownTenure.get_upkeep_payer(self, building)
 	if building.assigned_household_id < 0 or TownLedger.get_funded_share(building.funded, building.assigned_household_id) <= 0.5:
 		return null
 	return get_household_by_id(building.assigned_household_id)

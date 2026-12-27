@@ -431,6 +431,8 @@ func test_in_the_game() -> void:
 # Scrolls the sidebar's hit for the first action `matches` accepts into view and clicks it.
 func _click_action(main: Node2D, matches: Callable) -> bool:
 	var sidebar: TownSidebar = main.town_sidebar
+	# The card may wait behind "more can wait" (SidebarDecisions).
+	sidebar.expanded["attention_more"] = true
 	sidebar.rebuild()
 	for prim: Dictionary in sidebar.prims:
 		if str(prim["p"]) != "hit" or not matches.call(prim["action"]):

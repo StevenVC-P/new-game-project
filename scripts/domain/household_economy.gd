@@ -183,6 +183,7 @@ static func plan_day(city: City) -> void:
 	TownWater.plan_day(city)
 	# Then hunger (FoodSearch).
 	FoodSearch.plan_day(city)
+	HiredHands.plan_day(city)
 	if not is_on(city):
 		return
 	if city.influence.economy_started_day < 0:
@@ -195,7 +196,7 @@ static func plan_day(city: City) -> void:
 		if holding == null or not holding.can_produce() or city.skips_work_today(household.id) or city.defense.is_called_up(household.id):
 			continue
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
-		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - FoodSearch.get_share_of(city, household.id)
+		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - FoodSearch.get_share_of(city, household.id) - HiredHands.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
 		# A second craft takes only time to spare, and the family's ease costs its holding nothing.
 		if SecondCraft.is_craft(household.secondary_activity):
@@ -231,6 +232,10 @@ static func work_day(city: City) -> void:
 			var primary: float = city.get_work_time_factor(holding)
 			practice[BuildingTiers.get_base_type(holding.type)] = primary
 			influence.primary_share_days += primary
+		# What it picks up at the work of the family that feeds it (HiredHands).
+		var hired_at: String = HiredHands.get_trade(city, household)
+		if hired_at != "":
+			practice[hired_at] = float(practice.get(hired_at, 0.0)) + EconomyBalance.HIRED_SHARE
 		var craft_share: float = float(influence._craft_today.get(household.id, 0.0))
 		if craft_share > 0.0:
 			var craft: String = household.secondary_activity
@@ -262,7 +267,7 @@ static func produce_secondary(city: City, household: Household, activity: String
 	var influence: TownInfluence = city.influence
 	match activity:
 		"food":
-			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land
+			amount *= EconomyBalance.FARM_SEASON_YIELD[city.get_season_index()] * household.garden_land * TownWeather.get_crop_factor(city, false)
 			household.larder += amount
 		"wood":
 			if FamilyWood.get_contract_camp(city, household) != null:
@@ -427,22 +432,27 @@ static func eat_own_share(city: City, household: Household, wanted: float) -> fl
 # Monthly (HouseholdMigration.advance_month, after the occupation review): each family weighs its
 # time and its larder. Families claim garden ground in turn, so no two garden the same tile.
 static func advance_month(city: City) -> void:
+	DayRunner.run_all([get_month_parts.bind(city)])
+
+static func get_month_parts(city: City) -> Array:
 	if not is_on(city):
-		return
+		return []
 	# WOOD2 (meta "wood_reckoning"): each family's wood plan first, which its side-work choice reads.
-	FamilyWood.advance_month(city)
 	# WOOD2c: then, once a month, what families hold beyond their plans is shared or given.
-	FamilyWood.share_surplus(city)
+	return [FamilyWood.advance_month.bind(city), FamilyWood.share_surplus.bind(city), choose_side_work.bind(city)]
+
+static func choose_side_work(city: City) -> Array:
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	# What the town brings in and uses is the same for every family's choice (FamilyInitiative.open_memo).
-	FamilyInitiative.open_memo(city)
-	for household: Household in ordered:
+	var parts: Array = [FamilyInitiative.open_memo.bind(city)]
+	parts.append_array(DayRunner.each(ordered, func(household: Household) -> void:
 		ensure_seeded(city, household)
 		decide_time(city, household, claimed)
-		decide_larder(city, household)
-	FamilyInitiative.close_memo()
+		decide_larder(city, household)))
+	parts.append(FamilyInitiative.close_memo)
+	return parts
 
 # Free ground near home for a garden, as a share of a full garden; claims it when `claim`.
 static func get_garden_land(city: City, household: Household, claimed: Dictionary, claim: bool) -> float:

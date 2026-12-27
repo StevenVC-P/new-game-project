@@ -62,7 +62,11 @@ Coin spreads inward from trade as the settlement grows, because it makes life si
 - **Once coin circulates:** coin taxes become possible.
 - Tax rates and types are policies, and culture can resent them.
 
-### 7. No credit or debt
+### 7. Credit and debt (changed 2026-12-26)
+
+Until then the rule was the one below. The owner asked for food for the poor by work or debt (2026-12-25) and gave leave to change established rules (2026-12-26). Now a hungry family may borrow food from a neighbour on terms the lender's beliefs set (`FamilyDebts`), the quarters keep small debts in their purses, and a town may owe a crown or a merchant (`TownCredit`). Still true: money is made of metal, never of what someone owes, and the player lends nothing and sets no interest.
+
+The rule before:
 
 - There are no loans, interest, city credit, or lending between powers.
 - Village shared stores and in-kind tithes still exist. They are pooled goods and taxes, not credit.

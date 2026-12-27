@@ -7,7 +7,7 @@ Saving and loading games, the start menu, and the in-game menu. Built 2026-10-27
 - **A start menu** when the game launches: **Continue** (the newest save, autosave included), **New world**, **Load game**, **Quit**.
 - **An in-game menu** from the **Menu** button at the right of every top bar (atlas, regional map, town), or Escape wherever the game does not already use Escape (the town view uses it to drop the selection). The menu pauses the game: **Resume**, **Save game**, **Load game**, **Quit to start menu**, **Quit game**.
 - **Named saves**, as many as wanted. Saving under an existing name overwrites it (the button says so); saves can be deleted from the load list.
-- **One autosave**, rewritten every in-game season, when leaving to the start menu, and when quitting (window close included). A game still on the atlas has nothing worth resuming and is not autosaved.
+- **One autosave**, rewritten every in-game season once the season's first day has been lived (any save finishes the day under way first), when leaving to the start menu, and when quitting (window close included). A game still on the atlas has nothing worth resuming and is not autosaved.
 
 These are owner decisions (2026-10-27): named slots plus an autosave, a start menu, autosave each season and on quit.
 

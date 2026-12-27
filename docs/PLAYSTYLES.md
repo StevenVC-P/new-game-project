@@ -49,4 +49,6 @@ They are not a list to balance.
 
 ## Not covered yet
 
-Temperament (cautious or bold), founding on a chosen site (the sites are given), road building, war beyond calling the militia, by-laws, a player who changes course mid-game, and careless or experimental play.
+Road building, war beyond calling the militia, by-laws, and experimental play. In `divergence_check.gd` the sites are given; `campaign.gd` picks its own.
+
+Covered since 2026-12-26: temper (cautious, bold, careless), the founding company, and a player who changes course, written after the style with dots: `style_guild@land.bold.from-levellers.then-march-5`. No results yet.

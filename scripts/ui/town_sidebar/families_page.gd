@@ -19,14 +19,20 @@ static func build(context: Dictionary) -> Array:
 		content += 1 if household.contentment > 0 else 0
 		wanting += 1 if household.ambition != "" else 0
 		leaving += 1 if HouseholdMigration.is_considering_departure(household) else 0
-	blocks.append({"kind": "heading", "text": "Families", "note": "%d families · %d people" % [city.households.size(), city.get_total_population()]})
+	# Everyone first, then the families the player knows by name.
+	var everyone: Dictionary = TownDemographics.get_card(city)
+	if not everyone.is_empty():
+		blocks.append(everyone)
+	var is_city: bool = TownQuarters.get_families(city) > 0
+	blocks.append({"kind": "heading", "text": "Families of the old town" if is_city else "Families", "note": "%d families" % city.households.size()})
 	var summary: Array[String] = ["%d content" % content, "%d wanting something" % wanting]
 	if leaving > 0:
 		summary.append("%d thinking of leaving" % leaving)
 	blocks.append({"kind": "text", "text": ", ".join(summary) + ".", "muted": true})
 	if HomeLadder.is_on(city):
-		var counts: Array[int] = HomeLadder.count_rungs(city)
-		blocks.append({"kind": "text", "text": "%d settlers, %d established, %d prosperous. A home climbs a rung after a season with all it needs, and slips back after a season without." % [counts[0], counts[1], counts[2]], "muted": true})
+		blocks.append({"kind": "text", "text": "A home climbs a rung after a season with all it needs, and slips back after a season without.", "muted": true})
+	if is_city:
+		blocks.append({"kind": "text", "text": "Those in the quarters are counted by what they do and believe (Community page). The families of note among them take a house here.", "muted": true})
 	if city.households.is_empty():
 		blocks.append({"kind": "text", "text": "No families live here.", "muted": true})
 	blocks.append({"kind": "gap", "size": 4.0})
@@ -81,8 +87,12 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 	var brief: String = HouseholdCharacter.describe_briefly(household)
 	if brief != "":
 		muted.append(sentence(brief))
-	if household.initiative_note != "" and not focused and FamilyDevelopment.is_note_current(city, household, household.initiative_note):
-		muted.append("Why: " + household.initiative_note)
+	# In the list a family is its work, the one thing that presses on it, and its temper; the rest opens with a click.
+	var speaks: String = QuarterHouses.describe(city, household)
+	if not focused:
+		lines = [lines[0], get_pressing(city, household, wants)]
+	if speaks != "":
+		lines.append(speaks)
 	var card: Dictionary = {"kind": "card", "title": city.get_household_label(household.id), "tag": "%d %s" % [household.total_population, "person" if household.total_population == 1 else "people"], "lines": lines, "muted": muted, "selected": focused, "action": {"action": "focus_household", "household": household.id}}
 	if tone != "":
 		card["tone"] = tone
@@ -91,6 +101,20 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		card["buttons"] = get_detail_buttons(city, household)
 		card["columns"] = 2
 	return card
+
+# The one thing to know about a family today.
+static func get_pressing(city: City, household: Household, wants: String) -> String:
+	if HouseholdMigration.is_considering_departure(household):
+		return "Thinking of leaving: its hardship is near what it will endure"
+	if FamilyDevelopment.is_home_site_blocked(city, household):
+		return "Cannot build a home: " + household.home_site_obstacle
+	if household.housing_status == Household.RESIDENCE_UNSHELTERED:
+		return "Home: " + describe_home(city, household)
+	if wants != "":
+		return "Wants " + wants
+	if HomeLadder.is_on(city):
+		return HomeLadder.describe(household)
+	return "Content" if household.contentment > 0 else "Home: " + describe_home(city, household)
 
 static func sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
@@ -142,6 +166,12 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		var search: String = FoodSearch.describe(city, household)
 		if search != "":
 			lines.append(search)
+		var hired: String = HiredHands.describe(city, household)
+		if hired != "":
+			lines.append(hired)
+		var debts: String = FamilyDebts.describe(city, household)
+		if debts != "":
+			lines.append(debts)
 		if household.economy_note != "":
 			lines.append("Its time (%s): %s" % [SidebarOverviewPage.days_ago(today - household.economy_note_day), household.economy_note])
 		if household.larder > 0.5 or household.larder_target_days > 0:
@@ -184,6 +214,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 	if TownRelease.is_on(city):
 		var stance: String = TownRelease.get_stance(city, household)
 		lines.append("The common stores: %s%s." % [str(TownRelease.STANCE_NAMES[stance]).to_lower() if stance != TownRelease.ORDINARY else "uses its own first, the community's for the rest", "; has taken from them on %d days" % household.stores_taken_days if household.stores_taken_days > 0 else ""])
+	var came_with: String = FoundingCompany.describe_family(city, household)
+	if came_with != "":
+		lines.append(came_with)
 	if household.prepared_trade != "":
 		lines.append("Came prepared for %s." % FoundingPreparation.get_trade_name(household.prepared_trade))
 	if household.kept_at_work:

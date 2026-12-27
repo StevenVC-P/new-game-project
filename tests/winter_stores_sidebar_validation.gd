@@ -189,7 +189,7 @@ func test_wood_reckoning_lines() -> void:
 	if not FamilyWood.is_on(city):
 		_check(false, "wood_reckoning should be on in a compact town with fuel and the family economy")
 		return
-	_check("Short 40 wood" in text_of(SidebarFamiliesPage.get_card(city, household, false)), "with it on a family's card shows its plan and why")
+	_check("Short 40 wood" in text_of(SidebarFamiliesPage.get_card(city, household, true)), "with it on an opened family's card shows its plan and why")
 	household.wood_plan = FamilyWood.HAVE
 	household.wood_plan_reason = "Has the wood it plans for."
 	var detail: Array = SidebarFamiliesPage.get_detail_lines(city, household)

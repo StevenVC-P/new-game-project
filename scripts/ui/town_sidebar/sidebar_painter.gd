@@ -12,6 +12,7 @@ extends RefCounted
 #   text      {text, muted?, tone?}
 #   buttons   {items: [{text, action, active?, toggle?, enabled?}], columns?}
 #   expander  {id, title, blocks}                        its blocks show while its id is expanded
+#   chart     {title, values, days, decimals}             one measure over the town's days; the pointer reads it
 #   gap       {size}
 #
 # A tone is never shown by colour alone: each has its own glyph shape, and the words say it too.
@@ -30,11 +31,14 @@ const BODY_LINE: float = 18.0
 const SMALL_LINE: float = 15.0
 const BUTTON_HEIGHT: float = 26.0
 const BUTTON_GAP: float = 5.0
+const BUTTON_LINE: float = 16.0
 const CARD_PADDING: float = 10.0
 const CARD_ACCENT: float = 3.0
 const BLOCK_GAP: float = 8.0
 const STATUS_LABEL_WIDTH: float = 92.0
 const INDENT: float = 18.0
+const CHART_HEIGHT: float = 54.0
+const COLOR_CHART: Color = Color(0.62, 0.78, 0.95)
 
 const COLOR_CARD: Color = Color(0.145, 0.155, 0.135)
 const COLOR_CARD_SELECTED: Color = Color(0.19, 0.20, 0.15)
@@ -83,7 +87,7 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 		"status":
 			return layout_status(prims, block, x, y, width)
 		"card":
-			return layout_card(prims, block, x, y, width)
+			return layout_card(prims, block, x, y, width, expanded)
 		"row":
 			return layout_row(prims, block, x, y, width)
 		"text":
@@ -94,6 +98,8 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_buttons(prims, block["items"], int(block.get("columns", 1)), x, y, width) + BLOCK_GAP
 		"expander":
 			return layout_expander(prims, block, x, y, width, expanded)
+		"chart":
+			return layout_chart(prims, block, x, y, width)
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
@@ -108,6 +114,17 @@ func layout_heading(prims: Array, block: Dictionary, x: float, y: float, width: 
 	prims.append({"p": "rect", "rect": Rect2(x, y + 18.0, width, 1.0), "color": COLOR_HEADING_RULE})
 	return y + 26.0
 
+# One measure as a line from the first day to today: its name and today's figure over it, the most it has been beside it.
+func layout_chart(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var values: Array = block["values"]
+	var format: String = "%." + str(int(block.get("decimals", 0))) + "f"
+	var today: String = format % float(values[-1])
+	var today_width: float = text_width(today, BODY_SIZE)
+	prims.append({"p": "text", "pos": Vector2(x, y + 13.0), "text": str(block["title"]), "size": SMALL_SIZE, "color": COLOR_MUTED, "width": width - today_width - 8.0})
+	prims.append({"p": "text", "pos": Vector2(x + width - today_width, y + 13.0), "text": today, "size": BODY_SIZE, "color": COLOR_TEXT, "width": today_width + 2.0})
+	prims.append({"p": "chart", "rect": Rect2(x, y + 20.0, width, CHART_HEIGHT), "values": values, "days": block["days"], "format": format})
+	return y + 20.0 + CHART_HEIGHT + SMALL_LINE + BLOCK_GAP
+
 func layout_status(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
 	var tone: String = str(block.get("tone", TONE_NEUTRAL))
 	prims.append({"p": "glyph", "center": Vector2(x + 6.0, y + 12.0), "tone": tone})
@@ -120,7 +137,7 @@ func layout_status(prims: Array, block: Dictionary, x: float, y: float, width: f
 		y = add_wrapped(prims, detail, value_x, y - 2.0, width - INDENT - STATUS_LABEL_WIDTH, SMALL_SIZE, COLOR_MUTED)
 	return y + 3.0
 
-func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary = {}) -> float:
 	var tone: String = str(block.get("tone", ""))
 	var content: Array = []
 	var inner_x: float = x + CARD_PADDING + (CARD_ACCENT if tone != "" else 0.0)
@@ -141,6 +158,17 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		cy = add_wrapped(content, line, inner_x, cy, inner_width, BODY_SIZE - 1, COLOR_TEXT)
 	for line: String in block.get("muted", []):
 		cy = add_wrapped(content, line, inner_x, cy, inner_width, SMALL_SIZE, COLOR_MUTED)
+	# What a card keeps back until asked (SidebarDecisions).
+	if block.has("more"):
+		var more: Dictionary = block["more"]
+		var open: bool = expanded.get(str(more["id"]), false)
+		content.append({"p": "hit", "rect": Rect2(inner_x - 4.0, cy + 1.0, inner_width + 8.0, 21.0), "action": {"action": "toggle_expand", "id": str(more["id"])}, "style": "row"})
+		content.append({"p": "chevron", "center": Vector2(inner_x + 5.0, cy + 11.0), "open": open, "color": COLOR_MUTED})
+		content.append({"p": "text", "pos": Vector2(inner_x + INDENT, cy + 15.0), "text": str(more["title"]), "size": SMALL_SIZE, "color": COLOR_MUTED, "width": inner_width - INDENT})
+		cy += 23.0
+		if open:
+			for line: String in more["lines"]:
+				cy = add_wrapped(content, line, inner_x + 10.0, cy, inner_width - 10.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
 	var buttons: Array = block.get("buttons", [])
 	if not buttons.is_empty():
 		cy = layout_buttons(content, buttons, int(block.get("columns", 1)), inner_x, cy + 4.0, inner_width)
@@ -184,14 +212,22 @@ func layout_row(prims: Array, block: Dictionary, x: float, y: float, width: floa
 func layout_buttons(prims: Array, items: Array, columns: int, x: float, y: float, width: float) -> float:
 	columns = maxi(1, columns)
 	var button_width: float = (width - BUTTON_GAP * (columns - 1)) / columns
-	for index in range(items.size()):
-		var item: Dictionary = items[index]
-		var column: int = index % columns
-		if column == 0 and index > 0:
-			y += BUTTON_HEIGHT + BUTTON_GAP
-		var rect: Rect2 = Rect2(x + column * (button_width + BUTTON_GAP), y, button_width, BUTTON_HEIGHT)
-		prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
-	return y + BUTTON_HEIGHT + 2.0 if not items.is_empty() else y
+	# A label too long for its button wraps, and the row is as tall as its tallest; "detail" is what follows from it.
+	for row: int in range(0, items.size(), columns):
+		var wrapped: Array = []
+		var height: float = BUTTON_HEIGHT
+		for item: Dictionary in items.slice(row, row + columns):
+			var room: float = button_width - 14.0 - (18.0 if item.get("toggle", false) else 0.0)
+			var label: PackedStringArray = wrap_text(str(item["text"]), room, BODY_SIZE - 1)
+			var detail: PackedStringArray = wrap_text(str(item["detail"]), room, SMALL_SIZE) if str(item.get("detail", "")) != "" else PackedStringArray()
+			wrapped.append([label, detail])
+			height = maxf(height, BUTTON_HEIGHT + (label.size() - 1) * BUTTON_LINE + detail.size() * SMALL_LINE + (2.0 if not detail.is_empty() else 0.0))
+		for column: int in range(wrapped.size()):
+			var item: Dictionary = items[row + column]
+			var rect: Rect2 = Rect2(x + column * (button_width + BUTTON_GAP), y, button_width, height)
+			prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "label": wrapped[column][0], "detail": wrapped[column][1], "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
+		y += height + BUTTON_GAP
+	return y - BUTTON_GAP + 2.0 if not items.is_empty() else y
 
 func layout_expander(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary) -> float:
 	var id: String = str(block["id"])
@@ -261,6 +297,10 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 				var center: Vector2 = prim["center"] + offset
 				if center.y >= visible_top - 8.0 and center.y <= visible_bottom + 8.0:
 					draw_chevron(canvas, center, prim["open"], prim["color"])
+			"chart":
+				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
+				if rect.end.y + SMALL_LINE >= visible_top and rect.position.y <= visible_bottom:
+					draw_chart(canvas, rect, prim, rect.grow_individual(0.0, 18.0, 0.0, SMALL_LINE).has_point(hover) and hover.y >= visible_top and hover.y <= visible_bottom, hover.x)
 			"hit":
 				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
 				if rect.end.y < visible_top or rect.position.y > visible_bottom:
@@ -270,6 +310,42 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 					draw_button(canvas, rect, prim, hovered)
 				elif hovered:
 					canvas.draw_rect(rect, COLOR_HOVER)
+
+func draw_chart(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: bool, at: float) -> void:
+	var values: Array = prim["values"]
+	var days: Array = prim["days"]
+	var low: float = minf(0.0, float(values.min()))
+	var high: float = maxf(float(values.max()), low + 1.0)
+	var first: float = float(days[0])
+	var span: float = maxf(1.0, float(days[-1]) - first)
+	var place: Callable = func(index: int) -> Vector2:
+		return Vector2(rect.position.x + rect.size.x * (float(days[index]) - first) / span, rect.end.y - rect.size.y * (float(values[index]) - low) / (high - low))
+	# Nothing, and the most it has been.
+	var floor_y: float = rect.end.y - rect.size.y * (0.0 - low) / (high - low)
+	canvas.draw_line(Vector2(rect.position.x, floor_y), Vector2(rect.end.x, floor_y), COLOR_CARD_BORDER, 1.0)
+	canvas.draw_line(rect.position, Vector2(rect.end.x, rect.position.y), Color(COLOR_CARD_BORDER, 0.5), 1.0)
+	var points: PackedVector2Array = []
+	for index: int in range(values.size()):
+		points.append(place.call(index))
+	canvas.draw_polyline(points, COLOR_CHART, 2.0, true)
+	var foot: float = rect.end.y + SMALL_LINE - 2.0
+	if not hovered:
+		canvas.draw_circle(points[-1], 3.5, COLOR_CHART)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "Year %d" % year_of(days[0]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, SMALL_SIZE, COLOR_MUTED)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "most %s" % (str(prim["format"]) % float(values.max())), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, SMALL_SIZE, COLOR_MUTED)
+		canvas.draw_string(font, Vector2(rect.position.x, foot), "now", HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x, SMALL_SIZE, COLOR_MUTED)
+		return
+	var nearest: int = 0
+	for index: int in range(points.size()):
+		if absf(points[index].x - at) < absf(points[nearest].x - at):
+			nearest = index
+	canvas.draw_line(Vector2(points[nearest].x, rect.position.y), Vector2(points[nearest].x, rect.end.y), COLOR_MUTED, 1.0)
+	canvas.draw_circle(points[nearest], 4.0, COLOR_TITLE)
+	var said: String = "Year %d, %s: %s" % [year_of(days[nearest]), ["spring", "summer", "autumn", "winter"][clampi(posmod(int(days[nearest]) - 1, Calendar.DAYS_PER_YEAR) * 4 / Calendar.DAYS_PER_YEAR, 0, 3)], str(prim["format"]) % float(values[nearest])]
+	canvas.draw_string(font, Vector2(rect.position.x, foot), said, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, SMALL_SIZE, COLOR_TITLE)
+
+static func year_of(day: Variant) -> int:
+	return maxi(0, int(day) - 1) / Calendar.DAYS_PER_YEAR + 1
 
 func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: bool) -> void:
 	var enabled: bool = prim.get("enabled", true)
@@ -288,7 +364,16 @@ func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: boo
 			canvas.draw_rect(box.grow(-3.0), TONE_COLORS[TONE_GOOD])
 		text_x += 18.0
 	var color: Color = COLOR_TEXT if enabled else COLOR_MUTED.darkened(0.2)
-	canvas.draw_string(font, Vector2(text_x, rect.position.y + rect.size.y * 0.5 + 5.0), prim["text"], HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, BODY_SIZE - 1, color)
+	var label: PackedStringArray = prim.get("label", PackedStringArray([prim["text"]]))
+	var detail: PackedStringArray = prim.get("detail", PackedStringArray())
+	var tall: float = label.size() * BUTTON_LINE + detail.size() * SMALL_LINE
+	var text_y: float = rect.position.y + (rect.size.y - tall) * 0.5 + 13.0
+	for line: String in label:
+		canvas.draw_string(font, Vector2(text_x, text_y), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, BODY_SIZE - 1, color)
+		text_y += BUTTON_LINE
+	for line: String in detail:
+		canvas.draw_string(font, Vector2(text_x, text_y - 1.0), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, SMALL_SIZE, COLOR_MUTED)
+		text_y += SMALL_LINE
 
 # Each tone has its own shape: a dot for good, a triangle for caution, a diamond for alert, a ring
 # for information, a dash for neutral.

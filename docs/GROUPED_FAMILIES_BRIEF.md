@@ -1,5 +1,7 @@
 # Grouped Families (brief C5, 2026-12-12)
 
+**Replaced 2026-12-26 by `docs/CITY_QUARTERS.md`**, which says why. Kept for its reasoning on what must not be lost when families are counted together.
+
 Status: **approved** (owner, 2026-12-14: the nine calls take their recommendations). Building waits until played towns pass about 300 people (owner, 2026-12-12). This brief changes no code.
 
 Sources it builds on, not restated here: `docs/MASTER_ROADMAP.md` (settled decision 5, decision 6, Phase 4, Rules for every phase), `docs/GAME_VISION.md` (Families At Scale, Scale guardrails), `docs/phase1/P1-3_foundations.md` (`TownDemographics`, `CultureObserver`), `docs/phase1/P1-5_scale.md` (the scale check and benchmark).

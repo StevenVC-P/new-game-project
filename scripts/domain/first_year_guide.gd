@@ -1,0 +1,191 @@
+class_name FirstYearGuide
+extends RefCounted
+
+# The first year, told by the families (docs/TOWN_UI.md, The guided first year). A new player's first town has one of its
+# founders at their elbow: one thing at a time, when it matters, in the family's own voice and with the town's own
+# figures, and gone once it is done. It never pauses the game, never changes the town, and can be sent away for good.
+#
+# City.guide: {"done": {step: day}, "seen": {place: day}, "off": bool}; empty where no guide was asked for.
+
+const SPRING: int = 0
+const SUMMER: int = 1
+const AUTUMN: int = 2
+const WINTER: int = 3
+
+# In order. "tab": where the step sends the player, and what doing it means; "ask": closed by its own button.
+const STEPS: Array[Dictionary] = [
+	{"id": "arrive", "ask": "What do you need?"},
+	{"id": "charter", "tab": ""},
+	{"id": "time", "tab": ""},
+	{"id": "families", "tab": "families", "ask": "Meet the families"},
+	{"id": "food", "ask": "I'll keep an eye on it"},
+	{"id": "planning", "tab": "planning", "ask": "See what can be opened"},
+	{"id": "council", "tab": "community", "ask": "Open the Community page"},
+	{"id": "market", "tab": "trade", "ask": "See what sells"},
+	{"id": "wood", "ask": "Understood"},
+	{"id": "winter", "ask": "We'll see it through"},
+	{"id": "year", "ask": "I'll manage from here"},
+]
+const DAYS_TO_TRUST_THE_CLOCK: int = 3
+
+static func is_on(city: City) -> bool:
+	return not city.guide.is_empty() and not bool(city.guide.get("off", false))
+
+static func turn_on(city: City) -> void:
+	city.guide = {"done": {}, "seen": {}, "off": false}
+
+static func is_done(city: City, id: String) -> bool:
+	return (city.guide["done"] as Dictionary).has(id)
+
+# A step's time has come.
+static func is_due(city: City, id: String) -> bool:
+	var day: int = city.construction.day
+	match id:
+		"charter":
+			return TownCharter.is_on(city) and not TownCharter.is_sworn(city)
+		"food":
+			return day >= 20
+		"planning":
+			return day >= 35
+		"council":
+			return TownPetitions.is_council_open(city)
+		"market":
+			return day >= 60 and not city.market_last.is_empty()
+		"wood":
+			return TownFuel.is_on(city) and city.get_season_index() == AUTUMN
+		"winter":
+			return city.get_season_index() == WINTER
+		"year":
+			return day > Calendar.DAYS_PER_YEAR
+	return true
+
+# A step whose moment passed unread is let go: no one needs telling about winter in spring.
+static func is_past(city: City, id: String) -> bool:
+	var day: int = city.construction.day
+	match id:
+		"arrive", "families", "food", "planning", "market":
+			return day > Calendar.DAYS_PER_YEAR
+		"charter":
+			return not TownCharter.is_on(city) or TownCharter.is_sworn(city)
+		"time":
+			return day > Calendar.DAYS_PER_MONTH
+		"council":
+			return day > Calendar.DAYS_PER_YEAR / 2 and not TownPetitions.is_council_open(city)
+		"wood":
+			return city.get_season_index() == WINTER or day > Calendar.DAYS_PER_YEAR
+		"winter":
+			return day > Calendar.DAYS_PER_YEAR
+	return false
+
+# What the player is being shown now ({} when nothing).
+static func get_step(city: City) -> Dictionary:
+	if not is_on(city) or city.households.is_empty():
+		return {}
+	for step: Dictionary in STEPS:
+		var id: String = step["id"]
+		if not is_done(city, id) and not is_past(city, id) and is_due(city, id):
+			return step
+	return {}
+
+# The page the present step points at, for the panel to light its tab.
+static func get_tab(city: City) -> String:
+	return str(get_step(city).get("tab", ""))
+
+static func finish(city: City, id: String) -> void:
+	city.guide["done"][id] = city.construction.day
+	if id == STEPS[-1]["id"]:
+		city.guide["off"] = true
+
+# Each day: the clock has been let run.
+static func advance_day(city: City) -> void:
+	if not is_on(city):
+		return
+	if not city.guide.has("clock") and str(get_step(city).get("id", "")) == "time":
+		city.guide["clock"] = city.construction.day
+	elif city.guide.has("clock") and not is_done(city, "time") and city.construction.day - int(city.guide["clock"]) >= DAYS_TO_TRUST_THE_CLOCK:
+		finish(city, "time")
+
+# The player opened a page: a step that asked for it is done.
+static func note_page(city: City, tab: String) -> void:
+	if not is_on(city):
+		return
+	city.guide["seen"][tab] = city.construction.day
+	var step: Dictionary = get_step(city)
+	if tab != "" and str(step.get("tab", "")) == tab:
+		finish(city, step["id"])
+
+static func act(city: City, option: Dictionary) -> void:
+	if not is_on(city):
+		return
+	match str(option.get("do", "")):
+		"next":
+			finish(city, str(option["step"]))
+		"leave":
+			city.guide["off"] = true
+
+# --- What the player reads --------------------------------------------------------------------------
+
+# Who speaks: a family whose own work the matter is, or the first of the founders.
+static func get_voice(city: City, types: Array = []) -> String:
+	for building: Building in city.buildings:
+		if building.assigned_household_id >= 0 and types.has(building.type) and city.get_household_by_id(building.assigned_household_id) != null:
+			return city.get_household_label(building.assigned_household_id)
+	return city.get_household_label(city.households[0].id)
+
+static func get_card(city: City) -> Dictionary:
+	var step: Dictionary = get_step(city)
+	if step.is_empty():
+		return {}
+	var id: String = step["id"]
+	var told: Dictionary = tell(city, id)
+	var buttons: Array = []
+	if step.has("ask"):
+		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"]} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
+	buttons.append({"text": "I know my way, thank you", "action": {"action": "guide", "do": "leave"}})
+	return {"kind": "card", "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
+
+static func tell(city: City, id: String) -> Dictionary:
+	var food: int = int(floor(city.get_food_days_stored()))
+	match id:
+		"arrive":
+			return {"title": "%s would like a word" % get_voice(city), "lines": [
+				"\"We are %d families with food for %d days. We choose our own work and build our own homes, and nobody here is waiting for orders.\"" % [city.households.size(), food],
+				"\"What we lack is someone to speak for all of us.\""]}
+		"charter":
+			return {"title": "First, what are we here for?", "lines": [
+				"\"Start with the matter below. Each answer says what it would hold you to, and how many of us believe in it.\""]}
+		"time":
+			return {"title": "Then let the days run", "lines": [
+				"\"Space starts and stops the days. 1x, 3x and 10x, at the top, are how fast they go.\"",
+				"\"They stop by themselves when one of us needs an answer.\""]}
+		"families":
+			return {"title": "Come and meet us", "lines": [
+				"\"No two of us believe the same things, and what we believe decides what we work at, what we share and whether we stay.\"",
+				"\"Click a home on the map, or any of our names.\""]}
+		"food":
+			return {"title": "%s has been counting" % get_voice(city, [Building.BUILDING_FARM, Building.BUILDING_FISHER]), "lines": [
+				"\"There is food for %d days. The sheaf at the top of the screen keeps that count.\"" % food,
+				"\"Some of it is ours and some is the town's. When the town's runs low you can ask us, buy from us or take it. We will remember which.\""]}
+		"planning":
+			return {"title": "Where may we work?", "lines": [
+				"\"We build what is our own. You say which land is opened, and what we build together: a storehouse, a well, a road.\""]}
+		"council":
+			return {"title": "The council is sitting", "lines": [
+				"\"Each season we meet and set the town's course: what we would like more of, and what we ask of each other. It holds until the next.\""]}
+		"market":
+			return {"title": "Market day has a voice too", "lines": [
+				"\"Nobody sets our prices. What few have and many want grows dear, and then somebody takes up the work.\"",
+				"\"If you want more of a thing made here, that is one way to get it.\""]}
+		"wood":
+			var need: int = int(ceil(TownFuel.get_need_over(city, Calendar.DAYS_PER_YEAR - city.get_day_of_year() + 1)))
+			var held: int = int(city.resources.get("wood", 0))
+			return {"title": "%s looks at the sky" % get_voice(city, [Building.BUILDING_WOODCUTTER]), "lines": [
+				"\"From now to spring we will burn about %d wood. We have %d%s.\"" % [need, held, "" if held >= need else ", so somebody had better start cutting"],
+				"\"A cold family works badly, and then it leaves.\""]}
+		"winter":
+			return {"title": "Now we live on what we put by", "lines": [
+				"\"Little grows until spring. There is food for %d days, and %d days of winter left.\"" % [food, Calendar.DAYS_PER_YEAR - city.get_day_of_year()],
+				"\"If some of us go hungry while others have plenty, everyone will look at you.\""]}
+	return {"title": "That was a year", "lines": [
+		"\"%d of us families are still here. You will find what the year came to on this page, and the years after it.\"" % city.households.size(),
+		"\"We'll come to you when we need you. You know where we live.\""]}

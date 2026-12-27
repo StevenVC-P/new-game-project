@@ -108,7 +108,7 @@ static func meet(place: Dictionary, towns: Array[Dictionary]) -> void:
 		if sister == city:
 			continue
 		var lacks: Array[String] = list_lacks(sister)
-		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": sister.get_total_population(), "lacks": lacks.slice(0, 4), "spares": lacks.filter(func(good: String) -> bool: return get_spare(city, good) > 0).slice(0, 4), "buys": can_sell(city, sister)})
+		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": TownQuarters.get_town_people(sister), "lacks": lacks.slice(0, 4), "spares": lacks.filter(func(good: String) -> bool: return get_spare(city, good) > 0).slice(0, 4), "buys": can_sell(city, sister)})
 	city.trade.sisters["towns"] = known
 
 static func can_sell(city: City, sister: City) -> bool:

@@ -1,0 +1,181 @@
+# M1: a town worth leading, the balance record
+
+What each measure asked, its marks (written before the run), and what it showed. Lines 3, 4, 5 and 13 of `DEFINITION_OF_DONE.md` are judged here at small size. Worlds 1 to 60 are for tuning; **worlds 101 to 160 are kept for the final check and not looked at before it.**
+
+## 1. Baseline, with companies, weather and the living market on (2026-12-26)
+
+`tests/sim/campaign.gd` at 8c9f9a2, worlds 1 to 12, eight years, `--site=any` (any land the game doesn't call deadly), the company picked by the seed. The same worlds, sites and companies three ways: played with care (`--road=trade`), carelessly (`--temper=careless`), and left alone (`--road=alone`).
+
+Marks, for the first town of each world:
+- played with care, alive at year 8 in at least 10 of 12;
+- left alone, clearly weaker: fewer people in at least 9 of 12, and half as many or fewer in the middle world;
+- carelessly, no better than left alone in the middle world.
+
+Result: **leading hurts, and the second mark fails.** People in the first town at year 8:
+
+| World | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 20 | 13 | 56 | 55 | 59 | 11 | 41 | 79 | 31 | 72 | 0 | 21 | 36 |
+| Carelessly | 27 | 61 | 99 | 71 | 34 | 3 | 53 | 40 | 31 | 31 | 19 | 36 | 35 |
+| Left alone | 37 | 30 | 85 | 92 | 87 | 59 | 69 | 52 | 81 | 99 | 12 | 22 | 64 |
+
+- Alive with care: 11 of 12. Mark met.
+- Left alone has fewer people in 1 world of 12 (world 8), and in 4 of 12 (3, 4, 8 and 10) if the player's later towns are counted: those realms hold 189, 109, 378 and 326 people. Mark failed.
+- Careless is far below left alone and level with careful. Met in words, but for the wrong reason: any leading costs a town, however it is done.
+- Left alone isn't safe either: four towns (6, 7, 8 and 12) lost a third to two thirds of their people in a late famine.
+
+The careful player levies families' goods 40 to 90 times, sends 60 to 120 carts for food and wood, and in the towns that never grew ends with almost no tools.
+
+## 2. Which lever does it (2026-12-26)
+
+Worlds 1, 2, 5, 6 and 7, eight years, with the town's mood on: the careful trade player as it is, without levies, without carts, without asking families for work, without keeping families at their work, with the usual share for the community instead of the small one it sets (a fifth, where a town left alone keeps three fifths), with an ordinary wagon load, and the town left alone. One arm is the culprit if taking its lever away brings the middle world at least half way back to the town left alone. These worlds were picked because leading lost there, so the gap will look larger here than on fresh ones; the fix is judged on new worlds.
+
+Result, people in the whole realm at year 8 (first town in brackets):
+
+| World | 1 | 2 | 5 | 6 | 7 |
+|---|---|---|---|---|---|
+| The player as it is | 14 (14) | 9 (9) | 69 (26) | 12 (12) | 92 (25) |
+| Without levies | 33 (33) | 57 (16) | 32 (32) | 0 | 164 (27) |
+| Without carts | 9 (9) | 45 (19) | 21 (21) | 0 | 35 (23) |
+| Without asking for work | 0 | 26 (16) | 10 (10) | 5 (5) | 16 (16) |
+| **With the usual common share** | **102 (32)** | **36 (25)** | **119 (24)** | **76 (28)** | **305 (71)** |
+| Left alone | 37 (37) | 30 (30) | 91 (91) | 49 (49) | 70 (70) |
+
+**The small common share does it**, and nothing else comes near. Carts and asking for work help. (The last two arms were stopped once this was plain.) A year-by-year trace of worlds 2 and 6 gave the reasons a town of private households couldn't live:
+
+1. **A family with nothing to sell starved beside full larders.** The town held 73 to 235 days of food; the common store held almost none. The hunger trace of 2026-12-26 had said the same of over half of all hungry days (`HUNGRY_FAMILIES.md`).
+2. **The game took an empty common table for a famine.** It is the normal state of a town whose families feed themselves, yet it cut the town's draw on newcomers by 40 points of about 60, and one hungry family was enough to shut the gate.
+3. **The player levied it again and again**, since that store always looked short: over 200 points of trust lost in two years, in a town of eight families.
+
+What was built: hungry families work half the day for a family with food, and eat from its store (`HiredHands`); with the living market on, a town is hungry when more than 15% of its families go without, not when its common table is bare; a call for food asks for what the hungry need; and the scripted ruler stops levying once the town grumbles. In the same two towns at year 3: 56 and 40 people, where there had been 16 and 24 to 33.
+
+## 3. The fix, on worlds not used before (2026-12-26)
+
+Worlds 13 to 24, eight years, `--site=any`, everything above on, three ways: with care, carelessly, left alone.
+
+**One mark changes, and why.** A player who sends families to found a second town has fewer in the first, so counting the first town alone calls growth a loss. The comparison is now of all the people the player leads. Marks:
+- played with care, somebody alive at year 8 in at least 10 of 12;
+- left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
+- carelessly, fewer than with care in at least 8 of 12 and in the middle world. (It was "no better than left alone". Line 3 says careless play is worse still, so this is a step toward that and not the whole of it; the whole is judged in worlds 101 to 160.)
+
+Result (2767628): **one mark of three met.** All the player's people at year 8, worlds 13 to 24:
+
+| | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 340 | 115 | 110 | 76 | 396 | 476 | 224 | 57 | 55 | 129 | 219 | 17 | 122 |
+| carelessly | 167 | 277 | 170 | 246 | 104 | 305 | 189 | 242 | 188 | 236 | 187 | 41 | 188 |
+| left alone | 31 | 58 | 103 | 117 | 81 | 94 | 0 | 111 | 111 | 76 | 99 | 17 | 88 |
+
+- With care, alive in 12 of 12: met.
+- Left alone, fewer in 8 of 12 (9 wanted), and the middle world is more than half: missed.
+- Carelessly, fewer than with care in 5 of 11: missed. Section 4 says why.
+
+## 4. The right careful player (marks written 2026-12-26, before any run)
+
+**What was wrong with the question.** The player "with care" in sections 1 to 3 ruled as a merchant lord (`--road=trade`): most of what families make stays theirs, the common store is small, and the lord levies it when it runs low and refuses the angry their demands. That is one belief about how to rule, not careful play. The careless player was the same lord without the levies. So the careful lord was losing its families' trust (up to 33 points to levies and 37 to projects the bare store couldn't fund) for stores that stayed bare, and the careless one was better off for not trying.
+
+**Two faults of the game's, fixed.** Families blamed their leaders when a bare common store couldn't fund their project, even in a town that had agreed to keep the store small; now they blame them only for a rule that shuts it, for what the leaders hold back, or for a broken promise. And a common store short of wood or tools was shown as an alarm, which it isn't.
+
+**The next measure.** Worlds 25 to 36, eight years, `--site=any`, `--road=trade --view=middle` (asks before it buys, never levies, shares by the usual compact): with care, with `--temper=careless`, and left alone. All the people the player leads are counted. Marks, the same as section 3:
+- with care, somebody alive at year 8 in at least 10 of 12;
+- left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
+- carelessly, fewer than with care in at least 8 of 12 and in the middle world.
+
+Result (f1460c1): **better, two marks of three still missed.** All the player's people at year 8, worlds 25 to 36:
+
+| | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 47 | 337 | 0 | 55 | 82 | 374 | 666 | 325 | 413 | 106 | 20 | 306 | 206 |
+| carelessly | 128 | 103 | 80 | 186 | 195 | 276 | 73 | 114 | 215 | 125 | 67 | 400 | 127 |
+| left alone | 103 | 30 | 0 | 112 | 109 | 99 | 0 | 86 | 22 | 33 | 20 | 34 | 34 |
+
+- With care, alive in 11 of 12: met.
+- Left alone, fewer in 7 of 12 (9 wanted): missed. The middle world has a sixth of the careful one's people: met.
+- Carelessly, fewer in 5 of 12 (8 wanted): missed. Fewer in the middle world: met.
+
+Careful play goes further when it goes well (five worlds past 300 people), and fails harder when it doesn't.
+
+## 5. Why careful play loses some worlds (2026-12-26)
+
+Worlds 25 and 35 traced by where goods went (`campaign.gd --flows`). In its first two years the careful player sold the town's few tools for wood. With wood coming by cart, families stopped felling their own; the toolmaker had no wood to work with, and the town had no tools for years. The careless player, who sends a fifth of the carts, never got into it. The scripted player kept 10 tools, or one for every two buildings, when a year's mending takes about three a building.
+
+Changed in `TownRule`, which the leaders of the player's other towns rule by too: it keeps three tools a building and buys wood only when a fifth of what is needed is left. To be measured on worlds 37 to 48, with the marks of section 4.
+
+The same four worlds on a later build gave 31, 141, 297 and 0 where they had given 47, 55, 82 and 20, so any one world says little.
+
+### Worlds 37 to 48 (96ea7dc): all three marks missed
+
+| | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 377 | 20 | 0 | 28 | 71 | 56 | 0 | 144 | 231 | 0 | 0 | 35 | 32 |
+| carelessly | 288 | 151 | 155 | 6 | 299 | 86 | 0 | 238 | 68 | 0 | 383 | 80 | 118 |
+| left alone | 114 | 119 | 32 | 10 | 85 | 11 | 0 | 92 | 57 | 37 | 72 | 43 | 50 |
+
+- With care, alive in 8 of 12 (10 wanted). Left alone, fewer people in only 5 of 12. Carelessly, fewer in only 3 of 12.
+- Over both sets, 24 worlds, the careful player beat the careless one in 8. So section 4's good middle world was luck.
+- Without carts, worlds 25, 28, 29, 31, 33 and 35 ended with 0, 249, 263, 9, 309 and 181 people: no steady effect.
+
+**The premise, tested next.** Both fixes (what a common store is blamed for; what is sold for wood) assumed the careful player's levers help and only their settings were wrong. The careless player differs in two ways: it acts once in five weeks, not weekly, and it leaves the woods, fields, weather and calls on the stores alone.
+
+## 6. Which of the careful player's levers hurt (marks written 2026-12-26, before any run)
+
+Worlds 37 to 48 again, six years, the same careful player with one group of levers taken away: `carts`; `asks,keeping`; `rules,levy` (woods, fields, weather, calls on the stores); `haste` (acts once in five weeks); `caution` (lets every newcomer in). Beside the full player on the same build. This finds a cause, so used worlds will do. The fix is measured on new ones.
+
+A group **hurts** if the town without it has more people at year 6 in at least 8 of 12 worlds and is alive in at least as many. If no group does, the harm isn't in one lever, and what is left is that players of this kind gain nothing from acting: a fault in the game, not in the script.
+
+Result (3ab1863), all the player's people at year 6:
+
+| | in full | no carts | no asking or keeping | no rules or levy | no haste | no caution |
+|---|---|---|---|---|---|---|
+| alive, of 12 | 9 | 9 | 6 | 9 | 9 | 9 |
+| the middle world | 30 | 58 | 11 | 26 | 59 | 56 |
+| more people than in full | - | 7 | 3 | 4 | 6 | 5 |
+
+**No group hurts.** Asking for work and keeping families at it helps (without them, three fewer towns live). So by the rule above the fault is in the game: acting gains the player too little.
+
+**Why, from a month-by-month trace (`campaign.gd --work`, worlds 43 and 39).** The premise behind sections 4 and 5 was that a dying town is a badly led one. It isn't. World 43 had 30 people, four farms bringing 15 food a day and 15 eaten. In one month its tools ran out, and three of the farms fell from 3.9 food a day to 1.3, a settler's bare hands. A farm at that pace feeds fewer than the family on it. The store was empty five months later and the town dead in a year. Nothing its leader can do turns that round in time: a community with an empty store has nothing to send for tools, and 27 carts for food in world 47 brought a tenth of what was short. Whether a town lives depended on whether its tools ran out before its toolmakers were set up, which is luck.
+
+## 7. Making do (marks written 2026-12-26, before any run)
+
+**The change** (`City.makes_do`): a proper workplace out of tools makes do with mended ones, at three fifths of its pace in place of a third. A family on a field still feeds itself, and nobody else can live on it, so want of tools still shrinks a town, over a year or two in place of six months. A leader has time to see it and act.
+
+Worlds 49 to 60, eight years, `--site=any --road=trade --view=middle`: with care, with `--temper=careless`, left alone (`--road=alone`), and with care but without the change (`--no=makes_do`). Marks:
+- the change itself: with care, alive in at least as many worlds as without it, and more people in at least 7 of 12;
+- the three of section 4, unchanged: with care alive at year 8 in at least 10 of 12; left alone, fewer people in at least 9 of 12 and half as many or fewer in the middle world; carelessly, fewer in at least 8 of 12 and in the middle world.
+
+**Result (be2e9cd): it fails.** People at year 8, all the player's towns together:
+
+| World | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | Alive | Middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 338 | 19 | 0 | 77 | 108 | 0 | 145 | 312 | 0 | 19 | 166 | 304 | 9 | 92.5 |
+| With care, without the change | 338 | 0 | 0 | 77 | 17 | 0 | 100 | 312 | 0 | 23 | 166 | 304 | 8 | 50 |
+| Carelessly | 322 | 34 | 0 | 56 | 75 | 0 | 100 | 81 | 0 | 69 | 182 | 451 | 9 | 72 |
+| Left alone | 113 | 108 | 13 | 58 | 65 | 45 | 53 | 111 | 88 | 109 | 50 | 64 | 12 | 64.5 |
+
+- **The change** meets its first mark (9 alive against 8) and misses its second: more people in 3 worlds, fewer in 1, the same in 8. It only acts where tools run out. It is not proven, and stays on only until it is measured again on unused worlds with the fault below mended.
+- **All three marks of section 4 are missed.** 9 alive, not 10. Left alone, fewer people in 7 worlds, not 9, and 70% of the middle world, not half. Carelessly, fewer in 5, not 8.
+- **What it shows:** no town left alone died. Worlds 50, 54, 57 and 58 throve alone and died or withered when led. In worlds 54 and 57 the led town ended its first year with 7 and 10 days of food against 25 and 122. In 57 it made a quarter less food and three times the tools. So something a leader does, or how a led town is founded, starves small towns. Section 8 looks for which.
+
+## 8. Why led towns starve (2026-12-27)
+
+**One habit at a time.** Five worlds of section 7 that throve alone and withered or stayed small when led, three years, people at year 3 (be2e9cd):
+
+| World | 50 | 51 | 54 | 57 | 58 |
+|---|---|---|---|---|---|
+| Led | 15 | 0 | 0 | 0 | 43 |
+| Left alone | 28 | 14 | 28 | 32 | 41 |
+| Founded as the led town is, then left alone | 26 | 10 | 22 | 0 | 25 |
+| Led, no carts | 28 | 10 | 25 | 27 | 34 |
+| Led, no great works or projects | 53 | 5 | 18 | 0 | 32 |
+| Led, no rules or levy | 11 | 5 | 23 | 0 | 12 |
+| Led, refusing nothing | 15 | 0 | 0 | 0 | 43 |
+| Led, founders keep the work they came with | 40 | 7 | 0 | 40 | 27 |
+
+**Three causes, none of them leading as such:**
+- **The founding.** The scripted leader set three of its eight founding families to be toolmaker, woodcutter and herder. A town that small can't eat with so few on the land, and world 57 died of it even with nobody leading it afterwards.
+- **Newcomers.** It welcomed everyone a season's food could carry, though the newcomer's card said the town's work didn't feed those already there.
+- **Carts.** Food and wood by cart helped some worlds and cost others.
+
+**Changed.** For the player: the founding window warns when too few families raise food. For the scripted leader, who should read what the player is shown: founders choose their own work, and it takes in newcomers and builds for settlers only when the town's work feeds everyone. Hungry families with work of their own can also borrow from neighbours (`FamilyDebts`), which changes every town, led or not.
+
+**Marks, written before reading any run.** The five worlds only check that the cause is right: led, at least 4 of 5 alive at year 3. Then worlds 61 to 72, never used, eight years, `--site=any --road=trade --view=middle`: with care, `--temper=careless`, `--road=alone`, and with care `--no=makes_do`. The marks are section 7's, unchanged.

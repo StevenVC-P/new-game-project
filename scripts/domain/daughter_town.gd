@@ -114,6 +114,13 @@ static func get_supplies(party: Array[Household]) -> Dictionary:
 		supplies[good] = maxi(0, int(supplies[good]) - own)
 	return supplies
 
+# And what is left of that to find once the settlers' chest is opened.
+static func get_from_stores(city: City, party: Array[Household]) -> Dictionary:
+	var supplies: Dictionary = get_supplies(party)
+	for good: String in supplies:
+		supplies[good] = maxi(0, int(supplies[good]) - SettlersChest.get_held(city, good))
+	return supplies
+
 # Why settlers can't leave behind this family now, "" when they can.
 static func get_why_not(city: City, leader: Household) -> String:
 	if not is_on(city):
@@ -125,7 +132,7 @@ static func get_why_not(city: City, leader: Household) -> String:
 	var party: Array[Household] = get_party(city, leader)
 	if party.size() < EconomyBalance.DAUGHTER_LEAST:
 		return "Only %d would go with it. A founding needs %d families." % [party.size() - 1, EconomyBalance.DAUGHTER_LEAST]
-	var supplies: Dictionary = get_supplies(party)
+	var supplies: Dictionary = get_from_stores(city, party)
 	for good: String in supplies:
 		if TownLedger.get_community(city, good) < int(supplies[good]):
 			return "The community must give them %d %s, and has %d." % [supplies[good], good, TownLedger.get_community(city, good)]
@@ -148,6 +155,7 @@ static func make_town(parent: City, town_name: String, tile: Vector2, seed_value
 	town.social.set_enabled(parent.social.enabled)
 	town.compact = parent.compact.duplicate()
 	town.release = parent.release
+	TownWeather.carry_on(parent, town)
 	if WholeWorld.is_on(parent):
 		WholeWorld.turn_on(town)
 	else:
@@ -179,8 +187,12 @@ static func settle(parent: City, leader: Household, town: City) -> bool:
 		carry_goods(parent, party[index], town, town.households[index])
 		carry_ways(parent, party[index], town, town.households[index], ids)
 	for good: String in supplies:
+		var from_chest: int = mini(int(supplies[good]), SettlersChest.get_held(parent, good))
+		if int(supplies[good]) > from_chest:
+			parent.remove_resource(good, int(supplies[good]) - from_chest, "settlers")
+		if from_chest > 0:
+			parent.settlers_chest[good] = SettlersChest.get_held(parent, good) - from_chest
 		if int(supplies[good]) > 0:
-			parent.remove_resource(good, int(supplies[good]), "settlers")
 			town.add_resource(good, int(supplies[good]), "brought")
 	for household: Household in party:
 		leave(parent, household)
@@ -272,10 +284,14 @@ static func leave(parent: City, household: Household) -> void:
 # --- For the player --------------------------------------------------------------------------------------------------
 
 static func get_blocks(city: City) -> Array:
-	if not is_on(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+	if not is_on(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS and SettlersChest.is_empty(city):
 		return []
-	var blocks: Array = [{"kind": "heading", "text": "Founding another town"},
+	var heading: Dictionary = {"kind": "heading", "text": "Founding another town"}
+	if city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+		return [heading, {"kind": "text", "text": "With %d families, some could leave to found a town of their own. Until then their stores can be put by." % (EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST), "muted": true}, SettlersChest.get_card(city)]
+	var blocks: Array = [heading,
 		{"kind": "text", "text": "Families would follow one they trust to land of their own. They take all they own, and the community gives the rest of what a founding needs. The family that leads them keeps the new town.", "muted": true}]
+	blocks.append(SettlersChest.get_card(city))
 	var leaders: Array[Household] = get_leaders(city)
 	if leaders.is_empty():
 		blocks.append({"kind": "text", "text": "No family wants to leave. Those without a house or a workplace go most readily, and those who like a venture."})
@@ -291,6 +307,26 @@ static func get_card(city: City, leader: Household) -> Dictionary:
 	else:
 		card["buttons"] = [{"text": "Choose where", "action": {"action": "send_settlers", "id": leader.id}}]
 	return card
+
+# On the Overview: once, that a town of their own is what some would like; later, that they could go.
+static func get_notices(city: City) -> Array[Dictionary]:
+	var cards: Array[Dictionary] = []
+	if not is_on(city) or TownSteward.is_kept(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+		return cards
+	if not city.settlers_chest.is_empty() and not SettlersChest.is_full(city):
+		return cards
+	var leaders: Array[Household] = get_leaders(city)
+	if leaders.is_empty():
+		return cards
+	var names: String = FamilyNames.get_full(city, leaders[0])
+	if SettlersChest.is_full(city):
+		if get_why_not(city, leaders[0]) == "":
+			cards.append({"title": "The settlers' chest is full", "lines": ["%s and others would leave to found a town. All they need is put by." % names], "buttons": [{"text": "See who would lead them", "action": {"action": "show_tab", "tab": "community"}}]})
+		return cards
+	var put_by: Callable = func(text: String, pace: String, detail: String) -> Dictionary: return {"text": text, "detail": detail, "action": {"action": "settlers_chest", "do": "pace", "pace": pace}}
+	cards.append({"title": "Some want a town of their own", "lines": ["%s would lead settlers to new land. A founding needs %s." % [names, ", ".join(get_needs().keys().map(func(good: String) -> String: return "%d %s" % [int(get_needs()[good]), good]))]],
+		"buttons": [put_by.call("Put a little by each month", SettlersChest.SOME, "A quarter of what the community can spare."), put_by.call("Put by all we can", SettlersChest.ALL, "Sooner, and with less left for a bad year here."), put_by.call("Not yet", SettlersChest.NONE, "You can change this on the Community page.")]})
+	return cards
 
 # How the leader would rule, who goes, and what the town loses by it.
 static func describe_party(city: City, leader: Household) -> Array[String]:
@@ -312,7 +348,7 @@ static func describe_party(city: City, leader: Household) -> Array[String]:
 	var lines: Array[String] = ["%s: %s" % [FamilyNames.get_full(city, leader), TownSteward.describe_view(leader)], "%d families would go, %d people: %s." % [party.size(), people, ", ".join(work)]]
 	if not ways.is_empty():
 		lines.append("With them goes all this town knows of the master's way: %s." % ", ".join(ways))
-	var supplies: Dictionary = get_supplies(party)
+	var supplies: Dictionary = get_from_stores(city, party)
 	var given: Array = supplies.keys().filter(func(good: String) -> bool: return int(supplies[good]) > 0).map(func(good: String) -> String: return "%d %s" % [supplies[good], good])
 	if not given.is_empty():
 		lines.append("The community gives %s." % ", ".join(given))

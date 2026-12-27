@@ -53,7 +53,7 @@ static func take_figures(city: City) -> Dictionary:
 	return {
 		"day": city.construction.day,
 		"families": ids,
-		"people": city.get_total_population(),
+		"people": TownQuarters.get_town_people(city),
 		"tools": int(city.resources.get("tools", 0)),
 		"timber": int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else 0,
 		"trust": trust / maxf(1.0, float(ids.size())),

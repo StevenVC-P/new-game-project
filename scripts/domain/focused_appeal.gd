@@ -246,6 +246,10 @@ static func get_answered(city: City, good: String) -> Array[Household]:
 static func get_responses(city: City, good: String) -> Array[Dictionary]:
 	var had: Dictionary = city.influence.appeals.get(good, {})
 	city.influence.appeals[good] = {"day": city.construction.day, "producers": FamilyInitiative.count_producers(city, good)}
+	# The panel asks this of every family and trade: without the memo it took over a second in a new town.
+	var own_memo: bool = not FamilyInitiative.has_memo(city)
+	if own_memo:
+		FamilyInitiative.open_memo(city)
 	var responses: Array[Dictionary] = []
 	for household: Household in city.households:
 		if household.labor_capacity <= 0:
@@ -283,6 +287,8 @@ static func get_responses(city: City, good: String) -> Array[Dictionary]:
 			elif margin >= OccupationReview.CHANGE_MARGIN - 1.5:
 				outlook = MIGHT if looking else NOT_LOOKING
 		responses.append({"household": household, "outlook": outlook, "reasons": FamilyInitiative.get_reasons(best_asked["terms"], outlook != UNLIKELY, 2)})
+	if own_memo:
+		FamilyInitiative.close_memo()
 	if had.is_empty():
 		city.influence.appeals.erase(good)
 	else:
@@ -307,6 +313,25 @@ static func describe(city: City, good: String) -> Array:
 		if not answered.is_empty():
 			lines.append("Answered so far by " + ", ".join(answered) + ".")
 		return lines
+	# Asking every family what it would do is slow, and the panel redraws every day: the answer stands for some days,
+	# or until someone's work, home or the town's asks change.
+	var state: Array = [city.get_instance_id(), city.households.size(), city.buildings.size(), city.construction.projects.size(), city.influence.priority, city.influence.appeals.keys()]
+	var kept: Dictionary = _likely.get(good, {})
+	# While the clock runs the last answer stands, or none: asking would hold the game up for up to a second.
+	if in_passing:
+		var still_here: bool = not kept.is_empty() and kept["state"][0] == city.get_instance_id() and absi(city.construction.day - int(kept["day"])) <= Calendar.DAYS_PER_MONTH
+		return (kept["lines"] as Array).duplicate() if still_here else ["Stop the clock to hear who would likely answer an appeal."]
+	if kept.is_empty() or kept["state"] != state or absi(city.construction.day - int(kept["day"])) >= LIKELY_DAYS:
+		kept = {"state": state, "day": city.construction.day, "lines": describe_likely(city, good)}
+		_likely[good] = kept
+	return (kept["lines"] as Array).duplicate()
+
+const LIKELY_DAYS: int = 5
+static var in_passing: bool = false
+static var _likely: Dictionary = {}
+
+static func describe_likely(city: City, good: String) -> Array:
+	var lines: Array = []
 	var responses: Array[Dictionary] = get_responses(city, good)
 	var likely: Array = responses.filter(func(r: Dictionary) -> bool: return r["outlook"] == LIKELY or r["outlook"] == MIGHT)
 	if likely.is_empty():

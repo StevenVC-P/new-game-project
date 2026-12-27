@@ -495,6 +495,8 @@ func play(site: Dictionary, start: int, condition: String, policy: String) -> Di
 		NationCoin.join(city, int(site["seed"]), crown)
 	if metas.has("whole_world"):
 		WholeWorld.turn_on(city)
+		if not metas.has("fair_weather"):
+			TownWeather.turn_on(city, int(site["seed"]))
 	if not left_out.is_empty():
 		city.set_meta("occupations_left_out", left_out)
 	if compact != "":
@@ -703,7 +705,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 		if day >= Calendar.DAYS_PER_YEAR and (city.has_meta("left_alone") or hand_over(city, state)):
 			return
 		if day % 7 == 0:
-			Playstyles.act(city, day, Playstyles.get_style(policy, str(state["living"])), func(kind: String) -> void: note_act(state, kind))
+			Playstyles.act(city, day, Playstyles.get_style(policy, str(state["living"]), day), func(kind: String) -> void: note_act(state, kind))
 		return
 	match policy:
 		"investment_first":

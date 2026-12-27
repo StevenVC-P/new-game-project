@@ -1,8 +1,8 @@
 # Production lines, as built
 
-**Status:** built 2026-12-22 behind one switch, off by default. First as 24 separate trades, then the same day as product families with specialised buildings (owner: "we need to have buildings cover more than one product, essentially product families", and "the building level should limit what it can make"). Numbers are first guesses and have not been measured.
+**Status:** built 2026-12-22 behind one switch; on in every founded town since 2026-12-26. First as 24 separate trades, then the same day as product families with specialised buildings (owner: "we need to have buildings cover more than one product, essentially product families", and "the building level should limit what it can make"). Numbers are first guesses and have not been measured.
 **Direction:** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md) (wood) and [PRODUCTION_LINES_MATERIALS.md](PRODUCTION_LINES_MATERIALS.md) (everything else).
-**Turn it on:** Esc, Town rules, "The product lines (trial, not yet balanced)". One way, for that town. It brings the iron line, cloth and pottery with it. In the harness: `--meta=product_lines`.
+**Where it is on:** every town founded in the game (`WholeWorld`), with the iron line, cloth and pottery. A bare `City` has none; in the harness, `--meta=product_lines`.
 
 ## Fifteen workshops, 76 specialised buildings
 

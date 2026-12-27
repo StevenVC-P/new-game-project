@@ -90,6 +90,8 @@ const WOOD_PLENTY: String = "wood_beyond_winter"
 const BACKED: String = "backed_by_town"
 # The town's order goes short (TownOrders).
 const ORDERED: String = TownOrders.REASON
+# A market price far from a good's worth (FamilyMarket.gets_price_news, meta "market_review").
+const PRICE: String = "market_price"
 const WOOD_PLENTY_TRIGGER: float = 0.5
 const TIMBER_FAILING_SHARE: float = 0.5
 # Woods, water or pasture work whose land has gone (FOOD2, meta "land_failing_review"; FOOD1 fix 3):
@@ -106,64 +108,80 @@ static func is_on(city: City) -> bool:
 
 # Monthly (HouseholdMigration.advance_month, after ambitions).
 static func advance_month(city: City) -> void:
+	DayRunner.run_all([get_month_parts.bind(city)])
+
+# Who looks again this month, then a part for each of them (DayRunner).
+static func get_month_parts(city: City) -> Array:
 	if not is_on(city):
-		return
-	var today: int = city.construction.day
-	var changes: int = 0
+		return []
 	var candidates: Array[Household] = []
 	# The town-wide figures and site searches every family's weighing reads, kept for this pass until
 	# a family changes its work (FamilyInitiative.open_memo; PERF2).
 	var memo: bool = not city.has_meta("no_review_memo")
 	if memo:
 		FamilyInitiative.open_memo(city)
-	for household: Household in city.households:
-		# A plan to change that no longer has a site to build on is dropped.
-		if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
-			household.work_change_from = -1
-		var holding: Building = FamilyInitiative.get_holding(city, household)
-		if holding == null or FamilyInitiative.get_activity(holding.type) == "":
-			continue
-		if household.work_building_id != holding.id:
-			household.work_building_id = holding.id
-			household.work_since = today
-			household.work_start_travel = city.logistics.get_travel_share(holding)
-			household.work_strain.clear()
-		update_strain(city, household, holding)
-		if TownLand.get_reach_kind(holding.type) != "":
-			holding.peak_land_yield = maxf(holding.peak_land_yield, city.land.get_reach_factor(holding))
-		if is_due(city, household) and not get_triggers(city, household, holding).is_empty():
-			candidates.append(household)
-		elif is_due_in_danger(city, household) and is_urgent(get_triggers(city, household, holding)):
-			candidates.append(household)
+	var parts: Array = DayRunner.each(city.households, func(household: Household) -> void: take_stock(city, household, candidates))
+	parts.append(func() -> Array: return look_in_turn(city, candidates, memo))
+	return parts
+
+# The month's strain on a family's work, and whether it has cause to look again.
+static func take_stock(city: City, household: Household, candidates: Array[Household]) -> void:
+	# A plan to change that no longer has a site to build on is dropped.
+	if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
+		household.work_change_from = -1
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding == null or FamilyInitiative.get_activity(holding.type) == "":
+		return
+	if household.work_building_id != holding.id:
+		household.work_building_id = holding.id
+		household.work_since = city.construction.day
+		household.work_start_travel = city.logistics.get_travel_share(holding)
+		household.work_strain.clear()
+	update_strain(city, household, holding)
+	if TownLand.get_reach_kind(holding.type) != "":
+		holding.peak_land_yield = maxf(holding.peak_land_yield, city.land.get_reach_factor(holding))
+	if is_due(city, household) and not get_triggers(city, household, holding).is_empty():
+		candidates.append(household)
+	elif is_due_in_danger(city, household) and is_urgent(get_triggers(city, household, holding)):
+		candidates.append(household)
+
+static func look_in_turn(city: City, candidates: Array[Household], memo: bool) -> Array:
 	# The longest-waiting first, so the town's limit does not always pass over the same families.
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return a.work_review_day < b.work_review_day or (a.work_review_day == b.work_review_day and a.id < b.id))
-	for household: Household in candidates:
-		var holding: Building = FamilyInitiative.get_holding(city, household)
-		var triggers: Array[String] = get_triggers(city, household, holding)
-		# A danger another family has just answered this month is no longer a reason, and a family
-		# brought forward only by the danger does not look again early for its other reasons.
-		if triggers.is_empty() or (not is_due(city, household) and not is_urgent(triggers)):
-			continue
-		var decision: Dictionary = weigh(city, household, holding)
-		if bool(decision["change"]) and changes >= get_change_limit(city):
-			# Another family is already changing its work this month; this one looks again next month.
-			city.influence.work_deferred += 1
-			city.influence._work_review_log.append({"day": today, "household": household.id, "deferred": true, "families": city.households.size()})
-			continue
-		city.influence.work_reviews += 1
-		for trigger: String in triggers:
-			city.influence.work_triggers[trigger] = int(city.influence.work_triggers.get(trigger, 0)) + 1
-		household.work_review_day = today
-		var changed: bool = bool(decision["change"]) and change_work(city, household, holding, decision)
-		if memo and bool(decision["change"]):
-			FamilyInitiative.clear_memo()
-		if changed:
-			changes += 1
-		else:
-			stay(city, household, holding, decision)
-		city.influence._work_review_log.append({"day": today, "household": household.id, "families": city.households.size(), "from": BuildingTiers.get_base_type(holding.type), "proper": not holding.is_tier0(), "to": decision["activity"], "changed": changed, "triggers": triggers, "margin": float(decision["margin"]), "appeal": float(decision["appeal"]), "stay_appeal": float(decision["stay_appeal"]), "for": FamilyInitiative.get_reasons(decision["alternative_terms"], true, 2), "against": FamilyInitiative.get_reasons(decision["stay_terms"], true, 2)})
+	var so_far: Dictionary = {"changes": 0}
+	var parts: Array = DayRunner.each(candidates, func(household: Household) -> Variant: return look_again(city, household, so_far, memo))
 	if memo:
-		FamilyInitiative.close_memo()
+		parts.append(FamilyInitiative.close_memo)
+	return parts
+
+static func look_again(city: City, household: Household, so_far: Dictionary, memo: bool) -> Variant:
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	var triggers: Array[String] = get_triggers(city, household, holding)
+	# A danger another family has just answered this month is no longer a reason, and a family
+	# brought forward only by the danger does not look again early for its other reasons.
+	if triggers.is_empty() or (not is_due(city, household) and not is_urgent(triggers)):
+		return null
+	return FamilyInitiative.think_over(city, household, func() -> void: settle(city, household, holding, triggers, so_far, memo))
+
+static func settle(city: City, household: Household, holding: Building, triggers: Array[String], so_far: Dictionary, memo: bool) -> void:
+	var decision: Dictionary = weigh(city, household, holding)
+	if bool(decision["change"]) and int(so_far["changes"]) >= get_change_limit(city):
+		# Another family is already changing its work this month; this one looks again next month.
+		city.influence.work_deferred += 1
+		city.influence._work_review_log.append({"day": city.construction.day, "household": household.id, "deferred": true, "families": city.households.size()})
+		return
+	city.influence.work_reviews += 1
+	for trigger: String in triggers:
+		city.influence.work_triggers[trigger] = int(city.influence.work_triggers.get(trigger, 0)) + 1
+	household.work_review_day = city.construction.day
+	var changed: bool = bool(decision["change"]) and change_work(city, household, holding, decision)
+	if memo and bool(decision["change"]):
+		FamilyInitiative.clear_memo()
+	if changed:
+		so_far["changes"] += 1
+	else:
+		stay(city, household, holding, decision)
+	city.influence._work_review_log.append({"day": city.construction.day, "household": household.id, "families": city.households.size(), "from": BuildingTiers.get_base_type(holding.type), "proper": not holding.is_tier0(), "to": decision["activity"], "changed": changed, "triggers": triggers, "margin": float(decision["margin"]), "appeal": float(decision["appeal"]), "stay_appeal": float(decision["stay_appeal"]), "for": FamilyInitiative.get_reasons(decision["alternative_terms"], true, 2), "against": FamilyInitiative.get_reasons(decision["stay_terms"], true, 2)})
 
 # The town's monthly limit; the comparison may lift it (meta "work_change_limit", 0 for none).
 static func get_change_limit(city: City) -> int:
@@ -181,7 +199,7 @@ static func is_due(city: City, household: Household) -> bool:
 # Reasons that do not wait for the usual tenure or year: an essential shortage, a family's own hunger,
 # wood work whose trees are failing (after a season at half its best, or at once with none left).
 static func is_urgent(triggers: Array[String]) -> bool:
-	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(ORDERED) or triggers.has(LAND_FAILING)
+	return triggers.has(SHORTAGE) or triggers.has(HUNGER) or triggers.has(TIMBER) or triggers.has(COLD) or triggers.has(WOOD_PLENTY) or triggers.has(BACKED) or triggers.has(ORDERED) or triggers.has(LAND_FAILING) or triggers.has(PRICE)
 
 static func is_timber_failing(city: City, holding: Building) -> bool:
 	if TownLand.get_reach_kind(holding.type) != TownLand.TIMBER or city.local_map.is_empty():
@@ -247,6 +265,8 @@ static func get_triggers(city: City, household: Household, holding: Building) ->
 		triggers.append(BACKED)
 	if TownOrders.calls_for(city, holding):
 		triggers.append(ORDERED)
+	if FamilyMarket.gets_price_news(city, activity):
+		triggers.append(PRICE)
 	return triggers
 
 # The worst essential shortage the town faces in a good other than `own` (FamilyInitiative.get_shortage).
@@ -284,6 +304,9 @@ static func is_oversupplied(city: City, holding: Building) -> bool:
 		return false
 	if activity == TownInfluence.ACTIVITY_FOOD:
 		return FamilyInitiative.get_food_ratio(city) > FOOD_PLENTY_RATIO
+	# So is a pile it already works half-heartedly at (FamilyMarket.get_glut_pace; never with the living market off).
+	if FamilyMarket.get_glut_pace(city, holding) <= 0.5:
+		return true
 	# A pile no one uses (sprint S4 review) is more than enough, however few make it.
 	if FamilyInitiative.has_no_use(city, activity):
 		return true
@@ -313,7 +336,7 @@ static func weigh(city: City, household: Household, holding: Building) -> Dictio
 	for occupation: String in FamilyInitiative.get_occupations(city):
 		if occupation == current or FamilyInitiative.is_vetoed(city, household, occupation):
 			continue
-		var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, occupation)
+		var desire: Dictionary = FamilyInitiative.take_desire(city, household, occupation)
 		if not bool(desire["available"]):
 			continue
 		var score: float = float(desire["score"]) + FamilyInitiative.get_noise(city, household, "change_to_" + FamilyInitiative.get_choice_key(occupation))

@@ -293,7 +293,7 @@ func get_output_factor(building: Building) -> float:
 		factor *= TownDeposits.get_factor(city, building)
 	if season == SEASON_WINTER and is_wolf_exposed(building):
 		factor *= EconomyBalance.WOLF_WINTER_YIELD
-	return factor
+	return factor * TownWeather.get_output_factor(city, building)
 
 # A field beside a river or lake in a high-water spring.
 func is_waterlogged(building: Building) -> bool:

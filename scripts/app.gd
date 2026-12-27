@@ -9,6 +9,7 @@ const MainScene: PackedScene = preload("res://scenes/main.tscn")
 var store: SaveStore = SaveStore.new()
 var game: Node = null
 var menu: GameMenu
+var sound: TownSound
 
 func _ready() -> void:
 	# Closing the window autosaves first; _notification quits afterwards.
@@ -29,14 +30,20 @@ func _ready() -> void:
 	menu.quit_to_start_requested.connect(quit_to_start)
 	menu.quit_requested.connect(quit)
 	menu.families_lead_chosen.connect(choose_families_lead)
-	menu.town_view_chosen.connect(choose_town_view)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
-	menu.iron_line_chosen.connect(choose_iron_line)
-	menu.iron_line_split_chosen.connect(choose_iron_line_split)
-	menu.product_lines_chosen.connect(choose_product_lines)
-	menu.whole_world_chosen.connect(choose_whole_world)
-	menu.town_battles_chosen.connect(choose_town_battles)
+	menu.town_renamed.connect(rename_town)
+	sound = TownSound.new()
+	add_child(sound)
+	for setting: String in TownSound.VOLUMES:
+		menu.volumes[setting] = float(load_setting(setting, TownSound.VOLUMES[setting]))
+		TownSound.set_volume(setting, menu.volumes[setting])
+	menu.pressed.connect(sound.play.bind("click"))
+	menu.volume_changed.connect(change_volume)
 	menu.show_start()
+	if SelfCheck.is_asked():
+		var check: SelfCheck = SelfCheck.new()
+		check.app = self
+		add_child(check)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -76,7 +83,9 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 	game.menu_requested.connect(open_menu)
 	game.autosave_due.connect(autosave)
 	game.load_failed.connect(on_load_failed)
+	game.action_taken.connect(sound.note_action)
 	add_child(game)
+	sound.game = game
 	menu.hide_menu()
 
 func load_game(path: String) -> void:
@@ -92,6 +101,7 @@ func replay_start() -> void:
 	var state: Dictionary = {}
 	if game != null:
 		autosave()
+		game.finish_day()
 		state = GameState.capture(game)
 	elif not store.latest().is_empty():
 		state = store.read_state(store.latest()["path"])
@@ -108,6 +118,7 @@ func on_load_failed(message: String) -> void:
 func close_game() -> void:
 	if game == null:
 		return
+	sound.game = null
 	remove_child(game)
 	game.queue_free()
 	game = null
@@ -124,59 +135,23 @@ func open_menu() -> void:
 	menu.show_pause()
 
 func refresh_town_rules() -> void:
-	var town: City = game.get_player_city()
-	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "town_view": town.influence.town_view, "auto_pause": game.auto_pause_decisions, "iron_line": IronLine.is_on(town), "iron_line_split": IronLine.is_split(town), "product_lines": ProductLines.is_on(town), "town_battles": TownBattle.is_on(town), "whole_world": WholeWorld.is_on(town)}
+	var town: City = game.get_town_in_hand()
+	menu.town_rules = {} if town == null else {"name": town.name, "families_lead": town.influence.enabled, "auto_pause": game.auto_pause_decisions}
+
+func rename_town(new_name: String) -> void:
+	var town: City = game.get_town_in_hand() if game != null else null
+	if town == null or new_name.strip_edges() == "":
+		return
+	town.name = new_name.strip_edges()
+	game.notify_region_map_changed()
+	refresh_town_rules()
+	menu.show_town_rules()
 
 func choose_families_lead(on: bool) -> void:
-	var town: City = game.get_player_city() if game != null else null
+	var town: City = game.get_town_in_hand() if game != null else null
 	if town == null:
 		return
 	game.set_families_lead(town, on)
-	refresh_town_rules()
-	menu.show_town_rules()
-
-# The iron line's trial (C3a): the town's saved stage, so a save keeps it.
-func choose_iron_line() -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	IronLine.turn_on(town)
-	refresh_town_rules()
-	menu.show_town_rules()
-
-# C3b's trial: the line splits (the saved stage 2, which carries C3a's with it).
-func choose_iron_line_split() -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	IronLine.turn_on_split(town)
-	refresh_town_rules()
-	menu.show_town_rules()
-
-# The product lines' trial: every line at once, kept in the save (ProductLines).
-func choose_product_lines() -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	ProductLines.turn_on(town)
-	refresh_town_rules()
-	menu.show_town_rules()
-
-# Every trial at once (WholeWorld).
-func choose_whole_world() -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	WholeWorld.turn_on(town)
-	refresh_town_rules()
-	menu.show_town_rules()
-
-# The battles' trial (TownBattle): the town's saved switch, either way.
-func choose_town_battles(on: bool) -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	town.defense.battles = on
 	refresh_town_rules()
 	menu.show_town_rules()
 
@@ -203,13 +178,9 @@ static func save_setting(key: String, value: Variant) -> void:
 	config.set_value("game", key, value)
 	config.save(SETTINGS_PATH)
 
-func choose_town_view(view: String) -> void:
-	var town: City = game.get_player_city() if game != null else null
-	if town == null:
-		return
-	town.influence.town_view = view
-	refresh_town_rules()
-	menu.show_town_rules()
+func change_volume(setting: String, value: float) -> void:
+	TownSound.set_volume(setting, value)
+	save_setting(setting, value)
 
 func resume() -> void:
 	if game == null:
@@ -236,6 +207,7 @@ func quit() -> void:
 # --- Saving --------------------------------------------------------------------------------------
 
 func write_save(slot_name: String) -> Error:
+	game.finish_day()
 	return store.write(slot_name, GameState.describe(game, slot_name), GameState.capture(game))
 
 # Only a game that has gone beyond the atlas has anything worth resuming.

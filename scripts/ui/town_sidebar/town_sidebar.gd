@@ -31,7 +31,7 @@ const HEADER_HEIGHT: float = 40.0
 const PADDING: float = 14.0
 const SCROLLBAR_WIDTH: float = 6.0
 const SCROLL_STEP: float = 54.0
-const REBUILD_MSEC: int = 500
+const REBUILD_MSEC: int = 5000
 
 const COLOR_BACKGROUND: Color = Color(0.095, 0.10, 0.09)
 const COLOR_HEADER: Color = Color(0.12, 0.125, 0.11)
@@ -53,10 +53,13 @@ var content_height: float = 0.0
 var footer_prims: Array = []
 var footer_height: float = 0.0
 var attention_count: int = 0
+const BADGE_WIDTH: float = 18.0
 # Every expander id on the current page, for expand_all.
 var expander_ids: Array[String] = []
 
 var dirty: bool = true
+# The player did something (main._input), which may have changed the town; the page is made up again behind this one.
+var is_stale: bool = false
 var built_day: int = -1
 var built_msec: int = 0
 var built_width: float = -1.0
@@ -92,8 +95,14 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	if city != null and focused_household_id >= 0 and city.get_household_by_id(focused_household_id) == null:
 		focused_household_id = -1
 	footer_blocks = new_footer
-	if city != null and (dirty or city.construction.day != built_day or Time.get_ticks_msec() - built_msec > REBUILD_MSEC or size.x != built_width):
-		rebuild()
+	if city != null:
+		# What the player did shows at once. What only the passing days changed is made up a little a frame.
+		if dirty or size.x != built_width:
+			rebuild()
+		elif making.is_idle() and (city.construction.day != built_day or is_stale or Time.get_ticks_msec() - built_msec > REBUILD_MSEC):
+			making.add(get_parts())
+		elif not making.is_idle():
+			making.run(Time.get_ticks_usec() + MAKING_USEC)
 	layout_footer()
 	queue_redraw()
 
@@ -115,6 +124,8 @@ func get_tabs() -> Array[Dictionary]:
 	return tabs
 
 func show_tab(id: String) -> void:
+	if context.get("city") != null:
+		FirstYearGuide.note_page(context["city"], id)
 	if get_tab_index(id) < 0 or id == tab:
 		return
 	tab = id
@@ -187,15 +198,37 @@ func get_hovered_action() -> Dictionary:
 
 # --- Building the page ----------------------------------------------------------------------------
 
+# The page being made up anew behind the one shown (DayRunner), and how long a frame gives it.
+var making: DayRunner = DayRunner.new()
+const MAKING_USEC: int = 4000
+
 func rebuild() -> void:
+	making.waiting.clear()
+	DayRunner.run_all(get_parts())
+
+func get_parts() -> Array:
 	var city: City = context.get("city")
 	if city == null:
-		return
+		return []
 	if get_tab_index(tab) < 0:
 		tab = TAB_OVERVIEW
 	var page_context: Dictionary = context.duplicate()
 	page_context["focused_household_id"] = focused_household_id
-	var blocks: Array = (get_tabs()[get_tab_index(tab)]["page"] as Script).call("build", page_context)
+	# Worked out once: the Overview shows it, and every tab counts it.
+	var attention: Array[Dictionary] = []
+	page_context["attention"] = attention
+	var blocks: Array = []
+	is_stale = false
+	return [SidebarOverviewPage.get_attention_parts.bind(city, attention), get_page_parts.bind(page_context, blocks), set_page.bind(city, page_context, blocks)]
+
+func get_page_parts(page_context: Dictionary, blocks: Array) -> Array:
+	var page: Script = get_tabs()[get_tab_index(tab)]["page"]
+	if page == SidebarOverviewPage:
+		return SidebarOverviewPage.get_parts(page_context, blocks)
+	blocks.append_array(page.call("build", page_context))
+	return []
+
+func set_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))
@@ -204,7 +237,7 @@ func rebuild() -> void:
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
 	content_height = float(laid["height"]) + 24.0
-	attention_count = SidebarOverviewPage.get_attention(city).size()
+	attention_count = SidebarDecisions.count(page_context["attention"])
 	dirty = false
 	built_day = city.construction.day
 	built_msec = Time.get_ticks_msec()
@@ -255,8 +288,10 @@ func get_tab_index(id: String) -> int:
 	return -1
 
 func get_tab_rect(index: int) -> Rect2:
-	var width: float = size.x / get_tabs().size()
-	return Rect2(index * width, 0.0, width, HEADER_HEIGHT)
+	# The Overview's tab is wider by the room its count takes.
+	var badge: float = BADGE_WIDTH if get_tabs()[0]["id"] == TAB_OVERVIEW else 0.0
+	var width: float = (size.x - badge) / get_tabs().size()
+	return Rect2(index * width + (badge if index > 0 else 0.0), 0.0, width + (badge if index == 0 else 0.0), HEADER_HEIGHT)
 
 func get_scroll_track() -> Rect2:
 	return Rect2(size.x - SCROLLBAR_WIDTH - 4.0, get_view_top() + 4.0, SCROLLBAR_WIDTH, get_view_bottom() - get_view_top() - 8.0)
@@ -341,19 +376,23 @@ func draw_header() -> void:
 		var widest: float = 0.0
 		for entry: Dictionary in get_tabs():
 			widest = maxf(widest, font.get_string_size(entry["title"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
-		if widest + 12.0 <= size.x / get_tabs().size():
+		if widest + 8.0 <= get_tab_rect(1).size.x:
 			break
 		font_size -= 1
 	for index in range(get_tabs().size()):
 		var rect: Rect2 = get_tab_rect(index)
 		var id: String = get_tabs()[index]["id"]
 		var active: bool = id == tab
+		# Where the first year's guide would send the player next.
+		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
+			draw_rect(rect.grow(-3.0), Color(SP.tone_color(SP.TONE_GOOD), 0.18))
+			draw_rect(rect.grow(-3.0), SP.tone_color(SP.TONE_GOOD), false, 1.5)
 		if rect.has_point(hover) and not active:
 			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.04))
 		var title: String = get_tabs()[index]["title"]
 		var badge: String = str(attention_count) if id == TAB_OVERVIEW and attention_count > 0 else ""
 		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-		var badge_width: float = 18.0 if badge != "" else 0.0
+		var badge_width: float = BADGE_WIDTH if badge != "" else 0.0
 		var x: float = rect.position.x + (rect.size.x - title_width - badge_width) * 0.5
 		draw_string(font, Vector2(x, 25.0), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, font_size, COLOR_TAB_ACTIVE if active else SP.COLOR_MUTED)
 		if badge != "":

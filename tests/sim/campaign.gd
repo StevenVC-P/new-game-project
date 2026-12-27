@@ -1,0 +1,375 @@
+extends SceneTree
+
+# A whole game, played by a script through the real game (scenes/main.tscn): it picks land on a generated world, founds
+# a town, rules it week by week as a player of one world view would (TownRule), sends settlers, gives towns to
+# keepers, founds a nation and deals with other crowns. Definition of done, lines 3 to 6 (docs/DEFINITION_OF_DONE.md).
+#
+#   --world-seeds=1,2   one game on each world
+#   --road=culture      how it means to rise: culture, trade or conquest (ROADS); "alone" founds and does nothing more
+#   --years=10
+#   --view=commune      another world view than the road's own
+#   --site=best|any     the best of the sites it looks at (as a careful player would), or the first
+#   --temper=bold       cautious, bold or careless (Playstyles.TEMPERS)
+#   --then=commune-5    the view it turns to, and the year
+#   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
+#   --flows             what the first town's stores gained and lost each year, by cause
+#   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City)
+#   --work              each month, who works at what in the first town, what food it brings and what the town eats
+#   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
+#
+# [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
+# buttons make, so what this can't do, a player can't either.
+
+const Playstyles = preload("res://tests/sim/playstyles.gd")
+const Divergence = preload("res://tests/sim/divergence_check.gd")
+const SITES_LOOKED_AT: int = 10
+const ROADS: Dictionary = {"culture": "open_house", "trade": "merchant_lord", "conquest": "march", "alone": ""}
+
+var road: String = "culture"
+var view: String = ""
+var years: int = 10
+var site_rule: String = "best"
+var main: Node2D = null
+var style_name: String = ""
+var temper: String = ""
+var turn: String = ""
+var company: int = -1
+var without: PackedStringArray = []
+var moves_were: Dictionary = {}
+var kept_out: Dictionary = {}
+var watch_flows: bool = false
+var flows_before: Dictionary = {}
+var watch_wood: bool = false
+var watch_work: bool = false
+var left_out: PackedStringArray = []
+var acts: Dictionary = {}
+var acts_this_season: int = 0
+var pauses_this_season: int = 0
+var by_season: Array = []
+var livings: Dictionary = {}
+var hungry_days: int = 0
+var family_days: int = 0
+var slowest_ms: float = 0.0
+var day_ms: float = 0.0
+var founded: int = 0
+
+func _init() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	root.size = Vector2i(1600, 900)
+	var seeds: PackedStringArray = ["1"]
+	for argument: String in OS.get_cmdline_user_args():
+		var value: String = argument.get_slice("=", 1)
+		match argument.get_slice("=", 0):
+			"--world-seeds": seeds = value.split(",")
+			"--road": road = value
+			"--years": years = int(value)
+			"--view": view = value
+			"--site": site_rule = value
+			"--temper": temper = value
+			"--then": turn = value
+			"--company": company = int(value)
+			"--without": without = value.split(",")
+			"--wood": watch_wood = true
+			"--flows": watch_flows = true
+			"--work": watch_work = true
+			"--no": left_out = value.split(",")
+	if view == "":
+		view = ROADS[road]
+	if view != "":
+		style_name = Playstyles.PREFIX + view + "@land" + ("." + temper if temper != "" else "") + (".then-" + turn if turn != "" else "") + "".join(Array(without).map(func(lever: String) -> String: return ".no-" + lever))
+	for world_seed: String in seeds:
+		await play(int(world_seed))
+	quit()
+
+func play(world_seed: int) -> void:
+	flows_before = {}
+	acts = {}
+	by_season = []
+	livings = {}
+	acts_this_season = 0
+	pauses_this_season = 0
+	hungry_days = 0
+	family_days = 0
+	founded = 0
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.world_seed = world_seed
+	root.add_child(main)
+	for _frame in range(5):
+		await process_frame
+	seed(world_seed)
+	main.rng.seed = world_seed
+	if not await settle_in(world_seed):
+		print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "result": "no site"}))
+	else:
+		live(world_seed)
+	if main.regional_terrain != null:
+		main.regional_terrain.wait_for_tasks()
+	root.remove_child(main)
+	main.free()
+
+# --- Founding ----------------------------------------------------------------------------------------------------------
+
+# Looks at lands a player might settle, held by a crown or not, until one offers sites.
+func settle_in(world_seed: int) -> bool:
+	var regions: Array = main.world_map_data.regions.filter(func(region: WorldMapData.Region) -> bool: return not main.world_map_data.is_frozen_region(region))
+	var picker: RandomNumberGenerator = RandomNumberGenerator.new()
+	picker.seed = hash(["campaign", world_seed])
+	for _try in range(12):
+		var region: WorldMapData.Region = regions[picker.randi() % regions.size()]
+		main.on_world_region_entry_requested(region.id)
+		await wait_for_land()
+		var site: Vector2i = choose_site(picker)
+		if site.x < 0:
+			main.open_world_map()
+			continue
+		main.set_pending_founding_tile(site)
+		main.apply_region_action({"action": "open_founding_dialog"})
+		main.apply_region_action({"action": "choose_company", "company": company if company >= 0 else picker.randi() % FoundingCompany.OFFERS})
+		main.apply_region_action({"action": "found_player_city"})
+		if main.get_player_city() == null:
+			continue
+		var town: City = main.get_player_city()
+		for rule: String in left_out:
+			town.set(rule, false)
+		if style_name != "":
+			Playstyles.found(town, get_style(town))
+		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
+		return true
+	return false
+
+func wait_for_land() -> void:
+	var deadline: int = Time.get_ticks_msec() + 20000
+	while (main.region_founding_sites.is_empty() or main.is_neighbourhood_pending()) and Time.get_ticks_msec() < deadline:
+		await process_frame
+
+# The best of a handful of sites by what the founding window says of them, or none if all are deadly.
+func choose_site(picker: RandomNumberGenerator, near: Vector2 = Vector2.INF) -> Vector2i:
+	var sites: Array = main.region_founding_sites.duplicate()
+	if sites.is_empty():
+		return Vector2i(-1, -1)
+	if near != Vector2.INF:
+		sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_squared_to(near) < Vector2(b).distance_squared_to(near))
+		sites = sites.slice(0, maxi(SITES_LOOKED_AT, sites.size() / 4))
+	var best: Vector2i = Vector2i(-1, -1)
+	var most: float = -INF
+	for look in range(SITES_LOOKED_AT if site_rule == "best" else 1):
+		var site: Vector2i = sites[picker.randi() % sites.size()]
+		if not main.set_pending_founding_tile(site):
+			continue
+		var read: Dictionary = main.last_surveyed_site
+		if SiteSurvey.is_deadly(read):
+			continue
+		var worth: float = minf(float(read["people_fed_near"]) / maxf(1.0, float(read["people"])), 10.0) + minf(float(read["fuel_years"]) if float(read["fuel_years"]) >= 0.0 else 30.0, 30.0) / 3.0
+		if worth > most:
+			most = worth
+			best = site
+	main.clear_pending_founding_tile()
+	return best
+
+func get_style(town: City, day: int = 0) -> Dictionary:
+	if not livings.has(town):
+		livings[town] = Playstyles.read_land(Divergence.measure_land(town.local_map))
+	return Playstyles.get_style(style_name, livings[town], day)
+
+# --- Living it -----------------------------------------------------------------------------------------------------------
+
+func live(world_seed: int) -> void:
+	var picker: RandomNumberGenerator = RandomNumberGenerator.new()
+	picker.seed = hash(["settlers", world_seed])
+	var season: String = str(main.world_calendar.get_current_season())
+	var start_day: int = main.world_calendar.get_elapsed_years() * Calendar.DAYS_PER_YEAR
+	var note: Callable = func(kind: String) -> void:
+		acts[kind] = int(acts.get(kind, 0)) + 1
+		acts_this_season += 1
+	for day in range(years * Calendar.DAYS_PER_YEAR):
+		var from: int = Time.get_ticks_usec()
+		main.run_simulation_day()
+		var took: float = float(Time.get_ticks_usec() - from) / 1000.0
+		day_ms += took
+		slowest_ms = maxf(slowest_ms, took)
+		if main.pause_for_new_decision():
+			pauses_this_season += 1
+		var towns: Array[City] = get_towns()
+		for town: City in towns:
+			family_days += town.households.size()
+			hungry_days += town.households.filter(func(h: Household) -> bool: return h.short_today).size()
+		if str(main.world_calendar.get_current_season()) != season:
+			season = str(main.world_calendar.get_current_season())
+			by_season.append([pauses_this_season, acts_this_season])
+			pauses_this_season = 0
+			acts_this_season = 0
+		if watch_work and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and not towns[0].households.is_empty():
+			report_work(towns[0], day)
+		if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 2:
+			for town: City in towns:
+				if not town.households.is_empty():
+					watch_the_gate(town)
+		if style_name != "":
+			for town: City in towns:
+				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
+					TownRule.act(town, day, get_style(town, day), note)
+			# A careless player looks to the realm as seldom as to the town.
+			if day % (Calendar.DAYS_PER_MONTH * (int(Playstyles.TEMPERS["careless"]["every"]) if temper == "careless" else 1)) == Calendar.DAYS_PER_MONTH - 1:
+				lead_the_realm(towns, day, picker, note)
+		if (day + 1) % Calendar.DAYS_PER_YEAR == 0:
+			report((day + 1) / Calendar.DAYS_PER_YEAR, world_seed)
+			if towns.all(func(town: City) -> bool: return town.households.is_empty()):
+				break
+	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
+	var sorted: Array = pauses.duplicate()
+	sorted.sort()
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+
+# One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
+func report_work(town: City, day: int) -> void:
+	var work: Dictionary = {}
+	var food: Array[String] = []
+	for household: Household in town.households:
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		var named: String = "none" if holding == null else BuildingTiers.get_base_type(holding.type) + (".h" if holding.is_tier0() else "")
+		work[named] = int(work.get(named, 0)) + 1
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_FOOD:
+			food.append("%.1f" % FamilyInitiative.get_building_output(town, holding))
+	var larders: int = 0
+	for household: Household in town.households:
+		larders += household.larder
+	print("[CAMP] WORK y%.1f %d people, %d families, eats %.1f a day; store %d, larders %d; ahead %.2f; %s; food work brings %s; hungry %d" % [day / 360.0, town.get_total_population(), town.households.size(), town.get_food_consumption_for_population(town.get_total_population()), int(town.resources["food"]), larders, FamilyInitiative.get_food_coverage(town), JSON.stringify(work), " ".join(food), town.households.filter(func(h: Household) -> bool: return h.short_today).size()])
+
+func get_towns() -> Array[City]:
+	var towns: Array[City] = []
+	for city: City in main.cities:
+		if city.is_player_city():
+			towns.append(city)
+	return towns
+
+func count_people() -> int:
+	return get_towns().reduce(func(sum: int, town: City) -> int: return sum + town.get_total_population(), 0)
+
+func report(year: int, world_seed: int) -> void:
+	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
+	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
+		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
+	print("[CAMP] YEAR %s" % JSON.stringify(line))
+	if watch_flows and not get_towns().is_empty():
+		# What the first town's stores gained and lost of each good this year, by cause.
+		var flows: Dictionary = get_towns()[0]._flows
+		var changed: Dictionary = {}
+		for good: String in flows:
+			for cause: String in flows[good]:
+				var change: int = int(flows[good][cause]) - int((flows_before.get(good, {}) as Dictionary).get(cause, 0))
+				if absi(change) >= 5:
+					changed[good] = changed.get(good, {})
+					changed[good][cause] = change
+		flows_before = flows.duplicate(true)
+		print("[CAMP] FLOWS %s" % JSON.stringify({"seed": world_seed, "year": year, "flows": changed}))
+	hungry_days = 0
+	family_days = 0
+	day_ms = 0.0
+	slowest_ms = 0.0
+
+# Who came, left, was turned away, was born and died this year, and what kept newcomers out each month.
+func take_moves(town: City) -> Dictionary:
+	var now: Dictionary = {"came": int(town.resources.get("arrived_households", 0)), "left": int(town.resources.get("departed_households", 0)), "turned_away": int(town.resources.get("turned_away_households", 0)), "died_of_want": town.hardship_deaths.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)}
+	var was: Dictionary = moves_were.get(town, {})
+	moves_were[town] = now
+	var moves: Dictionary = {}
+	for key: String in now:
+		if int(now[key]) != int(was.get(key, 0)):
+			moves[key] = int(now[key]) - int(was.get(key, 0))
+	moves["kept_out"] = kept_out.get(town, {})
+	# What a newcomer hears of the town, and what has cost its leaders most trust.
+	moves["draw"] = {"needs_unmet": town.soft_need_results.keys().filter(func(need: String) -> bool: return town.soft_need_results[need] is Dictionary and str(town.soft_need_results[need].get("status", "")) == "unmet"), "content": town.households.filter(func(h: Household) -> bool: return h.contentment > 0).size(), "homes": HomeLadder.get_attraction(town)}
+	var causes: Dictionary = town.social.trust_by_source
+	var worst: Array = causes.keys()
+	worst.sort_custom(func(a: String, b: String) -> bool: return float(causes[a]) < float(causes[b]))
+	moves["trust"] = worst.slice(0, 4).map(func(cause: String) -> String: return "%s %.1f" % [cause, float(causes[cause])])
+	kept_out.erase(town)
+	# Who cuts, and what the woods have left, when --wood is given.
+	if watch_wood:
+		var cutters: Array = town.buildings.filter(func(building: Building) -> bool: return building.assigned_household_id >= 0 and FamilyInitiative.get_activity(building.type) == TownInfluence.ACTIVITY_WOOD)
+		moves["wood"] = {"cutters": cutters.map(func(building: Building) -> Array:
+			var family: Household = town.get_household_by_id(building.assigned_household_id)
+			return [building.type, snappedf(FamilyInitiative.get_building_output(town, building), 0.01), snappedf(FamilyInitiative.get_wood_plenty(town, family), 0.01), family.work_review_note]), "beside_other_work": roundi(float(town.influence.secondary_output.get(TownInfluence.ACTIVITY_WOOD, 0.0))), "community": TownLedger.get_community(town, "wood"), "flows": town._flows.get("wood", {}), "price": snappedf(TownMarket.get_price(town, "wood"), 0.01)}
+	return moves
+
+func watch_the_gate(town: City) -> void:
+	var tally: Dictionary = kept_out.get(town, {})
+	var why: String = HouseholdMigration.get_arrival_blocker(town)
+	why = why if why != "" else "open_%d" % (HouseholdMigration.get_attractiveness(town) / 10 * 10)
+	tally[why] = int(tally.get(why, 0)) + 1
+	kept_out[town] = tally
+
+func count_trades(town: City) -> int:
+	var kinds: Dictionary = {}
+	for building: Building in town.buildings:
+		if building.assigned_household_id >= 0:
+			kinds[BuildingTiers.get_base_type(building.type)] = true
+	return kinds.size()
+
+# --- The realm -----------------------------------------------------------------------------------------------------------
+
+func lead_the_realm(towns: Array[City], day: int, picker: RandomNumberGenerator, note: Callable) -> void:
+	# One month in the year for each of the larger matters, as a player attends to one at a time.
+	if day >= 2 * Calendar.DAYS_PER_YEAR:
+		for index in range(main.cities.size()):
+			var home: City = main.cities[index]
+			if home.is_player_city() and send_settlers(index, home, picker, note):
+				break
+	for town: City in towns:
+		# Every town but the first is kept by a family of its own once there is one fit to.
+		if town != towns[0] and not TownSteward.is_kept(town):
+			var candidates: Array[Household] = TownSteward.get_candidates(town)
+			if not candidates.is_empty() and TownSteward.appoint(town, candidates[0], TownSteward.FREE):
+				note.call("keeper")
+		elif town != towns[0] and KeeperClaims.accept(town):
+			note.call("claim_heard")
+	var seat: City = towns[0]
+	if road != "culture" and OwnNation.get_bar(seat) == "" and OwnNation.declare(seat, "iron"):
+		note.call("nation")
+	if OwnNation.is_seat(seat):
+		rule_the_nation(seat, day / Calendar.DAYS_PER_MONTH, note)
+
+func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: Callable) -> bool:
+	for leader: Household in DaughterTown.get_leaders(home):
+		if DaughterTown.get_why_not(home, leader) != "":
+			continue
+		main.selected_city_index = index
+		main.send_settlers(leader.id)
+		if main.pending_settlers.is_empty():
+			return false
+		var site: Vector2i = choose_site(picker, home.tile)
+		if site.x < 0 or not main.set_pending_founding_tile(site) or not main.found_daughter_town():
+			main.keep_settlers_home()
+			return false
+		founded += 1
+		note.call("settlers")
+		return true
+	return false
+
+func rule_the_nation(seat: City, month: int, note: Callable) -> void:
+	for key: String in ForeignAffairs.get_crowns(seat):
+		var crown: Dictionary = ForeignAffairs.get_crown(seat, int(key))
+		if not (crown["ask"] as Dictionary).is_empty():
+			ForeignAffairs.answer_ask(seat, int(key), ForeignAffairs.can_grant(seat, crown))
+			note.call("crown_asked")
+	if road == "conquest":
+		if month % 12 == 1:
+			for one: Dictionary in seat.defense.front.get("neighbours", []):
+				if OwnNation.describe_odds(one, OwnNation.get_fighters(seat)) == "looks well" and OwnNation.plan(seat, "war:%d" % int(one["id"])):
+					OwnNation.plan(seat, "fighters")
+					note.call("war")
+					return
+	elif month % 3 == 0:
+		for what: String in [ForeignAffairs.PEACE, ForeignAffairs.TRADE]:
+			for key: String in ForeignAffairs.get_crowns(seat):
+				var crown: Dictionary = ForeignAffairs.get_crown(seat, int(key))
+				var able: Array[Household] = ForeignAffairs.get_candidates(seat, crown)
+				if able.is_empty() or ForeignAffairs.get_bar(seat, int(key), what) != "" or ForeignAffairs.has_treaty(seat, int(key), what):
+					continue
+				if ForeignAffairs.get_margin(seat, crown, what, able[0], 0) >= 0.0 and ForeignAffairs.send(seat, int(key), what, able[0].id, 0):
+					note.call("envoy")
+					return
+	if month % 12 == 2 and bool(seat.defense.front.get("open", false)) and OwnNation.plan(seat, "settle"):
+		note.call("settle")

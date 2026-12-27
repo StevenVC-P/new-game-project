@@ -277,7 +277,7 @@ static func chaikin(points: PackedVector2Array, passes: int) -> PackedVector2Arr
 # Drawing tier: the simulated population, raised to the world map's tier when the town is
 # a world settlement (the world map is the authority on how developed it looks).
 func settlement_tier(city: City) -> int:
-	var population: int = city.get_total_population()
+	var population: int = TownQuarters.get_town_people(city)
 	var tier: int = RegionMapStyle.TIER_HAMLET
 	if population >= 400:
 		tier = RegionMapStyle.TIER_LARGE_TOWN

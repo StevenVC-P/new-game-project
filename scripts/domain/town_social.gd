@@ -328,7 +328,10 @@ func get_neighbours(household: Household) -> Array[Household]:
 	ensure_grid()
 	var found: Array[Household] = []
 	var cell: Vector2i = get_cell(household)
-	var home: Vector2 = Vector2(city.logistics.get_home_tile(household)) if not city.local_map.is_empty() else Vector2.ZERO
+	var logistics: TownLogistics = city.logistics
+	var has_map: bool = not city.local_map.is_empty()
+	var home: Vector2 = Vector2(logistics.get_home_tile(household)) if has_map else Vector2.ZERO
+	var away: Array = []
 	var rings: int = ceili(NEIGHBOUR_RADIUS / GRID_CELL)
 	for ring in range(0, rings + 1):
 		for dy in range(-ring, ring + 1):
@@ -339,15 +342,19 @@ func get_neighbours(household: Household) -> Array[Household]:
 					var other: Household = find(int(other_id))
 					if other == null or other == household:
 						continue
-					if not city.local_map.is_empty() and home.distance_to(Vector2(city.logistics.get_home_tile(other))) > NEIGHBOUR_RADIUS:
-						continue
+					if has_map:
+						var other_home: Vector2 = Vector2(logistics.get_home_tile(other))
+						if home.distance_to(other_home) > NEIGHBOUR_RADIUS:
+							continue
+						away.append([home.distance_squared_to(other_home), other])
 					found.append(other)
 		if found.size() >= MAX_NEIGHBOURS:
 			break
-	if city.local_map.is_empty():
-		found.sort_custom(func(a: Household, b: Household) -> bool: return absi(a.id - household.id) < absi(b.id - household.id))
-	else:
-		found.sort_custom(func(a: Household, b: Household) -> bool: return home.distance_squared_to(Vector2(city.logistics.get_home_tile(a))) < home.distance_squared_to(Vector2(city.logistics.get_home_tile(b))))
+	if has_map:
+		away.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		found.assign(away.slice(0, MAX_NEIGHBOURS).map(func(one: Array) -> Household: return one[1]))
+		return found
+	found.sort_custom(func(a: Household, b: Household) -> bool: return absi(a.id - household.id) < absi(b.id - household.id))
 	return found.slice(0, MAX_NEIGHBOURS)
 
 # Everyone a household knows well enough to weigh: its ties (kin among them) and its neighbours.
@@ -1286,8 +1293,8 @@ func get_recent_policy_changes() -> int:
 # Once a month, each household weighs how the gathering has been deciding: steadily, or changing its
 # mind. A family that values order, tradition, or caution cares most; one that welcomes new ways
 # minds changes little. Steadiness counts only once the gathering has made some decision to keep.
+# After TownRegard's month (HouseholdMigration.get_month_parts).
 func review_month() -> void:
-	TownRegard.advance_month(city)
 	if not enabled:
 		return
 	var changes: int = get_recent_policy_changes()

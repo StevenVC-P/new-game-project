@@ -24,6 +24,7 @@ func _init() -> void:
 func run_all() -> void:
 	root.size = Vector2i(1920, 1080)
 	var main: Node2D = MainScript.new()
+	main.whole_world = false # the building tools, which a town whose families build has no use for
 	# Families lead in this town, so every page shows (a town the player builds has no Community page;
 	# tests/home_ladder_validation.gd).
 	main.families_lead_by_default = true

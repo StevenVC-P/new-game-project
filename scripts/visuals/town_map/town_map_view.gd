@@ -36,6 +36,7 @@ var camp_spot_signature: int = -1
 var table: TownFeatureLayer.Canvas = null
 var map_root: Node2D = null
 var board_layer: TownBoardLayer = null
+var quarters_layer: TownQuartersLayer = null
 var ground_layer: TownGroundLayer = null
 var feature_layer: TownFeatureLayer = null
 var structure_layer: TownStructureLayer = null
@@ -47,6 +48,8 @@ var shown: bool = true
 
 # Camera. Zoom is screen pixels per map unit; screen_rect is where the map shows through.
 var screen_rect: Rect2 = Rect2(0.0, 0.0, 960.0, 600.0)
+# The land shown, in map units: the core map from (0, 0), and the land its quarters stand on.
+var board: Rect2 = Rect2()
 var camera_center: Vector2 = Vector2.ZERO
 var zoom: float = 1.0
 var target_zoom: float = 1.0
@@ -85,9 +88,11 @@ func _init() -> void:
 	map_root.name = "MapRoot"
 	add_child(map_root)
 	board_layer = add_layer(TownBoardLayer.new(), "Board")
+	quarters_layer = add_layer(TownQuartersLayer.new(), "Quarters")
 	ground_layer = add_layer(TownGroundLayer.new(), "Ground")
 	feature_layer = add_layer(TownFeatureLayer.new(), "Features")
 	structure_layer = add_layer(TownStructureLayer.new(), "Structures")
+	map_root.add_child(quarters_layer.above)
 	lens_layer = add_layer(TownLensLayer.new(), "Lens")
 	overlay_layer = add_layer(TownOverlayLayer.new(), "Overlay")
 	# The lens's legend, in screen space over the map.
@@ -119,6 +124,10 @@ func set_shown(show: bool) -> void:
 
 # The town to draw. A different town, or a new town map, rebuilds everything and fits the
 # camera; the same town only refreshes what changed.
+# False while a day is part lived (main.live_days): the map reads the town only between days.
+var is_town_at_rest: bool = true
+var is_frame_spent: bool = false
+
 func set_city(town: City) -> void:
 	if town == city and town != null and is_same(town.local_map, built_map):
 		return
@@ -194,18 +203,47 @@ func refresh_development() -> void:
 		ground_paths_version = city.logistics.paths_version
 		land_version = city.woodland.land_version
 		tilled_version = city.farmland.land_version
-		ground_layer.rebuild()
+		redraw_soon(ground_layer.rebuild)
 	if trees_changed:
-		feature_layer.queue_redraw()
+		redraw_soon(feature_layer.queue_redraw)
 	var signature: int = compute_development_signature()
 	if signature == development_signature:
 		if ground_changed:
 			# Grass tufts and stones keep off trodden ground.
-			feature_layer.rebuild_details()
+			redraw_details_soon()
 		return
 	development_signature = signature
-	structure_layer.rebuild()
-	feature_layer.rebuild_details()
+	for strip: TownStructureLayer in structure_layer.strips:
+		redraw_soon(strip.queue_redraw)
+	var standing: int = compute_standing_signature()
+	if ground_changed or standing != standing_signature:
+		redraw_details_soon()
+	standing_signature = standing
+
+# What stands where, which is all the grass and stones care about; the rest of the signature changes with every plank.
+var standing_signature: int = 0
+
+func compute_standing_signature() -> int:
+	var parts: Array = [camped_households(city).size(), city.logistics.stockpile_tile]
+	for building: Building in city.buildings:
+		parts.append([building.tile, building.size, building.fenced])
+	for project: ConstructionProject in city.construction.projects:
+		parts.append([project.tile, project.size, project.kind])
+	return hash(parts)
+
+# The sheets of the map that are to be drawn again, one a frame: together they held one frame for up to a tenth of a second.
+var redraws: Array[Callable] = []
+
+func redraw_soon(work: Callable) -> void:
+	if not redraws.has(work):
+		redraws.append(work)
+
+func redraw_details_soon() -> void:
+	redraw_soon(feature_layer.shrub_canvas.queue_redraw)
+	redraw_soon(feature_layer.flower_canvas.queue_redraw)
+
+func redraw_next() -> void:
+	(redraws.pop_front() as Callable).call()
 
 # Open ground near the town's heart for the camp, nearest first, a tile apart.
 func camp_spots(count: int) -> Array[Vector2i]:
@@ -255,9 +293,23 @@ func set_screen_rect(rect: Rect2) -> void:
 func map_extent() -> Vector2:
 	return Vector2(map_size) * TownMapStyle.TILE
 
+# The land shown: the core map, or the wider land its quarters stand on (TownQuartersLayer). A
+# player looking at the whole town goes on seeing the whole town; any other view stays where it is.
+func set_board(rect: Rect2) -> void:
+	if rect == board:
+		return
+	var was_fit: bool = is_equal_approx(zoom, min_zoom())
+	board = rect
+	board_layer.queue_redraw()
+	ground_layer.set_rim(rect.size == map_extent())
+	if was_fit:
+		reset_camera()
+	else:
+		apply_camera()
+
 # Fully zoomed out, the whole town and its board fit the map area.
 func min_zoom() -> float:
-	var extent: Vector2 = map_extent() + Vector2(0.0, TownMapStyle.BOARD_THICKNESS)
+	var extent: Vector2 = board.size + Vector2(0.0, TownMapStyle.BOARD_THICKNESS)
 	if extent.x <= 0.0 or screen_rect.size.x <= 0.0:
 		return 1.0
 	var available: Vector2 = screen_rect.size - Vector2.ONE * TownMapStyle.FIT_MARGIN_PX * 2.0
@@ -266,7 +318,7 @@ func min_zoom() -> float:
 func reset_camera() -> void:
 	zoom = min_zoom()
 	target_zoom = zoom
-	camera_center = map_extent() * 0.5 + Vector2(0.0, TownMapStyle.BOARD_THICKNESS * 0.5)
+	camera_center = board.get_center() + Vector2(0.0, TownMapStyle.BOARD_THICKNESS * 0.5)
 	apply_camera()
 
 func focus_on(map_position: Vector2, new_zoom: float) -> void:
@@ -279,13 +331,13 @@ func apply_camera() -> void:
 	zoom = clampf(zoom, min_zoom(), TownMapStyle.MAX_ZOOM)
 	target_zoom = clampf(target_zoom, min_zoom(), TownMapStyle.MAX_ZOOM)
 	var half_view: Vector2 = screen_rect.size * 0.5 / zoom
-	var extent: Vector2 = map_extent() + Vector2(0.0, TownMapStyle.BOARD_THICKNESS)
+	var extent: Vector2 = board.size + Vector2(0.0, TownMapStyle.BOARD_THICKNESS)
 	# The map may not leave the screen: its center stays within the visible half-extent.
 	for axis in range(2):
 		if half_view[axis] * 2.0 >= extent[axis]:
-			camera_center[axis] = extent[axis] * 0.5
+			camera_center[axis] = board.position[axis] + extent[axis] * 0.5
 		else:
-			camera_center[axis] = clampf(camera_center[axis], half_view[axis], extent[axis] - half_view[axis])
+			camera_center[axis] = clampf(camera_center[axis], board.position[axis] + half_view[axis], board.position[axis] + extent[axis] - half_view[axis])
 	map_root.scale = Vector2(zoom, zoom)
 	map_root.position = (screen_rect.get_center() - camera_center * zoom).round()
 	for layer: TownMapLayer in layers:
@@ -319,8 +371,13 @@ func zoom_toward(factor: float, screen_position: Vector2) -> void:
 func _process(delta: float) -> void:
 	if not shown or city == null:
 		return
-	refresh_development()
-	lens_layer.refresh()
+	if not redraws.is_empty():
+		if not is_frame_spent:
+			redraw_next()
+	elif is_town_at_rest:
+		refresh_development()
+		quarters_layer.advance()
+		lens_layer.refresh()
 	var pan: Vector2 = Vector2.ZERO
 	# Arrow keys only: letters and digits choose buildings in the town.
 	if Input.is_key_pressed(KEY_LEFT):
@@ -347,7 +404,7 @@ func _process(delta: float) -> void:
 		moved = true
 	if moved:
 		apply_camera()
-	else:
+	elif is_town_at_rest:
 		overlay_layer.refresh()
 
 # --- Input -------------------------------------------------------------------------------------

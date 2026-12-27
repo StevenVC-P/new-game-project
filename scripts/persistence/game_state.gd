@@ -15,7 +15,7 @@ extends RefCounted
 const FORMAT: int = 1
 
 # Travel caches are rebuilt from the layout on first use.
-const LOGISTICS_SKIP: Array[String] = ["grid", "grid_version", "cell_effort", "cell_inside", "tile_owner", "tile_base", "tile_margin", "tile_open", "tile_kind", "cell_flags", "closed_cells", "cache_version", "store_cache", "commute_cache", "site_cache"]
+const LOGISTICS_SKIP: Array[String] = ["grid", "grid_tiles", "stale_cells", "grid_version", "cell_effort", "cell_inside", "tile_owner", "tile_base", "tile_margin", "tile_open", "tile_kind", "cell_flags", "closed_cells", "cache_version", "store_cache", "commute_cache", "site_cache"]
 # Fixed tables, not state.
 const CALENDAR_SKIP: Array[String] = ["month_names", "season_names"]
 const CLOCK_SKIP: Array[String] = ["speed_options"]
@@ -226,7 +226,7 @@ static func describe(main: Node, slot_name: String) -> Dictionary:
 	if player_index >= 0:
 		var town: City = main.cities[player_index]
 		header["place"] = town.name
-		header["population"] = town.get_total_population()
+		header["population"] = TownQuarters.get_town_people(town)
 	elif main.has_shown_region_map:
 		var region: WorldMapData.Region = main.get_region_in_view()
 		header["place"] = "Exploring " + region.name if region != null else "Exploring"

@@ -158,31 +158,62 @@ const OUTLOOK_OPPOSED: String = "strongly opposed"
 
 static func advance(city: City) -> Array[ConstructionProject]:
 	var started: Array[ConstructionProject] = []
-	if not city.influence.enabled:
-		return started
-	open_memo(city)
-	for household: Household in city.households:
-		if started.size() >= MAX_PROJECTS_PER_PASS:
-			break
-		if household.labor_capacity <= 0 or has_own_project(city, household):
-			continue
-		var project: ConstructionProject = null
-		var holding: Building = get_holding(city, household)
-		if holding == null:
-			if household.assigned_workers <= 0 and not city.construction.is_promised_to_workplace(household.id):
-				if stays_free_to_build(city):
-					note(city, household, "Stays free to build while the town's sites wait")
-					continue
-				project = take_up_work(city, household)
-		elif holding.is_tier0() and get_activity(holding.type) != "":
-			project = consider_improving(city, household, holding)
-		elif ProductLines.is_on(city):
-			project = ProductLines.consider_specialising(city, household, holding)
-		if project != null:
-			started.append(project)
-			clear_memo()
-	close_memo()
+	DayRunner.run_all(get_parts(city, started))
 	return started
+
+# A part a family (DayRunner), the projects they start added to `started`.
+static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
+	if not city.influence.enabled:
+		return []
+	var parts: Array = [open_memo.bind(city)]
+	parts.append_array(DayRunner.each(city.households, func(household: Household) -> Variant: return look_at_work(city, household, started)))
+	parts.append(close_memo)
+	return parts
+
+# Returns more parts for a family that has a trade to choose: a thought for each trade, then the choice.
+static func look_at_work(city: City, household: Household, started: Array[ConstructionProject]) -> Variant:
+	if started.size() >= MAX_PROJECTS_PER_PASS or household.labor_capacity <= 0 or has_own_project(city, household):
+		return null
+	var project: ConstructionProject = null
+	var holding: Building = get_holding(city, household)
+	if holding == null:
+		if household.assigned_workers <= 0 and not city.construction.is_promised_to_workplace(household.id):
+			if stays_free_to_build(city):
+				note(city, household, "Stays free to build while the town's sites wait")
+				return null
+			return think_over(city, household, func() -> void: begin_project(take_up_work(city, household), started))
+	elif holding.is_tier0() and get_activity(holding.type) != "":
+		project = consider_improving(city, household, holding)
+	elif ProductLines.is_on(city):
+		project = ProductLines.consider_specialising(city, household, holding)
+	begin_project(project, started)
+	return null
+
+static func begin_project(project: ConstructionProject, started: Array[ConstructionProject]) -> void:
+	if project != null:
+		started.append(project)
+		clear_memo()
+
+# A family weighs every trade in town before it chooses, up to a quarter of a second for the first to look after
+# something has changed. So each trade is a part of its own (DayRunner), kept in the memo until the choice, which
+# comes straight after, and nothing between them changes what they read.
+static func think_over(city: City, household: Household, then: Callable) -> Array:
+	if not has_memo(city):
+		return [then]
+	var parts: Array = DayRunner.each(get_occupations(city), func(occupation: String) -> void:
+		if not is_vetoed(city, household, occupation):
+			_memo["desire|%d|%s" % [household.id, occupation]] = get_work_desire(city, household, occupation))
+	parts.append(then)
+	return parts
+
+# What it thought, taken once: whoever chooses writes on it.
+static func take_desire(city: City, household: Household, occupation: String) -> Dictionary:
+	var key: String = "desire|%d|%s" % [household.id, occupation]
+	if not has_memo(city) or not _memo.has(key):
+		return get_work_desire(city, household, occupation)
+	var desire: Dictionary = _memo[key]
+	_memo.erase(key)
+	return desire
 
 # --- Taking up work -----------------------------------------------------------------------------
 
@@ -206,7 +237,7 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 	for occupation: String in get_occupations(city):
 		if is_vetoed(city, household, occupation):
 			continue
-		var desire: Dictionary = get_work_desire(city, household, occupation)
+		var desire: Dictionary = take_desire(city, household, occupation)
 		if not bool(desire["available"]):
 			continue
 		desire["occupation"] = occupation
@@ -477,6 +508,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	OutsideDemand.add_term(city, occupation, reach, 1.0 - level, terms)
 	TownOrders.add_term(city, occupation, own, 1.0 - level, terms)
 	TownMasters.add_term(city, household, occupation, terms)
+	TownTenure.add_term(city, household, occupation, own, terms)
 	CraftWays.add_term(city, household, occupation, 1.0 - level, terms)
 	# The danger of hunger draws a family to food work, as far as that work would really feed people
 	# here: on this land, with its skill, through the coming seasons.
@@ -853,10 +885,13 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 	# What it builds the proper workplace of (MaterialChoice, sprint S4).
 	var material_choice: Dictionary = MaterialChoice.choose(city, household, proper)
 	var material: String = str(material_choice["material"])
-	var block: String = city.influence.get_funding_block(EconomyBalance.get_build_cost(proper, material), [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE] as Array[String], household)
+	var cost: Dictionary = EconomyBalance.get_build_cost(proper, material)
+	var serves: Array[String] = [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE]
+	var block: String = city.influence.get_funding_block(cost, serves, household)
 	if block != "":
 		city.influence.held_back_by_stores += 1
-		city.social.on_held_back(household)
+		if household.first_claim_until >= city.construction.day or city.influence.is_kept_back_by_leaders(cost, serves, household):
+			city.social.on_held_back(household)
 		note(city, household, "Wants to improve its %s, but %s" % [name, block])
 		return null
 	var project: ConstructionProject = city.construction.request_upgrade(holding.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, material)
@@ -1138,7 +1173,7 @@ static func get_building_output(city: City, building: Building) -> float:
 	var family: Household = city.get_household_by_id(building.assigned_household_id)
 	var pace: float = city.get_family_labor_factor(family) * HouseholdEconomy.get_output_factor(city, family, building.type) * city.get_work_time_factor(building)
 	if building.is_working_by_hand():
-		pace *= EconomyBalance.TIER0_OUTPUT_FRACTION
+		pace *= city.get_pace_without_tools(building)
 	return city.get_base_building_output_amount(building.type) * city.land.get_reach_factor(building) * pace
 
 # What the town's work in a good really brings in a day: only work a family does or has claimed, on
@@ -1230,55 +1265,120 @@ static func count_producers(city: City, activity: String) -> int:
 static func choose_site(city: City, household: Household, building_type: String) -> Vector2i:
 	if city.local_map.is_empty():
 		return Vector2i.ZERO
-	var logistics: TownLogistics = city.logistics
-	logistics.ensure_ready()
-	var size: Vector2i = city.construction.get_size(building_type)
+	city.logistics.ensure_ready()
 	var anchor: Vector2i = get_anchor(city, household)
-	var stores: Array[Vector2i] = logistics.get_store_tiles()
-	var heart: Vector2 = Vector2(logistics.map_size()) * 0.5
 	var pull: float = 0.0
 	if has(household, "town_loving"):
 		pull = HEART_PULL
 	elif has(household, "open_country"):
 		pull = -HEART_PULL
+	# Families who live in one place and feel alike about the town's heart look over the same ground.
+	if not has_memo(city):
+		return search_site(city, building_type, anchor, pull)
+	var found: Dictionary = get_memo_table("best_site|%s|%.2f" % [building_type, pull])
+	if not found.has(anchor):
+		found[anchor] = search_site(city, building_type, anchor, pull)
+	return found[anchor]
+
+static func search_site(city: City, building_type: String, anchor: Vector2i, pull: float) -> Vector2i:
+	var logistics: TownLogistics = city.logistics
+	var size: Vector2i = city.construction.get_size(building_type)
+	var stores: Array[Vector2i] = logistics.get_store_tiles()
+	var heart: Vector2 = Vector2(logistics.map_size()) * 0.5
 	var lives_off_land: bool = TownLand.get_reach_kind(building_type) != ""
+	var is_field: bool = BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_score: float = INF
 	var found: int = 0
-	for radius in range(0, SITE_SEARCH_RADIUS + 1):
-		# The ring's tiles, row by row: the whole top and bottom rows, only its two ends between.
-		for y in range(anchor.y - radius, anchor.y + radius + 1):
-			var step: int = 1 if absi(y - anchor.y) == radius else 2 * radius
-			for x in range(anchor.x - radius, anchor.x + radius + 1, step):
-				var origin: Vector2i = Vector2i(x, y)
-				if not is_open_site(city, building_type, origin, size):
-					continue
-				var center: Vector2 = Vector2(TownLogistics.center_tile(origin, size))
-				var to_store: float = INF
-				for store: Vector2i in stores:
-					to_store = minf(to_store, center.distance_to(Vector2(store)))
-				var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
-				if lives_off_land:
-					score -= LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
-				elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
-					# A field is worth its soil (S12): tired land counts against a site as thin land does.
-					score -= LAND_SITE_TILES * (city.land.get_field_yield(origin, size) - 1.0)
-				if score < best_score:
-					best = origin
-					best_score = score
-				found += 1
-		if found >= SITE_CANDIDATES:
+	var last_radius: int = 0
+	for off: Vector2i in get_rings(anchor, get_ground(city, building_type, size)):
+		var origin: Vector2i = anchor + off
+		# The nearest rings first; once a ring has ended with enough to choose from, farther ones aren't looked at.
+		var radius: int = maxi(absi(off.x), absi(off.y))
+		if radius != last_radius and found >= SITE_CANDIDATES:
 			break
+		last_radius = radius
+		if not is_open_site(city, building_type, origin, size):
+			continue
+		var center: Vector2 = Vector2(TownLogistics.center_tile(origin, size))
+		var to_store: float = INF
+		for store: Vector2i in stores:
+			to_store = minf(to_store, center.distance_to(Vector2(store)))
+		var score: float = center.distance_to(Vector2(anchor)) + (to_store if not is_inf(to_store) else 0.0) + pull * center.distance_to(heart)
+		if lives_off_land:
+			score -= LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
+		elif is_field:
+			# A field is worth its soil (S12): tired land counts against a site as thin land does.
+			score -= LAND_SITE_TILES * (city.land.get_field_yield(origin, size) - 1.0)
+		if score < best_score:
+			best = origin
+			best_score = score
+		found += 1
 	return best
+
+# The steps from `anchor` to the tiles round it, out to SITE_SEARCH_RADIUS, ring by ring, each ring row by row; with `ground` (get_ground),
+# only those in it, in the same order.
+static var _rings: Array[Vector2i] = []
+
+static func get_rings(anchor: Vector2i, ground: Variant) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	if ground != null:
+		var places: PackedInt64Array = PackedInt64Array()
+		for origin: Vector2i in (ground as Dictionary):
+			var off: Vector2i = origin - anchor
+			var radius: int = maxi(absi(off.x), absi(off.y))
+			if radius <= SITE_SEARCH_RADIUS:
+				places.append((radius << 40) | ((off.y + 1024) << 20) | (off.x + 1024))
+		places.sort()
+		for place: int in places:
+			tiles.append(Vector2i((place & 0xFFFFF) - 1024, ((place >> 20) & 0xFFFFF) - 1024))
+		return tiles
+	if _rings.is_empty():
+		for radius in range(0, SITE_SEARCH_RADIUS + 1):
+			# The whole top and bottom rows, only its two ends between.
+			for y in range(-radius, radius + 1):
+				for x in range(-radius, radius + 1, 1 if absi(y) == radius else 2 * radius):
+					_rings.append(Vector2i(x, y))
+	return _rings
 
 # Whether families may open this work at `origin` (the work ground, and the land: TownConstruction.validate).
 static func is_open_site(city: City, building_type: String, origin: Vector2i, size: Vector2i) -> bool:
 	if not has_memo(city):
 		return city.influence.allows_site(origin, size) and city.construction.validate(building_type, origin)["is_valid"] == true
+	var ground: Variant = get_ground(city, building_type, size)
+	if ground != null and not (ground as Dictionary).has(origin):
+		return false
 	var sites: Dictionary = get_memo_table("site|" + building_type)
 	if not sites.has(origin):
 		sites[origin] = city.influence.allows_site(origin, size) and city.construction.validate(building_type, origin)["is_valid"] == true
 	return bool(sites[origin])
+
+# Where work that needs its own ground (ore, clay, stone, water beside it) has any: {origin: true}, null for work
+# that doesn't. Only a first sieve, by the rules of BuildingPlacement.validate, which still decides. Such ground is
+# scarce, and trying every tile of the map for it took 50 to 90 ms a trade.
+static func get_ground(city: City, building_type: String, size: Vector2i) -> Variant:
+	var base: String = BuildingTiers.get_base_type(building_type)
+	var kind: String = TownDeposits.IRON if base == Building.BUILDING_BLOOMERY or base == Building.BUILDING_MINE else TownDeposits.get_deposit_kind(base)
+	if base == Building.BUILDING_FISHER:
+		kind = "water"
+	elif not kind in [TownDeposits.IRON, TownDeposits.STONE, TownDeposits.MINERAL, TownDeposits.CLAY]:
+		return null
+	return remember(city, "ground|%s|%d|%d" % [kind, size.x, size.y], func() -> Dictionary: return find_ground(city.local_map, kind, size))
+
+static func find_ground(local_map: Array, kind: String, size: Vector2i) -> Dictionary:
+	var origins: Dictionary = {}
+	# Beside water is one tile out from it; the rest is underfoot.
+	var out: int = 1 if kind == "water" else 0
+	for y in range(local_map.size()):
+		var row: Array = local_map[y]
+		for x in range(row.size()):
+			var tile: Dictionary = row[x]
+			if not (tile["type"] == "water" if kind == "water" else (TownDeposits.is_stone(tile) if kind == TownDeposits.STONE else TownDeposits.is_deposit(tile, kind))):
+				continue
+			for oy in range(y - size.y + 1 - out, y + 1 + out):
+				for ox in range(x - size.x + 1 - out, x + 1 + out):
+					origins[Vector2i(ox, oy)] = true
+	return origins
 
 # The land a workplace of this type would have at `origin`, sharing with the work families are
 # setting up (TownLand.get_reach_factor_at).

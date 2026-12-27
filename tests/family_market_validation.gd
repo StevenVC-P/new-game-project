@@ -25,10 +25,13 @@ func run_all() -> void:
 	test_a_toolmaker_offers_beyond_its_own_making()
 	test_tools_price_has_no_cap()
 	test_tools_price_has_no_floor()
+	test_the_price_reads_paying_demand()
 	test_nothing_trades_for_nothing()
 	test_work_reads_the_price()
+	test_prices_prompt_a_review()
 	test_work_weighs_its_inputs()
 	test_the_market_card()
+	test_no_one_works_at_a_glut()
 	test_a_played_town()
 	if failure_count > 0:
 		push_error("Family market validation failed: " + str(failure_count) + " failure(s)")
@@ -162,6 +165,52 @@ func test_tools_price_has_no_floor() -> void:
 	var price: float = TownMarket.get_price(city, "tools")
 	_check(price < EconomyBalance.MARKET_PRICE_MIN * TownMarket.get_base_price("tools") and price > 0.0, "a glut of tools falls below half their worth, and never to nothing: %.2f" % price)
 
+# C1c: a want no food pays for is a want, not demand. Five farmers want tools; one spare is offered.
+# C1d: the price moves only on demand that can pay.
+func test_the_price_reads_paying_demand() -> void:
+	var base: float = TownMarket.get_base_price("tools")
+	var prices: Dictionary = {}
+	for food: String in ["none", "some", "plenty"]:
+		var city: City = town()
+		for i in range(5):
+			var household: Household = city.households[i]
+			holding(city, household, Building.BUILDING_FARM, Vector2i(28 + 6 * i, 4))
+			if food == "plenty":
+				give(city, household, "food", 3000)
+		if food == "some":
+			# One farmer of the five can pay.
+			give(city, city.households[0], "food", 3000)
+		var seller: Household = city.households[5]
+		give(city, seller, "tools", TownMarket.get_keep(city, seller, "tools") + 1)
+		TownMarket.hold(city)
+		prices[food] = TownMarket.get_price(city, "tools")
+	_check(is_equal_approx(float(prices["none"]), base), "one spare tool against wants no one can pay for moves nothing: the last price (its worth) stands, %.2f" % prices["none"])
+	_check(float(prices["some"]) >= float(prices["none"]) and float(prices["some"]) < float(prices["plenty"]), "one buyer who can pay prices it under five who can (%.2f <= %.2f < %.2f)" % [prices["none"], prices["some"], prices["plenty"]])
+	_check(float(prices["plenty"]) > EconomyBalance.MARKET_PRICE_MAX * base, "buyers who can pay set the price as before: %.2f" % prices["plenty"])
+	# C1d: supply no one wants leaves the last price: no trade, nothing learnt (under C1c it fell to 0.01).
+	var glut: City = town()
+	glut.market_prices["tools"] = 7.0
+	var seller: Household = glut.households[5]
+	give(glut, seller, "tools", TownMarket.get_keep(glut, seller, "tools") + 10)
+	TownMarket.hold(glut)
+	_check(is_equal_approx(TownMarket.get_price(glut, "tools"), 7.0), "tools offered and wanted by no one keep the last price: %.2f" % TownMarket.get_price(glut, "tools"))
+	# C1d: paying wants with none offered raise the price, against a nominal supply of one; wants no one
+	# can pay for leave it.
+	for pays: bool in [true, false]:
+		var short: City = town()
+		short.market_prices["tools"] = 1.0
+		holding(short, short.households[0], Building.BUILDING_FARM, Vector2i(28, 4))
+		if pays:
+			give(short, short.households[0], "food", 3000)
+		var want: int = TownMarket.get_want(short, short.households[0], "tools")
+		TownMarket.hold(short)
+		var price: float = TownMarket.get_price(short, "tools")
+		if pays:
+			_check(want > 0 and price > base, "a farmer who can pay for %d tools with none offered raises the price above worth: %.2f" % [want, price])
+			_check(not short.market_last.has("tools"), "and nothing trades")
+		else:
+			_check(is_equal_approx(price, 1.0), "wants no one can pay for with none offered leave the last price: %.2f" % price)
+
 func test_nothing_trades_for_nothing() -> void:
 	var city: City = town()
 	var buyer: Household = city.households[0]
@@ -206,6 +255,41 @@ func test_work_reads_the_price() -> void:
 	off.market_prices["tools"] = 4.0 * base
 	_check(not str(reasons(FamilyInitiative.get_work_desire(off, off.households[0], Building.BUILDING_TOOLMAKER))).contains("fetch"), "market_work without family_market does nothing")
 
+# C1f (market_review): a live price far from worth has a family look at its work again; a stale one, or
+# one some family is already setting up to answer, does not.
+func test_prices_prompt_a_review() -> void:
+	var city: City = town()
+	city.set_meta(FamilyMarket.META_WORK, true)
+	var farmer: Household = city.households[0]
+	var farm: Building = holding(city, farmer, Building.BUILDING_FARM, HOME)
+	city.resources["food"] = 100000
+	_check(FamilyInitiative.get_food_insecurity(city) <= 0.0, "setup: the town's food is secure")
+	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
+	_check(not OccupationReview.get_triggers(city, farmer, farm).has(OccupationReview.PRICE) and FamilyMarket.reads_price(city, "tools"), "off, dear tools weigh in a choice but prompt no one to look")
+	city.set_meta(FamilyMarket.META_REVIEW, true)
+	_check(not FamilyMarket.reads_price(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "on, a price paying demand never set tells nothing")
+	FamilyMarket.note_priced(city, "tools")
+	var triggers: Array[String] = OccupationReview.get_triggers(city, farmer, farm)
+	_check(triggers.has(OccupationReview.PRICE) and OccupationReview.is_urgent(triggers), "a live price at four times worth does, without waiting a year: %s" % [triggers])
+	_check(not FamilyMarket.gets_price_news(city, "tools"), "a toolmaker has no reason to leave dear tools")
+	city.market_prices["tools"] = 1.9 * TownMarket.get_base_price("tools")
+	_check(not FamilyMarket.gets_price_news(city, "food"), "under twice its worth it is no news")
+	city.market_prices["tools"] = 0.4 * TownMarket.get_base_price("tools")
+	_check(not FamilyMarket.gets_price_news(city, "tools") and not FamilyMarket.gets_price_news(city, "food"), "cheap tools send no toolmaker away: buyers may only be poor")
+	city.market_prices["tools"] = 4.0 * TownMarket.get_base_price("tools")
+	city.resources["food"] = 0
+	_check(FamilyInitiative.get_food_insecurity(city) >= OccupationReview.SHORTAGE_TRIGGER, "setup: the town's food is insecure")
+	_check(not FamilyMarket.gets_price_news(city, "food") and FamilyMarket.gets_price_news(city, "wood"), "with food insecure, dear tools call a woodcutter but no farmer")
+	city.resources["food"] = 100000
+	var project: ConstructionProject = city.construction.request_building("tool_mender", FamilyInitiative.choose_site(city, city.households[1], "tool_mender"), ConstructionProject.REQUESTED_BY_HOUSEHOLD, city.households[1].id, city.households[1].id)
+	_check(project != null and not FamilyMarket.gets_price_news(city, "food"), "with a family already setting up to make tools, the rest wait to see")
+	city.construction.projects.erase(project)
+	_check(FamilyMarket.gets_price_news(city, "food"), "setup: without it they look")
+	city.construction.day += EconomyBalance.PRICE_LIVE_DAYS + 1
+	_check(not FamilyMarket.gets_price_news(city, "food") and not FamilyMarket.reads_price(city, "tools"), "a price no one has paid for a season tells nothing")
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(loaded.market_priced_days == city.market_priced_days and not loaded.market_priced_days.is_empty(), "the days prices were set come back with the save")
+
 func reasons(desire: Dictionary) -> Array:
 	return (desire["terms"] as Array).map(func(t: Dictionary) -> String: return str(t["reason"]))
 
@@ -244,7 +328,7 @@ func test_the_market_card() -> void:
 	var city: City = town()
 	clamp_case(city)
 	var lines: Array = FamilyMarket.get_card_lines(city)
-	var tools_line: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Tools fetch"))
+	var tools_line: Array = lines.filter(func(line: String) -> bool: return line.begins_with("Tools: dear"))
 	_check(tools_line.size() == 1 and str(tools_line[0]).contains("5 families wanted") and str(tools_line[0]).contains("1 offered"), "dear tools are told with who wanted and who offered: %s" % [lines])
 	_check(str(lines[0]).begins_with("No one offered"), "a good no one offers comes first: %s" % [lines])
 	# The stockpile as the first day places it: a town that never ticked would have it placed by any
@@ -281,6 +365,19 @@ func test_a_played_town() -> void:
 	var off: City = Reference.make()
 	Reference.play(off, 150)
 	_check(Reference.fingerprint(off) != Reference.fingerprint(first), "the meta changes play (so this test can fail)")
+
+# Past a year's use in store, those who make wood ease off; at twice that they do a little. Not with the market off.
+func test_no_one_works_at_a_glut() -> void:
+	var city: City = town(false)
+	var cutter: Building = holding(city, city.households[0], Building.BUILDING_WOODCUTTER, Vector2i(20, 20))
+	city.resources["wood"] = 50000
+	_check(FamilyMarket.get_glut_pace(city, cutter) == 1.0, "with the living market off a glut slows no one")
+	city.live_market = true
+	_check(is_equal_approx(FamilyMarket.get_glut_pace(city, cutter), EconomyBalance.GLUT_LEAST) and OccupationReview.is_oversupplied(city, cutter), "with it on, a great glut leaves little work and a reason to look at it again")
+	city.resources["wood"] = int(EconomyBalance.GLUT_FLOOR)
+	_check(FamilyMarket.get_glut_pace(city, cutter) == 1.0, "a store the town will use slows no one")
+	var farm: Building = holding(city, city.households[1], Building.BUILDING_FARM, Vector2i(30, 30))
+	_check(FamilyMarket.get_glut_pace(city, farm) == 1.0, "and food is never a glut")
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

@@ -53,33 +53,40 @@ static func make_starting_resources() -> Dictionary:
 	}
 
 static func advance_month(city, city_index: int = 0) -> void:
-	var month_index: int = int(city.resources["migration_month_index"]) + 1
-	city.resources["migration_month_index"] = month_index
+	DayRunner.run_all(get_month_parts(city, city_index))
 
-	FamilyAmbitions.advance_month(city)
-	HomeLadder.advance_month(city)
+# The month in parts, in the order it is lived (DayRunner).
+static func get_month_parts(city: City, city_index: int = 0) -> Array:
+	return [open_month.bind(city), OccupationReview.get_month_parts.bind(city), HouseholdEconomy.get_month_parts.bind(city),
+		TownMarket.get_parts.bind(city), deal_abroad.bind(city), HouseholdEffort.get_month_parts.bind(city), weigh_hardship.bind(city, city_index),
+		TownRegard.advance_month.bind(city), city.social.review_month, turn_town.bind(city), move_families.bind(city, city_index)]
+
+static func open_month(city: City) -> Array:
+	city.resources["migration_month_index"] = int(city.resources["migration_month_index"]) + 1
 	# WOOD2 (meta "wood_reckoning"): families' wood plans before the review reads them (the review's
 	# waiting risk and woodcutting desire); HouseholdEconomy plans again after it.
-	FamilyWood.advance_month(city)
-	OccupationReview.advance_month(city)
-	HouseholdEconomy.advance_month(city)
-	# The market day: families barter what they hold beyond their needs (TownMarket).
-	TownMarket.hold(city)
-	NationPolicy.advance_month(city)
-	ForeignCoin.advance_month(city)
-	NationTrade.advance_month(city)
-	# The community buys to its order, after families have dealt with each other (TownOrders).
-	TownOrders.advance_month(city)
-	# A master's keep and teaching, and the ways families hold (TownMasters, CraftWays; nothing off).
-	TownMasters.advance_month(city)
-	# Families leaning toward the community give more than the compact asks (TownCompact).
-	TownCompact.advance_month(city)
-	# The commons' grants, by the player's rule (TownCommons).
-	TownCommons.advance_month(city)
-	# Proud families that took from the community this month are humbled (TownRelease).
-	TownRelease.advance_month(city)
-	# How hard each family works next month, now the market has set its prices (HouseholdEffort).
-	HouseholdEffort.advance_month(city)
+	return [FamilyAmbitions.advance_month.bind(city), HomeLadder.advance_month.bind(city), FamilyWood.advance_month.bind(city)]
+
+# After the market day, when families barter what they hold beyond their needs (TownMarket).
+static func deal_abroad(city: City) -> Array:
+	return [
+		NationPolicy.advance_month.bind(city),
+		ForeignCoin.advance_month.bind(city),
+		NationTrade.advance_month.bind(city),
+		# The community buys to its order, after families have dealt with each other (TownOrders).
+		TownOrders.advance_month.bind(city),
+		# A master's keep and teaching, and the ways families hold (TownMasters, CraftWays; nothing off).
+		TownMasters.advance_month.bind(city),
+		# Families leaning toward the community give more than the compact asks (TownCompact).
+		TownCompact.advance_month.bind(city),
+		# The commons' grants, by the player's rule (TownCommons).
+		TownCommons.advance_month.bind(city),
+		# Proud families that took from the community this month are humbled (TownRelease).
+		TownRelease.advance_month.bind(city),
+	]
+
+# After each family has settled how hard it works next month, now the market has set its prices (HouseholdEffort).
+static func weigh_hardship(city: City, city_index: int) -> void:
 	# Neighbours may share their rations before the shortage's hardship falls (TownSocial).
 	city.social.share_in_shortage()
 	# Under "arrivals_read_hunger", the month's hungry families, kept for the arrival gate: their
@@ -89,22 +96,34 @@ static func advance_month(city, city_index: int = 0) -> void:
 	update_hardship(city)
 	# Sustained, severe hunger or cold can kill (sprint S3b).
 	HouseholdMortality.advance_month(city, city_index)
-	city.social.review_month()
-	# The winter options read the month's cold and warmth before the counters below clear (WinterOptions).
-	WinterOptions.advance_month(city)
-	# The iron line's stage and its month's tallies (IronLine, C3a; nothing off).
-	IronLine.advance_month(city)
-	# The product lines: wear, idle workplaces, and the trades open to families (nothing off).
-	ProductLines.advance_month(city)
-	SecondCraft.advance_month(city)
-	WayOfLife.advance_month(city)
-	TownHalls.advance_month(city)
-	GreatFamilies.advance_month(city)
+
+static func turn_town(city: City) -> Array:
+	return [
+		# The winter options read the month's cold and warmth before the counters below clear (WinterOptions).
+		WinterOptions.advance_month.bind(city),
+		# The iron line's stage and its month's tallies (IronLine, C3a; nothing off).
+		IronLine.advance_month.bind(city),
+		# The product lines: wear, idle workplaces, and the trades open to families (nothing off).
+		ProductLines.advance_month.bind(city),
+		SecondCraft.advance_month.bind(city),
+		WayOfLife.advance_month.bind(city),
+		TownHalls.advance_month.bind(city),
+		GreatFamilies.advance_month.bind(city),
+		TownMood.advance_month.bind(city),
+		TownTenure.advance_month.bind(city),
+		SettlersChest.review_month.bind(city),
+		clear_month_counts.bind(city),
+	]
+
+static func clear_month_counts(city: City) -> void:
 	for household: Household in city.households:
 		household.shortage_hardship_adjust = 0
 		household.long_weeks_this_month = 0
 		household.short_days_this_month = 0
 		household.cold_days_this_month = 0
+
+static func move_families(city: City, city_index: int) -> void:
+	var month_index: int = int(city.resources["migration_month_index"])
 	resolve_departure(city, city_index)
 	if month_index % POOL_REFILL_MONTHS == 0:
 		city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
@@ -254,7 +273,8 @@ static func count_short_families(city) -> int:
 # their own; and the production test counts the newcomer's hands, and passes anyway while what the
 # town holds carries its shortfall and the newcomer to its first harvest.
 static func get_hunger_blocker(city, family_size: int) -> String:
-	if maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city)) > 0:
+	var short: int = maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city))
+	if TownCommons.is_town_hungry(city, short) if city.live_market else short > 0:
 		return BLOCKER_FOOD_SHORTAGE
 	var people: int = city.get_total_population()
 	var eats_now: int = city.get_food_consumption_for_population(people)
@@ -309,8 +329,8 @@ static func get_attractiveness(city) -> int:
 	# Word of content families travels.
 	score += mini(EconomyBalanceScript.CONTENT_ATTRACTION_MAX, content_families * EconomyBalanceScript.CONTENT_ATTRACTION)
 	# And word of homes that live well (HomeLadder).
-	score += HomeLadder.get_attraction(city) + CraftWays.get_draw(city)
-	return clampi(score, 0, MAX_ARRIVAL_CHANCE)
+	score += HomeLadder.get_attraction(city) + CraftWays.get_draw(city) + TownCharter.get_draw(city)
+	return clampi(roundi(score * TownLaws.get_factor(city, "arrivals")), 0, MAX_ARRIVAL_CHANCE)
 
 # Expected daily food from every worked workplace that makes food (farms, fishers, hunters),
 # including value modifiers, upkeep, travel, and what the land within reach allows; seasons
@@ -348,6 +368,8 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 
 	var blocker: String = get_arrival_blocker(city, family_size)
 	if blocker != "":
+		if blocker == BLOCKER_NO_HOUSE:
+			TownQuarters.note_waiting(city)
 		# A family would have come but for want of a house: where families lead, it asks the player
 		# for one (TownPetitions). The roll is this month's own, so it changes no other draw.
 		if blocker == BLOCKER_NO_HOUSE and TownPetitions.is_on(city) and rng.randi_range(0, 99) < get_attractiveness(city):

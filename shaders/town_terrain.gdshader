@@ -32,6 +32,8 @@ uniform float site_moisture = 0.6;
 uniform vec3 forest_floor = vec3(0.18, 0.29, 0.16);
 // Shifts the noise per site, so neighbouring towns do not share their ground texture.
 uniform vec2 noise_offset = vec2(0.0);
+// 0 where more land carries on past this map (TownQuartersLayer).
+uniform float rim_shade = 1.0;
 
 const float EDGE_WARP = 0.2;
 const float RELIEF = 1.0;
@@ -215,7 +217,7 @@ void fragment() {
 
 	// The board's edge darkens slightly, like the rim of a model base.
 	float border = min(min(p.x, p.y), min(map_tiles.x - p.x, map_tiles.y - p.y));
-	col *= mix(0.82, 1.0, smoothstep(0.0, 1.2, border));
+	col *= mix(1.0, mix(0.82, 1.0, smoothstep(0.0, 1.2, border)), rim_shade);
 
 	COLOR = vec4(col, 1.0);
 }

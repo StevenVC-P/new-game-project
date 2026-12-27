@@ -11,7 +11,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_the_switch", "test_the_founding_window", "test_living_with_it"]:
+	for test: String in ["test_the_switch", "test_a_new_game", "test_living_with_it"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Whole world validation failed: %d failure(s)" % failure_count)
@@ -38,12 +38,13 @@ func test_the_switch() -> bool:
 	var city: City = town()
 	_check(not WholeWorld.is_on(city) and not ProductLines.is_on(city) and not TownBattle.is_on(city), "off until chosen")
 	WholeWorld.turn_on(city)
-	_check(WholeWorld.is_on(city) and TownBattle.is_on(city) and TownCommissions.is_on(city) and TownPolicies.is_on(city) and WayOfLife.is_on(city) and TownHalls.is_on(city), "one choice turns on every part")
+	_check(WholeWorld.is_on(city) and TownBattle.is_on(city) and TownCommissions.is_on(city) and TownPolicies.is_on(city) and WayOfLife.is_on(city) and TownHalls.is_on(city) and FamilyMarket.is_community_on(city) and FamilyMarket.has_part(city, FamilyMarket.META_REVIEW) and not FamilyMarket.is_inputs_paid_on(city), "one choice turns on every part")
 	return true
 
-func test_the_founding_window() -> bool:
-	var dialog: FoundingDialog = FoundingDialog.new()
-	_check(not dialog.whole_world, "the founding window leaves it off")
+func test_a_new_game() -> bool:
+	var main: Node2D = load("res://scripts/main.gd").new()
+	_check(main.whole_world, "every town a player founds has it")
+	main.free()
 	return true
 
 func test_living_with_it() -> bool:

@@ -59,8 +59,11 @@ func is_trader_here() -> bool:
 	return trader_until_day >= 0 and city.construction.day <= trader_until_day
 
 func advance_day() -> void:
+	DayRunner.run_all(get_day_parts())
+
+func get_day_parts() -> Array:
 	if not has_map():
-		return
+		return []
 	var today: int = city.construction.day
 	if trader_until_day >= 0 and today > trader_until_day:
 		trader_until_day = -1
@@ -69,18 +72,20 @@ func advance_day() -> void:
 	var season: int = city.get_season_index()
 	if season != SEASON_SUMMER and season != SEASON_AUTUMN:
 		next_visit_day = -1
-		return
+		return []
 	var link: String = get_link()
 	# In a nation, pedlars come on foot where there is no road or river, though seldom.
 	if (link == LINK_NONE and not NationTrade.is_on(city)) or is_trader_here():
-		return
+		return []
 	if next_visit_day < 0:
 		next_visit_day = today + int(roll(0, 9999) % maxi(1, get_visit_interval(link)))
-	if today >= next_visit_day:
-		arrive(today, link)
+	return get_arrival_parts(today, link) if today >= next_visit_day else []
 
 # A trader arrives: what it wants and offers this visit, and when the next one comes.
 func arrive(today: int, link: String) -> void:
+	DayRunner.run_all(get_arrival_parts(today, link))
+
+func get_arrival_parts(today: int, link: String) -> Array:
 	visits += 1
 	trader_until_day = today + EconomyBalance.TRADER_STAY_DAYS
 	taken.clear()
@@ -88,8 +93,7 @@ func arrive(today: int, link: String) -> void:
 	next_visit_day = trader_until_day + get_visit_interval(link) + roll(0, EconomyBalance.TRADER_INTERVAL_JITTER_DAYS)
 	# In a nation, traders come from its towns with its coin (NationTrade).
 	if NationTrade.is_on(city):
-		NationTrade.trader_arrives(self)
-		return
+		return NationTrade.trader_arrives(self)
 	# Iron joins both pools under the iron line (C3a, IronLine): off, the pools are as before.
 	wants = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_WANTS), EconomyBalance.TRADER_WANT_KINDS, {}, "wants")
 	offers = choose_goods(IronLine.get_trader_pool(city, EconomyBalance.TRADER_OFFERS), EconomyBalance.TRADER_OFFER_KINDS, wants, "offers")
@@ -98,6 +102,7 @@ func arrive(today: int, link: String) -> void:
 	# A trader offering iron carries TRADER_IRON_GRAIN of it.
 	if offers.has(IronLine.IRON):
 		offers[IronLine.IRON] = maxi(1, int(EconomyBalance.TRADER_IRON_GRAIN / get_value(IronLine.IRON)))
+	return []
 
 func choose_goods(pool: Array[String], count: int, exclude: Dictionary, salt: String) -> Dictionary:
 	var candidates: Array[String] = []

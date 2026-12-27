@@ -110,6 +110,10 @@ The rule is the player's, and a reserve for a worse month is a fair choice, so i
 
 **Done** when the table is filled in, the full gate is green, a save plays on the same, the player can read on screen why a family is hungry, and it is merged into `develop`.
 
+## Working for food (2026-12-26, on `feature/v1`)
+
+Built after all, as `HiredHands` (`scripts/domain/hired_hands.gd`, numbers `HIRED_*`, test `tests/hired_hands_validation.gd`), on with the whole world. The baseline of `M1_BALANCE.md` showed what the measure above couldn't: a town whose families keep most of what they make can't live without it. A hungry family gives half its day to one with 40 days of food behind it and eats from its store. The proud wait longer to ask, kin and friends are asked first, some hosts won't have it, and how it ends is remembered as a kindness or a humiliation. It learns its host's trade meanwhile.
+
 ## What these runs can't say
 
 The players are scripts. They play the same way every time, know the rules, and never misread a card, get bored or change their minds. They say whether a town lives and whether a choice changes it. They don't say whether it is clear, tense or fun. For that, the owner's play counts for more than any number of runs. What to ask of a playthrough: did you notice families going hungry, did you know why, and did you have something you wanted to do about it?

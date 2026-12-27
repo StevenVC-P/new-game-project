@@ -17,7 +17,7 @@ extends RefCounted
 # What a season's warmth is at the town, 0 (bitter) to 1.
 static func get_warmth(city: City, season: int) -> float:
 	var climate: Dictionary = city.site_profile.climate if city.site_profile != null else LocalCityMapGenerator.DEFAULT_CLIMATE
-	return clampf(float(climate.get("temperature", 0.55)) + EconomyBalance.SEASON_TEMPERATURE_OFFSET[season], 0.0, 1.0)
+	return clampf(float(climate.get("temperature", 0.55)) + EconomyBalance.SEASON_TEMPERATURE_OFFSET[season] + TownWeather.get_warmth_change(city, season), 0.0, 1.0)
 
 # 0 (no heating) to 1 (full cold).
 static func get_coldness(city: City, season: int) -> float:
@@ -27,7 +27,12 @@ static func is_on(city: City) -> bool:
 	return not city.local_map.is_empty() and not city.has_meta("no_winter_fuel")
 
 static func get_household_need(city: City, household: Household, season: int) -> float:
-	var need: float = float(household.total_population) * EconomyBalance.FUEL_PER_PERSON_DAY * get_coldness(city, season)
+	return get_need_in(city, household, get_coldness(city, season))
+
+static func get_need_in(city: City, household: Household, coldness: float) -> float:
+	var need: float = float(household.total_population) * EconomyBalance.FUEL_PER_PERSON_DAY * coldness
+	if need <= 0.0:
+		return 0.0
 	if household.housing_status != Household.RESIDENCE_HOUSED or city.is_household_in_rough_housing(household):
 		need *= EconomyBalance.ROUGH_SHELTER_FUEL_FACTOR
 	elif household.residence_building_id >= 0 and household.residence_building_id < city.buildings.size() and city.buildings[household.residence_building_id].is_stone():
@@ -40,9 +45,33 @@ static func get_daily_need(city: City, season: int = -1) -> float:
 		return 0.0
 	if season < 0:
 		season = city.get_season_index()
+	if _held_city == city.get_instance_id() and _held.has(season):
+		return _held[season]
+	var need: float = count_daily_need(city, season)
+	if _held_city == city.get_instance_id():
+		_held[season] = need
+	return need
+
+# While the workplaces work their day nobody moves house, so every workshop that asks what the hearths need gets the
+# same answer without its being counted again.
+static var _held: Dictionary = {}
+static var _held_city: int = 0
+
+static func hold(city: City) -> void:
+	_held = {}
+	_held_city = city.get_instance_id()
+
+static func let_go() -> void:
+	_held = {}
+	_held_city = 0
+
+static func count_daily_need(city: City, season: int) -> float:
 	var total: float = 0.0
+	var coldness: float = get_coldness(city, season)
+	if coldness <= 0.0:
+		return 0.0
 	for household: Household in city.households:
-		total += get_household_need(city, household, season)
+		total += get_need_in(city, household, coldness)
 	return total
 
 # The town's fuel need over the coming `days`, season by season from today, at today's families.

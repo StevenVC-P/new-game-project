@@ -35,7 +35,6 @@ func run() -> void:
 	sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_to(middle) < Vector2(b).distance_to(middle))
 	main.set_pending_founding_tile(sites[0])
 	main.pending_founding_compact = EconomyBalance.DEFAULT_COMPACT_PRESET
-	main.apply_region_action({"action": "toggle_whole_world"})
 	main.apply_region_action({"action": "open_founding_dialog"})
 	await shot("founding")
 	main.apply_region_action({"action": "found_player_city"})

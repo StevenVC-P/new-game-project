@@ -27,6 +27,10 @@ const CITY: Array[String] = [
 	"year_tale",
 	# A town kept by a leader, and one founded from another (TownSteward, DaughterTown, Realm).
 	"steward", "carried_names", "realm",
+	# C1f (FamilyMarket, meta "market_review").
+	"market_priced_days", "live_market",
+	# Who founded it and the weather it has (FoundingCompany, TownWeather).
+	"founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "record", "settlers_chest", "quarters", "laws", "makes_do", "works",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

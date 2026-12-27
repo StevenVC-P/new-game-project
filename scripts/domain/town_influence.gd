@@ -32,7 +32,7 @@ const VIEW_GATHERING: String = "gathering"
 # The view a newly founded town plays under (main.gd; "--town-view=gathering" to compare). Direct, from
 # the matched comparison in docs/PLAYER_AUTHORITY_INVESTIGATION.md (G1): under the gathering's view,
 # unattended towns did worse and good play gained a third as much, the fall-back case set out before
-# the runs. The gathering's view stays a choice in Town rules.
+# the runs. The gathering's view stays a choice for the harness.
 const PLAYED_VIEW: String = VIEW_DIRECT
 
 var _city_ref: WeakRef = null
@@ -161,7 +161,7 @@ func get_earlier_asks() -> Array[String]:
 # What the stores always keep back from families' own projects: wood for the town's homes and
 # workshops, and tools for the upkeep of every proper workplace for a while, so families investing
 # on their own never cause the tool cliff the town has fought.
-func get_protected_reserve() -> Dictionary:
+func get_protected_reserve(with_release: bool = true) -> Dictionary:
 	var proper_workplaces: int = 0
 	for building: Building in city.buildings:
 		if building.needs_maintenance():
@@ -170,6 +170,8 @@ func get_protected_reserve() -> Dictionary:
 		"wood": EconomyBalance.INFLUENCE_WOOD_RESERVE,
 		"tools": maxi(EconomyBalance.INFLUENCE_TOOL_RESERVE_MIN, proper_workplaces * EconomyBalance.INFLUENCE_TOOL_RESERVE_PER_WORKPLACE),
 	}
+	if not with_release:
+		return reserve
 	# What the player's release holds back is kept from families' projects too (TownRelease).
 	for good: String in TownCompact.CATEGORY_OF.keys():
 		var held_back: int = TownRelease.get_held_back(city, good)
@@ -192,6 +194,14 @@ func get_funding_block(cost: Dictionary, activities: Array[String], household: H
 	if not city.construction.can_supply(cost, EssentialsFirst.adjust_reserve(city, get_protected_reserve(), activities), household):
 		return "the stores hold too little beyond what is kept back"
 	return ""
+
+# Whether it is the leaders who keep a project from the stores, by a rule or by what they hold back, and not only that
+# the stores are bare. In a town that lives by its market a bare common store is what families agreed to when they kept
+# most of what they make, and nobody is blamed for it.
+func is_kept_back_by_leaders(cost: Dictionary, activities: Array[String], household: Household) -> bool:
+	if not city.live_market or store_rule == RULE_PRIORITIES and not activities.any(is_encouraged):
+		return true
+	return city.construction.can_supply(cost, EssentialsFirst.adjust_reserve(city, get_protected_reserve(false), activities), household)
 
 # --- Work ground --------------------------------------------------------------------------------
 

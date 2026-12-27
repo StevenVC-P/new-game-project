@@ -80,13 +80,13 @@ static func get_cover(city: City, good: String) -> float:
 # The goods the community could send, most worth first.
 static func get_gives(city: City) -> Array[String]:
 	var goods: Array[String] = []
+	var worth: Dictionary = {}
 	for good: String in EconomyBalance.VALUE_IN_GRAIN.keys():
-		if float(get_surplus(city, good)) * TownTrade.get_value(good) >= EconomyBalance.WAGON_LEAST_WORTH:
+		worth[good] = float(get_surplus(city, good)) * TownTrade.get_value(good)
+		if worth[good] >= EconomyBalance.WAGON_LEAST_WORTH:
 			goods.append(good)
 	goods.sort_custom(func(a: String, b: String) -> bool:
-		var worth_a: float = float(get_surplus(city, a)) * TownTrade.get_value(a)
-		var worth_b: float = float(get_surplus(city, b)) * TownTrade.get_value(b)
-		return a < b if is_equal_approx(worth_a, worth_b) else worth_a > worth_b)
+		return a < b if is_equal_approx(worth[a], worth[b]) else worth[a] > worth[b])
 	return goods
 
 # What the town lacks most of what a train could bring, "" for nothing.

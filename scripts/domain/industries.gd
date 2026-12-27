@@ -25,7 +25,7 @@ const META_POTTERY: String = "ind1_pottery"
 const POTTERY: String = "pottery"
 # The trades that exist only under a meta, and the meta each needs.
 # The bloomery (C3a) is IronLine's: offered while the iron line is on, by its meta or its saved stage
-# (the Town rules trial sets only the stage), in is_offered; the mine and collier (C3b) once it splits.
+# (the whole world sets only the stage), in is_offered; the mine and collier (C3b) once it splits.
 const TRADE_META: Dictionary = {"weaver": META_CLOTH, "potter": META_POTTERY}
 # The good each such trade works, and the home ladder need its own home would meet.
 const TRADE_INPUT: Dictionary = {"weaver": "wool", "potter": "wood"}

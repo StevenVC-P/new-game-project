@@ -94,6 +94,11 @@ var trampled_trips: Dictionary = {}
 var trampled_by_today: Dictionary = {}
 var trampled_by: Dictionary = {}
 
+# The map's size in tiles when the grid was last built.
+var grid_tiles: Vector2i = Vector2i.ZERO
+# Cells whose path changed while the grid was out of date.
+var stale_cells: Dictionary = {}
+
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)
 
@@ -101,9 +106,8 @@ func has_map() -> bool:
 	return not city.local_map.is_empty()
 
 func map_size() -> Vector2i:
-	if not has_map():
-		return Vector2i.ZERO
-	return Vector2i((city.local_map[0] as Array).size(), city.local_map.size())
+	var map: Array = city.local_map
+	return Vector2i.ZERO if map.is_empty() else Vector2i((map[0] as Array).size(), map.size())
 
 func cell_size() -> Vector2i:
 	return map_size() * 2 + Vector2i.ONE
@@ -315,7 +319,7 @@ func build_tile_values() -> void:
 # costs the tile; a line or corner inside one footprint costs that footprint; any other line or
 # corner costs the cheapest margin beside it. Wear lowers both, except on roads.
 func compute_cell(cx: int, cy: int) -> void:
-	var size: Vector2i = map_size()
+	var size: Vector2i = grid_tiles
 	var span: Rect2i = cell_tile_span(Vector2i(cx, cy))
 	var index: int = cy * (size.x * 2 + 1) + cx
 	var level: int = PATH_NONE if cell_levels.is_empty() else int(cell_levels.get(Vector2i(cx, cy), PATH_NONE))
@@ -372,8 +376,13 @@ func ensure_grid() -> void:
 	if grid_version == layout_version and grid != null:
 		return
 	grid_version = layout_version
+	if grid != null and grid_tiles == map_size():
+		mend_grid()
+		return
+	grid_tiles = map_size()
 	build_tile_owners()
 	build_tile_values()
+	stale_cells.clear()
 	var size: Vector2i = cell_size()
 	grid = AStarGrid2D.new()
 	grid.region = Rect2i(Vector2i.ZERO, size)
@@ -403,6 +412,45 @@ func ensure_grid() -> void:
 				if not closed_cells.has(owner):
 					closed_cells[owner] = []
 				(closed_cells[owner] as Array).append(Vector2i(x, y))
+	close_fence_lines()
+
+# The same grid as building it anew, for the price of what changed: one home rising used to cost the town's whole map.
+func mend_grid() -> void:
+	var owners: PackedInt32Array = tile_owner
+	var base: PackedFloat32Array = tile_base.duplicate()
+	var margin: PackedFloat32Array = tile_margin.duplicate()
+	var open: PackedByteArray = tile_open.duplicate()
+	var kind: PackedByteArray = tile_kind.duplicate()
+	build_tile_owners()
+	build_tile_values()
+	for owner: int in closed_cells:
+		for cell: Vector2i in closed_cells[owner]:
+			grid.set_point_solid(cell, false)
+	closed_cells.clear()
+	var across: int = grid_tiles.x * 2 + 1
+	var touched: Dictionary = stale_cells
+	for i: int in tile_owner.size():
+		if tile_owner[i] != owners[i] or tile_base[i] != base[i] or tile_margin[i] != margin[i] or tile_open[i] != open[i] or tile_kind[i] != kind[i]:
+			var corner: Vector2i = Vector2i(i % grid_tiles.x, i / grid_tiles.x) * 2
+			for step: int in 9:
+				touched[corner + Vector2i(step % 3, step / 3)] = true
+	var cheapest: float = cheapest_effort()
+	for cell: Vector2i in touched:
+		compute_cell(cell.x, cell.y)
+		var effort: float = cell_effort[cell.y * across + cell.x]
+		grid.set_point_solid(cell, is_inf(effort))
+		if not is_inf(effort):
+			grid.set_point_weight_scale(cell, effort / cheapest)
+	stale_cells = {}
+	var closed: Dictionary = get_closed_owners()
+	for index: int in cell_inside.size():
+		var owner: int = cell_inside[index]
+		if owner != OWNER_NONE and closed.has(owner) and not is_inf(cell_effort[index]):
+			var cell: Vector2i = Vector2i(index % across, index / across)
+			grid.set_point_solid(cell, true)
+			if not closed_cells.has(owner):
+				closed_cells[owner] = []
+			(closed_cells[owner] as Array).append(cell)
 	close_fence_lines()
 
 # A fence stands on a field's edge, so a fenced field closes its whole square: the lines and
@@ -441,8 +489,12 @@ func get_closed_owners() -> Dictionary:
 
 # A path level changed: the cell's weight follows, without rebuilding the grid.
 func refresh_cell(cell: Vector2i) -> void:
-	if grid == null or grid_version != layout_version:
+	if grid == null:
 		return
+	if grid_version != layout_version:
+		stale_cells[cell] = true
+		return
+	stale_cells.erase(cell)
 	compute_cell(cell.x, cell.y)
 	var effort: float = cell_effort[cell.y * cell_size().x + cell.x]
 	if not is_inf(effort):
@@ -450,7 +502,7 @@ func refresh_cell(cell: Vector2i) -> void:
 
 func get_cell_effort(cell: Vector2i) -> float:
 	ensure_grid()
-	return cell_effort[cell.y * cell_size().x + cell.x]
+	return cell_effort[cell.y * (grid_tiles.x * 2 + 1) + cell.x]
 
 # --- Routes ------------------------------------------------------------------------------------
 
@@ -485,10 +537,12 @@ func find_route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 # Effort along a route: each step costs its length times the effort of the cell it enters.
 func route_effort(route: Array) -> float:
 	var effort: float = 0.0
+	ensure_grid()
+	var across: int = grid_tiles.x * 2 + 1
 	for i in range(1, route.size()):
 		var step: Vector2i = route[i] - route[i - 1]
 		var length: float = CELL_DIAGONAL_STEP if step.x != 0 and step.y != 0 else CELL_STEP
-		effort += length * get_cell_effort(route[i])
+		effort += length * cell_effort[route[i].y * across + route[i].x]
 	return effort
 
 # The easiest route between two tiles and its effort: {"route", "effort"}; effort INF when no
@@ -686,10 +740,22 @@ func record_site_delivery(site_tile: Vector2i) -> void:
 # fades, cells whose wear crossed a threshold change path level (and their routes with them),
 # and today's trampling becomes what the fields' harvests pay for tomorrow.
 func advance_day() -> void:
+	DayRunner.run_all(get_day_parts())
+
+# The day's steps (DayRunner): the workplaces' coming and going a few at a time, then what it all wore into the ground.
+func get_day_parts() -> Array:
 	if not has_map():
-		return
+		return []
 	ensure_ready()
-	for building: Building in city.buildings:
+	var parts: Array = []
+	for from: int in range(0, city.buildings.size(), City.WORKPLACES_A_PART):
+		parts.append(walk_to_work.bind(city.buildings.slice(from, from + City.WORKPLACES_A_PART)))
+	parts.append(city.errands.add_daily_traffic)
+	parts.append(wear_paths)
+	return parts
+
+func walk_to_work(some: Array) -> void:
+	for building: Building in some:
 		if not building.can_produce():
 			continue
 		var travel: Dictionary = get_travel(building)
@@ -697,7 +763,8 @@ func advance_day() -> void:
 			continue
 		add_traffic(get_commute(building)["route"], 2.0, building.assigned_household_id)
 		add_traffic(get_store_route(building)["route"], get_daily_units(city, building) / EconomyBalance.CARRY_LOAD * 2.0, building.assigned_household_id)
-	city.errands.add_daily_traffic()
+
+func wear_paths() -> void:
 	trampled_trips = trampling_today
 	trampling_today = {}
 	trampled_by = trampled_by_today
@@ -756,6 +823,8 @@ func set_cell_path_level(cell: Vector2i, level: int) -> void:
 		cell_levels.erase(cell)
 	else:
 		cell_levels[cell] = level
+	# Whoever changes a path, the grid's next mending reads this cell again.
+	stale_cells[cell] = true
 
 func set_tile_path_level(tile: Vector2i, level: int) -> void:
 	set_cell_path_level(tile_cell(tile), level)

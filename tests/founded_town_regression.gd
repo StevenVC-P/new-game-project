@@ -76,8 +76,9 @@ func run_all() -> void:
 # and plays it `days` days as the stand-in player's play() does with no scenario, a day at a time so
 # each day can be recorded. Returns {"main", "city", "founders", "callings", "short_days",
 # "first_short_day", "departures": [{day, household, short_days_before}], "consistent": [problems]}.
-func play_founding(seed: int, days: int) -> Dictionary:
+func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary:
 	var main: Node2D = MainScript.new()
+	main.whole_world = whole_world
 	# Families lead in this town, as in every new town.
 	main.families_lead_by_default = true
 	main.use_authored_world = true
@@ -208,8 +209,9 @@ func test_failed_founding() -> void:
 	await free_main(loaded)
 	main.regional_terrain.wait_for_tasks()
 	await free_main(main)
-	# The whole year, from the founding again: why it fails.
-	record = await play_founding(FAILING_SEED, DAYS)
+	# The whole year, from the founding again: why it fails. Played by the early rules, by which these founders
+	# lose families; with the whole world they go hungry for a month and all stay.
+	record = await play_founding(FAILING_SEED, DAYS, false)
 	city = record["city"]
 	print("Failed founding after a year: " + describe(record))
 	_check((record["consistent"] as Array).is_empty(), "its state stays consistent all year: %s" % str((record["consistent"] as Array).slice(0, 3)))

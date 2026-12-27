@@ -9,6 +9,7 @@ extends RefCounted
 # - Hamlet, until all of: 10 or more households, a family formed in the town (generation 1+), one
 #   full season with no food shortage and no one unsheltered, and the first winter survived; then
 #   Village.
+# - Then by size, the quarters counted (TownQuarters): a market town, a city and a great city (SIZES).
 # Stage titles never drop back once earned (owner, 2026-10-19): a village that shrinks below
 # village size keeps its title and is shown as declining. Events such as a raid or the first
 # trade are chronicle entries, never requirements.
@@ -16,7 +17,12 @@ extends RefCounted
 const CAMP: int = 0
 const HAMLET: int = 1
 const VILLAGE: int = 2
-const NAMES: Array[String] = ["Founding Camp", "Hamlet", "Village"]
+const TOWN: int = 3
+const CITY: int = 4
+const GREAT_CITY: int = 5
+const NAMES: Array[String] = ["Founding Camp", "Hamlet", "Village", "Market Town", "City", "Great City"]
+# People a village needs to be called each.
+const SIZES: Dictionary = {TOWN: 1000, CITY: 10000, GREAT_CITY: 100000}
 const SEASON_NAMES: Array[String] = ["spring", "summer", "autumn", "winter"]
 const VILLAGE_HOUSEHOLDS: int = 10
 # Days of food in store at the end of autumn that count as the first harvest surplus.
@@ -57,6 +63,8 @@ func advance_day() -> void:
 		reach(HAMLET)
 	if stage == HAMLET and get_village_conditions().values().all(func(met: bool) -> bool: return met):
 		reach(VILLAGE)
+	if stage >= VILLAGE and stage < GREAT_CITY and TownQuarters.is_open(city) and TownQuarters.get_town_people(city) >= int(SIZES[stage + 1]):
+		reach(stage + 1)
 
 func end_season(season: int) -> void:
 	if season_clean:
@@ -69,6 +77,8 @@ func end_season(season: int) -> void:
 
 func reach(new_stage: int) -> void:
 	stage = new_stage
+	while stage_days.size() <= new_stage:
+		stage_days.append(-1)
 	stage_days[new_stage] = city.construction.day
 	record("stage_%d" % new_stage, "Became a " + NAMES[new_stage].to_lower())
 
@@ -102,7 +112,7 @@ func food_days() -> float:
 
 func get_village_conditions() -> Dictionary:
 	return {
-		"households": city.households.size() >= VILLAGE_HOUSEHOLDS,
+		"households": TownQuarters.get_town_families(city) >= VILLAGE_HOUSEHOLDS,
 		"new_family": recorded.has("new_family"),
 		"stable_season": stable_seasons > 0,
 		"winter": winters_survived > 0,
@@ -114,8 +124,11 @@ static func format_entry_time(entry: Dictionary) -> String:
 
 # "Hamlet", or "A declining village" for a village shrunk below village size.
 func get_title() -> String:
-	if stage == VILLAGE and city.households.size() < VILLAGE_HOUSEHOLDS:
+	if stage == VILLAGE and TownQuarters.get_town_families(city) < VILLAGE_HOUSEHOLDS:
 		return "A declining village"
+	# A title is kept, and the emptiness told.
+	if stage > VILLAGE and TownQuarters.get_town_people(city) * 2 < int(SIZES[stage]):
+		return "A declining %s" % NAMES[stage].to_lower()
 	return NAMES[stage]
 
 # The sidebar, kept short (the panel is full): the stage, what stands between it and the next,
@@ -123,9 +136,9 @@ func get_title() -> String:
 # people, so it leaves the first line out (with_title false).
 func get_display_lines(with_title: bool = true) -> Array[String]:
 	var lines: Array[String] = []
-	var households: int = city.households.size()
+	var households: int = TownQuarters.get_town_families(city)
 	if with_title:
-		lines.append("%s: %d households, %d people" % [get_title(), households, city.get_total_population()])
+		lines.append("%s: %d households, %d people" % [get_title(), households, TownQuarters.get_town_people(city)])
 	if stage == CAMP:
 		lines.append("Hamlet when every family is housed")
 	elif stage == HAMLET:

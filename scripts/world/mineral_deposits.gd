@@ -93,13 +93,17 @@ static func count(local_map: Array) -> Dictionary:
 					counts[TownDeposits.LIMESTONE] = int(counts.get(TownDeposits.LIMESTONE, 0)) + 1
 	return counts
 
-# The site survey's line: what the lines would find here. The map itself is left alone.
-static func describe_site(local_map: Array, global_site: Vector2i) -> String:
+# The land as the town will find it, its deposits laid. The map given is left alone.
+static func get_laid(local_map: Array, global_site: Vector2i) -> Array:
 	var map: Array = local_map.duplicate(true)
 	lay(map, global_site)
-	var counts: Dictionary = count(map)
+	return map
+
+# The site survey's line on what lies in the ground.
+static func describe_site(local_map: Array, global_site: Vector2i) -> String:
+	var counts: Dictionary = count(get_laid(local_map, global_site))
 	var found: Array[String] = []
 	for kind: String in ["iron", "copper", "tin", "coal", "salt", "stone", "limestone", "clay", "sand"]:
 		if counts.has(kind):
 			found.append(kind)
-	return "With the product lines on: %s; %s" % [", ".join(found) if not found.is_empty() else "no deposits", HorseCountry.describe(HorseCountry.get_level_at(local_map, global_site))]
+	return "In the ground: %s; %s" % [", ".join(found) if not found.is_empty() else "no deposits", HorseCountry.describe(HorseCountry.get_level_at(local_map, global_site))]

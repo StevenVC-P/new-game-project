@@ -552,6 +552,20 @@ func test_trust_has_positive_sources_judged_by_conviction() -> void:
 	var promised_before: float = trust_value(promised)
 	city.social.on_held_back(promised)
 	_check(trust_value(promised) < promised_before - 0.5, "a broken promise costs trust")
+	# Bare stores are nobody's doing in a town that lives by its market; a rule that shuts them is the leaders'.
+	var improve: Array[String] = [TownInfluence.ACTIVITY_IMPROVE]
+	var stores: Dictionary = city.resources.duplicate()
+	city.resources["wood"] = 0
+	_check(city.influence.is_kept_back_by_leaders({"wood": 500}, improve, promised), "without a living market the stores answer for every refusal")
+	city.live_market = true
+	_check(not city.influence.is_kept_back_by_leaders({"wood": 500}, improve, promised), "with one, no one is blamed for bare stores")
+	var rule: String = city.influence.store_rule
+	city.influence.store_rule = TownInfluence.RULE_PRIORITIES
+	city.influence.encouraged.clear()
+	_check(city.influence.is_kept_back_by_leaders({"wood": 500}, improve, promised), "but for a rule that shuts them, the leaders are")
+	city.influence.store_rule = rule
+	city.live_market = false
+	city.resources = stores
 	# A dispute settled under the custom: legitimate to the lawful family, pressed on the free-minded one.
 	city.social.set_promoted(TownSocial.NORM_CLAIMS, true)
 	var lawful_before: float = trust_value(orderly)

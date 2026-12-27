@@ -39,6 +39,11 @@ All in `scripts/ui/town_sidebar/`:
 - `town_sidebar.gd` (`TownSidebar`, a clipped `Control` under `main.gd`, drawn below main.gd's own drawing so tooltips and popups stay on top): tabs, scroll, open sections, the family in focus, the footer. `main.gd` calls `update(context, footer)` each frame, forwards mouse buttons and motion, and carries out the action a click returns (`apply_city_action`). The panel handles its own actions (page, sections, focus).
 - `*_page.gd` (`SidebarOverviewPage`, `SidebarFamiliesPage`, `SidebarPlanningPage`, `SidebarCommunityPage`): `static func build(context) -> Array` of plain blocks. Pages read the town and never change it (tested), caches included: the Community page works the backing out afresh rather than through `get_town_backing`, whose weekly cache families act on.
 - `sidebar_painter.gd` (`SidebarPainter`): lays blocks out into drawing primitives once and draws them each frame; block kinds are listed at the top of the file.
+- `decision_cards.gd` (`SidebarDecisions`): **one decision at a glance.** A card shows its first words and its answers, and each answer carries what follows from it (a button's `detail`, or a line that starts with the button's own words). The rest opens under "Why, and what follows". The three most pressing matters stand open, plus anything at priority 95 or above; the others wait behind one line. Cards with no answer are "Word about town". The number on the tab counts only matters that want an answer and have a priority of 50 or more. Pausing and the tests still read the whole list from `get_attention`.
+
+**The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from "what do you need?" to the year's end, with the town's own figures. The tab a step points at is ringed in green. A step whose season has passed is let go, and "I know my way, thank you" ends it for good. It never pauses the game.
+
+**In the Families list** a family is its work, the one thing pressing on it and its temper. The rest opens with a click.
 
 Pages are rebuilt when the day changes, after a click, and otherwise twice a second, not every frame (a family's outlook prediction is a full desire evaluation).
 

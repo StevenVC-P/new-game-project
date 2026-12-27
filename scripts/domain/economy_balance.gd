@@ -119,6 +119,218 @@ const COLD_HARDSHIP_POINTS: int = 1
 # While hearths burn, workshops and builders leave this many days of the hearths' wood in store.
 const FUEL_RESERVE_DAYS: float = 5.0
 
+# --- Weather (TownWeather) ---
+# Odds in a hundred for each season (spring, summer, autumn, winter); the rest are fair. Weighed so that over many
+# years the good seasons give back what the bad ones take (tests/weather_validation.gd holds them to it).
+const WEATHER_ODDS: Array[Dictionary] = [
+	{"late_frost": 12, "early_spring": 20},
+	{"drought": 10, "wet_summer": 10, "kind_summer": 32},
+	{"storms": 12, "golden_autumn": 28},
+	{"hard_winter": 18, "mild_winter": 18},
+]
+# Summers in a nation: one whose harvests failed had one of these; in an ordinary year, these.
+const WEATHER_FAILED_SUMMER: Dictionary = {"drought": 60, "wet_summer": 40}
+const WEATHER_ORDINARY_SUMMER: Dictionary = {"drought": 5, "wet_summer": 5, "kind_summer": 39}
+# What fields and gardens bring in, against a fair season.
+const WEATHER_CROPS: Dictionary = {
+	"late_frost": 0.6, "early_spring": 1.24, "drought": 0.5, "wet_summer": 0.7, "kind_summer": 1.25, "storms": 0.65, "golden_autumn": 1.15,
+}
+# A field within this many tiles of running water loses this part of what a drought takes elsewhere, and keeps this
+# part of what a wet summer leaves elsewhere.
+const WEATHER_WATER_REACH: int = 2
+const WEATHER_WATER_SPARES: float = 0.4
+const WEATHER_WATER_DROWNS: float = 0.75
+# Climate moisture (0 to 1) under which a wet summer is a blessing, and over which a drought does little.
+const WEATHER_DRY_LAND: float = 0.35
+const WEATHER_WET_LAND: float = 0.75
+# Against the season's usual warmth (SEASON_TEMPERATURE_OFFSET).
+const WEATHER_WARMTH: Dictionary = {"hard_winter": -0.12, "mild_winter": 0.12}
+# The side of the country that shares its weather, in world tiles, and how long before a season its signs show.
+const WEATHER_COUNTRY_TILES: int = 256
+const WEATHER_SIGN_DAYS: int = 30
+# From the start of spring to the end of harvest: the nation takes stock after it.
+const WEATHER_MONTHS_TO_HARVEST: int = 9
+# How often a true sign is seen, and a false one, in a hundred, by who reads them.
+const WEATHER_SIGNS: Dictionary = {"omen_watchers": {"true": 90, "false": 25}, "soil": {"true": 75, "false": 8}, "others": {"true": 50, "false": 8}}
+# Everyone out to save the crops: the part of the loss saved, and what other work still brings in meanwhile.
+const WEATHER_SAVED: float = 0.35
+const WEATHER_HANDS_LEFT: float = 0.85
+# The rites' food for each person, and how families take each answer (steps of trust in the leaders).
+const WEATHER_RITES_FOOD: float = 1.0
+const WEATHER_FELT_MOST: float = 0.6
+const WEATHER_FELT: Dictionary = {
+	"save": {"communal_labor": 0.4, "sharing": 0.3, "pragmatic": 0.2, "solitary": -0.4, "each_to_their_own": -0.3, "leisurely": -0.2},
+	"rites": {"devout": 0.5, "omen_watchers": 0.4, "ancestral": 0.3, "festive": 0.2, "worldly": -0.4, "pragmatic": -0.3, "thrifty": -0.2},
+	"leave": {"self_reliant": 0.3, "each_to_their_own": 0.3, "communal_labor": -0.3, "sharing": -0.2, "devout": -0.2},
+}
+
+# --- Mood (TownMood): what families do about leaders they trust or resent ---
+# How far a step of trust moves how hard a family works (a stage of effort is 1.0, EFFORT_STAGE_SCORES), and what a
+# strength of each value adds to that.
+const MOOD_WORK_WEIGHT: float = 0.35
+const MOOD_WORK_LEANS: Dictionary = {"self_governing": 0.1, "free_spirited": 0.05, "egalitarian": 0.05, "deferential": -0.1, "industrious": -0.05}
+# The part of the families that has lost faith at which the town grumbles, is angry and is defiant; a family that only
+# doubts counts MOOD_DOUBT_COUNTS of one.
+const MOOD_STAGES: Array[float] = [0.2, 0.35, 0.55]
+const MOOD_DOUBT_COUNTS: float = 0.5
+# Hungry this many days in a month while the common store holds this many days of food is a grudge; a month without
+# hardship mends a little of one.
+const MOOD_HUNGRY_DAYS: int = 8
+const MOOD_PLENTY_DAYS: float = 20.0
+const MOOD_HUNGER_GRUDGE: float = 0.4
+const MOOD_MENDS: float = 0.05
+const MOOD_CAUSE_WORTH_NAMING: float = 0.5
+# A demand waits a season; after it is settled there is none for a while.
+const MOOD_DEMAND_MONTHS: int = 3
+const MOOD_QUIET_MONTHS: int = 9
+# Opened stores: this part of the community's food beyond so many days of the town's eating.
+const MOOD_STORES_KEEP_DAYS: float = 30.0
+const MOOD_STORES_PART: float = 0.5
+const MOOD_GRANTED: float = 1.0
+const MOOD_MINDED: float = 0.25
+const MOOD_REFUSED: float = 0.4
+const MOOD_IGNORED: float = 0.6
+# Steps the community's take falls when defiant families stop paying (COMPACT_RATE_STEP each).
+const MOOD_TAKEN_STEPS: int = 3
+
+# --- Tenure (TownTenure): who owns the workshops ---
+# The part of a working family's own goods that goes to the family it rents from, to the town, and to each partner.
+const TENURE_RENT: float = 0.2
+const TENURE_TOWN_PART: float = 0.15
+const TENURE_PARTNER_PART: float = 0.1
+const TENURE_MOST_PARTNERS: int = 3
+# A workshop's price in food, as a part of the worth of what went into it; a hungry owner takes less.
+const TENURE_PRICE: float = 0.6
+const TENURE_LEAST_PRICE: int = 20
+const TENURE_HUNGRY_DAYS: int = 8
+const TENURE_HUNGRY_PRICE: float = 0.4
+const TENURE_BUYER_KEEPS_DAYS: float = 60.0
+const TENURE_TOWN_KEEPS_DAYS: float = 45.0
+# Who buys, who joins a partnership, and who minds working in another's shop, by a strength of each value.
+const TENURE_BENCH_WANTS: float = 1.0
+const TENURE_BUYS_ABOVE: float = 0.6
+const TENURE_BUYS: Dictionary = {"acquisitive": 0.4, "private_holdings": 0.3, "landholding": 0.3, "daring": 0.1, "common_stores": -0.4, "egalitarian": -0.3, "simple_living": -0.2}
+const TENURE_JOINS: Dictionary = {"communal_labor": 0.5, "sharing": 0.3, "common_stores": 0.3, "egalitarian": 0.2, "close_knit": 0.1, "solitary": -0.5, "private_holdings": -0.4, "self_reliant": -0.3, "each_to_their_own": -0.3, "keepers_of_craft": -0.1}
+const TENURE_JOINS_ABOVE: float = 0.4
+const TENURE_TENANT_WEARS: float = 0.1
+const TENURE_TENANT_LEANS: Dictionary = {"self_governing": 0.15, "private_holdings": 0.1, "egalitarian": 0.1, "proud": 0.1, "deferential": -0.1, "hierarchical": -0.05}
+const TENURE_OWN_DRAWS: float = 0.4
+# What each way means to those who hold each value, in trust for a change of way.
+const TENURE_FELT: Dictionary = {
+	"families": {"private_holdings": 0.2, "acquisitive": 0.15, "self_reliant": 0.1, "self_governing": 0.1, "common_stores": -0.15, "egalitarian": -0.1},
+	"town": {"common_stores": 0.2, "deferential": 0.15, "lawful": 0.05, "private_holdings": -0.2, "self_governing": -0.15, "free_spirited": -0.1},
+	"neighbours": {"communal_labor": 0.2, "sharing": 0.15, "egalitarian": 0.1, "close_knit": 0.05, "solitary": -0.2, "acquisitive": -0.1, "hierarchical": -0.1},
+}
+const TENURE_FELT_MOST: float = 0.8
+const TENURE_LIMIT_FELT: Dictionary = {"egalitarian": 0.2, "common_stores": 0.1, "sharing": 0.1, "acquisitive": -0.2, "private_holdings": -0.15, "hierarchical": -0.1}
+const TENURE_TAKEN: float = 0.5
+# The town takes the question up again after so many months; it is asked about a great landlord no oftener than this.
+const TENURE_SETTLED_MONTHS: int = 24
+const TENURE_ASK_MONTHS: int = 36
+const TENURE_LANDLORD_LETS: int = 2
+
+# Estates (Inheritance). Beliefs that keep a home whole against those that share it out; how little a child may lean
+# toward keeping it whole and still mind being passed over; the least, in food, worth bringing to the player, and how
+# long they wait for an answer; what an answer does to trust; and how many children may hold one workshop together.
+const ESTATE_LEANS: Dictionary = {"fathers_line": 0.8, "mothers_line": 0.8, "strongest_line": 1.0, "elder_reverence": 0.4, "hierarchical": 0.4, "traditionalist": 0.3, "ancestral": 0.3, "private_holdings": 0.2,
+	"egalitarian": -0.8, "sharing": -0.5, "leave_the_nest": -0.4, "youth_ascendant": -0.3, "charitable": -0.2, "common_stores": -0.3, "many_children": -0.2}
+const ESTATE_ACCEPTS: float = 0.5
+const ESTATE_QUARREL_WORTH: float = 80.0
+const ESTATE_WAIT_DAYS: int = 60
+const ESTATE_TRUST: float = 1.0
+const ESTATE_PARTNERS: int = 3
+
+# The part of a town's families that must go without before the town itself is hungry (TownCommons.is_town_hungry).
+const TOWN_HUNGRY_PART: float = 0.15
+
+# When more of a good is a glut (FamilyMarket.get_glut_pace): more in store than GLUT_FLOOR and GLUT_DAYS of its use.
+# At twice that, those who make it work at GLUT_LEAST of their pace.
+const GLUT_FLOOR: float = 200.0
+const GLUT_DAYS: int = 360
+const GLUT_LEAST: float = 0.15
+
+# --- Charter (TownCharter): the aims a town swears to, and what keeping or breaking them does to trust ---
+const CHARTER_OFFERS: int = 5
+const CHARTER_LEAST: int = 2
+const CHARTER_MOST_AT_FIRST: int = 3
+const CHARTER_MOST: int = 5
+const CHARTER_WAIT_DAYS: int = 90
+# Times how much a family cares (at most CHARTER_FEELS_MOST); those who don't care either way feel a little.
+const CHARTER_FEELS_MOST: float = 1.0
+const CHARTER_SWORN: float = 0.3
+const CHARTER_KEPT: float = 0.4
+const CHARTER_KEPT_OTHERS: float = 0.05
+const CHARTER_BROKEN: float = 0.6
+const CHARTER_BROKEN_OTHERS: float = 0.1
+const CHARTER_STRUCK: float = 0.5
+# Kept so many years running it is known elsewhere, and draws people; broken so many it is a dead letter.
+const CHARTER_KNOWN_YEARS: int = 5
+const CHARTER_DRAW: int = 4
+const CHARTER_DEAD_YEARS: int = 3
+const CHARTER_GENERATION_YEARS: int = 20
+const CHARTER_MASTER: float = 0.9
+const CHARTER_TRADES_FIRST: int = 4
+const CHARTER_TRADES_MOST: int = 12
+
+# --- Hired hands (HiredHands): hungry families that work for others' food ---
+# Half its day for a day's food. What its hands add to the host's workplace: less than its own would make, untrained.
+const HIRED_SHARE: float = 0.5
+const HIRED_ADDS: float = 0.35
+# A family goes hungry this many days in a month before it asks, by what it holds.
+const HIRED_PRIDE_DAYS: float = 3.0
+const HIRED_PRIDE: Dictionary = {"self_reliant": 1.5, "proud": 1.5, "self_governing": 1.0, "solitary": 0.5, "adaptable": -1.0, "deferential": -1.0, "pragmatic": -1.0, "communal_labor": -1.0}
+# A host has this many days of its own food in store, and sends a family home when it falls to so many; a family goes
+# home when it has so many days of its own.
+const HIRED_HOST_NEEDS_DAYS: float = 40.0
+const HIRED_HOST_KEEPS_DAYS: float = 20.0
+const HIRED_UNTIL_DAYS: float = 20.0
+const HIRED_MOST: int = 2
+# Who takes a family on (above 0 does).
+const HIRED_HOST_WANTS: float = 0.5
+const HIRED_HOSTS: Dictionary = {"charitable": 0.4, "sharing": 0.3, "welcoming": 0.2, "hierarchical": 0.3, "acquisitive": 0.2, "industrious": 0.1, "solitary": -0.5, "each_to_their_own": -0.4, "clannish": -0.2, "egalitarian": -0.2}
+const HIRED_TIE: float = 0.3
+const HIRED_KIN: float = 1.0
+const HIRED_NO_WORK: float = 0.6
+# After so long it is remembered, well or badly by what the family and its host hold.
+const HIRED_REMEMBERED_DAYS: int = 20
+const HIRED_FELT: float = 0.2
+const HIRED_FELT_LEANS: Dictionary = {"deferential": 0.2, "communal_labor": 0.2, "adaptable": 0.1, "proud": -0.3, "self_governing": -0.2, "egalitarian": -0.2, "self_reliant": -0.2}
+const HIRED_KIND: Dictionary = {"charitable": 0.3, "sharing": 0.2, "fair_dealers": 0.1, "hierarchical": -0.2, "acquisitive": -0.2}
+const HIRED_STANDING: float = 0.3
+
+# The founders who may come set to other work before the founding window warns that too few raise food. Towns founded
+# with two at the bench and the axe starved in their second year (docs/M1_BALANCE.md, section 8).
+const FOUNDING_OTHER_WORK: int = 1
+
+# Family debts (FamilyDebts). A family hungry this many days asks for this many days' food, if its beliefs let it. A
+# lender keeps so many days for itself; what it believes says whether it lends, what it asks over what it gave, and
+# whether it lets a late debt go.
+const DEBT_PRIDE_DAYS: float = 2.0
+const DEBT_DAYS: float = 30.0
+const DEBT_LENDER_KEEPS_DAYS: float = 60.0
+const DEBT_BORROWS: Dictionary = {"self_reliant": -0.5, "proud": -0.3, "simple_living": -0.2, "honor_bound": 0.1, "pragmatic": 0.2, "daring": 0.2, "self_governing": 0.1, "communal_labor": -0.1}
+const DEBT_WANTS: float = 0.1
+const DEBT_LENDS: Dictionary = {"charitable": 0.4, "sharing": 0.3, "acquisitive": 0.3, "coin_minded": 0.2, "fair_dealers": 0.2, "welcoming": 0.1, "each_to_their_own": -0.4, "hard_money": -0.1, "clannish": -0.2, "cautious": -0.2}
+const DEBT_KIN: float = 0.5
+const DEBT_RATE: float = 0.2
+const DEBT_RATE_MOST: float = 0.6
+const DEBT_KIN_RATE: float = 0.2
+const DEBT_FAIR_RATE: float = 0.2
+const DEBT_ASKS: Dictionary = {"acquisitive": 0.15, "hagglers": 0.1, "coin_minded": 0.1, "private_holdings": 0.05, "charitable": -0.2, "sharing": -0.15, "fair_dealers": -0.05, "devout": -0.1}
+# It pays each month this part of what it holds past so many days of its own food. A year late, a lender this mild
+# forgives; another claims the workshop if the debt is worth this part of it, and gives up after so many years.
+const DEBT_KEEPS_DAYS: float = 45.0
+const DEBT_PAYS: float = 0.5
+const DEBT_FORGIVES: Dictionary = {"charitable": 0.4, "sharing": 0.3, "devout": 0.2, "egalitarian": 0.2, "close_knit": 0.1, "acquisitive": -0.4, "hard_money": -0.3, "coin_minded": -0.2, "honor_bound": -0.2}
+const DEBT_FORGIVES_ABOVE: float = 0.3
+const DEBT_CLAIM_WORTH: float = 0.5
+const DEBT_CLAIM_DAYS: int = 30
+const DEBT_YEARS_MOST: int = 3
+const DEBT_TRUST: float = 1.0
+# How long, and how much, a claim the player forbade makes everyone slower to lend.
+const DEBT_SHAKEN_DAYS: int = 720
+const DEBT_SHAKEN: float = 0.6
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a
@@ -182,6 +394,9 @@ const FULL_FAMILY_WORKING_ADULTS: float = 2.0
 # --- Building tiers (scripts/domain/building_tiers.gd) ---
 # Tier 0 hand work produces this fraction of its tier 1 counterpart and needs no tool upkeep.
 const TIER0_OUTPUT_FRACTION: float = 1.0 / 3.0
+# What a proper workplace makes when its tools are worn out and it makes do with mended ones: enough that a family on a
+# field still eats, and too little for anyone else to live on it (City.get_pace_without_tools).
+const MAKING_DO_PACE: float = 0.6
 # Families living in tier 0 housing (huts, temporary shelter) for longer than this start to
 # accumulate hardship, scaled by their Home and Place values.
 const ROUGH_HOUSING_GRACE_MONTHS: int = 6
@@ -750,6 +965,10 @@ const GRANT_BROKEN_BOND: float = 20.0
 const DAUGHTER_KEEPS: int = 10
 const DAUGHTER_LEAST: int = 4
 const DAUGHTER_OFFICE: float = 1.0
+# The settlers' chest (SettlersChest): days of food the community keeps before any is locked away, and the trust each
+# hungry family loses a month while there is food in it.
+const CHEST_FOOD_DAYS_KEPT: int = 45
+const CHEST_RESENTED: float = 0.75
 # A town's bond to the player's realm (Realm), 0 to 100: where it starts and drifts back to, below what it is uneasy,
 # breaks with the player, or is devoted above; the months it refuses before it goes. Dues are a part of a month's food.
 # The rest is what a month of each thing does to the bond. First guesses.
@@ -1067,6 +1286,12 @@ const HAGGLE_PER_POINT: float = 0.1
 # family_market (FamilyMarket, M2): what a family weighing a trade counts for each doubling of its goods'
 # market price over their worth, and as much against for each halving.
 const MARKET_PRICE_WEIGHT: float = 2.0
+# A live price has a family look at its work again (FamilyMarket.gets_price_news, meta "market_review"):
+# another good at PRICE_REVIEW_HIGH times its worth. One doubling, the
+# step MARKET_PRICE_WEIGHT weighs and CHANGE_MARGIN asks. A price counts for PRICE_LIVE_DAYS (three
+# market days, the season a family reviews on) after paying demand last set it.
+const PRICE_REVIEW_HIGH: float = 2.0
+const PRICE_LIVE_DAYS: int = 90
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
 # --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---
@@ -2456,3 +2681,143 @@ static func get_build_work_days(building_type: String, material: String = MATERI
 
 static func get_maintenance_interval(building_type: String) -> int:
 	return int(MAINTENANCE_INTERVAL_DAYS.get(building_type, MAINTENANCE_INTERVAL_DEFAULT_DAYS))
+
+# --- Quarters (TownQuarters, QuarterLife; docs/CITY_QUARTERS.md) ---------------------------------------------------
+# What a family at a livelihood makes in a year at full work on near land. Measured in fully simulated towns
+# (tests/sim/vital_rates.gd, 2026-12-26), by family at work.
+const QUARTER_YIELD: Dictionary = {"fields": 1750.0, "water": 1750.0, "herds": 1350.0, "woods": 1080.0, "tools": 210.0, "cloth": 280.0, "stone": 300.0, "crafts": 220.0}
+const QUARTER_MAKES: Dictionary = {"fields": "food", "water": "food", "herds": "food", "woods": "wood", "tools": "tools", "cloth": "clothing", "stone": "stone_blocks", "crafts": "wares"}
+# Wood used up for each piece made.
+const QUARTER_WOOD_USED: Dictionary = {"tools": 2.0, "crafts": 0.5}
+# The part of its families a livelihood has at work through a year (the rest build, nurse, bury or look for work).
+const QUARTER_AT_WORK: float = 0.82
+# Families a square kilometre of nothing but that ground keeps at full work.
+const QUARTER_GROUND: Dictionary = {"fields": 10.0, "herds": 3.0, "woods": 2.5, "water": 4.0}
+# The part of a load eaten by each kilometre it is hauled, by cart and by water, and the most a haul can eat.
+const QUARTER_HAUL_CART: float = 0.012
+const QUARTER_HAUL_WATER: float = 0.003
+const QUARTER_HAUL_MOST: float = 0.9
+# What a family uses in a year beyond food and fuel.
+const QUARTER_TOOLS_WORN: float = 13.0
+const QUARTER_CLOTH_WORN: float = 4.5
+const QUARTER_WARES_USED: float = 6.0
+const QUARTER_STONE_USED: float = 4.0
+# What each good is worth in food before the market has its say: about a farming family's year for any family's year.
+const QUARTER_WORTH: Dictionary = {"food": 1.0, "wood": 1.6, "tools": 11.5, "clothing": 6.2, "stone_blocks": 5.8, "wares": 8.7}
+# How far a good the town lacks, or has too much of, changes what its makers can look for.
+const QUARTER_OUTLOOK: float = 1.5
+# Months of its own needs a family tries to hold, and how far a month can move a price.
+const QUARTER_HOLDS_MONTHS: Dictionary = {"food": 3.0, "wood": 3.0, "tools": 2.0, "clothing": 2.0, "wares": 1.0, "stone_blocks": 1.0}
+const QUARTER_PRICE_STEP: float = 0.15
+const QUARTER_PRICE_RANGE: float = 6.0
+# How many months of its own food a family can owe for, and how much longer for food itself: the hungry work for a
+# neighbour's bread (HiredHands), and only a town without bread starves them.
+const QUARTER_CREDIT_MONTHS: float = 1.5
+const QUARTER_FOOD_CREDIT: float = 5.0
+# A home's wood, and the part of the homeless who can raise one in a month.
+const QUARTER_HOME_WOOD: float = 20.0
+const QUARTER_HOMES_A_MONTH: float = 0.35
+# The part of families who would change work in a month if theirs paid nothing beside the best. It falls with the
+# square of the gap: few leave a trade that is only a little poorer.
+const QUARTER_MOVES: float = 0.15
+# Hardship an average family bears before some leave, and the part that leaves for each point beyond.
+const QUARTER_BEARS: float = 4.0
+const QUARTER_LEAVES: float = 0.02
+# Newcomers a month to a town that lives as well as any, as a part of its families.
+const QUARTER_DRAW: float = 0.008
+# Homes a quarter has room for, by the town's stage: cities build upward and close together.
+const QUARTER_ROOM: Dictionary = {0: 400, 1: 400, 2: 600, 3: 1500, 4: 4000, 5: 12000}
+# The part of a quarter's room filled before the town asks for more ground.
+const QUARTER_FULL: float = 0.85
+# Couples without a home before the town asks for ground, and what marking out a quarter takes from the store.
+const QUARTER_ASKED_AT: int = 3
+# And families the first ground holds before anyone thinks of more: until then a couple waits for a home to be built.
+const QUARTER_CORE: int = 24
+# The most families the first ground holds in comfort once there are quarters. Past it, for every so many over, one a month
+# moves out. It also keeps the town's day quick, since every family of the first ground is lived out in full.
+const QUARTER_CORE_MOST: int = 48
+const QUARTER_CORE_LEAVES: float = 6.0
+# A family with its own workplace goes only where this many others in the first ground do its work.
+const QUARTER_CORE_SAME: int = 4
+# Days of a month over which its quarters live it.
+const QUARTER_DAYS: float = 25.0
+const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}
+# The part of what a quarter makes that goes to the town's chest, for each whole share the compact asks, and what
+# spoils of stored food in a month.
+const QUARTER_DUES: float = 0.15
+const QUARTER_SPOILS: float = 0.01
+# The part of a purse a family will spend on comforts in a month.
+const QUARTER_SPENDS: float = 0.4
+# Births against the core's chances: counted by the hundred, families lose the lucky timing single ones have.
+const QUARTER_BIRTHS: float = 1.2
+# How fast grown children wed and an old couple with none left at home passes on, a month.
+const QUARTER_WEDS: float = 0.08
+const QUARTER_WEDS_OUTSIDER: float = 0.02
+const QUARTER_OLD_END: float = 0.03
+# Families of note (QuarterHouses). A quarter this large brings one forward about every year and a half it has none; one
+# grown rich holds so many times what its neighbours do, and never more than this part of all they hold.
+const QUARTER_VOICE_FAMILIES: int = 60
+const QUARTER_VOICE_CHANCE: float = 0.055
+const QUARTER_RICHES: float = 8.0
+const QUARTER_RICHES_MOST: float = 0.1
+# The part of all it has that it gives for a house in the old town when none stands empty.
+const QUARTER_HOUSE_PRICE: float = 0.25
+# How far a quarter's feeling moves toward its voice's in a month.
+const QUARTER_VOICE_PULL: float = 0.05
+# The luck of a line's homes in a quarter, a month, and how much readier the town is to look to a name it knows.
+const QUARTER_KIN_TURN: float = 0.004
+const QUARTER_KIN_NAME: float = 4.0
+
+# Troubles of size (QuarterTroubles). A quarter of QUARTER_CROWDED families has fever about one year in seven; it kills
+# a few in a hundred each month it runs. Tuned so a city without laws stops growing in the tens of thousands.
+const QUARTER_CROWDED: float = 300.0
+const QUARTER_FEVER: float = 0.012
+const QUARTER_FEVER_POWER: float = 0.6
+const QUARTER_FEVER_SEASONS: Array[float] = [0.8, 1.7, 1.0, 0.5]
+const QUARTER_FEVER_MONTHS: Array[int] = [2, 5]
+const QUARTER_FEVER_KILLS: float = 0.03
+# How much of that each falls on: the couples, small children, older ones, the grown.
+const QUARTER_FEVER_AGES: Array[float] = [0.7, 1.8, 1.0, 0.6]
+const QUARTER_FEVER_CAUGHT: float = 0.03
+const WAY_FEVER_FROM_QUARTER: float = 1.0
+const QUARTER_FIRE: float = 0.004
+const QUARTER_FIRE_SEASONS: Array[float] = [0.8, 1.6, 1.2, 0.8]
+const QUARTER_FIRE_MOST: float = 0.6
+const QUARTER_FIRE_GOODS: float = 0.6
+const QUARTER_FIRE_GREAT: float = 0.08
+const QUARTER_FIRE_HARDSHIP: float = 3.0
+# Fewer dead or homes lost than this, and the town talks of it no longer than any bad week.
+const QUARTER_REMEMBERED: int = 8
+
+# --- Laws (TownLaws; docs/LAWS.md) --------------------------------------------------------------------------------
+# How long after one asking before another, before the same trouble is asked about again, and how long an asking waits.
+const LAW_GAP_DAYS: int = 540
+const LAW_SAME_DAYS: int = 1800
+const LAW_WAIT_DAYS: int = 90
+# What a law does in the hands of an ordinary keeper, and of none.
+const LAW_KEPT: float = 0.75
+const LAW_UNKEPT: float = 0.35
+const LAW_KEEPER_TRUST: float = 0.5
+const LAW_FELT: float = 0.8
+const LAW_ROOF_STONE: float = 6.0
+# Bread worth twice what the law allows: half of it is kept back.
+const LAW_KEPT_BACK: float = 0.5
+const LAW_KEPT_BACK_MOST: float = 0.8
+const LAW_HUNGER_SHARE: float = 0.2
+const LAW_DEBT_MONTHS: float = 2.0
+const LAW_DEBT_SHARE: float = 0.3
+const LAW_GLUT: float = 0.5
+const LAW_GLUT_FAMILIES: int = 300
+const LAW_GLUT_MONTHS: int = 12
+const LAW_CAME_SHARE: float = 0.12
+const LAW_LEFT_SHARE: float = 0.08
+
+# --- Great works (GreatWorks; docs/LAWS.md) -----------------------------------------------------------------------
+# How long before the town asks for another, and the stone in the chest that makes it ask at all.
+const WORK_GAP_DAYS: int = 1440
+const WORK_STONE_FIRST: float = 800.0
+const WORK_FELT: float = 0.6
+# How much a thing's use weighs against how people feel about it, when the families choose for themselves.
+const WORK_USE: float = 0.4
+const WORK_WALLS_GUARD: int = 8
+const WORK_BUILDERS: Array[String] = ["mason_yard", "stonecutter", "quarry", "stoneworks", "brickworks", "woodcutter"]

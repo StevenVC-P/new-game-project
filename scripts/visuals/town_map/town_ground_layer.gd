@@ -17,6 +17,10 @@ func setup(map_view: TownMapView) -> void:
 	material = shader_material
 	shader_material.set_shader_parameter("tile_units", TownMapStyle.TILE)
 
+# The model's darkened edge, left out where a quarter's land carries on past the core map.
+func set_rim(shown: bool) -> void:
+	shader_material.set_shader_parameter("rim_shade", 1.0 if shown else 0.0)
+
 func set_view_zoom(new_zoom: float) -> void:
 	super.set_view_zoom(new_zoom)
 	shader_material.set_shader_parameter("zoom", new_zoom)

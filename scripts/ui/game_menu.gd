@@ -15,17 +15,11 @@ signal resume_requested
 signal quit_to_start_requested
 signal quit_requested
 signal families_lead_chosen(on: bool)
-signal town_view_chosen(view: String)
 signal auto_pause_chosen(on: bool)
-# The iron line's trial (C3a, IronLine): one way, on.
-signal iron_line_chosen
-# C3b: the line splits; one way, on.
-signal iron_line_split_chosen
-# The product lines' trial (ProductLines): one way, on.
-signal product_lines_chosen
-signal whole_world_chosen
-# The battles' trial (TownBattle).
-signal town_battles_chosen(on: bool)
+signal town_renamed(new_name: String)
+# A button was pressed (for its sound), and a volume moved (TownSound.VOLUMES).
+signal pressed
+signal volume_changed(setting: String, value: float)
 
 const PANEL_WIDTH: float = 900.0
 const LIST_HEIGHT: float = 260.0
@@ -34,12 +28,12 @@ const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The player's town for the Town rules page: {"name", "families_lead", "town_view", "auto_pause", "iron_line",
-# "iron_line_split"};
-# empty before founding.
+# The town in hand, for the Your town page: {"name", "families_lead", "auto_pause"}; empty before founding.
 var town_rules: Dictionary = {}
 # Whether a game is running behind the menu: Back and Escape return to the pause page then.
 var in_game: bool = false
+# The player's volumes, by setting (TownSound.VOLUMES).
+var volumes: Dictionary = {}
 var backdrop: ColorRect
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
@@ -87,6 +81,7 @@ func show_start() -> void:
 	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
+	add_button("Sound", show_sound.bind(show_start))
 	add_button("Quit", quit_requested.emit)
 	(new_button if latest.is_empty() else continue_button).grab_focus()
 
@@ -97,56 +92,52 @@ func show_pause() -> void:
 	add_button("Resume", resume_requested.emit).grab_focus()
 	add_button("Save game", show_save)
 	add_button("Load game", show_load).disabled = store.list().is_empty()
-	add_button("Town rules", show_town_rules).disabled = town_rules.is_empty()
+	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
+	add_button("Sound", show_sound.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
 	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
 
-# How the player's town is run (docs/FAMILIES_LEAD_PLAY.md). Families lead in every town. The builder
-# mode is retired (owner, 2026-12-12; docs/archive/BUILDER_DIRECTION.md): the page no longer offers
-# it, and a town saved under it can switch to families leading here.
+# How loud each part of the game is; heard as it is moved, and kept across games.
+func show_sound(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Sound")
+	for row: Array in [["volume_all", "Everything"], ["volume_music", "Music"], ["volume_country", "Wind, birds and the town at work"], ["volume_events", "Bells and other signals"]]:
+		var label: Label = Label.new()
+		label.text = row[1]
+		content.add_child(label)
+		var slider: HSlider = HSlider.new()
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.custom_minimum_size = Vector2(0.0, 28.0)
+		slider.value = float(volumes.get(row[0], TownSound.VOLUMES[row[0]]))
+		slider.value_changed.connect(func(value: float) -> void:
+			volumes[row[0]] = value
+			volume_changed.emit(row[0], value))
+		content.add_child(slider)
+	add_button("Back", back).grab_focus()
+
+# The town's name, and how the game treats its decisions. Families lead in every town. The builder mode is
+# retired (docs/archive/BUILDER_DIRECTION.md); a town saved under it can switch to families leading here.
 func show_town_rules() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
-	add_title("Town rules: " + String(town_rules["name"]))
-	var lead: bool = bool(town_rules["families_lead"])
-	var lead_button: Button = add_button(("[x] " if lead else "[  ] ") + "Families lead", func() -> void: families_lead_chosen.emit(true))
-	add_note("Each family takes up and improves its own work, builds its own home, and decides how hard to work and whether to give way over land. Families bring you petitions, and each season a council sets the town's course. You build what the town holds in common, and lead through the tax, giving back, the priority and guiding wisdom.")
-	if not lead:
-		add_note("This town was founded under the builder rules, which are retired: you placed every workplace. Families leading is how every town is run now, and once switched this town stays that way.")
-	if lead:
-		var gathering: bool = str(town_rules.get("town_view", TownInfluence.VIEW_DIRECT)) == TownInfluence.VIEW_GATHERING
-		add_title("How families learn what the town needs")
-		add_button(("[x] " if gathering else "[  ] ") + "From the gathering's asks" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_GATHERING else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_GATHERING))
-		add_note("The gathering meets monthly and asks for what the town lacks; you can ask sooner, ask for more, or withdraw an ask. Families weigh the asks with their own reasons.")
-		add_button(("[x] " if not gathering else "[  ] ") + "Each family reads the whole town" + (" (default)" if TownInfluence.PLAYED_VIEW == TownInfluence.VIEW_DIRECT else ""), func() -> void: town_view_chosen.emit(TownInfluence.VIEW_DIRECT))
-		add_note("The earlier rules: every family judges the town's needs for itself, and your asks add a small pull.")
-	if lead:
-		var pausing: bool = bool(town_rules.get("auto_pause", true))
-		add_title("Petitions and councils")
-		add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
-		add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
-	if lead:
-		# Trials of rules still being measured (docs/TOOLS_LINE_BRIEF.md, C3a): off by default.
-		var iron: bool = bool(town_rules.get("iron_line", false))
-		add_title("Trial rules")
-		var whole: bool = bool(town_rules.get("whole_world", false))
-		add_button(("[x] " if whole else "[  ] ") + WholeWorld.TITLE, whole_world_chosen.emit).disabled = whole
-		add_note("%s Turns on the trials below, commissioned works and standing policies together." % WholeWorld.NOTE)
-		add_button(("[x] " if iron else "[  ] ") + "Iron comes to town (trial)", iron_line_chosen.emit).disabled = iron
-		add_note("Iron becomes a good. A family on ore land with woods nearby may take up smelting, digging its own ore and burning its own charcoal, none in winter; toolmakers work iron first, five tools a bar, in winter too. A town without ore gets iron only from traders. Once on, this town keeps it: play the start again for the town without it.")
-		# C3b: the line splits (needs the iron trial; turning it on turns that on too).
-		var split: bool = bool(town_rules.get("iron_line_split", false))
-		add_button(("[x] " if split else "[  ] ") + "The iron line splits (trial)", iron_line_split_chosen.emit).disabled = split
-		add_note("Separate families dig ore at a mine and burn charcoal in the woods; a bloomery with both to draw smelts six times as fast, all year, and falls back to its own when either runs short. The forge takes a charcoal for each bar. When a stage holds up the line, the Overview says which, and a family may ask to take it up. Once on, this town keeps it.")
-		var lines: bool = bool(town_rules.get("product_lines", false))
-		add_button(("[x] " if lines else "[  ] ") + "The product lines (trial, not yet balanced)", product_lines_chosen.emit).disabled = lines
-		add_note("One building makes a whole family of goods: a carpenter starts with baskets by hand, makes planks, casks and furniture in a workshop, then specialises as a sawmill, cooperage, boatyard or another of nearly seventy buildings. Families get better at what they make most. Ordinary work gives by-products, better goods help other trades, and traders bring what this land lacks. It turns on iron, cloth and pottery too. Once on, this town keeps it.")
-		var fights: bool = bool(town_rules.get("town_battles", false))
-		add_button(("[x] " if fights else "[  ] ") + "Raids are fought out (trial, not yet balanced)", func() -> void: town_battles_chosen.emit(not fights))
-		add_note("When bandits come, the watch and the militia fight them: volleys, the rush, then hand to hand until one side breaks, with a report of what turned it. Families who fight can have someone wounded, who can't work until healed, or killed. With the product lines on, the arms the town holds decide much of it.")
-	add_button("Back", show_pause)
-	lead_button.grab_focus()
+	add_title(String(town_rules["name"]))
+	var name_field: LineEdit = LineEdit.new()
+	name_field.text = String(town_rules["name"])
+	name_field.max_length = 24
+	content.add_child(name_field)
+	var rename: Button = add_button("Rename the town", func() -> void: town_renamed.emit(name_field.text))
+	rename.disabled = true
+	name_field.text_changed.connect(func(text: String) -> void: rename.disabled = text.strip_edges() == "" or text.strip_edges() == String(town_rules["name"]))
+	name_field.text_submitted.connect(func(text: String) -> void: town_renamed.emit(text))
+	if not bool(town_rules["families_lead"]):
+		add_button("Let families lead", func() -> void: families_lead_chosen.emit(true))
+		add_note("This town was founded under older rules, in which you placed every workplace. Families lead every town now, and once switched this town stays that way.")
+	var pausing: bool = bool(town_rules.get("auto_pause", true))
+	add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
+	add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
+	add_button("Back", show_pause).grab_focus()
 
 func show_save() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
@@ -264,6 +255,7 @@ func add_button(text: String, action: Callable, parent: Container = null) -> But
 	var button: Button = Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(150.0 if parent != null else 0.0, 36.0)
+	button.pressed.connect(pressed.emit)
 	button.pressed.connect(action)
 	(parent if parent != null else content).add_child(button)
 	return button

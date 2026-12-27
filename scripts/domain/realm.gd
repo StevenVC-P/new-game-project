@@ -149,7 +149,7 @@ static func weigh(city: City, paid: float) -> Array:
 		var own_rule: int = SELF_RULERS.reduce(func(sum: int, value: String) -> int: return sum + HouseholdCharacter.get_strength(keeper, value), 0)
 		if own_rule > 0:
 			FamilyInitiative.add(terms, -EconomyBalance.REALM_OWN_RULE_FELT * own_rule, "the family keeping it would answer to no one")
-	if city.get_total_population() >= EconomyBalance.REALM_STANDS_ALONE:
+	if TownQuarters.get_town_people(city) >= EconomyBalance.REALM_STANDS_ALONE:
 		FamilyInitiative.add(terms, -EconomyBalance.REALM_SIZE_FELT, "it has grown big enough to do without you")
 	KeeperClaims.add_bond(city, terms)
 	# What was felt fades, either way.
@@ -225,7 +225,7 @@ const REFUSES_LINE: String = "Refuses you"
 
 # The same in short lines, for the map's narrow panel.
 static func get_state_lines(city: City) -> Array[String]:
-	var lines: Array[String] = ["%d people, food for %d days" % [city.get_total_population(), floori(TownRule.get_food_days(city))]]
+	var lines: Array[String] = ["%d people, food for %d days" % [TownQuarters.get_town_people(city), floori(TownRule.get_food_days(city))]]
 	var keeper: Household = TownSteward.get_keeper(city)
 	if keeper != null:
 		lines.append("Kept by " + FamilyNames.get_full(city, keeper))
@@ -247,7 +247,7 @@ static func get_warnings(city: City) -> Array[Dictionary]:
 
 # One line for each town, for the regional map (main.gd): "Harrowstead: 34 people, food for 40 days, kept by Edda Harrow, uneasy".
 static func describe_town(city: City) -> String:
-	var parts: Array[String] = ["%d people" % city.get_total_population(), "food for %d days" % floori(TownRule.get_food_days(city))]
+	var parts: Array[String] = ["%d people" % TownQuarters.get_town_people(city), "food for %d days" % floori(TownRule.get_food_days(city))]
 	var keeper: Household = TownSteward.get_keeper(city)
 	if keeper != null:
 		parts.append("kept by " + FamilyNames.get_full(city, keeper))

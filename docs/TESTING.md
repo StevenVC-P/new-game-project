@@ -57,7 +57,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # The community's store at market (C1b, meta community_market): its spare lowers a price and its shortfall raises it, never below its
 # protected reserve, its wood keeps the month it supplies (and buys ahead only under W2), workshops pay the market price for the
 # community's inputs only under their own meta community_inputs_paid (whole units, owed fractions), no trade for nothing, the card
-# names it; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
+# names it, its goods are each town's own (iron under c3_iron), and under community_buys (C1e) its wood keeps the coming season from
+# sale while what it wants is unchanged; off pinned to the build before it (TOOLR's reference town), deterministic, a save round trip. Then the C1b trace (a line
 # "[C1B] D" every N days and each market day: the community's goods against its keeps and dealings, flows by cause, prices,
 # occupations, each toolmaker family's food, keep and budget)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/community_market_validation.gd
@@ -187,6 +188,16 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # --load=mixed|grain|timber|tools and --meta=no_essentials_first, and --open1-trace= lists each family and site
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/essentials_first_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_load_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_company_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/weather_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_mood_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_tenure_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/hired_hands_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_charter_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_year_guide_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_sound_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_record_validation.gd
+# Screenshots of the charter and the first two years: tests/visual/first_years_capture.gd (-Windowed)
 
 # The middle years (docs/MIDDLE_YEARS.md): calls on families' stores, the wagon train, the woods' rule. The divergence
 # check's led_wise player takes --meta=calls_ask|calls_buy|calls_levy|calls_judged, wagons|wagons_rash,
@@ -371,6 +382,16 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/benchmarks/household_sim_benchmark.gd
 
+# What a grown town costs a day, whether a faster build still lives the same days (the state's hash), and with --parts
+# which step of the day costs what. The towns are files under user://bench.
+.\scripts\dev\godot_run.ps1 tests/sim/town_bench.gd -ScriptArgs "--town=<file> --days=60 --parts" -Filter BENCH -MaxLines 90
+
+# How long real frames take in the running game with that town in it, stopped and at 1x, 3x or 10x (--speed=0|1|2)
+.\scripts\dev\godot_run.ps1 tests/benchmarks/smooth_bench.gd -Windowed -ScriptArgs "--town=<file> --speed=2 --seconds=60" -Filter SMOOTH
+
+# The same frame with parts of the screen taken away one at a time
+.\scripts\dev\godot_run.ps1 tests/benchmarks/still_frame_bench.gd -Windowed -ScriptArgs "--town=<file>" -Filter STILL
+
 # Saved games: a town saved, loaded, and played on stays identical to the original; menus; the save store
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/save_game_validation.gd
 
@@ -441,3 +462,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 `scenes/region_map_demo.tscn` opens the continuous regional map on the showcase regions (keys 1-6, G for a grown town).
 
 `tests/expanded_goods_production_validation.gd` extends `RefCounted`, so it cannot be run with `--script` directly; load it from a small `SceneTree` wrapper and call `run_all()`.
+
+## Quarters and long runs (feature/v1)
+
+- `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>`, `--flows` for each good's sources and uses).
+- `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
+- `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
+- `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.
+- `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
+- `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

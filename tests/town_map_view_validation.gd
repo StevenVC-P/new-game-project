@@ -20,6 +20,7 @@ func run_all() -> void:
 	# Headless runs report a 64x64 window; give the panels their normal layout.
 	root.size = Vector2i(1600, 900)
 	var main: Node2D = MainScript.new()
+	main.whole_world = false # the building tools, which a town whose families build has no use for
 	# Looks up places by name, so it plays on the hand-authored planet.
 	main.use_authored_world = true
 	root.add_child(main)
