@@ -74,6 +74,7 @@ func fold_all(town: City, side: String = "n") -> Dictionary:
 
 func run() -> void:
 	check_folding()
+	check_first_quarter()
 	check_months()
 	check_ground()
 	check_opening()
@@ -115,6 +116,54 @@ func check_folding() -> void:
 
 func sum_of(table: Dictionary) -> int:
 	return table.values().reduce(func(sum: int, each: int) -> int: return sum + each, 0)
+
+# The first quarter of a grown town starts with a family or two. The town draws people there by what the whole of it is.
+func check_first_quarter() -> void:
+	var grown: Dictionary = {}
+	for fed: bool in [true, false]:
+		var town: City = make_town(48)
+		TownQuarters.fold(town, town.households[0], TownQuarters.add(town, "n"))
+		for month: int in range(1, 121):
+			town.resources["migration_month_index"] = month
+			town.resources["food"] = 200000 if fed else 0
+			for household: Household in town.households:
+				household.larder = 200.0 if fed else 0.0
+			QuarterLife.advance_month(town)
+			QuarterLife.finish(town)
+		grown[fed] = TownQuarters.get_families(town)
+	check(int(grown[true]) >= 25, "ten years on, a fed town's first quarter has filled: %d families" % grown[true])
+	check(int(grown[false]) < int(grown[true]) / 2, "and a hungry town's hasn't: %d" % grown[false])
+	check_one_market()
+
+# A quarter of growers and the old town deal both ways, and nothing is made or lost by it.
+func check_one_market() -> void:
+	var town: City = make_town(24)
+	var quarter: Dictionary = TownQuarters.add(town, "n")
+	TownQuarters.fold(town, town.households[0], quarter, "fields")
+	var grower: Dictionary = quarter["cohorts"]["fields"]
+	grower["goods"] = {"food": 2000.0}
+	town.add_resource("tools", 400, "test")
+	TownLedger.set_share(town.households[3], "tools", TownLedger.get_share(town.households[3], "tools") + 400)
+	var before: Dictionary = weigh(town)
+	QuarterLife.trade_with_core(town)
+	check(TownQuarters.get_goods(grower, "tools") > 0.0, "a quarter with food to spare buys its tools of the old town: %.1f" % TownQuarters.get_goods(grower, "tools"))
+	check(TownLedger.get_shares_total(town, "food") > 0, "and who sold it has the food: %d" % TownLedger.get_shares_total(town, "food"))
+	var after: Dictionary = weigh(town)
+	check(before.keys().all(func(good: String) -> bool: return absf(float(before[good]) - float(after[good])) < 0.01), "and nothing is made or lost")
+	grower["goods"] = {}
+	town.resources["food"] = int(town.resources["food"]) + 100000
+	before = weigh(town)
+	QuarterLife.trade_with_core(town)
+	after = weigh(town)
+	check(float(town.quarters["chest"].get("food", 0.0)) > 0.0 and absf(float(before["food"]) - float(after["food"])) < 0.01, "a full common store feeds the quarter's hungry")
+
+func weigh(town: City) -> Dictionary:
+	var all: Dictionary = {}
+	for good: String in QuarterLife.BOUGHT:
+		all[good] = float(town.resources.get(good, 0)) + float(town.quarters["chest"].get(good, 0.0))
+		for cohort: Dictionary in QuarterLife.get_cohorts(town):
+			all[good] += TownQuarters.get_goods(cohort, good)
+	return all
 
 func check_months() -> void:
 	var town: City = make_town(40)

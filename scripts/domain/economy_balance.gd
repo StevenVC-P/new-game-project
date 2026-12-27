@@ -2806,6 +2806,8 @@ const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}
 # The part of what a quarter makes that goes to the town's chest, for each whole share the compact asks, and what
 # spoils of stored food in a month.
 const QUARTER_DUES: float = 0.15
+# Months of the old town's food its common store keeps before it feeds the hungry of the quarters.
+const QUARTER_COMMONS_KEEPS: float = 2.0
 const QUARTER_SPOILS: float = 0.01
 # The part of a purse a family will spend on comforts in a month.
 const QUARTER_SPENDS: float = 0.4
