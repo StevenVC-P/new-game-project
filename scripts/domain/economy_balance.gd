@@ -350,6 +350,9 @@ const FULL_FAMILY_WORKING_ADULTS: float = 2.0
 # --- Building tiers (scripts/domain/building_tiers.gd) ---
 # Tier 0 hand work produces this fraction of its tier 1 counterpart and needs no tool upkeep.
 const TIER0_OUTPUT_FRACTION: float = 1.0 / 3.0
+# What a proper workplace makes when its tools are worn out and it makes do with mended ones: enough that a family on a
+# field still eats, and too little for anyone else to live on it (City.get_pace_without_tools).
+const MAKING_DO_PACE: float = 0.6
 # Families living in tier 0 housing (huts, temporary shelter) for longer than this start to
 # accumulate hardship, scaled by their Home and Place values.
 const ROUGH_HOUSING_GRACE_MONTHS: int = 6

@@ -228,15 +228,20 @@ static func get_haggle_weight(household: Household) -> float:
 # which the sellers share by what each sold (Hagglers' shares weigh more). Food a seller earns can
 # buy its next good.
 static func hold(city: City) -> void:
+	DayRunner.run_all([get_parts.bind(city)])
+
+# The market day in parts (DayRunner). A town without coin still barters in one go.
+static func get_parts(city: City) -> Array:
 	if not is_on(city):
-		return
+		return []
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	# A nation's town has coin: families strike their own deals, in coin or barter (CoinMarket).
 	if NationCoin.is_on(city):
-		CoinMarket.hold(city, ordered)
-		hold_community_wood(city, ordered)
-		return
+		return [CoinMarket.get_parts.bind(city, ordered), hold_community_wood.bind(city, ordered)]
+	return [barter.bind(city, ordered)]
+
+static func barter(city: City, ordered: Array[Household]) -> void:
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
 	var budget: Dictionary = {}

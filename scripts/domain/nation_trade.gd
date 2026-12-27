@@ -359,7 +359,8 @@ static func get_offer_amount(city: City, good: String) -> int:
 # here, looks for what is dear there and cheap here, and has a purse of the nation's coin (one from abroad
 # has some of that and more of its own, unless the nation's law stands in the way). It deals with
 # the families first, each on its own terms, then stays some days for the community's trade.
-static func trader_arrives(trade: TownTrade) -> void:
+# Returns the parts of its dealing with the families (DayRunner).
+static func trader_arrives(trade: TownTrade) -> Array:
 	var city: City = trade.city
 	var index: int = trade.make_rng("nation").randi_range(0, get_towns(city).size() - 1)
 	# None come from a great market that is shut (ForeignAffairs); a town of its own nation's, or the first known, sends one.
@@ -392,7 +393,7 @@ static func trader_arrives(trade: TownTrade) -> void:
 		for good: String in goods:
 			kept[good] = int(goods[good]) / 2
 	city.nation["trader"]["kept"] = kept
-	deal_with_families(trade)
+	return get_dealing_parts(trade)
 
 static func fill_purse(trade: TownTrade, town: Dictionary) -> void:
 	var city: City = trade.city
@@ -424,16 +425,18 @@ static func get_home_price(city: City, good: String) -> float:
 # Each family sells the trader what it has to spare and buys what it lacks, where a price suits both:
 # they meet halfway between the least the seller takes and the most the buyer gives, in whichever coin
 # suits the family best.
-static func deal_with_families(trade: TownTrade) -> void:
+static func get_dealing_parts(trade: TownTrade) -> Array:
 	var city: City = trade.city
 	if not TownMarket.is_on(city):
-		return
+		return []
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
+	var in_turn: Array[Household] = []
 	for step in range(ordered.size()):
-		var household: Household = ordered[(trade.visits + step) % ordered.size()]
+		in_turn.append(ordered[(trade.visits + step) % ordered.size()])
+	return DayRunner.each(in_turn, func(household: Household) -> void:
 		sell_to_trader(trade, household)
-		buy_from_trader(trade, household)
+		buy_from_trader(trade, household))
 
 static func sell_to_trader(trade: TownTrade, household: Household) -> void:
 	var city: City = trade.city

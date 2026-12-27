@@ -52,8 +52,28 @@ static func get_taste(household: Household, need: String) -> int:
 		taste -= HouseholdCharacter.get_strength(household, value)
 	return taste
 
+# What each household wants, kept until its values change: it is asked thousands of times a month, by way of what a
+# home would spend. Never saved; worked out again from the values alone.
+static var _wants: Dictionary = {}
+const WANTS_KEPT: int = 4000
+
 # The needs that matter most to it, dearest first, two at most.
 static func get_wants(household: Household) -> Array:
+	return get_leanings(household)["wants"]
+
+# {"values" (what they were worked out from), "wants", "spurns"}. Not to be changed by whoever asks.
+static func get_leanings(household: Household) -> Dictionary:
+	var values: int = hash([household.values, household.value_strengths])
+	var kept: Dictionary = _wants.get(household.get_instance_id(), {})
+	if not kept.is_empty() and int(kept["values"]) == values:
+		return kept
+	if _wants.size() > WANTS_KEPT:
+		_wants.clear()
+	kept = {"values": values, "wants": find_wants(household), "spurns": HomeNeeds.get_needs().filter(func(need: String) -> bool: return get_taste(household, need) < 0)}
+	_wants[household.get_instance_id()] = kept
+	return kept
+
+static func find_wants(household: Household) -> Array:
 	var wants: Array = HomeNeeds.get_needs().filter(func(need: String) -> bool: return get_taste(household, need) > 0)
 	wants.sort_custom(func(a: String, b: String) -> bool:
 		var first: int = get_taste(household, a)
@@ -65,9 +85,10 @@ static func get_wants(household: Household) -> Array:
 static func get_order(city: City, household: Household) -> Array:
 	if not is_on(city):
 		return HomeNeeds.get_needs()
-	var order: Array = get_wants(household)
+	var leanings: Dictionary = get_leanings(household)
+	var order: Array = (leanings["wants"] as Array).duplicate()
 	for need: String in HomeNeeds.get_needs():
-		if not order.has(need) and get_taste(household, need) >= 0:
+		if not order.has(need) and not (leanings["spurns"] as Array).has(need):
 			order.append(need)
 	return order
 

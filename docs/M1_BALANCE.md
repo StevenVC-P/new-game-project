@@ -122,3 +122,23 @@ The same four worlds on a later build gave 31, 141, 297 and 0 where they had giv
 Worlds 37 to 48 again, six years, the same careful player with one group of levers taken away: `carts`; `asks,keeping`; `rules,levy` (woods, fields, weather, calls on the stores); `haste` (acts once in five weeks); `caution` (lets every newcomer in). Beside the full player on the same build. This finds a cause, so used worlds will do. The fix is measured on new ones.
 
 A group **hurts** if the town without it has more people at year 6 in at least 8 of 12 worlds and is alive in at least as many. If no group does, the harm isn't in one lever, and what is left is that players of this kind gain nothing from acting: a fault in the game, not in the script.
+
+Result (3ab1863), all the player's people at year 6:
+
+| | in full | no carts | no asking or keeping | no rules or levy | no haste | no caution |
+|---|---|---|---|---|---|---|
+| alive, of 12 | 9 | 9 | 6 | 9 | 9 | 9 |
+| the middle world | 30 | 58 | 11 | 26 | 59 | 56 |
+| more people than in full | - | 7 | 3 | 4 | 6 | 5 |
+
+**No group hurts.** Asking for work and keeping families at it helps (without them, three fewer towns live). So by the rule above the fault is in the game: acting gains the player too little.
+
+**Why, from a month-by-month trace (`campaign.gd --work`, worlds 43 and 39).** The premise behind sections 4 and 5 was that a dying town is a badly led one. It isn't. World 43 had 30 people, four farms bringing 15 food a day and 15 eaten. In one month its tools ran out, and three of the farms fell from 3.9 food a day to 1.3, a settler's bare hands. A farm at that pace feeds fewer than the family on it. The store was empty five months later and the town dead in a year. Nothing its leader can do turns that round in time: a community with an empty store has nothing to send for tools, and 27 carts for food in world 47 brought a tenth of what was short. Whether a town lives depended on whether its tools ran out before its toolmakers were set up, which is luck.
+
+## 7. Making do (marks written 2026-12-26, before any run)
+
+**The change** (`City.makes_do`): a proper workplace out of tools makes do with mended ones, at three fifths of its pace in place of a third. A family on a field still feeds itself, and nobody else can live on it, so want of tools still shrinks a town, over a year or two in place of six months. A leader has time to see it and act.
+
+Worlds 49 to 60, eight years, `--site=any --road=trade --view=middle`: with care, with `--temper=careless`, left alone (`--road=alone`), and with care but without the change (`--no=makes_do`). Marks:
+- the change itself: with care, alive in at least as many worlds as without it, and more people in at least 7 of 12;
+- the three of section 4, unchanged: with care alive at year 8 in at least 10 of 12; left alone, fewer people in at least 9 of 12 and half as many or fewer in the middle world; carelessly, fewer in at least 8 of 12 and in the middle world.

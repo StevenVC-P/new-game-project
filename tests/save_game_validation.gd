@@ -15,6 +15,8 @@ const FOUNDING_SEED: int = 20261102
 const DAYS_BEFORE_SAVE: int = 75
 # Long enough for construction, a season change, births, and monthly family turns.
 const DAYS_AFTER_LOAD: int = 120
+# Past a season's turn, whatever day the save fell on.
+const DAYS_IN_PARTS: int = 95
 
 var failure_count: int = 0
 
@@ -26,6 +28,7 @@ func run_all() -> void:
 	root.size = Vector2i(1600, 900)
 	clear_directory(TEST_DIRECTORY)
 	await test_town_round_trip_plays_on_identically()
+	await test_days_in_parts_are_the_same_days()
 	await test_older_saves_get_starting_land()
 	await test_exploring_a_generated_world_round_trips()
 	await test_atlas_save_round_trips()
@@ -91,6 +94,50 @@ func round_trip(label: String, settings: Dictionary, hold_back: bool = false) ->
 	_check((loaded_town["households"] as Array).size() > 0 and (loaded_town["buildings"] as Array).size() > 0, "the compared town should have families and buildings")
 	await free_main(original)
 	await free_main(loaded)
+
+# The game lives its days a few parts a frame (main.live_days). Two games from one save, one living whole days and one
+# in slivers with its panel and map on screen, have to end the same, and a save in the middle of a day finishes it first.
+func test_days_in_parts_are_the_same_days() -> void:
+	var original: Node2D = await make_main({"use_authored_world": true, "families_lead_by_default": true})
+	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
+	for _day in range(DAYS_BEFORE_SAVE):
+		original.run_simulation_day()
+	var state: Dictionary = GameState.capture(original)
+	await free_main(original)
+	var whole: Node2D = await make_main({"use_authored_world": true, "world_seed": int(state["world_seed"]), "pending_save_state": state.duplicate(true)})
+	var cut: Node2D = await make_main({"use_authored_world": true, "world_seed": int(state["world_seed"]), "pending_save_state": state.duplicate(true)})
+	whole.simulation_clock.is_paused = true
+	# Two games never run side by side in play, and a pass over the families (FamilyInitiative.open_memo) is one town's.
+	whole.set_process(false)
+	cut.simulation_clock.is_paused = true
+	cut.auto_pause_decisions = false
+	var slivers: int = 0
+	for day in range(DAYS_IN_PARTS):
+		whole.run_simulation_day()
+		cut.days_owed = 1
+		var began: int = cut.world_calendar.total_days_elapsed
+		while cut.world_calendar.total_days_elapsed == began or not cut.day_runner.is_idle():
+			cut.live_days(0.2)
+			slivers += 1
+			# Every so often a real frame, with the panel, the map and the pointer at work in the middle of the day.
+			if slivers % 10 == 0:
+				await process_frame
+	_check(slivers > DAYS_IN_PARTS * 5, "the days should have been cut up (%d slivers)" % slivers)
+	var town_index: int = whole.get_player_city_index()
+	_check(GameState.capture_city(whole.cities[town_index]) == GameState.capture_city(cut.cities[town_index]), "days lived in parts should be the same days: " + first_difference(GameState.capture_city(whole.cities[town_index]), GameState.capture_city(cut.cities[town_index])))
+	# A key pressed in the middle of a day finds it finished.
+	cut.days_owed = 1
+	cut.live_days(0.0)
+	_check(not cut.day_runner.is_idle(), "a day should be under way")
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = KEY_F10
+	key.pressed = true
+	cut._input(key)
+	_check(cut.day_runner.is_idle(), "a key should find the day finished")
+	whole.run_simulation_day()
+	_check(GameState.capture_city(whole.cities[town_index]) == GameState.capture_city(cut.cities[town_index]), "and the day should be the same day")
+	await free_main(whole)
+	await free_main(cut)
 
 func test_exploring_a_generated_world_round_trips() -> void:
 	var original: Node2D = await make_main({"world_seed": 4})

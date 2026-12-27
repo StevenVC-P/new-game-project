@@ -16,16 +16,45 @@ extends TownMapLayer
 func on_lod_changed() -> void:
 	queue_redraw()
 
+# The town in strips, lowest first: the plots and sites, the buildings from the back of the town to the front, then the
+# camp. Each is drawn again in a frame of its own (TownMapView.redraw_soon): all together took a frame and a half.
+const STRIPS: int = 6
+var strip: int = -1
+var strips: Array[TownStructureLayer] = []
+
+func setup(map_view: TownMapView) -> void:
+	super.setup(map_view)
+	for index in range(STRIPS + 2):
+		var made: TownStructureLayer = TownStructureLayer.new()
+		made.view = map_view
+		made.strip = index
+		add_child(made)
+		strips.append(made)
+
+func rebuild() -> void:
+	for made: TownStructureLayer in strips:
+		made.queue_redraw()
+
+func set_view_zoom(new_zoom: float) -> void:
+	super.set_view_zoom(new_zoom)
+	for made: TownStructureLayer in strips:
+		made.set_view_zoom(new_zoom)
+
 func _draw() -> void:
-	if view == null or view.city == null:
+	if view == null or view.city == null or strip < 0:
 		return
 	var city: City = view.city
-	draw_planning(city)
+	if strip == 0:
+		draw_planning(city)
+		return
+	if strip > STRIPS:
+		draw_camp(city)
+		return
 	var order: Array[int] = []
 	for index in range(city.buildings.size()):
 		order.append(index)
 	order.sort_custom(func(a: int, b: int) -> bool: return building_bottom(city.buildings[a]) < building_bottom(city.buildings[b]))
-	for index: int in order:
+	for index: int in order.slice(order.size() * (strip - 1) / STRIPS, order.size() * strip / STRIPS):
 		var building: Building = city.buildings[index]
 		var rect: Rect2 = TownMapStyle.tile_rect(building.tile, building.size)
 		TownBuildingPainter.draw(self, rect, LineSpecialties.get_profile(city, building), building_state(building))
@@ -38,7 +67,6 @@ func _draw() -> void:
 			var fencing: ConstructionProject = city.construction.get_fence_project(building.id)
 			if fencing != null:
 				TownConstructionPainter.fence(self, rect, maxf(0.1, fencing.get_progress()))
-	draw_camp(city)
 
 # Flat things first: the stockpile, plots, sites, and planned roads lie under the buildings.
 func draw_planning(city: City) -> void:

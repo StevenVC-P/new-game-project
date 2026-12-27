@@ -382,6 +382,16 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Household simulation benchmark (filter output for [BENCH]; takes several minutes)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/benchmarks/household_sim_benchmark.gd
 
+# What a grown town costs a day, whether a faster build still lives the same days (the state's hash), and with --parts
+# which step of the day costs what. The towns are files under user://bench.
+.\scripts\dev\godot_run.ps1 tests/sim/town_bench.gd -ScriptArgs "--town=<file> --days=60 --parts" -Filter BENCH -MaxLines 90
+
+# How long real frames take in the running game with that town in it, stopped and at 1x, 3x or 10x (--speed=0|1|2)
+.\scripts\dev\godot_run.ps1 tests/benchmarks/smooth_bench.gd -Windowed -ScriptArgs "--town=<file> --speed=2 --seconds=60" -Filter SMOOTH
+
+# The same frame with parts of the screen taken away one at a time
+.\scripts\dev\godot_run.ps1 tests/benchmarks/still_frame_bench.gd -Windowed -ScriptArgs "--town=<file>" -Filter STILL
+
 # Saved games: a town saved, loaded, and played on stays identical to the original; menus; the save store
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/save_game_validation.gd
 

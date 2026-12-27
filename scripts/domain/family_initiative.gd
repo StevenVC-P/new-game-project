@@ -158,31 +158,62 @@ const OUTLOOK_OPPOSED: String = "strongly opposed"
 
 static func advance(city: City) -> Array[ConstructionProject]:
 	var started: Array[ConstructionProject] = []
-	if not city.influence.enabled:
-		return started
-	open_memo(city)
-	for household: Household in city.households:
-		if started.size() >= MAX_PROJECTS_PER_PASS:
-			break
-		if household.labor_capacity <= 0 or has_own_project(city, household):
-			continue
-		var project: ConstructionProject = null
-		var holding: Building = get_holding(city, household)
-		if holding == null:
-			if household.assigned_workers <= 0 and not city.construction.is_promised_to_workplace(household.id):
-				if stays_free_to_build(city):
-					note(city, household, "Stays free to build while the town's sites wait")
-					continue
-				project = take_up_work(city, household)
-		elif holding.is_tier0() and get_activity(holding.type) != "":
-			project = consider_improving(city, household, holding)
-		elif ProductLines.is_on(city):
-			project = ProductLines.consider_specialising(city, household, holding)
-		if project != null:
-			started.append(project)
-			clear_memo()
-	close_memo()
+	DayRunner.run_all(get_parts(city, started))
 	return started
+
+# A part a family (DayRunner), the projects they start added to `started`.
+static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
+	if not city.influence.enabled:
+		return []
+	var parts: Array = [open_memo.bind(city)]
+	parts.append_array(DayRunner.each(city.households, func(household: Household) -> Variant: return look_at_work(city, household, started)))
+	parts.append(close_memo)
+	return parts
+
+# Returns more parts for a family that has a trade to choose: a thought for each trade, then the choice.
+static func look_at_work(city: City, household: Household, started: Array[ConstructionProject]) -> Variant:
+	if started.size() >= MAX_PROJECTS_PER_PASS or household.labor_capacity <= 0 or has_own_project(city, household):
+		return null
+	var project: ConstructionProject = null
+	var holding: Building = get_holding(city, household)
+	if holding == null:
+		if household.assigned_workers <= 0 and not city.construction.is_promised_to_workplace(household.id):
+			if stays_free_to_build(city):
+				note(city, household, "Stays free to build while the town's sites wait")
+				return null
+			return think_over(city, household, func() -> void: begin_project(take_up_work(city, household), started))
+	elif holding.is_tier0() and get_activity(holding.type) != "":
+		project = consider_improving(city, household, holding)
+	elif ProductLines.is_on(city):
+		project = ProductLines.consider_specialising(city, household, holding)
+	begin_project(project, started)
+	return null
+
+static func begin_project(project: ConstructionProject, started: Array[ConstructionProject]) -> void:
+	if project != null:
+		started.append(project)
+		clear_memo()
+
+# A family weighs every trade in town before it chooses, up to a quarter of a second for the first to look after
+# something has changed. So each trade is a part of its own (DayRunner), kept in the memo until the choice, which
+# comes straight after, and nothing between them changes what they read.
+static func think_over(city: City, household: Household, then: Callable) -> Array:
+	if not has_memo(city):
+		return [then]
+	var parts: Array = DayRunner.each(get_occupations(city), func(occupation: String) -> void:
+		if not is_vetoed(city, household, occupation):
+			_memo["desire|%d|%s" % [household.id, occupation]] = get_work_desire(city, household, occupation))
+	parts.append(then)
+	return parts
+
+# What it thought, taken once: whoever chooses writes on it.
+static func take_desire(city: City, household: Household, occupation: String) -> Dictionary:
+	var key: String = "desire|%d|%s" % [household.id, occupation]
+	if not has_memo(city) or not _memo.has(key):
+		return get_work_desire(city, household, occupation)
+	var desire: Dictionary = _memo[key]
+	_memo.erase(key)
+	return desire
 
 # --- Taking up work -----------------------------------------------------------------------------
 
@@ -206,7 +237,7 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 	for occupation: String in get_occupations(city):
 		if is_vetoed(city, household, occupation):
 			continue
-		var desire: Dictionary = get_work_desire(city, household, occupation)
+		var desire: Dictionary = take_desire(city, household, occupation)
 		if not bool(desire["available"]):
 			continue
 		desire["occupation"] = occupation
@@ -1142,7 +1173,7 @@ static func get_building_output(city: City, building: Building) -> float:
 	var family: Household = city.get_household_by_id(building.assigned_household_id)
 	var pace: float = city.get_family_labor_factor(family) * HouseholdEconomy.get_output_factor(city, family, building.type) * city.get_work_time_factor(building)
 	if building.is_working_by_hand():
-		pace *= EconomyBalance.TIER0_OUTPUT_FRACTION
+		pace *= city.get_pace_without_tools(building)
 	return city.get_base_building_output_amount(building.type) * city.land.get_reach_factor(building) * pace
 
 # What the town's work in a good really brings in a day: only work a family does or has claimed, on

@@ -124,6 +124,21 @@ static func land_allows(city: City, building_type: String) -> bool:
 			kind = TownDeposits.IRON
 	if kind == "" or city.local_map.is_empty():
 		return true
+	# Looked for once a day: a whole map without ore used to be searched for every family.
+	var today: Array = [city.construction.day, city.logistics.layout_version]
+	var kept: Dictionary = _land_has.get(city.get_instance_id(), {})
+	if kept.get("day", []) != today:
+		kept = {"day": today}
+		if _land_has.size() > 64:
+			_land_has.clear()
+		_land_has[city.get_instance_id()] = kept
+	if not kept.has(kind):
+		kept[kind] = has_on_land(city, kind)
+	return kept[kind]
+
+static var _land_has: Dictionary = {}
+
+static func has_on_land(city: City, kind: String) -> bool:
 	for row: Array in city.local_map:
 		for tile: Dictionary in row:
 			if (kind == "water" and tile["type"] == "water") or (kind == "woods" and tile["has_trees"] == true) or ((kind == TownDeposits.CLAY or kind == TownDeposits.IRON) and TownDeposits.is_deposit(tile, kind)):

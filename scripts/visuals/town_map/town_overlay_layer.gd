@@ -1,7 +1,8 @@
 class_name TownOverlayLayer
 extends TownMapLayer
 
-# What the player needs to read off the town, redrawn every frame: the building being placed
+# What the player needs to read off the town, in four sheets, each drawn again only when what is on it can have changed
+# (looking over the whole map's homes land every frame cost a third of the frame): the building being placed
 # (a ghost of it on a green or red footprint), hover and selection, the selected family's home
 # and work, who works each workplace (a badge in the family's color, or a red vacancy badge),
 # upkeep (a slim plate under each workplace), each house's family (a pennant in its color),
@@ -45,8 +46,32 @@ var walker_paths_version: int = -1
 
 var ghost: TownFeatureLayer.Canvas = null
 
+# The sheets, lowest first: families' pennants; whoever is walking; the homes land; badges, plates and marked tiles; and what the
+# player points at or has chosen.
+const PENNANTS: String = "Pennants"
+const WALKERS: String = "Walkers"
+const LAND: String = "Land"
+const MARKS: String = "Marks"
+const CHOSEN: String = "Chosen"
+# Marks and pennants stand for this long at most, whatever happens.
+const STANDS_MSEC: int = 2000
+var sheet: String = ""
+var sheets: Dictionary = {}
+# The player did something (main._input), which may have marked land or moved a family.
+var is_stale: bool = true
+var drawn_for: Array = []
+var drawn_msec: int = 0
+var walked_at: float = -1.0
+
 func setup(map_view: TownMapView) -> void:
 	super.setup(map_view)
+	for named: String in [PENNANTS, WALKERS, LAND, MARKS, CHOSEN]:
+		var made: TownOverlayLayer = TownOverlayLayer.new()
+		made.view = map_view
+		made.sheet = named
+		made.name = named
+		add_child(made)
+		sheets[named] = made
 	ghost = TownFeatureLayer.Canvas.new()
 	ghost.name = "Ghost"
 	ghost.painter = paint_ghost
@@ -54,47 +79,87 @@ func setup(map_view: TownMapView) -> void:
 	add_child(ghost)
 
 func refresh() -> void:
-	queue_redraw()
+	if view.city == null:
+		return
+	(sheets[CHOSEN] as TownOverlayLayer).queue_redraw()
 	ghost.queue_redraw()
+	if view.walker_time != walked_at or is_stale:
+		walked_at = view.walker_time
+		(sheets[WALKERS] as TownOverlayLayer).queue_redraw()
+	var now: Array = [view.city.get_instance_id(), view.city.construction.day, view.city.buildings.size(), view.city.construction.projects.size(), zoom]
+	if is_stale or now != drawn_for or Time.get_ticks_msec() - drawn_msec > STANDS_MSEC:
+		drawn_for = now
+		drawn_msec = Time.get_ticks_msec()
+		is_stale = false
+		(sheets[PENNANTS] as TownOverlayLayer).queue_redraw()
+		(sheets[MARKS] as TownOverlayLayer).queue_redraw()
+		var land: int = read_homes_land(view.city)
+		if land != homes_land or zoom != land_zoom:
+			homes_land = land
+			land_zoom = zoom
+			(sheets[LAND] as TownOverlayLayer).queue_redraw()
+
+# The land set aside for homes, as one number: it seldom changes, and drawing it takes 30 ms.
+var homes_land: int = 0
+var land_zoom: float = -1.0
+
+func read_homes_land(city: City) -> int:
+	var levels: PackedByteArray = PackedByteArray()
+	for row: Array in city.local_map:
+		for tile: Dictionary in row:
+			levels.append(int(tile.get(HomeSites.RESIDENTIAL_KEY, HomeSites.LAND_NONE)))
+	return hash(levels)
+
+func rebuild() -> void:
+	is_stale = true
+
+func set_view_zoom(new_zoom: float) -> void:
+	super.set_view_zoom(new_zoom)
+	for named: String in sheets:
+		(sheets[named] as TownOverlayLayer).set_view_zoom(new_zoom)
 
 func _draw() -> void:
 	if view == null or view.city == null:
 		return
 	var city: City = view.city
-	for index in range(city.buildings.size()):
-		var building: Building = city.buildings[index]
-		if building.is_house():
-			draw_pennant(city, building, index)
-	draw_walkers(city)
-	draw_errand_walkers(city)
-	draw_builders(city)
-	for index in range(city.buildings.size()):
-		var building: Building = city.buildings[index]
-		if building.is_production_building():
-			draw_workplace_marks(building)
-	draw_site_plates(city)
-	draw_routes(city)
-	draw_selection(city)
-	draw_site_selection(city)
-	draw_road_preview()
-	draw_residential(city)
-	draw_clearing(city)
-	draw_placement()
+	match sheet:
+		PENNANTS:
+			for household: Household in city.households:
+				var index: int = household.residence_building_id
+				if index >= 0 and index < city.buildings.size() and city.buildings[index].is_house():
+					draw_pennant(city, city.buildings[index], household)
+		WALKERS:
+			draw_walkers(city)
+			draw_errand_walkers(city)
+			draw_builders(city)
+		MARKS:
+			for building: Building in city.buildings:
+				if building.is_production_building():
+					draw_workplace_marks(building)
+			draw_site_plates(city)
+			draw_clearing(city)
+		LAND:
+			draw_residential(city)
+		CHOSEN:
+			draw_routes(city)
+			draw_selection(city)
+			draw_site_selection(city)
+			draw_road_preview()
+			draw_block_preview()
+			draw_placement()
 
 # --- Families --------------------------------------------------------------------------------
 
-func draw_pennant(city: City, house: Building, index: int) -> void:
-	if city.get_household_for_building_id(index) == null:
-		return
+func draw_pennant(city: City, house: Building, household: Household) -> void:
 	var rect: Rect2 = TownMapStyle.tile_rect(house.tile, house.size)
 	var base: Vector2 = rect.position + rect.size * Vector2(0.14, 0.5)
 	var top: Vector2 = base + Vector2(0.0, -TownMapStyle.TILE * 0.75)
 	draw_line(base + Vector2(0.8, 0.6), top + Vector2(3.0, 3.0), RegionMapStyle.COLOR_SHADOW, 0.6)
 	draw_line(base, top, TownMapStyle.COLOR_TIMBER_DARK, 0.6, true)
-	var color: Color = TownMapStyle.preference_color(city.get_household_preference_for_building(index))
+	var color: Color = TownMapStyle.preference_color(household.preference)
 	draw_colored_polygon(PackedVector2Array([top, top + Vector2(4.6, 1.3), top + Vector2(0.0, 2.8)]), color)
 	if HomeLadder.is_on(city):
-		draw_home_rung(city.get_household_for_building_id(index), rect)
+		draw_home_rung(household, rect)
 
 # How the home lives (HomeLadder): a gold pip for each rung above settlers, amber while it slips.
 const COLOR_RUNG: Color = Color(0.98, 0.84, 0.34)
@@ -350,8 +415,7 @@ func draw_residential(city: City) -> void:
 		if corner:
 			draw_line(point + Vector2(0.4, -0.6), point + Vector2(2.6, -1.4), (seen["color"] as Color).darkened(0.1), 1.1)
 
-# Woods marked for clearing and land marked for tilling (a tint that fills as the work goes on),
-# and the block the clearing or tilling tool would mark.
+# Woods marked for clearing and land marked for tilling (a tint that fills as the work goes on).
 func draw_clearing(city: City) -> void:
 	for tile: Vector2i in city.woodland.marked.keys():
 		draw_marked_tile(tile, float(city.woodland.marked[tile]) / EconomyBalance.CLEAR_DAYS_PER_TILE, COLOR_CLEARING)
@@ -361,6 +425,9 @@ func draw_clearing(city: City) -> void:
 		draw_marked_tile(tile, float(city.farmland.marked[tile]) / EconomyBalance.TILL_DAYS_PER_TILE, COLOR_TILLING)
 	for tile: Vector2i in city.influence.get_work_ground():
 		draw_marked_tile(tile, 0.0, COLOR_WORK_GROUND)
+
+# The block the clearing or tilling tool would mark.
+func draw_block_preview() -> void:
 	if view.block_preview.size == Vector2i.ZERO:
 		return
 	var block: Rect2 = Rect2(TownMapStyle.tile_rect(view.block_preview.position).position, Vector2(view.block_preview.size) * TownMapStyle.TILE)

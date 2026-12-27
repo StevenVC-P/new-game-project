@@ -432,22 +432,27 @@ static func eat_own_share(city: City, household: Household, wanted: float) -> fl
 # Monthly (HouseholdMigration.advance_month, after the occupation review): each family weighs its
 # time and its larder. Families claim garden ground in turn, so no two garden the same tile.
 static func advance_month(city: City) -> void:
+	DayRunner.run_all([get_month_parts.bind(city)])
+
+static func get_month_parts(city: City) -> Array:
 	if not is_on(city):
-		return
+		return []
 	# WOOD2 (meta "wood_reckoning"): each family's wood plan first, which its side-work choice reads.
-	FamilyWood.advance_month(city)
 	# WOOD2c: then, once a month, what families hold beyond their plans is shared or given.
-	FamilyWood.share_surplus(city)
+	return [FamilyWood.advance_month.bind(city), FamilyWood.share_surplus.bind(city), choose_side_work.bind(city)]
+
+static func choose_side_work(city: City) -> Array:
 	var claimed: Dictionary = {}
 	var ordered: Array[Household] = city.households.duplicate()
 	ordered.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	# What the town brings in and uses is the same for every family's choice (FamilyInitiative.open_memo).
-	FamilyInitiative.open_memo(city)
-	for household: Household in ordered:
+	var parts: Array = [FamilyInitiative.open_memo.bind(city)]
+	parts.append_array(DayRunner.each(ordered, func(household: Household) -> void:
 		ensure_seeded(city, household)
 		decide_time(city, household, claimed)
-		decide_larder(city, household)
-	FamilyInitiative.close_memo()
+		decide_larder(city, household)))
+	parts.append(FamilyInitiative.close_memo)
+	return parts
 
 # Free ground near home for a garden, as a share of a full garden; claims it when `claim`.
 static func get_garden_land(city: City, household: Household, claimed: Dictionary, claim: bool) -> float:

@@ -29,31 +29,37 @@ const HEART_PULL: float = 1.5
 
 static func advance(city: City) -> Array[ConstructionProject]:
 	var started: Array[ConstructionProject] = []
-	var construction: TownConstruction = city.construction
-	construction.families_without_plot = 0
-	if city.local_map.is_empty():
-		return started
-	for household: Household in city.households:
-		if started.size() >= MAX_PROJECTS_PER_PASS:
-			break
-		if construction.get_home_project_for(household.id) != null:
-			continue
-		var project: ConstructionProject = null
-		var hut: Building = get_hut(city, household)
-		if hut != null:
-			if wants_better_home(household) and construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
-				project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
-		elif household.housing_status != Household.RESIDENCE_HOUSED:
-			project = claim_plot(city, household)
-			if project == null:
-				construction.families_without_plot += 1
-		if project != null:
-			started.append(project)
-	if started.size() < MAX_PROJECTS_PER_PASS:
-		var for_children: ConstructionProject = build_for_new_family(city)
-		if for_children != null:
-			started.append(for_children)
+	DayRunner.run_all(get_parts(city, started))
 	return started
+
+# A part a family (DayRunner), what they start building added to `started`.
+static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
+	city.construction.families_without_plot = 0
+	if city.local_map.is_empty():
+		return []
+	var parts: Array = DayRunner.each(city.households, func(household: Household) -> void: look_at_home(city, household, started))
+	parts.append(func() -> void:
+		if started.size() < MAX_PROJECTS_PER_PASS:
+			var for_children: ConstructionProject = build_for_new_family(city)
+			if for_children != null:
+				started.append(for_children))
+	return parts
+
+static func look_at_home(city: City, household: Household, started: Array[ConstructionProject]) -> void:
+	var construction: TownConstruction = city.construction
+	if started.size() >= MAX_PROJECTS_PER_PASS or construction.get_home_project_for(household.id) != null:
+		return
+	var project: ConstructionProject = null
+	var hut: Building = get_hut(city, household)
+	if hut != null:
+		if wants_better_home(household) and construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
+			project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
+	elif household.housing_status != Household.RESIDENCE_HOUSED:
+		project = claim_plot(city, household)
+		if project == null:
+			construction.families_without_plot += 1
+	if project != null:
+		started.append(project)
 
 # One home at a time for a family about to form, when no home stands empty for it.
 static func build_for_new_family(city: City) -> ConstructionProject:

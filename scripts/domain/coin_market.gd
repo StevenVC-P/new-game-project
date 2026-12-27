@@ -132,24 +132,41 @@ static func read_coin(city: City, spending: Dictionary) -> float:
 # --- The market day --------------------------------------------------------------------------------
 
 static func hold(city: City, ordered: Array[Household]) -> void:
+	DayRunner.run_all(get_parts(city, ordered))
+
+# The market day in parts (DayRunner): what each brings, what each wants, the prices, then the rounds of buying.
+static func get_parts(city: City, ordered: Array[Household]) -> Array:
 	var day: Day = Day.new()
 	day.city = city
-	for household: Household in ordered:
-		day.offers[household.id] = TownMarket.scale(get_offers(city, household), TownMarket.get_market_share(household))
-		for good: String in day.offers[household.id]:
-			day.supply[good] = int(day.supply.get(good, 0)) + int(day.offers[household.id][good])
-	var spending: Dictionary = {}
-	for household: Household in ordered:
-		day.wants[household.id] = TownMarket.scale(get_wants(city, household, day.supply), TownMarket.get_market_share(household))
-		var worth: float = 0.0
-		for good: String in day.wants[household.id]:
-			day.demand[good] = int(day.demand.get(good, 0)) + int(day.wants[household.id][good])
-			# Only what is on sale: nobody saves for what no one offers.
-			if day.supply.has(good) and not ForeignCoin.is_foreign(good):
-				worth += float(day.wants[household.id][good]) * TownMarket.get_base_price(good)
-		spending[household.id] = worth
+	var parts: Array = DayRunner.each(ordered, func(household: Household) -> void: bring(day, household))
+	parts.append_array(DayRunner.each(ordered, func(household: Household) -> void: want(day, household)))
+	parts.append(func() -> void: open_stalls(day, ordered))
+	for round_left in range(EconomyBalance.COIN_MARKET_ROUNDS, 0, -1):
+		parts.append(func() -> void: go_round(day, ordered, round_left))
+	parts.append(func() -> void:
+		ForeignCoin.hold_table(day, ordered)
+		record(day))
+	return parts
+
+static func bring(day: Day, household: Household) -> void:
+	day.offers[household.id] = TownMarket.scale(get_offers(day.city, household), TownMarket.get_market_share(household))
+	for good: String in day.offers[household.id]:
+		day.supply[good] = int(day.supply.get(good, 0)) + int(day.offers[household.id][good])
+
+static func want(day: Day, household: Household) -> void:
+	day.wants[household.id] = TownMarket.scale(get_wants(day.city, household, day.supply), TownMarket.get_market_share(household))
+	var worth: float = 0.0
+	for good: String in day.wants[household.id]:
+		day.demand[good] = int(day.demand.get(good, 0)) + int(day.wants[household.id][good])
+		# Only what is on sale: nobody saves for what no one offers.
+		if day.supply.has(good) and not ForeignCoin.is_foreign(good):
+			worth += float(day.wants[household.id][good]) * TownMarket.get_base_price(good)
+	day.spending[household.id] = worth
+
+static func open_stalls(day: Day, ordered: Array[Household]) -> void:
+	var city: City = day.city
 	city.market_last = {}
-	day.prices[COIN] = read_coin(city, spending)
+	day.prices[COIN] = read_coin(city, day.spending)
 	day.prices[FOOD] = get_food_price(city)
 	ForeignCoin.read(city, float(day.prices[FOOD]))
 	for good: String in ForeignCoin.get_goods(city):
@@ -165,17 +182,16 @@ static func hold(city: City, ordered: Array[Household]) -> void:
 			if not day.sellers.has(good):
 				day.sellers[good] = [] as Array[Household]
 			(day.sellers[good] as Array[Household]).append(household)
-	# Rounds, so the first at market doesn't clear the stalls; who goes first moves on each month.
-	var first: int = int(city.resources.get("migration_month_index", 0))
-	for round_left in range(EconomyBalance.COIN_MARKET_ROUNDS, 0, -1):
-		for step in range(ordered.size()):
-			var buyer: Household = ordered[(first + step) % ordered.size()]
-			for good: String in get_buying_order(day, buyer):
-				var want: int = int(day.wants[buyer.id].get(good, 0))
-				if want > 0 and day.sellers.has(good):
-					buy(day, buyer, good, int(ceil(float(want) / float(round_left))), first + step)
-	ForeignCoin.hold_table(day, ordered)
-	record(day)
+
+# Rounds, so the first at market doesn't clear the stalls; who goes first moves on each month.
+static func go_round(day: Day, ordered: Array[Household], round_left: int) -> void:
+	var first: int = int(day.city.resources.get("migration_month_index", 0))
+	for step in range(ordered.size()):
+		var buyer: Household = ordered[(first + step) % ordered.size()]
+		for good: String in get_buying_order(day, buyer):
+			var wanted: int = int(day.wants[buyer.id].get(good, 0))
+			if wanted > 0 and day.sellers.has(good):
+				buy(day, buyer, good, int(ceil(float(wanted) / float(round_left))), first + step)
 
 # Prices in the yardstick for all goods brought or wanted; and in food, for the rest of the game.
 static func set_prices(day: Day) -> void:
@@ -378,6 +394,8 @@ class Day:
 	# By family id: {good: units} still offered and wanted, and how the family deals.
 	var offers: Dictionary = {}
 	var wants: Dictionary = {}
+	# What its wants on sale here would cost, in the yardstick.
+	var spending: Dictionary = {}
 	var taste: Dictionary = {}
 	var asks: Dictionary = {}
 	var wanted_coins: Dictionary = {}

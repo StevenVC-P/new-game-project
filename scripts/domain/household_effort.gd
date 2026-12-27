@@ -181,23 +181,29 @@ static func get_target(score: float) -> int:
 # Monthly (HouseholdMigration.advance_month), after the market day: each family moves one stage at
 # most toward what it wants now.
 static func advance_month(city: City) -> void:
+	DayRunner.run_all(get_month_parts(city))
+
+static func get_month_parts(city: City) -> Array:
 	if not is_on(city):
-		return
-	FamilyInitiative.open_memo(city)
-	for household: Household in city.households:
-		var desire: Dictionary = get_desire(city, household)
-		var score: float = float(desire["score"])
-		var target: int = DEDICATED if bool(desire["survival"]) else get_target(score)
-		household.effort_stage = clampi(household.effort_stage + signi(target - household.effort_stage), DEDICATED, LAZY)
-		var appeals: Dictionary = desire["appeals"]
-		for wisdom: String in appeals.keys():
-			GuidingWisdom.record_if_at_stake(city, household, wisdom, target <= EAGER, score, EconomyBalance.EFFORT_STAGE_SCORES[EAGER], float(appeals[wisdom]))
-		var harder: bool = household.effort_stage <= EAGER
-		var reasons: Array[String] = ["it must eat first"]
-		if not bool(desire["survival"]):
-			reasons = FamilyInitiative.get_reasons(desire["terms"], harder, 2)
-		household.effort_note = get_stage_name(household) + (": " + "; ".join(reasons) if not reasons.is_empty() else "")
-	FamilyInitiative.close_memo()
+		return []
+	var parts: Array = [FamilyInitiative.open_memo.bind(city)]
+	parts.append_array(DayRunner.each(city.households, func(household: Household) -> void: decide(city, household)))
+	parts.append(FamilyInitiative.close_memo)
+	return parts
+
+static func decide(city: City, household: Household) -> void:
+	var desire: Dictionary = get_desire(city, household)
+	var score: float = float(desire["score"])
+	var target: int = DEDICATED if bool(desire["survival"]) else get_target(score)
+	household.effort_stage = clampi(household.effort_stage + signi(target - household.effort_stage), DEDICATED, LAZY)
+	var appeals: Dictionary = desire["appeals"]
+	for wisdom: String in appeals.keys():
+		GuidingWisdom.record_if_at_stake(city, household, wisdom, target <= EAGER, score, EconomyBalance.EFFORT_STAGE_SCORES[EAGER], float(appeals[wisdom]))
+	var harder: bool = household.effort_stage <= EAGER
+	var reasons: Array[String] = ["it must eat first"]
+	if not bool(desire["survival"]):
+		reasons = FamilyInitiative.get_reasons(desire["terms"], harder, 2)
+	household.effort_note = get_stage_name(household) + (": " + "; ".join(reasons) if not reasons.is_empty() else "")
 
 # Families at each stage: [dedicated, eager, satisfied, lazy].
 static func count_stages(city: City) -> Array[int]:

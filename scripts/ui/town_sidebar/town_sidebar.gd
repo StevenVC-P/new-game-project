@@ -31,7 +31,7 @@ const HEADER_HEIGHT: float = 40.0
 const PADDING: float = 14.0
 const SCROLLBAR_WIDTH: float = 6.0
 const SCROLL_STEP: float = 54.0
-const REBUILD_MSEC: int = 500
+const REBUILD_MSEC: int = 5000
 
 const COLOR_BACKGROUND: Color = Color(0.095, 0.10, 0.09)
 const COLOR_HEADER: Color = Color(0.12, 0.125, 0.11)
@@ -58,6 +58,8 @@ const BADGE_WIDTH: float = 18.0
 var expander_ids: Array[String] = []
 
 var dirty: bool = true
+# The player did something (main._input), which may have changed the town; the page is made up again behind this one.
+var is_stale: bool = false
 var built_day: int = -1
 var built_msec: int = 0
 var built_width: float = -1.0
@@ -93,8 +95,14 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	if city != null and focused_household_id >= 0 and city.get_household_by_id(focused_household_id) == null:
 		focused_household_id = -1
 	footer_blocks = new_footer
-	if city != null and (dirty or city.construction.day != built_day or Time.get_ticks_msec() - built_msec > REBUILD_MSEC or size.x != built_width):
-		rebuild()
+	if city != null:
+		# What the player did shows at once. What only the passing days changed is made up a little a frame.
+		if dirty or size.x != built_width:
+			rebuild()
+		elif making.is_idle() and (city.construction.day != built_day or is_stale or Time.get_ticks_msec() - built_msec > REBUILD_MSEC):
+			making.add(get_parts())
+		elif not making.is_idle():
+			making.run(Time.get_ticks_usec() + MAKING_USEC)
 	layout_footer()
 	queue_redraw()
 
@@ -190,17 +198,37 @@ func get_hovered_action() -> Dictionary:
 
 # --- Building the page ----------------------------------------------------------------------------
 
+# The page being made up anew behind the one shown (DayRunner), and how long a frame gives it.
+var making: DayRunner = DayRunner.new()
+const MAKING_USEC: int = 4000
+
 func rebuild() -> void:
+	making.waiting.clear()
+	DayRunner.run_all(get_parts())
+
+func get_parts() -> Array:
 	var city: City = context.get("city")
 	if city == null:
-		return
+		return []
 	if get_tab_index(tab) < 0:
 		tab = TAB_OVERVIEW
 	var page_context: Dictionary = context.duplicate()
 	page_context["focused_household_id"] = focused_household_id
 	# Worked out once: the Overview shows it, and every tab counts it.
-	page_context["attention"] = SidebarOverviewPage.get_attention(city, page_context)
-	var blocks: Array = (get_tabs()[get_tab_index(tab)]["page"] as Script).call("build", page_context)
+	var attention: Array[Dictionary] = []
+	page_context["attention"] = attention
+	var blocks: Array = []
+	is_stale = false
+	return [SidebarOverviewPage.get_attention_parts.bind(city, attention), get_page_parts.bind(page_context, blocks), set_page.bind(city, page_context, blocks)]
+
+func get_page_parts(page_context: Dictionary, blocks: Array) -> Array:
+	var page: Script = get_tabs()[get_tab_index(tab)]["page"]
+	if page == SidebarOverviewPage:
+		return SidebarOverviewPage.get_parts(page_context, blocks)
+	blocks.append_array(page.call("build", page_context))
+	return []
+
+func set_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))

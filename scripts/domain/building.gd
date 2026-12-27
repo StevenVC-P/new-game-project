@@ -116,8 +116,15 @@ func is_meeting_hall() -> bool:
 static func is_unclaimed_type(building_type: String) -> bool:
 	return building_type == BUILDING_WELL or building_type == BUILDING_MEETING_HALL
 
+# By type, looked up: it is asked of every building many times a day.
+static var _is_workplace: Dictionary = {}
+
 func is_production_building() -> bool:
-	return not is_house() and not is_store() and not is_well() and not is_meeting_hall()
+	var known: Variant = _is_workplace.get(type)
+	if known == null:
+		known = not is_house() and not is_store() and not is_well() and not is_meeting_hall()
+		_is_workplace[type] = known
+	return known
 
 func is_tier0() -> bool:
 	return BuildingTiersScript.is_tier0(type)

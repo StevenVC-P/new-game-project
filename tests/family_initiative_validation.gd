@@ -199,6 +199,19 @@ func test_hand_method_fallback() -> void:
 		made += city.get_current_building_output_amount(farm)
 	_check(farm.type == "farm", "the building stays a farm")
 	_check(made > 0 and made < int(EconomyBalance.FARM_FOOD_PER_DAY * 30.0 * 0.6), "at about hand work's pace: %d food in 30 days" % made)
+	# In a whole town it makes do with mended tools: enough to feed the family on it, and never more than with good ones.
+	city.makes_do = true
+	var paces: Array[int] = []
+	for level: int in [0, 25, 50, 75, 100]:
+		farm.maintenance_level = level
+		var month: int = 0
+		for _day in range(40):
+			city.resources["production_tick_count"] = int(city.resources["production_tick_count"]) + 1
+			month += city.get_current_building_output_amount(farm)
+		paces.append(month)
+	_check(absi(paces[0] - paces[1]) <= 2 and absi(paces[1] - paces[2]) <= 2 and paces[2] < paces[3] and paces[3] < paces[4], "making do is the floor, and better tools always bring more (%s)" % [paces])
+	_check(absf(float(paces[0]) / float(paces[4]) - EconomyBalance.MAKING_DO_PACE) < 0.06, "at three fifths of the pace (%s)" % [paces])
+	city.makes_do = false
 	farm.maintenance_level = 100
 	_check(not farm.is_working_by_hand(), "with tools again, it works as a farm")
 	var later: Building = Building.new(-1, "woodcutter", Vector2i(10, 0), Vector2i(2, 2))

@@ -124,6 +124,10 @@ func set_shown(show: bool) -> void:
 
 # The town to draw. A different town, or a new town map, rebuilds everything and fits the
 # camera; the same town only refreshes what changed.
+# False while a day is part lived (main.live_days): the map reads the town only between days.
+var is_town_at_rest: bool = true
+var is_frame_spent: bool = false
+
 func set_city(town: City) -> void:
 	if town == city and town != null and is_same(town.local_map, built_map):
 		return
@@ -199,18 +203,47 @@ func refresh_development() -> void:
 		ground_paths_version = city.logistics.paths_version
 		land_version = city.woodland.land_version
 		tilled_version = city.farmland.land_version
-		ground_layer.rebuild()
+		redraw_soon(ground_layer.rebuild)
 	if trees_changed:
-		feature_layer.queue_redraw()
+		redraw_soon(feature_layer.queue_redraw)
 	var signature: int = compute_development_signature()
 	if signature == development_signature:
 		if ground_changed:
 			# Grass tufts and stones keep off trodden ground.
-			feature_layer.rebuild_details()
+			redraw_details_soon()
 		return
 	development_signature = signature
-	structure_layer.rebuild()
-	feature_layer.rebuild_details()
+	for strip: TownStructureLayer in structure_layer.strips:
+		redraw_soon(strip.queue_redraw)
+	var standing: int = compute_standing_signature()
+	if ground_changed or standing != standing_signature:
+		redraw_details_soon()
+	standing_signature = standing
+
+# What stands where, which is all the grass and stones care about; the rest of the signature changes with every plank.
+var standing_signature: int = 0
+
+func compute_standing_signature() -> int:
+	var parts: Array = [camped_households(city).size(), city.logistics.stockpile_tile]
+	for building: Building in city.buildings:
+		parts.append([building.tile, building.size, building.fenced])
+	for project: ConstructionProject in city.construction.projects:
+		parts.append([project.tile, project.size, project.kind])
+	return hash(parts)
+
+# The sheets of the map that are to be drawn again, one a frame: together they held one frame for up to a tenth of a second.
+var redraws: Array[Callable] = []
+
+func redraw_soon(work: Callable) -> void:
+	if not redraws.has(work):
+		redraws.append(work)
+
+func redraw_details_soon() -> void:
+	redraw_soon(feature_layer.shrub_canvas.queue_redraw)
+	redraw_soon(feature_layer.flower_canvas.queue_redraw)
+
+func redraw_next() -> void:
+	(redraws.pop_front() as Callable).call()
 
 # Open ground near the town's heart for the camp, nearest first, a tile apart.
 func camp_spots(count: int) -> Array[Vector2i]:
@@ -338,9 +371,13 @@ func zoom_toward(factor: float, screen_position: Vector2) -> void:
 func _process(delta: float) -> void:
 	if not shown or city == null:
 		return
-	refresh_development()
-	quarters_layer.advance()
-	lens_layer.refresh()
+	if not redraws.is_empty():
+		if not is_frame_spent:
+			redraw_next()
+	elif is_town_at_rest:
+		refresh_development()
+		quarters_layer.advance()
+		lens_layer.refresh()
 	var pan: Vector2 = Vector2.ZERO
 	# Arrow keys only: letters and digits choose buildings in the town.
 	if Input.is_key_pressed(KEY_LEFT):
@@ -367,7 +404,7 @@ func _process(delta: float) -> void:
 		moved = true
 	if moved:
 		apply_camera()
-	else:
+	elif is_town_at_rest:
 		overlay_layer.refresh()
 
 # --- Input -------------------------------------------------------------------------------------

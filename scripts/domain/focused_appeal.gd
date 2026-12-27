@@ -317,12 +317,17 @@ static func describe(city: City, good: String) -> Array:
 	# or until someone's work, home or the town's asks change.
 	var state: Array = [city.get_instance_id(), city.households.size(), city.buildings.size(), city.construction.projects.size(), city.influence.priority, city.influence.appeals.keys()]
 	var kept: Dictionary = _likely.get(good, {})
+	# While the clock runs the last answer stands, or none: asking would hold the game up for up to a second.
+	if in_passing:
+		var still_here: bool = not kept.is_empty() and kept["state"][0] == city.get_instance_id() and absi(city.construction.day - int(kept["day"])) <= Calendar.DAYS_PER_MONTH
+		return (kept["lines"] as Array).duplicate() if still_here else ["Stop the clock to hear who would likely answer an appeal."]
 	if kept.is_empty() or kept["state"] != state or absi(city.construction.day - int(kept["day"])) >= LIKELY_DAYS:
 		kept = {"state": state, "day": city.construction.day, "lines": describe_likely(city, good)}
 		_likely[good] = kept
 	return (kept["lines"] as Array).duplicate()
 
 const LIKELY_DAYS: int = 5
+static var in_passing: bool = false
 static var _likely: Dictionary = {}
 
 static func describe_likely(city: City, good: String) -> Array:

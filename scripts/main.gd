@@ -122,6 +122,13 @@ var town_lens: String = ""
 var city_walker_time: float = 0.0
 var world_calendar: Calendar = Calendar.new()
 var simulation_clock: SimulationClock = SimulationClock.new()
+# The day under way, a few parts a frame (DayRunner), and the days the clock has passed that are still to be lived.
+var day_runner: DayRunner = DayRunner.new()
+var days_owed: int = 0
+# What a frame gives to the day, and what it gives when the days fall behind; past the most owed, time runs slower instead.
+const DAY_MS_A_FRAME: float = 8.0
+const DAY_MS_WHEN_BEHIND: float = 16.0
+const MOST_DAYS_OWED: int = 3
 var building_placement: BuildingPlacement = BuildingPlacement.new(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, WOODCUTTER_TREE_RADIUS)
 var city_building_overlay: CityBuildingOverlay = CityBuildingOverlay.new(CITY_TILE_SIZE, TOP_BAR_HEIGHT, CITY_MAP_WIDTH, CITY_MAP_HEIGHT)
 
@@ -224,6 +231,7 @@ func start_replay() -> void:
 	# Nothing lives in the world before founding, so only the calendar has to catch up.
 	for _day in range(int(pending_replay["founding_days"])):
 		world_calendar.advance_day()
+	finish_day()
 	_ensure_regional_terrain()
 	var origin: Vector2i = pending_replay["origin"]
 	place_neighbourhood(origin + NEIGHBOURHOOD_SIZE / 2)
@@ -812,8 +820,11 @@ func _process(_delta: float):
 	if town_map_view != null:
 		town_map_view.set_shown(current_view == VIEW_CITY)
 		town_map_view.set_screen_rect(get_town_map_screen_rect())
-	if town_sidebar != null:
+	# Between days only: half a day's figures would flicker, and nothing on screen may look into a day under way.
+	if town_sidebar != null and day_runner.is_idle():
+		FocusedAppeal.in_passing = not simulation_clock.is_paused
 		sync_town_sidebar()
+		FocusedAppeal.in_passing = false
 	if terrain_build_task >= 0 and WorkerThreadPool.is_task_completed(terrain_build_task):
 		# The terrain finished building in the background: ready the regional view now, while the
 		# atlas is shown, rather than on the first zoom into it.
@@ -836,11 +847,12 @@ func _process(_delta: float):
 		if city_walker_time >= CITY_WALKER_CYCLE_SECONDS:
 			city_walker_time = fmod(city_walker_time, CITY_WALKER_CYCLE_SECONDS)
 
-	var days_to_advance: int = simulation_clock.advance_realtime(_delta)
-	for day_index in range(days_to_advance):
-		run_simulation_day()
-		if pause_for_new_decision():
-			break
+	days_owed = mini(days_owed + simulation_clock.advance_realtime(_delta), MOST_DAYS_OWED)
+	var began: int = Time.get_ticks_usec()
+	live_days(DAY_MS_WHEN_BEHIND if days_owed > 1 else DAY_MS_A_FRAME)
+	# A frame that has done a day's heavy step leaves the map's redrawing to the next.
+	if town_map_view != null:
+		town_map_view.is_frame_spent = Time.get_ticks_usec() - began > int(DAY_MS_A_FRAME * 1000.0)
 
 	if current_view == VIEW_REGION:
 		var mouse_pos: Vector2 = get_local_mouse_position()
@@ -850,7 +862,12 @@ func _process(_delta: float):
 			queue_redraw()
 	elif current_view == VIEW_CITY:
 		update_city_hovered_tile(get_local_mouse_position())
-		sync_town_map_view()
+		if day_runner.is_idle():
+			sync_town_map_view()
+		if town_map_view != null:
+			town_map_view.is_town_at_rest = day_runner.is_idle()
+			town_map_view.hovered_tile = city_hovered_tile
+			town_map_view.walker_time = city_walker_time
 		if hovered_tile != Vector2i(-1, -1):
 			hovered_tile = Vector2i(-1, -1)
 			queue_redraw()
@@ -860,6 +877,7 @@ func _process(_delta: float):
 		queue_redraw()
 
 func _input(event: InputEvent):
+	finish_day_before(event)
 	# The world map handles its own input.
 	if current_view == VIEW_WORLD:
 		return
@@ -2040,13 +2058,58 @@ func pause_for_new_decision() -> bool:
 		return true
 	return false
 
+# A whole day at once.
 func run_simulation_day():
-	world_calendar.advance_day()
+	finish_day()
+	begin_day()
+	finish_day()
 
+# As much of the day as fits in `ms` of this frame, and never past its end, so the panel and map see every day whole.
+# The same parts in the same order as a day lived at once, so a town comes out the same however its days were cut up.
+func live_days(ms: float) -> void:
+	if day_runner.is_idle():
+		if days_owed <= 0:
+			return
+		days_owed -= 1
+		begin_day()
+	day_runner.run(Time.get_ticks_usec() + int(ms * 1000.0))
+	if day_runner.is_idle() and pause_for_new_decision():
+		days_owed = 0
+
+# The rest of the day under way, before anything is saved or the player acts.
+func finish_day() -> void:
+	day_runner.run()
+
+func finish_day_before(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton or event is InputEventKey):
+		return
+	if town_sidebar != null:
+		town_sidebar.is_stale = true
+	if town_map_view != null and town_map_view.overlay_layer != null:
+		town_map_view.overlay_layer.is_stale = true
+	if day_runner.is_idle():
+		return
+	finish_day()
+	if pause_for_new_decision():
+		days_owed = 0
+
+func begin_day() -> void:
+	# The month's turn and the season's, if today begins one, come first (on_calendar_month_changed).
+	world_calendar.advance_day()
 	for city: City in cities:
-		if city.should_tick_simulation():
-			city.day_of_year = world_calendar.get_day_of_year()
-			city.tick()
+		day_runner.add([open_town_day.bind(city)])
+	day_runner.add([close_world_day])
+	if _save_is_due:
+		_save_is_due = false
+		day_runner.add([autosave_due.emit])
+
+func open_town_day(city: City) -> Array:
+	if not city.should_tick_simulation():
+		return []
+	city.day_of_year = world_calendar.get_day_of_year()
+	return city.get_day_parts()
+
+func close_world_day() -> void:
 	# A town of the player's newly in danger, that another could stand with, stops the clock wherever they are looking.
 	if RealmGuard.advance_day(get_town_places()) and auto_pause_decisions:
 		simulation_clock.pause()
@@ -2061,11 +2124,17 @@ func run_simulation_day():
 
 func on_calendar_month_changed(_calendar: Calendar):
 	for city_index in range(cities.size()):
-		var city: City = cities[city_index]
-		if city.should_tick_simulation():
-			city.advance_household_lifecycle_month(city_index)
+		day_runner.add([open_town_month.bind(cities[city_index], city_index)])
+	day_runner.add([turn_world_month, turn_realm_month])
+
+func open_town_month(city: City, city_index: int) -> Array:
+	return city.get_month_parts(city_index) if city.should_tick_simulation() else []
+
+func turn_world_month() -> void:
 	TownFront.advance_month(world_map_data, get_town_places(), world_calendar.get_elapsed_years(), world_calendar.current_month)
 	SisterTowns.advance_month(get_town_places(), world_calendar.current_month)
+
+func turn_realm_month() -> void:
 	hear_from_the_realm(Realm.advance_month(get_town_places()))
 	# Growing towns change size on the regional map; it is redrawn only while shown.
 	if current_view == VIEW_REGION:
@@ -2088,14 +2157,20 @@ func get_town_places() -> Array[Dictionary]:
 			places.append({"city": city, "position": regional_terrain.tile_center_to_world(city.global_site), "region": regional_terrain.region_id_at_tile(city.global_site)})
 	return places
 
+# Saved once the season's first day has been lived, never in the middle of one.
+var _save_is_due: bool = false
+
 func on_calendar_season_changed(calendar: Calendar):
+	_save_is_due = true
+	day_runner.add([turn_season.bind(calendar)])
+
+func turn_season(calendar: Calendar) -> void:
 	for city_index in range(cities.size()):
 		var city: City = cities[city_index]
 		if city.should_tick_simulation():
 			city.advance_household_birth_rolls_season(calendar, city_index)
 
 	print("Season changed: ", calendar.get_current_season(), " - Year ", calendar.current_year)
-	autosave_due.emit()
 
 func apply_trade_routes():
 	for route: TradeRoute in trade_routes:

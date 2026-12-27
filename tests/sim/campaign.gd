@@ -13,6 +13,8 @@ extends SceneTree
 #   --then=commune-5    the view it turns to, and the year
 #   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
 #   --flows             what the first town's stores gained and lost each year, by cause
+#   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City)
+#   --work              each month, who works at what in the first town, what food it brings and what the town eats
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
@@ -38,6 +40,8 @@ var kept_out: Dictionary = {}
 var watch_flows: bool = false
 var flows_before: Dictionary = {}
 var watch_wood: bool = false
+var watch_work: bool = false
+var left_out: PackedStringArray = []
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -69,6 +73,8 @@ func run() -> void:
 			"--without": without = value.split(",")
 			"--wood": watch_wood = true
 			"--flows": watch_flows = true
+			"--work": watch_work = true
+			"--no": left_out = value.split(",")
 	if view == "":
 		view = ROADS[road]
 	if view != "":
@@ -125,6 +131,8 @@ func settle_in(world_seed: int) -> bool:
 		if main.get_player_city() == null:
 			continue
 		var town: City = main.get_player_city()
+		for rule: String in left_out:
+			town.set(rule, false)
 		if style_name != "":
 			Playstyles.found(town, get_style(town))
 		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
@@ -192,6 +200,8 @@ func live(world_seed: int) -> void:
 			by_season.append([pauses_this_season, acts_this_season])
 			pauses_this_season = 0
 			acts_this_season = 0
+		if watch_work and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and not towns[0].households.is_empty():
+			report_work(towns[0], day)
 		if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 2:
 			for town: City in towns:
 				if not town.households.is_empty():
@@ -211,6 +221,21 @@ func live(world_seed: int) -> void:
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
 	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+
+# One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
+func report_work(town: City, day: int) -> void:
+	var work: Dictionary = {}
+	var food: Array[String] = []
+	for household: Household in town.households:
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		var named: String = "none" if holding == null else BuildingTiers.get_base_type(holding.type) + (".h" if holding.is_tier0() else "")
+		work[named] = int(work.get(named, 0)) + 1
+		if holding != null and FamilyInitiative.get_activity(holding.type) == TownInfluence.ACTIVITY_FOOD:
+			food.append("%.1f" % FamilyInitiative.get_building_output(town, holding))
+	var larders: int = 0
+	for household: Household in town.households:
+		larders += household.larder
+	print("[CAMP] WORK y%.1f %d people, %d families, eats %.1f a day; store %d, larders %d; ahead %.2f; %s; food work brings %s; hungry %d" % [day / 360.0, town.get_total_population(), town.households.size(), town.get_food_consumption_for_population(town.get_total_population()), int(town.resources["food"]), larders, FamilyInitiative.get_food_coverage(town), JSON.stringify(work), " ".join(food), town.households.filter(func(h: Household) -> bool: return h.short_today).size()])
 
 func get_towns() -> Array[City]:
 	var towns: Array[City] = []

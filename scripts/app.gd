@@ -101,6 +101,7 @@ func replay_start() -> void:
 	var state: Dictionary = {}
 	if game != null:
 		autosave()
+		game.finish_day()
 		state = GameState.capture(game)
 	elif not store.latest().is_empty():
 		state = store.read_state(store.latest()["path"])
@@ -206,6 +207,7 @@ func quit() -> void:
 # --- Saving --------------------------------------------------------------------------------------
 
 func write_save(slot_name: String) -> Error:
+	game.finish_day()
 	return store.write(slot_name, GameState.describe(game, slot_name), GameState.capture(game))
 
 # Only a game that has gone beyond the atlas has anything worth resuming.
