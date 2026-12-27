@@ -387,3 +387,12 @@ Hunger, deaths and trust are reported beside it. Easy land staying easy is allow
 3. The town left alone was the smaller in 23 of 24. In world 259, a poor site, it had 48 people against the careful player's 37.
 
 **What this doesn't show.** Line 3 also says careless play is "worse still", which can be read as worse than no leader. It isn't: a careless realm was bigger than the town left alone in 21 of 24, because even a careless leader founds other towns. Its first town was the smaller in only 8 of 24, though its families went hungry slightly more. And these are eight-year games on one road; the line asks for ten years on 60 sites (worlds 101 to 160, still untouched).
+
+**That game no longer exists.** Looking at the same 72 games by year showed 16 towns by year 8 in a careful realm, growing by half a year. Every new town drew its own families out of nowhere, so founding villages beat growing one, and most of the 51% was village-founding. Changed the same day:
+- A realm's towns share the people on the roads: together they draw as the number of towns to the power 0.4 (two draw a third more than one, sixteen three times as many). A daughter town begins half known by its mother's name, with nobody on the way.
+- A name tells more: nobody sets out below 35, and each point above is a quarter of a family a year.
+- A scripted ruler levies at most once a year what nobody starves for.
+
+On used worlds 161 to 172 a careful realm then had 391 people in 10 towns, a careless one 290 in 7, hungry on 0.16% of days against 1.60%; careful was bigger in 7 of 12. A careful first town took in 4.8 families a year and a careless one 3.0. One of the five losses is a merchant lord over people of the old rites, who dislike most of what that lord does: the more it acts, the worse its name. That is meant.
+
+**The mark, set before any run:** the same three as above, on worlds 275 to 298, unused, at the commit that holds this line.
