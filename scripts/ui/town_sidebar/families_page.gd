@@ -97,7 +97,9 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 static func get_pressing(city: City, household: Household, wants: String) -> String:
 	if HouseholdMigration.is_considering_departure(household):
 		return "Thinking of leaving: its hardship is near what it will endure"
-	if household.housing_status == Household.RESIDENCE_UNSHELTERED or FamilyDevelopment.is_home_site_blocked(city, household):
+	if FamilyDevelopment.is_home_site_blocked(city, household):
+		return "Cannot build a home: " + household.home_site_obstacle
+	if household.housing_status == Household.RESIDENCE_UNSHELTERED:
 		return "Home: " + describe_home(city, household)
 	if wants != "":
 		return "Wants " + wants

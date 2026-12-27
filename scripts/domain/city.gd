@@ -139,6 +139,8 @@ var guide: Dictionary = {}
 var record: Dictionary = {}
 # Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.
 var settlers_chest: Dictionary = {}
+# The quarters opened beyond the first ground, and who lives there (TownQuarters): empty while they are off.
+var quarters: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -466,6 +468,7 @@ func advance_household_lifecycle_month(city_index: int = 0):
 	recalculate_household_succession_pressures(city_index)
 	advance_work_succession_vacancies(city_index)
 	HouseholdMigrationScript.advance_month(self, city_index)
+	QuarterLife.advance_month(self)
 	update_shelter_counts()
 	update_worker_counts()
 
@@ -507,10 +510,14 @@ func advance_new_family_formation_month(city_index: int = 0):
 		log_household_lifecycle_event(city_index, household.id, "NewFamilyFormationAttempted", "adult_children=" + str(household.adult_children) + " partner=" + partner_text)
 		var house_id: int = find_empty_house_building_id()
 		if house_id < 0:
+			TownQuarters.note_waiting(self)
+		if house_id < 0 and not TownQuarters.is_open(self):
 			log_household_lifecycle_event(city_index, household.id, "NewFamilyFormationBlocked", "reason=no_empty_house adult_children=" + str(household.adult_children))
 			return
 
 		form_family_by_marriage(household, partner, house_id, city_index)
+		if house_id < 0:
+			TownQuarters.settle(self, households.back())
 		married_this_month.append(household.id)
 		if partner != null:
 			married_this_month.append(partner.id)

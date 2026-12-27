@@ -1,0 +1,584 @@
+class_name QuarterLife
+extends RefCounted
+
+# A month in the quarters (TownQuarters; docs/CITY_QUARTERS.md): families work, pay the town's part, deal with each other
+# and with the core, eat, warm themselves, build, marry, bear children, change work, leave and arrive. Each cohort lives
+# by its own stores and luck. Rates are the core's, so moving a family out of the core changes nothing but its address.
+# Every draw comes from the town's seed and the month, so a loaded game goes on as the first would have.
+
+const BOUGHT: Array[String] = ["food", "wood", "tools", "clothing", "wares"]
+const DURATIONS: Array[int] = [Household.NEWLYWED_MONTHS_TO_YOUNG_FAMILY, Household.YOUNG_FAMILY_MONTHS_TO_ESTABLISHED, Household.ESTABLISHED_MONTHS_TO_MATURE, Household.MATURE_MONTHS_TO_OLD_COUPLE]
+const BIRTHS: Array[int] = [Household.BIRTH_CHANCE_NEWLYWED, Household.BIRTH_CHANCE_YOUNG_FAMILY, Household.BIRTH_CHANCE_ESTABLISHED_FAMILY, Household.BIRTH_CHANCE_MATURE_FAMILY]
+const OLD: int = 4
+const FED: float = 0.9
+
+static func advance_month(city: City) -> void:
+	if not TownQuarters.is_on(city):
+		return
+	var month: int = int(city.resources.get("migration_month_index", 0))
+	if month % 12 == 0:
+		city.quarters["waiting"] = 0
+	if not TownQuarters.is_open(city):
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), month, "quarters"])
+	var tale: Dictionary = {"born": 0, "died": 0, "wed": 0, "came": 0, "families_came": 0, "left": 0, "families_left": 0, "moved": 0, "homes": 0, "made": {}, "used": {}, "spoiled": 0.0}
+	var hauls: Dictionary = get_hauls(city)
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			work(city, quarter, livelihood, hauls, tale)
+	deal(city)
+	trade_with_core(city)
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			live(city, quarter["cohorts"][livelihood], tale)
+		raise_homes(quarter, rng, tale)
+		for livelihood: String in quarter["cohorts"]:
+			grow(quarter, quarter["cohorts"][livelihood], rng, tale)
+			bury(quarter["cohorts"][livelihood], rng, tale)
+			leave(city, quarter["cohorts"][livelihood], rng, tale)
+		change_work(city, quarter, hauls, rng, tale)
+	arrive(city, hauls, rng, tale)
+	city.quarters["last"] = tale
+
+static func note(tale: Dictionary, table: String, good: String, amount: float) -> void:
+	tale[table][good] = float((tale[table] as Dictionary).get(good, 0.0)) + amount
+
+static func get_cohorts(city: City) -> Array:
+	var all: Array = []
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			if TownQuarters.count_families(quarter["cohorts"][livelihood]) > 0:
+				all.append(quarter["cohorts"][livelihood])
+	return all
+
+# --- Work -------------------------------------------------------------------------------------------
+
+static func get_workers(cohort: Dictionary) -> float:
+	return maxf(0.0, float(TownQuarters.count_families(cohort)) - float(cohort["lost"]) * 0.5) * EconomyBalance.QUARTER_AT_WORK
+
+# What is left of a load from each side and kind of ground once it is home: the more families work a side, the further
+# out the last of them go.
+static func get_hauls(city: City) -> Dictionary:
+	var at_work: Dictionary = {}
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			if EconomyBalance.QUARTER_GROUND.has(livelihood):
+				var key: String = "%s_%s" % [quarter["side"], livelihood]
+				at_work[key] = float(at_work.get(key, 0.0)) + get_workers(quarter["cohorts"][livelihood])
+	var hauls: Dictionary = {}
+	for side: String in TownQuarters.SIDES:
+		var ground: Dictionary = TownQuarters.get_ground(city, side)
+		for livelihood: String in EconomyBalance.QUARTER_GROUND:
+			hauls["%s_%s" % [side, livelihood]] = get_haul(float(ground[livelihood]), livelihood, float(at_work.get("%s_%s" % [side, livelihood], 0.0)), ground["river"])
+	return hauls
+
+static func get_haul(part: float, livelihood: String, workers: float, by_water: bool) -> float:
+	if part <= 0.005:
+		return 0.0
+	# A side is a quarter circle; the families working it fill it outward from the town.
+	var reach: float = sqrt(4.0 * workers / (PI * part * float(EconomyBalance.QUARTER_GROUND[livelihood])))
+	var lost: float = reach * 2.0 / 3.0 * (EconomyBalance.QUARTER_HAUL_WATER if by_water else EconomyBalance.QUARTER_HAUL_CART)
+	return 1.0 - minf(lost, EconomyBalance.QUARTER_HAUL_MOST)
+
+static func get_haul_for(quarter: Dictionary, livelihood: String, hauls: Dictionary) -> float:
+	return float(hauls.get("%s_%s" % [quarter["side"], livelihood], 1.0))
+
+static func get_price(city: City, good: String) -> float:
+	return float((city.quarters["prices"] as Dictionary).get(good, EconomyBalance.QUARTER_WORTH.get(good, 1.0)))
+
+# What a family at a livelihood here would clear in a month, in food, at today's prices.
+static func get_prospect(city: City, quarter: Dictionary, livelihood: String, hauls: Dictionary) -> float:
+	var worth: float = get_price(city, EconomyBalance.QUARTER_MAKES[livelihood]) - float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0)) * get_price(city, "wood")
+	return maxf(0.0, float(EconomyBalance.QUARTER_YIELD[livelihood]) / 12.0 * EconomyBalance.QUARTER_AT_WORK * get_haul_for(quarter, livelihood, hauls) * worth)
+
+static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dictionary, tale: Dictionary) -> void:
+	var cohort: Dictionary = quarter["cohorts"][livelihood]
+	var families: int = TownQuarters.count_families(cohort)
+	if families == 0:
+		return
+	var skill: float = clampf(float(cohort["skill"]) / float(families), 0.0, 1.0)
+	var made: float = get_workers(cohort) * float(EconomyBalance.QUARTER_YIELD[livelihood]) / 12.0 * get_haul_for(quarter, livelihood, hauls) * (0.9 + 0.2 * skill)
+	if TownWeather.is_on(city) and livelihood == "fields":
+		made *= TownWeather.get_crop_factor(city, false)
+	# Work without a sound tool goes slower, and a hungry family works less.
+	made *= 1.0 if TownQuarters.get_goods(cohort, "tools") > 0.0 or livelihood == "tools" else 0.7
+	made *= 1.0 if int(cohort["hungry"]) == 0 else 0.8
+	var wood_each: float = float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0))
+	if wood_each > 0.0:
+		made = minf(made, TownQuarters.get_goods(cohort, "wood") / wood_each)
+		TownQuarters.add_goods(cohort, "wood", -made * wood_each)
+		note(tale, "used", "wood", made * wood_each)
+	var good: String = EconomyBalance.QUARTER_MAKES[livelihood]
+	note(tale, "made", good, made)
+	var dues: float = made * TownCompact.get_rate(city, good) * EconomyBalance.QUARTER_DUES
+	TownQuarters.add_goods(cohort, good, made - dues)
+	city.quarters["chest"][good] = float((city.quarters["chest"] as Dictionary).get(good, 0.0)) + dues
+	cohort["skill"] = float(cohort["skill"]) + (1.0 - skill) * 0.02 * float(families)
+	cohort["income"] = lerpf(float(cohort["income"]), made * get_price(city, good) / float(families), 0.25)
+
+# --- Dealing ----------------------------------------------------------------------------------------
+
+# What a cohort uses of a good in a month.
+static func get_use(city: City, cohort: Dictionary, good: String) -> float:
+	var families: float = float(TownQuarters.count_families(cohort))
+	match good:
+		"food":
+			return float(TownQuarters.count_people(cohort)) * float(Calendar.DAYS_PER_MONTH) / float(City.FOOD_PER_POPULATION_DIVISOR)
+		"wood":
+			return float(TownQuarters.count_people(cohort)) * EconomyBalance.FUEL_PER_PERSON_DAY * float(Calendar.DAYS_PER_MONTH) * get_cold(city)
+		"tools":
+			return families * EconomyBalance.QUARTER_TOOLS_WORN / 12.0
+		"clothing":
+			return families * EconomyBalance.QUARTER_CLOTH_WORN / 12.0
+		"wares":
+			return families * EconomyBalance.QUARTER_WARES_USED / 12.0
+	return 0.0
+
+static func get_cold(city: City) -> float:
+	return TownFuel.get_coldness(city, city.get_season_index()) if TownFuel.is_on(city) else 0.0
+
+# Stores are laid in for the year's middle cold, not this month's.
+static func get_wanted(city: City, cohort: Dictionary, good: String, livelihood_wood: float) -> float:
+	var use: float = get_use(city, cohort, good)
+	if good == "wood":
+		var cold: float = 0.0
+		if TownFuel.is_on(city):
+			for season: int in 4:
+				cold += TownFuel.get_coldness(city, season) / 4.0
+		use = float(TownQuarters.count_people(cohort)) * EconomyBalance.FUEL_PER_PERSON_DAY * float(Calendar.DAYS_PER_MONTH) * maxf(cold, get_cold(city)) + livelihood_wood
+	return use * float(EconomyBalance.QUARTER_HOLDS_MONTHS[good])
+
+static func get_wood_for_work(quarter_cohorts: Dictionary, livelihood: String) -> float:
+	return get_workers(quarter_cohorts[livelihood]) * float(EconomyBalance.QUARTER_YIELD[livelihood]) / 12.0 * float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0))
+
+# One market for the quarters. Everyone sells what they hold beyond their own needs. A family pays from its purse and
+# can owe for food, wood and tools, up to a limit, so what one buys another has sold. Comforts are for those in credit.
+static func deal(city: City) -> void:
+	var rows: Array = []
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			var cohort: Dictionary = quarter["cohorts"][livelihood]
+			if TownQuarters.count_families(cohort) == 0:
+				continue
+			var wanted: Dictionary = {}
+			for good: String in BOUGHT:
+				wanted[good] = get_wanted(city, cohort, good, get_wood_for_work(quarter["cohorts"], livelihood))
+			rows.append({"cohort": cohort, "wanted": wanted, "credit": get_use(city, cohort, "food") * EconomyBalance.QUARTER_CREDIT_MONTHS})
+	for good: String in BOUGHT:
+		var offered: float = 0.0
+		var asked: float = 0.0
+		for row: Dictionary in rows:
+			var over: float = TownQuarters.get_goods(row["cohort"], good) - float(row["wanted"][good])
+			offered += maxf(0.0, over)
+			asked += maxf(0.0, -over)
+		if offered + asked > 0.01:
+			var pull: float = pow((asked + 0.01) / (offered + 0.01), 0.3)
+			var worth: float = float(EconomyBalance.QUARTER_WORTH[good])
+			city.quarters["prices"][good] = clampf(get_price(city, good) * clampf(pull, 1.0 - EconomyBalance.QUARTER_PRICE_STEP, 1.0 + EconomyBalance.QUARTER_PRICE_STEP), worth / EconomyBalance.QUARTER_PRICE_RANGE, worth * EconomyBalance.QUARTER_PRICE_RANGE)
+	# What is earned by selling in one round is spent in the next.
+	for round_index: int in 4:
+		for good: String in BOUGHT:
+			clear(rows, good, get_price(city, good))
+
+static func clear(rows: Array, good: String, price: float) -> void:
+	var offered: float = 0.0
+	var asked: float = 0.0
+	var claims: Array[float] = []
+	for row: Dictionary in rows:
+		var cohort: Dictionary = row["cohort"]
+		var over: float = TownQuarters.get_goods(cohort, good) - float(row["wanted"][good])
+		var can_pay: float = float(cohort["purse"]) * EconomyBalance.QUARTER_SPENDS if good == "wares" else float(cohort["purse"]) + float(row["credit"])
+		var claim: float = minf(maxf(0.0, -over), maxf(0.0, can_pay) / price)
+		claims.append(claim)
+		offered += maxf(0.0, over)
+		asked += claim
+	var dealt: float = minf(offered, asked)
+	if dealt <= 0.0001:
+		return
+	for index: int in rows.size():
+		var cohort: Dictionary = rows[index]["cohort"]
+		var over: float = maxf(0.0, TownQuarters.get_goods(cohort, good) - float(rows[index]["wanted"][good]))
+		var change: float = claims[index] / asked * dealt - over / offered * dealt
+		TownQuarters.add_goods(cohort, good, change)
+		cohort["purse"] = float(cohort["purse"]) - change * price
+
+# The core's families barter for what they still want from the quarters, and pay with what they have to spare.
+static func trade_with_core(city: City) -> void:
+	if not TownMarket.is_on(city):
+		return
+	var cohorts: Array = get_cohorts(city)
+	var spare: Dictionary = {}
+	for good: String in ["food", "wood", "tools", "clothing"]:
+		spare[good] = 0.0
+		for cohort: Dictionary in cohorts:
+			spare[good] += maxf(0.0, TownQuarters.get_goods(cohort, good) - get_use(city, cohort, good))
+	for household: Household in city.households:
+		var offers: Dictionary = TownMarket.get_offers(city, household)
+		var wants: Dictionary = TownMarket.get_wants(city, household)
+		for good: String in spare:
+			var amount: int = int(minf(float(wants.get(good, 0)), float(spare[good])))
+			var price: float = get_price(city, good)
+			var paid: Dictionary = {}
+			var due: float = float(amount) * price
+			for other: String in offers:
+				if due <= 0.0 or spare.has(other) and int(wants.get(other, 0)) > 0 or other == good:
+					continue
+				var each: float = TownMarket.get_base_price(other)
+				var given: int = mini(int(offers[other]), int(ceil(due / maxf(0.01, each))))
+				if given > 0:
+					paid[other] = given
+					due -= float(given) * each
+			if due > 0.0:
+				amount = int(float(amount) - due / price)
+			if amount <= 0:
+				continue
+			for other: String in paid:
+				offers[other] = int(offers[other]) - int(paid[other])
+				TownLedger.set_share(household, other, TownLedger.get_share(household, other) - int(paid[other]))
+				city.remove_resource(other, int(paid[other]), "to the quarters")
+			take_from(city, cohorts, good, float(amount), float(spare[good]), paid)
+			spare[good] = float(spare[good]) - float(amount)
+			city.add_resource(good, amount, "from the quarters")
+			TownLedger.set_share(household, good, TownLedger.get_share(household, good) + amount)
+
+static func take_from(city: City, cohorts: Array, good: String, amount: float, spare: float, paid: Dictionary) -> void:
+	for cohort: Dictionary in cohorts:
+		var part: float = maxf(0.0, TownQuarters.get_goods(cohort, good) - get_use(city, cohort, good)) / spare
+		if part <= 0.0:
+			continue
+		TownQuarters.add_goods(cohort, good, -amount * part)
+		for other: String in paid:
+			TownQuarters.add_goods(cohort, other, float(paid[other]) * part)
+
+# --- Living -----------------------------------------------------------------------------------------
+
+static func live(city: City, cohort: Dictionary, tale: Dictionary) -> void:
+	var families: int = TownQuarters.count_families(cohort)
+	if families == 0:
+		return
+	var met: Dictionary = {}
+	for good: String in BOUGHT:
+		var need: float = get_use(city, cohort, good)
+		if need <= 0.0:
+			met[good] = 1.0
+			continue
+		var used: float = minf(need, TownQuarters.get_goods(cohort, good))
+		TownQuarters.add_goods(cohort, good, -used)
+		# The town's chest feeds and warms those who can't.
+		if used < need and good in ["food", "wood"]:
+			var given: float = minf(need - used, float((city.quarters["chest"] as Dictionary).get(good, 0.0)))
+			city.quarters["chest"][good] = float((city.quarters["chest"] as Dictionary).get(good, 0.0)) - given
+			used += given
+		note(tale, "used", good, used)
+		met[good] = used / need
+	# What came with a family from the core and has no market here is worn out in the home.
+	for good: String in cohort["goods"].keys():
+		if not BOUGHT.has(good) and good != "stone_blocks":
+			var worn: float = TownQuarters.get_goods(cohort, good) * 0.1
+			TownQuarters.add_goods(cohort, good, -worn)
+			note(tale, "used", good, worn)
+	var spoiled: float = TownQuarters.get_goods(cohort, "food") * EconomyBalance.QUARTER_SPOILS
+	TownQuarters.add_goods(cohort, "food", -spoiled)
+	tale["spoiled"] = float(tale["spoiled"]) + spoiled
+	cohort["hungry"] = int(cohort["hungry"]) + 1 if float(met["food"]) < FED else 0
+	cohort["cold"] = int(cohort["cold"]) + 1 if float(met["wood"]) < FED else 0
+	var hardship: float = float(HouseholdMigration.HARDSHIP_SHORTAGE_POINTS) * clampf((1.0 - float(met["food"])) * 3.0, 0.0, 1.0) + float(EconomyBalance.COLD_HARDSHIP_POINTS) * clampf((1.0 - float(met["wood"])) * 3.0, 0.0, 1.0)
+	if hardship <= 0.0:
+		hardship = -float(HouseholdMigration.HARDSHIP_RECOVERY_POINTS)
+	cohort["hardship"] = maxf(0.0, float(cohort["hardship"]) + hardship * float(families))
+	var reached: float = 0.0
+	if float(met["food"]) >= FED and float(met["wood"]) >= FED:
+		reached = 1.0 if float(met["tools"]) >= FED and float(met["clothing"]) >= FED else 0.5
+		reached += 1.0 if reached == 1.0 and float(met["wares"]) >= FED else 0.0
+	cohort["rung"] = lerpf(float(cohort["rung"]), reached * float(families), 0.06)
+
+static func raise_homes(quarter: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var families: int = int(TownQuarters.count_quarter(quarter)["families"])
+	var homeless: int = families - int(quarter["homes"])
+	if homeless <= 0:
+		return
+	var building: int = TownQuarters.draw(rng, homeless, EconomyBalance.QUARTER_HOMES_A_MONTH)
+	for livelihood: String in quarter["cohorts"]:
+		var cohort: Dictionary = quarter["cohorts"][livelihood]
+		var raised: int = mini(mini(building, TownQuarters.count_families(cohort)), int(TownQuarters.get_goods(cohort, "wood") / EconomyBalance.QUARTER_HOME_WOOD))
+		if raised <= 0:
+			continue
+		building -= raised
+		quarter["homes"] = int(quarter["homes"]) + raised
+		tale["homes"] = int(tale["homes"]) + raised
+		TownQuarters.add_goods(cohort, "wood", -float(raised) * EconomyBalance.QUARTER_HOME_WOOD)
+		note(tale, "used", "wood", float(raised) * EconomyBalance.QUARTER_HOME_WOOD)
+
+# --- Growing ----------------------------------------------------------------------------------------
+
+static func grow(quarter: Dictionary, cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	if TownQuarters.count_families(cohort) == 0:
+		return
+	bear(quarter, cohort, rng, tale)
+	wed(cohort, rng, tale)
+	age(cohort, rng)
+
+static func bear(quarter: Dictionary, cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	if int(cohort["hungry"]) > 0:
+		return
+	var families: int = int(TownQuarters.count_quarter(quarter)["families"])
+	var housed: float = clampf(float(quarter["homes"]) / float(maxi(1, families)), 0.0, 1.0)
+	var bonus: int = City.BIRTH_FOOD_SURPLUS_BONUS + (City.BIRTH_HOUSING_HEADROOM_BONUS if int(quarter["homes"]) > families else 0)
+	for index: int in BIRTHS.size():
+		var stage: Array = cohort["stages"][index]
+		var here: int = int(stage[TownQuarters.FAMILIES])
+		if here == 0:
+			continue
+		# No family bears while two are small or four are at home.
+		var free: float = have_fewer(float(stage[TownQuarters.YOUNG]) / here, 2) * have_fewer(float(int(stage[TownQuarters.YOUNG]) + int(stage[TownQuarters.OLDER]) + int(stage[TownQuarters.GROWN])) / here, 4)
+		var born: int = TownQuarters.draw(rng, here, float(BIRTHS[index] + bonus) / 300.0 * free * housed)
+		stage[TownQuarters.YOUNG] = int(stage[TownQuarters.YOUNG]) + born
+		tale["born"] = int(tale["born"]) + born
+
+# The part of families with fewer than so many children, when they have this many on average.
+static func have_fewer(mean: float, limit: int) -> float:
+	var term: float = exp(-mean)
+	var sum: float = 0.0
+	for count: int in limit:
+		sum += term
+		term *= mean / float(count + 1)
+	return sum
+
+# Grown children pair off; one left over may bring a partner home from outside. The new family takes up its parents' work.
+static func wed(cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var grown: int = 0
+	for stage: Array in cohort["stages"]:
+		grown += int(stage[TownQuarters.GROWN])
+	if grown == 0:
+		return
+	var ready: int = TownQuarters.draw(rng, grown, EconomyBalance.QUARTER_WEDS)
+	var couples: int = ready / 2
+	var outsiders: int = TownQuarters.draw(rng, grown - couples * 2, EconomyBalance.QUARTER_WEDS_OUTSIDER)
+	if couples + outsiders == 0:
+		return
+	var before: int = TownQuarters.count_families(cohort)
+	var going: int = couples * 2 + outsiders
+	var pool: int = grown
+	for stage: Array in cohort["stages"]:
+		var here: int = int(stage[TownQuarters.GROWN])
+		var taken: int = going if pool == here else clampi(TownQuarters.draw(rng, going, float(here) / float(maxi(1, pool))), maxi(0, going - (pool - here)), mini(here, going))
+		stage[TownQuarters.GROWN] = here - taken
+		pool -= here
+		going -= taken
+	var fresh: int = couples + outsiders
+	cohort["stages"][0][TownQuarters.FAMILIES] = int(cohort["stages"][0][TownQuarters.FAMILIES]) + fresh
+	tale["wed"] = int(tale["wed"]) + fresh
+	tale["came"] = int(tale["came"]) + outsiders
+	take_after(cohort, before, fresh, rng)
+
+# New families hold what the families there hold, in the same measure, and learn their work.
+static func take_after(cohort: Dictionary, before: int, fresh: int, rng: RandomNumberGenerator) -> void:
+	if before <= 0:
+		return
+	for sum: String in ["trust", "rung"]:
+		cohort[sum] = float(cohort[sum]) * float(before + fresh) / float(before)
+	cohort["skill"] = float(cohort["skill"]) * (1.0 + 0.5 * float(fresh) / float(before))
+	for value: String in cohort["values"].keys():
+		cohort["values"][value] = int(cohort["values"][value]) + TownQuarters.draw(rng, fresh, float(cohort["values"][value]) / float(before))
+	var left: int = fresh
+	var pool: int = before
+	for calling: String in cohort["callings"].keys():
+		var here: int = int(cohort["callings"][calling])
+		var taken: int = left if pool <= here else TownQuarters.draw(rng, left, float(here) / float(pool))
+		pool -= here
+		left -= taken
+		cohort["callings"][calling] = here + taken
+
+# Each month some at every stage of life pass to the next, and their children are a step older for it.
+static func age(cohort: Dictionary, rng: RandomNumberGenerator) -> void:
+	var old: Array = cohort["stages"][OLD]
+	var last: int = TownQuarters.draw(rng, int(old[TownQuarters.OLDER]), 1.0 / float(Household.CHILD_COHORT_AGING_MONTHS))
+	old[TownQuarters.OLDER] = int(old[TownQuarters.OLDER]) - last
+	old[TownQuarters.GROWN] = int(old[TownQuarters.GROWN]) + last
+	for index: int in range(DURATIONS.size() - 1, -1, -1):
+		var from: Array = cohort["stages"][index]
+		var to: Array = cohort["stages"][index + 1]
+		var here: int = int(from[TownQuarters.FAMILIES])
+		var passing: int = TownQuarters.draw(rng, here, 1.0 / float(DURATIONS[index]))
+		if passing == 0:
+			continue
+		var children: Array[int] = [0, 0, 0, 0]
+		for column: int in [TownQuarters.YOUNG, TownQuarters.OLDER, TownQuarters.GROWN]:
+			children[column] = int(from[column]) if passing == here else TownQuarters.draw(rng, int(from[column]), float(passing) / float(here))
+			from[column] = int(from[column]) - children[column]
+		from[TownQuarters.FAMILIES] = here - passing
+		to[TownQuarters.FAMILIES] = int(to[TownQuarters.FAMILIES]) + passing
+		if index == 0:
+			for column: int in [TownQuarters.YOUNG, TownQuarters.OLDER, TownQuarters.GROWN]:
+				to[column] = int(to[column]) + children[column]
+			continue
+		to[TownQuarters.OLDER] = int(to[TownQuarters.OLDER]) + children[TownQuarters.YOUNG]
+		to[TownQuarters.GROWN] = int(to[TownQuarters.GROWN]) + children[TownQuarters.OLDER] + children[TownQuarters.GROWN]
+
+# --- Dying, leaving, coming -------------------------------------------------------------------------
+
+static func bury(cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var families: int = TownQuarters.count_families(cohort)
+	if families == 0:
+		return
+	# Long hunger or cold kills, the smallest first, as in the core (HouseholdMortality).
+	var bad: int = maxi(int(cohort["hungry"]), int(cohort["cold"]))
+	if bad > EconomyBalance.HARDSHIP_SUSTAINED_MONTHS:
+		var risk: float = minf(EconomyBalance.HARDSHIP_DEATH_CHANCE_MAX, EconomyBalance.HARDSHIP_DEATH_CHANCE_PER_MONTH * float(bad - EconomyBalance.HARDSHIP_SUSTAINED_MONTHS))
+		var deaths: int = TownQuarters.draw(rng, families, risk)
+		tale["died"] = int(tale["died"]) + deaths
+		for column: int in [TownQuarters.YOUNG, TownQuarters.OLDER, TownQuarters.GROWN]:
+			for stage: Array in cohort["stages"]:
+				var taken: int = mini(deaths, int(stage[column]))
+				stage[column] = int(stage[column]) - taken
+				deaths -= taken
+		cohort["lost"] = int(cohort["lost"]) + deaths
+		# A couple's worth of the lost is a family ended.
+		var ended: int = maxi(0, int(cohort["lost"]) - families)
+		if ended > 0:
+			end_families(cohort, TownQuarters.split(cohort, mini(ended, families), rng), 2 * mini(ended, families), tale)
+	var old: Array = cohort["stages"][OLD]
+	if int(old[TownQuarters.FAMILIES]) > 0:
+		var alone: float = exp(-float(old[TownQuarters.GROWN]) / float(old[TownQuarters.FAMILIES]))
+		var passing: int = TownQuarters.draw(rng, int(old[TownQuarters.FAMILIES]), EconomyBalance.QUARTER_OLD_END * alone)
+		if passing > 0:
+			end_families(cohort, TownQuarters.split(cohort, passing, rng, OLD), -1, tale)
+
+# Families that have come to an end: what they had and any child left go to the neighbours they lived among. `lost` is
+# how many of their adults were already counted dead, or -1 to bury them now.
+static func end_families(cohort: Dictionary, part: Dictionary, lost: int, tale: Dictionary) -> void:
+	var adults: int = TownQuarters.count_families(part) * 2 - int(part["lost"])
+	if lost >= 0:
+		# The dead are already in the tale; their places in the count go with the couples.
+		cohort["lost"] = maxi(0, int(cohort["lost"]) - adults)
+	else:
+		tale["died"] = int(tale["died"]) + adults
+	var left: Dictionary = TownQuarters.make_cohort()
+	left["goods"] = part["goods"]
+	left["purse"] = part["purse"]
+	var home: int = 3
+	if TownQuarters.count_families(cohort) == 0:
+		tale["left"] = int(tale["left"]) + TownQuarters.count_children(part)
+	else:
+		for stage: Array in part["stages"]:
+			for column: int in [TownQuarters.YOUNG, TownQuarters.OLDER, TownQuarters.GROWN]:
+				left["stages"][home][column] = int(left["stages"][home][column]) + int(stage[column])
+	TownQuarters.merge(cohort, left)
+
+static func leave(_city: City, cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var families: int = TownQuarters.count_families(cohort)
+	if families == 0 or int(cohort["hungry"]) + int(cohort["cold"]) == 0:
+		return
+	var over: float = float(cohort["hardship"]) / float(families) - EconomyBalance.QUARTER_BEARS
+	var going: int = TownQuarters.draw(rng, families, over * EconomyBalance.QUARTER_LEAVES)
+	if going <= 0:
+		return
+	var part: Dictionary = TownQuarters.split(cohort, going, rng)
+	tale["families_left"] = int(tale["families_left"]) + going
+	tale["left"] = int(tale["left"]) + TownQuarters.count_people(part)
+	# Debts and money owed stay behind with those who dealt with them, so the town's purses still balance.
+	cohort["purse"] = float(cohort["purse"]) + float(part["purse"])
+
+static func change_work(city: City, quarter: Dictionary, hauls: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var prospects: Dictionary = {}
+	var best: float = 0.0
+	for livelihood: String in TownQuarters.LIVELIHOODS:
+		prospects[livelihood] = get_prospect(city, quarter, livelihood, hauls)
+		best = maxf(best, float(prospects[livelihood]))
+	if best <= 0.0:
+		return
+	var going: Array = []
+	for livelihood: String in quarter["cohorts"]:
+		var cohort: Dictionary = quarter["cohorts"][livelihood]
+		var families: int = TownQuarters.count_families(cohort)
+		if families == 0:
+			continue
+		var gap: float = 1.0 - float(prospects[livelihood]) / best
+		var movers: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_MOVES * gap)
+		for index: int in movers:
+			going.append(livelihood)
+	# In a city they move in companies, a few to each better work.
+	var by_move: Dictionary = {}
+	for from: String in going:
+		var to: String = pick(quarter, prospects, float(prospects[from]), rng, quarter["cohorts"][from])
+		if to != "" and to != from:
+			var key: String = "%s>%s" % [from, to]
+			by_move[key] = int(by_move.get(key, 0)) + 1
+	for key: String in by_move:
+		var from: Dictionary = quarter["cohorts"][key.get_slice(">", 0)]
+		var part: Dictionary = TownQuarters.split(from, int(by_move[key]), rng)
+		part["skill"] = float(part["skill"]) * 0.3
+		part["callings"] = {"": TownQuarters.count_families(part)}
+		tale["moved"] = int(tale["moved"]) + TownQuarters.count_families(part)
+		TownQuarters.merge(TownQuarters.get_cohort(quarter, key.get_slice(">", 1)), part)
+
+# A livelihood that pays better than `floor_pay`, likelier the better it pays and the more it calls to them.
+static func pick(_quarter: Dictionary, prospects: Dictionary, floor_pay: float, rng: RandomNumberGenerator, cohort: Dictionary = {}) -> String:
+	var weights: Dictionary = {}
+	var total: float = 0.0
+	for livelihood: String in prospects:
+		var over: float = float(prospects[livelihood]) - floor_pay
+		if over <= 0.0:
+			continue
+		var weight: float = over * over
+		if not cohort.is_empty():
+			var families: float = maxf(1.0, float(TownQuarters.count_families(cohort)))
+			for calling: String in TownQuarters.CALLINGS:
+				if TownQuarters.CALLINGS[calling] == livelihood:
+					weight *= 1.0 + float(cohort["values"].get(calling, 0)) / families
+		weights[livelihood] = weight
+		total += weight
+	var roll: float = rng.randf() * total
+	for livelihood: String in weights:
+		roll -= float(weights[livelihood])
+		if roll <= 0.0:
+			return livelihood
+	return ""
+
+# Word gets about of a town where people eat, find ground and live well.
+static func arrive(city: City, hauls: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
+	var cohorts: Array = get_cohorts(city)
+	var families: int = 0
+	var food: float = 0.0
+	var need: float = 0.0
+	var rung: float = 0.0
+	for cohort: Dictionary in cohorts:
+		families += TownQuarters.count_families(cohort)
+		food += TownQuarters.get_goods(cohort, "food")
+		need += get_use(city, cohort, "food")
+		rung += float(cohort["rung"])
+	if families == 0:
+		return
+	var plenty: float = clampf(food / maxf(1.0, need) - 1.0, 0.0, 1.0)
+	var homeless: float = 0.0
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		homeless += maxf(0.0, float(int(TownQuarters.count_quarter(quarter)["families"]) - int(quarter["homes"])))
+	var appeal: float = plenty * clampf(1.0 - 4.0 * homeless / float(families), 0.0, 1.0) * (0.4 + 0.3 * rung / float(families))
+	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal)
+	if coming == 0:
+		return
+	var quarter: Dictionary = TownQuarters.get_newest(city)
+	var prospects: Dictionary = {}
+	for livelihood: String in TownQuarters.LIVELIHOODS:
+		prospects[livelihood] = get_prospect(city, quarter, livelihood, hauls)
+	var by_work: Dictionary = {}
+	for index: int in coming:
+		var livelihood: String = pick(quarter, prospects, 0.0, rng)
+		by_work[livelihood if livelihood != "" else "crafts"] = int(by_work.get(livelihood if livelihood != "" else "crafts", 0)) + 1
+	var region: Dictionary = HouseholdMigration.get_regional_value_counts(city)
+	for livelihood: String in by_work:
+		var count: int = by_work[livelihood]
+		var part: Dictionary = TownQuarters.make_cohort()
+		var newlywed: int = TownQuarters.draw(rng, count, float(HouseholdMigration.NEWLYWED_ARRIVAL_CHANCE) / 100.0)
+		part["stages"][0][TownQuarters.FAMILIES] = newlywed
+		part["stages"][1][TownQuarters.FAMILIES] = count - newlywed
+		part["stages"][1][TownQuarters.YOUNG] = count - newlywed + TownQuarters.draw(rng, count - newlywed, 0.5)
+		part["callings"][""] = count
+		for value: String in region:
+			var holders: int = TownQuarters.draw(rng, count, float(region[value]) / float(HouseholdMigration.REGIONAL_CULTURE_SAMPLE))
+			if holders > 0:
+				part["values"][value] = holders
+		tale["came"] = int(tale["came"]) + TownQuarters.count_people(part)
+		tale["families_came"] = int(tale["families_came"]) + count
+		TownQuarters.merge(TownQuarters.get_cohort(quarter, livelihood), part)

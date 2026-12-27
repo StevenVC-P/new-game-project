@@ -2634,3 +2634,54 @@ static func get_build_work_days(building_type: String, material: String = MATERI
 
 static func get_maintenance_interval(building_type: String) -> int:
 	return int(MAINTENANCE_INTERVAL_DAYS.get(building_type, MAINTENANCE_INTERVAL_DEFAULT_DAYS))
+
+# --- Quarters (TownQuarters, QuarterLife; docs/CITY_QUARTERS.md) ---------------------------------------------------
+# What a family at a livelihood makes in a year at full work on near land. Measured in fully simulated towns
+# (tests/sim/vital_rates.gd, 2026-12-26), by family at work.
+const QUARTER_YIELD: Dictionary = {"fields": 1750.0, "water": 1750.0, "herds": 1350.0, "woods": 1080.0, "tools": 210.0, "cloth": 280.0, "stone": 300.0, "crafts": 220.0}
+const QUARTER_MAKES: Dictionary = {"fields": "food", "water": "food", "herds": "food", "woods": "wood", "tools": "tools", "cloth": "clothing", "stone": "stone_blocks", "crafts": "wares"}
+# Wood used up for each piece made.
+const QUARTER_WOOD_USED: Dictionary = {"tools": 2.0, "crafts": 0.5}
+# The part of its families a livelihood has at work through a year (the rest build, nurse, bury or look for work).
+const QUARTER_AT_WORK: float = 0.82
+# Families a square kilometre of nothing but that ground keeps at full work.
+const QUARTER_GROUND: Dictionary = {"fields": 10.0, "herds": 3.0, "woods": 2.5, "water": 4.0}
+# The part of a load eaten by each kilometre it is hauled, by cart and by water, and the most a haul can eat.
+const QUARTER_HAUL_CART: float = 0.012
+const QUARTER_HAUL_WATER: float = 0.003
+const QUARTER_HAUL_MOST: float = 0.9
+# What a family uses in a year beyond food and fuel.
+const QUARTER_TOOLS_WORN: float = 13.0
+const QUARTER_CLOTH_WORN: float = 4.5
+const QUARTER_WARES_USED: float = 6.0
+# What each good is worth in food before the market has its say.
+const QUARTER_WORTH: Dictionary = {"food": 1.0, "wood": 1.5, "tools": 7.0, "clothing": 6.0, "stone_blocks": 5.0, "wares": 6.5}
+# Months of its own needs a family tries to hold, and how far a month can move a price.
+const QUARTER_HOLDS_MONTHS: Dictionary = {"food": 3.0, "wood": 3.0, "tools": 2.0, "clothing": 2.0, "wares": 1.0, "stone_blocks": 0.0}
+const QUARTER_PRICE_STEP: float = 0.15
+const QUARTER_PRICE_RANGE: float = 6.0
+# How many months of its own food a family can owe for.
+const QUARTER_CREDIT_MONTHS: float = 1.5
+# A home's wood, and the part of the homeless who can raise one in a month.
+const QUARTER_HOME_WOOD: float = 20.0
+const QUARTER_HOMES_A_MONTH: float = 0.35
+# The part of families who would change work in a month if theirs paid nothing beside the best.
+const QUARTER_MOVES: float = 0.03
+# Hardship an average family bears before some leave, and the part that leaves for each point beyond.
+const QUARTER_BEARS: float = 4.0
+const QUARTER_LEAVES: float = 0.02
+# Newcomers a month to a town that lives as well as any, as a part of its families.
+const QUARTER_DRAW: float = 0.008
+# Couples without a home before the town asks for ground, and what marking out a quarter takes from the store.
+const QUARTER_ASKED_AT: int = 3
+const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}
+# The part of what a quarter makes that goes to the town's chest, for each whole share the compact asks, and what
+# spoils of stored food in a month.
+const QUARTER_DUES: float = 0.15
+const QUARTER_SPOILS: float = 0.01
+# The part of a purse a family will spend on comforts in a month.
+const QUARTER_SPENDS: float = 0.4
+# How fast grown children wed and an old couple with none left at home passes on, a month.
+const QUARTER_WEDS: float = 0.25
+const QUARTER_WEDS_OUTSIDER: float = 0.05
+const QUARTER_OLD_END: float = 0.06

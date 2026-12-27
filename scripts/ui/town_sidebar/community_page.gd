@@ -53,6 +53,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(WayOfLife.get_card(city))
 	if not is_kept:
 		blocks.append_array(TownSteward.get_blocks(city))
+	blocks.append_array(TownQuarters.get_blocks(city))
 	blocks.append_array(DaughterTown.get_blocks(city))
 	blocks.append_array(TownHalls.get_blocks(city))
 	blocks.append_array(TownTenure.get_blocks(city))

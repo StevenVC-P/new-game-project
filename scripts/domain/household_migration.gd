@@ -352,6 +352,8 @@ static func resolve_arrival(city, city_index: int, month_index: int) -> void:
 
 	var blocker: String = get_arrival_blocker(city, family_size)
 	if blocker != "":
+		if blocker == BLOCKER_NO_HOUSE:
+			TownQuarters.note_waiting(city)
 		# A family would have come but for want of a house: where families lead, it asks the player
 		# for one (TownPetitions). The roll is this month's own, so it changes no other draw.
 		if blocker == BLOCKER_NO_HOUSE and TownPetitions.is_on(city) and rng.randi_range(0, 99) < get_attractiveness(city):
