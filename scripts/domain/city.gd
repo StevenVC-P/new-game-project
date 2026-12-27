@@ -1193,6 +1193,7 @@ func tick():
 	TownCharter.advance_day(self)
 	FirstYearGuide.advance_day(self)
 	TownRecord.advance_day(self)
+	QuarterLife.advance_day(self)
 	YearTale.advance_day(self)
 
 	resolve_soft_needs()

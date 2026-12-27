@@ -142,7 +142,7 @@ static func feel(city: City, id: String, by: float, others: float, why: String) 
 static func take_figures(city: City) -> Dictionary:
 	var timber: int = int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else 0
 	return {
-		"day": city.construction.day, "people": city.get_total_population(), "left": int(city.resources.get("departed_households", 0)),
+		"day": city.construction.day, "people": TownQuarters.get_town_people(city), "left": int(city.resources.get("departed_households", 0)),
 		"turned_away": int(city.resources.get("turned_away_households", 0)), "short": int(city.influence.household_short_days),
 		"deaths": city.hardship_deaths.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
 		"timber": int((city.charter.get("start", {}) as Dictionary).get("timber", timber)), "levies": count_levies(city),
@@ -242,7 +242,7 @@ static func read(city: City, id: String) -> Dictionary:
 			var trained: int = city.households.filter(func(household: Household) -> bool: return MilitarySkill.is_trained(household)).size()
 			return {"kept": trained * 3 >= families, "now": "%d of %d families trained" % [trained, families]}
 		"growing":
-			return {"kept": float(city.get_total_population()) >= 1.05 * float(start.get("people", 0)), "now": "%d people, from %d" % [city.get_total_population(), int(start.get("people", 0))]}
+			return {"kept": float(TownQuarters.get_town_people(city)) >= 1.05 * float(start.get("people", 0)), "now": "%d people, from %d" % [TownQuarters.get_town_people(city), int(start.get("people", 0))]}
 		"no_one_driven":
 			var gone: int = int(city.resources.get("departed_households", 0)) - int(start.get("left", 0))
 			return {"kept": gone == 0, "now": "no one has gone" if gone == 0 else "%s gave up and went" % TownPetitions.plural(gone, "family", "families")}

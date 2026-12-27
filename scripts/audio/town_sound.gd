@@ -158,7 +158,7 @@ static func get_mix(city: City, closeness: float, still: bool) -> Dictionary:
 		mix["birds"] = 0.5 if season == 0 else 0.35
 	if season == 2 or (season == 1 and not mix.has("rain")):
 		mix["crickets"] = 0.14 if season == 1 else 0.1
-	var people: float = clampf(sqrt(city.get_total_population() / FULL_TOWN), 0.0, 1.0)
+	var people: float = clampf(sqrt(TownQuarters.get_town_people(city) / FULL_TOWN), 0.0, 1.0)
 	mix["town"] = people * lerpf(0.35, 1.0, closeness) * (0.4 if still else 1.0)
 	return mix
 

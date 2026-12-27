@@ -226,7 +226,7 @@ static func describe(main: Node, slot_name: String) -> Dictionary:
 	if player_index >= 0:
 		var town: City = main.cities[player_index]
 		header["place"] = town.name
-		header["population"] = town.get_total_population()
+		header["population"] = TownQuarters.get_town_people(town)
 	elif main.has_shown_region_map:
 		var region: WorldMapData.Region = main.get_region_in_view()
 		header["place"] = "Exploring " + region.name if region != null else "Exploring"

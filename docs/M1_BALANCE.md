@@ -63,7 +63,7 @@ Result (2767628): **one mark of three met.** All the player's people at year 8, 
 | | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | middle |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | with care | 340 | 115 | 110 | 76 | 396 | 476 | 224 | 57 | 55 | 129 | 219 | 17 | 122 |
-| carelessly | 167 | 277 | 170 | 246 | 104 | 305 | 189 | 242 | 188 | 236 | 187 | not in | |
+| carelessly | 167 | 277 | 170 | 246 | 104 | 305 | 189 | 242 | 188 | 236 | 187 | 41 | 188 |
 | left alone | 31 | 58 | 103 | 117 | 81 | 94 | 0 | 111 | 111 | 76 | 99 | 17 | 88 |
 
 - With care, alive in 12 of 12: met.
@@ -81,4 +81,24 @@ Result (2767628): **one mark of three met.** All the player's people at year 8, 
 - left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
 - carelessly, fewer than with care in at least 8 of 12 and in the middle world.
 
-Result: not run yet.
+Result (f1460c1): **better, two marks of three still missed.** All the player's people at year 8, worlds 25 to 36:
+
+| | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| with care | 47 | 337 | 0 | 55 | 82 | 374 | 666 | 325 | 413 | 106 | 20 | 306 | 206 |
+| carelessly | 128 | 103 | 80 | 186 | 195 | 276 | 73 | 114 | 215 | 125 | 67 | 400 | 127 |
+| left alone | 103 | 30 | 0 | 112 | 109 | 99 | 0 | 86 | 22 | 33 | 20 | 34 | 34 |
+
+- With care, alive in 11 of 12: met.
+- Left alone, fewer in 7 of 12 (9 wanted): missed. The middle world has a sixth of the careful one's people: met.
+- Carelessly, fewer in 5 of 12 (8 wanted): missed. Fewer in the middle world: met.
+
+Careful play goes further when it goes well (five worlds past 300 people), and fails harder when it doesn't.
+
+## 5. Why careful play loses some worlds (2026-12-26)
+
+Worlds 25 and 35 traced by where goods went (`campaign.gd --flows`). In its first two years the careful player sold the town's few tools for wood. With wood coming by cart, families stopped felling their own; the toolmaker had no wood to work with, and the town had no tools for years. The careless player, who sends a fifth of the carts, never got into it. The scripted player kept 10 tools, or one for every two buildings, when a year's mending takes about three a building.
+
+Changed in `TownRule`, which the leaders of the player's other towns rule by too: it keeps three tools a building and buys wood only when a fifth of what is needed is left. To be measured on worlds 37 to 48, with the marks of section 4.
+
+The same four worlds on a later build gave 31, 141, 297 and 0 where they had given 47, 55, 82 and 20, so any one world says little.

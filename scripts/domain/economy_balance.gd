@@ -2676,8 +2676,16 @@ const QUARTER_BEARS: float = 4.0
 const QUARTER_LEAVES: float = 0.02
 # Newcomers a month to a town that lives as well as any, as a part of its families.
 const QUARTER_DRAW: float = 0.008
+# Homes a quarter has room for, by the town's stage: cities build upward and close together.
+const QUARTER_ROOM: Dictionary = {0: 400, 1: 400, 2: 600, 3: 1500, 4: 4000, 5: 12000}
+# The part of a quarter's room filled before the town asks for more ground.
+const QUARTER_FULL: float = 0.85
 # Couples without a home before the town asks for ground, and what marking out a quarter takes from the store.
 const QUARTER_ASKED_AT: int = 3
+# And families the first ground holds before anyone thinks of more: until then a couple waits for a home to be built.
+const QUARTER_CORE: int = 24
+# Days of a month over which its quarters live it.
+const QUARTER_DAYS: float = 25.0
 const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}
 # The part of what a quarter makes that goes to the town's chest, for each whole share the compact asks, and what
 # spoils of stored food in a month.

@@ -4,11 +4,10 @@ extends SceneTree
 # first quarter and lived for a century by month, a new side opened whenever the last quarter fills. On land with a
 # river on two sides, and on the same land without one. Nothing here is the core's; it is the quarters alone.
 #
-#   --years=100  --deals=3  --fills=4000 (people in a quarter before the next is opened)
+#   --years=100  --deals=3
 
 var years: int = 100
 var deals: int = 3
-var fills: int = 4000
 
 func _init() -> void:
 	call_deferred("run")
@@ -19,8 +18,6 @@ func run() -> void:
 			years = int(argument.trim_prefix("--years="))
 		elif argument.begins_with("--deals="):
 			deals = int(argument.trim_prefix("--deals="))
-		elif argument.begins_with("--fills="):
-			fills = int(argument.trim_prefix("--fills="))
 	for river: bool in [true, false]:
 		for deal: int in deals:
 			grow(river, deal)
@@ -69,15 +66,20 @@ func grow(river: bool, deal: int) -> void:
 	for household: Household in town.households.duplicate():
 		TownQuarters.fold(town, household, quarter)
 	var worst: int = 0
-	var order: Array = ["e", "s", "n", "w"] if river else ["e", "n", "w", "s"]
 	for month: int in range(1, years * 12 + 1):
 		town.day_of_year = (town.day_of_year + Calendar.DAYS_PER_MONTH - 1) % Calendar.DAYS_PER_YEAR + 1
 		town.resources["migration_month_index"] = month
 		var began: int = Time.get_ticks_usec()
 		QuarterLife.advance_month(town)
 		worst = maxi(worst, Time.get_ticks_usec() - began)
-		if int(TownQuarters.count_quarter(TownQuarters.get_newest(town))["people"]) > fills:
-			TownQuarters.add(town, order[(TownQuarters.get_list(town).size() - 1) % 4])
+		for day: int in Calendar.DAYS_PER_MONTH:
+			began = Time.get_ticks_usec()
+			QuarterLife.advance_day(town)
+			worst = maxi(worst, Time.get_ticks_usec() - began)
+		while town.settlement.stage < SettlementStage.GREAT_CITY and TownQuarters.get_people(town) >= int(SettlementStage.SIZES.get(town.settlement.stage + 1, 0)):
+			town.settlement.reach(town.settlement.stage + 1)
+		if TownQuarters.is_wanted(town):
+			TownQuarters.add(town, TownQuarters.get_best_side(town))
 		if month % 120 == 0:
 			report(town, river, deal, month, worst)
 

@@ -94,6 +94,10 @@ const LIVING: Dictionary = {
 	"statues": {"good": "statues", "trade": "sculptor", "part": 0.2, "load": "tools"},
 }
 const HOMES_ROOM: int = 3
+# Tools kept for each building before any are sold, and the part of the wood needed below which it is bought: felling one's
+# own keeps the toolmaker supplied, and families stop once carts bring it.
+const TOOLS_KEPT_EACH: int = 3
+const WOOD_BOUGHT_BELOW: float = 0.2
 const DEAL_UNITS: int = 4
 
 # The levers of someone who answers so, building on `living` ("" for no one trade).
@@ -124,6 +128,8 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 		sit_in_council(city, style, note)
 	ask_for_work(city, style, note)
 	open_home_land(city, note)
+	if TownQuarters.is_wanted(city) and not TownQuarters.open(city, TownQuarters.get_best_side(city)).is_empty():
+		note.call("quarter")
 	keep_at_work(city, style, note)
 	if style.get("relief", false) and not city.commons_relief:
 		TownCommons.set_relief(city, true)
@@ -445,7 +451,7 @@ static func trade(city: City, style: Dictionary, note: Callable) -> void:
 		wants.append("food")
 	if TownLedger.get_community(city, "tools") + int(get_coming(city, "tools")) < city.buildings.size() / 2:
 		wants.append("tools")
-	if float(TownLedger.get_community(city, "wood")) + get_coming(city, "wood") < 0.5 * FamilyInitiative.get_wood_need(city):
+	if float(TownLedger.get_community(city, "wood")) + get_coming(city, "wood") < WOOD_BOUGHT_BELOW * FamilyInitiative.get_wood_need(city):
 		wants.append("wood")
 	for good: String in wants:
 		var deal: Dictionary = find_deal(city, good, wants, style)
@@ -481,7 +487,9 @@ static func get_spare(city: City, good: String, style: Dictionary) -> int:
 			var need: float = FamilyInitiative.get_wood_need(city)
 			return maxi(0, held - int(need + FamilyInitiative.get_wood_margin(need)))
 		"tools":
-			return maxi(0, held - maxi(10, city.buildings.size() / 2))
+			# A year's mending is kept. A town that sold its last tools for wood stopped felling its own, its toolmaker
+			# had none to work with, and it had no tools for years (docs/M1_BALANCE.md, section 4).
+			return maxi(0, held - maxi(20, city.buildings.size() * TOOLS_KEPT_EACH))
 	return held
 
 # The most of a good to be had for any one thing the community can spare, at worth.

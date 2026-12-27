@@ -173,11 +173,15 @@ static func get_stage_card(city: City) -> Dictionary:
 			if not done.is_empty():
 				muted.append("Done: " + ", ".join(done))
 		_:
-			lines.append("Families, fields, and workshops of a settled village.")
+			var next: int = settlement.stage + 1
+			if next > SettlementStage.GREAT_CITY:
+				lines.append("One of the great cities of the world.")
+			else:
+				lines.append("A %s at %d people, with ground opened beyond the first." % [SettlementStage.NAMES[next].to_lower(), int(SettlementStage.SIZES[next])])
 	var latest: Array[String] = settlement.get_chronicle_lines()
 	if not latest.is_empty():
 		muted.append("Latest: " + latest.back())
-	return {"kind": "card", "title": settlement.get_title(), "tag": "%d families · %d people" % [city.households.size(), city.get_total_population()], "lines": lines, "muted": muted}
+	return {"kind": "card", "title": settlement.get_title(), "tag": "%d families · %d people" % [TownQuarters.get_town_families(city), TownQuarters.get_town_people(city)], "lines": lines, "muted": muted}
 
 # --- Summary --------------------------------------------------------------------------------------
 
@@ -389,6 +393,8 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
 	# or its woods are going, or their rule is broken (CommonWoods).
+	for notice: Dictionary in TownQuarters.get_notices(city):
+		cards.append(make_card(int(notice["priority"]), SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))
 	for notice: Dictionary in DaughterTown.get_notices(city):
 		cards.append(make_card(62, SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))
 	for call: Dictionary in TownCharter.get_cards(city) + CommonCall.get_cards(city) + WagonTrain.get_cards(city) + CommonWoods.get_cards(city) + CommonFields.get_cards(city) + TownWeather.get_cards(city) + TownMood.get_cards(city) + TownTenure.get_cards(city):

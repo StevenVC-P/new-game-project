@@ -131,6 +131,7 @@ func check_months() -> void:
 		for each: City in [town, twin]:
 			each.resources["migration_month_index"] = month
 			QuarterLife.advance_month(each)
+			QuarterLife.finish(each)
 		var tale: Dictionary = town.quarters["last"]
 		people_ok = people_ok and TownQuarters.get_people(town) == before + int(tale["born"]) + int(tale["came"]) - int(tale["died"]) - int(tale["left"])
 		if TownQuarters.get_people(town) != before + int(tale["born"]) + int(tale["came"]) - int(tale["died"]) - int(tale["left"]):
@@ -175,7 +176,7 @@ func check_ground() -> void:
 	check(QuarterLife.get_haul(0.0, "water", 5.0, false) == 0.0, "no one fishes dry land")
 
 func check_opening() -> void:
-	var town: City = make_town()
+	var town: City = make_town(EconomyBalance.QUARTER_CORE)
 	check(not TownQuarters.is_wanted(town) and TownQuarters.get_blocks(town).is_empty(), "nothing is asked while everyone has a home")
 	for month: int in EconomyBalance.QUARTER_ASKED_AT:
 		town.resources["migration_month_index"] = month + 1
@@ -191,3 +192,16 @@ func check_opening() -> void:
 	var couple: Household = town.households[4]
 	check(TownQuarters.settle(town, couple) and not town.households.has(couple) and TownQuarters.get_families(town) == 1, "a couple without a home goes there")
 	check(TownQuarters.get_blocks(town).size() == 3, "and the town page shows it")
+	# A full quarter sends those without a home to one with room, and asks for more ground when none has.
+	var quarter: Dictionary = TownQuarters.get_newest(town)
+	var cohort: Dictionary = TownQuarters.get_cohort(quarter, "crafts")
+	cohort["stages"][1][0] = TownQuarters.get_room(town) + 50
+	cohort["callings"][""] = TownQuarters.count_families(cohort) - 1
+	check(TownQuarters.is_wanted(town) and not TownQuarters.get_notices(town).is_empty(), "a full town asks for more ground")
+	var next: Dictionary = TownQuarters.add(town, TownQuarters.get_best_side(town))
+	check(not TownQuarters.is_wanted(town) and TownQuarters.get_roomiest(town) == next, "until there is some")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3
+	var before: int = TownQuarters.get_families(town)
+	QuarterLife.move_out(town, rng)
+	check(int(TownQuarters.count_quarter(next)["families"]) > 0 and TownQuarters.get_families(town) == before, "and those without a home move there")

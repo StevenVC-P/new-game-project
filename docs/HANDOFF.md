@@ -7,8 +7,10 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 ## Start here
 
 - Work is on **`feature/v1`**, in the worktree `ngg-v1` beside the main folder. One merge into `develop` is offered per milestone (the guard asks the owner); pushes and `main` are the owner's.
-- **Milestone M0** is built and its gate is green (e1184e3). Left: a new Windows build measured at ten times speed, and removing the last dead switches (line 1). In it: every town founded in the game has the whole world on (`main.gd`, `whole_world`), the trial choices are gone, a town is named for a founder and can be renamed (Esc, Your town), the project is called Hearthlines (a working title) and saves in its own folder (`%APPDATA%\Hearthlines`).
-- **Milestone M1** has begun. **Its first measure says leading a town makes it worse** (`docs/M1_BALANCE.md`); finding out why comes before anything new. Built, not yet measured for balance: what families do about leaders they distrust (`TownMood`), who owns the workshops (`TownTenure`), the founding companies (`FoundingCompany`: the world offers three, chosen in the founding window), weather (`TownWeather`: shared by region, with signs, and one answer when crops fail), and scripted players with a temper, a company and a change of mind (`tests/sim/playstyles.gd`). Next: balance food, wood and tools with these on; give the living market a saved field and turn it on.
+- **M0** is built, bar the last dead switches (line 1). Every town founded in the game has the whole world on; the game is called Hearthlines (a working title).
+- **M1, a town worth leading:** built. The balance measures are in `docs/M1_BALANCE.md`. Careful play leads the middle world well, but still loses some worlds that careless play survives; section 5 has the latest cause and fix. The final check is on worlds 101 to 160, not used yet.
+- **M2, the first hour:** built, bar the seams on the regional map and a blind play. Nobody has listened to the sound.
+- **M3, quarters:** in progress (`docs/CITY_QUARTERS.md`). A town past 24 families whose couples find no home may open a side; from there it can grow to a great city. Not yet: drawing them on the map (M4), and the comparison with fully lived towns (`tests/sim/quarter_snap.gd`).
 - A bare `City.new()` still has none of the whole world, so the pinned reference towns hold. A test that founds through `main.gd` gets the whole game unless it sets `main.whole_world = false`.
 
 ## Decisions that stand (don't reopen without the owner)

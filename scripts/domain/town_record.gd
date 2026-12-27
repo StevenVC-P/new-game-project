@@ -54,7 +54,7 @@ static func thin(city: City) -> void:
 static func read(city: City, measure: String) -> float:
 	match measure:
 		PEOPLE:
-			return float(city.get_total_population())
+			return float(TownQuarters.get_town_people(city))
 		FOOD:
 			return float(mini(MOST_FOOD_DAYS, int(city.get_food_days_stored())))
 		WOOD, TOOLS:

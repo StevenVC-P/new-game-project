@@ -7,7 +7,7 @@ extends RefCounted
 # How a quarter lives from month to month is QuarterLife's.
 #
 # City.quarters: {"list": [quarter], "prices": {good: food}, "waiting": months this year when someone found no home ("waited": the last of them),
-# "chest": {good: amount}, "last": the month's tale}. Empty until the town has the quarters on.
+# "chest": {good: amount}, "last": the last whole month's tale, "month": the one being lived (QuarterLife)}. Empty until the town has the quarters on.
 # A quarter: {"id", "name", "side", "opened", "homes", "cohorts": {livelihood: cohort}}.
 # A cohort: {"stages": [[families, young, older, grown] for each of STAGES], "lost": adults missing from couples,
 # "goods": {good: amount}, "purse", "skill", "trust", "hardship", "rung" (each the sum over its families),
@@ -380,7 +380,25 @@ static func get_why_not(city: City) -> String:
 	return ""
 
 static func is_wanted(city: City) -> bool:
-	return is_on(city) and int(city.quarters.get("waiting", 0)) >= EconomyBalance.QUARTER_ASKED_AT
+	if not is_on(city):
+		return false
+	if not is_open(city):
+		return city.households.size() >= EconomyBalance.QUARTER_CORE and int(city.quarters.get("waiting", 0)) >= EconomyBalance.QUARTER_ASKED_AT
+	return get_list(city).all(func(quarter: Dictionary) -> bool: return is_full(city, quarter))
+
+static func get_room(city: City) -> int:
+	return int(EconomyBalance.QUARTER_ROOM[city.settlement.stage])
+
+static func is_full(city: City, quarter: Dictionary) -> bool:
+	return int(count_quarter(quarter)["families"]) >= get_room(city) * EconomyBalance.QUARTER_FULL
+
+# Where people without a home go: the last quarter opened that has room, or the last of all.
+static func get_roomiest(city: City) -> Dictionary:
+	var list: Array = get_list(city)
+	for index: int in range(list.size() - 1, -1, -1):
+		if int(count_quarter(list[index])["families"]) < get_room(city):
+			return list[index]
+	return list.back()
 
 static func open(city: City, side: String, quarter_name: String = "") -> Dictionary:
 	if not SIDES.has(side) or get_why_not(city) != "":
@@ -420,11 +438,24 @@ static func make_name(city: City, side: String) -> String:
 static func settle(city: City, household: Household) -> bool:
 	if not is_open(city):
 		return false
-	fold(city, household, get_newest(city), str(FAMILY_TRADES.get(household.family_trade, "crafts")))
+	fold(city, household, get_roomiest(city), str(FAMILY_TRADES.get(household.family_trade, "crafts")))
 	return true
 
 static func get_newest(city: City) -> Dictionary:
 	return get_list(city).back()
+
+# The side a sensible leader would open next: fields to feed it, water to bring it home, and fewest at work there yet.
+static func get_best_side(city: City) -> String:
+	var best: String = ""
+	var best_score: float = -INF
+	for side: String in SIDES:
+		var ground: Dictionary = get_ground(city, side)
+		var score: float = float(ground["fields"]) + 0.5 * float(ground["woods"]) + 0.3 * float(ground["herds"]) + (0.4 if ground["river"] else 0.0)
+		score -= 0.3 * float(get_list(city).filter(func(quarter: Dictionary) -> bool: return quarter["side"] == side).size())
+		if score > best_score:
+			best = side
+			best_score = score
+	return best
 
 # A month in which a couple or a newcomer found no home in the core.
 static func note_waiting(city: City) -> void:
@@ -448,6 +479,14 @@ static func get_blocks(city: City) -> Array:
 	blocks.append(get_opening_card(city))
 	return blocks
 
+# On the Overview, when people have nowhere to live.
+static func get_notices(city: City) -> Array[Dictionary]:
+	if not is_wanted(city):
+		return []
+	var card: Dictionary = get_opening_card(city)
+	card["priority"] = 72 if get_why_not(city) == "" else 45
+	return [card]
+
 static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	var count: Dictionary = count_quarter(quarter)
 	var families: int = maxi(1, int(count["families"]))
@@ -468,7 +507,9 @@ static func get_card(city: City, quarter: Dictionary) -> Dictionary:
 	else:
 		lines.append("Most live by %s." % " and ".join(work.slice(0, 2).map(func(row: Array) -> String: return "%s (%d)" % [row[1], row[0]])))
 	var homeless: int = maxi(0, int(count["families"]) - int(quarter["homes"]))
-	if homeless > 0:
+	if int(quarter["homes"]) >= get_room(city):
+		lines.append("There is no room for another home." if homeless == 0 else "There is no room for another home, and %d families share one." % homeless)
+	elif homeless > 0:
 		lines.append("%d families are still building a home." % homeless)
 	if hungry > 0:
 		lines.append("%d families went short of food last month." % hungry)
@@ -483,6 +524,8 @@ static func get_opening_card(city: City) -> Dictionary:
 	var why_not: String = get_why_not(city)
 	var waiting: int = int(city.quarters.get("waiting", 0))
 	var lines: Array = []
+	if is_open(city) and is_wanted(city):
+		lines.append("Every quarter is full. Couples can't find a home, and no one new will come.")
 	if waiting > 0 and not is_open(city):
 		lines.append("In %d months this year a couple or a newcomer found no home here." % waiting)
 	lines.append("Open ground on one side and families will settle it. The ground there decides what they can live by, and it can't be moved.")

@@ -115,6 +115,7 @@ func fold(file: String, deal: int) -> Dictionary:
 		town.resources["migration_month_index"] = int(town.resources.get("migration_month_index", 0)) + 1
 		family_months += TownQuarters.get_families(town)
 		QuarterLife.advance_month(town)
+		QuarterLife.finish(town)
 		var tale: Dictionary = town.quarters["last"]
 		for measure: String in ["born", "wed", "died"]:
 			row[measure] += int(tale[measure])
