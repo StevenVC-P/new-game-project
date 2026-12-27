@@ -24,11 +24,13 @@ The owner approved the fifth round's direction and decided its open points. This
 
 ### What changed
 
+*The switches marked † were taken out of the game on 2026-12-27; the comparisons they made are recorded here.*
+
 | Change | Default | Comparison switch (old behaviour) |
 |---|---|---|
-| A calling for wool work fades fully with coming hunger (`FamilyInitiative.is_comfort_calling_faded`) | **on** (owner decision) | meta `comfort_calling_kept` |
-| Fishing water and pasture shared among workplaces, as woods are (`TownLand.count_share`) | on (correctness fix) | metas `water_not_shared`, `pasture_not_shared` |
-| Woods shared among lodges; the tool-trap fix (fifth round) | on | `woods_not_shared`; none for the fix (it was a bug) |
+| A calling for wool work fades fully with coming hunger (`FamilyInitiative.is_comfort_calling_faded`) | **on** (owner decision) | meta `comfort_calling_kept` † |
+| Fishing water and pasture shared among workplaces, as woods are (`TownLand.count_share`) | on (correctness fix) | metas `water_not_shared`, `pasture_not_shared` † |
+| Woods shared among lodges; the tool-trap fix (fifth round) | on | `woods_not_shared` †; none for the fix (it was a bug) |
 | Hunting-grounds card gives both sides as a choice | on | none (information only) |
 | `founded_town_regression` pins a viable and a failed founding | | |
 
@@ -663,10 +665,10 @@ All modes but "existing" include the two corrections.
 ### Comparison switches
 
 City metas, comparison only:
-- `occupations_first_three`;
+- `occupations_first_three` (gone since 2026-12-27);
 - `no_shortage_recognition`;
 - `no_survival_awareness`;
-- `shortage_counts_deficits`;
+- `shortage_counts_deficits` (gone since 2026-12-27);
 - `occupations_left_out`.
 
 With the first three set, the branch plays as `develop`: 96 of 96 town snapshots identical (`wisdom_check`, ordinary and stressed, two years, with and without the investment priority).

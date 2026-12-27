@@ -253,7 +253,7 @@ static func besiege(city: City, by: int, by_name: String, character: String, ris
 	# player's own nation a man from each land it holds.
 	var relief: int = 0
 	if rising:
-		relief = 2
+		relief = EconomyBalance.WAR_RISING_FRIENDS
 	elif OwnNation.is_ruled(city):
 		relief = mini(int(defense.front.get("lands", 0)) + ForeignAffairs.count_allies(city) * EconomyBalance.ALLY_MEN, EconomyBalance.WAR_RELIEF_MOST)
 	elif NationCoin.is_on(city):
@@ -261,8 +261,20 @@ static func besiege(city: City, by: int, by_name: String, character: String, ris
 	defense.front["siege"] = {"by": by, "name": by_name, "relief": relief, "rising": rising, "conduct": NationArms.BY_CHARACTER[character]["conduct"]}
 	defense.end_raid()
 	defense.raid_kind = ARMY
-	defense.raid_strength = clampi(EconomyBalance.WAR_ARMY_LEAST + ceili(float(families) * EconomyBalance.WAR_ARMY_FAMILIES), EconomyBalance.WAR_ARMY_LEAST, EconomyBalance.WAR_ARMY_MOST)
+	defense.raid_strength = get_army_size(families)
 	defense.raid_day = city.construction.day + EconomyBalance.WAR_ARMY_DAYS
+
+static func get_army_size(families: int) -> int:
+	return clampi(EconomyBalance.WAR_ARMY_LEAST + ceili(float(families) * EconomyBalance.WAR_ARMY_FAMILIES), EconomyBalance.WAR_ARMY_LEAST, EconomyBalance.WAR_ARMY_MOST)
+
+# How often the town would hold, 0-1, if it rose against its crown today and called up everyone it could.
+static func get_rising_odds(city: City) -> float:
+	var called: Array[int] = city.defense.choose_militia(EconomyBalance.MILITIA_FAMILIES * 2)
+	return TownBattle.count_wins(city, TownBattle.make_guard(city, called, false, false, make_men(EconomyBalance.WAR_RISING_FRIENDS)), get_army_size(city.households.size()), ARMY)
+
+# What the player is told before it does.
+static func describe_rising(city: City) -> String:
+	return "Its garrison would come with about %d soldiers. With the militia called, the town %s. %s" % [get_army_size(city.households.size()), TownBattle.describe_forecast(get_rising_odds(city)), LostWar.describe_price(city)]
 
 static func get_siege(city: City) -> Dictionary:
 	return city.defense.front.get("siege", {})
@@ -276,13 +288,15 @@ static func get_plunder(city: City) -> float:
 
 # Its own crown's men, fighting beside the town.
 static func get_relief(city: City) -> Array[Dictionary]:
+	return make_men(int(get_siege(city)["relief"]) if is_besieged(city) else 0)
+
+static func make_men(number: int) -> Array[Dictionary]:
 	var men: Array[Dictionary] = []
-	if is_besieged(city):
-		for _one in range(int(get_siege(city)["relief"])):
-			var fighter: Dictionary = TownBattle.make_fighter("footmen", ["shields", "padded_armour"], -1, EconomyBalance.WAR_RELIEF_SKILL)
-			# Their arms are the crown's, not the town's to lose.
-			fighter["gear"] = [] as Array[String]
-			men.append(fighter)
+	for _one in range(number):
+		var fighter: Dictionary = TownBattle.make_fighter("footmen", ["shields", "padded_armour"], -1, EconomyBalance.WAR_RELIEF_SKILL)
+		# Their arms are the crown's, not the town's to lose.
+		fighter["gear"] = [] as Array[String]
+		men.append(fighter)
 	return men
 
 # How it ended: held, or not. A town that paid the army to go has held.
@@ -296,6 +310,7 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 		else:
 			front.erase("founding")
 			front["unrest"] = EconomyBalance.WAR_UNREST_CRUSHED
+			LostWar.begin(city, str(siege["name"]))
 			NationArms.change_standing(city, -EconomyBalance.NATION_STANDING_MOST)
 			city.settlement.record("nation_crushed_%d" % city.construction.day, "The town declared itself free of %s, and was beaten down" % siege["name"])
 	elif bool(siege["rising"]):
@@ -304,6 +319,7 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 			city.settlement.record("rose_%d" % city.construction.day, "The town rose against %s, and won its old crown back" % siege["name"])
 		else:
 			front["unrest"] = EconomyBalance.WAR_UNREST_CRUSHED
+			LostWar.begin(city, str(siege["name"]))
 			NationArms.change_standing(city, -EconomyBalance.NATION_STANDING_MOST)
 			city.settlement.record("rising_crushed_%d" % city.construction.day, "The town rose against %s, and was beaten down" % siege["name"])
 	elif held:
@@ -351,7 +367,7 @@ static func answer(city: City, how: String) -> bool:
 
 static func may_rise(city: City) -> bool:
 	var front: Dictionary = city.defense.front
-	return bool(front.get("can_rise", false)) and get_siege(city).is_empty() and not front.has("fell") and float(front["unrest"]) >= EconomyBalance.WAR_UNREST_RISES and city.households.size() >= EconomyBalance.NATION_LEVY_FROM
+	return bool(front.get("can_rise", false)) and get_siege(city).is_empty() and not front.has("fell") and not LostWar.is_quartered(city) and float(front["unrest"]) >= EconomyBalance.WAR_UNREST_RISES and city.households.size() >= EconomyBalance.NATION_LEVY_FROM
 
 # --- Under a new crown ----------------------------------------------------------------------------------------
 
@@ -363,6 +379,7 @@ static func change_crown(city: City, world: WorldMapData, kingdom: WorldMapData.
 	var before: Dictionary = {} if not NationCoin.is_on(city) else {"id": int(city.nation["id"]), "name": str(city.nation["name"])}
 	if before.get("id", -1) == kingdom.id:
 		return
+	LostWar.leave(city)
 	var home_again: bool = int((front["was"] as Dictionary).get("id", -1)) == kingdom.id
 	NationCoin.change_nation(city, world, kingdom, position)
 	front["envoy"] = {}
@@ -381,6 +398,7 @@ static func is_sore(household: Household) -> bool:
 # Each month a taken town grows used to its crown, sooner to one that treats it well. While it is restless, the
 # proud are unhappy at each season's turn.
 static func calm(city: City) -> void:
+	LostWar.advance_month(city)
 	var front: Dictionary = city.defense.front
 	if float(front["unrest"]) <= 0.0:
 		return
@@ -402,7 +420,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if not envoy.is_empty():
 		cards.append({"priority": 91, "title": "An envoy from %s" % envoy["name"], "lines": ["%s has settled the land around and offers the town a place in it: its coin, its trade and its soldiers, and its laws and wars with them." % envoy["name"], "Staying free costs nothing today. Not every crown asks twice."], "buttons": [{"text": "Join %s" % envoy["name"], "action": {"action": "train", "front": "join"}}, {"text": "Stay free", "action": {"action": "train", "front": "decline"}}]})
 	if may_rise(city):
-		cards.append({"priority": 45, "title": "The town remembers %s" % front["was"]["name"], "lines": ["%s took this town, and its families have not settled to it. %s is still over the border." % [city.nation["name"], front["was"]["name"]], "Raise the town, and the garrison will come within %d days. Hold, and it is %s again. Fail, and the crown will not forget." % [EconomyBalance.WAR_ARMY_DAYS, front["was"]["name"]], describe_unrest(city)], "buttons": [{"text": "Rise against %s" % city.nation["name"], "action": {"action": "train", "front": "rise"}}]})
+		cards.append({"priority": 45, "title": "The town remembers %s" % front["was"]["name"], "lines": ["%s took this town, and its families have not settled to it. %s is still over the border." % [city.nation["name"], front["was"]["name"]], "Raise the town, and the garrison will come within %d days. Hold, and it is %s again. Fail, and the crown will not forget." % [EconomyBalance.WAR_ARMY_DAYS, front["was"]["name"]], describe_rising(city), describe_unrest(city)], "buttons": [{"text": "Rise against %s" % city.nation["name"], "action": {"action": "train", "front": "rise"}}]})
 	return cards
 
 # What the band's card says when the band is an army.

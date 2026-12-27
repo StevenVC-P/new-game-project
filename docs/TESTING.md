@@ -44,8 +44,21 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 # Values in a fight, trust, pay, kinds of band, tribute, fighting traditions, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/war_culture_validation.gd
 
+# Every people to lead and every size of town has its painted scene, of one shape
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/scene_pictures_validation.gd
+
+# Saves of earlier versions (tests/old_saves, one a milestone, never replaced): each still loads, plays on and saves again
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/old_saves_validation.gd
+
+# What the game writes down when it stopped without closing, and the credits
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crash_record_validation.gd
+
 # Your own mint: striking from the community's metal, light coin and trust, belief, calling it in, two towns, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_mint_validation.gd
+
+# The player's settings: size, colours, keys that move and change places, a damaged file, the menu's pages
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/game_settings_validation.gd
+
 # Governors: who they are over, dues by what is asked, the cut, keepers named, following, demands, leading towns out, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/governors_validation.gd
 # Family lines: homes that came and went, forebears, children, forgetting, the card, saves
@@ -360,14 +373,12 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Save-using tests (save_game_validation, community_play_validation) write to a folder of their own process and found a fixed
 # town, so they may run side by side and pass or fail the same way every run.
 # Fifth round (docs/AUTONOMOUS_OCCUPATIONS.md): policy keep_on_warning answers the early hunting-grounds card with its keep
-# button; keep_hunting now keeps only once a lodge has lost a third of its best yield (the late rule). Metas:
-# comfort_calling_kept (the old calling rule; the fading adjustment is the default since the sixth round), woods_not_shared,
-# water_not_shared, pasture_not_shared (the old double-counted land), late_hunting_card. Previous defaults (before the sixth
-# round): --meta=comfort_calling_kept,water_not_shared,pasture_not_shared. Results also carry "made" (fish, game, wool).
+# button; keep_hunting now keeps only once a lodge has lost a third of its best yield (the late rule). Results also carry
+# "made" (fish, game, wool).
 # --provisions=food:N,wood:N,tools:N sets the starting stores (founding-provisions diagnostic); --trace-tools (with --seed=N)
 # prints the tool and wood stores, reserve, upkeep and every family's word on improving its work ([TOOLS]).
-# Results now carry people at years 1 and 3, first-year shortage days, work taken up, founding herders, the candidate's
-# changed decisions (fade_changed, fade_cases), woodcutter-days lost to kept woods and the early card's first showing.
+# Results now carry people at years 1 and 3, first-year shortage days, work taken up, founding herders,
+# woodcutter-days lost to kept woods and the early card's first showing.
 
 # Hunting grounds (fifth round): woods shared among lodges (seven cases), the early warning's timing, no false warnings,
 # keeping binding and its cost to woodcutters, reading changes nothing, clearing obstacles, and the card answered by real
@@ -485,5 +496,6 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
 - `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
 - `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.
+- `tests/city_say_validation.gd`: who has a say in a city, a quarter that rises over it, and where a great city's bread comes from. `tests/sim/city_growth.gd --laws=best --say=<way> --bread=<way>` lives a century of each.
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

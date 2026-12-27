@@ -33,8 +33,13 @@ static func capture(main: Node) -> Dictionary:
 	if not main.has_shown_region_map or main.regional_terrain == null:
 		return state
 	var cities: Array = []
-	for city: City in main.cities:
-		cities.append(capture_city(city))
+	# The season's save has them already (main.save_the_season).
+	var captured: Variant = main.get("captured_towns")
+	if captured is Array and not (captured as Array).is_empty() and (captured as Array).size() == main.cities.size():
+		cities = captured
+	else:
+		for city: City in main.cities:
+			cities.append(capture_city(city))
 	var routes: Array = []
 	for route: TradeRoute in main.trade_routes:
 		routes.append(SaveCodec.capture(route))

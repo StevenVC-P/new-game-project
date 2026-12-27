@@ -16,14 +16,26 @@ extends SceneTree
 #   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City)
 #   --work              each month, who works at what in the first town, what food it brings and what the town eats
 #   --parts             each year, what the parts of a day cost, the dearest first
+#   --keep=<file>       writes the whole game to this file at the end of each year in --keep-at=12,18
+#   --from=<file>       goes on from such a file for --years more, instead of founding
+#   --luck=1            the same game with its luck dealt again from the end of the tenth month
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
 # buttons make, so what this can't do, a player can't either.
 
 const Playstyles = preload("res://tests/sim/playstyles.gd")
+const TownPortrait = preload("res://tests/sim/town_portrait.gd")
 const Divergence = preload("res://tests/sim/divergence_check.gd")
 const SITES_LOOKED_AT: int = 10
+# How long a person would have sat at this game ("hours" in the YEAR and END lines): a guess, for judging the pace of
+# one stage against another, not a measurement. The clock runs at 3x for three years, 10x until a thousand people and
+# 30x after; a card is read and weighed, any other order is quick, and a season is long enough to look round each town
+# led in person.
+const SECONDS_A_CARD: float = 25.0
+const SECONDS_AN_ACT: float = 8.0
+const SECONDS_A_LOOK: float = 15.0
+const TOWNS_LOOKED_AT: int = 4
 const ROADS: Dictionary = {"culture": "open_house", "trade": "merchant_lord", "conquest": "march", "alone": ""}
 
 var road: String = "culture"
@@ -41,11 +53,16 @@ var kept_out: Dictionary = {}
 var watch_flows: bool = false
 var flows_before: Dictionary = {}
 var watch_wood: bool = false
+# --trace: each family's changes of work and its going, with its own reason, and what the leader did the same day.
+var trace: bool = false
+var traced: Dictionary = {}
 var watch_work: bool = false
 var left_out: PackedStringArray = []
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
+var cards_this_season: int = 0
+var worst_day: Dictionary = {}
 var by_season: Array = []
 var livings: Dictionary = {}
 var hungry_days: int = 0
@@ -53,6 +70,11 @@ var family_days: int = 0
 var slowest_ms: float = 0.0
 var day_ms: float = 0.0
 var founded: int = 0
+var seconds_played: float = 0.0
+var luck: int = 0
+var keep_path: String = ""
+var keep_at: PackedStringArray = []
+var from_path: String = ""
 
 func _init() -> void:
 	call_deferred("run")
@@ -71,12 +93,17 @@ func run() -> void:
 			"--temper": temper = value
 			"--then": turn = value
 			"--company": company = int(value)
+			"--luck": luck = int(value)
 			"--without": without = value.split(",")
 			"--wood": watch_wood = true
 			"--flows": watch_flows = true
 			"--work": watch_work = true
+			"--trace": trace = true
 			"--parts": DayRunner.noting = true
 			"--no": left_out = value.split(",")
+			"--keep": keep_path = value
+			"--keep-at": keep_at = value.split(",")
+			"--from": from_path = value
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
 		if not Playstyles.WITHOUT.has(lever):
@@ -100,6 +127,7 @@ func play(world_seed: int) -> void:
 	flows_before = {}
 	acts = {}
 	by_season = []
+	seconds_played = 0.0
 	livings = {}
 	acts_this_season = 0
 	pauses_this_season = 0
@@ -108,9 +136,20 @@ func play(world_seed: int) -> void:
 	founded = 0
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.world_seed = world_seed
+	var state: Dictionary = {} if from_path == "" else (SaveStore.new().read_state(from_path) if from_path.ends_with(".save") else bytes_to_var(FileAccess.get_file_as_bytes(from_path)))
+	if not state.is_empty():
+		main.world_seed = int(state["world_seed"])
+		main.use_authored_world = bool(state["authored_world"])
+		main.pending_save_state = state
 	root.add_child(main)
 	for _frame in range(5):
 		await process_frame
+	if not state.is_empty():
+		print("[CAMP] GOES ON from year %d with %d towns" % [main.world_calendar.get_elapsed_years(), get_towns().size()])
+		live(world_seed)
+		root.remove_child(main)
+		main.free()
+		return
 	seed(world_seed)
 	main.rng.seed = world_seed
 	if not await settle_in(world_seed):
@@ -194,23 +233,40 @@ func live(world_seed: int) -> void:
 	var season: String = str(main.world_calendar.get_current_season())
 	var start_day: int = main.world_calendar.get_elapsed_years() * Calendar.DAYS_PER_YEAR
 	var note: Callable = func(kind: String) -> void:
+		if trace:
+			print("[TRACE] the leader: %s" % kind)
 		acts[kind] = int(acts.get(kind, 0)) + 1
 		acts_this_season += 1
 	for day in range(years * Calendar.DAYS_PER_YEAR):
+		var asked_before: int = main._decisions_seen
+		var parts_before: Dictionary = DayRunner.total.duplicate() if DayRunner.noting else {}
+		if luck != 0 and day == 300:
+			for town: City in get_towns():
+				town.founding_seed += luck
+			main.rng.seed = hash([world_seed, luck])
 		var from: int = Time.get_ticks_usec()
 		main.run_simulation_day()
 		var took: float = float(Time.get_ticks_usec() - from) / 1000.0
 		day_ms += took
+		if DayRunner.noting and took > slowest_ms:
+			worst_day = {"day": day % Calendar.DAYS_PER_YEAR, "parts": {}}
+			for named: String in DayRunner.total:
+				worst_day["parts"][named] = float(DayRunner.total[named]) - float(parts_before.get(named, 0.0))
 		slowest_ms = maxf(slowest_ms, took)
-		if main.pause_for_new_decision():
+		# The season's own save may have looked first (main.save_the_season), so the count is compared, not the answer.
+		main.pause_for_new_decision()
+		if main._decisions_seen > asked_before and asked_before >= 0:
 			pauses_this_season += 1
+			cards_this_season += main._decisions_seen - asked_before
 		var towns: Array[City] = get_towns()
 		for town: City in towns:
 			family_days += town.households.size()
 			hungry_days += town.households.filter(func(h: Household) -> bool: return h.short_today).size()
 		if str(main.world_calendar.get_current_season()) != season:
 			season = str(main.world_calendar.get_current_season())
-			by_season.append([pauses_this_season, acts_this_season])
+			by_season.append([pauses_this_season, acts_this_season, cards_this_season])
+			seconds_played += get_season_seconds(towns)
+			cards_this_season = 0
 			pauses_this_season = 0
 			acts_this_season = 0
 		if watch_work and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and not towns[0].households.is_empty():
@@ -219,6 +275,8 @@ func live(world_seed: int) -> void:
 			for town: City in towns:
 				if not town.households.is_empty():
 					watch_the_gate(town)
+		if trace and not towns.is_empty():
+			trace_families(towns[0], day)
 		if style_name != "":
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
@@ -227,15 +285,22 @@ func live(world_seed: int) -> void:
 			if day % (Calendar.DAYS_PER_MONTH * (int(Playstyles.TEMPERS["careless"]["every"]) if temper == "careless" else 1)) == Calendar.DAYS_PER_MONTH - 1:
 				lead_the_realm(towns, day, picker, note)
 		if (day + 1) % Calendar.DAYS_PER_YEAR == 0:
-			report((day + 1) / Calendar.DAYS_PER_YEAR, world_seed)
+			report(main.world_calendar.get_elapsed_years(), world_seed)
+			if keep_at.has(str(main.world_calendar.get_elapsed_years())):
+				var kept: String = "%s_%d" % [keep_path.get_file(), main.world_calendar.get_elapsed_years()]
+				SaveStore.new(keep_path.get_base_dir()).write(kept, GameState.describe(main, kept), GameState.capture(main))
 			if towns.all(func(town: City) -> bool: return town.households.is_empty()):
 				break
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
+	var cards: Array = by_season.map(func(one: Array) -> int: return one[2])
+	cards.sort()
 	for part: Dictionary in RealmTelling.tell(get_towns()):
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	if not get_towns().is_empty():
+		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "town": TownPortrait.read(get_towns())}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 # One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
 func report_work(town: City, day: int) -> void:
@@ -252,6 +317,11 @@ func report_work(town: City, day: int) -> void:
 		larders += household.larder
 	print("[CAMP] WORK y%.1f %d people, %d families, eats %.1f a day; store %d, larders %d; ahead %.2f; %s; food work brings %s; hungry %d" % [day / 360.0, town.get_total_population(), town.households.size(), town.get_food_consumption_for_population(town.get_total_population()), int(town.resources["food"]), larders, FamilyInitiative.get_food_coverage(town), JSON.stringify(work), " ".join(food), town.households.filter(func(h: Household) -> bool: return h.short_today).size()])
 
+func get_season_seconds(towns: Array[City]) -> float:
+	var speed: float = 3.0 if main.world_calendar.get_elapsed_years() < 3 else (10.0 if count_people() < 1000 else 30.0)
+	var led: int = towns.filter(func(town: City) -> bool: return not TownSteward.is_kept(town) and not town.households.is_empty()).size()
+	return Calendar.DAYS_PER_YEAR / 4.0 * SimulationClock.DEFAULT_DAY_SECONDS_AT_1X / speed + cards_this_season * SECONDS_A_CARD + acts_this_season * SECONDS_AN_ACT + mini(led, TOWNS_LOOKED_AT) * SECONDS_A_LOOK
+
 func get_towns() -> Array[City]:
 	var towns: Array[City] = []
 	for city: City in main.cities:
@@ -259,19 +329,42 @@ func get_towns() -> Array[City]:
 			towns.append(city)
 	return towns
 
+func trace_families(town: City, day: int) -> void:
+	var now: Dictionary = {}
+	for household: Household in town.households:
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		now[household.id] = {"work": "none" if holding == null else holding.type, "name": FamilyNames.get_full(town, household), "hardship": household.hardship_points, "short": household.short_today, "note": household.initiative_note if household.initiative_day >= day - 2 else "", "backed": household.backed_activity, "building": town.construction.projects.any(func(project: ConstructionProject) -> bool: return project.requester_household_id == household.id)}
+		var was: Dictionary = traced.get(household.id, {})
+		if was.get("work", "") != now[household.id]["work"] or was.get("backed", "") != now[household.id]["backed"] or int(household.hardship_points) > int(was.get("hardship", 0)) + 1:
+			print("[TRACE] day %d %s: %s -> %s; hardship %d%s%s%s \"%s\"" % [day, now[household.id]["name"], was.get("work", "new"), now[household.id]["work"], household.hardship_points, ", short" if household.short_today else "", ", backed for " + household.backed_activity if household.backed_activity != "" else "", ", building" if now[household.id]["building"] else "", now[household.id]["note"]])
+	for id: int in traced:
+		if not now.has(id):
+			print("[TRACE] day %d %s is gone; was %s, hardship %d; town: food %d, wood %d, tools %d" % [day, traced[id]["name"], traced[id]["work"], traced[id]["hardship"], int(town.resources["food"]), int(town.resources["wood"]), int(town.resources["tools"])])
+	traced = now
+	if day % 15 == 7:
+		var held: Array = town.households.map(func(household: Household) -> String:
+			var need: float = maxf(0.1, HouseholdEconomy.get_daily_need(household))
+			var lender: Household = FamilyDebts.find_lender(town, household, need * EconomyBalance.DEBT_DAYS)
+			return "%s %d+%dd%s" % [FamilyNames.get_full(town, household), roundi(float(TownLedger.get_share(household, "food")) / need), roundi(household.larder / need), "" if household.short_days_this_month == 0 else " short %d%s" % [household.short_days_this_month, ", none would lend" if lender == null else ", could borrow"]])
+		print("[TRACE] day %d food in days, in the store and at home: %s; common %d; call: %s (wants %d)" % [day, ", ".join(held), TownLedger.get_community(town, "food"), CommonCall.find(town), CommonCall.get_want(town, "food")])
+
 func count_people() -> int:
-	return get_towns().reduce(func(sum: int, town: City) -> int: return sum + town.get_total_population(), 0)
+	return get_towns().reduce(func(sum: int, town: City) -> int: return sum + town.get_total_population() + TownQuarters.get_people(town), 0)
 
 func report(year: int, world_seed: int) -> void:
-	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
+	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "hours": snappedf(seconds_played / 3600.0, 0.1), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
-		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
+		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "beyond": TownQuarters.get_people(town), "waiting": int(town.quarters.get("waiting", 0)), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	if DayRunner.noting:
 		var names: Array = DayRunner.total.keys()
 		names.sort_custom(func(a: String, b: String) -> bool: return DayRunner.total[a] > DayRunner.total[b])
 		for named: String in names.slice(0, 16):
 			print("[PART] year %d %-46s %6.2f ms a day, worst %7.1f" % [int(line["year"]), named, float(DayRunner.total[named]) / Calendar.DAYS_PER_YEAR, float(DayRunner.worst[named])])
+		var on_it: Dictionary = worst_day.get("parts", {})
+		var dearest: Array = on_it.keys()
+		dearest.sort_custom(func(a: String, b: String) -> bool: return on_it[a] > on_it[b])
+		print("[WORST] year %d, day %s, %.0f ms: %s" % [int(line["year"]), worst_day.get("day", ""), slowest_ms, ", ".join(dearest.slice(0, 12).map(func(named: String) -> String: return "%s %.0f" % [named, on_it[named]]))])
 		DayRunner.total.clear()
 		DayRunner.worst.clear()
 	if watch_flows and not get_towns().is_empty():
@@ -349,10 +442,16 @@ func lead_the_realm(towns: Array[City], day: int, picker: RandomNumberGenerator,
 			note.call("claim_heard")
 		hear_governor(town, note)
 	var seat: City = towns[0]
-	if road != "culture" and OwnNation.get_bar(seat) == "" and OwnNation.declare(seat, "iron"):
+	if road != "culture" and OwnNation.get_bar(seat) == "" and dares_rise(seat, day) and OwnNation.declare(seat, "iron"):
 		note.call("nation")
 	if OwnNation.is_seat(seat):
 		rule_the_nation(seat, day / Calendar.DAYS_PER_MONTH, note)
+
+# The odds the card gives, and how good they must be: the careless don't read them.
+func dares_rise(seat: City, day: int) -> bool:
+	if temper == "careless" or not NationCoin.is_on(seat):
+		return true
+	return TownFront.get_rising_odds(seat) >= {"bold": 0.35, "cautious": 0.9}.get(temper, 0.65)
 
 # With several towns, a loyal keeper is set over those around it. What a governor asks for is given, except by one who
 # means to hold the land themselves; and one about to leave finds its towns let off their dues.
@@ -381,9 +480,13 @@ func set_law(seat: City, part: String, value: String, note: Callable) -> void:
 	if steps > 0:
 		note.call("law_%s_%s" % [part, value])
 
-# A conqueror pays for wars in light coin and mends it in peace; the others keep theirs whole.
+# A conqueror pays for wars in light coin while people still take it, and mends it before they won't, as the mint's card
+# warns; the careless don't read the card. The others keep theirs whole.
 func mind_the_mint(seat: City, note: Callable) -> void:
 	var at_war: bool = road == "conquest" and OwnNation.is_at_war(seat)
+	if at_war and temper != "careless":
+		var struck_light: bool = str(NationPolicy.get_policy(seat)["weight"]) == "light"
+		at_war = NationMint.get_trust(seat) >= (EconomyBalance.MINT_TRUST_POOR if struck_light else 0.75)
 	set_law(seat, "weight", "light" if at_war else "full", note)
 	set_law(seat, "mint", "plentiful" if at_war else "steady", note)
 	if NationMint.recall(seat):

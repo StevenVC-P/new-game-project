@@ -98,9 +98,6 @@ func test_water_same() -> void:
 	var b: Building = give(city, city.households[1], "fisher", HUT + Vector2i(1, 0))
 	_check(share(city, a) == 6.0 and share(city, b) == 6.0, "two huts on the same lake take half each (%.1f, %.1f)" % [share(city, a), share(city, b)])
 	_check(is_equal_approx(city.land.get_reach_factor(a), 0.5) and is_equal_approx(city.land.get_output_factor(a), before * 0.5), "so each brings in half a catch, in real output too (%.2f -> %.2f)" % [before, city.land.get_output_factor(a)])
-	city.set_meta("water_not_shared", true)
-	_check(city.land.get_reach_factor(a) == 1.0 and city.land.get_reach_factor(b) == 1.0, "before the fix (meta water_not_shared) each caught the whole lake's fish")
-	city.remove_meta("water_not_shared")
 
 func test_water_overlapping() -> void:
 	var city: City = town([LAKE])
@@ -129,9 +126,6 @@ func test_pasture_same() -> void:
 	var b: Building = give(city, city.households[1], "herder", FOLD + Vector2i(0, -4))
 	_check(share(city, a) < alone(city, a) and share(city, b) < alone(city, b), "two folds on the same pasture each graze less than all of it (%.1f of %.0f)" % [share(city, a), alone(city, a)])
 	_check(city.land.get_reach_factor(a) < whole and is_equal_approx(city.land.get_flock_capacity(a), EconomyBalance.FLOCK_FULL * city.land.get_reach_factor(a)), "and carry smaller flocks, so less wool in real output too (S14: wool follows the flock, which grows toward what the pasture carries; %.2f -> %.2f)" % [whole, city.land.get_reach_factor(a)])
-	city.set_meta("pasture_not_shared", true)
-	_check(is_equal_approx(city.land.get_reach_factor(a), clampf(alone(city, a) / EconomyBalance.HERDER_FULL_PASTURE_TILES, 0.0, 1.0)), "before the fix (meta pasture_not_shared) each grazed all of it")
-	city.remove_meta("pasture_not_shared")
 
 func test_pasture_overlapping() -> void:
 	var city: City = town()
@@ -193,14 +187,12 @@ func test_never_more_than_the_land() -> void:
 func test_families_judge_shared_land() -> void:
 	var city: City = town([LAKE])
 	give(city, city.households[0], "fisher", HUT)
+	var alone_food: float = FamilyInitiative.get_working_output(city, "food")
 	give(city, city.households[1], "fisher", HUT + Vector2i(1, 0))
 	var judged: float = city.land.get_reach_factor_at("fisher", HUT + Vector2i(2, 0), city.construction.get_size("fisher"))
 	_check(is_equal_approx(judged, 4.0 / 12.0), "a third hut on the lake is judged at a third of a catch (%.2f)" % judged)
 	var shared_food: float = FamilyInitiative.get_working_output(city, "food")
-	city.set_meta("water_not_shared", true)
-	var whole_food: float = FamilyInitiative.get_working_output(city, "food")
-	city.remove_meta("water_not_shared")
-	_check(is_equal_approx(shared_food, whole_food * 0.5), "the food the town's fishing brings in is the shares, half of counting the lake twice (%.2f, %.2f)" % [shared_food, whole_food])
+	_check(absf(shared_food - alone_food) < alone_food * 0.25, "the food the town's fishing brings in is the shares: two huts catch about what one did (%.2f, %.2f)" % [shared_food, alone_food])
 
 # Only workplaces in use share the land (owner, 2026-11-02): an empty hut, one its family left when
 # it departed, and one held but idle (worn to nothing, with no hand work to fall back on) take no

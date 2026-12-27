@@ -85,10 +85,7 @@ static func adjust_reserve(city: City, reserve: Dictionary, activities: Array[St
 static func get_tool_foresight(city: City) -> float:
 	if not is_on(city):
 		return 0.0
-	var families: int = 0
-	for household: Household in city.households:
-		if household.labor_capacity > 0:
-			families += 1
+	var families: int = city.settle("working_families", func() -> int: return city.households.reduce(func(sum: int, household: Household) -> int: return sum + (1 if household.labor_capacity > 0 else 0), 0))
 	var use: float = float(families * EconomyBalance.MAINTENANCE_TOOL_COST * (TOOL_FORESIGHT_DAYS - EconomyBalance.MAINTENANCE_GRACE_DAYS)) / float(EconomyBalance.MAINTENANCE_INTERVAL_DEFAULT_DAYS)
 	return 0.0 if use <= 0.0 else clampf(1.0 - float(int(city.resources["tools"])) / use, 0.0, 1.0)
 
@@ -98,6 +95,9 @@ static func get_tool_foresight(city: City) -> float:
 static func get_kept_for_tools(city: City, output_key: String, input_key: String) -> int:
 	if input_key != "wood" or TRADE_OF.has(output_key) or get_tool_foresight(city) <= 0.0:
 		return 0
+	return city.settle("toolmakers_wood", count_toolmakers_wood.bind(city))
+
+static func count_toolmakers_wood(city: City) -> int:
 	var inputs: Dictionary = (EconomyBalance.PRODUCTION.get(Building.BUILDING_TOOLMAKER, {}) as Dictionary).get("inputs", {})
 	var use: float = 0.0
 	for building: Building in city.buildings:

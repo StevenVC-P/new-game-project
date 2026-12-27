@@ -70,6 +70,11 @@ static func is_in_danger(household: Household) -> bool:
 # share next; a proud family skips the table, and comes to it (humbled) only after its larder,
 # neighbours and the market.
 static func feed_from_table(city: City, from_store: Dictionary) -> void:
+	city._notes[TownRegard.VOICES] = null
+	feed_all(city, from_store)
+	city._notes.erase(TownRegard.VOICES)
+
+static func feed_all(city: City, from_store: Dictionary) -> void:
 	var community: int = TownLedger.get_community(city, "food")
 	var open: float = float(maxi(0, community - get_reserve(city)))
 	var stances: Dictionary = {}

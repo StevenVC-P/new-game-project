@@ -10,6 +10,7 @@ var store: SaveStore = SaveStore.new()
 var game: Node = null
 var menu: GameMenu
 var sound: TownSound
+var settings: GameSettings
 
 func _ready() -> void:
 	# Closing the window autosaves first; _notification quits afterwards.
@@ -32,13 +33,19 @@ func _ready() -> void:
 	menu.families_lead_chosen.connect(choose_families_lead)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.town_renamed.connect(rename_town)
+	settings = GameSettings.new()
+	add_child(settings)
+	menu.settings = settings
 	sound = TownSound.new()
 	add_child(sound)
 	for setting: String in TownSound.VOLUMES:
-		menu.volumes[setting] = float(load_setting(setting, TownSound.VOLUMES[setting]))
+		menu.volumes[setting] = float(GameSettings.load_value(setting, TownSound.VOLUMES[setting]))
 		TownSound.set_volume(setting, menu.volumes[setting])
 	menu.pressed.connect(sound.play.bind("click"))
 	menu.volume_changed.connect(change_volume)
+	# A game run from the editor is stopped without closing as a matter of course.
+	if not OS.is_debug_build():
+		menu.crash_record = CrashRecord.begin()
 	menu.show_start()
 	if SelfCheck.is_asked():
 		var check: SelfCheck = SelfCheck.new()
@@ -71,7 +78,7 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		await get_tree().process_frame
 	game = MainScene.instantiate()
 	# Settings outlive a game and aren't part of a save.
-	game.auto_pause_decisions = bool(load_setting("auto_pause_decisions", true))
+	game.auto_pause_decisions = bool(GameSettings.load_value("auto_pause_decisions", true))
 	if not state.is_empty():
 		game.use_authored_world = bool(state["authored_world"])
 		game.world_seed = int(state["world_seed"])
@@ -82,10 +89,12 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		game.pending_replay = replay
 	game.menu_requested.connect(open_menu)
 	game.telling_requested.connect(open_telling)
-	game.autosave_due.connect(autosave)
+	game.autosave_due.connect(autosave_later)
 	game.load_failed.connect(on_load_failed)
 	game.action_taken.connect(sound.note_action)
 	add_child(game)
+	# Last, so it hears a key first and can turn it into the one the game knows.
+	move_child(settings, -1)
 	sound.game = game
 	menu.hide_menu()
 
@@ -165,28 +174,13 @@ func choose_auto_pause(on: bool) -> void:
 	if game == null:
 		return
 	game.auto_pause_decisions = on
-	save_setting("auto_pause_decisions", on)
+	GameSettings.save_value("auto_pause_decisions", on)
 	refresh_town_rules()
 	menu.show_town_rules()
 
-# The player's settings (user://settings.cfg), kept across games.
-const SETTINGS_PATH: String = "user://settings.cfg"
-
-static func load_setting(key: String, default_value: Variant) -> Variant:
-	var config: ConfigFile = ConfigFile.new()
-	if config.load(SETTINGS_PATH) != OK:
-		return default_value
-	return config.get_value("game", key, default_value)
-
-static func save_setting(key: String, value: Variant) -> void:
-	var config: ConfigFile = ConfigFile.new()
-	config.load(SETTINGS_PATH)
-	config.set_value("game", key, value)
-	config.save(SETTINGS_PATH)
-
 func change_volume(setting: String, value: float) -> void:
 	TownSound.set_volume(setting, value)
-	save_setting(setting, value)
+	GameSettings.save_value(setting, value)
 
 func resume() -> void:
 	if game == null:
@@ -208,6 +202,8 @@ func quit_to_start() -> void:
 
 func quit() -> void:
 	autosave()
+	store.wait()
+	CrashRecord.end()
 	get_tree().quit()
 
 # --- Saving --------------------------------------------------------------------------------------
@@ -223,6 +219,11 @@ func autosave() -> void:
 	var error: Error = write_save(SaveStore.AUTOSAVE_SLOT)
 	if error != OK:
 		push_warning("Autosave failed: " + error_string(error))
+
+# The season's, while the game plays on.
+func autosave_later() -> void:
+	if game != null and game.has_shown_region_map:
+		store.write_later(SaveStore.AUTOSAVE_SLOT, GameState.describe(game, SaveStore.AUTOSAVE_SLOT), GameState.capture(game))
 
 func suggested_save_name() -> String:
 	var place: String = String(GameState.describe(game, "")["place"]).trim_prefix("Exploring ")

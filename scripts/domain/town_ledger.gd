@@ -36,27 +36,27 @@ static func get_shown_goods(city: City) -> Array[String]:
 static func get_share(household: Household, good: String) -> int:
 	return int(household.stores_share.get(good, 0))
 
-# How often families' shares of each good have changed in a town (City._share_changes): its total stands until its good
-# changes hands or its families come and go (R0; asked hundreds of times a day). Every change here marks its good
-# (mark_changed), and a family's shares set all at once mark every good (Household.stores_share). A family marks the tally
-# of the town that last counted it.
-const EVERY_GOOD: String = "*"
+# What a town's families hold of each good in all (City._share_totals; asked hundreds of times a day). It is counted once
+# and then kept up as shares change (R0, 2026-12-27), until the town's families come or go. The families a town counted
+# last hold the same table it does; one that has since left holds an old one, and changes nothing here.
+const HOMES: String = "homes"
 
-static func mark_changed(household: Household, good: String) -> void:
-	household._share_changes[good] = int(household._share_changes.get(good, 0)) + 1
+static func change_total(household: Household, good: String, change: int) -> void:
+	if household._share_totals.has(good):
+		household._share_totals[good] = int(household._share_totals[good]) + change
 
 static func get_shares_total(city: City, good: String) -> int:
-	var changes: int = int(city._share_changes.get(good, 0)) + int(city._share_changes.get(EVERY_GOOD, 0))
 	var homes: int = city.households.hash()
-	var known: Array = city._share_totals.get(good, [])
-	if not known.is_empty() and known[0] == changes and known[1] == homes:
-		return known[2]
-	var total: int = 0
-	for household: Household in city.households:
-		household._share_changes = city._share_changes
-		total += get_share(household, good)
-	city._share_totals[good] = [changes, homes, total]
-	return total
+	if city._share_totals.get(HOMES) != homes:
+		city._share_totals = {HOMES: homes}
+		for household: Household in city.households:
+			household._share_totals = city._share_totals
+	if not city._share_totals.has(good):
+		var total: int = 0
+		for household: Household in city.households:
+			total += get_share(household, good)
+		city._share_totals[good] = total
+	return city._share_totals[good]
 
 static func is_pooled(city: City) -> bool:
 	for household: Household in city.households:
@@ -79,8 +79,7 @@ static func credit(city: City, household: Household, good: String, amount: int, 
 	if amount <= 0:
 		return
 	city.add_resource(good, amount, cause)
-	household.stores_share[good] = get_share(household, good) + amount
-	mark_changed(household, good)
+	set_share(household, good, get_share(household, good) + amount)
 
 # Charges goods taken from the store (the caller has removed them) to whoever pays: the paying
 # household's own share first, the community's goods for the rest. Returns {payer id: amount},
@@ -132,7 +131,7 @@ static func settle_good(city: City, good: String) -> void:
 			set_share(household, good, int(float(get_share(household, good)) * kept))
 
 static func set_share(household: Household, good: String, amount: int) -> void:
-	mark_changed(household, good)
+	change_total(household, good, maxi(0, amount) - get_share(household, good))
 	if amount > 0:
 		household.stores_share[good] = amount
 	else:

@@ -309,4 +309,4 @@ static func get_blocks(city: City) -> Array:
 	return blocks
 
 static func format_people(people: int) -> String:
-	return str(people) if people < 1000 else "%d,%03d" % [people / 1000, people % 1000]
+	return str(people) if people < 1000 else "%s,%03d" % [format_people(people / 1000), people % 1000]

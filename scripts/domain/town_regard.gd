@@ -261,6 +261,16 @@ static func update_influential(city: City) -> void:
 
 # The gathering's voices: the most influential households with enough influence to carry weight.
 static func get_voices(city: City) -> Array[Household]:
+	if not city._notes.has(VOICES):
+		return find_voices(city)
+	if city._notes[VOICES] == null:
+		city._notes[VOICES] = find_voices(city)
+	return city._notes[VOICES]
+
+# Whose voice counts, settled once while something asks it for one family after another (TownCommons.feed_from_table).
+const VOICES: String = "voices"
+
+static func find_voices(city: City) -> Array[Household]:
 	var voices: Array[Household] = []
 	for entry: Dictionary in get_ranked(city):
 		if float(entry["influence"]["total"]) >= VOICE_INFLUENCE:

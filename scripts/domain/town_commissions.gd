@@ -792,14 +792,14 @@ static func describe_cost(cost: Dictionary, work_days: float) -> String:
 	parts.append("%s of building" % TownPetitions.plural(roundi(work_days), "family-day", "family-days"))
 	return ", ".join(parts)
 
-# Who asked for it and when: "you at the spring council", "you on day 40", or the petitioning family.
+# Who asked for it and when: "you at the spring council", "you in spring, month 2, day 10", or the petitioning family.
 static func get_requester_text(city: City, record: Dictionary) -> String:
 	match str(record["source"]):
 		SOURCE_COUNCIL:
 			return "you at the %s council" % TownPetitions.SEASON_NAMES[clampi(int(record["season"]), 0, 3)]
 		SOURCE_PETITION:
 			return city.get_household_label(int(record["household"]))
-	return "you on day %d" % int(record["day"])
+	return "you in " + SettlementStage.format_day(city, int(record["day"]))
 
 # Who commissioned it, when and where: "commissioned by you at the spring council; area: among the homes".
 static func get_origin_text(city: City, record: Dictionary) -> String:

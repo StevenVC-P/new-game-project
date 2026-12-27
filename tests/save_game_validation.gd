@@ -111,6 +111,10 @@ func test_days_in_parts_are_the_same_days() -> void:
 	whole.set_process(false)
 	cut.simulation_clock.is_paused = true
 	cut.auto_pause_decisions = false
+	# The season's save, taken a town at a time in the middle of play, as the app takes it.
+	var autosaves: Array[Dictionary] = []
+	cut.autosave_due.connect(func() -> void: autosaves.append(bytes_to_var(var_to_bytes(GameState.capture(cut)))))
+	var cut_town: City = cut.cities[cut.get_player_city_index()]
 	var slivers: int = 0
 	for day in range(DAYS_IN_PARTS):
 		whole.run_simulation_day()
@@ -119,12 +123,26 @@ func test_days_in_parts_are_the_same_days() -> void:
 		while cut.world_calendar.total_days_elapsed == began or not cut.day_runner.is_idle():
 			cut.live_days(0.2)
 			slivers += 1
+			# The top bar, drawn between any two parts, only looks.
+			TownStatusBar.get_chips(cut_town)
+			for building: Building in cut_town.buildings:
+				cut_town.land.get_reach_factor(building)
 			# Every so often a real frame, with the panel, the map and the pointer at work in the middle of the day.
 			if slivers % 10 == 0:
 				await process_frame
 	_check(slivers > DAYS_IN_PARTS * 5, "the days should have been cut up (%d slivers)" % slivers)
 	var town_index: int = whole.get_player_city_index()
 	_check(GameState.capture_city(whole.cities[town_index]) == GameState.capture_city(cut.cities[town_index]), "days lived in parts should be the same days: " + first_difference(GameState.capture_city(whole.cities[town_index]), GameState.capture_city(cut.cities[town_index])))
+	_check(not autosaves.is_empty(), "a season's turn should have saved the game")
+	if not autosaves.is_empty():
+		var resumed: Node2D = await make_main({"use_authored_world": true, "world_seed": int(state["world_seed"]), "pending_save_state": autosaves[-1]})
+		resumed.simulation_clock.is_paused = true
+		_check(resumed.world_calendar.total_days_elapsed < cut.world_calendar.total_days_elapsed, "the season's save should be from before the last day")
+		_check(resumed._decisions_seen >= 0, "a loaded game knows what was already asked")
+		while resumed.world_calendar.total_days_elapsed < cut.world_calendar.total_days_elapsed:
+			resumed.run_simulation_day()
+		_check(GameState.capture_city(resumed.cities[town_index]) == GameState.capture_city(cut_town), "a season's save should play on as the game did: " + first_difference(GameState.capture_city(cut_town), GameState.capture_city(resumed.cities[town_index])))
+		await free_main(resumed)
 	# A key pressed in the middle of a day finds it finished.
 	cut.days_owed = 1
 	cut.live_days(0.0)
@@ -199,6 +217,14 @@ func test_save_store() -> void:
 	store.write("Older", {"format": GameState.FORMAT, "name": "Older", "saved_unix": 300}, {"value": 4})
 	_check(store.latest()["name"] == "Older" and store.read_state(store.slot_path("Older"))["value"] == 4, "saving under a name again should overwrite that save")
 	_check(not FileAccess.file_exists(store.slot_path("Older") + ".tmp"), "no temporary file should be left behind")
+	# What a full disk leaves: a file cut short.
+	var whole: PackedByteArray = FileAccess.get_file_as_bytes(store.slot_path("Older"))
+	var short_path: String = TEST_DIRECTORY.path_join("cut_short")
+	var short_file: FileAccess = FileAccess.open(short_path, FileAccess.WRITE)
+	short_file.store_buffer(whole.slice(0, whole.size() - 9))
+	short_file.close()
+	_check(SaveStore.is_whole(store.slot_path("Older")) and not SaveStore.is_whole(short_path), "a save cut short should be told from a whole one")
+	DirAccess.remove_absolute(short_path)
 	store.delete(store.slot_path("Older"))
 	_check(store.latest()["name"] == "Newer", "a deleted save should be gone from the list")
 

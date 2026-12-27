@@ -28,10 +28,16 @@ static func advance_month(city: City) -> void:
 	var laws: Dictionary = TownLaws.get_factors(city)
 	laws["wares"] = float(laws["wares"]) * GreatWorks.get_factor(city, "wares")
 	laws["learning"] = GreatWorks.get_factor(city, "learning")
+	laws["work"] = float(laws["work"]) * CityBread.get_factor(city, "work")
+	laws["heard"] = CitySay.get_mean_heard(city)
+	laws["say"] = CitySay.is_on(city)
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		for livelihood: String in quarter["cohorts"]:
 			work(city, quarter, livelihood, hauls, tale, laws)
-	deal(city)
+	CityBread.advance_month(city)
+	var rows: Array = get_rows(city)
+	deal(city, rows)
+	TownStalls.hold(city, rows)
 	trade_with_core(city)
 	city.quarters["month"] = {"index": month, "next": 0, "hauls": hauls, "outlook": get_outlook(city, hauls), "tale": tale}
 
@@ -166,6 +172,7 @@ static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dic
 	# Work without a sound tool goes slower, and a hungry family works less.
 	made *= 1.0 if TownQuarters.get_goods(cohort, "tools") > 0.0 or livelihood == "tools" else 0.7
 	made *= 1.0 if int(cohort["hungry"]) == 0 else 0.8
+	made *= CitySay.get_work_factor(cohort) if laws.get("say", false) else 1.0
 	made *= float(laws.get("work", 1.0)) * (float(laws.get("cloth", 1.0)) if livelihood == "cloth" else float(laws.get("wares", 1.0)) if livelihood == "crafts" else 1.0)
 	var wood_each: float = float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0))
 	if wood_each > 0.0:
@@ -175,6 +182,8 @@ static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dic
 	var good: String = EconomyBalance.QUARTER_MAKES[livelihood]
 	note(tale, "made", good, made)
 	var dues: float = made * TownCompact.get_rate(city, good) * EconomyBalance.QUARTER_DUES
+	if laws.get("say", false):
+		dues = minf(made, dues * CitySay.get_dues_factor(city, quarter, livelihood, float(laws["heard"])) * (CityBread.get_factor(city, "dues") if good == "food" else 1.0))
 	TownQuarters.add_goods(cohort, good, made - dues)
 	city.quarters["chest"][good] = float((city.quarters["chest"] as Dictionary).get(good, 0.0)) + dues
 	cohort["skill"] = float(cohort["skill"]) + (1.0 - skill) * 0.02 * float(laws.get("learning", 1.0)) * float(families)
@@ -218,9 +227,8 @@ static func get_wanted(city: City, cohort: Dictionary, good: String, livelihood_
 static func get_wood_for_work(quarter_cohorts: Dictionary, livelihood: String) -> float:
 	return get_workers(quarter_cohorts[livelihood]) * float(EconomyBalance.QUARTER_YIELD[livelihood]) / 12.0 * float(EconomyBalance.QUARTER_WOOD_USED.get(livelihood, 0.0))
 
-# One market for the quarters. Everyone sells what they hold beyond their own needs. A family pays from its purse and
-# can owe for food, wood and tools, up to a limit, so what one buys another has sold. Comforts are for those in credit.
-static func deal(city: City) -> void:
+# Everyone who comes to the quarters' market, what they would like to hold and what they may owe.
+static func get_rows(city: City) -> Array:
 	var rows: Array = []
 	var lent: float = EconomyBalance.QUARTER_CREDIT_MONTHS * TownLaws.get_factor(city, "credit")
 	for quarter: Dictionary in TownQuarters.get_list(city):
@@ -238,6 +246,11 @@ static func deal(city: City) -> void:
 				wanted[good] = get_wanted(city, cohort, good, get_wood_for_work(quarter["cohorts"], livelihood))
 			wanted["stone_blocks"] = float(wanted["stone_blocks"]) + roofs * TownQuarters.count_families(cohort)
 			rows.append({"cohort": cohort, "wanted": wanted, "credit": get_use(city, cohort, "food") * lent})
+	return rows
+
+# One market for the quarters. Everyone sells what they hold beyond their own needs. A family pays from its purse and
+# can owe for food, wood and tools, up to a limit, so what one buys another has sold. Comforts are for those in credit.
+static func deal(city: City, rows: Array) -> void:
 	for good: String in BOUGHT:
 		# A price moves toward what the town's stores say: dear when families hold less than they'd like, cheap when more.
 		var held: float = 0.1
@@ -266,6 +279,12 @@ static func deal(city: City) -> void:
 static func worth_of(good: String) -> float:
 	return float(EconomyBalance.QUARTER_WORTH.get(good, 1.0))
 
+# How much of a good someone lacks and can pay for.
+static func get_claim(row: Dictionary, good: String, price: float) -> float:
+	var cohort: Dictionary = row["cohort"]
+	var can: float = float(cohort["purse"]) * EconomyBalance.QUARTER_SPENDS if COMFORTS.has(good) else float(cohort["purse"]) + float(row["credit"]) * (EconomyBalance.QUARTER_FOOD_CREDIT if good == "food" else 1.0)
+	return minf(maxf(0.0, float(row["wanted"][good]) - TownQuarters.get_goods(cohort, good)), maxf(0.0, can) / price)
+
 # `part` is how much of what they could spare the sellers bring.
 static func clear(rows: Array, good: String, price: float, part: float = 1.0) -> void:
 	var offered: float = 0.0
@@ -274,8 +293,7 @@ static func clear(rows: Array, good: String, price: float, part: float = 1.0) ->
 	for row: Dictionary in rows:
 		var cohort: Dictionary = row["cohort"]
 		var over: float = TownQuarters.get_goods(cohort, good) - float(row["wanted"][good])
-		var can_pay: float = float(cohort["purse"]) * EconomyBalance.QUARTER_SPENDS if COMFORTS.has(good) else float(cohort["purse"]) + float(row["credit"]) * (EconomyBalance.QUARTER_FOOD_CREDIT if good == "food" else 1.0)
-		var claim: float = minf(maxf(0.0, -over), maxf(0.0, can_pay) / price)
+		var claim: float = get_claim(row, good, price)
 		claims.append(claim)
 		offered += maxf(0.0, over) * part
 		asked += claim
@@ -289,44 +307,104 @@ static func clear(rows: Array, good: String, price: float, part: float = 1.0) ->
 		TownQuarters.add_goods(cohort, good, change)
 		cohort["purse"] = float(cohort["purse"]) - change * price
 
-# The core's families barter for what they still want from the quarters, and pay with what they have to spare.
+# The old town and the quarters are one market. Its families barter for what they still want from the quarters, paying
+# first with what the quarters are short of, then with food, then with whatever else they can spare; and the quarters buy
+# with their spare food what they are still short of. A new quarter is a family or two at one or two trades, and could
+# not live on what it makes.
 static func trade_with_core(city: City) -> void:
-	if not TownMarket.is_on(city):
+	if not TownMarket.is_on(city) or city.households.is_empty():
 		return
 	var cohorts: Array = get_cohorts(city)
 	var spare: Dictionary = {}
-	for good: String in ["food", "wood", "tools", "clothing"]:
+	var short: Dictionary = {}
+	for good: String in BOUGHT:
 		spare[good] = 0.0
-		for cohort: Dictionary in cohorts:
-			spare[good] += maxf(0.0, TownQuarters.get_goods(cohort, good) - get_use(city, cohort, good))
+		short[good] = 0.0
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			var cohort: Dictionary = quarter["cohorts"][livelihood]
+			if TownQuarters.count_families(cohort) == 0:
+				continue
+			var wood: float = get_wood_for_work(quarter["cohorts"], livelihood)
+			for good: String in BOUGHT:
+				var held: float = TownQuarters.get_goods(cohort, good)
+				spare[good] += maxf(0.0, held - get_use(city, cohort, good))
+				# They lay by as much as they like to hold: winter's wood in summer.
+				short[good] += maxf(0.0, get_wanted(city, cohort, good, wood) - held)
 	for household: Household in city.households:
 		var offers: Dictionary = TownMarket.get_offers(city, household)
+		var food: int = int(TownMarket.get_food_budget(city, household))
+		if food > 0:
+			offers["food"] = food
 		var wants: Dictionary = TownMarket.get_wants(city, household)
-		for good: String in spare:
+		var ways: Array = offers.keys()
+		ways.sort_custom(func(a: String, b: String) -> bool: return rank_payment(a, short) < rank_payment(b, short))
+		for good: String in SOLD_TO_CORE:
 			var amount: int = int(minf(float(wants.get(good, 0)), float(spare[good])))
-			var price: float = get_price(city, good)
-			var paid: Dictionary = {}
-			var due: float = float(amount) * price
-			for other: String in offers:
-				if due <= 0.0 or spare.has(other) and int(wants.get(other, 0)) > 0 or other == good:
-					continue
-				var each: float = TownMarket.get_base_price(other)
-				var given: int = mini(int(offers[other]), int(ceil(due / maxf(0.01, each))))
-				if given > 0:
-					paid[other] = given
-					due -= float(given) * each
-			if due > 0.0:
-				amount = int(float(amount) - due / price)
 			if amount <= 0:
 				continue
+			var paid: Dictionary = {}
+			var due: float = float(amount) * get_price(city, good)
+			for other: String in ways:
+				if due <= 0.0:
+					break
+				if other == good or int(wants.get(other, 0)) > 0 or int(offers[other]) <= 0:
+					continue
+				var each: float = get_worth_in_trade(city, other)
+				var given: int = mini(int(offers[other]), int(ceil(due / maxf(0.01, each))))
+				paid[other] = given
+				due -= float(given) * each
+			if due > 0.0:
+				amount = int(float(amount) - due / get_price(city, good))
+			if amount <= 0:
+				continue
+			swap(city, household, cohorts, good, amount, spare, paid)
 			for other: String in paid:
 				offers[other] = int(offers[other]) - int(paid[other])
-				TownLedger.set_share(household, other, TownLedger.get_share(household, other) - int(paid[other]))
-				city.remove_resource(other, int(paid[other]), "to the quarters")
-			take_from(city, cohorts, good, float(amount), float(spare[good]), paid)
-			spare[good] = float(spare[good]) - float(amount)
-			city.add_resource(good, amount, "from the quarters")
-			TownLedger.set_share(household, good, TownLedger.get_share(household, good) + amount)
+				if short.has(other):
+					short[other] = float(short[other]) - float(paid[other])
+		for good: String in offers.keys():
+			if good == "food" or float(short.get(good, 0.0)) < 1.0 or float(spare["food"]) < 1.0 or int(offers[good]) <= 0:
+				continue
+			var each: float = get_worth_in_trade(city, good)
+			var bought: int = mini(mini(int(offers[good]), ceili(float(short[good]))), int(float(spare["food"]) / each))
+			if bought <= 0:
+				continue
+			swap(city, household, cohorts, "food", mini(ceili(float(bought) * each), int(float(spare["food"]))), spare, {good: bought})
+			short[good] = float(short[good]) - float(bought)
+	feed_from_commons(city, cohorts)
+
+const SOLD_TO_CORE: Array[String] = ["wood", "tools", "clothing", "stone_blocks"]
+
+static func rank_payment(good: String, short: Dictionary) -> int:
+	return 0 if float(short.get(good, 0.0)) >= 1.0 else 1 if good == "food" else 2
+
+# What each side reckons a good at when they barter: the quarters' price for what they deal in, the old town's for the rest.
+static func get_worth_in_trade(city: City, good: String) -> float:
+	return maxf(0.01, get_price(city, good) if BOUGHT.has(good) else TownMarket.get_base_price(good))
+
+# `amount` of a good goes from the quarters to a family of the old town, and what it paid comes back.
+static func swap(city: City, household: Household, cohorts: Array, good: String, amount: int, spare: Dictionary, paid: Dictionary) -> void:
+	for other: String in paid:
+		TownLedger.set_share(household, other, TownLedger.get_share(household, other) - int(paid[other]))
+		city.remove_resource(other, int(paid[other]), "to the quarters")
+	take_from(city, cohorts, good, float(amount), float(spare[good]), paid)
+	spare[good] = float(spare[good]) - float(amount)
+	city.add_resource(good, amount, "from the quarters")
+	TownLedger.set_share(household, good, TownLedger.get_share(household, good) + amount)
+
+# The common store feeds the hungry of the quarters as it does its own, once the old town's next months are safe. It
+# goes by way of the quarters' chest, so a town that holds little in common can give little.
+static func feed_from_commons(city: City, cohorts: Array) -> void:
+	var lacking: float = -float((city.quarters["chest"] as Dictionary).get("food", 0.0))
+	for cohort: Dictionary in cohorts:
+		lacking += maxf(0.0, get_use(city, cohort, "food") - TownQuarters.get_goods(cohort, "food"))
+	var kept: float = float(city.get_food_consumption_for_population(city.get_total_population()) * Calendar.DAYS_PER_MONTH) * EconomyBalance.QUARTER_COMMONS_KEEPS
+	var given: int = int(minf(lacking, float(int(city.resources["food"]) - TownLedger.get_shares_total(city, "food")) - kept))
+	if given <= 0:
+		return
+	city.remove_resource("food", given, "to the hungry of the quarters")
+	city.quarters["chest"]["food"] = float((city.quarters["chest"] as Dictionary).get("food", 0.0)) + float(given)
 
 static func take_from(city: City, cohorts: Array, good: String, amount: float, spare: float, paid: Dictionary) -> void:
 	for cohort: Dictionary in cohorts:
@@ -371,7 +449,7 @@ static func live(city: City, cohort: Dictionary, tale: Dictionary) -> void:
 	cohort["cold"] = int(cohort["cold"]) + 1 if float(met["wood"]) < FED else 0
 	var hardship: float = float(HouseholdMigration.HARDSHIP_SHORTAGE_POINTS) * clampf((1.0 - float(met["food"])) * 3.0, 0.0, 1.0) + float(EconomyBalance.COLD_HARDSHIP_POINTS) * clampf((1.0 - float(met["wood"])) * 3.0, 0.0, 1.0)
 	if hardship <= 0.0:
-		hardship = -float(HouseholdMigration.HARDSHIP_RECOVERY_POINTS) * TownLaws.get_factor(city, "ease") * GreatWorks.get_factor(city, "ease")
+		hardship = -float(HouseholdMigration.HARDSHIP_RECOVERY_POINTS) * TownLaws.get_factor(city, "ease") * GreatWorks.get_factor(city, "ease") * CityBread.get_factor(city, "ease") * TownStalls.get_factor(city, "ease")
 	cohort["hardship"] = maxf(0.0, float(cohort["hardship"]) + hardship * float(families))
 	var reached: float = 0.0
 	if float(met["food"]) >= FED and float(met["wood"]) >= FED:
@@ -664,7 +742,8 @@ static func deal_out(rng: RandomNumberGenerator, count: int, weights: Dictionary
 			dealt[place] = taken
 	return dealt
 
-# Word gets about of a town where people eat, find ground and live well.
+# Word gets about of a town where people eat, find ground and live well: the whole town, old and new. Counted by the
+# quarters alone, a first quarter of two families drew almost nobody, and no town in a real game ever passed 200 people.
 static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: RandomNumberGenerator, tale: Dictionary) -> void:
 	var cohorts: Array = get_cohorts(city)
 	var families: int = 0
@@ -676,6 +755,12 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 		food += TownQuarters.get_goods(cohort, "food")
 		need += get_use(city, cohort, "food")
 		rung += float(cohort["rung"])
+	for household: Household in city.households:
+		families += 1
+		rung += float(household.ladder_rung)
+		food += household.larder
+	food += float(int(city.resources["food"]))
+	need += float(city.get_food_consumption_for_population(city.get_total_population()) * Calendar.DAYS_PER_MONTH)
 	if families == 0:
 		return
 	var plenty: float = clampf(food / maxf(1.0, need) - 1.0, 0.0, 1.0)
@@ -683,7 +768,7 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		homeless += maxf(0.0, float(int(TownQuarters.count_quarter(quarter)["families"]) - int(quarter["homes"])))
 	var appeal: float = plenty * clampf(1.0 - 4.0 * homeless / float(families), 0.0, 1.0) * (0.4 + 0.3 * rung / float(families))
-	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals"))
+	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals") * TownStalls.get_factor(city, "arrivals"))
 	var quarter: Dictionary = TownQuarters.get_roomiest(city)
 	if coming == 0 or QuarterTroubles.is_shut(city, quarter):
 		return

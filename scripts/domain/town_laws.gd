@@ -123,7 +123,9 @@ static func get_kept_back(city: City, fair: float, allowed: float) -> float:
 
 static func get_strength(city: City, law: Dictionary) -> float:
 	var keeper: Household = city.get_household_by_id(int(law["keeper"]))
-	return EconomyBalance.LAW_UNKEPT if keeper == null else get_fitness(keeper, str(law["id"]))
+	var kept: float = EconomyBalance.LAW_UNKEPT if keeper == null else get_fitness(keeper, str(law["id"]))
+	# Those who sit for the city stand behind a law they want, and find ways round one they don't.
+	return clampf(kept + EconomyBalance.SAY_ON_LAWS * CitySay.get_law_lean(city, str(law["id"])), 0.2, 1.0)
 
 static func get_fitness(household: Household, id: String) -> float:
 	var fitness: float = EconomyBalance.LAW_KEPT + 0.25 * TownTenure.get_lean(household, {"lawful": 1.0, "steady": 0.6, "honor_bound": 0.8, "fair_dealers": 0.5, "expedient": -0.8, "free_spirited": -0.8, "hagglers": -0.4})

@@ -5,7 +5,7 @@ extends RefCounted
 # founders at their elbow: one thing at a time, when it matters, in the family's own voice and with the town's own
 # figures, and gone once it is done. It never pauses the game, never changes the town, and can be sent away for good.
 #
-# City.guide: {"done": {step: day}, "seen": {place: day}, "off": bool}; empty where no guide was asked for.
+# City.guide: {"done": {step: day}, "seen": {place: day}, "told": {step: day first shown}, "off": bool}; empty where no guide was asked for.
 
 const SPRING: int = 0
 const SUMMER: int = 1
@@ -19,7 +19,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "time", "tab": ""},
 	{"id": "families", "tab": "families", "ask": "Meet the families"},
 	{"id": "food", "ask": "I'll keep an eye on it"},
-	{"id": "planning", "tab": "planning", "ask": "See what can be opened"},
+	{"id": "planning", "tab": "planning", "to": "Designate", "ask": "See what can be opened"},
 	{"id": "council", "tab": "community", "ask": "Open the Community page"},
 	{"id": "market", "tab": "trade", "ask": "See what sells"},
 	{"id": "wood", "ask": "Understood"},
@@ -27,6 +27,9 @@ const STEPS: Array[Dictionary] = [
 	{"id": "year", "ask": "I'll manage from here"},
 ]
 const DAYS_TO_TRUST_THE_CLOCK: int = 3
+# A word left standing this long has been read, or never will be; it stood all year over what was urgent.
+const DAYS_TO_READ: int = 20
+const WAITS: Array[String] = ["arrive", "charter", "time"]
 
 static func is_on(city: City) -> bool:
 	return not city.guide.is_empty() and not bool(city.guide.get("off", false))
@@ -62,6 +65,8 @@ static func is_due(city: City, id: String) -> bool:
 # A step whose moment passed unread is let go: no one needs telling about winter in spring.
 static func is_past(city: City, id: String) -> bool:
 	var day: int = city.construction.day
+	if not WAITS.has(id) and day - int((city.guide.get("told", {}) as Dictionary).get(id, day)) > DAYS_TO_READ:
+		return true
 	match id:
 		"arrive", "families", "food", "planning", "market":
 			return day > Calendar.DAYS_PER_YEAR
@@ -100,7 +105,12 @@ static func finish(city: City, id: String) -> void:
 static func advance_day(city: City) -> void:
 	if not is_on(city):
 		return
-	if not city.guide.has("clock") and str(get_step(city).get("id", "")) == "time":
+	var showing: String = str(get_step(city).get("id", ""))
+	if showing != "":
+		var told: Dictionary = city.guide.get_or_add("told", {})
+		if not told.has(showing):
+			told[showing] = city.construction.day
+	if not city.guide.has("clock") and showing == "time":
 		city.guide["clock"] = city.construction.day
 	elif city.guide.has("clock") and not is_done(city, "time") and city.construction.day - int(city.guide["clock"]) >= DAYS_TO_TRUST_THE_CLOCK:
 		finish(city, "time")
@@ -140,7 +150,7 @@ static func get_card(city: City) -> Dictionary:
 	var told: Dictionary = tell(city, id)
 	var buttons: Array = []
 	if step.has("ask"):
-		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"]} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
+		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"], "to": step.get("to", "")} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
 	buttons.append({"text": "I know my way, thank you", "action": {"action": "guide", "do": "leave"}})
 	return {"kind": "card", "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
 
@@ -180,7 +190,7 @@ static func tell(city: City, id: String) -> Dictionary:
 			var need: int = int(ceil(TownFuel.get_need_over(city, Calendar.DAYS_PER_YEAR - city.get_day_of_year() + 1)))
 			var held: int = int(city.resources.get("wood", 0))
 			return {"title": "%s looks at the sky" % get_voice(city, [Building.BUILDING_WOODCUTTER]), "lines": [
-				"\"From now to spring we will burn about %d wood. We have %d%s.\"" % [need, held, "" if held >= need else ", so somebody had better start cutting"],
+				"\"From now to spring we will burn about %d wood. Between us and the common store we have %d%s.\"" % [need, held, "" if held >= need else ", so somebody had better start cutting"],
 				"\"A cold family works badly, and then it leaves.\""]}
 		"winter":
 			return {"title": "Now we live on what we put by", "lines": [

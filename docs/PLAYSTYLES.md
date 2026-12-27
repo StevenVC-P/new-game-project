@@ -29,6 +29,30 @@ Owner, 2026-12-25: players should be able to test their world views in the game,
 
 `python scripts/dev/playstyle_spread.py <godot.log> <year>` measures how far apart the players are, in what they do and in what their towns work at. Run it whenever a player is added or changed.
 
+## Do they make different towns?
+
+`tests/sim/campaign.gd` ends each game with a RECORD of what the town has become (`tests/sim/town_portrait.gd`), and `python scripts/dev/tell_towns_apart.py <since>` compares them for lines 4 and 13 of `DEFINITION_OF_DONE.md`. A town is described by its size and stores, its families' work, their beliefs, and the main events of its story. What its leader set (laws, wisdoms, the common share, the charter) is left out of every mark, because it would give the leader away.
+
+**The first measure, set before any run (2026-12-27):** worlds 241 to 250, unused, best site, ten years.
+
+| Games | What they show |
+|---|---|
+| The ten views, 100 games | Whether a view shows in its town, and where each thrives |
+| The same towns left alone, 10 | What leading adds |
+| Merchant lord, commune and march with luck dealt again, 30 | How far luck alone moves a town |
+| Commune with each of the three companies, 30 | How far the founders move it |
+
+Each view runs its realm by the road that suits it: march and strong office by conquest; merchant lord, guild and provider by trade; the other five by culture.
+
+| Mark | Passes if |
+|---|---|
+| A town shows who led it | The view is guessed from towns on the other nine worlds at least 5 times in 10 |
+| Views beat luck | Two views on one site end at least twice as far apart as luck puts one view |
+| The player counts as much as the land | Two views on one site end at least as far apart as one view on two sites |
+| Many ways work | 7 of 10 views thrive on some site: alive, under 3% hunger, a quarter more people than the town left alone |
+| None is the answer | No view has the most people on all ten sites |
+| Stories differ | Two games that differ in view and land share at most a third of their main events |
+
 ## What they are for
 
 Owner, 2026-12-25: not every playstyle should work, or at least not easily, and a test needn't cover all hundred.

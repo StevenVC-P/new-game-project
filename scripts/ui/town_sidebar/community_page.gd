@@ -36,7 +36,11 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Your town (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
+	blocks.append_array(get_course(city))
 	blocks.append_array(TownCharter.get_blocks(city))
+	blocks.append_array(CitySay.get_blocks(city))
+	blocks.append_array(CityBread.get_blocks(city))
+	blocks.append_array(TownStalls.get_blocks(city))
 	blocks.append_array(TownLaws.get_blocks(city))
 	blocks.append_array(GreatWorks.get_blocks(city))
 	# In a town someone keeps for the player, who keeps it and how it stands with them come first.
@@ -51,8 +55,6 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(ForeignAffairs.get_blocks(city))
 	if TownPetitions.is_on(city):
 		blocks.append(get_policies(city))
-	if city.social.enabled:
-		blocks.append_array(get_wisdom(city))
 	if WayOfLife.is_on(city):
 		blocks.append(WayOfLife.get_card(city))
 	if not is_kept:
@@ -64,7 +66,6 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(GreatFamilies.get_blocks(city))
 	if city.influence.enabled:
 		blocks.append_array(get_asks(city))
-		blocks.append_array(get_priorities(city))
 		blocks.append_array(get_stores(city))
 	if TownBattle.is_on(city) and city.defense.has_map():
 		blocks.append({"kind": "heading", "text": "Watch and militia"})
@@ -80,6 +81,19 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_customs(city))
 		blocks.append_array(get_regard(city))
 		blocks.append_array(get_gathering(city))
+	return blocks
+
+# The four things a council decides, on one screen at the top: what comes first, what families give, what they may
+# draw, and what the town holds to. All the rest of the page is what follows from them.
+static func get_course(city: City) -> Array:
+	var blocks: Array = [{"kind": "heading", "text": "The town's course", "note": "yours to change"}]
+	if city.influence.enabled:
+		blocks.append_array(get_priorities(city))
+		blocks.append(get_compact_card(city))
+		if TownCommons.is_on(city):
+			blocks.append(get_release_card(city))
+	if city.social.enabled:
+		blocks.append_array(get_wisdom(city))
 	return blocks
 
 # --- Watch and militia (MilitarySkill) ---------------------------------------------------------------------
@@ -324,7 +338,7 @@ static func get_asks(city: City) -> Array:
 static func get_priorities(city: City) -> Array:
 	var influence: TownInfluence = city.influence
 	var current: String = influence.priority
-	var blocks: Array = [{"kind": "heading", "text": "Community priority"}]
+	var blocks: Array = []
 	var buttons: Array = []
 	for priority: String in [CommunityPriority.NONE] + CommunityPriority.ALL:
 		buttons.append({"text": SHORT_NAMES[priority], "toggle": true, "active": priority == current, "action": {"action": "set_priority", "priority": priority}})
@@ -398,8 +412,7 @@ static func get_stores(city: City) -> Array:
 	var muted: Array = ["Always kept back from families' projects: " + ", ".join(reserve_parts) + ".", "Times a family's improvement was held back by the stores: %d" % influence.held_back_by_stores]
 	return [
 		{"kind": "heading", "text": "Shared resources"},
-		get_compact_card(city),
-	] + ([get_release_card(city), get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
+	] + ([get_commons_card(city), get_market_card(city)] if TownCommons.is_on(city) else []) + SidebarWinterStores.get_blocks(city) + [
 		get_treasury_card(city),
 		{"kind": "card", "title": "Common stores", "tag": "priorities first" if priorities else "open", "lines": lines, "muted": muted, "columns": 2, "buttons": [
 			{"text": "Open", "toggle": true, "active": not priorities, "action": {"action": "set_store_rule", "rule": TownInfluence.RULE_OPEN}},
@@ -549,17 +562,17 @@ static func get_compact_card(city: City) -> Dictionary:
 	var lines: Array = []
 	if not TownCompact.is_set(city):
 		lines.append("This town pools everything: all work goes to the common store (a town from before the compact). Setting a rate starts a compact.")
+	lines.append("Of what each family makes, this much goes to the community:")
+	var steppers: Array = []
 	for category: String in TownCompact.CATEGORIES:
-		lines.append("%s: %d%% to the community" % [TownCompact.CATEGORY_NAMES[category], roundi(TownCompact.get_category_rate(city, category) * 100.0)])
+		var change: Dictionary = {"action": "change_compact_rate", "category": category}
+		steppers.append({"label": TownCompact.CATEGORY_NAMES[category], "value": "%d%%" % roundi(TownCompact.get_category_rate(city, category) * 100.0), "less": change.merged({"steps": -1}), "more": change.merged({"steps": 1})})
 	var buttons: Array = []
 	var preset: String = TownCompact.get_preset(city)
 	for preset_name: String in EconomyBalance.COMPACT_PRESETS.keys():
-		buttons.append({"text": "%s %d%%" % [TownCompact.PRESET_NAMES[preset_name], roundi(float(EconomyBalance.COMPACT_PRESETS[preset_name]) * 100.0)], "toggle": true, "active": preset == preset_name, "action": {"action": "set_compact_preset", "preset": preset_name}})
-	for category: String in TownCompact.CATEGORIES:
-		buttons.append({"text": "%s -" % TownCompact.CATEGORY_NAMES[category], "action": {"action": "change_compact_rate", "category": category, "steps": -1}})
-		buttons.append({"text": "%s +" % TownCompact.CATEGORY_NAMES[category], "action": {"action": "change_compact_rate", "category": category, "steps": 1}})
+		buttons.append({"text": "%s: %d%% of everything" % [TownCompact.PRESET_NAMES[preset_name], roundi(float(EconomyBalance.COMPACT_PRESETS[preset_name]) * 100.0)], "toggle": true, "active": preset == preset_name, "action": {"action": "set_compact_preset", "preset": preset_name}})
 	var muted: Array = ["An agreement among the families: what they keep is theirs to eat, warm, build and work from, and some give more than it asks."]
-	return {"kind": "card", "title": "Share of production","tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
+	return {"kind": "card", "title": "Share of production", "tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "steppers": steppers, "muted": muted, "buttons": buttons}
 
 # The town's guiding wisdom (GuidingWisdom): the leader's title and slots, each wisdom held with
 # what families have done about it and the qualities appearing, and the wisdoms that may still be
@@ -569,7 +582,7 @@ static func get_wisdom(city: City) -> Array:
 	var social: TownSocial = city.social
 	var slots: int = GuidingWisdom.get_slots(city)
 	var title: String = GuidingWisdom.get_title(city)
-	var blocks: Array = [{"kind": "heading", "text": "Guiding wisdom", "note": "%s · %d of %d" % [title, social.wisdoms.size(), slots]}]
+	var blocks: Array = [{"kind": "heading", "text": "Guiding wisdom", "note": "%d of %d chosen" % [social.wisdoms.size(), slots]}]
 	blocks.append({"kind": "text", "text": "What the community holds to over generations. Families answer it by their own lights: those who live by it, and those who go their own way, both come to value things through what they do.", "muted": true})
 	for wisdom: String in social.wisdoms:
 		blocks.append(get_wisdom_card(city, wisdom, true))
@@ -580,8 +593,8 @@ static func get_wisdom(city: City) -> Array:
 		if not social.wisdoms.has(wisdom):
 			others.append(get_wisdom_card(city, wisdom, false, open > 0))
 	if open > 0:
-		blocks.append({"kind": "text", "text": "%d wisdom%s still to choose. A wisdom chosen stays." % [open, "" if open == 1 else "s"], "tone": SP.TONE_INFO})
-		blocks.append_array(others)
+		blocks.append({"kind": "text", "text": "As its %s you may choose %d%s. A wisdom chosen stays." % [title, open, " more" if not social.wisdoms.is_empty() else ""], "tone": SP.TONE_INFO})
+		blocks.append({"kind": "expander", "id": "community_open_wisdoms", "title": "Choose a wisdom (%d to read)" % others.size(), "blocks": others})
 	else:
 		if title == GuidingWisdom.EXPEDITION_LEADER:
 			blocks.append({"kind": "text", "text": "When the town becomes a village, its leader is an Elder and may hold a third.", "muted": true})

@@ -19,6 +19,7 @@ func run_all() -> void:
 	test_leaving()
 	test_trust_is_the_offices_strength()
 	test_saved()
+	test_a_leader_reads_what_it_would_bring()
 	if failure_count > 0:
 		push_error("Common call validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -121,3 +122,23 @@ func test_saved() -> void:
 	check(CommonCall.get_cards(city).size() == 1 and not bool(CommonCall.get_cards(city)[0]["alert"]), "what it brought is shown")
 	print("\n".join(CommonCall.get_cards(city)[0]["lines"]))
 	print("\n".join(CommonCall.get_cards(town(200, 3000))[0]["lines"]))
+
+# A keeper of the town's word (TownRule) asks first; it takes food only when some starve and those who have it won't give.
+func test_a_leader_reads_what_it_would_bring() -> void:
+	var style: Dictionary = TownRule.build_style({})
+	var city: City = town(0)
+	var full: Household = city.households[0]
+	TownLedger.set_share(full, "food", 800)
+	city.resources["food"] = 800
+	var hungry: Household = city.households[1]
+	hungry.short_days_this_month = 2
+	full.trust = 3
+	check(CommonCall.find(city) == "food" and TownRule.get_call(city, style, "food") == CommonCall.ASK, "a leader asks first")
+	full.trust = 0
+	full.values = {"community": ["each_to_their_own", "clannish"], "wealth": ["private_holdings"], "authority": ["self_governing"], "craft_learning": ["self_reliant"]}
+	full.value_strengths = {"each_to_their_own": 3, "clannish": 3, "private_holdings": 3, "self_governing": 3, "self_reliant": 3}
+	check(int(CommonCall.get_forecast(city, "food", CommonCall.ASK)["units"]) == 0, "one who keeps to itself gives nothing")
+	check(TownRule.get_call(city, style, "food") == "", "asking it is no use, and nobody starves yet")
+	hungry.short_days_this_month = EconomyBalance.LEADER_STARVING_DAYS
+	check(TownRule.get_call(city, style, "food") == CommonCall.LEVY, "then it is taken")
+	check(TownRule.get_call(city, TownRule.build_style({"decide": "families"}), "food") == "", "one who leaves it to the families leaves this too")

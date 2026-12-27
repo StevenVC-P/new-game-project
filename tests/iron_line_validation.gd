@@ -460,7 +460,9 @@ func test_a_played_town_is_deterministic() -> void:
 
 # The reference town's full saved state with C3a's meta alone, generated on develop 21dd1cd (C3a merged,
 # before C3b) from Reference.make() with IronLine.META set, Reference.play() and the capture below.
-const C3A_REFERENCE_MD5: String = "8b5340ee834d733e8b0c6e11913d29e8"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+# And again the same day: shared water, woods and pasture are settled before anyone works (City.open_work).
+const C3A_REFERENCE_MD5: String = "20180bd04ff034f487a5fde39443111b"
 # A mine on the ore's north-west corner and a collier's hearth by the woods, on the reference land.
 const MINE_SITE: Vector2i = Vector2i(40, 4)
 const COLLIER_SITE: Vector2i = Vector2i(43, 12)

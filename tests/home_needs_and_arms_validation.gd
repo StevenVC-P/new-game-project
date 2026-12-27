@@ -198,6 +198,6 @@ func test_the_page() -> bool:
 	call_up(city)
 	var text: String = str(SidebarOverviewPage.get_homes(city)) + str(SidebarOverviewPage.get_attention(city))
 	_check(text.contains("Those on guard carry 2 swords"), "and what the militia carries")
-	_check(text.contains("What homes have") and text.contains("Light: %d of %d homes" % [city.households.size(), city.households.size()]), "the page shows each need")
+	_check(text.contains("What homes have") and text.contains("Light after dark: %d of %d homes" % [city.households.size(), city.households.size()]), "the page shows each need")
 	_check(TownArms.list(TownArms.get_held(city)) == "2 swords", "and names arms plainly: %s" % TownArms.list(TownArms.get_held(city)))
 	return true

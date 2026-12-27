@@ -200,8 +200,11 @@ static func set_charge(city: City, charge: String) -> bool:
 
 # At the end of the day, after the day's petitions (City.tick): so nothing brought to a kept town waits for the player.
 static func advance_day(city: City) -> void:
+	DayRunner.run_all(get_day_parts(city))
+
+static func get_day_parts(city: City) -> Array:
 	if not is_kept(city):
-		return
+		return []
 	var keeper: Household = get_keeper(city)
 	if keeper == null or keeper.working_adults <= 0:
 		# Where the town names its keeper, no one inherits it.
@@ -211,10 +214,10 @@ static func advance_day(city: City) -> void:
 			vacate(city, "No one is left to keep the town, and it looks to you again.")
 			# A governor names the next (Governors.name_keeper).
 			if Governors.is_under(city):
-				return
+				return []
 			# The player hears at once: this stops the clock as a petition does (main.pause_for_new_decision).
 			city.decisions_opened += 1
-			return
+			return []
 		var charge: String = str(city.steward["charge"])
 		take_post(city, keeper, charge)
 		city.steward["news"] = ("The town chose %s to keep it." if KeeperClaims.get_grant(city) == KeeperClaims.TOWN else "%s has taken up its family's post.") % FamilyNames.get_full(city, keeper)
@@ -223,24 +226,27 @@ static func advance_day(city: City) -> void:
 	KeeperClaims.advance_day(city, council)
 	keeper = get_keeper(city)
 	if city.petitions.is_empty() and not council and today % 7 != 0:
-		return
+		return []
 	var answers: Dictionary = get_answers(city, keeper, str(city.steward["charge"]))
 	var style: Dictionary = TownRule.build_style(answers, get_living(city))
 	style["beliefs"] = {}
 	for value: String in HouseholdCharacter.get_held_values(keeper):
 		style["beliefs"][value] = HouseholdCharacter.get_strength(keeper, value)
 	var note: Callable = func(kind: String) -> void: count(city, kind)
+	var parts: Array = []
 	if council:
-		move_compact(city, answers)
-		deal_with_sisters(city, answers)
+		parts.append(move_compact.bind(city, answers))
+		parts.append(deal_with_sisters.bind(city, answers))
 	if today % 7 == 0:
-		TownRule.act(city, today, style, note)
+		# Asked for only when its turn comes, as the leader keeps the charter by the town as it stands then.
+		parts.append(TownRule.get_act_parts.bind(city, today, style, note))
 	else:
-		TownRule.answer_petitions(city, style, note)
+		parts.append(TownRule.answer_petitions.bind(city, style, note))
 		if council:
-			TownRule.sit_in_council(city, style, note)
+			parts.append(TownRule.sit_in_council.bind(city, style, note))
 	if council:
-		write_letter(city, keeper, answers)
+		parts.append(write_letter.bind(city, keeper, answers))
+	return parts
 
 static func count(city: City, kind: String) -> void:
 	city.steward["tally"][kind] = int(city.steward["tally"].get(kind, 0)) + 1

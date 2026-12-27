@@ -43,7 +43,7 @@ const AIMS: Dictionary = {
 		"felt": {"daring": 0.3, "hopeful": 0.3, "monument_makers": 0.3, "proud": 0.2, "conquerors": 0.2, "simple_living": -0.4, "open_country": -0.3}},
 	"no_one_driven": {"words": "No one will have to leave a home again.", "means": "No family gives up and goes in the year.",
 		"felt": {"close_knit": 0.4, "rooted": 0.3, "peaceable": 0.2, "communal_labor": 0.2, "leave_the_nest": -0.3}},
-	"woods": {"words": "The woods will still be here for our grandchildren.", "means": "Half the timber that stood at the founding still stands.",
+	"woods": {"words": "The woods will still be here for our grandchildren.", "means": "Half the timber that stood around the town at the founding still stands.",
 		"felt": {"forest": 0.3, "open_country": 0.3, "old_ways": 0.2, "ancestral": 0.1, "simple_living": 0.2, "expedient": -0.2, "industrious": -0.1}},
 }
 
@@ -87,7 +87,8 @@ static func get_offers(city: City, most: int = EconomyBalance.CHARTER_OFFERS) ->
 	var own: String = str(OF_COMPANY.get(str(city.founding_company.get("kind", "")), ""))
 	if own != "" and not is_sworn(city):
 		offers.append(own)
-	var rest: Array = AIMS.keys().filter(func(id: String) -> bool: return id != own and get_aim(city, id).is_empty() and not (city.charter["struck"] as Array).has(id))
+	# Until it is sworn a chosen aim stays on offer in its place, ticked: the list must not move under the player's hand.
+	var rest: Array = AIMS.keys().filter(func(id: String) -> bool: return id != own and (not is_sworn(city) or get_aim(city, id).is_empty()) and not (city.charter["struck"] as Array).has(id))
 	var support: Dictionary = {}
 	for id: String in rest:
 		support[id] = get_support(city, id)
@@ -150,13 +151,25 @@ static func feel(city: City, id: String, by: float, others: float, why: String) 
 # --- The year ----------------------------------------------------------------------------------------------
 
 static func take_figures(city: City) -> Dictionary:
-	var timber: int = int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else 0
 	return {
 		"day": city.construction.day, "people": TownQuarters.get_town_people(city), "left": int(city.resources.get("departed_households", 0)),
 		"turned_away": int(city.resources.get("turned_away_households", 0)), "short": int(city.influence.household_short_days),
 		"deaths": city.hardship_deaths.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
-		"timber": int((city.charter.get("start", {}) as Dictionary).get("timber", timber)), "levies": count_levies(city),
+		"stood": int((city.charter.get("start", {}) as Dictionary).get("stood", count_timber(city))), "levies": count_levies(city),
 	}
+
+# What stands round the first store. Counted from the woodcutters' own places, as it once was, half the forest went
+# whenever one of them stopped work, and the families were told their charter was broken.
+static func count_timber(city: City) -> int:
+	if not city.woodland.has_map():
+		return 0
+	var heart: Vector2i = city.logistics.stockpile_tile
+	var timber: int = 0
+	for y: int in range(heart.y - EconomyBalance.CHARTER_WOODS_REACH, heart.y + EconomyBalance.CHARTER_WOODS_REACH + 1):
+		for x: int in range(heart.x - EconomyBalance.CHARTER_WOODS_REACH, heart.x + EconomyBalance.CHARTER_WOODS_REACH + 1):
+			if city.woodland.is_wooded(Vector2i(x, y)):
+				timber += TownWoodland.get_timber(city.woodland.tile_data(Vector2i(x, y)))
+	return timber
 
 static func count_levies(city: City) -> int:
 	return CommonCall.count_calls(city, CommonCall.LEVY)
@@ -257,8 +270,8 @@ static func read(city: City, id: String) -> Dictionary:
 			var gone: int = int(city.resources.get("departed_households", 0)) - int(start.get("left", 0))
 			return {"kept": gone == 0, "now": "no one has gone" if gone == 0 else "%s gave up and went" % TownPetitions.plural(gone, "family", "families")}
 		"woods":
-			var stood: int = int(start.get("timber", 0))
-			var stands: int = int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else stood
+			var stands: int = count_timber(city)
+			var stood: int = int(start.get("stood", stands))
 			return {"kept": stands * 2 >= stood, "now": "%d of every 100 trees that stood still stand" % roundi(100.0 * float(stands) / maxf(1.0, float(stood)))}
 	return {"kept": true, "now": ""}
 
@@ -351,6 +364,11 @@ static func describe_support(city: City, id: String) -> String:
 	var against: int = city.households.filter(func(household: Household) -> bool: return get_feeling(household, id) < 0.0).size()
 	return "%s hold to it%s" % [TownPetitions.plural(fors, "family", "families"), "" if against == 0 else ", %d would rather not" % against]
 
+# "2 of 3 chosen.", and what is still wanting before it can be sworn.
+static func describe_chosen(city: City) -> String:
+	var chosen: int = get_aims(city).size()
+	return "%d chosen of %d at most%s." % [chosen, EconomyBalance.CHARTER_MOST_AT_FIRST, "; choose at least %d" % EconomyBalance.CHARTER_LEAST if chosen < EconomyBalance.CHARTER_LEAST else ""]
+
 static func button(text: String, what: Dictionary) -> Dictionary:
 	return {"text": text, "action": {"action": "charter"}.merged(what)}
 
@@ -360,13 +378,14 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if not is_on(city) or city.households.is_empty():
 		return cards
 	if not is_sworn(city):
-		var lines: Array = ["The families want it said, before summer. Choose two or three.", "Each year's end they will ask whether you lived by them.", "If you say nothing by the end of the season, they will swear to what they hold dearest."]
+		var lines: Array = ["The families want it said, before summer. Choose two or three.", "Each year's end they will ask whether you lived by them.", "If you say nothing by the end of the season, they will swear to what they hold dearest.", describe_chosen(city)]
+		var full: bool = get_aims(city).size() >= EconomyBalance.CHARTER_MOST_AT_FIRST
 		var buttons: Array = []
 		var own: String = str(OF_COMPANY.get(str(city.founding_company.get("kind", "")), ""))
 		for id: String in get_offers(city):
-			buttons.append({"text": str(AIMS[id]["words"]), "detail": "%s %s%s." % [AIMS[id]["means"], describe_support(city, id), ". It is why they left home" if id == own else ""], "toggle": true, "active": not get_aim(city, id).is_empty(), "action": {"action": "charter", "do": "choose", "aim": id}})
+			buttons.append({"text": str(AIMS[id]["words"]), "detail": "%s %s%s." % [AIMS[id]["means"], describe_support(city, id), ". It is why they left home" if id == own else ""], "toggle": true, "active": not get_aim(city, id).is_empty(), "enabled": not full or not get_aim(city, id).is_empty(), "action": {"action": "charter", "do": "choose", "aim": id}})
 		if get_aims(city).size() >= EconomyBalance.CHARTER_LEAST:
-			buttons.append(button("Swear to these", {"do": "swear"}))
+			buttons.append(button("Swear to the %d ticked above" % get_aims(city).size(), {"do": "swear"}))
 		cards.append({"title": "What is this town for?", "lines": lines, "buttons": buttons, "alert": true})
 		return cards
 	var dead: Dictionary = get_dead_letter(city)
@@ -387,6 +406,16 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	return cards
 
 # On the Community page: each line, how it stands this year and how long it has been kept.
+# How the town stands by what it swore, in a line: "" with nothing sworn.
+static func describe_standing(city: City) -> String:
+	if not is_on(city) or not is_sworn(city) or get_aims(city).is_empty():
+		return ""
+	var slipping: Array = get_aims(city).filter(func(aim: Dictionary) -> bool: return not bool(read(city, str(aim["id"]))["kept"]))
+	if slipping.is_empty():
+		return "The charter: every promise is being kept."
+	var id: String = str(slipping[0]["id"])
+	return "The charter: %d of %d promises kept. Slipping: \"%s\" (%s)" % [get_aims(city).size() - slipping.size(), get_aims(city).size(), AIMS[id]["words"], read(city, id)["now"]]
+
 static func get_blocks(city: City) -> Array:
 	if not is_on(city) or not is_sworn(city):
 		return []

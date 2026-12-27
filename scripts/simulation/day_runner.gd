@@ -46,6 +46,8 @@ func run(until_usec: int = -1) -> void:
 		var more: Variant = part.call()
 		if noting:
 			note(part, Time.get_ticks_usec() - began)
+		if watching:
+			watch(get_part_name(part), Time.get_ticks_usec() - began)
 		if more is Array:
 			waiting = more + waiting
 		if until_usec >= 0 and Time.get_ticks_usec() >= until_usec:
@@ -77,6 +79,7 @@ static func fill_tables() -> void:
 	TownMarket.is_workshop_input("wood")
 	FamilyInitiative.get_rings(Vector2i.ZERO, null)
 	HorseCountry.is_horse_district(Vector2i.ZERO)
+	ProductLines.get_workers_of("wood")
 	for kind: String in EconomyBalance.LINE_DEPOSITS:
 		MineralDeposits.is_rich_district(kind, Vector2i.ZERO)
 	for trade: String in LineSpecialties.BY_TRADE:
@@ -93,6 +96,20 @@ static func note(part: Callable, usec: int) -> void:
 	var named: String = get_part_name(part)
 	worst[named] = maxf(float(worst.get(named, 0.0)), float(usec) / 1000.0)
 	total[named] = float(total.get(named, 0.0)) + float(usec) / 1000.0
+
+# Parts too long for a frame, {name: [how often, the worst in ms]}, with the towns still abreast (SelfCheck's speed check).
+const LONG_USEC: int = 25000
+static var watching: bool = false
+static var long: Dictionary = {}
+static var _watch_lock: Mutex = Mutex.new()
+
+static func watch(named: String, usec: int) -> void:
+	if usec < LONG_USEC:
+		return
+	_watch_lock.lock()
+	var known: Array = long.get(named, [0, 0.0])
+	long[named] = [int(known[0]) + 1, maxf(float(known[1]), snappedf(usec / 1000.0, 0.1))]
+	_watch_lock.unlock()
 
 static func get_part_name(part: Callable) -> String:
 	var of: Object = part.get_object()

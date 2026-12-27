@@ -24,6 +24,28 @@ func slot_path(slot_name: String) -> String:
 	return directory.path_join((file_name if file_name != "" else "save") + EXTENSION)
 
 func write(slot_name: String, header: Dictionary, state: Dictionary) -> Error:
+	wait()
+	return write_file(slot_name, header, state)
+
+# Written while the game plays on, as a grown realm's takes longer than a frame. `state` must be a copy nothing else
+# changes (GameState.capture). Whatever else the store is asked waits for it.
+func write_later(slot_name: String, header: Dictionary, state: Dictionary) -> void:
+	wait()
+	_writing = WorkerThreadPool.add_task(func() -> void: _error = write_file(slot_name, header, state), false, "Saving")
+
+# Until nothing is being written. Returns how the last write went.
+func wait() -> Error:
+	if _writing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writing)
+		_writing = -1
+		if _error != OK:
+			push_warning("Autosave failed: " + error_string(_error))
+	return _error
+
+var _writing: int = -1
+var _error: Error = OK
+
+func write_file(slot_name: String, header: Dictionary, state: Dictionary) -> Error:
 	DirAccess.make_dir_recursive_absolute(directory)
 	var path: String = slot_path(slot_name)
 	# Write beside the old save and swap it in, so a crash mid-write never loses the last good save.
@@ -33,12 +55,29 @@ func write(slot_name: String, header: Dictionary, state: Dictionary) -> Error:
 		return FileAccess.get_open_error()
 	file.store_var(header)
 	file.store_var(state)
+	var error: Error = file.get_error()
 	file.close()
+	# A full disk shows only once the file is closed, and must not cost the last good save.
+	if error == OK and not is_whole(temporary):
+		error = ERR_FILE_CANT_WRITE
+	if error != OK:
+		DirAccess.remove_absolute(temporary)
+		return error
 	# Rename replaces the old file in one step.
 	return DirAccess.rename_absolute(temporary, path)
 
+# Whether a compressed file was written to its end: Godot closes one with the same four letters it opens it with.
+static func is_whole(path: String) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 8:
+		return false
+	var first: PackedByteArray = file.get_buffer(4)
+	file.seek_end(-4)
+	return file.get_buffer(4) == first
+
 # Headers of every readable save, newest first, each with its "path".
 func list() -> Array[Dictionary]:
+	wait()
 	var saves: Array[Dictionary] = []
 	if not DirAccess.dir_exists_absolute(directory):
 		return saves
@@ -57,6 +96,7 @@ func latest() -> Dictionary:
 
 # {} when the file is missing, unreadable, or from a newer build.
 func read_header(path: String) -> Dictionary:
+	wait()
 	var file: FileAccess = FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return {}
@@ -67,6 +107,7 @@ func read_header(path: String) -> Dictionary:
 	return header
 
 func read_state(path: String) -> Dictionary:
+	wait()
 	var file: FileAccess = FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return {}
@@ -75,4 +116,5 @@ func read_state(path: String) -> Dictionary:
 	return state if state is Dictionary else {}
 
 func delete(path: String) -> Error:
+	wait()
 	return DirAccess.remove_absolute(path)

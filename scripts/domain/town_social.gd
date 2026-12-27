@@ -234,36 +234,52 @@ func set_enabled(on: bool) -> void:
 # --- The week ------------------------------------------------------------------------------------
 
 func advance_day() -> void:
+	DayRunner.run_all(get_day_parts())
+
+func get_day_parts() -> Array:
 	_ways_cache.clear()
 	_held_cache.clear()
 	_ways_key = []
-	if not enabled:
-		return
-	if city.construction.day % FamilyInitiative.INTERVAL_DAYS == WEEK_OFFSET:
-		advance_week()
+	if not enabled or city.construction.day % FamilyInitiative.INTERVAL_DAYS != WEEK_OFFSET:
+		return []
+	return get_week_parts()
 
 func advance_week() -> void:
-	var started: int = Time.get_ticks_usec()
-	run_week()
-	_week_usec_total += Time.get_ticks_usec() - started
-	weeks_run += 1
+	DayRunner.run_all(get_week_parts())
 
-func run_week() -> void:
+const FAMILIES_A_PART: int = 8
+
+# The week, a few families at a time, so that a grown town's never holds up a frame (DayRunner).
+func get_week_parts() -> Array:
+	var parts: Array = [open_week]
+	for from: int in range(0, city.households.size(), FAMILIES_A_PART):
+		parts.append(choose_for_week.bind(city.households.slice(from, from + FAMILIES_A_PART)))
+	return (parts + [observe_needy_week, run_disputes, close_week]).map(func(part: Callable) -> Callable: return time_week.bind(part))
+
+func time_week(part: Callable) -> void:
+	var started: int = Time.get_ticks_usec()
+	part.call()
+	_week_usec_total += Time.get_ticks_usec() - started
+
+func open_week() -> void:
 	rebuild_neighbours()
 	for household: Household in city.households:
 		HouseholdCharacter.ensure(city, household)
 		HouseholdMemory.ensure_kin_ties(city, household)
 	record_policy()
 	settle_help_week()
-	for household: Household in city.households:
+
+func choose_for_week(some: Array) -> void:
+	for household: Household in some:
 		var was_helping: bool = household.helping_project_id >= 0
 		choose_help(household)
 		help_choice_changes += 1 if was_helping != (household.helping_project_id >= 0) else 0
 		choose_hours(household)
-	observe_needy_week()
-	run_disputes()
+
+func close_week() -> void:
 	update_norms()
 	TownRegard.update_stance(city)
+	weeks_run += 1
 
 # --- Neighbours ----------------------------------------------------------------------------------
 

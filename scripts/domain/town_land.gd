@@ -315,6 +315,25 @@ func is_wolf_exposed(building: Building) -> bool:
 func get_reach_factor(building: Building) -> float:
 	return get_land_factor(building) * get_stock(get_stock_kind(building.type))
 
+# Every sharer's part at once, as the town stands when the key is read. Reckoned one by one when each was first asked
+# for, a part could be taken after a family had left its work that day and kept for days after under the morning's key,
+# and a town loaded from a save, reckoning afresh, went another way.
+func share_land_out() -> void:
+	_shared_reach.clear()
+	for building: Building in city.buildings:
+		if is_shared(get_reach_kind(building.type)):
+			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
+
+# Who works the shared water, woods and pasture today, settled before anyone works, so it is the same day whoever asks
+# first (City.settle). Trees felled during the day count from tomorrow.
+func settle_shares() -> void:
+	if not has_map() or not city.buildings.any(func(building: Building) -> bool: return is_shared(get_reach_kind(building.type))):
+		return
+	city._notes[City.SETTLED]["shared_reach"] = get_shared_reach_key()
+	if _shared_reach_key != int(city._notes[City.SETTLED]["shared_reach"]):
+		_shared_reach_key = int(city._notes[City.SETTLED]["shared_reach"])
+		share_land_out()
+
 func get_land_factor(building: Building) -> float:
 	if not has_map():
 		return 1.0
@@ -332,13 +351,12 @@ func get_land_factor(building: Building) -> float:
 	if get_reach_kind(building.type) == ORE:
 		return TownDeposits.get_factor(city, building)
 	if is_shared(get_reach_kind(building.type)):
-		var key: int = get_shared_reach_key()
+		var key: int = city.settle("shared_reach", get_shared_reach_key)
 		if _shared_reach_key != key:
 			_shared_reach_key = key
-			_shared_reach.clear()
-		if not _shared_reach.has(building.id):
-			_shared_reach[building.id] = get_land_factor_at(building.type, building.tile, building.size, false)
-		return float(_shared_reach[building.id])
+			share_land_out()
+		# One that came since the shares were made is reckoned, but not kept under a key that doesn't know of it.
+		return float(_shared_reach[building.id]) if _shared_reach.has(building.id) else get_land_factor_at(building.type, building.tile, building.size, false)
 	if _reach_version != city.logistics.layout_version:
 		_reach_version = city.logistics.layout_version
 		_reach.clear()
@@ -387,8 +405,7 @@ static func get_reach_kind(building_type: String) -> String:
 # What a workplace of this type would make at `origin`. Its land is shared: every tile also in reach
 # of other workplaces of its kind counts only its share, so two lodges in the same woods take half the
 # game each, two huts on the same water half the fish, two folds on the same pasture half the grazing
-# (owner, 2026-11-02; until then each counted the whole, which the comparison can restore with metas
-# "woods_not_shared", "water_not_shared", "pasture_not_shared"). A workplace already standing shares
+# (owner, 2026-11-02). A workplace already standing shares
 # with those families work (that is what it brings in); a place still being judged or built shares
 # also with those families are setting up, since those will work there too (`planned`).
 func get_reach_factor_at(building_type: String, origin: Vector2i, size: Vector2i, planned: bool = true) -> float:
@@ -418,17 +435,9 @@ func get_land_factor_at(building_type: String, origin: Vector2i, size: Vector2i,
 
 # --- Shared land (hunting grounds, fishing water, pasture) -----------------------------------------
 
-# Land whose yield is divided among the workplaces that share it, unless a comparison meta restores
-# the old double counting for that kind.
-func is_shared(kind: String) -> bool:
-	match kind:
-		"woods":
-			return not city.has_meta("woods_not_shared")
-		"water":
-			return not city.has_meta("water_not_shared")
-		"pasture":
-			return not city.has_meta("pasture_not_shared")
-	return false
+# Land whose yield is divided among the workplaces that share it.
+static func is_shared(kind: String) -> bool:
+	return kind in ["woods", "water", "pasture"]
 
 static func get_reach_distance(kind: String) -> int:
 	match kind:

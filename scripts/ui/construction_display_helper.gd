@@ -114,7 +114,7 @@ static func get_travel_lines(city: City, building: Building) -> Array[String]:
 	if base == Building.BUILDING_FISHER:
 		lines.append("Catch: %d%% of a full one (water in reach)" % int(round(city.land.get_reach_factor(building) * 100.0)))
 	elif base == Building.BUILDING_HUNTER:
-		lines.append("Game: %d%% of a full bag (woods in reach)" % int(round(city.land.get_reach_factor(building) * 100.0)))
+		lines.append("Game: %d%% of what a lodge deep in the woods brings home" % int(round(city.land.get_reach_factor(building) * 100.0)))
 	elif base == Building.BUILDING_HERDER:
 		lines.append("Grazing: %d%% of a full flock (open land in reach)" % int(round(city.land.get_reach_factor(building) * 100.0)))
 	elif base == Building.BUILDING_WOODCUTTER:

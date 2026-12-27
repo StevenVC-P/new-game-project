@@ -11,7 +11,7 @@ const FOLDER: String = "res://assets/audio/"
 const LOOPS: Array[String] = ["wind", "winter_wind", "birds", "crickets", "rain", "town"]
 const SEASON_TUNES: Array[String] = ["spring", "summer", "autumn", "winter"]
 const EFFECTS: Array[String] = ["click", "page", "answer", "petition", "council", "built", "family", "loss", "alarm", "coin"]
-# The player's settings, 0 to 1 (App.load_setting), and the bus each one moves.
+# The player's settings, 0 to 1 (GameSettings.load_value), and the bus each one moves.
 const VOLUMES: Dictionary = {"volume_all": 0.8, "volume_music": 0.6, "volume_country": 0.7, "volume_events": 0.8}
 const BUSES: Dictionary = {"volume_all": "Master", "volume_music": "Music", "volume_country": "Country", "volume_events": "Events"}
 

@@ -17,7 +17,8 @@ const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 const HuntingTest = preload("res://tests/hunting_grounds_validation.gd")
 
 # Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 29b6fe3c15bf5cfd507448ed13746607 passed at 34462da; stripping a superset of fields changes the hash, not the town.
-const REFERENCE_MD5: String = "ce8ad0750a75ebadb67aff0ee53fb0c7"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+const REFERENCE_MD5: String = "bc844185ea8e19f67ed5b50b175579f5"
 const DAYS: int = 240
 
 static func profile(calling: String) -> Dictionary:

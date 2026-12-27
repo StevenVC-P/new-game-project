@@ -14,7 +14,8 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
 # Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 0d33334da5a92727aa0da61f577c50f6 passed at 34462da; stripping a superset of fields changes the hash, not the town.
-const REFERENCE_MD5: String = "cc0a4e1e26d5b75857d31e49a60d1f3c"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+const REFERENCE_MD5: String = "4770eb88d38b9f6dddebac748af01670"
 const DAYS: int = 240
 
 # with_carver false leaves the carver out: a town where the reserve meets no craft (its "inert" case).

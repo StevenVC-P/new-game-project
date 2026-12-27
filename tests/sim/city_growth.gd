@@ -5,10 +5,17 @@ extends SceneTree
 # river on two sides, and on the same land without one. Nothing here is the core's; it is the quarters alone.
 #
 #   --years=100  --deals=3  --laws=none|best   (best: whatever law most people want when they ask, and great works too)
+#   --say=<way>|best  --bread=<way>|best       (what a city and a great city settle, CitySay and CityBread; needs --laws=best)
+#   --stalls=<way>|best                        (whose market it is, TownStalls; needs --laws=best)
+#   --land=river|dry                           (one kind of land only)
 
 var years: int = 100
 var deals: int = 3
 var with_laws: bool = false
+var say: String = "best"
+var bread: String = "best"
+var stalls: String = "best"
+var lands: Array = [true, false]
 
 func _init() -> void:
 	call_deferred("run")
@@ -21,7 +28,15 @@ func run() -> void:
 			deals = int(argument.trim_prefix("--deals="))
 		elif argument.begins_with("--laws="):
 			with_laws = argument.trim_prefix("--laws=") == "best"
-	for river: bool in [true, false]:
+		elif argument.begins_with("--say="):
+			say = argument.trim_prefix("--say=")
+		elif argument.begins_with("--bread="):
+			bread = argument.trim_prefix("--bread=")
+		elif argument.begins_with("--stalls="):
+			stalls = argument.trim_prefix("--stalls=")
+		elif argument.begins_with("--land="):
+			lands = [argument.trim_prefix("--land=") == "river"]
+	for river: bool in lands:
 		for deal: int in deals:
 			grow(river, deal)
 	quit()
@@ -92,6 +107,16 @@ func grow(river: bool, deal: int) -> void:
 		elif with_laws and not (town.laws["asked"] as Dictionary).is_empty():
 			TownLaws.act(town, {"do": "leave"})
 		QuarterLife.advance_month(town)
+		CitySay.advance_month(town)
+		if not CitySay.get_notices(town).is_empty():
+			if CitySay.get_rising(town).is_empty() and say != "best":
+				CitySay.choose(town, say)
+			else:
+				CitySay.rule(town, {})
+		if TownStalls.is_asked(town):
+			TownStalls.choose(town, TownStalls.get_best(town) if stalls == "best" else stalls)
+		if CityBread.is_asked(town):
+			CityBread.choose(town, CityBread.get_best(town) if bread == "best" else bread)
 		GreatWorks.advance_month(town)
 		GreatFamilies.advance_month(town)
 		if not GreatWorks.get_notices(town).is_empty():
@@ -108,6 +133,20 @@ func grow(river: bool, deal: int) -> void:
 			TownQuarters.add(town, TownQuarters.get_best_side(town))
 		if month % 120 == 0:
 			report(town, river, deal, month, worst)
+			if TownStalls.is_open(town):
+				print("[STALLS] %s: strain %.2f, %s" % [TownStalls.get_way(town), TownStalls.get_strain(town), TownStalls.get_state(town)])
+			if CitySay.is_open(town):
+				report_say(town)
+
+func report_say(town: City) -> void:
+	var trust: float = 0.0
+	var hungry: int = 0
+	for cohort: Dictionary in QuarterLife.get_cohorts(town):
+		trust += float(cohort["trust"])
+		hungry += TownQuarters.count_families(cohort) if int(cohort["hungry"]) > 0 else 0
+	var families: float = maxf(1.0, TownQuarters.get_families(town))
+	var count: Callable = func(start: String) -> int: return town.settlement.recorded.keys().filter(func(key: String) -> bool: return key.begins_with(start)).size()
+	print("[SAY] %s, bread from %s; feeling %.2f a family, %d%% hungry; %d risings, %d seats taken, %d works done; bread %s" % [CitySay.get_way(town), CityBread.get_way(town), trust / families, roundi(100.0 * hungry / families), count.call("bars_"), count.call("seats_taken_"), GreatWorks.get_list(town).filter(GreatWorks.is_done).size(), str(CityBread.get_state(town).get("last", {}))])
 
 func report(town: City, river: bool, deal: int, month: int, worst: int) -> void:
 	var work: Dictionary = {}
