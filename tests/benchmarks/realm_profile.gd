@@ -4,15 +4,19 @@ extends SceneTree
 # is called for in a day, with nothing changed, and the whole is printed in ms a day. For finding what to make cheaper;
 # --parts on the campaign itself says which part of the day to look in.
 #   --from=<file.save>
+#   --days=30   plays that many days instead, for Godot's own profiler (scripts/dev/profile.ps1)
 
 func _init() -> void:
 	call_deferred("run")
 
 func run() -> void:
 	var path: String = ""
+	var days: int = 0
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--from="):
 			path = argument.get_slice("=", 1)
+		elif argument.begins_with("--days="):
+			days = int(argument.get_slice("=", 1))
 	var state: Dictionary = SaveStore.new().read_state(path) if path.ends_with(".save") else bytes_to_var(FileAccess.get_file_as_bytes(path))
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.world_seed = int(state["world_seed"])
@@ -22,6 +26,14 @@ func run() -> void:
 		await process_frame
 	for _day in range(3):
 		main.run_simulation_day()
+	if days > 0:
+		DayRunner.in_turn = true
+		var began: int = Time.get_ticks_msec()
+		for _day in range(days):
+			main.run_simulation_day()
+		print("[P] %d days, %.0f ms a day" % [days, float(Time.get_ticks_msec() - began) / days])
+		quit()
+		return
 	for town: City in main.cities:
 		if not town.is_player_city() or town.households.is_empty():
 			continue

@@ -776,18 +776,20 @@ func wear_paths() -> void:
 		for cell: Vector2i in changed:
 			refresh_cell(cell)
 
-# Applies a day's fading and sets each worn cell's path level; returns the cells whose level
-# changed.
+# Applies a day's fading and, once a week, sets each worn cell's path level; returns the cells whose level changed. A
+# change sends everyone to look for their way again, which when some cell changed nearly every day was a fifth of a
+# grown town's day.
 func update_path_levels() -> Array[Vector2i]:
 	var changed: Array[Vector2i] = []
 	ensure_grid()
 	var width: int = cell_size().x
+	var settles: bool = city.construction.day % EconomyBalance.PATHS_SETTLE_DAYS == 0
 	for cell: Vector2i in cell_wear.keys():
 		var flags: int = cell_flags[cell.y * width + cell.x]
 		var amount: float = float(cell_wear[cell]) if flags & CELL_WEARABLE != 0 else 0.0
 		var current: int = int(cell_levels.get(cell, PATH_NONE))
-		var level: int = get_path_level_for(amount, current)
-		if flags & (CELL_IN_WOODS | CELL_BETWEEN_BUILDINGS) != 0:
+		var level: int = get_path_level_for(amount, current) if settles else current
+		if settles and flags & (CELL_IN_WOODS | CELL_BETWEEN_BUILDINGS) != 0:
 			level = mini(level, PATH_TRAIL)
 		if level != current:
 			set_cell_path_level(cell, level)

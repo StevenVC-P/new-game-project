@@ -662,6 +662,20 @@ static func add_terms(city: City, occupation: String, terms: Array, comfort: flo
 	if most != "":
 		FamilyInitiative.add(terms, EconomyBalance.LINE_WAITS_WEIGHT * comfort * minf(1.0, float(waits[most]) / float(EconomyBalance.LINE_WAITS_FULL_DAYS)), "a workshop waits for " + GoodsNeedBucketHelper.get_good_display_name(most).to_lower())
 
+# The trades with a recipe that uses a good: {trade: true}, found once for all goods (DayRunner.fill_tables).
+static var _workers_of: Dictionary = {}
+
+static func get_workers_of(good: String) -> Dictionary:
+	if _workers_of.is_empty():
+		var found: Dictionary = {}
+		for trades: Array in [EconomyBalance.LINE_RECIPES.keys(), EconomyBalance.LINE_STANDS_FOR.keys()]:
+			for trade: String in trades:
+				for recipe: Dictionary in get_recipes(trade):
+					for input: String in recipe["inputs"]:
+						(found.get_or_add(input, {}) as Dictionary)[trade] = true
+		_workers_of = found
+	return _workers_of.get(good, {})
+
 # What the lines' working workshops use of a good, an even share of their days to each good they can
 # make and the town still wants. Food is left to its own reckoning (get_workable_food), and so is what
 # a family makes from its own trade's good, which it turns to only with plenty of it.
@@ -669,9 +683,12 @@ static func get_use(city: City, good: String, days: int) -> float:
 	if not is_on(city) or good == "food":
 		return 0.0
 	var use: float = 0.0
+	var workers_of: Dictionary = get_workers_of(good)
+	if workers_of.is_empty():
+		return use
 	for building: Building in city.buildings:
 		var base: String = BuildingTiers.get_base_type(building.type)
-		if get_recipes(base).is_empty() or get_own_good(base) == good or not building.can_produce():
+		if not workers_of.has(base) or get_own_good(base) == good or not building.can_produce():
 			continue
 		var level: int = get_level(city, building)
 		var per_good: Dictionary = {} if get_own_good(base) == "" else {get_own_good(base): 0.0}

@@ -32,7 +32,7 @@ const SHARED: Array[String] = [
 	"family_initiative.gd:check_memo", "family_initiative.gd:memo_misses", "focused_appeal.gd:in_passing", "focused_appeal.gd:_likely",
 	"tool_outlook.gd:_cache", "tool_outlook.gd:_cache_key", "town_battle.gd:_forecast", "town_march.gd:_forecast",
 	"town_commissions.gd:_sites_memo", "town_land_opening.gd:_offers_memo", "site_survey.gd:water_time_on",
-	"mineral_deposits.gd:_districts", "world_wars.gd:_neighbours", "world_wars.gd:_told",
+	"mineral_deposits.gd:_districts", "world_wars.gd:_neighbours", "world_wars.gd:_told", "product_lines.gd:_workers_of",
 ]
 
 func test_nothing_new_is_shared() -> void:

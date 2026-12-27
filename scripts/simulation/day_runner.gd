@@ -79,6 +79,7 @@ static func fill_tables() -> void:
 	TownMarket.is_workshop_input("wood")
 	FamilyInitiative.get_rings(Vector2i.ZERO, null)
 	HorseCountry.is_horse_district(Vector2i.ZERO)
+	ProductLines.get_workers_of("wood")
 	for kind: String in EconomyBalance.LINE_DEPOSITS:
 		MineralDeposits.is_rich_district(kind, Vector2i.ZERO)
 	for trade: String in LineSpecialties.BY_TRADE:

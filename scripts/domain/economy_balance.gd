@@ -585,6 +585,8 @@ const HANDLING_DAYS_PER_UNIT: float = 0.01
 # A family walking to work and back (2 trips a day) wears a trail in about a month; a path needs
 # more than 2.5 trips a day, so it forms where routes share ground or goods are carried.
 const PATH_WEAR_DECAY: float = 1.0 / 60.0
+# Trails and paths come and go once in so many days, and people then look again for their easiest way.
+const PATHS_SETTLE_DAYS: int = 7
 const TRAIL_WEAR: float = 40.0
 const PATH_WEAR: float = 150.0
 # Share of the ground's effort left on a trail and on a path (open ground 1.0 becomes 0.85 and
