@@ -1,0 +1,378 @@
+class_name TownQuartersLayer
+extends TownMapLayer
+
+# The town's quarters on the land around the core map (docs/CITY_QUARTERS.md, On the map).
+# QuarterPlan works out where everything stands, on a worker thread; this layer reads the counts,
+# asks for the land a slice at a time so no frame waits for it, and draws the result: one shader
+# quad for the ground, and every home, field and tree as an instance of a picture painted once.
+#
+# This node draws the ground, under the core map. Its pictures, people and names are drawn by
+# `above`, a node the view puts over the core's buildings, so a nearer tree covers a farther one.
+
+const SPRITE_SHADER: Shader = preload("res://shaders/atlas_sprite.gdshader")
+const WALKER_SHADER: Shader = preload("res://shaders/quarter_walker.gdshader")
+const CELL_PX: int = 288
+const ATLAS_SIDE: int = 6
+# Land made in slices of the core map's height; 16 tiles across is 4 regional tiles.
+const SLICE: int = 16
+const SLICES: int = QuarterPlan.CHUNK.x / SLICE
+# How long one frame may spend making land.
+const FRAME_MSEC: int = 5
+const NAME_SIZE: int = 15
+const WALKER_UNITS: float = 2.2
+
+# (city, regional tiles from the town's own site, size in town tiles) -> rows of tiles. The game
+# gives the planet's land (main.gd); without it the ground is plain grass.
+var land_source: Callable = Callable()
+var above: Node2D = null
+var names: TownFeatureLayer.Canvas = null
+var sprites: MultiMeshInstance2D = null
+var people: MultiMeshInstance2D = null
+var walker_material: ShaderMaterial = null
+var ground_material: ShaderMaterial = null
+var shown_plan: QuarterPlan = null
+
+var atlas: Texture2D = null
+var atlas_viewport: SubViewport = null
+var atlas_age: int = 0
+var atlas_style: int = 0
+
+var land: Dictionary = {}
+var land_town: Vector2i = Vector2i(-1, -1)
+var missing: Array[Vector2i] = []
+var next_slice: int = 0
+var wanted: Array[Dictionary] = []
+var wanted_signature: int = 0
+var shown_signature: int = 0
+var checked_day: int = -1
+var plan: QuarterPlan = null
+var plan_signature: int = 0
+var task: int = -1
+
+func setup(map_view: TownMapView) -> void:
+	super.setup(map_view)
+	ground_material = ShaderMaterial.new()
+	ground_material.shader = TownGroundLayer.TERRAIN_SHADER
+	ground_material.set_shader_parameter("tile_units", TownMapStyle.TILE)
+	material = ground_material
+	above = Node2D.new()
+	above.name = "QuarterSprites"
+	sprites = MultiMeshInstance2D.new()
+	sprites.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var sprite_material: ShaderMaterial = ShaderMaterial.new()
+	sprite_material.shader = SPRITE_SHADER
+	sprite_material.set_shader_parameter("uv_size", 1.0 / ATLAS_SIDE)
+	sprites.material = sprite_material
+	above.add_child(sprites)
+	people = MultiMeshInstance2D.new()
+	walker_material = ShaderMaterial.new()
+	walker_material.shader = WALKER_SHADER
+	walker_material.set_shader_parameter("body", WALKER_UNITS)
+	people.material = walker_material
+	above.add_child(people)
+	names = TownFeatureLayer.Canvas.new()
+	names.name = "QuarterNames"
+	names.painter = paint_names
+	above.add_child(names)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and task >= 0:
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+
+func set_view_zoom(new_zoom: float) -> void:
+	super.set_view_zoom(new_zoom)
+	ground_material.set_shader_parameter("zoom", new_zoom)
+	names.queue_redraw()
+
+# A different town, or its land changed: start again from its counts.
+func rebuild() -> void:
+	checked_day = -1
+	wanted = []
+	wanted_signature = 0
+	missing = []
+	if view.city == null or land_town != view.hash_origin:
+		land = {}
+		land_town = view.hash_origin
+	show_plan(null)
+	shown_signature = 0
+
+# --- Keeping up with the town ----------------------------------------------------------------------------
+
+# Called every frame the town is on screen. At most one part of the work is done in each.
+func advance() -> void:
+	if view.city == null or view.map_size != QuarterPlan.CHUNK:
+		return
+	if people.multimesh != null:
+		walker_material.set_shader_parameter("clock", view.walker_time / maxf(view.walker_cycle_seconds, 0.1))
+	var day: int = view.city.construction.day
+	if day != checked_day:
+		checked_day = day
+		read_town()
+	if task >= 0:
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			task = -1
+			if plan_signature == wanted_signature:
+				show_plan(plan)
+				shown_signature = plan_signature
+			plan = null
+		return
+	if wanted_signature == shown_signature or not bake_atlas():
+		return
+	var until: int = Time.get_ticks_msec() + FRAME_MSEC
+	while not missing.is_empty():
+		make_slice()
+		if Time.get_ticks_msec() >= until:
+			return
+	start_plan()
+
+func read_town() -> void:
+	if not TownQuarters.is_open(view.city):
+		if shown_plan != null:
+			show_plan(null)
+		return
+	var found: Array[Dictionary] = QuarterPlan.read(view.city)
+	var signature: int = hash(found)
+	if signature == wanted_signature:
+		return
+	wanted = found
+	wanted_signature = signature
+	missing = []
+	next_slice = 0
+	var chunks: Rect2i = QuarterPlan.get_chunks(found)
+	for y: int in range(chunks.position.y, chunks.end.y):
+		for x: int in range(chunks.position.x, chunks.end.x):
+			if not land.has(Vector2i(x, y)):
+				missing.append(Vector2i(x, y))
+
+func make_slice() -> void:
+	var chunk: Vector2i = missing[0]
+	if chunk == Vector2i.ZERO:
+		var core: Dictionary = {}
+		QuarterPlan.pack(core, view.city.local_map, 0)
+		land[chunk] = core
+		missing.remove_at(0)
+		return
+	var part: Dictionary = {} if next_slice == 0 else land["part"]
+	var tiles: Array = []
+	if land_source.is_valid():
+		var regional: int = LocalCityMapGenerator.TOWN_TILES_PER_REGIONAL_TILE
+		var offset: Vector2i = Vector2i(chunk.x * QuarterPlan.CHUNK.x + next_slice * SLICE - (QuarterPlan.CHUNK.x - SLICE) / 2, chunk.y * QuarterPlan.CHUNK.y) / regional
+		tiles = land_source.call(view.city, offset, Vector2i(SLICE, QuarterPlan.CHUNK.y))
+	QuarterPlan.pack(part, tiles, next_slice * SLICE)
+	land["part"] = part
+	next_slice += 1
+	if next_slice >= SLICES:
+		next_slice = 0
+		land.erase("part")
+		land[chunk] = part
+		missing.remove_at(0)
+
+func make_plan() -> QuarterPlan:
+	var next: QuarterPlan = QuarterPlan.new()
+	next.town_seed = view.city.founding_seed
+	next.hash_origin = view.hash_origin
+	next.quarters = wanted.duplicate(true)
+	next.chunks = QuarterPlan.get_chunks(wanted)
+	next.land = land.duplicate()
+	next.conifer_share = float(get_tree_style()["conifer_share"])
+	return next
+
+func start_plan() -> void:
+	plan = make_plan()
+	plan_signature = wanted_signature
+	task = WorkerThreadPool.add_task(plan.build, false, "Laying out the town's quarters")
+
+# Everything at once, for tests and pictures; the game never waits like this.
+func finish_now() -> void:
+	checked_day = view.city.construction.day
+	read_town()
+	while not missing.is_empty():
+		make_slice()
+	var next: QuarterPlan = make_plan()
+	next.build()
+	show_plan(next)
+	shown_signature = wanted_signature
+
+# --- Showing it ----------------------------------------------------------------------------------------------
+
+func show_plan(next: QuarterPlan) -> void:
+	shown_plan = next
+	visible = next != null
+	above.visible = next != null
+	if next == null:
+		sprites.multimesh = null
+		people.multimesh = null
+		view.set_board(Rect2(Vector2.ZERO, map_extent()))
+		return
+	var unit: float = TownMapStyle.TILE
+	for mask: String in next.masks:
+		var mask_size: Vector2i = next.size * 2 + Vector2i.ONE if mask == "path_mask" else next.size
+		ground_material.set_shader_parameter(mask, ImageTexture.create_from_image(Image.create_from_data(mask_size.x, mask_size.y, false, Image.FORMAT_RGBA8, next.masks[mask])))
+	next.masks = {}
+	ground_material.set_shader_parameter("map_tiles", Vector2(next.size))
+	ground_material.set_shader_parameter("path_cells", Vector2(next.size * 2 + Vector2i.ONE))
+	var climate: Dictionary = view.climate
+	ground_material.set_shader_parameter("site_temperature", float(climate.get("temperature", 0.55)))
+	ground_material.set_shader_parameter("site_moisture", float(climate.get("moisture", 0.6)))
+	var floor_color: Color = RegionMapStyle.forest_floor_color(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
+	ground_material.set_shader_parameter("forest_floor", Vector3(floor_color.r, floor_color.g, floor_color.b))
+	# The same noise as the core's ground, carried on past its edge.
+	ground_material.set_shader_parameter("noise_offset", view.noise_offset + Vector2(next.origin))
+	position = Vector2(next.origin) * unit
+	sprites.texture = atlas
+	sprites.multimesh = make_multimesh(next.make_buffer(ATLAS_SIDE, unit), next.sprite_count)
+	var count: int = next.walkers.size() / 6
+	var buffer: PackedFloat32Array = PackedFloat32Array()
+	buffer.resize(count * 12)
+	for walker: int in count:
+		buffer[walker * 12] = WALKER_UNITS
+		buffer[walker * 12 + 3] = next.walkers[walker * 6] * unit
+		buffer[walker * 12 + 5] = WALKER_UNITS
+		buffer[walker * 12 + 7] = next.walkers[walker * 6 + 1] * unit
+		buffer[walker * 12 + 8] = next.walkers[walker * 6 + 2] * unit
+		buffer[walker * 12 + 9] = next.walkers[walker * 6 + 3] * unit
+		buffer[walker * 12 + 10] = next.walkers[walker * 6 + 4]
+		buffer[walker * 12 + 11] = next.walkers[walker * 6 + 5]
+	people.multimesh = make_multimesh(buffer, count)
+	queue_redraw()
+	names.queue_redraw()
+	view.set_board(Rect2(position, Vector2(next.size) * unit))
+
+static func make_multimesh(buffer: PackedFloat32Array, count: int) -> MultiMesh:
+	if count == 0:
+		return null
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var quad: ArrayMesh = ArrayMesh.new()
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var multimesh: MultiMesh = MultiMesh.new()
+	multimesh.mesh = quad
+	multimesh.transform_format = MultiMesh.TRANSFORM_2D
+	multimesh.use_custom_data = true
+	multimesh.instance_count = count
+	multimesh.buffer = buffer
+	return multimesh
+
+func _draw() -> void:
+	if shown_plan != null:
+		draw_rect(Rect2(Vector2.ZERO, Vector2(shown_plan.size) * TownMapStyle.TILE), Color.WHITE)
+
+# Each quarter's name at one size on screen, until the player is close enough to be inside it.
+func paint_names(canvas: CanvasItem) -> void:
+	if shown_plan == null or zoom >= TownMapStyle.NEAR_ZOOM:
+		return
+	var font: Font = RegionMapStyle.serif_font()
+	var scale_down: float = 1.0 / maxf(zoom, 0.01)
+	for index: int in shown_plan.centers.size():
+		var text: String = shown_plan.quarters[index]["name"]
+		var top: Vector2 = shown_plan.centers[index] - Vector2(0.0, minf(shown_plan.edges[index] * 0.4, 8.0))
+		canvas.draw_set_transform(top * TownMapStyle.TILE, 0.0, Vector2(scale_down, scale_down))
+		var baseline: Vector2 = Vector2(-font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x * 0.5, 0.0)
+		canvas.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 4, RegionMapStyle.COLOR_LABEL_HALO)
+		canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, RegionMapStyle.COLOR_LABEL)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+# The id of the quarter whose ground is at a map position, or 0.
+func quarter_at(map_position: Vector2) -> int:
+	if shown_plan == null or Rect2(Vector2.ZERO, map_extent()).has_point(map_position):
+		return 0
+	var tile: Vector2 = map_position / TownMapStyle.TILE
+	for index: int in shown_plan.centers.size():
+		if tile.distance_to(shown_plan.centers[index]) <= shown_plan.edges[index] + 2.0:
+			return int(shown_plan.quarters[index]["id"])
+	return 0
+
+# --- The pictures ---------------------------------------------------------------------------------------------
+
+class Baker:
+	extends Node2D
+	var cells: Array[Dictionary] = []
+
+	func _draw() -> void:
+		for index: int in cells.size():
+			var span: float = float(cells[index]["span"]) * TownMapStyle.TILE
+			var factor: float = CELL_PX / span
+			draw_set_transform(Vector2(index % ATLAS_SIDE, index / ATLAS_SIDE) * CELL_PX, 0.0, Vector2(factor, factor))
+			(cells[index]["paint"] as Callable).call(self, span)
+		draw_set_transform(Vector2.ZERO)
+
+func get_tree_style() -> Dictionary:
+	return RegionMapStyle.tree_style_for(float(view.climate.get("tree_temperature", 0.55)), str(view.climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
+
+# Every building and tree painted once with the game's own painters, in this climate's colours.
+# Takes two frames, and is kept until a town in another climate is opened. True when it is ready.
+func bake_atlas() -> bool:
+	var style: int = hash(get_tree_style())
+	if atlas != null and style == atlas_style:
+		return true
+	if DisplayServer.get_name() == "headless":
+		return true
+	if atlas_viewport == null:
+		atlas_viewport = SubViewport.new()
+		atlas_viewport.size = Vector2i(CELL_PX, CELL_PX) * ATLAS_SIDE
+		atlas_viewport.transparent_bg = true
+		atlas_viewport.disable_3d = true
+		atlas_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var baker: Baker = Baker.new()
+		baker.cells = list_cells()
+		atlas_viewport.add_child(baker)
+		view.add_child(atlas_viewport)
+		atlas_age = 0
+		return false
+	atlas_age += 1
+	if atlas_age < 3:
+		return false
+	# Painting on a clear ground leaves colours already multiplied by their cover, as the shader expects.
+	var image: Image = atlas_viewport.get_texture().get_image()
+	image.generate_mipmaps()
+	atlas = ImageTexture.create_from_image(image)
+	atlas_viewport.queue_free()
+	atlas_viewport = null
+	atlas_style = style
+	return true
+
+func list_cells() -> Array[Dictionary]:
+	var cells: Array[Dictionary] = []
+	var paint_building: Callable = func(kind: String, foot_tiles: float, state: Dictionary, roof: Variant) -> Callable:
+		return func(canvas: CanvasItem, span: float) -> void:
+			var foot: Vector2 = Vector2.ONE * foot_tiles * TownMapStyle.TILE
+			var profile: Dictionary = BuildingVisuals.get_profile(kind).duplicate()
+			if roof != null:
+				profile["roof"] = roof
+			TownBuildingPainter.draw(canvas, Rect2((Vector2.ONE * span - foot) * 0.5, foot), profile, state)
+	for roof: Color in [RegionMapStyle.COLOR_ROOF_THATCH, RegionMapStyle.COLOR_ROOF_TIMBER, RegionMapStyle.COLOR_ROOF_TILE, RegionMapStyle.COLOR_ROOF_SLATE]:
+		for variant: int in QuarterPlan.HOUSE_VARIANTS:
+			cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": paint_building.call("house", 1.0, make_state(variant, QuarterPlan.HOUSE_VARIANTS), roof)})
+	for variant: int in QuarterPlan.FARM_VARIANTS:
+		cells.append({"span": QuarterPlan.SPAN_FARM, "paint": paint_building.call("farm", 3.0, make_state(variant, QuarterPlan.FARM_VARIANTS), null)})
+	for shop: String in QuarterPlan.SHOPS:
+		cells.append({"span": QuarterPlan.SPAN_SHOP, "paint": paint_building.call(shop, 2.0, make_state(1, 3), null)})
+	var style: Dictionary = get_tree_style()
+	var radius: Vector2 = style["radius"] * TownMapStyle.TREE_SCALE
+	for variant: int in QuarterPlan.TREE_VARIANTS:
+		cells.append({"span": QuarterPlan.SPAN_TREE, "paint": func(canvas: CanvasItem, span: float) -> void:
+			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
+			var part: float = float(variant % 3) / 2.0
+			var size: float = lerpf(radius.x, radius.y, 0.4 + part * 0.3)
+			var at: Vector2 = Vector2.ONE * span * 0.5
+			if style["kind"] == "scrub":
+				LandscapePainter.add_scrub(batch, style, at, size, part)
+			elif variant < 3:
+				LandscapePainter.add_broadleaf(batch, style, at, size, part)
+			else:
+				LandscapePainter.add_conifer(batch, style, at, size, part)
+			batch.flush(canvas)})
+	for variant: int in QuarterPlan.BOULDER_VARIANTS:
+		cells.append({"span": QuarterPlan.SPAN_BOULDER, "paint": func(canvas: CanvasItem, span: float) -> void:
+			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
+			LandscapePainter.add_boulder(batch, Vector2.ONE * span * 0.5, 2.6, 0.25 + variant * 0.5, false)
+			batch.flush(canvas)})
+	return cells
+
+static func make_state(variant: int, of: int) -> Dictionary:
+	return {"variant": (variant + 0.5) / of, "lod": 2, "weathered": 0.0, "idle": false}

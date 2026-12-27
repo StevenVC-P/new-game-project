@@ -27,11 +27,22 @@ Couples and newcomers the core has no home for. Until a side is opened they wait
 - **Work.** Families leave poor livelihoods for better paid ones, a few each month, and their callings lean on the choice.
 - **Homes.** Families without one bear no children and build when they have the wood.
 
+## On the map
+
+A quarter is counts, so where its homes stand is worked out for drawing only (`QuarterPlan`), from the counts, the planet's own land beside the core map, and the town's seed. A home keeps its place as more are built. It reads the counts once a day and changes the picture only when a roof is added.
+
+- **A roof stands for one family up to 60 homes**, and for more and more past that (about 18 families a roof in a quarter of 12,000). The card has the true count.
+- Lanes follow the land round a green and a well; workshops stand by what the quarter lives by; fields go on the best ground past the last home; woods are felled as it grows. From 150 roofs it is drawn as a city: rows wall to wall, yards trodden bare.
+- The land is made a few milliseconds a frame and the layout on a worker thread (2.5 s for thirty quarters), so opening a city never holds up a frame. Thirty quarters are 55,000 pictures and 6 ms on the graphics card.
+- `TownQuartersLayer` draws it and widens the camera's land (`TownMapView.board`). The core map keeps its own tiles, clicks and cards; a click on a quarter opens the community page.
+
 ## Checks
+
+- `tests/quarter_plan_validation.gd`: no two quarters or homes share ground, nothing stands on the core or in the river, homes keep their places. Pictures: `tests/visual/quarters_capture.gd`.
 
 - `tests/town_quarters_validation.gd`: folding conserves; the same seed plays the same; nobody and nothing appears or vanishes in a month but by a named cause.
 - `tests/sim/quarter_snap.gd`: a town lived on for three years against the same families folded into a quarter, beside the same town with its luck dealt again.
 
 ## Next
 
-Great works, by-laws, water, fire and fever at size, and drawing the quarters round the town (M4). Far towns kept as the same record (M5).
+Great works, by-laws, water, fire and fever at size, and bridges (M4). Far towns kept as the same record (M5).

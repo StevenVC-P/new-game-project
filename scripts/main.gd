@@ -261,6 +261,7 @@ func _ensure_town_map_view() -> void:
 	town_map_view.set_shown(false)
 	town_map_layer.add_child(town_map_view)
 	town_map_view.map_clicked.connect(on_town_map_clicked)
+	town_map_view.quarters_layer.land_source = make_land_beside_town
 	city_building_overlay.screen_rect_of_building = func(building: Building) -> Rect2: return town_map_view.tile_rect_to_screen(building.tile, building.size)
 	city_building_overlay.screen_rect_of_footprint = func(tile_pos: Vector2i, size: Vector2i) -> Rect2: return town_map_view.tile_rect_to_screen(tile_pos, size)
 
@@ -351,6 +352,8 @@ func on_town_map_clicked(mouse_pos: Vector2, shift_pressed: bool) -> void:
 	update_city_hovered_tile(mouse_pos)
 	if is_placing_home_on_plot(city_hovered_tile):
 		try_place_selected_building()
+	elif city_hovered_tile.x < 0 and town_map_view.quarters_layer.quarter_at(town_map_view.screen_to_map(mouse_pos)) > 0:
+		show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
 	elif not try_handle_building_click_at_tile(city_hovered_tile, shift_pressed):
 		if city_building_overlay.has_selection():
 			clear_selected_household()
@@ -1097,6 +1100,14 @@ func make_town_map(tile_pos: Vector2i, profile: SettlementSiteProfile) -> Array:
 	if is_continuous_region_map():
 		return generator.generate_from_terrain(regional_terrain, local_to_global_tile(tile_pos), profile.climate)
 	return generator.generate(tile_pos, tiles, Vector2i.ZERO, profile.climate)
+
+# The planet's land beside a town, for its quarters to stand on: a piece of land_size town tiles
+# whose middle is offset regional tiles from the town's own. Empty where there is no planet.
+func make_land_beside_town(town: City, offset: Vector2i, land_size: Vector2i) -> Array:
+	if not is_continuous_region_map():
+		return []
+	var climate: Dictionary = town.site_profile.climate if town.site_profile != null else get_site_climate(Vector2i(town.tile))
+	return LocalCityMapGenerator.new(land_size.x, land_size.y).generate_base_from_terrain(regional_terrain, local_to_global_tile(Vector2i(town.tile)) + offset, climate)
 
 func analyze_site(tile_pos: Vector2i) -> SettlementSiteProfile:
 	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2(tile_pos), tiles, CITY_RESOURCE_RANGE)

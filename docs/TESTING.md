@@ -452,3 +452,11 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 `scenes/region_map_demo.tscn` opens the continuous regional map on the showcase regions (keys 1-6, G for a grown town).
 
 `tests/expanded_goods_production_validation.gd` extends `RefCounted`, so it cannot be run with `--script` directly; load it from a small `SceneTree` wrapper and call `run_all()`.
+
+## Quarters and long runs (feature/v1)
+
+- `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>`, `--flows` for each good's sources and uses).
+- `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
+- `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`).
+- `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
+- `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

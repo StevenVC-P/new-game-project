@@ -29,6 +29,7 @@ main.gd (rules, sidebar, input routing) --set_city / interaction state--> TownMa
                                                                               |- table (screen space)
 City.local_map + City.buildings -------------------------------------------> |- TownBoardLayer
 SettlementSiteProfile.climate --------------------------------------------> |- TownGroundLayer (shaders/town_terrain.gdshader)
+                                                                              |- TownQuartersLayer (the land and quarters round the core; CITY_QUARTERS.md)
                                                                               |- TownFeatureLayer (+ shrub and flower canvases)
                                                                               |- TownStructureLayer
                                                                               |- TownLensLayer (TownLenses; legend in screen space)

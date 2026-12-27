@@ -7,7 +7,8 @@ extends TownMapLayer
 func _draw() -> void:
 	if view == null or view.map_size == Vector2i.ZERO:
 		return
-	var extent: Vector2 = map_extent()
+	draw_set_transform(view.board.position)
+	var extent: Vector2 = view.board.size
 	var thickness: float = TownMapStyle.BOARD_THICKNESS
 	for i in range(6):
 		var spread: float = 3.0 + i * 4.0

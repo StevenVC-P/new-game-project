@@ -22,6 +22,7 @@ const GROWN: int = 3
 const SUMS: Array[String] = ["skill", "trust", "hardship", "rung"]
 const LIVELIHOODS: Array[String] = ["fields", "water", "herds", "woods", "tools", "cloth", "stone", "crafts"]
 const NAMES: Dictionary = {"fields": "farming", "water": "fishing", "herds": "herding and hunting", "woods": "woodcutting", "tools": "toolmaking and metal", "cloth": "cloth and leather", "stone": "stone and building", "crafts": "crafts and trade"}
+const LATER_NAMES: Array[String] = ["New", "Upper", "Lower", "Far", "Little", "Great", "Outer"]
 const SIDES: Array[String] = ["n", "e", "s", "w"]
 const SIDE_NAMES: Dictionary = {"n": "north", "e": "east", "s": "south", "w": "west"}
 const WORKPLACES: Dictionary = {
@@ -431,6 +432,11 @@ static func make_name(city: City, side: String) -> String:
 	for index: int in words.size():
 		var word: String = words[(start + index) % words.size()]
 		if not taken.has(word):
+			return word
+	# A grown city names the new after the old.
+	for index: int in words.size() * LATER_NAMES.size():
+		var word: String = "%s %s" % [LATER_NAMES[(start + index) % LATER_NAMES.size()], words[(start + index / LATER_NAMES.size()) % words.size()]]
+		if not taken.has(word) and not word.begins_with("New New"):
 			return word
 	return "%s %d" % [words[0], taken.size() + 1]
 
