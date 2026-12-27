@@ -18,12 +18,14 @@ extends SceneTree
 #   --parts             each year, what the parts of a day cost, the dearest first
 #   --keep=<file>       writes the whole game to this file at the end of each year in --keep-at=12,18
 #   --from=<file>       goes on from such a file for --years more, instead of founding
+#   --luck=1            the same game with its luck dealt again from the end of the tenth month
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
 # buttons make, so what this can't do, a player can't either.
 
 const Playstyles = preload("res://tests/sim/playstyles.gd")
+const TownPortrait = preload("res://tests/sim/town_portrait.gd")
 const Divergence = preload("res://tests/sim/divergence_check.gd")
 const SITES_LOOKED_AT: int = 10
 # How long a person would have sat at this game ("hours" in the YEAR and END lines): a guess, for judging the pace of
@@ -69,6 +71,7 @@ var slowest_ms: float = 0.0
 var day_ms: float = 0.0
 var founded: int = 0
 var seconds_played: float = 0.0
+var luck: int = 0
 var keep_path: String = ""
 var keep_at: PackedStringArray = []
 var from_path: String = ""
@@ -90,6 +93,7 @@ func run() -> void:
 			"--temper": temper = value
 			"--then": turn = value
 			"--company": company = int(value)
+			"--luck": luck = int(value)
 			"--without": without = value.split(",")
 			"--wood": watch_wood = true
 			"--flows": watch_flows = true
@@ -236,6 +240,10 @@ func live(world_seed: int) -> void:
 	for day in range(years * Calendar.DAYS_PER_YEAR):
 		var asked_before: int = main._decisions_seen
 		var parts_before: Dictionary = DayRunner.total.duplicate() if DayRunner.noting else {}
+		if luck != 0 and day == 300:
+			for town: City in get_towns():
+				town.founding_seed += luck
+			main.rng.seed = hash([world_seed, luck])
 		var from: int = Time.get_ticks_usec()
 		main.run_simulation_day()
 		var took: float = float(Time.get_ticks_usec() - from) / 1000.0
@@ -290,6 +298,8 @@ func live(world_seed: int) -> void:
 	cards.sort()
 	for part: Dictionary in RealmTelling.tell(get_towns()):
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
+	if not get_towns().is_empty():
+		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "town": TownPortrait.read(get_towns())}))
 	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 # One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
