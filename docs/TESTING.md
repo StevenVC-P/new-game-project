@@ -46,6 +46,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # Your own mint: striking from the community's metal, light coin and trust, belief, calling it in, two towns, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_mint_validation.gd
+# Governors: who they are over, dues by what is asked, the cut, keepers named, following, demands, leading towns out, saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/governors_validation.gd
 # The nation's military laws, the summons and its answers, standing, the forecast, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_arms_validation.gd
 

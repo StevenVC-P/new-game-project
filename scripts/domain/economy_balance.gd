@@ -988,6 +988,33 @@ const REALM_OWN_RULE_FELT: float = 0.3
 const REALM_STANDS_ALONE: int = 100
 const REALM_SIZE_FELT: float = 0.5
 const REALM_FADES: float = 0.03
+# Governors (Governors): the towns one can be over; below which bond it spares a town dues and from which it presses it,
+# when asked to take what each can bear; the part of the dues it keeps, when it goes its own way, and more when its house
+# holds the land; what the post and its loss do to its trust, and its loss to its towns' bond at a full following.
+const GOVERNOR_TOWNS: int = 6
+const GOVERNOR_SPARES: float = 45.0
+const GOVERNOR_PRESSES: float = 72.0
+const GOVERNOR_CUT: float = 0.1
+const GOVERNOR_CUT_OWN_WAY: float = 0.25
+const GOVERNOR_CUT_HOUSE: float = 0.1
+const GOVERNOR_HONOURED: float = 1.0
+const GOVERNOR_RECALLED: float = 1.5
+const GOVERNOR_RECALL_FELT: float = 15.0
+# Its following, out of 100: for each year in the post, up to a most; if it named every keeper; for each point its towns'
+# bond is from where bonds start; if everyone at home likes it; for each home of its name, up to a most.
+const GOVERNOR_YEARS_FELT: float = 4.0
+const GOVERNOR_YEARS_MOST: float = 32.0
+const GOVERNOR_NAMED_FELT: float = 20.0
+const GOVERNOR_BOND_FELT: float = 0.6
+const GOVERNOR_LIKED_FELT: float = 15.0
+const GOVERNOR_HOMES_FELT: float = 2.0
+const GOVERNOR_HOMES_MOST: float = 12.0
+# From what following one that isn't loyal asks for more; the days it waits for an answer, and until it would ask again;
+# and the months between saying it will leave and leaving.
+const GOVERNOR_ASKS_AT: float = 45.0
+const GOVERNOR_ASK_DAYS: int = 60
+const GOVERNOR_QUIET_DAYS: int = 720
+const GOVERNOR_BREAKS_MONTHS: int = 5
 # One town's fighters standing with another (RealmGuard): what it does to the bond and to trust in the town they came
 # to, in one beaten while others could have come, and in one that loses a fighter so. The days its news is shown.
 const GUARD_CAME_BOND: float = 8.0

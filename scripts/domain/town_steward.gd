@@ -209,6 +209,9 @@ static func advance_day(city: City) -> void:
 		if keeper == null:
 			KeeperClaims.lapse(city)
 			vacate(city, "No one is left to keep the town, and it looks to you again.")
+			# A governor names the next (Governors.name_keeper).
+			if Governors.is_under(city):
+				return
 			# The player hears at once: this stops the clock as a petition does (main.pause_for_new_decision).
 			city.decisions_opened += 1
 			return

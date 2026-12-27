@@ -23,7 +23,7 @@ const WEIGHTS: Dictionary = {
 	"way_old_": 6.0, "way_lost_": 6.0, "treaty_": 6.0, "broke_word_": 7.0, "refused_summons_": 7.0, "camp_burned_": 6.5, "seized_": 6.5,
 	"death_": 6.0, "battle_death_": 6.5, "quarter_": 5.5, "law_struck_": 5.0, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
 	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 4.5, "master_": 4.5,
-	"coin_first": 6.0, "coin_doubted_": 6.5, "coin_trusted_": 5.0, "coin_famed": 7.0, "coin_recalled_": 5.5,
+	"governor_": 5.5, "governor_broke_": 9.0, "coin_first": 6.0, "coin_doubted_": 6.5, "coin_trusted_": 5.0, "coin_famed": 7.0, "coin_recalled_": 5.5,
 	"hall_for_": 4.5, "sent_to_war_": 6.0, "tenure_": 4.0, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
 }
 const EVERYDAY: float = 2.0
