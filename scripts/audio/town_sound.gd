@@ -5,7 +5,7 @@ extends Node
 # it, louder the bigger it is and the closer one looks; a tune now and then, with silence between; and a sound for each
 # thing worth looking up for. It only listens: it reads the game each frame and the game knows nothing of it.
 #
-# Every sound is made by scripts/dev/make_sounds.py.
+# The files are made by scripts/dev/record_sounds.py and, for the plain signals, scripts/dev/make_sounds.py.
 
 const FOLDER: String = "res://assets/audio/"
 const LOOPS: Array[String] = ["wind", "winter_wind", "birds", "crickets", "rain", "town"]
@@ -61,12 +61,14 @@ func add_player(bus: String) -> AudioStreamPlayer:
 
 func get_stream(name: String) -> AudioStream:
 	if not streams.has(name):
-		var stream: AudioStreamWAV = load(FOLDER + name + ".wav") as AudioStreamWAV
-		if stream != null and name.begins_with("loop_"):
-			stream = stream.duplicate()
-			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			stream.loop_begin = 0
-			stream.loop_end = int(stream.get_length() * stream.mix_rate)
+		# Tunes are mp3 for their size; a loop has to be wav, since mp3 leaves a gap where its ends meet.
+		var stream: AudioStream = load(FOLDER + name + (".mp3" if name.begins_with("music_") else ".wav"))
+		if stream is AudioStreamWAV and name.begins_with("loop_"):
+			var loop: AudioStreamWAV = stream.duplicate()
+			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			loop.loop_begin = 0
+			loop.loop_end = int(loop.get_length() * loop.mix_rate)
+			stream = loop
 		streams[name] = stream
 	return streams[name]
 
