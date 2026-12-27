@@ -127,8 +127,8 @@ static func get_commission_blocks(city: City) -> Array:
 			# No clear ground there: the player can commission it and open the land (C2c).
 			var to_fell: int = TownLandOpening.count_offer(city, work, area) if count == 0 else 0
 			opens = opens or to_fell > 0
-			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else str(count)], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
-		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "Each area's number is its clear sites today."]
+			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else TownPetitions.plural(count, "site", "sites")], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
+		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "A site is a place clear enough to build on today."]
 		if opens:
 			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
@@ -211,7 +211,8 @@ static func get_tool_row(city: City, id: String, display_name: String, tool: Str
 	var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
 	var ready: bool = city.construction.can_supply(cost)
 	var row: Dictionary = {"kind": "row", "label": display_name, "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
-	if TOOL_KEYS.has(id):
+	# Where families build for themselves the numbers set the clock's speed.
+	if TOOL_KEYS.has(id) and not (city.influence.enabled and str(TOOL_KEYS[id]).is_valid_int()):
 		row["key"] = TOOL_KEYS[id]
 	return row
 
@@ -253,8 +254,14 @@ static func get_designation_card(city: City, designation: String, selected: bool
 			muted.append("%d tiles kept" % city.woodland.protected.size() if not city.woodland.protected.is_empty() else "None kept")
 		TownFarmland.TILL:
 			title = "Till land"
-			lines.append("Open land for a field's family to till into farmland. Two corners.")
-			muted.append("%d tiles marked%s" % [city.farmland.marked.size(), "" if not city.farmland.get_farms().is_empty() or city.farmland.marked.is_empty() else "; needs a working field"])
+			lines.append("The families who work a field already break this ground a little each day. Once broken it is farmland, and a new field can be opened on it. Two corners.")
+			var tillers: int = city.farmland.get_farms().size()
+			if city.farmland.marked.is_empty():
+				muted.append("None marked" if city.farmland.tilled_count == 0 else "None marked; %s broken so far" % TownPetitions.plural(city.farmland.tilled_count, "tile", "tiles"))
+			elif tillers == 0:
+				muted.append("%d tiles marked; no one works a field yet, so no one is breaking them" % city.farmland.marked.size())
+			else:
+				muted.append("%d tiles marked; %s breaking them, %d broken so far" % [city.farmland.marked.size(), TownPetitions.plural(tillers, "field's family is", "fields' families are"), city.farmland.tilled_count])
 	return {"kind": "card", "title": title, "tag": "key " + str(TOOL_KEYS.get(designation, "")), "lines": lines, "muted": muted, "action": {"action": "select_tool", "tool": designation}, "selected": selected}
 
 static func get_project_blocks(city: City) -> Array:

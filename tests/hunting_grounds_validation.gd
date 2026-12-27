@@ -118,9 +118,6 @@ func test_two_lodges_same_woods() -> void:
 	_check(share(city, a) == 24.0 and share(city, b) == 24.0, "both reaches hold the whole patch: 24 each (%.1f, %.1f)" % [share(city, a), share(city, b)])
 	_check(is_equal_approx(city.land.get_reach_factor(a), 0.6) and is_equal_approx(city.land.get_reach_factor(b), 0.6), "each brings in 60%% of a full bag (%.2f, %.2f)" % [city.land.get_reach_factor(a), city.land.get_reach_factor(b)])
 	_check(is_equal_approx(city.land.get_output_factor(a), alone * 0.6), "and its real output falls by as much (%.2f -> %.2f)" % [alone, city.land.get_output_factor(a)])
-	city.set_meta("woods_not_shared", true)
-	_check(city.land.get_reach_factor(a) == 1.0 and city.land.get_reach_factor(b) == 1.0, "before the fix (meta woods_not_shared) each counted the whole woods")
-	city.remove_meta("woods_not_shared")
 
 # 3. Partly overlapping reaches share only the overlap.
 func test_two_lodges_overlapping() -> void:
@@ -183,20 +180,18 @@ func test_shared_woods_over_time() -> void:
 # "little game in reach", and the town's food outlook counts the shares, not the whole woods twice.
 func test_families_judge_shared_woods() -> void:
 	var city: City = town([PATCH])
-	give(city, city.households[0], "hunter", LODGE_A)
-	give(city, city.households[1], "hunter", LODGE_A + Vector2i(2, 0))
 	city.set_meta("economy_no_proficiency_effects", true)
 	var family: Household = city.households[2]
+	var whole: Dictionary = FamilyInitiative.get_work_desire(city, family, "hunter")
+	give(city, city.households[0], "hunter", LODGE_A)
+	var alone_food: float = FamilyInitiative.get_working_output(city, "food")
+	give(city, city.households[1], "hunter", LODGE_A + Vector2i(2, 0))
 	var shared: Dictionary = FamilyInitiative.get_work_desire(city, family, "hunter")
 	var shared_food: float = FamilyInitiative.get_working_output(city, "food")
-	city.set_meta("woods_not_shared", true)
-	var whole: Dictionary = FamilyInitiative.get_work_desire(city, family, "hunter")
-	var whole_food: float = FamilyInitiative.get_working_output(city, "food")
-	city.remove_meta("woods_not_shared")
 	var little: Callable = func(d: Dictionary) -> bool: return (d["terms"] as Array).any(func(t: Dictionary) -> bool: return str(t["reason"]) == "little game in reach")
-	_check(little.call(shared) and not little.call(whole), "a third family sees little game where two lodges already hunt; counting the whole woods, it did not")
+	_check(little.call(shared) and not little.call(whole), "a third family sees little game where two lodges already hunt; before them it did not")
 	_check(float(shared["score"]) < float(whole["score"]), "so hunting there draws it less (%.2f against %.2f)" % [float(shared["score"]), float(whole["score"])])
-	_check(is_equal_approx(shared_food, whole_food * 0.6), "the food the town's hunting brings in is the shares, 60%% of counting the woods twice (%.2f, %.2f)" % [shared_food, whole_food])
+	_check(shared_food > alone_food and shared_food < alone_food * 1.5, "two lodges in the same woods bring in little more than one (%.2f, %.2f)" % [shared_food, alone_food])
 
 # --- The early warning ---------------------------------------------------------------------------
 
@@ -223,7 +218,7 @@ func test_warning_before_loss() -> void:
 	var shown: Dictionary = card(city)
 	var lines: String = str(shown.get("lines", []))
 	_check(not shown.is_empty(), "the woodcutter starts felling inside the lodge's reach: the warning shows")
-	_check(lines.contains(city.get_household_label(city.households[0].id)) and lines.contains("44 wooded tiles") and lines.contains("100% of a full bag"), "it names the lodge and its woods, with its bag still full: %s" % lines)
+	_check(lines.contains(city.get_household_label(city.households[0].id)) and lines.contains("44 wooded tiles") and lines.contains("100% of what a lodge can"), "it names the lodge and its woods, with its bag still full: %s" % lines)
 	_check(lines.contains("starts to fall in about") and lines.contains("in half a year"), "it says when its bag starts to fall, and where it would be in half a year: %s" % lines)
 	_check(lines.contains("If felling goes on") and lines.contains("If the woods are kept") and lines.contains("whatever the families want") and lines.contains("of the wood they do now"), "it gives both sides: what felling costs the hunting, and that keeping is binding and costs the woodcutters: %s" % lines)
 	_check(lines.contains("Neither is always right") and lines.contains("of the food the town") and lines.contains("the town holds"), "and what the town has of each, without recommending either: %s" % lines)

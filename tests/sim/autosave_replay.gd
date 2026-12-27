@@ -7,13 +7,12 @@ extends SceneTree
 #
 # Reads the save given; never writes it. The town alone is replayed: no neighbouring towns or trade
 # routes, so traders and the world calendar's other effects are left out.
-#   <godot> --headless --path . --script res://tests/sim/autosave_replay.gd -- --save=C:/path/copy.save --mode=both --days=360 > replay.log
-# Options: --mode=existing|shortage_survival|all, --days=N (360), --no-priority (clear the town's
+#   <godot> --headless --path . --script res://tests/sim/autosave_replay.gd -- --save=C:/path/copy.save --mode=all --days=360 > replay.log
+# Options: --mode=blind|all (all), --days=N (360), --no-priority (clear the town's
 # priority at the start, to compare), --appeal=tools|food|wood (a focused appeal made at the start).
 
 const MODES: Dictionary = {
-	"existing": ["occupations_first_three", "no_shortage_recognition", "no_survival_awareness", "food_ratio_counts_empty", "stay_value_ignores_yield"],
-	"shortage_survival": ["occupations_first_three"],
+	"blind": ["no_shortage_recognition", "no_survival_awareness"],
 	"all": [],
 }
 
@@ -22,7 +21,7 @@ func _init() -> void:
 
 func run() -> void:
 	var path: String = ""
-	var mode: String = "both"
+	var mode: String = "all"
 	var days: int = 360
 	var clear_priority: bool = false
 	var appeal: String = ""

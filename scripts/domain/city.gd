@@ -111,10 +111,8 @@ var carried_names: Dictionary = {}
 var realm: Dictionary = {}
 # Where each household stood in `households` when last asked for (get_household_by_id). Not saved: only a first guess.
 var _household_at: Dictionary = {}
-# What families hold of each good between them, as last counted (TownLedger.get_shares_total), and how often the shares of
-# each good have changed since the town came to be. Not saved.
+# What families hold of each good between them (TownLedger.get_shares_total). Not saved.
 var _share_totals: Dictionary = {}
-var _share_changes: Dictionary = {}
 # What the town's systems have worked out and keep for a while, by name, and what a pass over its families remembers
 # (FamilyInitiative.open_memo). Not saved. A town's own and never kept in a static variable: the player's towns live their
 # days side by side, each on a thread of its own (DayRunner.add_abreast).
@@ -492,6 +490,7 @@ func age_families(city_index: int) -> void:
 func close_month() -> void:
 	TownLaws.advance_month(self)
 	QuarterLife.advance_month(self)
+	CitySay.advance_month(self)
 	GreatWorks.advance_month(self)
 	update_shelter_counts()
 	update_worker_counts()
@@ -1177,14 +1176,14 @@ func tick():
 # These touch nothing outside the town, so the player's towns live them side by side (DayRunner.add_abreast): a part may
 # not write to a static variable, another town or the world. What must goes in get_last_parts or the turn of the month.
 func get_day_parts() -> Array:
-	return [open_day, look_at_homes, choose_work, hear_appeals, social.advance_day, land.advance_day,
+	return [open_day, look_at_homes, choose_work, hear_appeals, social.get_day_parts, land.advance_day,
 		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
 
 # The end of the day, one town after another: who keeps the town may deal with the others and with crowns.
 func get_last_parts() -> Array:
-	return [TownSteward.advance_day.bind(self), close_day]
+	return [TownSteward.get_day_parts.bind(self), close_day]
 
 func open_day() -> Array:
 	update_shelter_counts()
@@ -1210,7 +1209,7 @@ func choose_work() -> Array:
 	FocusedAppeal.gather(self)
 	return FamilyInitiative.get_parts(self, [] as Array[ConstructionProject])
 
-const WORKPLACES_A_PART: int = 12
+const WORKPLACES_A_PART: int = 4
 
 func run_workplaces() -> Array:
 	var parts: Array = [open_work]
@@ -1224,13 +1223,33 @@ func open_work() -> void:
 	TownFuel.hold(self)
 	_notes[ProductLines.TARGETS] = {}
 	_notes[FamilyMarket.USE_TODAY] = {}
+	_notes[SETTLED] = {}
+	land.settle_shares()
 
 func close_work() -> void:
+	_notes.erase(SETTLED)
 	TownFuel.let_go(self)
 	_notes.erase(ProductLines.TARGETS)
 	_notes.erase(FamilyMarket.USE_TODAY)
 
+# What every workplace asks of the whole town is reckoned once for the day's work, by the first to ask. At any other time
+# it is reckoned afresh. A day may be lived over several frames, and the screen asks in between: it is told what is
+# settled but settles nothing itself, or what a town does would depend on when it was looked at.
+const SETTLED: String = "settled"
+const AT_WORK: String = "at_work"
+
+func settle(what: String, reckon: Callable) -> Variant:
+	if not _notes.has(SETTLED):
+		return reckon.call()
+	var settled: Dictionary = _notes[SETTLED]
+	if not settled.has(what):
+		if not _notes.has(AT_WORK):
+			return reckon.call()
+		settled[what] = reckon.call()
+	return settled[what]
+
 func work_places(some: Array) -> void:
+	_notes[AT_WORK] = true
 	for building: Building in some:
 		if building.is_house():
 			continue
@@ -1241,6 +1260,7 @@ func work_places(some: Array) -> void:
 				update_building_maintenance(building)
 		if building.can_produce():
 			apply_building_production(building)
+	_notes.erase(AT_WORK)
 
 func move_goods() -> Array:
 	return [logistics.get_day_parts, woodland.advance_day, farmland.advance_day, trade.get_day_parts]
@@ -1260,6 +1280,7 @@ func keep_records() -> void:
 	TownCharter.advance_day(self)
 	FirstYearGuide.advance_day(self)
 	TownRecord.advance_day(self)
+	ChoiceEchoes.advance_day(self)
 
 func settle_stores() -> void:
 	HomeLadder.record_day(self)
@@ -2288,6 +2309,9 @@ func get_tool_reserve() -> int:
 
 # The reserve's size, on or off (what WinterOptions shows an option would keep).
 func get_upkeep_tool_reserve() -> int:
+	return settle("upkeep_tools", count_upkeep_tool_reserve)
+
+func count_upkeep_tool_reserve() -> int:
 	var per_day: float = 0.0
 	for building: Building in buildings:
 		if building.needs_maintenance() and building.receives_maintenance:

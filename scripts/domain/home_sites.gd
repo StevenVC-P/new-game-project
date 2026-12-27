@@ -116,16 +116,21 @@ static func find_home_block(city: City) -> Vector2i:
 	var size: Vector2i = city.logistics.map_size()
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_score: float = -INF
+	# Whether each tile holds a home, found once: every tile lies in a dozen blocks.
+	var holds: Dictionary = {}
 	for y in range(0, size.y - 6, 2):
 		for x in range(0, size.x - 6, 2):
+			# Even a block all of open ground here would be worse than one found.
+			if 49.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5 <= best_score:
+				continue
 			var room: int = 0
 			var fields: int = 0
 			for yy in range(y, y + 7):
 				for xx in range(x, x + 7):
 					var tile: Vector2i = Vector2i(xx, yy)
-					if get_land(city, tile) != LAND_NONE:
-						continue
-					if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true:
+					if not holds.has(tile):
+						holds[tile] = get_land(city, tile) == LAND_NONE and city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true
+					if holds[tile]:
 						room += 1
 						fields += 1 if city.local_map[yy][xx]["is_fertile"] == true else 0
 			var score: float = room - fields * 2.0 - Vector2(x + 3, y + 3).distance_to(Vector2(heart)) * 0.5

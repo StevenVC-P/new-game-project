@@ -228,7 +228,7 @@ func test_community_page() -> void:
 	var page: Array = SidebarCommunityPage.build({"city": city})
 	var actions: Array = []
 	collect_actions(page, actions)
-	_check(page.any(func(b: Dictionary) -> bool: return str(b.get("note", "")) == "Expedition Leader · 0 of 2"), "the leader's title and slots are shown")
+	_check(page.any(func(b: Dictionary) -> bool: return str(b.get("note", "")) == "0 of 2 chosen"), "how many can be chosen is shown")
 	_check(GuidingWisdom.ALL.all(func(w: String) -> bool: return actions.any(func(a: Dictionary) -> bool: return a.get("action") == "choose_wisdom" and a.get("wisdom") == w)), "each wisdom can be chosen while slots are open")
 	_check(not actions.any(func(a: Dictionary) -> bool: return a.get("action") == "toggle_norm"), "the expectations have no buttons of their own")
 	GuidingWisdom.choose(city, GuidingWisdom.ENDURE)
@@ -248,7 +248,7 @@ func test_community_page() -> void:
 	page = SidebarCommunityPage.build({"city": city})
 	actions.clear()
 	collect_actions(page, actions)
-	_check(page.any(func(b: Dictionary) -> bool: return str(b.get("note", "")) == "Elder · 2 of 3"), "a village's page shows its Elder and the third slot")
+	_check(page.any(func(b: Dictionary) -> bool: return str(b.get("note", "")) == "2 of 3 chosen"), "a village's page shows its Elder and the third slot")
 	var open: Array = actions.filter(func(a: Dictionary) -> bool: return a.get("action") == "choose_wisdom").map(func(a: Dictionary) -> String: return str(a.get("wisdom")))
 	_check(open.size() == 2 and open.has(GuidingWisdom.PREPARE) and open.has(GuidingWisdom.PRIDE), "where the two wisdoms not yet held can be chosen: %s" % [open])
 

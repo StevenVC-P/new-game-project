@@ -225,7 +225,13 @@ func test_a_nation_founded() -> bool:
 	var city: City = places[0]["city"]
 	_check(OwnNation.get_bar(city) != "", "six families are no nation")
 	rule(places)
+	var started: int = Time.get_ticks_usec()
+	var told: String = str(OwnNation.get_card(city)["lines"])
+	_check(Time.get_ticks_usec() - started < 40000, "the odds are quick to reckon: %d us" % (Time.get_ticks_usec() - started))
+	var odds: float = TownFront.get_rising_odds(city)
+	_check(told.contains("about %d soldiers" % TownFront.get_army_size(city.households.size())) and told.contains(TownBattle.describe_forecast(odds)), "the card says who would come and how it looks: %s" % told)
 	_check(OwnNation.declare(city, "bronze") and TownFront.is_besieged(city), "under a crown, declaring brings its garrison")
+	_check(city.defense.raid_strength == TownFront.get_army_size(city.households.size()) and is_equal_approx(TownBattle.get_forecast(city, city.defense.choose_militia()), odds), "as many as it said, and as it looked before: %.2f, %.2f" % [odds, TownBattle.get_forecast(city, city.defense.choose_militia())])
 	TownFront.end_siege(city, true, true)
 	city.defense.end_raid()
 	var worth: float = float(city.resources[NationCoin.COIN]) * NationCoin.get_metal_worth(city)

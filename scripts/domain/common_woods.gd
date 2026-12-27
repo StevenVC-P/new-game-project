@@ -210,7 +210,7 @@ static func answer(city: City, how: String) -> void:
 		TALK:
 			if will_listen(household):
 				kept[household.id] = city.construction.day + EconomyBalance.WOODS_TALK_DAYS
-				lines.append("%s heard you out, and leaves the stools alone for now." % name)
+				lines.append("%s heard you out, and leaves the young stumps to grow back." % name)
 			else:
 				slacken(city)
 				lines.append("%s heard you out, and went on cutting. The neighbours saw it." % name)

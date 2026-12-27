@@ -71,6 +71,8 @@ static func get_bar(city: City) -> String:
 	var front: Dictionary = city.defense.front
 	if front.is_empty() or is_ruled(city) or front.has("fell") or city.defense.is_band_coming():
 		return "Not now."
+	if LostWar.is_quartered(city):
+		return "The soldiers of %s are quartered here since the last rising." % front[LostWar.KEY]["by"]
 	if city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
 		return "A nation needs a town of %d families; there are %d." % [EconomyBalance.OWN_NATION_FAMILIES, city.households.size()]
 	return ""
@@ -284,6 +286,8 @@ static func get_card(city: City) -> Dictionary:
 		var lines: Array = ["A strong town may found a nation of its own, strike its own coin, set its own laws, and answer for its own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.is_on(city) else "This land has no crown. No one can forbid it."]
 		if bar != "":
 			return {"kind": "card", "title": "A nation of your own", "lines": lines + [bar]}
+		if NationCoin.is_on(city):
+			lines.append(TownFront.describe_rising(city))
 		return {"kind": "card", "title": "A nation of your own", "lines": lines + ["Which metal will its coin be?"], "buttons": NationCoin.METALS.map(func(metal: String) -> Dictionary: return {"text": metal.capitalize(), "action": {"action": "train", "declare": metal}}), "columns": 3}
 	var now: Variant = get_plan(city)
 	var lands: int = int(front.get("lands", 0))

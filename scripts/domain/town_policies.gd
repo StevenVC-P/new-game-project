@@ -718,7 +718,7 @@ static func get_history_lines(city: City, kind: String, limit: int = 6) -> Array
 			figures = "short by %d%% then" % roundi(100.0 * float(reading.get("shortage", 0.0)))
 		else:
 			figures = "%d days then, %d now" % [floori(float(reading.get("after_days" if kind == TownPetitions.RELIEF else "food_days", 0.0))), floori(get_reading_now(city, kind))]
-		var line: String = "%s: %s%s, %s" % [SettlementStage.format_entry_time(entry), what, who, figures]
+		var line: String = "%s: %s%s, %s" % [SettlementStage.format_entry_time(city, entry), what, who, figures]
 		if str(entry.get("note", "")) != "":
 			line += "; " + str(entry["note"])
 		if str(entry["misfire"]) != "":

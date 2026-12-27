@@ -250,7 +250,9 @@ const GLUT_DAYS: int = 360
 const GLUT_LEAST: float = 0.15
 
 # --- Charter (TownCharter): the aims a town swears to, and what keeping or breaking them does to trust ---
-const CHARTER_OFFERS: int = 5
+# The woods the charter speaks of: so many tiles each way from the first store.
+const CHARTER_WOODS_REACH: int = 14
+const CHARTER_OFFERS: int = 6
 const CHARTER_LEAST: int = 2
 const CHARTER_MOST_AT_FIRST: int = 3
 const CHARTER_MOST: int = 5
@@ -585,6 +587,8 @@ const HANDLING_DAYS_PER_UNIT: float = 0.01
 # A family walking to work and back (2 trips a day) wears a trail in about a month; a path needs
 # more than 2.5 trips a day, so it forms where routes share ground or goods are carried.
 const PATH_WEAR_DECAY: float = 1.0 / 60.0
+# Trails and paths come and go once in so many days, and people then look again for their easiest way.
+const PATHS_SETTLE_DAYS: int = 7
 const TRAIL_WEAR: float = 40.0
 const PATH_WEAR: float = 150.0
 # Share of the ground's effort left on a trail and on a path (open ground 1.0 becomes 0.85 and
@@ -620,6 +624,13 @@ const FOOD_SPOIL_PER_DAY: Dictionary = {"grain": 0.0003, "vegetables": 0.003, "f
 # spoilage the player can build; docs/PLAYER_AUTHORITY_INVESTIGATION.md, change 4).
 const STOREHOUSE_SPOIL_FACTOR: float = 0.4
 const STOREHOUSE_FOOD_KEPT: float = 600.0
+# In the whole world (TownFood.ROTS) grain with no roof over it spoils this many times as fast: a third or more of a heap
+# in a year, to damp, sprouting, birds and rats. A home's loft keeps this much dry, and a storehouse this much.
+const FOOD_OPEN_GRAIN: float = 5.0
+const FOOD_LOFT_KEEPS: float = 45.0
+const FOOD_STOREHOUSE_KEEPS: float = 1500.0
+# The town is told when a season's rot would have fed it this many days.
+const FOOD_ROT_TOLD_DAYS: float = 6.0
 const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "vegetables", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish", "grain"]
 # The product lines' foods: they join a town's food_mix only once it has some (TownFood.reconcile), so
 # a town with the lines off is saved exactly as before.
@@ -2354,9 +2365,19 @@ const WAR_ARMY_DAYS: int = 30
 const WAR_ARMY_LEAST: int = 4
 const WAR_ARMY_FAMILIES: float = 0.35
 const WAR_ARMY_MOST: int = 14
+# The men a rising's friends over the border can slip in.
+const WAR_RISING_FRIENDS: int = 2
 const WAR_RELIEF_MOST: int = 6
 const WAR_RELIEF_SKILL: float = 1.2
 const WAR_PLUNDER: float = 0.35
+# After a rising that failed (LostWar): the part of the army that stays, for how long, what a soldier eats and burns a
+# day, and what it does to a family's trust, by what it holds.
+const WAR_QUARTERED_PART: float = 0.5
+const WAR_QUARTERED_DAYS: int = 720
+const WAR_SOLDIER_EATS: float = 1.0
+const WAR_SOLDIER_BURNS: float = 0.3
+const WAR_LOST_TRUST: float = 0.9
+const WAR_LOST_LEANS: Dictionary = {"deferential": 0.3, "hierarchical": 0.2, "cautious": 0.2, "steady": 0.1, "self_governing": -0.3, "free_spirited": -0.2, "shield": -0.2, "daring": -0.2}
 # Unrest (0-100) in a town taken, or that opened its gates, and after a failed rising; how much fades a month; and
 # from how much it may rise.
 const WAR_UNREST_TAKEN: float = 65.0
@@ -2795,6 +2816,11 @@ const QUARTER_CORE: int = 24
 # The most families the first ground holds in comfort once there are quarters. Past it, for every so many over, one a month
 # moves out. It also keeps the town's day quick, since every family of the first ground is lived out in full.
 const QUARTER_CORE_MOST: int = 48
+# A town left to its keeper has fewer of its families lived out by name the more towns its realm has: about this many in
+# all of them, and never fewer than the least. The rest are its quarters' people, who marry, work, trade, go hungry and
+# rise to a name of their own by the same causes (QuarterLife, QuarterHouses).
+const QUARTER_CORES_IN_ALL: int = 360
+const QUARTER_CORE_LEAST: int = 12
 const QUARTER_CORE_LEAVES: float = 6.0
 # A family with its own workplace goes only where this many others in the first ground do its work.
 const QUARTER_CORE_SAME: int = 4
@@ -2804,6 +2830,8 @@ const QUARTER_COST: Dictionary = {"wood": 60, "tools": 6}
 # The part of what a quarter makes that goes to the town's chest, for each whole share the compact asks, and what
 # spoils of stored food in a month.
 const QUARTER_DUES: float = 0.15
+# Months of the old town's food its common store keeps before it feeds the hungry of the quarters.
+const QUARTER_COMMONS_KEEPS: float = 2.0
 const QUARTER_SPOILS: float = 0.01
 # The part of a purse a family will spend on comforts in a month.
 const QUARTER_SPENDS: float = 0.4
@@ -2865,6 +2893,10 @@ const QUARTER_SCAR_DAYS: int = 270
 const LEADER_WILL: float = 0.4
 # One who swore the founders' ways would last takes in a stranger to them only while this part would still hold to them (TownRule).
 const LEADER_CREED_MARGIN: float = 0.7
+# A leader takes food for the starving (a family short so many days of the month) when asking would bring less than this
+# part of what they need (TownRule.get_call).
+const LEADER_STARVING_DAYS: int = 7
+const LEADER_ASK_ENOUGH: float = 0.25
 const LAW_FELT: float = 0.8
 const LAW_ROOF_STONE: float = 6.0
 # Bread worth twice what the law allows: half of it is kept back.
@@ -2960,5 +2992,81 @@ const WEDDING_CHANCE: float = 0.07
 const WEDDING_CLAIM_YEARS: int = 5
 const AIM_WEIGHTS: Dictionary = {"regain": 4.0, "claim": 3.0, "kin": 2.0, "riches": 1.0, "conquest": 1.0, "coast": 0.7, "new_land": 1.0, "quiet": 0.6}
 const AIM_LEAN: float = 1.2
+
+# --- A say in the city (CitySay; docs/LAWS.md) --------------------------------------------------------------------
+# How far what a quarter pays shifts with how well it is heard, against the middle family.
+const SAY_SHIFTS: float = 0.8
+# A quarter heard this well feels nothing either way; what being heard, belief and hunger are worth to it, a family.
+const SAY_FAIR: float = 0.4
+const SAY_HEARD: float = 7.0
+const SAY_BELIEF: float = 4.0
+const SAY_HUNGER: float = 1.0
+# How much worse one leader hears a city ten times the size.
+const SAY_OUT_OF_HEARING: float = 0.25
+# How far feeling moves toward that in a month, against the pull of the quarter's own voice (QUARTER_VOICE_PULL), and what one decision about it is worth.
+const SAY_MOVES: float = 0.08
+const SAY_FELT: float = 0.8
+# Trust this far below nothing is as bitter as it matters: such families work this much slower and hold back this part of
+# their dues. Trust as far above it makes them work a little harder.
+const SAY_BITTER: float = 2.0
+const SAY_SLACK: float = 0.15
+const SAY_WILLING: float = 0.05
+const SAY_WITHHELD: float = 0.5
+# A quarter this bitter for so many months bars its gates; how long it waits for an answer, and how long after one ends
+# before another comes.
+const SAY_RISES: float = 1.2
+const SAY_SOUR_MONTHS: int = 6
+const SAY_WAIT_DAYS: int = 120
+const SAY_QUIET_DAYS: int = 720
+const SAY_COWED_DAYS: int = 2880
+const SAY_KEEPS_DAYS: int = 2880
+const SAY_GRANTED: float = 1.0
+# The chest opened to them: so many months of their bread, and what it is worth to them.
+const SAY_BREAD_MONTHS: float = 2.0
+const SAY_BREAD_FELT: float = 0.7
+# The guard it takes to go in, one more for every so many families; the dead, as a part of its families; the grudge.
+const SAY_WATCH_LEAST: int = 6
+const SAY_WATCH_FAMILIES: int = 200
+const SAY_WATCH_KILLS: float = 0.004
+const SAY_WATCH_FELT: float = 0.5
+# How far those who sit help or hinder the keeping of a law they all feel the same about.
+const SAY_ON_LAWS: float = 0.3
+
+# --- The city's bread (CityBread; docs/LAWS.md) -------------------------------------------------------------------
+const BREAD_MONTHS: float = 1.5
+# What grain from abroad costs against its worth here in an ordinary year, and the most of the chest's goods a month spends.
+const BREAD_ABROAD: float = 1.6
+const BREAD_SPENDS: float = 0.5
+# The part of its own month's food each town of the realm sends.
+const BREAD_FROM_TOWNS: float = 0.1
+const BREAD_BROKEN: float = 0.1
+const BREAD_KEEPS_DAYS: int = 1800
+
+# --- The market place (TownStalls; docs/LAWS.md) ----------------------------------------------------------------
+# What strangers ask for goods and give for them, against what the goods are worth here in an ordinary year: the road
+# and their trouble are the difference.
+const STALLS_ASK: float = 1.2
+const STALLS_GIVE: float = 0.8
+# Food's worth of trade a month the carts would do for each person here, and the most the country round can fill
+# (bread for some sixteen hundred people).
+const STALLS_WORTH_EACH: float = 1.5
+const STALLS_CARTS_MOST: float = 24000.0
+const STALLS_TENTH: float = 0.1
+# No one sells a stranger the winter's bread or wood: how many times what they like to hold homes keep back first.
+const STALLS_KEEPS: Dictionary = {"food": 2.0, "wood": 3.0}
+# The fair: which month of the year (0 the first), how many months of carts come to it, and what the crowd does for fever.
+const STALLS_FAIR_MONTH: int = 8
+const STALLS_FAIR_MONTHS: float = 6.0
+const STALLS_FAIR_FEVER: float = 3.0
+# Fine things from far away: the part of what homes have to spare that goes for them, the worth a family buys in a month
+# when it is used to them, how fast it gets used to them, and what they do for a hard life and for how people feel.
+const STALLS_FINE_SPENDS: float = 0.25
+const STALLS_FINE_FULL: float = 6.0
+const STALLS_FINE_GROWS: float = 0.04
+const STALLS_FINE_EASE: float = 0.3
+const STALLS_FINE_FELT: float = 0.02
+const STALLS_FELT: float = 0.6
+const STALLS_NEED: float = 0.4
+const STALLS_KEEPS_DAYS: int = 1800
 # A crown set on empty land: how much likelier it is to settle in a good year, and how much more it may hold.
 const AIM_SETTLES: float = 2.0

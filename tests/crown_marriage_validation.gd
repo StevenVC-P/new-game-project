@@ -18,7 +18,7 @@ func run_all() -> void:
 func lived_in() -> City:
 	var city: City = nation()
 	WorldTowns.turn_on(city)
-	WorldWars._told = {}
+	WorldWars.forget()
 	turn_year(3)
 	return city
 
@@ -114,7 +114,7 @@ func test_saves() -> bool:
 		var one: City = GameState.restore_city(bytes_to_var(kept))
 		places[0]["city"] = one
 		if again:
-			WorldWars._told = {}
+			WorldWars.forget()
 			WorldTowns.draw(world, {})
 		for year: int in range(4, 16):
 			turn_year(year)

@@ -109,7 +109,7 @@ func check_world(world: WorldMapData, name: String) -> void:
 	var began: int = Time.get_ticks_msec()
 	var state: Dictionary = WorldWars.replay(world, 0, 100, facts)
 	var took: int = Time.get_ticks_msec() - began
-	WorldWars._told = {}
+	WorldWars.forget()
 	for year: int in range(1, 101, 9):
 		WorldWars.replay(world, 0, year, facts)
 	var again: Dictionary = WorldWars.replay(world, 0, 100, facts)
@@ -163,7 +163,7 @@ func check_world(world: WorldMapData, name: String) -> void:
 	check_crowns(world, name, state, longer)
 	WorldTowns.draw(world, state)
 	check(var_to_str(WorldWars.replay(world, 0, 100, facts)["towns"]) == var_to_str(state["towns"]), "%s: showing it on the map changes no history" % name)
-	WorldWars._told = {}
+	WorldWars.forget()
 	check(var_to_str(WorldWars.replay(world, 0, 100, facts)["towns"]) == var_to_str(state["towns"]), "%s: nor when it is worked out afresh" % name)
 	var sources: Array[Dictionary] = WorldTowns.get_sources(world, state, world.settlements[0].position, 100)
 	check(not sources.is_empty(), "%s: a town knows where strangers come from (%s)" % [name, ", ".join(sources.map(func(source: Dictionary) -> String: return "%s %s" % [source["name"], source["why"]]))])

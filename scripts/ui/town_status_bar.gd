@@ -4,7 +4,8 @@ extends RefCounted
 # The town's at-a-glance status in the top bar (owner request, 2026-10-28): people, food in days,
 # free homes, and labor always; alerts only while they matter (hunger, families thinking of
 # leaving, bandits on the road, a trader in town). Each chip is a small drawn symbol, a short
-# number, and a colour for its state, with a line or two of detail on hover. Other stores stay in
+# number, and a colour for its state, with a line or two of detail on hover. Where there is room the
+# number says what it counts ("long"). Other stores stay in
 # the sidebar (docs/TOWN_UI.md).
 
 const ICON_SIZE: float = 16.0
@@ -27,23 +28,23 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var resources: Dictionary = city.resources
 	var households: int = TownQuarters.get_town_families(city)
 	var people: int = TownQuarters.get_town_people(city)
-	chips.append({"icon": "people", "text": "%d · %d" % [households, people], "color": COLOR_OK, "tooltip": ["%d households, %d people" % [households, people]]})
+	chips.append({"icon": "people", "tab": "families", "text": "%s · %s" % [TakenTown.format_people(households), TakenTown.format_people(people)], "long": "%s families, %s people" % [TakenTown.format_people(households), TakenTown.format_people(people)], "color": COLOR_OK, "tooltip": ["%s households, %s people" % [TakenTown.format_people(households), TakenTown.format_people(people)]]})
 	# Food in days at today's rate, coloured by the town's own food pressure.
 	var food: Dictionary = city.get_pressure_summary()["food"]
 	var food_days: int = int(floor(float(food["values"]["days_stored"])))
 	var food_color: Color = COLOR_ALERT if food["severity"] == "danger" else (COLOR_CAUTION if food["severity"] == "warning" else COLOR_OK)
-	chips.append({"icon": "food", "text": "%dd" % food_days, "color": food_color, "tooltip": ["Food: %d stored, %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]})
+	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food: %d days" % food_days, "color": food_color, "tooltip": ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]})
 	var free_homes: int = city.get_empty_house_building_ids().size()
 	var blocker: String = HouseholdMigration.get_arrival_blocker(city)
-	chips.append({"icon": "house", "text": "%d free" % free_homes, "color": COLOR_CAUTION if free_homes == 0 else COLOR_OK, "tooltip": ["Empty homes: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})
+	chips.append({"icon": "house", "tab": "planning", "text": "%d free" % free_homes, "long": "%d empty home%s" % [free_homes, "" if free_homes == 1 else "s"], "color": COLOR_CAUTION if free_homes == 0 else COLOR_OK, "tooltip": ["Empty homes: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})
 	var labor: Dictionary = city.get_pressure_summary()["labor"]
 	var labor_color: Color = COLOR_ALERT if str(labor.get("severity", "")) == "danger" else (COLOR_CAUTION if str(labor.get("severity", "")) == "warning" else COLOR_OK)
-	chips.append({"icon": "labor", "text": "%d/%d" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "color": labor_color, "tooltip": ["Labor: %s" % str(labor.get("status", "")), str(labor.get("detail", "")), "%d idle" % int(resources["idle_workers"])]})
+	chips.append({"icon": "labor", "tab": "families", "text": "%d/%d" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "long": "%d of %d hands at work" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "color": labor_color, "tooltip": ["Labor: %s" % str(labor.get("status", "")), str(labor.get("detail", "")), "%d idle" % int(resources["idle_workers"])]})
 	if resources["food_shortage"] == true:
-		chips.append({"icon": "hunger", "text": "Hungry", "color": COLOR_ALERT, "tooltip": ["Food has run out: families are going hungry", "Hardship builds; newcomers stay away"]})
+		chips.append({"icon": "hunger", "tab": "overview", "text": "Hungry", "color": COLOR_ALERT, "tooltip": ["Food has run out: families are going hungry", "Hardship builds; newcomers stay away"]})
 	var leaving: int = int(resources.get("households_considering_departure", 0))
 	if leaving > 0:
-		chips.append({"icon": "leaving", "text": "%d leaving?" % leaving, "color": COLOR_CAUTION, "tooltip": ["%d famil%s thinking of leaving" % [leaving, "y is" if leaving == 1 else "ies are"], "Ease food, housing, and crowding"]})
+		chips.append({"icon": "leaving", "tab": "families", "text": "%d leaving?" % leaving, "color": COLOR_CAUTION, "tooltip": ["%d famil%s thinking of leaving" % [leaving, "y is" if leaving == 1 else "ies are"], "Ease food, housing, and crowding"]})
 	# TOOLW: the outlook's warning, with the same lines as the overview card (tools_outlook). Not while the
 	# danger card shows: the tools are already running out.
 	if ToolOutlook.is_on(city) and str(city.get_pressure_summary()["tools"]["severity"]) != "danger":
@@ -52,13 +53,13 @@ static func get_chips(city: City) -> Array[Dictionary]:
 			var tooltip: Array[String] = ["Tools will run short"]
 			for line in ToolOutlook.get_lines(outlook):
 				tooltip.append(str(line))
-			chips.append({"icon": "tools", "text": ("Tools %d mo" % floori(float(outlook["cover_months"])) if float(outlook["balance"]) < 0.0 else "Tools: winter"), "color": COLOR_CAUTION, "tooltip": tooltip})
+			chips.append({"icon": "tools", "tab": "overview", "text": ("Tools %d mo" % floori(float(outlook["cover_months"])) if float(outlook["balance"]) < 0.0 else "Tools: winter"), "color": COLOR_CAUTION, "tooltip": tooltip})
 	if city.defense.is_band_coming():
 		var days: int = maxi(0, city.defense.raid_day - city.construction.day)
-		chips.append({"icon": "bandits", "text": "%s %dd" % ["Army" if TownFront.is_besieged(city) else "Bandits", days], "color": COLOR_ALERT, "tooltip": ["%s: here in %d days" % ["An army marches on the town" if TownFront.is_besieged(city) else "Bandits on the road", days], "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})
+		chips.append({"icon": "bandits", "tab": "overview", "text": "%s %dd" % ["Army" if TownFront.is_besieged(city) else "Bandits", days], "color": COLOR_ALERT, "tooltip": ["%s: here in %d days" % ["An army marches on the town" if TownFront.is_besieged(city) else "Bandits on the road", days], "Band %d against guard %d (M: call the militia)" % [city.defense.raid_strength, city.defense.get_guard()]]})
 	if city.trade.is_trader_here():
 		var stay: int = city.trade.trader_until_day - city.construction.day + 1
-		chips.append({"icon": "trader", "text": "Trader %dd" % stay, "color": COLOR_GOOD, "tooltip": ["A trader from %s is in town for %d more days" % [city.trade.partner_name, stay], "Trade from Needs attention in the sidebar"]})
+		chips.append({"icon": "trader", "tab": "trade", "text": "Trader %dd" % stay, "color": COLOR_GOOD, "tooltip": ["A trader from %s is in town for %d more days" % [city.trade.partner_name, stay], "Click for what it buys and sells"]})
 	return chips
 
 static func get_chip_width(font: Font, font_size: int, chip: Dictionary) -> float:
@@ -68,7 +69,13 @@ static func get_chip_width(font: Font, font_size: int, chip: Dictionary) -> floa
 # returns each drawn chip's rect alongside it for hover.
 static func draw_chips(canvas: CanvasItem, font: Font, font_size: int, chips: Array[Dictionary], x: float, baseline: float, max_x: float) -> Array[Dictionary]:
 	var drawn: Array[Dictionary] = []
+	# In full words where every chip fits so; short ones where the bar is crowded.
+	var spelled: Array[Dictionary] = []
+	var needed: float = 0.0
 	for chip: Dictionary in chips:
+		spelled.append(chip.merged({"text": chip.get("long", chip["text"])}, true))
+		needed += get_chip_width(font, font_size, spelled.back()) + CHIP_GAP
+	for chip: Dictionary in (spelled if x + needed <= max_x else chips):
 		var width: float = get_chip_width(font, font_size, chip)
 		if x + width > max_x:
 			break
@@ -77,7 +84,7 @@ static func draw_chips(canvas: CanvasItem, font: Font, font_size: int, chips: Ar
 		canvas.draw_rect(rect, Color(chip["color"]).darkened(0.35), false, 1.0)
 		draw_icon(canvas, str(chip["icon"]), Rect2(rect.position + Vector2(CHIP_PADDING, (CHIP_HEIGHT - ICON_SIZE) * 0.5), Vector2(ICON_SIZE, ICON_SIZE)), chip["color"])
 		canvas.draw_string(font, Vector2(x + CHIP_PADDING + ICON_SIZE + 5.0, baseline), str(chip["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, chip["color"])
-		drawn.append({"rect": rect, "tooltip": chip["tooltip"]})
+		drawn.append({"rect": rect, "tab": chip["tab"], "tooltip": chip["tooltip"]})
 		x += width + CHIP_GAP
 	return drawn
 

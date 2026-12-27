@@ -1,0 +1,67 @@
+extends SceneTree
+
+# Saves made by earlier versions (tests/old_saves), one kept from each milestone: each must still load, play on for two
+# months, and save and load again as it stands. A file here is never replaced: a change that can't read one has to learn to.
+
+const SAVES: String = "res://tests/old_saves"
+const DAYS: int = 65
+
+var failure_count: int = 0
+
+func _init() -> void:
+	call_deferred("run")
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failure_count += 1
+		push_error("FAILED: " + message)
+
+func run() -> void:
+	var store: SaveStore = SaveStore.new()
+	var names: Array = Array(DirAccess.get_files_at(SAVES)).filter(func(name: String) -> bool: return name.ends_with(".save"))
+	_check(not names.is_empty(), "there are old saves to load")
+	for name: String in names:
+		var state: Dictionary = store.read_state(SAVES.path_join(name))
+		_check(not state.is_empty(), "%s can be read" % name)
+		if state.is_empty():
+			continue
+		var main: Node = await open(state)
+		var people: int = count(main)
+		_check(people > 0 and people == count_saved(state), "%s: everyone is there (%d)" % [name, people])
+		for _day in range(DAYS):
+			main.run_simulation_day()
+		_check(count(main) > 0, "%s: it plays on" % name)
+		var on: Dictionary = bytes_to_var(var_to_bytes(GameState.capture(main)))
+		close(main)
+		var again: Node = await open(on)
+		_check(var_to_bytes(GameState.capture(again)["cities"]) == var_to_bytes(on["cities"]), "%s: and saves again" % name)
+		close(again)
+		print("%s: %d people in %d towns" % [name, people, (state["cities"] as Array).size()])
+	if failure_count > 0:
+		push_error("Old saves validation failed: %d failure(s)" % failure_count)
+		quit(1)
+		return
+	print("Old saves validation passed.")
+	quit()
+
+func open(state: Dictionary) -> Node:
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.use_authored_world = bool(state["authored_world"])
+	main.world_seed = int(state["world_seed"])
+	main.pending_save_state = state
+	root.add_child(main)
+	for _frame in range(5):
+		await process_frame
+	return main
+
+func close(main: Node) -> void:
+	if main.regional_terrain != null:
+		main.regional_terrain.wait_for_tasks()
+	root.remove_child(main)
+	main.free()
+
+func count(main: Node) -> int:
+	return main.cities.reduce(func(sum: int, city: City) -> int: return sum + city.households.size(), 0)
+
+func count_saved(state: Dictionary) -> int:
+	return (state["cities"] as Array).reduce(func(sum: int, city: Dictionary) -> int: return sum + (city["households"] as Array).size(), 0)

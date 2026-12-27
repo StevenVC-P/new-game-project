@@ -109,25 +109,25 @@ func check_what_is_left_behind() -> void:
 	check(int(TownFront.gather(places)["kin"].values()[0]) == 4, "a claim runs from the first of two weddings")
 	TownFront.hand_over(places[1]["city"], places[0]["city"], true)
 	var left: Array[Dictionary] = [places[0]]
-	WorldWars._told = {}
+	WorldWars.forget()
 	check(var_to_str(WorldWars.replay(home, 0, 11, TownFront.gather(left))["owners"]) == var_to_str(before["owners"]), "its leaving undoes nothing before that year")
 	var loaded: WorldMapData = WorldGenerator.build(61)
-	WorldWars._told = {}
+	WorldWars.forget()
 	TownFront.redraw(loaded, left, 12)
 	check(loaded.get_kingdom(id) != null and OwnNation.is_own(loaded.get_kingdom(id)), "a loaded world has the nation it founded")
 	check(OwnNation.found(loaded, left, left[0]["city"], 12) == id, "and there is still only the one")
 
 func check_the_record() -> void:
 	var facts: Dictionary = {"living": true, "lived": {3: {4: 5000, 9: 7000}}}
-	WorldWars._told = {}
+	WorldWars.forget()
 	var alone: Dictionary = WorldWars.replay(world, 0, 4, {"living": true})
 	var state: Dictionary = WorldWars.replay(world, 0, 4, facts)
 	check(var_to_str(alone["towns"]) == var_to_str(state["towns"]), "before it was taken, history is as it was")
-	WorldWars._told = {}
+	WorldWars.forget()
 	check(roundi(WorldWars.replay(world, 0, 8, facts)["towns"][3]["people"]) >= 5000 and roundi(WorldWars.replay(world, 0, 12, facts)["towns"][3]["people"]) >= 7000, "after, the record follows the town")
 	# Let go, its people go on from where they were.
 	var let: Dictionary = {"living": true, "lived": {3: {4: 5000, 9: 7000}}, "let_go": {3: [9]}}
-	WorldWars._told = {}
+	WorldWars.forget()
 	check(var_to_str(WorldWars.replay(world, 0, 9, facts)["towns"]) == var_to_str(WorldWars.replay(world, 0, 9, let)["towns"]), "letting it go changes nothing before that year")
 	var after: Dictionary = WorldWars.replay(world, 0, 14, let)["towns"][3]
 	check(not after.has("lived") and roundi(after["people"]) != 7000 and float(after["people"]) > 4000.0 and float(after["people"]) < 11000.0, "afterwards it lives by its own land again (%d people five years on)" % roundi(after["people"]))

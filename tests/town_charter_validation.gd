@@ -16,6 +16,7 @@ func _init() -> void:
 	test_known()
 	test_generation()
 	test_a_ruler_keeps_it()
+	test_woods()
 	if failure_count > 0:
 		push_error("Town charter validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -67,7 +68,7 @@ func test_a_ruler_keeps_it() -> void:
 	# Asked for together, only one of two aims that clash is sworn.
 	var torn: City = make_town("dissenters")
 	hold(torn, "welcoming", torn.households.size())
-	TownRule.keep_the_charter(torn, func(_kind: String) -> void: pass)
+	TownRule.keep_the_charter(torn, {}, func(_kind: String) -> void: pass)
 	_check(TownCharter.is_sworn(torn) and not (TownCharter.get_aim(torn, "our_ways").is_empty() == false and TownCharter.get_aim(torn, "open_gate").is_empty() == false), "no one swears to both the founders' ways and an open gate")
 
 func test_off() -> void:
@@ -155,6 +156,29 @@ func test_generation() -> void:
 	_check(cards.size() == 1 and str(cards[0]["buttons"][0]["action"]["aim"]) == "woods", "a generation on, their children would add what they hold to")
 	TownCharter.act(city, cards[0]["buttons"][0]["action"])
 	_check(TownCharter.get_aims(city).size() == 3 and TownCharter.get_cards(city).is_empty(), "and may")
+
+# The woods round the town, whoever is cutting them.
+func test_woods() -> void:
+	var city: City = make_town()
+	city.local_map = []
+	for y: int in 44:
+		city.local_map.append(range(64).map(func(_x: int) -> Dictionary: return {"terrain": "grass", "has_trees": true, "timber": 10}))
+	city.logistics.stockpile_tile = Vector2i(32, 22)
+	TownCharter.add_aim(city, "woods")
+	TownCharter.add_aim(city, "own_roof")
+	TownCharter.swear(city)
+	var stood: int = int(city.charter["start"]["stood"])
+	_check(stood > 0 and bool(TownCharter.read(city, "woods")["kept"]), "all of it stands, with no one cutting")
+	for y: int in 44:
+		for x: int in 10:
+			city.local_map[y][x]["has_trees"] = false
+	_check(TownCharter.count_timber(city) == stood, "what is felled far off is no matter")
+	for y: int in range(8, 37):
+		for x: int in range(18, 36):
+			city.local_map[y][x]["has_trees"] = false
+	_check(not bool(TownCharter.read(city, "woods")["kept"]), "with most of the near woods gone it is broken")
+	city.charter["start"].erase("stood")
+	_check(bool(TownCharter.read(city, "woods")["kept"]), "a game saved before this counts from now")
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:

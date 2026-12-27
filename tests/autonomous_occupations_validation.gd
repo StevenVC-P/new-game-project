@@ -112,7 +112,7 @@ func own_project(city: City, household: Household) -> ConstructionProject:
 			return project
 	return null
 
-# 1. The trades families choose come from the hand-work stages; the comparison can keep the first three.
+# 1. The trades families choose come from the hand-work stages.
 func test_every_trade_with_hand_work_is_a_choice() -> void:
 	var city: City = town()
 	var occupations: Array[String] = FamilyInitiative.get_occupations(city)
@@ -124,8 +124,6 @@ func test_every_trade_with_hand_work_is_a_choice() -> void:
 		_check(city.construction.get_size(pair[0]) == city.construction.get_size(pair[1]), "%s stands on its proper workplace's footprint" % pair[0])
 	_check(FamilyInitiative.get_activity("fish_weir") == "food" and FamilyInitiative.get_activity("snare_line") == "food" and FamilyInitiative.get_activity("grazing_pen") == "wool", "each trade is weighed by the good it makes")
 	_check(FamilyInitiative.get_activity("house") == "" and FamilyInitiative.get_activity("hut") == "", "a home is not a trade")
-	city.set_meta("occupations_first_three", true)
-	_check(FamilyInitiative.get_occupations(city) == (["farm", "woodcutter", "toolmaker"] as Array[String]), "the comparison can leave families only the first three")
 
 # 2. A family of the water, free to choose with the lake in reach, takes up a fish weir, not a
 # fisher's hut, beside the water.
@@ -338,8 +336,6 @@ func test_narrow_shortage_by_default() -> void:
 	var city: City = hungry_town(0)
 	give(city, city.households[0], "forager_garden", Vector2i(28, 4))
 	_check(FamilyInitiative.get_shortage(city, "food") == 0.0, "a town growing some food, if too little, is not in an essential shortage")
-	city.set_meta("shortage_counts_deficits", true)
-	_check(FamilyInitiative.get_shortage(city, "food") > 0.0, "the broad version, kept for comparison, counts the deficit")
 
 # 12. A family that has itself gone hungry for two months looks at its work again, without waiting
 # for its tenure or its year; with its hunger weighed, it leaves snares in felled woods for a garden.
@@ -379,10 +375,7 @@ func test_food_judged_by_work_done() -> void:
 	empty.unassign_worker(false)
 	var worked: float = FamilyInitiative.get_working_output(city, "food")
 	_check(worked > 0.0 and worked <= city.get_base_building_output_amount("farm") + 0.01, "only the worked farm counts (%.2f a day)" % worked)
-	var ratio: float = FamilyInitiative.get_food_ratio(city)
-	city.set_meta("food_ratio_counts_empty", true)
-	var old_ratio: float = FamilyInitiative.get_food_ratio(city)
-	_check(old_ratio > ratio * 1.9, "the old judgement counted the empty farm as well (%.2f against %.2f)" % [old_ratio, ratio])
+	_check(is_equal_approx(FamilyInitiative.get_food_ratio(city), worked / maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))), "and the town's food is judged by it alone")
 
 # 14. What a family has built is worth what its land still yields; its years and convictions count
 # in full, and it may still stay.
@@ -401,10 +394,7 @@ func test_holding_worth_what_it_yields() -> void:
 		if str(term["reason"]).begins_with("it has built up"):
 			built = float(term["weight"])
 	_check(absf(built - OccupationReview.BUILT_UP_PROPER * worth) < 0.01, "what it built counts for its yield (%.2f)" % built)
-	city.set_meta("stay_value_ignores_yield", true)
-	_check(OccupationReview.get_holding_worth(city, lodge) == 1.0, "the comparison can count it in full")
 	var field: Building = FamilyInitiative.get_holding(city, city.households[1])
-	city.remove_meta("stay_value_ignores_yield")
 	_check(OccupationReview.get_holding_worth(city, field) == 1.0, "a farm is judged by its land elsewhere, not here")
 
 # 15. A town about to go hungry is one reason, looking ahead, not two: the survival term, without the
@@ -414,10 +404,6 @@ func test_hunger_counted_once() -> void:
 	var family: Household = city.households[0]
 	var farm: Dictionary = FamilyInitiative.get_work_desire(city, family, "farm")
 	_check(has_reason(farm["terms"], "go hungry") and not has_reason(farm["terms"], "grows less food than it eats"), "hunger is weighed once, looking ahead: %s" % reasons(farm["terms"]))
-	city.set_meta("hunger_counted_twice", true)
-	var twice: Dictionary = FamilyInitiative.get_work_desire(city, family, "farm")
-	_check(has_reason(twice["terms"], "go hungry") and has_reason(twice["terms"], "grows less food than it eats"), "the comparison can count it twice, as before")
-	city.remove_meta("hunger_counted_twice")
 	# A full store puts off a town growing less than it eats, but does not hide it.
 	var stored: City = town()
 	stored.resources["food"] = 5000
@@ -452,22 +438,24 @@ func test_warning_no_land() -> void:
 	city.construction.day += SidebarOverviewPage.NO_LAND_DAYS + 1
 	_check(card_titled(city, "Families find no land for their work").is_empty(), "and it passes when the family has not been blocked for two months")
 
-# 17. Hunting whose woods are being felled is shown to the player, measured against the best the
-# woods gave; a lodge that was always thin is not a failing livelihood. Since 2026-11-02 woods have
-# an earlier card of their own (tests/hunting_grounds_validation.gd); this late one stays for
-# pasture and water, and for woods in the comparison (meta "late_hunting_card").
+# 17. Herding whose pasture is going is shown to the player, measured against the best the land gave; a
+# fold that was always thin is not a failing livelihood. Woods have an earlier card of their own
+# (tests/hunting_grounds_validation.gd).
 func test_warning_failing_livelihood() -> void:
 	var city: City = town()
-	city.set_meta("late_hunting_card", true)
 	var family: Household = city.households[0]
 	busy_everyone_else(city, family)
-	var lodge: Building = give(city, family, "hunter", Vector2i(30, 20))
-	lodge.peak_land_yield = 0.3
-	_check(card_titled(city, "Hunting grounds are being felled").is_empty(), "a lodge that never had much woods is not failing")
-	lodge.peak_land_yield = 1.0
-	var card: Dictionary = card_titled(city, "Hunting grounds are being felled")
-	_check(not card.is_empty() and str(card["lines"]).contains("of the game they did"), "a lodge whose woods are going is: %s" % str(card.get("lines", [])))
-	_check(not card.is_empty() and (card["buttons"] as Array).any(func(b: Dictionary) -> bool: return b["action"]["tool"] == TownWoodland.CLEAR), "with the tool to steer felling elsewhere")
+	var fold: Building = give(city, family, "herder", Vector2i(30, 20))
+	var now: float = city.land.get_reach_factor(fold)
+	fold.peak_land_yield = now
+	var before: int = SidebarOverviewPage.get_failing_livelihood_cards(city).size()
+	_check(before == 0, "a fold that brings in what it always did is not failing")
+	# Other folds on the same pasture take their share of it.
+	for index: int in 2:
+		give(city, city.households[index + 1], "herder", Vector2i(30, 15 + index * 10))
+	fold.peak_land_yield = 1.0
+	_check(city.land.get_reach_factor(fold) <= SidebarOverviewPage.FAILING_SHARE, "crowded, it brings in much less (%.2f, was %.2f)" % [city.land.get_reach_factor(fold), now])
+	_check(SidebarOverviewPage.get_failing_livelihood_cards(city).size() == 1, "and the player is told")
 
 # 18. The food warning is the families' own view looking ahead: it comes while the store still holds,
 # says when food runs out and why, offers land before a priority, and reading it changes nothing.
@@ -602,27 +590,19 @@ func calling_weight(desire: Dictionary) -> float:
 # (owner, 2026-11-02); food, wood and tools keep half its pull. Herding stays a founding choice, the
 # calling and the family's skill still count, and a family may still herd when it should not.
 func test_comfort_calling_fades_with_hunger() -> void:
-	# Severe hunger: the loom family's pull to herd is gone; under the old rule (meta
-	# comfort_calling_kept) half of it was left.
+	# Severe hunger: the loom family's pull to herd is gone.
 	var city: City = hungry_town(0)
 	var loom: Household = city.households[0]
 	set_calling(loom, "loom")
 	var level: float = float(FamilyInitiative.get_hardship(city, loom)["level"])
 	var herd: Dictionary = FamilyInitiative.get_work_desire(city, loom, "herder")
-	city.set_meta("comfort_calling_kept", true)
-	var herd_kept: Dictionary = FamilyInitiative.get_work_desire(city, loom, "herder")
-	city.remove_meta("comfort_calling_kept")
-	_check(is_equal_approx(calling_weight(herd), 3.0 * (1.0 - level)) and is_equal_approx(calling_weight(herd_kept), 3.0 * (1.0 - FamilyInitiative.CALLING_YIELD * level)), "at hardship %.2f the calling to herd pulls %.2f, against %.2f under the old rule" % [level, calling_weight(herd), calling_weight(herd_kept)])
-	_check(float(herd["score"]) < float(herd_kept["score"]) and is_equal_approx(float(herd["calling_faded"]), calling_weight(herd_kept) - calling_weight(herd)), "so herding draws it less, by exactly what faded (%.2f -> %.2f)" % [float(herd_kept["score"]), float(herd["score"])])
+	_check(is_equal_approx(calling_weight(herd), 3.0 * (1.0 - level)), "at hardship %.2f the calling to herd pulls %.2f" % [level, calling_weight(herd)])
 	_check(bool(herd["available"]), "herding stays a choice it can make, however hungry")
-	# Essential work keeps half the calling: a family of the forge weighs toolmaking exactly as before.
+	# Essential work keeps half the calling.
 	var forge: Household = city.households[0]
 	set_calling(forge, "forge_bench")
 	var tools: Dictionary = FamilyInitiative.get_work_desire(city, forge, "toolmaker")
-	city.set_meta("comfort_calling_kept", true)
-	var tools_kept: Dictionary = FamilyInitiative.get_work_desire(city, forge, "toolmaker")
-	city.remove_meta("comfort_calling_kept")
-	_check(is_equal_approx(float(tools["score"]), float(tools_kept["score"])) and calling_weight(tools) > 0.0 and not tools.has("calling_faded"), "toolmaking is weighed as before, the calling's half kept (%.2f, %.2f)" % [float(tools["score"]), float(tools_kept["score"])])
+	_check(is_equal_approx(calling_weight(tools), 3.0 * (1.0 - FamilyInitiative.CALLING_YIELD * level)), "toolmaking keeps half the calling's pull (%.2f)" % calling_weight(tools))
 	# A fed town: nothing fades, and the loom family takes up herding as its founding work.
 	var fed: City = town()
 	var fed_loom: Household = fed.households[0]

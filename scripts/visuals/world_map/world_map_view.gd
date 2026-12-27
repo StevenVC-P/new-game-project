@@ -28,6 +28,8 @@ signal menu_requested
 
 const ZOOM_STEP: float = 1.25
 const ZOOM_SMOOTHING: float = 14.0
+# Close enough to read a chosen country by, with its neighbours round it.
+const COUNTRY_ZOOM: float = 0.9
 const KEY_PAN_SPEED_PX: float = 750.0
 const DRAG_THRESHOLD_PX: float = 4.0
 # Longitude the camera opens on: the old kingdoms of the Heartland.
@@ -332,6 +334,10 @@ func handle_key(keycode: int) -> bool:
 	return true
 
 func apply_hud_action(action: String) -> void:
+	if action.begins_with("country_"):
+		var chosen: WorldMapData.Region = data.get_region(int(action.trim_prefix("country_")))
+		select_region(chosen.id)
+		focus_on(chosen.centroid, maxf(zoom, COUNTRY_ZOOM))
 	match action:
 		"toggle_borders":
 			show_borders = not show_borders
@@ -420,7 +426,7 @@ func refresh_highlights() -> void:
 # supported today.
 func get_region_entry_status(region: WorldMapData.Region) -> Dictionary:
 	if region == null:
-		return {"allowed": false, "button": "Enter region", "reason": "", "can_settle": false}
+		return {"allowed": false, "button": "Look for a site here", "reason": "", "can_settle": false}
 	if region.id == home_region_id and other_regions_locked:
 		return {"allowed": true, "button": "Return to region", "reason": "Your people live here.", "can_settle": false}
 	if other_regions_locked and home_region_id >= 0:
@@ -430,11 +436,11 @@ func get_region_entry_status(region: WorldMapData.Region) -> Dictionary:
 		return {"allowed": true, "button": "View region", "reason": "Frozen land: too cold for free settlers to found a town.", "can_settle": false}
 	var kingdom: WorldMapData.Kingdom = data.get_kingdom(region.owner_kingdom_id)
 	if kingdom != null:
-		return {"allowed": true, "button": "Enter region", "reason": "Held by %s. A town founded here belongs to it and uses its coin, the %s." % [kingdom.name, NationCoin.describe(data.world_seed, kingdom)["one"]], "can_settle": true}
+		return {"allowed": true, "button": "Look for a site here", "reason": "Held by %s. A town founded here belongs to it and uses its coin, the %s." % [kingdom.name, NationCoin.describe(data.world_seed, kingdom)["one"]], "can_settle": true}
 	var reason: String = "Open frontier. Enter to survey founding sites."
 	if region.is_contested():
 		reason = "Contested frontier: claimed by kingdoms but held by none. Enter to survey founding sites."
-	return {"allowed": true, "button": "Enter region", "reason": reason, "can_settle": true}
+	return {"allowed": true, "button": "Look for a site here", "reason": reason, "can_settle": true}
 
 func request_region_entry(region_id: int) -> void:
 	var region: WorldMapData.Region = data.get_region(region_id)

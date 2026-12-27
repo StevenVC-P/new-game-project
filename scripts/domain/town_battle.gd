@@ -106,7 +106,7 @@ static func make_defenders(city: City, paid: bool = false) -> Dictionary:
 	return make_guard(city, city.defense.called_household_ids, paid)
 
 # The watch and these families, or with `away` these families alone, on a march (TownMarch).
-static func make_guard(city: City, called: Array[int], paid: bool, away: bool = false) -> Dictionary:
+static func make_guard(city: City, called: Array[int], paid: bool, away: bool = false, friends: Array[Dictionary] = []) -> Dictionary:
 	var keepers: Array[int] = []
 	if not away:
 		keepers = city.defense.get_keepers()
@@ -120,6 +120,7 @@ static func make_guard(city: City, called: Array[int], paid: bool, away: bool = 
 	if not away:
 		fighters.append_array(TownFront.get_relief(city))
 		fighters.append_array(RealmGuard.get_fighters(city))
+	fighters.append_array(friends)
 	var culture: Dictionary = WarCulture.prepare(city, fighters, paid, away)
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
@@ -443,15 +444,18 @@ static func get_forecast(city: City, called: Array[int]) -> float:
 	var key: Array = [city.get_instance_id(), city.construction.day, city.defense.raid_strength, city.defense.get_kind(), called.duplicate(), city.defense.get_keepers(), RealmGuard.get_guests(city).size(), paid, TownArms.get_held(city) if ProductLines.is_on(city) else {}]
 	if _forecast.get("key", []) == key:
 		return float(_forecast["odds"])
+	_forecast = {"key": key, "odds": count_wins(city, make_guard(city, called, paid), city.defense.raid_strength, city.defense.get_kind())}
+	return float(_forecast["odds"])
+
+# The part of so many fights in the head that this guard wins against such a band.
+static func count_wins(city: City, guard: Dictionary, strength: int, kind: String) -> float:
 	var held: int = 0
-	var guard: Dictionary = make_guard(city, called, paid)
 	if count(guard) > 0:
 		for index in range(EconomyBalance.BATTLE_FORECAST):
 			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 			rng.seed = hash([index, "forecast"])
-			held += 1 if bool(fight(make_band(city.defense.raid_strength, city.defense.get_kind()), guard.duplicate(true), city.defense.get_keepers().size(), get_ground(city), rng)["won"]) else 0
-	_forecast = {"key": key, "odds": float(held) / float(EconomyBalance.BATTLE_FORECAST)}
-	return float(_forecast["odds"])
+			held += 1 if bool(fight(make_band(strength, kind), guard.duplicate(true), city.defense.get_keepers().size(), get_ground(city), rng)["won"]) else 0
+	return float(held) / float(EconomyBalance.BATTLE_FORECAST)
 
 static func describe_forecast(odds: float) -> String:
 	if odds >= 0.9:

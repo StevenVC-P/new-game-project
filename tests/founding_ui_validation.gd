@@ -54,8 +54,8 @@ func test_invalid_hover_reason_is_readable() -> void:
 	var main = _make_main_with_neutral_town()
 
 	main.tiles[1][1]["type"] = "river"
-	_check(main.get_founding_hover_status_text(Vector2i(1, 1)) == "Cannot found here: " + FoundingSiteHelperScript.REASON_RIVER, "invalid hover should include clear reason")
-	_check(main.get_founding_hover_status_text(Vector2i(4, 4)) == "Cannot found here: " + FoundingSiteHelperScript.REASON_OCCUPIED, "occupied hover should include clear reason")
+	_check(main.get_founding_hover_status_text(Vector2i(1, 1)) == "Not here: " + FoundingSiteHelperScript.REASON_RIVER, "invalid hover should include clear reason")
+	_check(main.get_founding_hover_status_text(Vector2i(4, 4)) == "Not here: " + FoundingSiteHelperScript.REASON_OCCUPIED, "occupied hover should include clear reason")
 	main.free()
 
 func test_founded_player_city_updates_prompt() -> void:

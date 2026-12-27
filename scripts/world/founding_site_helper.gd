@@ -2,17 +2,17 @@ class_name FoundingSiteHelper
 extends RefCounted
 
 const VALID_FOUNDING_SITE: String = "Valid founding site"
-const REASON_OUTSIDE_REGION: String = "Outside region"
-const REASON_RIVER: String = "Cannot found on river"
-const REASON_WATER: String = "Cannot found on open water"
-const REASON_MOUNTAIN: String = "Cannot found on mountain"
-const REASON_FOREST: String = "Cannot found in forest"
-const REASON_RESOURCE: String = "Cannot found on resource deposit"
-const REASON_OCCUPIED: String = "Tile already occupied"
-const REASON_TOO_CLOSE_NEUTRAL: String = "Too close to neutral town"
-const REASON_TOO_CLOSE_TOWN: String = "Too close to existing town"
+const REASON_OUTSIDE_REGION: String = "outside the region"
+const REASON_RIVER: String = "in the river"
+const REASON_WATER: String = "open water"
+const REASON_MOUNTAIN: String = "too steep, a mountain"
+const REASON_FOREST: String = "thick forest"
+const REASON_RESOURCE: String = "on a deposit; found beside it"
+const REASON_OCCUPIED: String = "a town stands here"
+const REASON_TOO_CLOSE_NEUTRAL: String = "too close to another town"
+const REASON_TOO_CLOSE_TOWN: String = "too close to your town"
 # Checked by the owner of the continuous regional map, which knows the climate.
-const REASON_FROZEN: String = "Frozen ground: too cold to settle"
+const REASON_FROZEN: String = "frozen ground"
 
 static func is_valid_founding_tile(tiles: Array, cities: Array[City], tile_pos: Vector2i, min_city_distance: int) -> bool:
 	var town_tiles: PackedVector2Array = PackedVector2Array()

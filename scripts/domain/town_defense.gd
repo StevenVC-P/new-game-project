@@ -231,7 +231,7 @@ func call_militia() -> bool:
 	called_household_ids = choose_militia()
 	return not called_household_ids.is_empty()
 
-func choose_militia() -> Array[int]:
+func choose_militia(most: int = -1) -> Array[int]:
 	var keepers: Array[int] = []
 	for building: Building in city.buildings:
 		if BuildingTiers.get_base_type(building.type) == WATCH_POST and building.assigned_household_id >= 0:
@@ -242,7 +242,7 @@ func choose_militia() -> Array[int]:
 			candidates.append(household)
 	candidates.sort_custom(func(a: Household, b: Household) -> bool: return militia_rank(a) > militia_rank(b))
 	var chosen: Array[int] = []
-	for household: Household in candidates.slice(0, get_militia_size()):
+	for household: Household in candidates.slice(0, most if most >= 0 else get_militia_size()):
 		chosen.append(household.id)
 	return chosen
 

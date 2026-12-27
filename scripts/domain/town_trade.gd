@@ -299,4 +299,4 @@ func get_price_lines() -> Array[String]:
 	var asks: Array[String] = []
 	for good: String in offers.keys():
 		asks.append("%s %.1f" % [get_good_name(good), get_ask(good)])
-	return ["Pays (grain): " + (", ".join(pays) if not pays.is_empty() else "wants nothing more"), "Asks: " + (", ".join(asks) if not asks.is_empty() else "has nothing more")]
+	return ["Pays, in grain: " + (", ".join(pays) if not pays.is_empty() else "wants nothing more"), "Asks, in grain: " + (", ".join(asks) if not asks.is_empty() else "has nothing more")]

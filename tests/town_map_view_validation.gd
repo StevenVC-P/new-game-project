@@ -66,7 +66,8 @@ func test_view_opens_fitted(main: Node2D, view: TownMapView) -> void:
 	_check(main.current_view == MainScript.VIEW_CITY, "founding should show the town view")
 	_check(view.shown and view.city == main.cities[main.selected_city_index], "the town view should show the founded town")
 	_check(view.map_size == Vector2i(MainScript.CITY_MAP_WIDTH, MainScript.CITY_MAP_HEIGHT), "the view should draw the whole town map")
-	_check(is_equal_approx(view.zoom, view.min_zoom()), "the town should open fitted to the screen")
+	_check(view.zoom >= view.min_zoom() and view.zoom <= view.min_zoom() * TownMapView.YOUNG_TOWN_NEAREST, "a young town should open near its homes")
+	_check(view.tile_rect_to_screen(view.city.logistics.stockpile_tile).intersects(view.screen_rect), "with the stores in view")
 	var sidebar: Rect2 = main.get_city_sidebar_rect()
 	_check(view.screen_rect.end.x <= sidebar.position.x, "the map should end where the sidebar begins")
 	_check(view.screen_rect.size.x > 1100.0 and view.screen_rect.size.y > 800.0, "the map should fill the window beside the sidebar, got " + str(view.screen_rect))
@@ -280,7 +281,7 @@ func _open_block_corner(main: Node2D) -> Vector2i:
 		for y in range(center.y - radius, center.y + radius + 1):
 			for x in range(center.x - radius, center.x + radius + 1):
 				var corner: Vector2i = Vector2i(x, y)
-				if main.is_valid_building_placement(main.selected_city_index, MainScript.BUILDING_HOUSE, corner) and main.is_valid_building_placement(main.selected_city_index, MainScript.BUILDING_HOUSE, corner + Vector2i(2, 2)):
+				if main.is_valid_building_placement(main.selected_city_index, MainScript.BUILDING_HOUSE, corner) and main.is_valid_building_placement(main.selected_city_index, MainScript.BUILDING_HOUSE, corner + Vector2i(2, 2)) and not (main.cities[main.selected_city_index] as City).farmland.get_tillable_in_block(corner, corner + Vector2i(2, 2)).is_empty():
 					return corner
 	return Vector2i(-1, -1)
 

@@ -260,3 +260,84 @@ With both fixed (7897f82), the same worlds: **careful 206, careless 210.** Both 
 3. **Both broke their charter most years,** by far the largest loss of trust in either run (about 113 points a world; the next was 18). The careful player swore what the founders wanted, then ruled as if it hadn't. In its twelve worlds, years kept against years broken: a light hand 0 to 6, the founders' ways 1 to 15, ready to fight 2 to 11, an open gate 5 to 10. A person who meant to lead well would keep their word. Fixed: whoever rules by `TownRule`, a keeper or a careful player, acts on each aim (`keep_word`), and swears to no two that clash. The careless and the bold still don't.
 
 The careful player already differs in kind: families hungry on 0.8 days in a hundred against 1.9, and half as many deaths of want in the first town. The size of a town alone may be the wrong mark for care; section 11 has to say what the mark is before the next run on unused worlds.
+
+With it keeping its charter (961d729), the same worlds: **careful about 174,** one town dead, hunger on 1.4 days in a hundred. Years kept rose from 128 to 165 and broken fell from 76 to 65, but the towns were no better for it. Kept anyway, because a ruler who swears and then doesn't try is a poor stand-in for a person; it isn't an answer to why care doesn't pay.
+
+## 11. Every player was starting a war it couldn't win (2026-12-27)
+
+A sixty-year game by the trade road, on the land judged best in world 201, never had a second town, went hungry most years and died out in year 48. The conquest and culture roads on the same land had 1,500 to 2,000 people by year 16 to 21.
+
+**Cause:** in years 1, 4, 11 and 26 the town declared itself free of its crown and was beaten down. The scripted player on every road but culture declared the first day the game allowed it, with eight families, and the trade road's never called its militia. Each time the garrison carried off a year's tools and wood and much of the food.
+
+**That is in every measure above taken by the trade road** (sections 7 to 10), careful and careless alike. It hid whatever care was worth, and those numbers can only be compared with each other.
+
+Fixed, in the game first:
+- The card for founding a nation, and the one for rising against a conqueror, now say how many soldiers would come, how the fight looks with the militia called, and that a beaten town is looted.
+- Anyone who rules by `TownRule`, except the careless, calls the militia against an army.
+- The scripted player reads the card: it rises when the town "would likely hold" (the cautious when it almost surely would, the bold when it might). The careless don't read it.
+
+**The mark for care, set before any run on unused worlds:** the trade road on worlds 85 to 96, best site, eight years. Careful passes if the middle world has at least a quarter more people than careless play, with no more worlds dead. Hunger and deaths of want are reported beside it, but don't pass it alone. Worlds 73 to 84 are for tuning and prove nothing.
+
+### Worlds 85 to 96 (dacd71f): the mark is missed
+
+| Player | People, middle world | Towns, on average | Family-days hungry | Deaths of want (all 12) | Worlds dead |
+|---|---|---|---|---|---|
+| Careful | 346 | 8.5 | 1.31% | 20 | 0 |
+| Careless | 304 | 7.1 | 1.23% | 18 | 0 |
+| Left alone | 102 | 1.0 | 2.85% | 18 | 0 |
+
+Careful play has 14% more people, not 25%. World by world it is ahead in 8 of 12 and by about 6% on the usual measure of paired gains, which is no more than luck. Playing at all is worth three times the town left alone.
+
+**What decides size is how many towns are founded, and how soon.** In each of the four worlds the careful player lost (88, 94, 95, 96) it had one town fewer by year 3. World 86 is the other way round: 17 towns against 1.
+
+**Part of the cause** is the settlers' chest. The careful player looks at it every week and stops saving when a few families go hungry, whatever is in the store; the careless one looks one week in five. It stopped 9 and 7 times in worlds 96 and 95 and 3 times in 88, against 1 or none. But it never stopped in 94, and stopped 7 times in 93, which it won, so this is not the whole of it.
+
+Fixed in `TownRule`, so keepers have it too: hungry families stop the saving only when the store itself is below what that leader keeps. The chest takes only what a town can spare.
+
+**The next mark, written before any run:** first the tuning worlds 73 to 84, to see the change does what it should. Then worlds 161 to 172, not used before, the same three players and the same mark: a quarter more people in the middle world, no more worlds dead. If that fails too, the fault is taken to be the game's (neglect costs too little), not the player's, and the next change goes there.
+
+**On the tuning worlds (73 to 84, 8 years), the same worlds before and after the change:**
+
+| | Careful, middle world | Careless, middle world | Careful ahead by | Dead (careful, careless) | Hunger (careful, careless) |
+|---|---|---|---|---|---|
+| Before (dacd71f) | 370 | 247 | 50% | 1, 0 | 2.39%, 1.38% |
+| After (08f3b07) | 357 | 301 | 19% | 1, 0 | 2.62%, 1.03% |
+
+The change didn't help, and the table says more about the measure than about the change. The careless player's middle world moved by 54 people between two runs in which little about it had changed. A town's luck is too large for twelve worlds to settle a mark of a quarter.
+
+Two things hold in both runs. Careful play goes hungry about twice as often. And world 77 kills it both times, while the careless player lives.
+
+**So the next measure uses 24 unused worlds, 161 to 184**, with the mark as it was: a quarter more people in the middle world and no more worlds dead. It is run once, after world 77 is understood.
+
+### Worlds 161 to 184 (470fd9f): the mark is missed again
+
+| Player | People, middle world | Towns, on average | Family-days hungry | Deaths of want (all 24) | Worlds dead |
+|---|---|---|---|---|---|
+| Careful | 288 | 7.9 | 1.25% | 29 | 0 |
+| Careless | 275 | 6.3 | 1.94% | 40 | 0 |
+| Left alone | 108 | 1.0 | 2.23% | 59 | 0 |
+
+Careful play has 5% more people, where the mark was 25%. It goes hungry a third less and loses a quarter fewer to want. By what was written above before the run, the fault is now taken to be the game's: neglect costs too little. The second blind player said the same without being asked: "the town did fine whatever I did".
+
+## 12. Nothing that went wrong hurt (2026-12-27)
+
+**What the 72 towns of worlds 161 to 184 had in common.** At the end of winter, when stores should be lowest, the founders' town held:
+
+| Year | Careful | Careless | Left alone |
+|---|---|---|---|
+| 1 | 62 days of food | 43 | 60 |
+| 2 | 126 | 85 | 106 |
+| 4 | 151 | 148 | 125 |
+| 8 | 244 | 222 | 126 |
+
+A drought halves the fields for one season. Against half a year's food it can't be felt, so neither can a leader who prepared for one.
+
+**Two causes, both in the game's numbers:**
+1. **Food kept almost for ever.** Grain heaped in the open lost 10% a year, so every store filled whoever led. The storehouse, which only the player can commission, was hardly worth building.
+2. **A lost war cost some goods and nothing else.** The careless player declared the town free of its crown 8 times a game, was beaten nearly every time, and had as many people as the careful one, who did it once. Its families even trusted it slightly more (1.34 against 1.21).
+
+**Changed, in the whole world only:**
+- Grain with no roof over it spoils five times as fast, a third or more of a heap in a year. A home's loft keeps 45 food dry and a storehouse 1,500. Jars and casks count as before. A card says how much will rot by the season's end. Leaders who heed cards build for it, and so do the keepers of the player's other towns.
+- After a failed rising, half the army stays two years at the town's cost, nobody can rise while it does, and families trust the leaders less: those who hold with order most, those who would rather lose free least. The card says so before the player chooses (`scripts/domain/lost_war.gd`).
+
+**The mark, set before any run:** worlds 209 to 232, unused, trade road, best site, eight years, the same three players. It passes if careful has at least a quarter more people than careless in the middle world, with no more worlds dead, and if the careful player's towns live in at least 22 of 24. Hunger and deaths are reported beside it. If hunger in careful towns more than doubles from 1.25%, the rot is too fast whatever the rest says.

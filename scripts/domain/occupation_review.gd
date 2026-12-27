@@ -330,9 +330,6 @@ static func weigh(city: City, household: Household, holding: Building) -> Dictio
 	var best: Dictionary = {"terms": []}
 	var best_activity: String = ""
 	var best_score: float = -INF
-	# The same as if the calling did not fade (FamilyInitiative.is_comfort_calling_faded), to count what that changed.
-	var unfaded_activity: String = ""
-	var unfaded_score: float = -INF
 	for occupation: String in FamilyInitiative.get_occupations(city):
 		if occupation == current or FamilyInitiative.is_vetoed(city, household, occupation):
 			continue
@@ -344,13 +341,7 @@ static func weigh(city: City, household: Household, holding: Building) -> Dictio
 			best_score = score
 			best = desire
 			best_activity = occupation
-		if score + float(desire.get("calling_faded", 0.0)) > unfaded_score:
-			unfaded_score = score + float(desire.get("calling_faded", 0.0))
-			unfaded_activity = occupation
 	var margin: float = best_score - stay_score
-	if FamilyInitiative.is_comfort_calling_faded(city):
-		var unfaded_margin: float = unfaded_score - stay_score - float(staying.get("calling_faded", 0.0))
-		FamilyInitiative.count_fade_changed(city, household, "review", best_activity if margin >= CHANGE_MARGIN else current, unfaded_activity if unfaded_margin >= CHANGE_MARGIN else current)
 	var decision: Dictionary = {"change": margin >= CHANGE_MARGIN, "activity": best_activity, "margin": margin, "stay_terms": staying["terms"], "alternative_terms": best["terms"], "appeal": float(best.get("appeal", 0.0)), "stay_appeal": float(staying.get("appeal", 0.0)), "focused": float(best.get("focused", 0.0))}
 	if best.has("site"):
 		decision["site"] = best["site"]
@@ -365,7 +356,7 @@ static func get_stay_desire(city: City, household: Household, holding: Building)
 	var proper: bool = not holding.is_tier0()
 	# What it has built is worth what it still yields: a lodge in felled woods, or a weir on thin water,
 	# is not the holding it was. Its years at the work and its convictions count in full (owner,
-	# 2026-11-01); the comparison can count the holding in full too (meta "stay_value_ignores_yield").
+	# 2026-11-01).
 	var worth: float = get_holding_worth(city, holding)
 	var failing: String = ", though its land yields little now" if worth < 0.75 else ""
 	FamilyInitiative.add(terms, (BUILT_UP_PROPER if proper else BUILT_UP_HAND) * worth, ("it has built up its " if proper else "it knows its ") + name + failing)
@@ -386,12 +377,12 @@ static func get_stay_desire(city: City, household: Household, holding: Building)
 	var travel: float = city.logistics.get_travel_share(holding)
 	if travel >= TRAVEL_NOTICED:
 		FamilyInitiative.add(terms, -TRAVEL_WEIGHT * travel, "its work is a long way from home (%d%% of its day)" % roundi(travel * 100.0))
-	return {"score": FamilyInitiative.sum(terms), "terms": terms, "appeal": desire["appeal"], "calling_faded": float(desire.get("calling_faded", 0.0))}
+	return {"score": FamilyInitiative.sum(terms), "terms": terms, "appeal": desire["appeal"]}
 
 # How much of what a workplace was built for it still yields, 0 to 1: the water, woods or pasture in
 # its reach (TownLand). Fields, woodcutters and workshops are judged by their land elsewhere.
 static func get_holding_worth(city: City, holding: Building) -> float:
-	if city.has_meta("stay_value_ignores_yield") or TownLand.get_reach_kind(holding.type) == "":
+	if TownLand.get_reach_kind(holding.type) == "":
 		return 1.0
 	return city.land.get_reach_factor(holding)
 

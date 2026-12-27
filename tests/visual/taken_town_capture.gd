@@ -56,11 +56,30 @@ func run() -> void:
 		main.run_simulation_day()
 	await pages("later", ["overview"], 2)
 	var town: City = main.cities[main.selected_city_index]
+	await ask_the_city(town)
 	main.enter_regional_map_at(main.regional_terrain.tile_center_to_world(town.global_site), 1.0, Vector2(-1.0, -1.0))
 	await frames(90)
 	await shoot("region")
 	main.regional_terrain.wait_for_tasks()
 	quit()
+
+# What a city asks (CitySay, CityBread): its first card, a quarter that barred its gates, and the pages after.
+func ask_the_city(town: City) -> void:
+	print("[CAPTURE] %s: stage %d, %d people, asked %s" % [town.name, town.settlement.stage, TownQuarters.get_town_people(town), str(CitySay.get_state(town).get("asked", "never"))])
+	CitySay.act(town, {"do": "say", "way": "old_town"})
+	for quarter: Dictionary in TownQuarters.get_list(town).slice(0, 1):
+		for cohort: Dictionary in quarter["cohorts"].values():
+			cohort["trust"] = -2.4 * TownQuarters.count_families(cohort)
+		CitySay.own_state(town)["sour"][str(quarter["id"])] = EconomyBalance.SAY_SOUR_MONTHS
+	CitySay.watch(town, CitySay.own_state(town))
+	await pages("risen", ["overview", "community"], 3)
+	town.settlement.stage = SettlementStage.GREAT_CITY
+	CitySay.act(town, {"do": "grant"})
+	await pages("great", ["overview"], 1)
+	CityBread.act(town, {"way": "merchants"})
+	for day in range(31):
+		main.run_simulation_day()
+	await pages("fed", ["community"], 2)
 
 func frames(count: int) -> void:
 	for _frame in range(count):

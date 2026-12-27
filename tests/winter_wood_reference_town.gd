@@ -15,7 +15,8 @@ const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
 # Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin a07d7eae2057fcdfd6c065289829842c passed at 34462da; stripping a superset of fields changes the hash, not the town.
-const REFERENCE_MD5: String = "4478b6b3d598ce0b5d0d88b33eb2ec19"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+const REFERENCE_MD5: String = "78c78fdb2b2c2b8b2cc95684476999c4"
 const DAYS: int = 180
 # The day before autumn's first (the town's first tick is day 181 of the year).
 const START_DAY: int = 180

@@ -466,7 +466,7 @@ static func choose_backer(city: City, activity: String, today: int) -> Household
 		var own: String = FamilyInitiative.get_activity(holding.type) if holding != null else ""
 		if own == activity:
 			continue
-		if own in [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS] and FamilyInitiative.count_producers(city, own) <= 1:
+		if FamilyInitiative.is_last_maker(city, own):
 			continue
 		# Nor the iron line's only family at a stage (C3b): asking it to move only breaks the line elsewhere.
 		if IronLine.is_split(city) and IronLine.is_line_good(own) and FamilyInitiative.count_producers(city, own) <= 1:
@@ -986,7 +986,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "A family would settle here, if there were a home", "lines": [
 				"Families from the region are looking for a place, and no house stands empty.",
 				"A home costs timber and builders' days. A new family brings hands, mouths and its own values.",
-				"Food holds %d days; a home takes %d timber, and the store holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])],
+				"Food holds %d days; a home takes %d timber, and the town holds %d." % [floori(float(settler["food_days"])), int(settler["home_cost"]), int(settler["timber"])],
 				get_table_line(city)] + get_tools_lines(settler), "answers": ["Build a home for newcomers", "Not now"]}
 		CALLING:
 			var building_type: String = str(record["building"])
@@ -1053,7 +1053,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			var lines: Array = [
 				"%d people, %s." % [household.total_population, household.family_trade],
 				"They %shold to %s." % ["came %s, and " % WorldTowns.get_origin(city, household) if WorldTowns.get_origin(city, household) != "" else "", ", ".join(defining) if not defining.is_empty() else "the ways of the region"],
-				"With them, food holds %d days; %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
+				"Food lasts %d days with them to feed, %d without. %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), floori(float(reading["food_days"]) * float(city.get_total_population()) / maxf(1.0, float(city.get_total_population() - household.total_population))), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
 			lines.append(get_table_line(city))
 			var ground: String = OpenFields.get_line(city, household)
 			if ground != "":
@@ -1076,11 +1076,11 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			# FL3: brought to the council after living here a while, so turning it away costs more.
 			if record.has("arrived"):
 				var work: String = str(reading["work"])
-				lines.insert(0, "Has lived here %d days%s." % [int(reading["days_here"]), " and works " + FamilyInitiative.describe_type(work) if work != "" else ""])
+				lines.insert(0, "Has lived here %d day%s%s." % [int(reading["days_here"]), "" if int(reading["days_here"]) == 1 else "s", " and works " + FamilyInitiative.describe_type(work) if work != "" else ""])
 				lines.append("Turned away, they leave at once, their house stands empty and their work goes to whoever takes it up.")
 			else:
 				lines.append("Turned away, they leave at once and the house stands empty.")
-			return {"title": "%s %s and asks to stay" % [name, "lives here" if record.has("arrived") else "has arrived"], "lines": lines, "answers": ["Welcome them", "Turn them away"]}
+			return {"title": "%s %s and asks to stay" % [name, "has tried life here" if record.has("arrived") else "has arrived"], "lines": lines, "answers": ["Welcome them", "Turn them away"]}
 	return {"title": name, "lines": [], "answers": ANSWERS[str(record["kind"])]}
 
 # The tools line an arrival's card adds under `tools_outlook`: [] when the reading has none.

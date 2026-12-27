@@ -300,7 +300,7 @@ func test_the_planning_page_and_the_lens() -> void:
 	for button: Dictionary in card.get("buttons", []):
 		var action: Dictionary = button["action"]
 		var count: int = TownCommissions.get_known_sites(city, STOREHOUSE, str(action["area"])).size()
-		_check(str(action["action"]) == "commission" and str(button["text"]).ends_with("(%d)" % count) and bool(button["enabled"]) == (count > 0), "each says its clear sites and lights its area: %s" % str(button))
+		_check(str(action["action"]) == "commission" and str(button["text"]).ends_with("(%s)" % TownPetitions.plural(count, "site", "sites")) and bool(button["enabled"]) == (count > 0), "each says its clear sites and lights its area: %s" % str(button))
 		var tiles: Dictionary = TownLenses.get_tiles(city, str(action["lens"]))
 		var sites: int = tiles.values().filter(func(t: Dictionary) -> bool: return t["kind"] == "site").size()
 		_check(not tiles.is_empty() and (count == 0) == (sites == 0), "the lens shows the area and its clear ground: %s" % str(action["lens"]))

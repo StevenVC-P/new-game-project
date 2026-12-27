@@ -21,7 +21,8 @@ const HAND_HOME: Vector2i = Vector2i(40, 20)
 const CAMP_TILE: Vector2i = Vector2i(52, 20)
 # TOOLR's reference town played 150 days with wood_reckoning on, before WOOD4 (sprint base 940bf55; the work
 # fields are stripped with the other sprint-added ones).
-const WOOD_RECKONING_REFERENCE_MD5: String = "e159aa2a10effb996f5751bae965d3ee"
+# Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
+const WOOD_RECKONING_REFERENCE_MD5: String = "507b256d0f0636c03c7ee6a28320b40c"
 
 var failure_count: int = 0
 

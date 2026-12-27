@@ -22,6 +22,8 @@ signal pressed
 signal volume_changed(setting: String, value: float)
 
 const PANEL_WIDTH: float = 900.0
+# The first page has short words on it, and a picture behind it to see.
+const START_WIDTH: float = 440.0
 const LIST_HEIGHT: float = 260.0
 const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 const TELLING_SIZE: Vector2 = Vector2(760.0, 620.0)
@@ -37,7 +39,14 @@ var telling: Array[Dictionary] = []
 var in_game: bool = false
 # The player's volumes, by setting (TownSound.VOLUMES).
 var volumes: Dictionary = {}
+# The player's other settings (App), null where a tool shows the menu alone.
+var settings: GameSettings = null
+# What was written about a session that never closed (CrashRecord), "" when the last one did.
+var crash_record: String = ""
 var backdrop: ColorRect
+# Behind every page while no game is open.
+var painting: TitlePainting
+var panel: PanelContainer
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
 var back_action: Callable = Callable()
@@ -50,10 +59,12 @@ func _init() -> void:
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
+	painting = TitlePainting.new()
+	add_child(painting)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel: PanelContainer = PanelContainer.new()
+	panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	center.add_child(panel)
 	var margin: MarginContainer = MarginContainer.new()
@@ -72,6 +83,7 @@ func setup(save_store: SaveStore) -> void:
 func show_start() -> void:
 	in_game = false
 	open_page(VisualStyle.COLOR_UI_BACKGROUND, Callable())
+	panel.custom_minimum_size.x = START_WIDTH
 	add_title(ProjectSettings.get_setting("application/config/name", "New Game"))
 	var latest: Dictionary = store.latest()
 	var continue_button: Button = add_button("Continue", func() -> void: continue_requested.emit(latest["path"]))
@@ -84,8 +96,11 @@ func show_start() -> void:
 	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
-	add_button("Sound", show_sound.bind(show_start))
+	add_button("Settings", show_settings.bind(show_start))
 	add_button("Quit", quit_requested.emit)
+	if crash_record != "":
+		add_note("Last time the game stopped without closing. Your games are kept up to their last save. What it was doing is written down in a file on this computer; nothing has been sent anywhere.")
+		add_button("Show the file", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(crash_record)))
 	(new_button if latest.is_empty() else continue_button).grab_focus()
 
 func show_pause() -> void:
@@ -97,7 +112,7 @@ func show_pause() -> void:
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
 	add_button("Your story so far", show_telling.bind(show_pause)).disabled = telling.is_empty()
-	add_button("Sound", show_sound.bind(show_pause))
+	add_button("Settings", show_settings.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
@@ -105,18 +120,24 @@ func show_pause() -> void:
 
 # The realm's story (RealmTelling.tell), to scroll through; `back` is where it was opened from.
 func show_telling(back: Callable) -> void:
-	open_page(BACKDROP_IN_GAME, back)
-	if telling.is_empty():
-		add_note("There is nothing to tell yet.")
+	show_parts(telling if not telling.is_empty() else [{"heading": "Your story so far", "lines": ["There is nothing to tell yet."]}], back)
+
+func show_credits(back: Callable) -> void:
+	show_parts(Credits.tell(), back)
+
+# A long piece in parts, [{heading, lines}], the first its title.
+func show_parts(parts: Array, back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title(str(parts[0]["heading"]))
+	add_note(" ".join(parts[0]["lines"]))
+	if parts.size() == 1:
 		add_button("Back", back).grab_focus()
 		return
-	add_title(str(telling[0]["heading"]))
-	add_note(" ".join(telling[0]["lines"]))
 	var page: RichTextLabel = RichTextLabel.new()
 	page.custom_minimum_size = Vector2(TELLING_SIZE.x, minf(TELLING_SIZE.y, get_viewport_rect().size.y - 260.0))
 	page.focus_mode = Control.FOCUS_ALL
 	page.add_theme_constant_override("line_separation", 4)
-	for part: Dictionary in telling.slice(1):
+	for part: Dictionary in parts.slice(1):
 		page.push_color(VisualStyle.COLOR_UI_TITLE)
 		page.push_font_size(19)
 		page.add_text(str(part["heading"]) + "\n")
@@ -129,6 +150,90 @@ func show_telling(back: Callable) -> void:
 		page.pop()
 	content.add_child(page)
 	add_button("Back", back).grab_focus()
+
+# Everything about how the game is shown, heard and worked; kept across games (GameSettings).
+func show_settings(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Settings")
+	var again: Callable = show_settings.bind(back)
+	add_button("Sound", show_sound.bind(again)).grab_focus()
+	if settings != null:
+		add_button("Size of text and panels: %s" % GameSettings.name_size(settings.size), show_sizes.bind(again))
+		add_button("Colours: %s" % str(GameSettings.COLOUR_NAMES[settings.colours]).to_lower(), show_colours.bind(again))
+		add_button("Keys", show_keys.bind(again))
+		add_button("Window: %s" % ("the whole screen" if settings.full_screen else "a window"), func() -> void:
+			settings.set_full_screen(not settings.full_screen)
+			again.call())
+	add_button("Credits and licences", show_credits.bind(again))
+	add_button("Back", back)
+
+func show_sizes(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Size of text and panels")
+	add_note("Automatic draws everything larger on a taller screen. A size that would leave no room for the town's panel is drawn as large as fits.")
+	add_choices(GameSettings.SIZES.map(func(size: float) -> Array: return [GameSettings.name_size(size), is_equal_approx(size, settings.size), func() -> void:
+		settings.set_size(size)
+		show_sizes(back)]))
+	add_button("Back", back).grab_focus()
+
+func show_colours(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Colours")
+	add_note("For eyes that see red, green or blue weakly, colours that would look alike are moved apart, on the map and the panels. Good, careful and bad news also have shapes of their own.")
+	add_choices(GameSettings.COLOUR_NAMES.keys().map(func(kind: String) -> Array: return [GameSettings.COLOUR_NAMES[kind], kind == settings.colours, func() -> void:
+		settings.set_colours(kind)
+		show_colours(back)]))
+	var row: HBoxContainer = add_row()
+	for tone: String in [SidebarPainter.TONE_GOOD, SidebarPainter.TONE_CAUTION, SidebarPainter.TONE_ALERT, SidebarPainter.TONE_INFO]:
+		var patch: ColorRect = ColorRect.new()
+		patch.color = SidebarPainter.tone_color(tone)
+		patch.custom_minimum_size = Vector2(90.0, 28.0)
+		row.add_child(patch)
+	add_button("Back", back).grab_focus()
+
+func show_keys(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, func() -> void:
+		settings.waiting_for = ""
+		back.call())
+	add_title("Keys")
+	add_note("Choose one, then press its new key. If another uses that key, the two change places. The arrow keys move the map, and Escape opens and closes this menu.")
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(grid)
+	for action: String in GameSettings.KEYS:
+		var label: Label = Label.new()
+		label.text = GameSettings.KEYS[action][0]
+		grid.add_child(label)
+		add_button("Press a key..." if settings.waiting_for == action else settings.name_key(action), func() -> void:
+			settings.waiting_for = action
+			show_keys(back), grid)
+	if not settings.key_caught.is_connected(on_key_caught):
+		settings.key_caught.connect(on_key_caught)
+	keys_back = back
+	add_button("Put them all back", func() -> void:
+		settings.reset_keys()
+		show_keys(back)).disabled = settings.keys.is_empty()
+	add_button("Back", back_action).grab_focus()
+
+# Where the keys page was opened from, to show it again once a key is caught.
+var keys_back: Callable = Callable()
+
+func on_key_caught(_action: String) -> void:
+	show_keys(keys_back)
+
+# One button a choice, the one in force marked: [[text, chosen, what it does]], three to a row.
+func add_choices(choices: Array) -> void:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 3 if choices.size() > 4 else 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	content.add_child(grid)
+	for choice: Array in choices:
+		var button: Button = add_button(("[x] " if choice[1] else "") + str(choice[0]), choice[2], grid)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 # How loud each part of the game is; heard as it is moved, and kept across games.
 func show_sound(back: Callable) -> void:
@@ -254,6 +359,8 @@ func go_back() -> void:
 func open_page(backdrop_color: Color, back: Callable) -> void:
 	visible = true
 	backdrop.color = backdrop_color
+	painting.visible = not in_game
+	panel.custom_minimum_size.x = PANEL_WIDTH
 	back_action = back
 	for child: Node in content.get_children():
 		content.remove_child(child)
