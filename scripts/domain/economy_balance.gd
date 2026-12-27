@@ -2898,6 +2898,8 @@ const TAKEN_COMMONS: Array[String] = ["storehouse", "well", "well"]
 const TAKEN_SAMPLES: int = 60
 # Years before one that broke away can be taken in hand again.
 const TAKEN_REMEMBERS: int = 15
+# Days after a generation's end that the story of the town is offered (RealmTelling).
+const TELLING_CARD_DAYS: int = 30
 # Rulers (WorldCrowns): how long one reigns; how often a line dies out at a death, and a house marries in a year; the years
 # of marriage that leave an heir a claim; how a crown's aims weigh, and what each belief or habit that leans to one adds.
 const REIGN_YEARS: Array[int] = [8, 34]

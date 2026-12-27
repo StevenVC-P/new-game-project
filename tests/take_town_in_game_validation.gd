@@ -96,10 +96,12 @@ func run() -> void:
 	hold(main, seat, main.world_map_data.get_settlement(far_id), 5000)
 	check(TakenTown.get_why_not(seat, far_id, 1) == "", "one let go may be taken again")
 	var again: Node2D = await make_main({"world_seed": 61, "pending_save_state": GameState.capture(main).duplicate(true)})
-	for _day in range(DAYS_AFTER):
+	# Past the year's turn, when the world's record first takes them up again.
+	for _day in range(Calendar.DAYS_PER_YEAR):
 		main.run_simulation_day()
 		again.run_simulation_day()
-	compare(main, again, "after both had gone")
+	compare(main, again, "a year after both had gone")
+	check(WorldWars.replay(main.world_map_data, 0, 1, TownFront.gather(main.get_town_places()))["owners"] == WorldWars.replay(again.world_map_data, 0, 1, TownFront.gather(again.get_town_places()))["owners"], "and the world is the same")
 	again.queue_free()
 	main.queue_free()
 	await settle()

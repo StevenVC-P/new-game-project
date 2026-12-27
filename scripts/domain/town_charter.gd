@@ -268,6 +268,8 @@ static func judge(city: City) -> void:
 		var id: String = str(aim["id"])
 		var found: Dictionary = read(city, id)
 		var words: String = str(AIMS[id]["words"])
+		aim["years"] = int(aim.get("years", 0)) + 1
+		aim["held"] = int(aim.get("held", 0)) + int(bool(found["kept"]))
 		if bool(found["kept"]):
 			aim["kept"] = int(aim["kept"]) + 1
 			aim["broken"] = 0

@@ -26,6 +26,7 @@ func run() -> void:
 		check_people(people)
 	check_it_lives()
 	check_the_record()
+	check_what_is_left_behind()
 	print("taken_town_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -94,6 +95,27 @@ func live(town: City, days: int) -> void:
 		town.tick()
 		if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:
 			town.advance_household_lifecycle_month(0)
+
+# A town that founded the nation, or married into a crown, and then left: a loaded game still knows both.
+func check_what_is_left_behind() -> void:
+	var home: WorldMapData = WorldGenerator.build(61)
+	var places: Array[Dictionary] = []
+	for index: int in 2:
+		var city: City = make_seat()
+		city.defense.front = {"since": 0, "from": index * 3, "year": 12, "region": home.settlements[index + 3].region_id, "region_name": "Here", "fates": {}, "help": {}, "kin": {"%d:1" % home.kingdoms.size(): 9 - index * 5}}
+		places.append({"city": city, "position": Vector2.ZERO, "region": home.settlements[index + 3].region_id})
+	var id: int = OwnNation.found(home, places, places[1]["city"], 6)
+	var before: Dictionary = WorldWars.replay(home, 0, 11, TownFront.gather(places))
+	check(int(TownFront.gather(places)["kin"].values()[0]) == 4, "a claim runs from the first of two weddings")
+	TownFront.hand_over(places[1]["city"], places[0]["city"], true)
+	var left: Array[Dictionary] = [places[0]]
+	WorldWars._told = {}
+	check(var_to_str(WorldWars.replay(home, 0, 11, TownFront.gather(left))["owners"]) == var_to_str(before["owners"]), "its leaving undoes nothing before that year")
+	var loaded: WorldMapData = WorldGenerator.build(61)
+	WorldWars._told = {}
+	TownFront.redraw(loaded, left, 12)
+	check(loaded.get_kingdom(id) != null and OwnNation.is_own(loaded.get_kingdom(id)), "a loaded world has the nation it founded")
+	check(OwnNation.found(loaded, left, left[0]["city"], 12) == id, "and there is still only the one")
 
 func check_the_record() -> void:
 	var facts: Dictionary = {"living": true, "lived": {3: {4: 5000, 9: 7000}}}

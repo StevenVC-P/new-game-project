@@ -75,6 +75,17 @@ func run() -> void:
 			"--flows": watch_flows = true
 			"--work": watch_work = true
 			"--no": left_out = value.split(",")
+	# A name it doesn't know would quietly play the same game again.
+	for lever: String in without:
+		if not Playstyles.WITHOUT.has(lever):
+			push_error("--without knows no lever '%s': %s" % [lever, ", ".join(Playstyles.WITHOUT.keys())])
+			quit(1)
+			return
+	for rule: String in left_out:
+		if not (City.new("", Vector2.ZERO).get(rule) is bool):
+			push_error("--no knows no rule '%s' (a true-or-false field of City). To take a habit from the player: --without" % rule)
+			quit(1)
+			return
 	if view == "":
 		view = ROADS[road]
 	if view != "":
@@ -220,6 +231,8 @@ func live(world_seed: int) -> void:
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
+	for part: Dictionary in RealmTelling.tell(get_towns()):
+		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
 	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "people": count_people(), "towns": get_towns().size(), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 # One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.

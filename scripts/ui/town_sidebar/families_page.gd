@@ -155,6 +155,9 @@ static func describe_home(city: City, household: Household) -> String:
 # The focused family's reasons and history, newest decision first.
 static func get_detail_lines(city: City, household: Household) -> Array:
 	var lines: Array = []
+	var origin: String = WorldTowns.get_origin(city, household)
+	if origin != "":
+		lines.append("It came %s." % origin)
 	var today: int = city.construction.day
 	if household.initiative_note != "" and FamilyDevelopment.is_note_current(city, household, household.initiative_note):
 		lines.append("Decided (%s): %s" % [SidebarOverviewPage.days_ago(today - household.initiative_day), household.initiative_note])

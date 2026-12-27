@@ -91,10 +91,9 @@ static func found(world: WorldMapData, places: Array[Dictionary], city: City, ye
 	var front: Dictionary = city.defense.front
 	var metal: String = str(front.get("founding", NationCoin.METALS[0]))
 	front.erase("founding")
-	for place: Dictionary in places:
-		var known: Dictionary = (place["city"] as City).defense.front.get("own", {})
-		if not known.is_empty():
-			return int(known["id"])
+	var known: Array[Dictionary] = TownFront.get_own_nations(places)
+	if not known.is_empty():
+		return int(known[0]["id"])
 	front["own"] = {"id": world.kingdoms.size(), "name": "Free %s" % str(front["region_name"]).trim_prefix("The "), "region": int(front["region"]), "year": year, "metal": metal}
 	add_kingdom(world, front["own"])
 	city.settlement.record("nation_%d" % city.construction.day, "The town founded a nation of its own: %s" % front["own"]["name"])

@@ -89,6 +89,7 @@ Each ends with a full gate and a playable Windows build.
 
 Newest first; one entry a finished check.
 
+- **2026-12-27, led, careless and alone on unused worlds (line 3): not met.** Worlds 73 to 84, eight years, at 0e71e3f. The careful player's town lives in 12 of 12 and is bigger than the one left alone in 8 of 12 (136 people against 107 in the middle world). The careless player's is as big as the careful one's (140). `docs/M1_BALANCE.md`, section 9.
 - **2026-12-26, the build at ten times speed (line 9): not met yet.** The Windows build at 866811f, a town of 7 families in its first year: the middle frame takes 16.7 ms (2.6 s before), 23 of 1,126 take over 50 ms and the worst 149 ms. Loading takes 4.7 s. A day takes 4.6 ms in the middle and 103 ms at worst, so the hitches are single heavy days; M3 spreads them across frames.
 - **2026-12-26, the full gate for M0 (line 1).** 144 of 144 tests at e1184e3, with the whole world on in every new town and the market branch merged.
 - **2026-12-26, a grown town at every speed (line 9): closer.** `tests/benchmarks/smooth_bench.gd`, a window on this PC with a town of 56 families. At 1x: 60 frames a second, no frame over 50 ms (before, every day held one for up to 460 ms). At 10x: the middle frame takes 26 ms, 75 of 1,405 are over 50 ms and the worst 125 ms, and the clock lives 195 of 200 days. The day, the panel and the map are now done in steps over the frames. Not met yet at 10x, and not yet measured in the exported build or at city size.

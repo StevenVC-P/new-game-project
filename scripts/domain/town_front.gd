@@ -39,7 +39,9 @@ static func advance_month(world: WorldMapData, places: Array[Dictionary], year: 
 		var is_new: bool = front.is_empty()
 		if is_new:
 			front.merge({"unrest": EconomyBalance.WAR_UNREST_TAKEN if str((city.product_lines.get(TakenTown.KEY, {}) as Dictionary).get("won", "")) == TakenTown.WON else 0.0})
-			front.merge({"since": year, "from": year, "region": place["region"], "fates": {}, "help": {}, "siege": {}, "envoy": {}, "was": {}, "unrest": 0.0, "can_rise": false, "refused": 0, "news": []})
+			# One of the world's towns was the player's from the year it was taken, though its first month came later.
+			front.merge({"from": ((city.product_lines[TakenTown.KEY]["people"] as Dictionary).keys().min() as int) if TakenTown.is_lived(city) else year})
+			front.merge({"since": year, "region": place["region"], "fates": {}, "help": {}, "siege": {}, "envoy": {}, "was": {}, "unrest": 0.0, "can_rise": false, "refused": 0, "news": []})
 		front["year"] = year
 		front["region_name"] = world.get_region(int(place["region"])).name
 		front["towns_lived"] = places.size()
@@ -93,7 +95,19 @@ static func gather(places: Array[Dictionary]) -> Dictionary:
 		add_part(facts, get_part(place["city"]))
 		for part: Dictionary in (place["city"] as City).defense.front.get(LEFT, []):
 			add_part(facts, part)
+	facts["founded"] = get_own_nations(places)
 	return facts
+
+# Every nation the player's towns founded, in the order they did, those of towns since gone among them.
+static func get_own_nations(places: Array[Dictionary]) -> Array[Dictionary]:
+	var nations: Array[Dictionary] = []
+	for place: Dictionary in places:
+		var front: Dictionary = (place["city"] as City).defense.front
+		for part: Dictionary in [front] + front.get(LEFT, []):
+			if part.has("own"):
+				nations.append(part["own"])
+	nations.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) < int(b["id"]))
+	return nations
 
 # One town's part in them.
 static func get_part(city: City) -> Dictionary:
@@ -111,8 +125,9 @@ static func add_part(facts: Dictionary, part: Dictionary) -> void:
 	(facts["guarded"].get_or_add(int(part["region"]), []) as Array).append([int(part["from"]), int(part["until"])])
 	for given: String in GIVEN:
 		facts[given].merge(part.get(given, {}))
-	if part.has("own"):
-		facts["founded"].append(part["own"])
+	# Two towns may each have married into one house, years apart: the claim runs from the first.
+	for pair: String in part.get(CrownMarriage.KIN, {}):
+		facts[CrownMarriage.KIN][pair] = mini(int(facts[CrownMarriage.KIN][pair]), int(part[CrownMarriage.KIN][pair]))
 	for key: String in part.get("help", {}):
 		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
 	if part.has("id"):
@@ -143,9 +158,8 @@ static func get_owners(world: WorldMapData, places: Array[Dictionary], year: int
 # A loaded game's map, before its first month (GameState.restore).
 static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) -> void:
 	var on: Array[Dictionary] = places.filter(func(place: Dictionary) -> bool: return not (place["city"] as City).defense.front.is_empty())
-	for place: Dictionary in on:
-		if (place["city"] as City).defense.front.has("own"):
-			OwnNation.add_kingdom(world, (place["city"] as City).defense.front["own"])
+	for own: Dictionary in get_own_nations(on):
+		OwnNation.add_kingdom(world, own)
 	var state: Dictionary = {"owners": WorldWars.get_founding_owners(world)} if on.is_empty() else get_owners(world, on, year)
 	WorldWars.draw(world, state["owners"])
 	WorldTowns.draw(world, state)

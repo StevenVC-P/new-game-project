@@ -217,3 +217,19 @@ The same rule forgot that some recipes make several goods at once, and charged f
 - Left alone, fewer people than with care in at least 9 of 12, and half as many or fewer in the middle world.
 - Carelessly, fewer people than with care in at least 8 of 12, and in the middle world.
 
+**Result** (2026-12-27). People at year 8, worlds 73 to 84:
+
+| | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | Alive | Middle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| With care | 193 | 234 | 155 | 152 | 85 | 180 | 120 | 21 | 215 | 50 | 86 | 103 | 12 | 136 |
+| Carelessly | 50 | 164 | 275 | 461 | 119 | 317 | 101 | 63 | 155 | 114 | 125 | 346 | 12 | 140 |
+| Left alone | 111 | 113 | 123 | 117 | 82 | 94 | 96 | 107 | 102 | 102 | 107 | 108 | 12 | 107 |
+| With care, no making do | 104 | 234 | 155 | 152 | 87 | 180 | 120 | 21 | 215 | 50 | 86 | 103 | 12 | 112 |
+
+- **Alive with care: met,** 12 of 12 (the mark was 10). Before the fix, on worlds 61 to 72, it was 10, and the middle town had 41 people.
+- **Alone against care: missed.** Fewer in 8 of 12 (the mark was 9), and 107 against 136 in the middle, not half.
+- **Careless against care: missed.** Fewer in only 4 of 12, and the middle careless town is the larger.
+
+So towns no longer die of being led, and leading now helps. But paying attention doesn't: a player who looks in every five weeks and ignores the woods, fields and warnings does as well. In world 76 the careful town had 5 to 30 days of food year after year, and the careless one more than 200. The careless player differs in five habits; which of them costs so much is being measured by taking each away from the careful player, on these same worlds. That can show a cause, not prove a cure.
+
+Making do changed the outcome in 2 worlds of 12.
