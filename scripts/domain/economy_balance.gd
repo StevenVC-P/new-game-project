@@ -2979,13 +2979,13 @@ const AIM_LEAN: float = 1.2
 const SAY_SHIFTS: float = 0.8
 # A quarter heard this well feels nothing either way; what being heard, belief and hunger are worth to it, a family.
 const SAY_FAIR: float = 0.4
-const SAY_HEARD: float = 5.0
-const SAY_BELIEF: float = 3.0
+const SAY_HEARD: float = 7.0
+const SAY_BELIEF: float = 4.0
 const SAY_HUNGER: float = 1.0
 # How much worse one leader hears a city ten times the size.
 const SAY_OUT_OF_HEARING: float = 0.25
-# How far feeling moves toward that in a month, and what one decision about it is worth.
-const SAY_MOVES: float = 0.04
+# How far feeling moves toward that in a month, against the pull of the quarter's own voice (QUARTER_VOICE_PULL), and what one decision about it is worth.
+const SAY_MOVES: float = 0.08
 const SAY_FELT: float = 0.8
 # Trust this far below nothing is as bitter as it matters: such families work this much slower and hold back this part of
 # their dues. Trust as far above it makes them work a little harder.

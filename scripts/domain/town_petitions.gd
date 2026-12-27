@@ -466,7 +466,7 @@ static func choose_backer(city: City, activity: String, today: int) -> Household
 		var own: String = FamilyInitiative.get_activity(holding.type) if holding != null else ""
 		if own == activity:
 			continue
-		if own in [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS] and FamilyInitiative.count_producers(city, own) <= 1:
+		if FamilyInitiative.is_last_maker(city, own):
 			continue
 		# Nor the iron line's only family at a stage (C3b): asking it to move only breaks the line elsewhere.
 		if IronLine.is_split(city) and IronLine.is_line_good(own) and FamilyInitiative.count_producers(city, own) <= 1:

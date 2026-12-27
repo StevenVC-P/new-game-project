@@ -520,14 +520,12 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	if HouseholdEconomy.is_on(city) and not city.has_meta("economy_no_proficiency_effects"):
 		var knows: float = HouseholdEconomy.get_level(household, occupation)
 		if knows >= HouseholdEconomy.FORGOTTEN_BELOW:
-			# Candidates under evaluation (Priority 5, comparison only): the familiar pulls as the calling
-			# does, less as hunger nears, on any work but food (meta "known_work_yields_to_survival"), or
-			# only on work for what the town merely goes without, like wool (meta "familiar_comfort_yields").
-			var familiar: float = prosperity if (city.has_meta("known_work_yields_to_survival") and activity != TownInfluence.ACTIVITY_FOOD) or (city.has_meta("familiar_comfort_yields") and not essential) else 1.0
-			add(terms, HouseholdEconomy.KNOWN_WORK_WEIGHT * familiar * minf(1.0, knows / HouseholdEconomy.ESTABLISHED), "it knows the work (%s)" % HouseholdEconomy.describe_level(knows))
-	var appeal: float = add_encouragement(city, household, activity, terms, "the gathering asks for " + TownInfluence.get_activity_name(activity)) if reads_town else 0.0
+			add(terms, HouseholdEconomy.KNOWN_WORK_WEIGHT * minf(1.0, knows / HouseholdEconomy.ESTABLISHED), "it knows the work (%s)" % HouseholdEconomy.describe_level(knows))
+	# Nobody means its only toolmaker or woodcutter when the town is asked for more hands in the fields.
+	var is_needed_here: bool = own != null and get_activity(own.type) != activity and is_last_maker(city, get_activity(own.type))
+	var appeal: float = add_encouragement(city, household, activity, terms, "the gathering asks for " + TownInfluence.get_activity_name(activity)) if reads_town and not is_needed_here else 0.0
 	# A focused appeal for this good, while it stands (FocusedAppeal): apart from the priority's ask.
-	result["focused"] = FocusedAppeal.add_appeal(city, household, activity, terms, 1.0 if essential else 1.0 - level)
+	result["focused"] = 0.0 if is_needed_here else FocusedAppeal.add_appeal(city, household, activity, terms, 1.0 if essential else 1.0 - level)
 	if GuidingWisdom.is_short_of(city, activity):
 		GuidingWisdom.add_appeal(city, household, GuidingWisdom.PREPARE, terms)
 	result["score"] = sum(terms)
@@ -1239,6 +1237,10 @@ static func get_crowding(city: City) -> float:
 	if not SprintDefaults.is_on(city, CROWDING_BY_SIZE):
 		return 1.0
 	return minf(1.0, float(EconomyBalance.FOUNDING_FAMILIES) / float(maxi(1, city.households.size())))
+
+# Whether one family at most makes this, of the things a town lives on.
+static func is_last_maker(city: City, activity: String) -> bool:
+	return activity in [TownInfluence.ACTIVITY_FOOD, TownInfluence.ACTIVITY_WOOD, TownInfluence.ACTIVITY_TOOLS] and count_producers(city, activity) <= 1
 
 static func count_producers(city: City, activity: String) -> int:
 	var count: int = 0

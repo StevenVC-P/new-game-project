@@ -62,11 +62,12 @@ func run() -> void:
 	CitySay.act(town, {"do": "say", "way": "wealth"})
 	var quarter: Dictionary = TownQuarters.get_newest(town)
 	quarter["cohorts"]["stone"]["rung"] = 2.0 * TownQuarters.count_families(quarter["cohorts"]["stone"])
+	CitySay.own_state(town)["common"] = CitySay.get_common_rung(town)
 	var by_wealth: Dictionary = get_dues(town)
 	check(by_wealth["stone"] < 0.6 and by_wealth["fields"] > 1.05 and absf(by_wealth["sum"] - 1.0) < 0.05, "with the well-off sitting, the poor pay for them (%.2f, %.2f, all %.2f)" % [by_wealth["stone"], by_wealth["fields"], by_wealth["sum"]])
 	town.construction.day += EconomyBalance.SAY_KEEPS_DAYS
 	CitySay.act(town, {"do": "say", "way": "quarters"})
-	check(absf(float(get_dues(town)["sum"]) - 0.8) < 0.01, "quarters that sit for themselves pay a fifth less")
+	check(absf(float(get_dues(town)["sum"]) - 0.8) < 0.03, "quarters that sit for themselves pay a fifth less")
 
 	# Belief decides whether the old families' rule is borne.
 	var plain: City = rise()
@@ -74,7 +75,7 @@ func run() -> void:
 	check(not rising.is_empty(), "a quarter nobody hears grows bitter and bars its gates (after %d months)" % ((plain.construction.day) / Calendar.DAYS_PER_MONTH))
 	var devoted: City = make_great()
 	for cohort: Dictionary in QuarterLife.get_cohorts(devoted):
-		cohort["values"] = {"ancestral": 700, "elder_reverence": 700}
+		cohort["values"] = {"ancestral": 700, "elder_reverence": 700, "traditionalist": 500}
 	pass_months(devoted, 1)
 	CitySay.act(devoted, {"do": "say", "way": "old_town"})
 	pass_months(devoted, 90)

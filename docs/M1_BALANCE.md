@@ -295,3 +295,16 @@ Careful play has 14% more people, not 25%. World by world it is ahead in 8 of 12
 Fixed in `TownRule`, so keepers have it too: hungry families stop the saving only when the store itself is below what that leader keeps. The chest takes only what a town can spare.
 
 **The next mark, written before any run:** first the tuning worlds 73 to 84, to see the change does what it should. Then worlds 161 to 172, not used before, the same three players and the same mark: a quarter more people in the middle world, no more worlds dead. If that fails too, the fault is taken to be the game's (neglect costs too little), not the player's, and the next change goes there.
+
+**On the tuning worlds (73 to 84, 8 years), the same worlds before and after the change:**
+
+| | Careful, middle world | Careless, middle world | Careful ahead by | Dead (careful, careless) | Hunger (careful, careless) |
+|---|---|---|---|---|---|
+| Before (dacd71f) | 370 | 247 | 50% | 1, 0 | 2.39%, 1.38% |
+| After (08f3b07) | 357 | 301 | 19% | 1, 0 | 2.62%, 1.03% |
+
+The change didn't help, and the table says more about the measure than about the change. The careless player's middle world moved by 54 people between two runs in which little about it had changed. A town's luck is too large for twelve worlds to settle a mark of a quarter.
+
+Two things hold in both runs. Careful play goes hungry about twice as often. And world 77 kills it both times, while the careless player lives.
+
+**So the next measure uses 24 unused worlds, 161 to 184**, with the mark as it was: a quarter more people in the middle world and no more worlds dead. It is run once, after world 77 is understood.

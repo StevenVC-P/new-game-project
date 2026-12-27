@@ -43,6 +43,9 @@ var kept_out: Dictionary = {}
 var watch_flows: bool = false
 var flows_before: Dictionary = {}
 var watch_wood: bool = false
+# --trace: each family's changes of work and its going, with its own reason, and what the leader did the same day.
+var trace: bool = false
+var traced: Dictionary = {}
 var watch_work: bool = false
 var left_out: PackedStringArray = []
 var acts: Dictionary = {}
@@ -82,6 +85,7 @@ func run() -> void:
 			"--wood": watch_wood = true
 			"--flows": watch_flows = true
 			"--work": watch_work = true
+			"--trace": trace = true
 			"--parts": DayRunner.noting = true
 			"--no": left_out = value.split(",")
 			"--keep": keep_path = value
@@ -215,6 +219,8 @@ func live(world_seed: int) -> void:
 	var season: String = str(main.world_calendar.get_current_season())
 	var start_day: int = main.world_calendar.get_elapsed_years() * Calendar.DAYS_PER_YEAR
 	var note: Callable = func(kind: String) -> void:
+		if trace:
+			print("[TRACE] the leader: %s" % kind)
 		acts[kind] = int(acts.get(kind, 0)) + 1
 		acts_this_season += 1
 	for day in range(years * Calendar.DAYS_PER_YEAR):
@@ -250,6 +256,8 @@ func live(world_seed: int) -> void:
 			for town: City in towns:
 				if not town.households.is_empty():
 					watch_the_gate(town)
+		if trace and not towns.is_empty():
+			trace_families(towns[0], day)
 		if style_name != "":
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
@@ -294,6 +302,19 @@ func get_towns() -> Array[City]:
 		if city.is_player_city():
 			towns.append(city)
 	return towns
+
+func trace_families(town: City, day: int) -> void:
+	var now: Dictionary = {}
+	for household: Household in town.households:
+		var holding: Building = FamilyInitiative.get_holding(town, household)
+		now[household.id] = {"work": "none" if holding == null else holding.type, "name": FamilyNames.get_full(town, household), "hardship": household.hardship_points, "short": household.short_today, "note": household.initiative_note if household.initiative_day >= day - 2 else "", "backed": household.backed_activity, "building": town.construction.projects.any(func(project: ConstructionProject) -> bool: return project.requester_household_id == household.id)}
+		var was: Dictionary = traced.get(household.id, {})
+		if was.get("work", "") != now[household.id]["work"] or was.get("backed", "") != now[household.id]["backed"] or int(household.hardship_points) > int(was.get("hardship", 0)) + 1:
+			print("[TRACE] day %d %s: %s -> %s; hardship %d%s%s%s \"%s\"" % [day, now[household.id]["name"], was.get("work", "new"), now[household.id]["work"], household.hardship_points, ", short" if household.short_today else "", ", backed for " + household.backed_activity if household.backed_activity != "" else "", ", building" if now[household.id]["building"] else "", now[household.id]["note"]])
+	for id: int in traced:
+		if not now.has(id):
+			print("[TRACE] day %d %s is gone; was %s, hardship %d; town: food %d, wood %d, tools %d" % [day, traced[id]["name"], traced[id]["work"], traced[id]["hardship"], int(town.resources["food"]), int(town.resources["wood"]), int(town.resources["tools"])])
+	traced = now
 
 func count_people() -> int:
 	return get_towns().reduce(func(sum: int, town: City) -> int: return sum + town.get_total_population() + TownQuarters.get_people(town), 0)

@@ -14,7 +14,7 @@ extends RefCounted
 #
 # Belongs to the whole world with its laws. On City.quarters["say"], made when first needed: {"way", "since" (day),
 # "asked" (day the city asked, -1 never), "answered", "sour" ({quarter id: months}), "rising" {"quarter", "way", "day"} or
-# {}, "quiet_until" (day), "on_laws" ({law: how those who sit feel})}.
+# {}, "quiet_until" (day), "common" (how well the middle family lives), "on_laws" ({law: how those who sit feel})}.
 
 const LEADER: String = "leader"
 const QUARTERS: String = "quarters"
@@ -61,13 +61,20 @@ static func get_rising(city: City) -> Dictionary:
 
 # --- Who is heard, and what it does -------------------------------------------------------------------------------------
 
-static func get_heard(way: String, livelihood: String, cohort: Dictionary) -> float:
+# `common` is how well the middle family of the town lives: it is living better than others that gets one heard.
+static func get_heard(way: String, livelihood: String, cohort: Dictionary, common: float = 1.0) -> float:
 	match way:
 		"old_town": return 0.1
-		"wealth": return clampf(0.1 + 0.45 * float(cohort["rung"]) / maxf(1.0, float(TownQuarters.count_families(cohort))), 0.1, 1.0)
+		"wealth": return clampf(0.35 + 0.9 * (float(cohort["rung"]) / maxf(1.0, float(TownQuarters.count_families(cohort))) - common), 0.05, 1.0)
 		"trades": return 0.85 if TownLaws.CRAFTS.has(livelihood) else 0.2
 		"quarters": return 0.75
 	return 0.4
+
+static func get_common_rung(city: City) -> float:
+	var sum: float = 0.0
+	for cohort: Dictionary in QuarterLife.get_cohorts(city):
+		sum += float(cohort["rung"])
+	return sum / maxf(1.0, float(TownQuarters.get_families(city)))
 
 # How well the middle family is heard: who pays less and who pays more is told against it.
 static func get_mean_heard(city: City) -> float:
@@ -76,12 +83,17 @@ static func get_mean_heard(city: City) -> float:
 		return get_heard(way, "", {})
 	var sum: float = 0.0
 	var families: int = 0
+	var common: float = get_common(city)
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		for livelihood: String in quarter["cohorts"]:
 			var here: int = TownQuarters.count_families(quarter["cohorts"][livelihood])
-			sum += get_heard(way, livelihood, quarter["cohorts"][livelihood]) * here
+			sum += get_heard(way, livelihood, quarter["cohorts"][livelihood], common) * here
 			families += here
 	return sum / maxf(1.0, families)
+
+# As settled each month.
+static func get_common(city: City) -> float:
+	return float(get_state(city).get("common", 1.0))
 
 # A cohort's mean trust, -3 to 3.
 static func get_feeling(cohort: Dictionary) -> float:
@@ -102,7 +114,7 @@ static func get_dues_factor(city: City, quarter: Dictionary, livelihood: String,
 	if not is_open(city):
 		return given
 	var way: String = get_way(city)
-	return given * float(WAYS[way]["takes"]) * maxf(0.2, 1.0 + EconomyBalance.SAY_SHIFTS * (mean_heard - get_heard(way, livelihood, cohort)))
+	return given * float(WAYS[way]["takes"]) * maxf(0.2, 1.0 + EconomyBalance.SAY_SHIFTS * (mean_heard - get_heard(way, livelihood, cohort, get_common(city))))
 
 # How those who sit bear on keeping a law, as settled each month.
 static func get_law_lean(city: City, id: String) -> float:
@@ -121,7 +133,7 @@ static func get_seat_feeling(city: City, felt: Dictionary) -> float:
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		for livelihood: String in quarter["cohorts"]:
 			var cohort: Dictionary = quarter["cohorts"][livelihood]
-			var heard: float = get_heard(way, livelihood, cohort)
+			var heard: float = get_heard(way, livelihood, cohort, get_common(city))
 			sum += heard * sum_lean(cohort, felt)
 			weight += heard * TownQuarters.count_families(cohort)
 	return sum / maxf(1.0, weight)
@@ -140,7 +152,7 @@ static func advance_month(city: City) -> void:
 		return
 	var open: bool = is_open(city)
 	if open:
-		own_state(city)
+		own_state(city)["common"] = get_common_rung(city)
 	var way: String = get_way(city)
 	# One leader hears less of a city the larger it is.
 	var adrift: float = 0.0
@@ -151,7 +163,7 @@ static func advance_month(city: City) -> void:
 			var cohort: Dictionary = quarter["cohorts"][livelihood]
 			var families: float = float(TownQuarters.count_families(cohort))
 			if families > 0.0:
-				var toward: float = get_target(way, livelihood, cohort, adrift) * families if open else 0.0
+				var toward: float = get_target(way, livelihood, cohort, get_common(city), adrift) * families if open else 0.0
 				cohort["trust"] = lerpf(float(cohort["trust"]), toward, EconomyBalance.SAY_MOVES)
 	if not open:
 		return
@@ -166,9 +178,9 @@ static func advance_month(city: City) -> void:
 	watch(city, say)
 
 # What a cohort comes to feel, a family, if things stay as they are.
-static func get_target(way: String, livelihood: String, cohort: Dictionary, adrift: float = 0.0) -> float:
+static func get_target(way: String, livelihood: String, cohort: Dictionary, common: float, adrift: float = 0.0) -> float:
 	var hungry: float = EconomyBalance.SAY_HUNGER if int(cohort["hungry"]) > 0 else 0.0
-	return clampf(EconomyBalance.SAY_HEARD * (get_heard(way, livelihood, cohort) - adrift - EconomyBalance.SAY_FAIR) + EconomyBalance.SAY_BELIEF * sum_lean(cohort, WAYS[way]["felt"]) / maxf(1.0, TownQuarters.count_families(cohort)) - hungry, -3.0, 3.0)
+	return clampf(EconomyBalance.SAY_HEARD * (get_heard(way, livelihood, cohort, common) - adrift - EconomyBalance.SAY_FAIR) + EconomyBalance.SAY_BELIEF * sum_lean(cohort, WAYS[way]["felt"]) / maxf(1.0, TownQuarters.count_families(cohort)) - hungry, -3.0, 3.0)
 
 static func get_quarter_feeling(quarter: Dictionary) -> float:
 	var sum: float = 0.0
@@ -195,11 +207,11 @@ static func watch(city: City, say: Dictionary) -> void:
 			worst = quarter
 	if worst.is_empty() or day < int(say["quiet_until"]):
 		return
-	say["rising"] = {"quarter": int(worst["id"]), "way": get_wanted_way(worst, str(say["way"])), "day": day}
+	say["rising"] = {"quarter": int(worst["id"]), "way": get_wanted_way(worst, str(say["way"]), get_common(city)), "day": day}
 	city.settlement.record("bars_%d" % day, "%s barred its gates to the town's reeves" % worst["name"])
 
 # The way a quarter would have: the one under which its people would feel best.
-static func get_wanted_way(quarter: Dictionary, but: String) -> String:
+static func get_wanted_way(quarter: Dictionary, but: String, common: float) -> String:
 	var best: String = QUARTERS
 	var most: float = -INF
 	for way: String in WAYS:
@@ -207,7 +219,7 @@ static func get_wanted_way(quarter: Dictionary, but: String) -> String:
 			continue
 		var sum: float = 0.0
 		for livelihood: String in quarter["cohorts"]:
-			sum += get_target(way, livelihood, quarter["cohorts"][livelihood]) * TownQuarters.count_families(quarter["cohorts"][livelihood])
+			sum += get_target(way, livelihood, quarter["cohorts"][livelihood], common) * TownQuarters.count_families(quarter["cohorts"][livelihood])
 		if sum > most:
 			best = way
 			most = sum

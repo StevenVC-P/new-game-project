@@ -22,6 +22,7 @@ func run_all() -> void:
 	test_neighbours_example()
 	test_hand_method_fallback()
 	test_work_ground()
+	test_the_last_maker_is_not_asked_away()
 	test_saved_with_the_town()
 
 	if failure_count > 0:
@@ -230,6 +231,22 @@ func test_work_ground() -> void:
 	_check(marked.x >= 46 and marked.y <= 8, "with work ground marked, families open work only there: %s (was %s)" % [str(marked), str(anywhere)])
 	city.influence.mark_work_ground(Vector2i(46, 0), Vector2i(54, 8))
 	_check(city.influence.work_ground_tiles == 0, "marking the same block again unmarks it")
+
+# The only toolmaker isn't who the town means when it asks for more hands in the fields.
+func test_the_last_maker_is_not_asked_away() -> void:
+	var city: City = enabled_city()
+	var smith: Household = city.households[0]
+	var bench: Building = Building.new(-1, "tool_mender", Vector2i(20, 6))
+	bench.assigned_household_id = smith.id
+	bench.assigned_workers = 1
+	city.add_building(bench)
+	smith.assigned_workers = 1
+	_check(FamilyInitiative.get_holding(city, smith) == bench and FamilyInitiative.is_last_maker(city, "tools"), "it works the only bench")
+	FocusedAppeal.ask_more(city, "food")
+	_check(float(FamilyInitiative.get_work_desire(city, smith, Building.BUILDING_FARM, bench)["focused"]) == 0.0, "asked for food, the only toolmaker isn't moved")
+	var second: Building = Building.new(-1, "tool_mender", Vector2i(24, 6))
+	city.add_building(second)
+	_check(not FamilyInitiative.is_last_maker(city, "tools"), "with a second bench it is free to answer")
 
 func test_saved_with_the_town() -> void:
 	var city: City = enabled_city()
