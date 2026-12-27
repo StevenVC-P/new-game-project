@@ -31,7 +31,7 @@ Scripts do the repetitive work (`scripts/dev/README.md`): the gate in one call, 
 
 | Rule | Guard hook | Permission rules | Git hooks |
 |---|---|---|---|
-| No push | refused | `git push*` denied | `pre-push` refuses any Claude Code process |
+| No push | refused | `git push*` denied | `pre-push` refuses a sprint's processes |
 | No commit, merge or ref change on develop/main | refused in a sprint; the owner is asked otherwise | | `reference-transaction` refuses while the sprint lock exists |
 | No pull requests | refused | `gh pr create/merge` denied | |
 | No history rewrite or discarded work | refused | rebase, `reset --hard`, `clean -f` denied | |

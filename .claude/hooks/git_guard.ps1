@@ -2,15 +2,16 @@
 # git and safety rules in AGENTS.md that must never rest on an agent remembering them. Global
 # settings allow Bash(*) and PowerShell(*) in auto mode, so without it nothing stops a force-push or a
 # commit on main. The other layers: the permission rules in .claude/settings.json, and the repo's git
-# hooks (scripts/dev/githooks: no push from Claude Code; no change to develop/main while a sprint
-# runs). scripts/dev/test_guard.ps1 tests all three without touching this repo.
+# hooks (scripts/dev/githooks: no forced, deleting or main-branch push from Claude Code; no change to
+# develop/main while a sprint runs). scripts/dev/test_guard.ps1 tests all three without touching this repo.
 #
-# Owner sessions (the default):
-#   blocked:  any push; force or history rewrites (rebase, filter-branch, reset --hard, commit --amend,
-#             branch -D/-f, clean -f, stash drop/clear, reflog expire, worktree remove --force); pull
-#             requests; stopping Godot by name (it would stop the owner's editor).
-#   ask:      commit, merge, cherry-pick, revert, am or pull on develop, main or master (the owner's
-#             word to merge); update-ref; editing the guard or settings by shell.
+# Owner sessions (the default). Merging into develop and ordinary pushes pass (owner, 2026-12-26):
+#   blocked:  pushes that force, delete, skip hooks or send every branch; history rewrites (rebase,
+#             filter-branch, reset --hard, commit --amend, branch -D/-f, clean -f, stash drop/clear,
+#             reflog expire, worktree remove --force); pull requests; stopping Godot by name (it would
+#             stop the owner's editor).
+#   ask:      commit, merge, cherry-pick, revert, am or push on main or master (the owner's word);
+#             pull into develop, main or master; update-ref; editing the guard or settings by shell.
 # Sprint sessions (docs/sprint/README.md): a sprint lock (<git common dir>/ngg-sprint.lock, made by
 #   scripts/dev/sprint.ps1), NGG_SPRINT=1, or the session's root on a sprint/* branch. On top of the above:
 #   - git writes history or changes a working tree only where the branch is sprint/* or worktree-*,
@@ -70,7 +71,9 @@ function Test-Under([string]$Path, [string]$Root) {
 	return $P.StartsWith($R)
 }
 
+# What a sprint never touches, and what an owner session asks about first.
 $Protected = @("develop", "main", "master")
+$OwnersOwn = @("main", "master")
 
 function Test-SprintMode {
 	if ($null -ne $script:SprintCache) { return $script:SprintCache }
@@ -239,7 +242,19 @@ function Test-Git([string[]]$GitArgs, [string]$Dir) {
 	$Branch = Get-Branch $Dir
 
 	switch ($Sub) {
-		"push" { Deny "Blocked: git push (the owner pushes; Claude Code sessions never do)" }
+		"push" {
+			# Ordinary pushes of develop and task branches are Claude's to make (owner, 2026-12-26).
+			if ($Sprint) { Deny "Blocked in a sprint: git push" }
+			if ($Text -cmatch '\s(-\w*f\w*|--force\S*|-\w*d\w*|--delete|--mirror|--prune|--all|--branches|--no-verify)(\s|=)') { Deny "Blocked: a push that forces, deletes, skips the hooks or sends every branch" }
+			$Refs = @($Positional | Select-Object -Skip 1)
+			if ($Refs.Count -eq 0) { $Refs = @($Branch) }
+			foreach ($Ref in $Refs) {
+				if ($Ref -match '^\+' -or $Ref -match '^:') { Deny "Blocked: a push that forces or deletes ('$Ref')" }
+				$To = ([string]$Ref -split ':')[-1] -replace '^refs/heads/', ''
+				if ($To -in @("HEAD", "@")) { $To = $Branch }
+				if (-not $To -or $OwnersOwn -contains $To) { Ask "git push to '$To'" }
+			}
+		}
 		"rebase" { Deny "Blocked: rebase rewrites history" }
 		{ $_ -in @("filter-branch", "filter-repo", "replace") } { Deny "Blocked: history rewrite (git $Sub)" }
 		"clean" { if ($Text -match '\s(-\w*f|--force)') { Deny "Blocked: git clean -f deletes untracked files" } }
@@ -332,7 +347,7 @@ function Test-Git([string[]]$GitArgs, [string]$Dir) {
 			if (-not (Test-SprintOwned $Dir $Branch)) { Deny "Blocked in a sprint: 'git $Sub' on '$Branch' at $Dir; the sprint writes only on sprint/* branches and its own worktrees" }
 		} elseif ($Sub -in @("commit", "merge", "cherry-pick", "revert", "am")) {
 			if (-not $Branch) { Ask "git $Sub where the branch can't be read ($Dir)" }
-			elseif ($Protected -contains $Branch) { Ask "git $Sub on $Branch" }
+			elseif ($OwnersOwn -contains $Branch) { Ask "git $Sub on $Branch" }
 		}
 	}
 }

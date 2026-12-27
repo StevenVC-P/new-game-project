@@ -81,7 +81,7 @@ Each ends with a full gate and a playable Windows build.
 ## Seen and not yet fixed
 
 - *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
-- *Line 10, sound:* made and wired in on 2026-12-26, but nobody has listened to it. Tests show it loads, loops and doesn't clip, not that it is pleasant.
+- *Line 10, sound:* the tunes, the countryside and five of the ten effects were made again with local music and sound models on 2026-12-27, but nobody has listened to them. Tests show they load, loop and don't clip, and a listening model finds they fit their descriptions better than the old ones; none of that shows they are pleasant. In the spring tune one ten-second passage, at 42 s, may have a voice in it.
 - *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
 
 ## Evidence

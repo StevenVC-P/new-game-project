@@ -36,10 +36,11 @@ Lead a handful of families into empty country. They choose their own work, build
 
 ## Made with AI
 
-Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its maps, sounds and music are made by programs written the same way. The painted scenes, in the game and on this page, were made with an AI picture model (FLUX.2 klein 4B). Nothing is generated while the game is played.
+Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its maps and a few plain signals are made by programs written the same way. The music was made with an AI music model (ACE-Step 1.5), most other sounds with an AI sound model (Stable Audio 3 small), and the painted scenes, in the game and on this page, with an AI picture model (FLUX.2 klein 4B). Nothing is generated while the game is played.
 
 ## Still needed before it can go up
 
+- Registering for Stability AI's community licence (stability.ai/community-license), needed before selling a game with its sounds in it: the owner's
 - The final name, the price, and the account it is sold from: the owner's
 - Lowest and recommended machines: measured in the last milestone (line 9), not guessed here
 - Screenshots, a trailer and the large cover images: from the final build
