@@ -209,7 +209,8 @@ static func get_families(city: City) -> Array:
 		var deeds: Array = choose(row[4]).slice(0, 2)
 		var begin: String = "The %s line %s" % [row[2], "was here from the first." if int(row[1]) < EconomyBalance.FOUNDING_FAMILIES and not TakenTown.is_lived(city) else "came later."]
 		var now: String = " No home bears its name now." if int(row[3]) == 0 else " %s its name." % ("One home bears" if int(row[3]) == 1 else "%s homes bear" % TakenTown.format_people(int(row[3])))
-		lines.append("%s%s%s" % [begin, now, "" if deeds.is_empty() else " " + " ".join(deeds)])
+		var long: String = FamilyLines.describe_line(city, int(row[1]))
+		lines.append("%s%s%s%s" % [begin, now, "" if long == "" else " " + long, "" if deeds.is_empty() else " " + " ".join(deeds)])
 	return lines
 
 # The name as a word of its own: "Ash" isn't in "Ashford".

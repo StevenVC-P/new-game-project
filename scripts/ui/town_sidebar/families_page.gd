@@ -224,7 +224,9 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		lines.append("Came prepared for %s." % FoundingPreparation.get_trade_name(household.prepared_trade))
 	if household.kept_at_work:
 		lines.append("The town keeps it at its work: in a shortage the store feeds it before the others.")
-	lines.append_array(HouseholdLifecycleDisplayHelper.get_lifecycle_lines(household, city))
+	var line: Array[String] = FamilyLines.get_card_lines(city, household)
+	lines.append_array(line)
+	lines.append_array(HouseholdLifecycleDisplayHelper.get_lifecycle_lines(household, city).filter(func(text: String) -> bool: return line.is_empty() or not text.begins_with("Lineage: ")))
 	return lines
 
 static func get_detail_buttons(city: City, household: Household) -> Array:

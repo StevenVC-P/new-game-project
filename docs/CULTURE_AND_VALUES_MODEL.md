@@ -318,6 +318,10 @@ Deferred to later milestones (hooks not yet wired): goods quality (Perfectionist
 
 None currently. Resolved 2026-10-19: twelve categories are the starting pool; family values are held or not (strength later, certain for Houses); values are inspect-only except when relevant to a decision; named peoples only in extreme divergence, as a pressure against unity.
 
+## Family lines (2026-12-27)
+
+`FamilyLines`, test `family_lines_validation.gd`. The town keeps every home it has had and whose child it was, so a family can be followed back to the one that came with the founders even when the homes between are gone. Its card names its parents, the first of its line and its children's homes; the realm's story counts each great line's homes and generations. Looked over monthly; past 3,000 homes, those longest gone with no one here descended from them are forgotten.
+
 ## Great families (2026-12-24, trial)
 
 `GreatFamilies`, test `great_families_validation.gd`. Prominent families in place of Houses (`docs/MASTER_ROADMAP.md`, S18): a name, not a new layer, and with no help or protection for being one.
