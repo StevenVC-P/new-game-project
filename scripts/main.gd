@@ -893,7 +893,7 @@ func _input(event: InputEvent):
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
-		if event.pressed and not event.echo and event.keycode == KEY_F4:
+		if OS.is_debug_build() and event.pressed and not event.echo and event.keycode == KEY_F4:
 			if current_view != VIEW_CITY:
 				if city_pressure_debug_panel != null:
 					city_pressure_debug_panel.visible = false
@@ -903,7 +903,7 @@ func _input(event: InputEvent):
 			city_pressure_debug_panel.set_city(get_city_pressure_debug_city())
 			city_pressure_debug_panel.visible = not city_pressure_debug_panel.visible
 			get_viewport().set_input_as_handled()
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		if current_view != VIEW_CITY:
 			if household_debug_inspector != null:
 				household_debug_inspector.visible = false
@@ -1781,6 +1781,10 @@ func apply_time_control_action(action: String):
 	elif action == "speed_30x":
 		simulation_clock.set_speed_by_index(3)
 
+# A town still under the retired builder rules (docs/archive/BUILDER_DIRECTION.md).
+func is_builder_town() -> bool:
+	return selected_city_index >= 0 and selected_city_index < cities.size() and not cities[selected_city_index].influence.enabled
+
 func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 	if not key_event.pressed or key_event.echo:
 		return false
@@ -1791,7 +1795,8 @@ func handle_simulation_speed_key_event(key_event: InputEventKey) -> bool:
 
 	if keycode == KEY_SPACE or physical_keycode == KEY_SPACE:
 		simulation_clock.toggle_pause()
-	elif current_view == VIEW_CITY:
+	elif current_view == VIEW_CITY and is_builder_town():
+		# There the numbers pick buildings.
 		return false
 	elif is_building_key(keycode, physical_keycode, unicode_value, KEY_1, 49):
 		simulation_clock.set_speed_by_index(0)
@@ -1975,10 +1980,6 @@ func handle_building_selection_key_event(key_event: InputEventKey) -> bool:
 		select_building_type(TownInfluence.WORK_GROUND)
 	elif is_letter_key(keycode, physical_keycode, KEY_N):
 		select_building_type(HomeSites.TOOL_LAND)
-	elif is_letter_key(keycode, physical_keycode, KEY_I) and selected_city_index >= 0 and selected_city_index < cities.size():
-		# Shortcut for the menu's Your town page.
-		var town: City = cities[selected_city_index]
-		set_families_lead(town, not town.influence.enabled)
 	elif is_letter_key(keycode, physical_keycode, KEY_Z):
 		# The map's next lens, and after the last the plain map (SidebarPlanningPage.LENS_KEY).
 		town_lens = TownLenses.next_lens(town_lens)
@@ -2786,8 +2787,8 @@ func draw_region_section_title(font: Font, text: String, x: float, y: float) -> 
 
 func draw_region_label_value(font: Font, font_size: int, label: String, value: String, x: float, y: float, width: float, color: Color) -> float:
 	draw_string(font, Vector2(x, y), label + ":", HORIZONTAL_ALIGNMENT_LEFT, 74.0, font_size, VisualStyle.COLOR_MUTED)
-	draw_string(font, Vector2(x + 76.0, y), value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size, color)
-	return y + 18.0
+	draw_multiline_string(font, Vector2(x + 76.0, y), value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size, -1, color)
+	return y + maxf(18.0, font.get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size).y + 2.0)
 
 func draw_region_hover_summary(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	var tile: Dictionary = tiles[hovered_tile.y][hovered_tile.x] as Dictionary

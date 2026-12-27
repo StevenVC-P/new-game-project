@@ -260,3 +260,20 @@ With both fixed (7897f82), the same worlds: **careful 206, careless 210.** Both 
 3. **Both broke their charter most years,** by far the largest loss of trust in either run (about 113 points a world; the next was 18). The careful player swore what the founders wanted, then ruled as if it hadn't. In its twelve worlds, years kept against years broken: a light hand 0 to 6, the founders' ways 1 to 15, ready to fight 2 to 11, an open gate 5 to 10. A person who meant to lead well would keep their word. Fixed: whoever rules by `TownRule`, a keeper or a careful player, acts on each aim (`keep_word`), and swears to no two that clash. The careless and the bold still don't.
 
 The careful player already differs in kind: families hungry on 0.8 days in a hundred against 1.9, and half as many deaths of want in the first town. The size of a town alone may be the wrong mark for care; section 11 has to say what the mark is before the next run on unused worlds.
+
+With it keeping its charter (961d729), the same worlds: **careful about 174,** one town dead, hunger on 1.4 days in a hundred. Years kept rose from 128 to 165 and broken fell from 76 to 65, but the towns were no better for it. Kept anyway, because a ruler who swears and then doesn't try is a poor stand-in for a person; it isn't an answer to why care doesn't pay.
+
+## 11. Every player was starting a war it couldn't win (2026-12-27)
+
+A sixty-year game by the trade road, on the land judged best in world 201, never had a second town, went hungry most years and died out in year 48. The conquest and culture roads on the same land had 1,500 to 2,000 people by year 16 to 21.
+
+**Cause:** in years 1, 4, 11 and 26 the town declared itself free of its crown and was beaten down. The scripted player on every road but culture declared the first day the game allowed it, with eight families, and the trade road's never called its militia. Each time the garrison carried off a year's tools and wood and much of the food.
+
+**That is in every measure above taken by the trade road** (sections 7 to 10), careful and careless alike. It hid whatever care was worth, and those numbers can only be compared with each other.
+
+Fixed, in the game first:
+- The card for founding a nation, and the one for rising against a conqueror, now say how many soldiers would come, how the fight looks with the militia called, and that a beaten town is looted.
+- Anyone who rules by `TownRule`, except the careless, calls the militia against an army.
+- The scripted player reads the card: it rises when the town "would likely hold" (the cautious when it almost surely would, the bold when it might). The careless don't read it.
+
+**The mark for care, set before any run on unused worlds:** the trade road on worlds 85 to 96, best site, eight years. Careful passes if the middle world has at least a quarter more people than careless play, with no more worlds dead. Hunger and deaths of want are reported beside it, but don't pass it alone. Worlds 73 to 84 are for tuning and prove nothing.

@@ -10,6 +10,7 @@ var store: SaveStore = SaveStore.new()
 var game: Node = null
 var menu: GameMenu
 var sound: TownSound
+var settings: GameSettings
 
 func _ready() -> void:
 	# Closing the window autosaves first; _notification quits afterwards.
@@ -32,10 +33,13 @@ func _ready() -> void:
 	menu.families_lead_chosen.connect(choose_families_lead)
 	menu.auto_pause_chosen.connect(choose_auto_pause)
 	menu.town_renamed.connect(rename_town)
+	settings = GameSettings.new()
+	add_child(settings)
+	menu.settings = settings
 	sound = TownSound.new()
 	add_child(sound)
 	for setting: String in TownSound.VOLUMES:
-		menu.volumes[setting] = float(load_setting(setting, TownSound.VOLUMES[setting]))
+		menu.volumes[setting] = float(GameSettings.load_value(setting, TownSound.VOLUMES[setting]))
 		TownSound.set_volume(setting, menu.volumes[setting])
 	menu.pressed.connect(sound.play.bind("click"))
 	menu.volume_changed.connect(change_volume)
@@ -71,7 +75,7 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		await get_tree().process_frame
 	game = MainScene.instantiate()
 	# Settings outlive a game and aren't part of a save.
-	game.auto_pause_decisions = bool(load_setting("auto_pause_decisions", true))
+	game.auto_pause_decisions = bool(GameSettings.load_value("auto_pause_decisions", true))
 	if not state.is_empty():
 		game.use_authored_world = bool(state["authored_world"])
 		game.world_seed = int(state["world_seed"])
@@ -86,6 +90,8 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 	game.load_failed.connect(on_load_failed)
 	game.action_taken.connect(sound.note_action)
 	add_child(game)
+	# Last, so it hears a key first and can turn it into the one the game knows.
+	move_child(settings, -1)
 	sound.game = game
 	menu.hide_menu()
 
@@ -165,28 +171,13 @@ func choose_auto_pause(on: bool) -> void:
 	if game == null:
 		return
 	game.auto_pause_decisions = on
-	save_setting("auto_pause_decisions", on)
+	GameSettings.save_value("auto_pause_decisions", on)
 	refresh_town_rules()
 	menu.show_town_rules()
 
-# The player's settings (user://settings.cfg), kept across games.
-const SETTINGS_PATH: String = "user://settings.cfg"
-
-static func load_setting(key: String, default_value: Variant) -> Variant:
-	var config: ConfigFile = ConfigFile.new()
-	if config.load(SETTINGS_PATH) != OK:
-		return default_value
-	return config.get_value("game", key, default_value)
-
-static func save_setting(key: String, value: Variant) -> void:
-	var config: ConfigFile = ConfigFile.new()
-	config.load(SETTINGS_PATH)
-	config.set_value("game", key, value)
-	config.save(SETTINGS_PATH)
-
 func change_volume(setting: String, value: float) -> void:
 	TownSound.set_volume(setting, value)
-	save_setting(setting, value)
+	GameSettings.save_value(setting, value)
 
 func resume() -> void:
 	if game == null:

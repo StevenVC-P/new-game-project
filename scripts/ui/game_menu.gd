@@ -37,6 +37,8 @@ var telling: Array[Dictionary] = []
 var in_game: bool = false
 # The player's volumes, by setting (TownSound.VOLUMES).
 var volumes: Dictionary = {}
+# The player's other settings (App), null where a tool shows the menu alone.
+var settings: GameSettings = null
 var backdrop: ColorRect
 var content: VBoxContainer
 # Escape goes back to this page (null: resume the game).
@@ -84,7 +86,7 @@ func show_start() -> void:
 	add_button("Play the last town's start again", replay_requested.emit).disabled = place == "" or place.begins_with("Exploring")
 	var load_button: Button = add_button("Load game", show_load)
 	load_button.disabled = latest.is_empty()
-	add_button("Sound", show_sound.bind(show_start))
+	add_button("Settings", show_settings.bind(show_start))
 	add_button("Quit", quit_requested.emit)
 	(new_button if latest.is_empty() else continue_button).grab_focus()
 
@@ -97,7 +99,7 @@ func show_pause() -> void:
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
 	add_button("Your story so far", show_telling.bind(show_pause)).disabled = telling.is_empty()
-	add_button("Sound", show_sound.bind(show_pause))
+	add_button("Settings", show_settings.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)
 	add_button("Quit game", quit_requested.emit)
@@ -129,6 +131,89 @@ func show_telling(back: Callable) -> void:
 		page.pop()
 	content.add_child(page)
 	add_button("Back", back).grab_focus()
+
+# Everything about how the game is shown, heard and worked; kept across games (GameSettings).
+func show_settings(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Settings")
+	var again: Callable = show_settings.bind(back)
+	add_button("Sound", show_sound.bind(again)).grab_focus()
+	if settings != null:
+		add_button("Size of text and panels: %s" % GameSettings.name_size(settings.size), show_sizes.bind(again))
+		add_button("Colours: %s" % str(GameSettings.COLOUR_NAMES[settings.colours]).to_lower(), show_colours.bind(again))
+		add_button("Keys", show_keys.bind(again))
+		add_button("Window: %s" % ("the whole screen" if settings.full_screen else "a window"), func() -> void:
+			settings.set_full_screen(not settings.full_screen)
+			again.call())
+	add_button("Back", back)
+
+func show_sizes(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Size of text and panels")
+	add_note("Automatic draws everything larger on a taller screen. A size that would leave no room for the town's panel is drawn as large as fits.")
+	add_choices(GameSettings.SIZES.map(func(size: float) -> Array: return [GameSettings.name_size(size), is_equal_approx(size, settings.size), func() -> void:
+		settings.set_size(size)
+		show_sizes(back)]))
+	add_button("Back", back).grab_focus()
+
+func show_colours(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	add_title("Colours")
+	add_note("For eyes that see red, green or blue weakly, colours that would look alike are moved apart, on the map and the panels. Good, careful and bad news also have shapes of their own.")
+	add_choices(GameSettings.COLOUR_NAMES.keys().map(func(kind: String) -> Array: return [GameSettings.COLOUR_NAMES[kind], kind == settings.colours, func() -> void:
+		settings.set_colours(kind)
+		show_colours(back)]))
+	var row: HBoxContainer = add_row()
+	for tone: String in [SidebarPainter.TONE_GOOD, SidebarPainter.TONE_CAUTION, SidebarPainter.TONE_ALERT, SidebarPainter.TONE_INFO]:
+		var patch: ColorRect = ColorRect.new()
+		patch.color = SidebarPainter.tone_color(tone)
+		patch.custom_minimum_size = Vector2(90.0, 28.0)
+		row.add_child(patch)
+	add_button("Back", back).grab_focus()
+
+func show_keys(back: Callable) -> void:
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, func() -> void:
+		settings.waiting_for = ""
+		back.call())
+	add_title("Keys")
+	add_note("Choose one, then press its new key. If another uses that key, the two change places. The arrow keys move the map, and Escape opens and closes this menu.")
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(grid)
+	for action: String in GameSettings.KEYS:
+		var label: Label = Label.new()
+		label.text = GameSettings.KEYS[action][0]
+		grid.add_child(label)
+		add_button("Press a key..." if settings.waiting_for == action else settings.name_key(action), func() -> void:
+			settings.waiting_for = action
+			show_keys(back), grid)
+	if not settings.key_caught.is_connected(on_key_caught):
+		settings.key_caught.connect(on_key_caught)
+	keys_back = back
+	add_button("Put them all back", func() -> void:
+		settings.reset_keys()
+		show_keys(back)).disabled = settings.keys.is_empty()
+	add_button("Back", back_action).grab_focus()
+
+# Where the keys page was opened from, to show it again once a key is caught.
+var keys_back: Callable = Callable()
+
+func on_key_caught(_action: String) -> void:
+	show_keys(keys_back)
+
+# One button a choice, the one in force marked: [[text, chosen, what it does]], three to a row.
+func add_choices(choices: Array) -> void:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 3 if choices.size() > 4 else 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	content.add_child(grid)
+	for choice: Array in choices:
+		var button: Button = add_button(("[x] " if choice[1] else "") + str(choice[0]), choice[2], grid)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 # How loud each part of the game is; heard as it is moved, and kept across games.
 func show_sound(back: Callable) -> void:

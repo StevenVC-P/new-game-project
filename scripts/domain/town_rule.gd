@@ -539,7 +539,8 @@ static func guard(city: City, style: Dictionary, note: Callable) -> void:
 	if style.has("drill") and city.defense.drill != str(style["drill"]):
 		city.defense.set_training({"drill": style["drill"]})
 		note.call("drill")
-	if style.get("fight", false) and city.defense.is_band_coming() and city.defense.call_militia():
+	# An army is another matter than a band: everyone but the careless calls up all they can.
+	if (style.get("fight", false) or (TownFront.is_besieged(city) and style.get("heeds", true))) and city.defense.is_band_coming() and city.defense.call_militia():
 		note.call("militia")
 
 # --- Trade with the neighbours ----------------------------------------------------------------------------

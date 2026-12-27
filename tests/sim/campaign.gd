@@ -349,10 +349,16 @@ func lead_the_realm(towns: Array[City], day: int, picker: RandomNumberGenerator,
 			note.call("claim_heard")
 		hear_governor(town, note)
 	var seat: City = towns[0]
-	if road != "culture" and OwnNation.get_bar(seat) == "" and OwnNation.declare(seat, "iron"):
+	if road != "culture" and OwnNation.get_bar(seat) == "" and dares_rise(seat, day) and OwnNation.declare(seat, "iron"):
 		note.call("nation")
 	if OwnNation.is_seat(seat):
 		rule_the_nation(seat, day / Calendar.DAYS_PER_MONTH, note)
+
+# The odds the card gives, and how good they must be: the careless don't read them.
+func dares_rise(seat: City, day: int) -> bool:
+	if temper == "careless" or not NationCoin.is_on(seat):
+		return true
+	return TownFront.get_rising_odds(seat) >= {"bold": 0.35, "cautious": 0.9}.get(temper, 0.65)
 
 # With several towns, a loyal keeper is set over those around it. What a governor asks for is given, except by one who
 # means to hold the land themselves; and one about to leave finds its towns let off their dues.

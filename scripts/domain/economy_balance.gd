@@ -2354,6 +2354,8 @@ const WAR_ARMY_DAYS: int = 30
 const WAR_ARMY_LEAST: int = 4
 const WAR_ARMY_FAMILIES: float = 0.35
 const WAR_ARMY_MOST: int = 14
+# The men a rising's friends over the border can slip in.
+const WAR_RISING_FRIENDS: int = 2
 const WAR_RELIEF_MOST: int = 6
 const WAR_RELIEF_SKILL: float = 1.2
 const WAR_PLUNDER: float = 0.35

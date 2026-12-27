@@ -284,6 +284,8 @@ static func get_card(city: City) -> Dictionary:
 		var lines: Array = ["A strong town may found a nation of its own, strike its own coin, set its own laws, and answer for its own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.is_on(city) else "This land has no crown. No one can forbid it."]
 		if bar != "":
 			return {"kind": "card", "title": "A nation of your own", "lines": lines + [bar]}
+		if NationCoin.is_on(city):
+			lines.append(TownFront.describe_rising(city))
 		return {"kind": "card", "title": "A nation of your own", "lines": lines + ["Which metal will its coin be?"], "buttons": NationCoin.METALS.map(func(metal: String) -> Dictionary: return {"text": metal.capitalize(), "action": {"action": "train", "declare": metal}}), "columns": 3}
 	var now: Variant = get_plan(city)
 	var lands: int = int(front.get("lands", 0))

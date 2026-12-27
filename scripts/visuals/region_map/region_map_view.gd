@@ -699,7 +699,8 @@ func draw_hud(canvas: CanvasItem) -> void:
 		x = draw_hud_button(canvas, font, "Borders (B)", x, y, show_borders, "borders")
 	x = draw_hud_button(canvas, font, "Legend", x, y, show_legend, "legend")
 	var hint: String = "Drag or WASD to pan, wheel to zoom" + (" (out to the world map)" if is_continuous() else "")
-	canvas.draw_string(font, Vector2(x + 6.0, y + 15.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_MUTED)
+	canvas.draw_rect(Rect2(x, y, font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0, HUD_BUTTON_HEIGHT), RegionMapStyle.COLOR_HUD)
+	canvas.draw_string(font, Vector2(x + 6.0, y + 15.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_TEXT)
 	if show_legend:
 		draw_legend(canvas, font)
 	if is_continuous() and hud_region_text != "":
