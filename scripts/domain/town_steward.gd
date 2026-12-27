@@ -272,6 +272,9 @@ static func get_living(city: City) -> String:
 
 # One step a council toward what it thinks is right, so a town isn't turned over in a night.
 static func move_compact(city: City, answers: Dictionary) -> void:
+	# A town that swore to a light hand holds its keeper to it (TownRule.keep_word).
+	if not TownCharter.get_aim(city, "light_hand").is_empty():
+		return
 	if not answers.has("own"):
 		return
 	var wanted: float = float(EconomyBalance.COMPACT_PRESETS[PRESETS[answers["own"]]])

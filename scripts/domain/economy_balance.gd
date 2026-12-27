@@ -2863,6 +2863,8 @@ const LAW_KEEPER_TRUST: float = 0.5
 const QUARTER_SMOKE_DAYS: int = 12
 const QUARTER_SCAR_DAYS: int = 270
 const LEADER_WILL: float = 0.4
+# One who swore the founders' ways would last takes in a stranger to them only while this part would still hold to them (TownRule).
+const LEADER_CREED_MARGIN: float = 0.7
 const LAW_FELT: float = 0.8
 const LAW_ROOF_STONE: float = 6.0
 # Bread worth twice what the law allows: half of it is kept back.
