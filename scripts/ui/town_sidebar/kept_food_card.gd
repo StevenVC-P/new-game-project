@@ -13,7 +13,8 @@ const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 const LEAST_DAYS: float = 3.0
 
 static func get_card(city: City) -> Dictionary:
-	if not TownCommons.is_on(city) or city.resources["food_shortage"] != true:
+	# With the living market the town's own shortage waits for several hungry families; this card is for any.
+	if not TownCommons.is_on(city) or (city.resources["food_shortage"] != true and not city.live_market):
 		return {}
 	var hungry: int = city.households.filter(func(family: Household) -> bool: return family.short_days_this_month > 0).size()
 	var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))

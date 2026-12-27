@@ -229,6 +229,35 @@ const TENURE_SETTLED_MONTHS: int = 24
 const TENURE_ASK_MONTHS: int = 36
 const TENURE_LANDLORD_LETS: int = 2
 
+# The part of a town's families that must go without before the town itself is hungry (TownCommons.is_town_hungry).
+const TOWN_HUNGRY_PART: float = 0.15
+
+# --- Hired hands (HiredHands): hungry families that work for others' food ---
+# Half its day for a day's food. What its hands add to the host's workplace: less than its own would make, untrained.
+const HIRED_SHARE: float = 0.5
+const HIRED_ADDS: float = 0.35
+# A family goes hungry this many days in a month before it asks, by what it holds.
+const HIRED_PRIDE_DAYS: float = 3.0
+const HIRED_PRIDE: Dictionary = {"self_reliant": 1.5, "proud": 1.5, "self_governing": 1.0, "solitary": 0.5, "adaptable": -1.0, "deferential": -1.0, "pragmatic": -1.0, "communal_labor": -1.0}
+# A host has this many days of its own food in store, and sends a family home when it falls to so many; a family goes
+# home when it has so many days of its own.
+const HIRED_HOST_NEEDS_DAYS: float = 40.0
+const HIRED_HOST_KEEPS_DAYS: float = 20.0
+const HIRED_UNTIL_DAYS: float = 20.0
+const HIRED_MOST: int = 2
+# Who takes a family on (above 0 does).
+const HIRED_HOST_WANTS: float = 0.5
+const HIRED_HOSTS: Dictionary = {"charitable": 0.4, "sharing": 0.3, "welcoming": 0.2, "hierarchical": 0.3, "acquisitive": 0.2, "industrious": 0.1, "solitary": -0.5, "each_to_their_own": -0.4, "clannish": -0.2, "egalitarian": -0.2}
+const HIRED_TIE: float = 0.3
+const HIRED_KIN: float = 1.0
+const HIRED_NO_WORK: float = 0.6
+# After so long it is remembered, well or badly by what the family and its host hold.
+const HIRED_REMEMBERED_DAYS: int = 20
+const HIRED_FELT: float = 0.2
+const HIRED_FELT_LEANS: Dictionary = {"deferential": 0.2, "communal_labor": 0.2, "adaptable": 0.1, "proud": -0.3, "self_governing": -0.2, "egalitarian": -0.2, "self_reliant": -0.2}
+const HIRED_KIND: Dictionary = {"charitable": 0.3, "sharing": 0.2, "fair_dealers": 0.1, "hierarchical": -0.2, "acquisitive": -0.2}
+const HIRED_STANDING: float = 0.3
+
 # --- Fatal hardship (HouseholdMortality, sprint S3b) ---
 # A month is severe when a family went hungry, or its hearth cold, on HARDSHIP_SEVERE_DAYS or more
 # of its days. After HARDSHIP_SUSTAINED_MONTHS severe months running, each further month risks a

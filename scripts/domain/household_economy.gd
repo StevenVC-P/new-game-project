@@ -183,6 +183,7 @@ static func plan_day(city: City) -> void:
 	TownWater.plan_day(city)
 	# Then hunger (FoodSearch).
 	FoodSearch.plan_day(city)
+	HiredHands.plan_day(city)
 	if not is_on(city):
 		return
 	if city.influence.economy_started_day < 0:
@@ -195,7 +196,7 @@ static func plan_day(city: City) -> void:
 		if holding == null or not holding.can_produce() or city.skips_work_today(household.id) or city.defense.is_called_up(household.id):
 			continue
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
-		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - FoodSearch.get_share_of(city, household.id)
+		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - FoodSearch.get_share_of(city, household.id) - HiredHands.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
 		# A second craft takes only time to spare, and the family's ease costs its holding nothing.
 		if SecondCraft.is_craft(household.secondary_activity):
@@ -231,6 +232,10 @@ static func work_day(city: City) -> void:
 			var primary: float = city.get_work_time_factor(holding)
 			practice[BuildingTiers.get_base_type(holding.type)] = primary
 			influence.primary_share_days += primary
+		# What it picks up at the work of the family that feeds it (HiredHands).
+		var hired_at: String = HiredHands.get_trade(city, household)
+		if hired_at != "":
+			practice[hired_at] = float(practice.get(hired_at, 0.0)) + EconomyBalance.HIRED_SHARE
 		var craft_share: float = float(influence._craft_today.get(household.id, 0.0))
 		if craft_share > 0.0:
 			var craft: String = household.secondary_activity

@@ -30,4 +30,32 @@ The careful player levies families' goods 40 to 90 times, sends 60 to 120 carts 
 
 Worlds 1, 2, 5, 6 and 7, eight years, with the town's mood on: the careful trade player as it is, without levies, without carts, without asking families for work, without keeping families at their work, with the usual share for the community instead of the small one it sets (a fifth, where a town left alone keeps three fifths), with an ordinary wagon load, and the town left alone. One arm is the culprit if taking its lever away brings the middle world at least half way back to the town left alone. These worlds were picked because leading lost there, so the gap will look larger here than on fresh ones; the fix is judged on new worlds.
 
+Result, people in the whole realm at year 8 (first town in brackets):
+
+| World | 1 | 2 | 5 | 6 | 7 |
+|---|---|---|---|---|---|
+| The player as it is | 14 (14) | 9 (9) | 69 (26) | 12 (12) | 92 (25) |
+| Without levies | 33 (33) | 57 (16) | 32 (32) | 0 | 164 (27) |
+| Without carts | 9 (9) | 45 (19) | 21 (21) | 0 | 35 (23) |
+| Without asking for work | 0 | 26 (16) | 10 (10) | 5 (5) | 16 (16) |
+| **With the usual common share** | **102 (32)** | **36 (25)** | **119 (24)** | **76 (28)** | **305 (71)** |
+| Left alone | 37 (37) | 30 (30) | 91 (91) | 49 (49) | 70 (70) |
+
+**The small common share does it**, and nothing else comes near. Carts and asking for work help. (The last two arms were stopped once this was plain.) A year-by-year trace of worlds 2 and 6 gave the reasons a town of private households couldn't live:
+
+1. **A family with nothing to sell starved beside full larders.** The town held 73 to 235 days of food; the common store held almost none. The hunger trace of 2026-12-26 had said the same of over half of all hungry days (`HUNGRY_FAMILIES.md`).
+2. **The game took an empty common table for a famine.** It is the normal state of a town whose families feed themselves, yet it cut the town's draw on newcomers by 40 points of about 60, and one hungry family was enough to shut the gate.
+3. **The player levied it again and again**, since that store always looked short: over 200 points of trust lost in two years, in a town of eight families.
+
+What was built: hungry families work half the day for a family with food, and eat from its store (`HiredHands`); with the living market on, a town is hungry when more than 15% of its families go without, not when its common table is bare; a call for food asks for what the hungry need; and the scripted ruler stops levying once the town grumbles. In the same two towns at year 3: 56 and 40 people, where there had been 16 and 24 to 33.
+
+## 3. The fix, on worlds not used before (2026-12-26)
+
+Worlds 13 to 24, eight years, `--site=any`, everything above on, three ways: with care, carelessly, left alone.
+
+**One mark changes, and why.** A player who sends families to found a second town has fewer in the first, so counting the first town alone calls growth a loss. The comparison is now of all the people the player leads. Marks:
+- played with care, somebody alive at year 8 in at least 10 of 12;
+- left alone, fewer people in at least 9 of 12, and half as many or fewer in the middle world;
+- carelessly, fewer than with care in at least 8 of 12 and in the middle world. (It was "no better than left alone". Line 3 says careless play is worse still, so this is a step toward that and not the whole of it; the whole is judged in worlds 101 to 160.)
+
 Result: running.

@@ -55,7 +55,9 @@ static func get_want(city: City, good: String) -> int:
 			need = float(int(city.influence.get_protected_reserve().get("tools", 0)))
 		"food":
 			if count_hungry(city) > 0:
-				need = get_eating(city) * float(EconomyBalance.CALL_FOOD_DAYS)
+				# For those who go hungry, where families otherwise supply themselves.
+				var eating: float = get_eating(city) if not city.live_market else city.households.reduce(func(sum: float, h: Household) -> float: return sum + (HouseholdEconomy.get_daily_need(h) if h.short_days_this_month > 0 else 0.0), 0.0)
+				need = eating * float(EconomyBalance.CALL_FOOD_DAYS)
 	return maxi(0, int(ceil(need)) - TownLedger.get_community(city, good))
 
 static func get_toolmakers_wood(city: City) -> float:

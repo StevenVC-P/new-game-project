@@ -138,7 +138,15 @@ static func feed_from_table(city: City, from_store: Dictionary) -> void:
 			city.influence.household_short_days += 1
 	if drawn_from_reserve > 0.0:
 		city.consume_need_bucket(GoodsNeedBucketHelper.BUCKET_FOOD, int(ceil(drawn_from_reserve - 0.000001)))
+	# Where families supply each other (the living market), an empty table is no famine: the town is short when a real
+	# part of its families goes without.
+	if city.live_market:
+		town_short = is_town_hungry(city, city.households.filter(func(household: Household) -> bool: return household.short_today).size())
 	city.resources["food_shortage"] = town_short
+
+# Whether so many families going without make a hungry town, as its people and newcomers see it.
+static func is_town_hungry(city: City, families: int) -> bool:
+	return float(families) > EconomyBalance.TOWN_HUNGRY_PART * city.households.size()
 
 # What a family holds of its own food it could give on a hungry day: beyond its own month.
 static func get_spare_food(household: Household) -> float:

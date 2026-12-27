@@ -356,6 +356,9 @@ static func hear_the_families(city: City, style: Dictionary, note: Callable) -> 
 static func call_on_stores(city: City, style: Dictionary, note: Callable) -> void:
 	var good: String = CommonCall.find(city)
 	var how: String = str(style.get("food_call" if good == "food" else "call", ""))
+	# No sensible ruler levies a town that is already grumbling over it.
+	if how == CommonCall.LEVY and TownMood.get_stage(city) > TownMood.CALM:
+		how = CommonCall.ASK if good == "food" else CommonCall.BUY
 	if good != "" and how != "" and CommonCall.answer(city, good, how) > 0:
 		note.call("call_%s_%s" % [good, how])
 

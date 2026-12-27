@@ -129,6 +129,8 @@ var weather: Dictionary = {}
 var mood: Dictionary = {}
 # Who owns the workshops, and the town's way of holding them (TownTenure): empty while it is off.
 var tenure: Dictionary = {}
+# Hungry families working for others' food (HiredHands): empty while it is off.
+var hired: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -1800,6 +1802,8 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= ProductLines.get_gear_factor(self, building)
 	# One of the family away with its cart (FamilyCarts).
 	family_output *= FamilyCarts.get_hands_left(self, household)
+	# Families it feeds for their work (HiredHands; 1 off).
+	family_output *= HiredHands.get_output_factor(self, household)
 	# A family called up to the militia leaves its work until the band is dealt with.
 	if defense.is_called_up(building.assigned_household_id):
 		family_output = 0.0
@@ -1816,6 +1820,8 @@ func get_work_time_factor(building: Building) -> float:
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
 	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
 	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
+	# And the half day a family works for another's food (HiredHands).
+	search += HiredHands.get_share_of(self, building.assigned_household_id)
 	return maxf(0.0, 1.0 - logistics.get_travel_share(building) - spare - secondary - water - search)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.

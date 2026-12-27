@@ -32,6 +32,8 @@ var temper: String = ""
 var turn: String = ""
 var company: int = -1
 var without: PackedStringArray = []
+var moves_were: Dictionary = {}
+var kept_out: Dictionary = {}
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -183,6 +185,10 @@ func live(world_seed: int) -> void:
 			by_season.append([pauses_this_season, acts_this_season])
 			pauses_this_season = 0
 			acts_this_season = 0
+		if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 2:
+			for town: City in towns:
+				if not town.households.is_empty():
+					watch_the_gate(town)
 		if style_name != "":
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
@@ -212,12 +218,38 @@ func count_people() -> int:
 func report(year: int, world_seed: int) -> void:
 	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
-		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town)})
+		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	hungry_days = 0
 	family_days = 0
 	day_ms = 0.0
 	slowest_ms = 0.0
+
+# Who came, left, was turned away, was born and died this year, and what kept newcomers out each month.
+func take_moves(town: City) -> Dictionary:
+	var now: Dictionary = {"came": int(town.resources.get("arrived_households", 0)), "left": int(town.resources.get("departed_households", 0)), "turned_away": int(town.resources.get("turned_away_households", 0)), "died_of_want": town.hardship_deaths.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)}
+	var was: Dictionary = moves_were.get(town, {})
+	moves_were[town] = now
+	var moves: Dictionary = {}
+	for key: String in now:
+		if int(now[key]) != int(was.get(key, 0)):
+			moves[key] = int(now[key]) - int(was.get(key, 0))
+	moves["kept_out"] = kept_out.get(town, {})
+	# What a newcomer hears of the town, and what has cost its leaders most trust.
+	moves["draw"] = {"needs_unmet": town.soft_need_results.keys().filter(func(need: String) -> bool: return town.soft_need_results[need] is Dictionary and str(town.soft_need_results[need].get("status", "")) == "unmet"), "content": town.households.filter(func(h: Household) -> bool: return h.contentment > 0).size(), "homes": HomeLadder.get_attraction(town)}
+	var causes: Dictionary = town.social.trust_by_source
+	var worst: Array = causes.keys()
+	worst.sort_custom(func(a: String, b: String) -> bool: return float(causes[a]) < float(causes[b]))
+	moves["trust"] = worst.slice(0, 4).map(func(cause: String) -> String: return "%s %.1f" % [cause, float(causes[cause])])
+	kept_out.erase(town)
+	return moves
+
+func watch_the_gate(town: City) -> void:
+	var tally: Dictionary = kept_out.get(town, {})
+	var why: String = HouseholdMigration.get_arrival_blocker(town)
+	why = why if why != "" else "open_%d" % (HouseholdMigration.get_attractiveness(town) / 10 * 10)
+	tally[why] = int(tally.get(why, 0)) + 1
+	kept_out[town] = tally
 
 func count_trades(town: City) -> int:
 	var kinds: Dictionary = {}

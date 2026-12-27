@@ -256,7 +256,8 @@ static func count_short_families(city) -> int:
 # their own; and the production test counts the newcomer's hands, and passes anyway while what the
 # town holds carries its shortfall and the newcomer to its first harvest.
 static func get_hunger_blocker(city, family_size: int) -> String:
-	if maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city)) > 0:
+	var short: int = maxi(int(city.resources.get(FAMILIES_SHORT_KEY, 0)), count_short_families(city))
+	if TownCommons.is_town_hungry(city, short) if city.live_market else short > 0:
 		return BLOCKER_FOOD_SHORTAGE
 	var people: int = city.get_total_population()
 	var eats_now: int = city.get_food_consumption_for_population(people)
