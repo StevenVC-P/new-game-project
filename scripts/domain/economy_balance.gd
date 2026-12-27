@@ -2937,7 +2937,9 @@ const WORLD_POOR_YEAR: float = 0.08
 # The most a region's climate swings its crop over a century or two, either way.
 const WORLD_CLIMATE: float = 0.38
 # Who leaves in a year for a greater town near by, with a good road to it.
-const WORLD_CITY_DRAWS: float = 0.009
+const WORLD_CITY_DRAWS: float = 0.024
+# How much further from what its people eat a town's land may be, either way, where the roads or the sea are good.
+const WORLD_LANDS_APART: float = 0.25
 # What a town's trades add to what it can live on, how they grow in a good year for each neighbour to sell to, and fall.
 const WORLD_CRAFT_FEEDS: float = 0.5
 const WORLD_CRAFT_GROWS: float = 0.012
@@ -2945,6 +2947,9 @@ const WORLD_CRAFT_FALLS: float = 0.04
 # The part of its spare food a town sells.
 const WORLD_SELLS: float = 0.7
 const WORLD_GROWTH: float = 0.013
+# The part of a harvest a farm town sends away before its people grow on it, and the trades at which a town owes none.
+const WORLD_FARMS_OWE: float = 0.2
+const WORLD_LIVES_BY_CRAFT: float = 0.3
 # For each part of its food a town lacks: who dies, who leaves. Told from this much short.
 const WORLD_HUNGER_KILLS: float = 0.25
 const WORLD_HUNGER_MOVES: float = 0.6
@@ -3070,3 +3075,33 @@ const STALLS_NEED: float = 0.4
 const STALLS_KEEPS_DAYS: int = 1800
 # A crown set on empty land: how much likelier it is to settle in a good year, and how much more it may hold.
 const AIM_SETTLES: float = 2.0
+
+# --- What is said of a town (GoodName; docs/M1_BALANCE.md, section 13) -------------------------------------------
+# Out of 100. A new town is a rumour; at 30 nobody sets out for it, and each point above that is a fifth of a family a
+# year, so a middling town draws seven, about what every town drew before, and one people tell their children of twelve.
+const NAME_AT_FIRST: float = 45.0
+const NAME_BASE: float = 35.0
+const NAME_NOBODY_COMES: float = 30.0
+const NAME_FAMILIES_A_YEAR: float = 0.2
+const NAME_FULL_ROADS: float = 1.4
+# The part of the way it moves in a month toward what the town deserves: up slowly, down fast.
+const NAME_RISES: float = 0.08
+const NAME_FALLS: float = 0.33
+# For each step of its families' mean trust in the leaders, up to three either way.
+const NAME_TRUST: float = 7.0
+const NAME_TRUST_MOST: float = 3.0
+# Where every home is established; twice this where every home is prosperous (HomeLadder).
+const NAME_HOMES: float = 12.0
+# Where every family went short of food in the month; and a full year's third in store.
+const NAME_SHORT: float = 80.0
+const NAME_STORES: float = 8.0
+const NAME_STORES_DAYS: float = 120.0
+const NAME_SOLDIERS: float = 15.0
+# Told the same month: one death of want in a town of a hundred, one family in a hundred leaving, one turned away.
+const NAME_A_DEATH: float = 400.0
+const NAME_A_LEAVING: float = 60.0
+const NAME_A_REFUSAL: float = 1.0
+# How a name bears on those who come to a city's quarters.
+const NAME_MIDDLING: float = 62.0
+const NAME_FACTOR_LEAST: float = 0.1
+const NAME_FACTOR_MOST: float = 1.6

@@ -29,6 +29,8 @@ The lesson meant: the forest is lost by nobody in particular, one family's cartl
 
 At each year's end the Overview tells what the year came to (`YearTale`; `no_year_tale` turns it off): who fed the town and whose hands it could least spare, by name and share; how much of the near woods still stands; what the player's decisions were and the biggest reason trust moved; how much of the stores is the community's to use; and one closing line. Every figure is counted from the simulation, and it changes nothing. Past years stay under "Years past".
 
+**Years have names** (`YearNames`, 2026-12-27). A year is remembered by the heaviest thing that happened in it: the year of the fire, the year the wagons left, the hungry year. What weighs heaviest depends on the town: each kind of event counts up to 0.6 more where every family holds something it touches, so soldiers remember the raid and merchants the first wagons of the same year. No name is given twice, and a year in which nothing stands out has none. The name and its picture (`assets/scenes/`) stand on the year's card, in the years past, and in the realm's telling. Nothing in the town is changed by it.
+
 ## Results
 
 **Tuning towns** (starts 0–3 on five kinds of land, in a nation, 5e3c7f1, one run each; all four arms buy on calls and send wagons):

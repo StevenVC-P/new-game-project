@@ -341,3 +341,49 @@ A drought halves the fields for one season. Against half a year's food it can't 
 - After a failed rising, half the army stays two years at the town's cost, nobody can rise while it does, and families trust the leaders less: those who hold with order most, those who would rather lose free least. The card says so before the player chooses (`scripts/domain/lost_war.gd`).
 
 **The mark, set before any run:** worlds 209 to 232, unused, trade road, best site, eight years, the same three players. It passes if careful has at least a quarter more people than careless in the middle world, with no more worlds dead, and if the careful player's towns live in at least 22 of 24. Hunger and deaths are reported beside it. If hunger in careful towns more than doubles from 1.25%, the rot is too fast whatever the rest says.
+
+**The result: missed.** All 72 games at eab77aa ran. In the middle world:
+
+| | Careful | Careless | Left alone |
+|---|---|---|---|
+| People | 292 | 290 | 107 |
+| Towns, mean | 7.8 | 6.1 | 1 |
+| Family-days hungry, mean | 0.65% | 1.41% | 2.38% |
+| Trust in the leaders, mean | 1.09 | 1.36 | 0.19 |
+
+Careful was the bigger of the two in 12 of 24 worlds, which is a coin toss. No world died, all 24 careful towns lived, and hunger in careful towns halved instead of doubling, so the rot isn't too fast. Two fixes had now failed the same check, so the next step was the premise and not a third fix.
+
+## 13. Newcomers came at the same rate to every town (2026-12-27)
+
+**The premise both fixes shared:** a better-led town grows faster once bad leading costs something. It couldn't. The founders' town held 8 or 9 families after a year, 16 after four and 27 after eight, whoever led it. Newcomers came out of a pool of five families that gained one every four months, for every town alike, and at most one arrived a month. A led town used them up: in about a third of its months the pool was empty. What a leader did well had nowhere to show.
+
+**Changed, in the whole world only:** a town has a name in the region (`scripts/domain/good_name.gd`), out of 100, and it decides how many families set out for it.
+- What a town deserves comes from what is already true of it: trust in its leaders, how its homes live, families short of food, the kind of people it draws, rare crafts, an oath kept for years, food put by, foreign soldiers in its houses.
+- It moves up by a twelfth of the way each month and down by a third. People dead of want, families leaving and families turned away are told of the same month.
+- At 45, where a town starts, three families a year set out; at 62, six, about what came before; at 90, twelve. Below 30 nobody does, and a card says so and why. More than one may arrive in a month.
+- The same name bears on who comes to a city's quarters.
+
+**The scripted leaders:** one who would levy now asks first when asking would bring a quarter of what is wanted. The careful merchant lord levied wood about five times a game, which is why it was trusted less than the careless one, who never did.
+
+**First look, on used worlds 161 to 172.** On the best of ten sites, as in every measure above, led towns grew two thirds larger than before (506 people against 292), and careful was still level with careless: 506 against 496 in the middle world, bigger in 7 of 12. That was a third failure of the same check, so the next premise was tested: *the best site of ten is a fair place to judge care.* It isn't. Such a town holds four to six months of food whoever leads it, and there is nothing for care to prevent. On the first land that isn't deadly, which is what line 3 asks about, careful had 709 people against 480, was bigger in 8 of 12, and its families were hungry half as often (1.03% of days against 2.19%). In the same step a town's homes began to count by how the average one lives; before, any town with six established homes had full marks.
+
+**The mark, set before any run:** worlds 251 to 274, unused, trade road, eight years, **the first site that isn't deadly** (`--site=any`), the same three players. It passes if
+1. careful has at least a quarter more people than careless in the middle world, and is the bigger of the two in at least 16 of 24;
+2. the careful player's first town lives in at least 22 of 24;
+3. the town left alone is smaller than the careful realm in at least 22 of 24.
+
+Hunger, deaths and trust are reported beside it. Easy land staying easy is allowed: land is never made fair.
+
+**The result: passed, all three.** 72 games at 8c381e3. In the middle world:
+
+| | Careful | Careless | Left alone |
+|---|---|---|---|
+| People | 734 | 485 | 112 |
+| Towns, mean | 15.4 | 7.9 | 1 |
+| Family-days hungry, mean | 0.50% | 2.74% | 2.42% |
+
+1. Careful is 51% ahead (the mark: 25%) and bigger in 22 of 24 (the mark: 16).
+2. Every careful first town lived.
+3. The town left alone was the smaller in 23 of 24. In world 259, a poor site, it had 48 people against the careful player's 37.
+
+**What this doesn't show.** Line 3 also says careless play is "worse still", which can be read as worse than no leader. It isn't: a careless realm was bigger than the town left alone in 21 of 24, because even a careless leader founds other towns. Its first town was the smaller in only 8 of 24, though its families went hungry slightly more. And these are eight-year games on one road; the line asks for ten years on 60 sites (worlds 101 to 160, still untouched).

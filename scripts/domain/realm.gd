@@ -282,4 +282,7 @@ static func describe_town(city: City) -> String:
 		parts.append("kept by " + FamilyNames.get_full(city, keeper))
 	if is_held(city):
 		parts.append(describe_bond(city))
+	# Only a name worth a look: most towns are neither shunned nor sought.
+	if GoodName.is_on(city) and GoodName.get_said(city) < EconomyBalance.NAME_NOBODY_COMES:
+		parts.append("people are warned off it")
 	return "%s: %s" % [city.name, ", ".join(parts)]

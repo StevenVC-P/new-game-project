@@ -44,3 +44,20 @@ With rulers and new towns, the same three worlds had 7 to 27 weddings, 1 to 7 in
 
 - In a war, land changes hands a whole region at a time, with the towns on it. A front of single towns would need the player to run many small sieges, and the choice that matters (which land is worth its price) is already the region's.
 - A town the player holds is always lived in full. It becomes a record only when it is let go, and taking it back is a new offer.
+
+## The hundred-year check (line 8)
+
+`tests/sim/world_century.gd`: 24 worlds never looked at (301 to 324), a hundred years each with no player. **Marks, set before the first run:**
+1. *Grow and fail:* in at least 20 of 24 worlds, a tenth of the towns have grown by a quarter and a tenth have shrunk by one.
+2. *For a reason:* towns are given up in at least 20 of 24, and at least nine in ten of those had hunger, fever or war in the fifteen years before.
+3. *Change hands:* land changes crowns at least three times in at least 20 of 24, never without an entry in the world's record.
+4. *Trade:* in at least 20 of 24, a tenth of towns or more eat by trade in a year (over a tenth of their food comes from elsewhere).
+5. *Steady:* every world ends with between half and three times the people it began with.
+
+A town the player takes keeping its people and goods exactly is a rules test (`tests/taken_town_validation.gd`).
+
+**First run, worlds 301 to 324 (2026-12-27): three marks of five.** Towns were given up in all 24 worlds, 292 of 294 with hunger, fever or war behind them; land changed hands 30 to 86 times in each, always on the record; and every world ended with 0.9 to 1.4 times its people. Missed: a tenth of the towns had shrunk in only 6 worlds of 24, and about 4% of towns ate by trade, not 10%.
+
+**Changed since:** a place with good roads or a harbour may now live on land a quarter poorer or richer than its people need, and the young go to the greater towns faster. Judged again on worlds 331 to 354 with the same marks, a tenth had shrunk in 16 of 24. Then farm towns were made to owe a fifth of the harvest away before they grow on it, and on worlds 355 to 378 it was 22 of 24. **Four marks of five hold:** towns given up in 24 of 24 (236 of 248 with a hardship behind them), land changing hands on the record in 24, a steady people in 24.
+
+**Trade is still small, and five attempts didn't move it** (poorer and richer land, a stronger pull to the city, trades that conjure less food, cities that keep drawing until they are short, farm towns that owe grain). A town that can't feed itself shrinks to its land instead of living off its neighbours, and a town with grain to spare grows until it eats it. Cities that live by others' grain need a different model of who farms, not another number.

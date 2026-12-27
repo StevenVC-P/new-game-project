@@ -63,7 +63,11 @@ static func begin(world: WorldMapData, state: Dictionary) -> void:
 		var people: float = float(founding[settlement.id])
 		# A great city never fed itself: it lives by what its trades bring in.
 		feeds *= 0.82 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 1.0
-		var luck: float = lerpf(0.92, 1.12, float(posmod(hash([world.world_seed, settlement.id, "land"]), 1000)) / 999.0)
+		# A place goods come to easily needn't be where the bread grows: some live on poor ground by what is carted in, and
+		# others have it to sell. Where the roads are bad a town is as big as its land.
+		var ease: float = (get_links(world)[settlement.id] as Dictionary).values().reduce(func(most: float, link: float) -> float: return maxf(most, link), 0.0)
+		var apart: float = EconomyBalance.WORLD_LANDS_APART * clampf(ease / 0.6, 0.0, 1.0)
+		var luck: float = lerpf(0.92 - apart, 1.12 + apart, float(posmod(hash([world.world_seed, settlement.id, "land"]), 1000)) / 999.0)
 		state["towns"][settlement.id] = {"people": people, "land": people * feeds * luck, "craft": 0.45 if people >= EconomyBalance.TRADE_CITY_PEOPLE else 0.2, "folk": {WorldPeoples.get_of_region(world, region.id): 1.0}, "food": 1.0, "empty": -1, "peak": people, "name": settlement.name, "at": settlement.position, "region": region.id, "port": settlement.is_port}
 
 # How well a place feeds people, against a plain with no river.
@@ -220,7 +224,10 @@ static func live_town(state: Dictionary, id: int, year: int, fought: float, rng:
 	# Trades grow in peace among neighbours to sell to, and come apart in war and want.
 	var craft: float = float(town["craft"])
 	craft += EconomyBalance.WORLD_CRAFT_GROWS * minf(3.0, 1.0 + float(town["partners"])) * (float(town["reach"]) - craft) if food >= 1.0 and fought <= 0.0 else -EconomyBalance.WORLD_CRAFT_FALLS * (craft if food >= 0.9 else craft * 2.0)
-	var people: float = before * (1.0 + EconomyBalance.WORLD_GROWTH * clampf((food - 0.92) / 0.16, 0.0, 1.0))
+	# Those who live by the plough owe part of the harvest away, in rent and for iron and salt, before there is bread for one
+	# child more. So farm towns keep grain to sell, and those who live by their trades can grow on it.
+	var owed: float = EconomyBalance.WORLD_FARMS_OWE * (1.0 - clampf(craft / EconomyBalance.WORLD_LIVES_BY_CRAFT, 0.0, 1.0))
+	var people: float = before * (1.0 + EconomyBalance.WORLD_GROWTH * clampf((food - 0.92 - owed) / 0.16, 0.0, 1.0))
 	town["leaving"] = 0.0
 	if food < 0.95:
 		var short: float = 0.95 - food

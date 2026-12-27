@@ -536,6 +536,9 @@ static func get_call(city: City, style: Dictionary, good: String) -> String:
 	# No sensible ruler levies a town that is already grumbling over it.
 	if how == CommonCall.LEVY and TownMood.get_stage(city) > TownMood.CALM:
 		how = CommonCall.ASK if good == "food" else CommonCall.BUY
+	# Nor takes what most would give for the asking: a levy costs trust, and trust is what brings families here (GoodName).
+	if how == CommonCall.LEVY and int(CommonCall.get_forecast(city, good, CommonCall.ASK)["units"]) >= ceili(CommonCall.get_want(city, good) * EconomyBalance.LEADER_ASK_ENOUGH):
+		how = CommonCall.ASK
 	if how == CommonCall.BUY and int(CommonCall.get_forecast(city, good, how)["units"]) <= 0:
 		how = CommonCall.ASK
 	# Those who have it won't give, and others starve beside a full store: it is taken, whatever the town swore about it.

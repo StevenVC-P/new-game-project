@@ -1052,7 +1052,7 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 				defining.append(CultureValues.get_display_name(value_id))
 			var lines: Array = [
 				"%d people, %s." % [household.total_population, household.family_trade],
-				"They %shold to %s." % ["came %s, and " % WorldTowns.get_origin(city, household) if WorldTowns.get_origin(city, household) != "" else "", ", ".join(defining) if not defining.is_empty() else "the ways of the region"],
+				"They %shold to %s." % ["came %s, and " % WorldTowns.get_origin(city, household) if WorldTowns.get_origin(city, household) != "" else "", ", ".join(defining) if not defining.is_empty() else "the ways of the region"] + GoodName.get_heard(city, household.id),
 				"Food lasts %d days with them to feed, %d without. %s thinking of leaving; %s empty." % [floori(float(reading["food_days"])), floori(float(reading["food_days"]) * float(city.get_total_population()) / maxf(1.0, float(city.get_total_population() - household.total_population))), plural(int(reading["leaving"]), "family is", "families are"), plural(int(reading["empty_houses"]), "house stands", "houses stand")]]
 			lines.append(get_table_line(city))
 			var ground: String = OpenFields.get_line(city, household)
