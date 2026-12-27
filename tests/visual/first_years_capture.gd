@@ -36,12 +36,17 @@ func run() -> void:
 	var town: City = main.cities[main.selected_city_index]
 	for day in range(3):
 		main.run_simulation_day()
+	await show("0_arrive", "overview", 1)
+	main.apply_city_action({"action": "guide", "do": "next", "step": "arrive"})
 	await show("1_charter", "overview", 2)
 	for id: String in TownCharter.get_offers(town).slice(0, 2):
 		main.apply_city_action({"action": "charter", "do": "choose", "aim": id})
 	await show("2_chosen", "overview", 1)
 	main.apply_city_action({"action": "charter", "do": "swear"})
-	for day in range(150):
+	for day in range(5):
+		main.run_simulation_day()
+	await show("2_families", "overview", 1)
+	for day in range(145):
 		main.run_simulation_day()
 	await show("3_summer", "overview", 2)
 	for day in range(300):

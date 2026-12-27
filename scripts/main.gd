@@ -1345,6 +1345,9 @@ func found_player_city_at_pending_site() -> bool:
 	# player builds what the town holds in common. "--builder" founds a town under the retired builder
 	# rules, for development and tests (docs/archive/BUILDER_DIRECTION.md); the menu no longer offers them.
 	var lead: bool = (families_lead_by_default or OS.get_cmdline_user_args().has("--families-lead") or OS.get_cmdline_args().has("--families-lead")) and not OS.get_cmdline_user_args().has("--builder")
+	# A player's first town has a founder at their elbow through its first year.
+	if lead and whole_world and not has_player_city():
+		FirstYearGuide.turn_on(founded_city)
 	cities.append(founded_city)
 	set_families_lead(founded_city, lead)
 	founded_city.influence.town_view = TownInfluence.PLAYED_VIEW
@@ -1542,6 +1545,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonFields.act(city, option_data)
 	elif action == "mood":
 		TownMood.act(city, option_data)
+	elif action == "guide":
+		FirstYearGuide.act(city, option_data)
 	elif action == "charter":
 		TownCharter.act(city, option_data)
 	elif action == "tenure":

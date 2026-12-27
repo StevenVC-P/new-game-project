@@ -81,8 +81,9 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 	var brief: String = HouseholdCharacter.describe_briefly(household)
 	if brief != "":
 		muted.append(sentence(brief))
-	if household.initiative_note != "" and not focused and FamilyDevelopment.is_note_current(city, household, household.initiative_note):
-		muted.append("Why: " + household.initiative_note)
+	# In the list a family is its work, the one thing that presses on it, and its temper; the rest opens with a click.
+	if not focused:
+		lines = [lines[0], get_pressing(city, household, wants)]
 	var card: Dictionary = {"kind": "card", "title": city.get_household_label(household.id), "tag": "%d %s" % [household.total_population, "person" if household.total_population == 1 else "people"], "lines": lines, "muted": muted, "selected": focused, "action": {"action": "focus_household", "household": household.id}}
 	if tone != "":
 		card["tone"] = tone
@@ -91,6 +92,18 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		card["buttons"] = get_detail_buttons(city, household)
 		card["columns"] = 2
 	return card
+
+# The one thing to know about a family today.
+static func get_pressing(city: City, household: Household, wants: String) -> String:
+	if HouseholdMigration.is_considering_departure(household):
+		return "Thinking of leaving: its hardship is near what it will endure"
+	if household.housing_status == Household.RESIDENCE_UNSHELTERED or FamilyDevelopment.is_home_site_blocked(city, household):
+		return "Home: " + describe_home(city, household)
+	if wants != "":
+		return "Wants " + wants
+	if HomeLadder.is_on(city):
+		return HomeLadder.describe(household)
+	return "Content" if household.contentment > 0 else "Home: " + describe_home(city, household)
 
 static func sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)

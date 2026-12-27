@@ -133,6 +133,8 @@ var tenure: Dictionary = {}
 var hired: Dictionary = {}
 # What the town swore it was for, and how it has kept to it (TownCharter): empty while it is off.
 var charter: Dictionary = {}
+# What the first-year guide has shown and been told (FirstYearGuide): empty in a town that has none. Nothing in the town reads it.
+var guide: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -1178,6 +1180,7 @@ func tick():
 	defense.advance_day()
 	settlement.advance_day()
 	TownCharter.advance_day(self)
+	FirstYearGuide.advance_day(self)
 	YearTale.advance_day(self)
 
 	resolve_soft_needs()

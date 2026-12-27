@@ -116,6 +116,8 @@ func get_tabs() -> Array[Dictionary]:
 	return tabs
 
 func show_tab(id: String) -> void:
+	if context.get("city") != null:
+		FirstYearGuide.note_page(context["city"], id)
 	if get_tab_index(id) < 0 or id == tab:
 		return
 	tab = id
@@ -353,6 +355,10 @@ func draw_header() -> void:
 		var rect: Rect2 = get_tab_rect(index)
 		var id: String = get_tabs()[index]["id"]
 		var active: bool = id == tab
+		# Where the first year's guide would send the player next.
+		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
+			draw_rect(rect.grow(-3.0), Color(SP.tone_color(SP.TONE_GOOD), 0.18))
+			draw_rect(rect.grow(-3.0), SP.tone_color(SP.TONE_GOOD), false, 1.5)
 		if rect.has_point(hover) and not active:
 			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.04))
 		var title: String = get_tabs()[index]["title"]

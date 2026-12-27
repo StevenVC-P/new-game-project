@@ -16,6 +16,9 @@ static func build(context: Dictionary) -> Array:
 	var city: City = context["city"]
 	var blocks: Array = []
 	blocks.append(get_stage_card(city))
+	var guide: Dictionary = FirstYearGuide.get_card(city)
+	if not guide.is_empty():
+		blocks.append(guide.merged({"tone": SP.TONE_GOOD}))
 	var tale: Dictionary = YearTale.get_card(city)
 	if not tale.is_empty():
 		blocks.append(SidebarDecisions.shape({"kind": "card", "title": tale["title"], "tag": "the year", "lines": tale["lines"], "buttons": tale["buttons"]}, "The rest of the year"))
