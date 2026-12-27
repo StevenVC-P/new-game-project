@@ -11,7 +11,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 - **M1, a town worth leading:** built. The balance measures are in `docs/M1_BALANCE.md`. Section 6 traced the towns that die to their tools running out, and a workplace without tools now makes do at 0.6 of its pace (`City.makes_do`); section 7 holds the marks that measure has to meet. The final check is on worlds 101 to 160, not used yet.
 - **M2, the first hour:** built, bar the seams on the regional map and a blind play. Nobody has listened to the sound.
 - **M3, quarters:** built (`docs/CITY_QUARTERS.md`). A town past 24 families whose couples find no home may open a side; from there it can grow to a great city, drawn on the map. Families of note rise out of the quarters by name (`QuarterHouses`).
-- **M4, cities:** laws, fire, fever, great works, inheritance and debts between families are in the game (`docs/LAWS.md`). Left: signs of fire on the map, campaigns that make laws by world view.
+- **M4, cities:** laws, fire, fever, great works, inheritance and debts between families are in the game (`docs/LAWS.md`). Keepers and scripted players make laws by what they believe, and a burnt quarter shows on the map. Left: city market effects checked in play.
 - **Line 9, smoothness:** the day is lived in parts a few milliseconds long (`docs/ARCHITECTURE.md`, "The day runs in parts"). Normal speed is smooth; ten times speed still has frames over 50 ms. The exported build is not measured yet.
 - A bare `City.new()` still has none of the whole world, so the pinned reference towns hold. A test that founds through `main.gd` gets the whole game unless it sets `main.whole_world = false`.
 

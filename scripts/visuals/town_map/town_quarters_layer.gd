@@ -21,6 +21,7 @@ const FRAME_MSEC: int = 5
 const NAME_SIZE: int = 15
 const WALKER_UNITS: float = 2.2
 const COLOR_SOOT: Color = Color(0.13, 0.10, 0.08)
+const COLOR_ASH: Color = Color(0.34, 0.31, 0.28)
 const COLOR_SMOKE: Color = Color(0.42, 0.40, 0.38)
 const COLOR_FEVER: Color = Color(0.62, 0.12, 0.10)
 
@@ -32,6 +33,7 @@ var names: TownFeatureLayer.Canvas = null
 var great_works: TownFeatureLayer.Canvas = null
 # What was last drawn that the plan doesn't carry: how far up each great work is, and which quarters are ill.
 var shown_state: int = 0
+static var _soft: GradientTexture2D = null
 var sprites: MultiMeshInstance2D = null
 var people: MultiMeshInstance2D = null
 var walker_material: ShaderMaterial = null
@@ -308,21 +310,34 @@ func paint_fires(canvas: CanvasItem) -> void:
 		rng.seed = hash([int(quarter["id"]), int(burnt["day"])])
 		var reach: float = maxf(2.0, float(shown_plan.edges[index]) * sqrt(float(burnt["share"])))
 		var middle: Vector2 = shown_plan.centers[index] + Vector2.from_angle(rng.randf() * TAU) * maxf(0.0, float(shown_plan.edges[index]) * 0.55 - reach * 0.5)
-		for _patch: int in 14:
-			var at: Vector2 = (middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.8) * unit
-			canvas.draw_circle(at, reach * unit * rng.randf_range(0.18, 0.4), Color(COLOR_SOOT, 0.22 * scar))
-		for _home: int in clampi(int(burnt["homes"]), 3, 40):
-			var corner: Vector2 = (middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.85) * unit
-			var turn: float = rng.randf_range(-0.3, 0.3)
-			for post: int in 4:
-				var foot: Vector2 = corner + (Vector2(post % 2, post / 2) * unit * 0.5).rotated(turn)
-				canvas.draw_line(foot, foot - Vector2(0.0, unit * rng.randf_range(0.08, 0.3)), Color(COLOR_SOOT, minf(1.0, 0.3 + scar)), unit * 0.07)
+		for _patch: int in 26:
+			var at: Vector2 = middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.75
+			blot(canvas, at * unit, reach * unit * rng.randf_range(0.35, 0.65), Color(COLOR_SOOT, 0.2 * scar))
+		for _home: int in clampi(int(burnt["homes"]) / 2, 3, 60):
+			var plot: Vector2 = (middle + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf()) * 0.85) * unit
+			canvas.draw_set_transform(plot, rng.randf_range(-0.2, 0.2))
+			canvas.draw_rect(Rect2(Vector2(-0.34, -0.2) * unit, Vector2(0.68, 0.4) * unit), Color(COLOR_SOOT, 0.35 + 0.5 * scar))
+			canvas.draw_rect(Rect2(Vector2(-0.26, -0.13) * unit, Vector2(0.52, 0.26) * unit), Color(COLOR_ASH, 0.5 * scar))
+			canvas.draw_line(Vector2(-0.2, 0.14) * unit, Vector2(0.24, -0.1) * unit, Color(COLOR_SOOT, 0.9), unit * 0.06)
+			canvas.draw_set_transform(Vector2.ZERO)
 		if QuarterTroubles.is_smoking(view.city, quarter):
-			for _plume: int in 5:
-				var from: Vector2 = (middle + Vector2.from_angle(rng.randf() * TAU) * reach * 0.6 * rng.randf()) * unit
-				for puff: int in 9:
-					var up: float = float(puff) / 8.0
-					canvas.draw_circle(from + Vector2(up * up * reach * 0.8 + sin(up * 7.0 + from.x) * 0.25, -up * reach * 1.4) * unit, unit * lerpf(0.35, reach * 0.35, up), Color(COLOR_SMOKE, 0.34 * (1.0 - up * 0.85)))
+			for _plume: int in 4:
+				var from: Vector2 = middle + Vector2.from_angle(rng.randf() * TAU) * reach * 0.6 * rng.randf()
+				for puff: int in 16:
+					var up: float = float(puff) / 15.0
+					blot(canvas, (from + Vector2(up * up * reach * 0.9 + sin(up * 7.0 + from.x) * 0.3, -up * reach * 1.5)) * unit, unit * lerpf(0.6, reach * 0.55, up), Color(COLOR_SMOKE, 0.42 * (1.0 - up * 0.85)))
+
+# A soft-edged round of colour.
+static func blot(canvas: CanvasItem, at: Vector2, radius: float, color: Color) -> void:
+	if _soft == null:
+		_soft = GradientTexture2D.new()
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+		_soft.gradient = Gradient.new()
+		_soft.gradient.set_color(0, Color.WHITE)
+		_soft.gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	canvas.draw_texture_rect(_soft, Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, color)
 
 # Each quarter's name at one size on screen, until the player is close enough to be inside it.
 func paint_names(canvas: CanvasItem) -> void:
