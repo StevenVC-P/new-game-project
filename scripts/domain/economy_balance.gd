@@ -636,17 +636,6 @@ const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "veget
 # a town with the lines off is saved exactly as before.
 const LINE_FOODS: Array[String] = ["fruit", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish"]
 
-# Hungry families look for food (FoodSearch): the share of a day it takes, what a family of two workers finds in a
-# full day where the land is good, each season's part of that (spring, summer, autumn, winter), the woods tiles one
-# family can look over, a water tile's worth in those, and the days of food it wants before it stops. Set before any
-# comparison: a full day finds what a fisher's hut makes by hand and half as much again, so half a day feeds two of a
-# family of four in summer and hardly one in winter.
-const FOOD_SEARCH_SHARE: float = 0.5
-const FOOD_SEARCH_PER_DAY: float = 2.0
-const FOOD_SEARCH_SEASON: Array[float] = [0.7, 1.0, 1.2, 0.4]
-const FOOD_SEARCH_TILES: float = 40.0
-const FOOD_SEARCH_WATER_WORTH: float = 2.0
-const FOOD_SEARCH_KEEP_DAYS: float = 10.0
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
@@ -860,18 +849,6 @@ const COIN_STALLS_VISITED: int = 8
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
 const TRADE_TOWNS_KNOWN: int = 6
 const TRADE_TILES_PER_DAY: float = 30.0
-# Families' own carts to other towns for food (FamilyCarts). A family goes when its own food and its part of
-# the common store won't last FAMILY_CART_OWN_DAYS, or the whole town's FAMILY_CART_TOWN_DAYS. A cart holds
-# goods worth FAMILY_CART_WORTH food at most, and doesn't go for less than FAMILY_CART_LEAST.
-const FAMILY_CART_THINKS_DAYS: int = 7
-const FAMILY_CART_OWN_DAYS: float = 40.0
-const FAMILY_CART_TOWN_DAYS: float = 30.0
-const FAMILY_CART_WORTH: float = 150.0
-const FAMILY_CART_LEAST: int = 15
-# Hungry neighbours' cart, bought with their coins (NeighboursCart): the days of food each pays for, and the least worth
-# the road.
-const NEIGHBOURS_CART_DAYS: float = 30.0
-const NEIGHBOURS_CART_LEAST: int = 10
 # Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1
@@ -895,10 +872,6 @@ const TRADE_STOCK_BY_LEAN: Dictionary = {"plenty": 2.5, "usual": 1.0, "scarce": 
 const TRADE_STOCK_DRIFT: float = 0.25
 # The most of its stock a town parts with at once, and what it must gain on a deal.
 const TRADE_STOCK_PART: float = 0.5
-# What other towns would buy, in a family's choice of work (OutsideDemand): the pull of work earning
-# twice a farm's food there, and how much more food than it eats a town grows before food is for sale.
-const OUTSIDE_DEMAND_WEIGHT: float = 2.0
-const OUTSIDE_FOOD_RATIO: float = 1.25
 const TRADE_PARTNER_GAIN: float = 1.1
 const TRADE_STEP_WORTH: float = 15.0
 # Offers that come in: how many stand at once, the monthly chance of one, how long it stands, what it is
@@ -2385,10 +2358,11 @@ const WAR_UNREST_OPENED: float = 40.0
 const WAR_UNREST_CRUSHED: float = 25.0
 const WAR_UNREST_FADES: float = 1.0
 const WAR_UNREST_RISES: float = 30.0
-# A nation of the player's own (OwnNation): the families it takes to found one; what a land held beyond the first
+# A nation of the player's own (OwnNation): the people it takes to found one, in all the player's towns together. It was
+# eight families in one town, and 16 of 24 sensible rulers had a kingdom before their third year (docs/M1_BALANCE.md, 13); what a land held beyond the first
 # pays the chest a month, and duty for each person in town, in food's worth; what settlers take with them; how
 # much more its own fighters weigh in its wars; and the people it counts for beside a great crown's.
-const OWN_NATION_FAMILIES: int = 8
+const OWN_NATION_PEOPLE: int = 150
 const OWN_LAND_INCOME: float = 60.0
 const OWN_DUTY_INCOME: float = 8.0
 # Its mint (NationMint): the coin struck a month against what families want, by law, and the most of the community's

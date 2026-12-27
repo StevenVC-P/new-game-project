@@ -362,8 +362,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what
 	# it sees around it (others already at the work, plenty in store, its own wood) it still weighs.
 	var reads_town: bool = not FocusedAppeal.is_gathering_view(city)
-	# How far "the town has enough of that" still counts, when other towns would buy it (1 when off).
-	var outside: float = OutsideDemand.get_enough_part(city, occupation) * TownOrders.get_enough_part(city, occupation, own)
+	# How far "the town has enough of that" still counts, when the town has promised to buy it (1 when it has not).
+	var outside: float = TownOrders.get_enough_part(city, occupation, own)
 	var enough: float = outside * get_crowding(city)
 	match activity:
 		TownInfluence.ACTIVITY_FOOD:
@@ -491,7 +491,6 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		var gives: float = get_field_prospect(city, household, own)
 		if absf(gives - 1.0) >= 0.1:
 			add(terms, LAND_WEIGHT * (gives - 1.0), "the land here is rich" if gives > 1.0 else "the land open to it is thin")
-	OutsideDemand.add_term(city, occupation, reach, 1.0 - level, terms)
 	TownOrders.add_term(city, occupation, own, 1.0 - level, terms)
 	TownMasters.add_term(city, household, occupation, terms)
 	TownTenure.add_term(city, household, occupation, own, terms)

@@ -73,9 +73,14 @@ static func get_bar(city: City) -> String:
 		return "Not now."
 	if LostWar.is_quartered(city):
 		return "The soldiers of %s are quartered here since the last rising." % front[LostWar.KEY]["by"]
-	if city.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
-		return "A nation needs a town of %d families; there are %d." % [EconomyBalance.OWN_NATION_FAMILIES, city.households.size()]
+	var people: int = count_people(city)
+	if people < EconomyBalance.OWN_NATION_PEOPLE:
+		return "A nation needs %d people, in all your towns together; there are %d." % [EconomyBalance.OWN_NATION_PEOPLE, people]
 	return ""
+
+# Those who would be its people: everyone in the player's towns, as last counted at the month's turn (Realm).
+static func count_people(city: City) -> int:
+	return maxi(TownQuarters.get_town_people(city), int(city.realm.get("people", 0)))
 
 # Declares it, with a coin of this metal. A crown whose land this is sends its garrison.
 static func declare(city: City, metal: String) -> bool:
@@ -283,7 +288,7 @@ static func get_card(city: City) -> Dictionary:
 		return {}
 	if not is_ruled(city):
 		var bar: String = get_bar(city)
-		var lines: Array = ["A strong town may found a nation of its own, strike its own coin, set its own laws, and answer for its own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.is_on(city) else "This land has no crown. No one can forbid it."]
+		var lines: Array = ["A strong people may found a nation of their own, strike their own coin, set their own laws, and answer for their own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.is_on(city) else "This land has no crown. No one can forbid it."]
 		if bar != "":
 			return {"kind": "card", "title": "A nation of your own", "lines": lines + [bar]}
 		if NationCoin.is_on(city):

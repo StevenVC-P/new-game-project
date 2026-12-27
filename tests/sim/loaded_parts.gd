@@ -47,9 +47,9 @@ func read_output(city: City, building: Building) -> Dictionary:
 		return {}
 	var reads: Dictionary = {"learned": func() -> Variant: return HouseholdEconomy.get_output_factor(city, household, building.type), "home": func() -> Variant: return HomeLadder.get_output_factor(city, household),
 		"effort": func() -> Variant: return HouseholdEffort.get_output_factor(city, household), "trample": func() -> Variant: return city.logistics.get_field_trample_loss(building), "land": func() -> Variant: return city.land.get_output_factor(building),
-		"gear": func() -> Variant: return ProductLines.get_gear_factor(city, building), "carts": func() -> Variant: return FamilyCarts.get_hands_left(city, household), "glut": func() -> Variant: return FamilyMarket.get_glut_pace(city, building),
+		"gear": func() -> Variant: return ProductLines.get_gear_factor(city, building), "glut": func() -> Variant: return FamilyMarket.get_glut_pace(city, building),
 		"hired": func() -> Variant: return HiredHands.get_output_factor(city, household), "time": func() -> Variant: return city.get_work_time_factor(building), "travel": func() -> Variant: return city.logistics.get_travel(building),
-		"percent": func() -> Variant: return city.get_worker_output_percent(building), "water": func() -> Variant: return TownWater.get_share_of(city, household.id), "search": func() -> Variant: return FoodSearch.get_share_of(city, household.id)}
+		"percent": func() -> Variant: return city.get_worker_output_percent(building), "water": func() -> Variant: return TownWater.get_share_of(city, household.id)}
 	var found: Dictionary = {}
 	for what: String in reads:
 		if only == "" or only == what:

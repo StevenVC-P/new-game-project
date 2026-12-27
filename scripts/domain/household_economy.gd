@@ -181,8 +181,6 @@ static func plan_day(city: City) -> void:
 	city.influence._craft_today.clear()
 	# Water first (URB1a, meta "urb1_water"): its time comes out of the day before side work.
 	TownWater.plan_day(city)
-	# Then hunger (FoodSearch).
-	FoodSearch.plan_day(city)
 	HiredHands.plan_day(city)
 	if not is_on(city):
 		return
@@ -196,7 +194,7 @@ static func plan_day(city: City) -> void:
 		if holding == null or not holding.can_produce() or city.skips_work_today(household.id) or city.defense.is_called_up(household.id):
 			continue
 		var spare: float = float(city.construction.spare_time_today.get(household.id, 0.0))
-		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - FoodSearch.get_share_of(city, household.id) - HiredHands.get_share_of(city, household.id)
+		var free: float = 1.0 - city.logistics.get_travel_share(holding) - spare - TownWater.get_share_of(city, household.id) - HiredHands.get_share_of(city, household.id)
 		var share: float = clampf(minf(household.secondary_share, free), 0.0, 1.0)
 		# A second craft takes only time to spare, and the family's ease costs its holding nothing.
 		if SecondCraft.is_craft(household.secondary_activity):
@@ -223,7 +221,6 @@ static func start(city: City) -> void:
 static func work_day(city: City) -> void:
 	if not is_on(city):
 		return
-	FoodSearch.work_day(city)
 	var influence: TownInfluence = city.influence
 	for household: Household in city.households:
 		var practice: Dictionary = {}

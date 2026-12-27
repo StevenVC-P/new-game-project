@@ -40,7 +40,7 @@ The research concludes that the player should shape not only which trades grow, 
 | Finding | In the game |
 |---|---|
 | Families combined farming with seasonal craft | **Missing.** Proposed as the second craft at home, waiting since 2026-12-22 |
-| Regional demand matters more than the town's size | `OutsideDemand`, built, off by default |
+| Regional demand matters more than the town's size | `OutsideDemand`, built, never earned its place, removed 2026-12-27 |
 | Resources, transport and food security steer trades | Built: deposits, trade routes, hunger in every family's choice |
 | Trades call up supporting trades | Built: `LineNeeds`, off with the product lines |
 | Skill lives in people and passes through families | Built: `HouseholdEconomy.learn`, inheritance, the guildhall. **Missing:** learning from another family, and skill the town keeps |

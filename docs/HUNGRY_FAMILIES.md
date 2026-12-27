@@ -99,7 +99,7 @@ Forested and balanced land, 24 towns an arm, eight years. On marginal land all 1
 | Does other work survive? | No: wood down 12% | Yes: wood down 9%, tools 5% |
 | Do world views still matter? | Yes | Yes |
 
-**Neither passes, so both stay off** (`food_search`, `neighbours_cart`; not in `WholeWorld`). The people at the end can't settle it either: luck alone moves the total by more than either fix does.
+**Neither passes, so both stayed off, and on 2026-12-27 their code was removed** (`git log -- scripts/domain/food_search.gd`). The people at the end can't settle it either: luck alone moves the total by more than either fix does.
 
 - **What kills a town is where it stands.** One forested site emptied for every view in every arm. The same few sites account for nearly all the empty towns. A fix for hungry families doesn't reach that; telling the player before they settle does (the founding window's warning, `feature/honest-land`).
 - **The player's reserve is a large cause.** 28% of hungry days (4,999 of 17,793) came while the community held food it didn't give, nearly all in `commune` and `old_ways`. Both keep 60 days of food back, and the rule lets a family in only after five hungry days in a month. The trace missed this because none of its three players kept so many days back.

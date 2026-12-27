@@ -204,7 +204,7 @@ static func get_glut_pace(city: City, building: Building) -> float:
 	var pace: float = clampf(2.0 - stock / enough, EconomyBalance.GLUT_LEAST, 1.0)
 	if pace >= 1.0:
 		return 1.0
-	return 1.0 - (1.0 - pace) * OutsideDemand.get_enough_part(city, BuildingTiers.get_base_type(building.type)) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
+	return 1.0 - (1.0 - pace) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
 
 # What the town will use of a good over GLUT_DAYS. While the workplaces work it is counted once (City.open_work): every
 # workplace of the trade asks, and a count goes over them all. Any other time it is counted afresh, or a town saved and

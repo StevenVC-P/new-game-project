@@ -1269,8 +1269,6 @@ func meet_neighbours() -> void:
 	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
-	FamilyCarts.advance_day(self)
-	NeighboursCart.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
@@ -1920,8 +1918,6 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= land.get_output_factor(building)
 	# Ploughs, boats, carts and the rest of the town's gear (ProductLines; 1 off).
 	family_output *= ProductLines.get_gear_factor(self, building)
-	# One of the family away with its cart (FamilyCarts).
-	family_output *= FamilyCarts.get_hands_left(self, household)
 	# No one wears itself out over what no one will take (1 with the living market off).
 	family_output *= FamilyMarket.get_glut_pace(self, building)
 	# Families it feeds for their work (HiredHands; 1 off).
@@ -1940,12 +1936,10 @@ func get_work_time_factor(building: Building) -> float:
 	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
-	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
-	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
-	# And the half day a family works for another's food (HiredHands).
-	search += HiredHands.get_share_of(self, building.assigned_household_id)
+	# The half day a family works for another's food (HiredHands).
+	var hired: float = HiredHands.get_share_of(self, building.assigned_household_id)
 	# And what the town's laws ask of everyone's time (TownLaws).
-	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - search)
+	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - hired)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.
