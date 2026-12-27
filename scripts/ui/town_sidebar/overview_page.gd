@@ -384,7 +384,7 @@ static func get_attention(city: City, context: Dictionary = {}) -> Array[Diction
 
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
 	# or its woods are going, or their rule is broken (CommonWoods).
-	for call: Dictionary in CommonCall.get_cards(city) + WagonTrain.get_cards(city) + CommonWoods.get_cards(city) + CommonFields.get_cards(city) + TownWeather.get_cards(city) + TownMood.get_cards(city) + TownTenure.get_cards(city):
+	for call: Dictionary in TownCharter.get_cards(city) + CommonCall.get_cards(city) + WagonTrain.get_cards(city) + CommonWoods.get_cards(city) + CommonFields.get_cards(city) + TownWeather.get_cards(city) + TownMood.get_cards(city) + TownTenure.get_cards(city):
 		cards.append(make_card(90 if bool(call["alert"]) else 60, SP.TONE_ALERT if bool(call["alert"]) else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
 
 	var unsheltered: int = int(resources["unsheltered_population"])

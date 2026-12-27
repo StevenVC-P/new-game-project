@@ -238,6 +238,29 @@ const GLUT_FLOOR: float = 200.0
 const GLUT_DAYS: int = 360
 const GLUT_LEAST: float = 0.15
 
+# --- Charter (TownCharter): the aims a town swears to, and what keeping or breaking them does to trust ---
+const CHARTER_OFFERS: int = 5
+const CHARTER_LEAST: int = 2
+const CHARTER_MOST_AT_FIRST: int = 3
+const CHARTER_MOST: int = 5
+const CHARTER_WAIT_DAYS: int = 90
+# Times how much a family cares (at most CHARTER_FEELS_MOST); those who don't care either way feel a little.
+const CHARTER_FEELS_MOST: float = 1.0
+const CHARTER_SWORN: float = 0.3
+const CHARTER_KEPT: float = 0.4
+const CHARTER_KEPT_OTHERS: float = 0.05
+const CHARTER_BROKEN: float = 0.6
+const CHARTER_BROKEN_OTHERS: float = 0.1
+const CHARTER_STRUCK: float = 0.5
+# Kept so many years running it is known elsewhere, and draws people; broken so many it is a dead letter.
+const CHARTER_KNOWN_YEARS: int = 5
+const CHARTER_DRAW: int = 4
+const CHARTER_DEAD_YEARS: int = 3
+const CHARTER_GENERATION_YEARS: int = 20
+const CHARTER_MASTER: float = 0.9
+const CHARTER_TRADES_FIRST: int = 4
+const CHARTER_TRADES_MOST: int = 12
+
 # --- Hired hands (HiredHands): hungry families that work for others' food ---
 # Half its day for a day's food. What its hands add to the host's workplace: less than its own would make, untrained.
 const HIRED_SHARE: float = 0.5

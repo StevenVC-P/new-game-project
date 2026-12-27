@@ -133,6 +133,7 @@ static func act(city: City, day: int, style: Dictionary, note: Callable) -> void
 	meet_the_weather(city, style, note)
 	hear_the_families(city, style, note)
 	settle_tenure(city, style, note)
+	keep_the_charter(city, note)
 	call_on_stores(city, style, note)
 	send_wagons(city, style, note)
 	commission(city, style, note)
@@ -346,6 +347,23 @@ static func settle_tenure(city: City, style: Dictionary, note: Callable) -> void
 	if not TownTenure.get_cards(city).is_empty():
 		TownTenure.act(city, {"do": "limit", "limit": true} if common else {"do": "leave"})
 		note.call("landlord_forbidden" if common else "landlord_let_be")
+
+# What the town is for (TownCharter): what the founders put first, and later whatever most hold to. A line no one keeps
+# is struck out.
+static func keep_the_charter(city: City, note: Callable) -> void:
+	if not TownCharter.is_on(city) or city.households.is_empty():
+		return
+	if not TownCharter.is_sworn(city):
+		for id: String in TownCharter.get_offers(city).slice(0, EconomyBalance.CHARTER_MOST_AT_FIRST):
+			TownCharter.act(city, {"do": "choose", "aim": id})
+		TownCharter.act(city, {"do": "swear"})
+		note.call("charter_sworn")
+	elif not TownCharter.get_dead_letter(city).is_empty():
+		TownCharter.act(city, {"do": "strike", "aim": str(TownCharter.get_dead_letter(city)["id"])})
+		note.call("charter_struck")
+	elif TownCharter.is_generation_due(city):
+		TownCharter.act(city, {"do": "add", "aim": TownCharter.get_offers(city, 1)[0]})
+		note.call("charter_added")
 
 # An angry town's demand (TownMood).
 static func hear_the_families(city: City, style: Dictionary, note: Callable) -> void:

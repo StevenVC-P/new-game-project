@@ -131,6 +131,8 @@ var mood: Dictionary = {}
 var tenure: Dictionary = {}
 # Hungry families working for others' food (HiredHands): empty while it is off.
 var hired: Dictionary = {}
+# What the town swore it was for, and how it has kept to it (TownCharter): empty while it is off.
+var charter: Dictionary = {}
 # The town's way with its fields (CommonFields).
 var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
@@ -1175,6 +1177,7 @@ func tick():
 	SisterTowns.advance_day(self)
 	defense.advance_day()
 	settlement.advance_day()
+	TownCharter.advance_day(self)
 	YearTale.advance_day(self)
 
 	resolve_soft_needs()

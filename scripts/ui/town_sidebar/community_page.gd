@@ -36,6 +36,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Your town (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
 	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
+	blocks.append_array(TownCharter.get_blocks(city))
 	# In a town someone keeps for the player, who keeps it and how it stands with them come first.
 	var is_kept: bool = TownSteward.is_kept(city)
 	blocks.append_array(Realm.get_blocks(city))

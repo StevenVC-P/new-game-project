@@ -312,7 +312,7 @@ static func get_attractiveness(city) -> int:
 	# Word of content families travels.
 	score += mini(EconomyBalanceScript.CONTENT_ATTRACTION_MAX, content_families * EconomyBalanceScript.CONTENT_ATTRACTION)
 	# And word of homes that live well (HomeLadder).
-	score += HomeLadder.get_attraction(city) + CraftWays.get_draw(city)
+	score += HomeLadder.get_attraction(city) + CraftWays.get_draw(city) + TownCharter.get_draw(city)
 	return clampi(score, 0, MAX_ARRIVAL_CHANCE)
 
 # Expected daily food from every worked workplace that makes food (farms, fishers, hunters),
