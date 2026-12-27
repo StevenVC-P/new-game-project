@@ -2947,6 +2947,9 @@ const WORLD_CRAFT_FALLS: float = 0.04
 # The part of its spare food a town sells.
 const WORLD_SELLS: float = 0.7
 const WORLD_GROWTH: float = 0.013
+# The part of a harvest a farm town sends away before its people grow on it, and the trades at which a town owes none.
+const WORLD_FARMS_OWE: float = 0.2
+const WORLD_LIVES_BY_CRAFT: float = 0.3
 # For each part of its food a town lacks: who dies, who leaves. Told from this much short.
 const WORLD_HUNGER_KILLS: float = 0.25
 const WORLD_HUNGER_MOVES: float = 0.6

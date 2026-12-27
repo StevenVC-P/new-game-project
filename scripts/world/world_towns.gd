@@ -224,7 +224,10 @@ static func live_town(state: Dictionary, id: int, year: int, fought: float, rng:
 	# Trades grow in peace among neighbours to sell to, and come apart in war and want.
 	var craft: float = float(town["craft"])
 	craft += EconomyBalance.WORLD_CRAFT_GROWS * minf(3.0, 1.0 + float(town["partners"])) * (float(town["reach"]) - craft) if food >= 1.0 and fought <= 0.0 else -EconomyBalance.WORLD_CRAFT_FALLS * (craft if food >= 0.9 else craft * 2.0)
-	var people: float = before * (1.0 + EconomyBalance.WORLD_GROWTH * clampf((food - 0.92) / 0.16, 0.0, 1.0))
+	# Those who live by the plough owe part of the harvest away, in rent and for iron and salt, before there is bread for one
+	# child more. So farm towns keep grain to sell, and those who live by their trades can grow on it.
+	var owed: float = EconomyBalance.WORLD_FARMS_OWE * (1.0 - clampf(craft / EconomyBalance.WORLD_LIVES_BY_CRAFT, 0.0, 1.0))
+	var people: float = before * (1.0 + EconomyBalance.WORLD_GROWTH * clampf((food - 0.92 - owed) / 0.16, 0.0, 1.0))
 	town["leaving"] = 0.0
 	if food < 0.95:
 		var short: float = 0.95 - food
