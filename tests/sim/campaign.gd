@@ -12,6 +12,7 @@ extends SceneTree
 #   --temper=bold       cautious, bold or careless (Playstyles.TEMPERS)
 #   --then=commune-5    the view it turns to, and the year
 #   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
+#   --flows             what the first town's stores gained and lost each year, by cause
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
@@ -34,6 +35,8 @@ var company: int = -1
 var without: PackedStringArray = []
 var moves_were: Dictionary = {}
 var kept_out: Dictionary = {}
+var watch_flows: bool = false
+var flows_before: Dictionary = {}
 var watch_wood: bool = false
 var acts: Dictionary = {}
 var acts_this_season: int = 0
@@ -65,6 +68,7 @@ func run() -> void:
 			"--company": company = int(value)
 			"--without": without = value.split(",")
 			"--wood": watch_wood = true
+			"--flows": watch_flows = true
 	if view == "":
 		view = ROADS[road]
 	if view != "":
@@ -74,6 +78,7 @@ func run() -> void:
 	quit()
 
 func play(world_seed: int) -> void:
+	flows_before = {}
 	acts = {}
 	by_season = []
 	livings = {}
@@ -222,6 +227,18 @@ func report(year: int, world_seed: int) -> void:
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
 		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
+	if watch_flows and not get_towns().is_empty():
+		# What the first town's stores gained and lost of each good this year, by cause.
+		var flows: Dictionary = get_towns()[0]._flows
+		var changed: Dictionary = {}
+		for good: String in flows:
+			for cause: String in flows[good]:
+				var change: int = int(flows[good][cause]) - int((flows_before.get(good, {}) as Dictionary).get(cause, 0))
+				if absi(change) >= 5:
+					changed[good] = changed.get(good, {})
+					changed[good][cause] = change
+		flows_before = flows.duplicate(true)
+		print("[CAMP] FLOWS %s" % JSON.stringify({"seed": world_seed, "year": year, "flows": changed}))
 	hungry_days = 0
 	family_days = 0
 	day_ms = 0.0

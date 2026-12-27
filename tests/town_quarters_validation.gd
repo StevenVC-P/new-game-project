@@ -137,7 +137,7 @@ func check_months() -> void:
 			print("  month %d: %d then %d, %s" % [month, before, TownQuarters.get_people(town), tale])
 		var now: Dictionary = hold(town)
 		if int(tale["families_left"]) == 0:
-			for good: String in ["wood", "tools", "clothing", "wares", "food"]:
+			for good: String in QuarterLife.BOUGHT:
 				var expected: float = float(held[good]) + float(tale["made"].get(good, 0.0)) - float(tale["used"].get(good, 0.0)) - (float(tale["spoiled"]) if good == "food" else 0.0)
 				goods_ok = goods_ok and absf(expected - float(now[good])) < 0.01
 		purses_ok = purses_ok and absf(float(now["purse"])) < 0.01
@@ -158,12 +158,12 @@ func check_months() -> void:
 
 func hold(town: City) -> Dictionary:
 	var held: Dictionary = {"purse": 0.0}
-	for good: String in ["wood", "tools", "clothing", "wares", "food"]:
+	for good: String in QuarterLife.BOUGHT:
 		held[good] = float(town.quarters["chest"].get(good, 0.0))
 	for quarter: Dictionary in TownQuarters.get_list(town):
 		for cohort: Dictionary in quarter["cohorts"].values():
 			held["purse"] += float(cohort["purse"])
-			for good: String in ["wood", "tools", "clothing", "wares", "food"]:
+			for good: String in QuarterLife.BOUGHT:
 				held[good] += TownQuarters.get_goods(cohort, good)
 	return held
 

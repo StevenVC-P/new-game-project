@@ -2654,10 +2654,13 @@ const QUARTER_HAUL_MOST: float = 0.9
 const QUARTER_TOOLS_WORN: float = 13.0
 const QUARTER_CLOTH_WORN: float = 4.5
 const QUARTER_WARES_USED: float = 6.0
-# What each good is worth in food before the market has its say.
-const QUARTER_WORTH: Dictionary = {"food": 1.0, "wood": 1.5, "tools": 7.0, "clothing": 6.0, "stone_blocks": 5.0, "wares": 6.5}
+const QUARTER_STONE_USED: float = 4.0
+# What each good is worth in food before the market has its say: about a farming family's year for any family's year.
+const QUARTER_WORTH: Dictionary = {"food": 1.0, "wood": 1.6, "tools": 11.5, "clothing": 6.2, "stone_blocks": 5.8, "wares": 8.7}
+# How far a good the town lacks, or has too much of, changes what its makers can look for.
+const QUARTER_OUTLOOK: float = 1.5
 # Months of its own needs a family tries to hold, and how far a month can move a price.
-const QUARTER_HOLDS_MONTHS: Dictionary = {"food": 3.0, "wood": 3.0, "tools": 2.0, "clothing": 2.0, "wares": 1.0, "stone_blocks": 0.0}
+const QUARTER_HOLDS_MONTHS: Dictionary = {"food": 3.0, "wood": 3.0, "tools": 2.0, "clothing": 2.0, "wares": 1.0, "stone_blocks": 1.0}
 const QUARTER_PRICE_STEP: float = 0.15
 const QUARTER_PRICE_RANGE: float = 6.0
 # How many months of its own food a family can owe for.
@@ -2665,8 +2668,9 @@ const QUARTER_CREDIT_MONTHS: float = 1.5
 # A home's wood, and the part of the homeless who can raise one in a month.
 const QUARTER_HOME_WOOD: float = 20.0
 const QUARTER_HOMES_A_MONTH: float = 0.35
-# The part of families who would change work in a month if theirs paid nothing beside the best.
-const QUARTER_MOVES: float = 0.03
+# The part of families who would change work in a month if theirs paid nothing beside the best. It falls with the
+# square of the gap: few leave a trade that is only a little poorer.
+const QUARTER_MOVES: float = 0.15
 # Hardship an average family bears before some leave, and the part that leaves for each point beyond.
 const QUARTER_BEARS: float = 4.0
 const QUARTER_LEAVES: float = 0.02
