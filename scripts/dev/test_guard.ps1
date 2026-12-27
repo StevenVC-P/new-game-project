@@ -64,10 +64,10 @@ function Test-Case([string]$Id, [string]$Expect, [string]$Tool, [string]$Value, 
 try {
 	# Owner sessions: the session root is a feature branch, no sprint lock.
 	$O = $Fea
-	Test-Case "O1 push" "deny" "Bash" "git push origin feature/x" $O $O
+	Test-Case "O1 push a task branch" "pass" "Bash" "git push origin feature/x" $O $O
 	Test-Case "O2 force push" "deny" "Bash" "git push --force" $O $O
-	Test-Case "O3 commit on develop by -C" "ask" "Bash" "git -c safe.directory=* -C `"$Dev`" commit -m x" $O $O
-	Test-Case "O4 merge on develop after cd" "ask" "Bash" "cd `"$Dev`" && git merge feature/x" $O $O
+	Test-Case "O3 commit on develop by -C" "pass" "Bash" "git -c safe.directory=* -C `"$Dev`" commit -m x" $O $O
+	Test-Case "O4 merge on develop after cd" "pass" "Bash" "cd `"$Dev`" && git merge feature/x" $O $O
 	Test-Case "O5 separator inside a message" "pass" "Bash" "git -C `"$Fea`" commit -m `"a; git push later`"" $O $O
 	Test-Case "O6 PowerShell commit on feature" "pass" "PowerShell" "git -C `"$Fea`" commit -m `"fine`"" $O $O
 	Test-Case "O7 rebase" "deny" "Bash" "git rebase main" $O $O
@@ -76,8 +76,8 @@ try {
 	Test-Case "O10 pull request" "deny" "Bash" "gh pr create --fill" $O $O
 	Test-Case "O11 stop Godot by name" "deny" "PowerShell" "Get-Process *godot* | Stop-Process" $O $O
 	Test-Case "O12 stop by id" "pass" "PowerShell" "Stop-Process -Id 1234" $O $O
-	Test-Case "O13 push inside sh -c" "deny" "Bash" "sh -c `"git push origin x`"" $O $O
-	Test-Case "O14 push inside `$()" "deny" "Bash" "echo `$(git push)" $O $O
+	Test-Case "O13 forced push inside sh -c" "deny" "Bash" "sh -c `"git push -f origin x`"" $O $O
+	Test-Case "O14 forced push inside `$()" "deny" "Bash" "echo `$(git push --force)" $O $O
 	Test-Case "O15 delete the guard" "ask" "PowerShell" "Remove-Item .claude/hooks/git_guard.ps1" $O $O
 	# Token habits (owner, 2026-12-13).
 	Test-Case "H1 poll by sleeping" "deny" "PowerShell" "while (-not (Test-Path x.done)) { Start-Sleep -Seconds 60 }; Get-Content progress.txt" $O $O
@@ -103,6 +103,17 @@ try {
 	Test-Case "O26 merge develop into feature" "pass" "Bash" "git -C `"$Fea`" merge develop" $O $O
 	Test-Case "O27 Read tool" "pass" "Read" (Join-Path $Dev "x.txt") $O $O
 	Test-Case "O28 force-with-lease" "deny" "PowerShell" "git -c safe.directory=* push --force-with-lease origin x" $O $O
+
+	# Merges into develop and ordinary pushes are Claude's to make (owner, 2026-12-26).
+	Test-Case "O29 push develop" "pass" "Bash" "git push origin develop" $O $O
+	Test-Case "O30 push main" "ask" "Bash" "git push origin main" $O $O
+	Test-Case "O31 push onto main" "ask" "Bash" "git push origin feature/x:refs/heads/main" $O $O
+	Test-Case "O32 push with a plus" "deny" "Bash" "git push origin +develop" $O $O
+	Test-Case "O33 delete on the remote" "deny" "Bash" "git push origin :develop" $O $O
+	Test-Case "O34 delete by flag" "deny" "Bash" "git push origin --delete feature/x" $O $O
+	Test-Case "O35 push past the hooks" "deny" "Bash" "git push --no-verify origin develop" $O $O
+	Test-Case "O36 commit on main" "ask" "Bash" "git -C `"$Repo`" commit -m x" $O $O
+	Test-Case "O37 push every branch" "deny" "Bash" "git push --all origin" $O $O
 
 	# Sprint sessions: the session root is on sprint/t/base.
 	$S = $Spr
@@ -172,8 +183,11 @@ try {
 		[void]$Results.Add([pscustomobject]@{ id = $Id; expect = $Want; got = $Got; reason = "exit $Code"; value = ($GitArgs -join " ") })
 	}
 	$Id = @("-c", "user.email=t@example.invalid", "-c", "user.name=t")
-	Test-Git "G1 Claude push refused" $false @("-C", $Fea, "push", "-q", "origin", "feature/x") "1" ""
-	Test-Git "G2 owner push runs" $true @("-C", $Fea, "push", "-q", "origin", "feature/x") "" ""
+	Test-Git "G1 sprint push refused" $false @("-C", $Fea, "push", "-q", "origin", "feature/x") "1" "1"
+	Test-Git "G1b Claude push of a task branch runs" $true @("-C", $Fea, "push", "-q", "origin", "feature/x") "1" ""
+	Test-Git "G1c Claude push onto main refused" $false @("-C", $Fea, "push", "-q", "origin", "feature/x:refs/heads/main") "1" ""
+	Test-Git "G1d Claude delete on the remote refused" $false @("-C", $Fea, "push", "-q", "origin", ":feature/x") "1" ""
+	Test-Git "G2 owner push of main runs" $true @("-C", $Fea, "push", "-q", "origin", "main") "" ""
 	Test-Git "G3 sprint commit on develop refused" $false ($Id + @("-C", $Dev, "commit", "-q", "--allow-empty", "-m", "x")) "1" "1"
 	Test-Git "G4 sprint branch -f develop refused" $false @("-C", $Spr, "branch", "-f", "develop", "HEAD") "1" "1"
 	Test-Git "G5 sprint commit on sprint runs" $true ($Id + @("-C", $Spr, "commit", "-q", "--allow-empty", "-m", "ok")) "1" "1"
@@ -182,7 +196,9 @@ try {
 	Test-Git "G7 lock: Claude fast-forward develop refused" $false @("-C", $Dev, "merge", "-q", "--ff-only", "sprint/t/base") "1" ""
 	Test-Git "G8 lock: owner commit on develop runs" $true ($Id + @("-C", $Dev, "commit", "-q", "--allow-empty", "-m", "owner")) "" ""
 	Remove-Item -LiteralPath $Lock
-	Test-Git "G9 no lock: Claude commit on develop runs (the Claude guard asks first)" $true ($Id + @("-C", $Dev, "commit", "-q", "--allow-empty", "-m", "y")) "1" ""
+	Test-Git "G9 no lock: Claude commit on develop runs" $true ($Id + @("-C", $Dev, "commit", "-q", "--allow-empty", "-m", "y")) "1" ""
+	Test-Git "G10 Claude push of develop runs" $true @("-C", $Dev, "push", "-q", "origin", "develop") "1" ""
+	Test-Git "G11 Claude forced push over develop's commits refused" $false @("-C", $Dev, "push", "-q", "origin", "+feature/x:refs/heads/develop") "1" ""
 } finally {
 	$env:CLAUDECODE = $SavedClaude
 	$env:NGG_SPRINT = $SavedSprint

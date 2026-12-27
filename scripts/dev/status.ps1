@@ -63,7 +63,7 @@ if ($Sprint) {
 	$Why = if ($Lock) { "lock: sprint $($Lock.name)" } elseif ($env:NGG_SPRINT -eq "1") { "NGG_SPRINT=1" } else { "sprint branch" }
 	$Lines += "[ngg] $Leaf on $Branch | SPRINT MODE ($Why): history only on sprint/* branches; never develop/main; no push, PRs or remotes (docs/sprint/README.md)"
 } else {
-	$Lines += "[ngg] $Leaf on $Branch | owner session (merges into develop/main ask the owner; pushes are the owner's)"
+	$Lines += "[ngg] $Leaf on $Branch | owner session (develop: merge on a green gate, and push; main is the owner's)"
 }
 $Lines += "[ngg] $Dirty uncommitted | $Ahead commits ahead of develop | $Worktrees worktrees | Godot $Godot of $Limit in use"
 if ($Gate) {
