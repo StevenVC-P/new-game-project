@@ -2,6 +2,8 @@
 
 The town view's interface after the redesign of 2026-10-30 (owner brief: make the household simulation understandable without hiding it). The map stays the centre; a top bar says where and when; a sidebar with up to four pages (which ones depends on the town's rules, `TownSidebar.get_tabs`) answers what is happening, why, what families are doing and why, and what the player can do about it.
 
+**The look** (2026-12-28, after the owner's playtest): parchment, forest green and brass, the same as every other panel, drawn by `UiKit`. What was built and why: `docs/OPENING_PLAYTEST.md`.
+
 ## Layout
 
 - **Top bar:** Back, the town and its stage, the date, the clock (the active button is the state: "Paused", 1x, 3x, 10x), the town's status chips (people, food in days, free homes, labor; alerts while they matter), Menu. Groups are divided by thin rules; the old "Speed:" label is gone because the buttons say it.
@@ -42,6 +44,8 @@ All in `scripts/ui/town_sidebar/`:
 - `decision_cards.gd` (`SidebarDecisions`): **one decision at a glance.** A card shows its first words and its answers, and each answer carries what follows from it (a button's `detail`, or a line that starts with the button's own words). The rest opens under "Why, and what follows". The three most pressing matters stand open, plus anything at priority 95 or above; the others wait behind one line. Cards with no answer are "Word about town". The number on the tab counts only matters that want an answer and have a priority of 50 or more. Pausing and the tests still read the whole list from `get_attention`.
 
 **The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from "what do you need?" to the year's end, with the town's own figures. A small green pointer under a tab shows where a step leads. A step whose season has passed is let go, and so is one left standing for 20 days, and "I know my way, thank you" ends it for good. It never pauses the game.
+
+**The first year's list** (`SidebarFirstYear`, `first_spring.gd`): promises, food, homes and winter, nearest first, from the first morning to the year's end; what it lists isn't repeated under Needs attention. **The charter** opens on its own sheet (`scripts/ui/charter_window.gd`). **Faces** (`FamilyFaces`) come from a family's name, age and number, and nothing is saved.
 
 **Every press is answered** (`SidebarAnswerNote`): what it did, in green at the foot of the panel, until the next press or ten days pass. The first stranger to play pressed "Ask families for wool", saw the button go and never knew whether anyone had been asked. A new action that needs more than "You chose ..." gets its own sentence there.
 

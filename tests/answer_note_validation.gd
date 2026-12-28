@@ -51,11 +51,11 @@ func test_ticked_aims_stay_in_place() -> void:
 	TownCharter.act(city, {"do": "choose", "aim": before[3]})
 	_check(TownCharter.get_offers(city) == before, "ticking an aim moves nothing: %s, then %s" % [before, TownCharter.get_offers(city)])
 	TownCharter.act(city, {"do": "choose", "aim": before[2]})
+	# The ticks themselves are on the charter's sheet: tests/opening_validation.gd.
+	TownCharter.act(city, {"do": "choose", "aim": before[0]})
+	_check(TownCharter.get_aims(city).size() == 3 and TownCharter.get_aim(city, before[0]).is_empty(), "three are taken, and no fourth can be had")
 	var card: Dictionary = TownCharter.get_cards(city)[0]
-	var ticked: Array = (card["buttons"] as Array).filter(func(b: Dictionary) -> bool: return b.get("active", false))
-	var shut: Array = (card["buttons"] as Array).filter(func(b: Dictionary) -> bool: return not b.get("enabled", true))
-	_check(ticked.size() == 3 and shut.size() == before.size() - 3, "three ticks show, and no fourth can be had: %d, %d" % [ticked.size(), shut.size()])
-	_check(str(card["buttons"].back()["text"]).contains("3"), "the button that swears says how many: %s" % card["buttons"].back()["text"])
+	_check(str(card["buttons"][0]["action"]["action"]) == "open_charter" and str(card["lines"]).contains("3"), "the card leads to the sheet and says how many are chosen: %s" % str(card["lines"]))
 	TownCharter.act(city, {"do": "swear"})
 	var sworn: String = SidebarAnswerNote.describe(city, {"action": "charter", "do": "swear"}, "")
 	_check(TownCharter.get_aims(city).all(func(aim: Dictionary) -> bool: return sworn.contains(TownCharter.AIMS[aim["id"]]["words"])), "swearing says back what was sworn: %s" % sworn)

@@ -241,6 +241,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_year_guide_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_sound_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_record_validation.gd
+# What the opening's screens say against what the game does: tests/opening_validation.gd; its screenshots:
+# tests/visual/opening_capture.gd (-Windowed; size=1280x720, region=<name>, only=atlas|region|founding|town)
 # Screenshots of the charter and the first two years: tests/visual/first_years_capture.gd (-Windowed)
 
 # The middle years (docs/MIDDLE_YEARS.md): calls on families' stores, the wagon train, the woods' rule. The divergence

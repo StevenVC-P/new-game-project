@@ -91,14 +91,16 @@ func test_swearing() -> void:
 	var city: City = make_town("pilgrims")
 	hold(city, "welcoming", 3)
 	var card: Dictionary = TownCharter.get_cards(city)[0]
-	_check((card["buttons"] as Array).size() == EconomyBalance.CHARTER_OFFERS, "nothing to swear to until two are chosen")
+	_check((card["buttons"] as Array).size() == 1 and str(card["buttons"][0]["action"]["action"]) == "open_charter", "the card opens the charter's own sheet")
+	TownCharter.act(city, {"do": "swear"})
+	_check(not TownCharter.is_sworn(city), "nothing to swear to until two are chosen")
 	for offer: String in TownCharter.get_offers(city):
 		TownCharter.act(city, {"do": "choose", "aim": offer})
 	_check(TownCharter.get_aims(city).size() == EconomyBalance.CHARTER_MOST_AT_FIRST, "at most three")
 	TownCharter.act(city, {"do": "choose", "aim": TownCharter.get_aims(city)[2]["id"]})
-	_check(TownCharter.get_aims(city).size() == 2 and (TownCharter.get_cards(city)[0]["buttons"] as Array).size() == EconomyBalance.CHARTER_OFFERS + 1, "one can be taken back, and two are enough")
+	_check(TownCharter.get_aims(city).size() == 2, "one can be taken back")
 	TownCharter.act(city, {"do": "swear"})
-	_check(TownCharter.is_sworn(city) and TownCharter.get_cards(city).is_empty() and TownCharter.get_blocks(city).size() == 3, "sworn, it is on the Community page")
+	_check(TownCharter.is_sworn(city) and TownCharter.get_cards(city).is_empty() and TownCharter.get_blocks(city).size() == 4, "two are enough, and sworn, it is on the Community page")
 	_check(city.social.trust_by_source.has("what the town swore to"), "those who hold to it take heart")
 
 func test_silence() -> void:

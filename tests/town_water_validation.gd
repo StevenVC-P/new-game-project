@@ -369,7 +369,7 @@ func test_the_families_it_serves_dig_the_well() -> void:
 # URB1a2 (director: no springs on the maps): the founding survey says when the heart has no
 # drinking water near it, and the sea does not count.
 func test_the_site_survey_names_a_dry_heart() -> void:
-	var line: String = "No drinking water near the heart: the founders' first work would be a well."
+	var line: String = "No drinking water within %d tiles of the heart" % int(SiteSurvey.NEAR_HEART_TILES)
 	SiteSurvey.water_time_on = false
 	var off: String = "
 ".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null)))
