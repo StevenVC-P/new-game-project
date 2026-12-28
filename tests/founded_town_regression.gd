@@ -229,7 +229,7 @@ func test_failed_founding() -> void:
 	print("Failed founding after a year: " + describe(record))
 	_check((record["consistent"] as Array).is_empty(), "its state stays consistent all year: %s" % str((record["consistent"] as Array).slice(0, 3)))
 	var departures: Array = record["departures"]
-	_check(not departures.is_empty() and city.households.size() < EconomyBalance.FOUNDING_FAMILIES, "it loses founding families in its first year (%d families; departures %s)" % [city.households.size(), str(departures)])
+	_check(departures.size() >= 2, "it loses families in its first year (%d families; departures %s)" % [city.households.size(), str(departures)])
 	_check(int(record["short_days"]) >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS * 2, "the town goes hungry first: %d days short of food" % int(record["short_days"]))
 	_check(departures.all(func(d: Dictionary) -> bool: return int(d["short_days_before"]) >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS * 2), "every family that leaves does so after months of hunger, not before: %s" % str(departures))
 	_check(departures.all(func(d: Dictionary) -> bool: return int(d["day"]) > int(record["first_short_day"])), "and none before the stores first ran out (day %d)" % int(record["first_short_day"]))
