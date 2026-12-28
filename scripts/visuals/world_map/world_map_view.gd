@@ -472,8 +472,11 @@ func apply_hud_action(action: String) -> void:
 		fly_to(chosen.centroid, maxf(zoom, COUNTRY_ZOOM))
 	match action:
 		"toggle_sidebar":
+			var was: Vector2 = get_focus_offset()
 			panel.sidebar_open = not panel.sidebar_open
-			plate.queue_redraw()
+			# The place in the middle of the open map stays there, so a sheet wholly in view stays framed.
+			camera_center += (was - get_focus_offset()) / zoom
+			apply_camera()
 		"all_places":
 			clear_selection()
 			fly_to(data.world_size * 0.5, min_zoom())

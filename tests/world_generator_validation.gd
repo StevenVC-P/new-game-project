@@ -171,7 +171,8 @@ func test_game_plays_on_a_generated_world(world_seed: int) -> void:
 	_check(main.world_map_data.world_seed == world_seed, "the game should play on the requested generated world")
 	var frontier: WorldMapData.Region = null
 	for region: WorldMapData.Region in main.world_map_data.regions:
-		if region.owner_kingdom_id == -1 and not main.world_map_data.get_settlements_in_region(region.id).is_empty():
+		# One without a river: the map opens on a region's river, which may lie a long way from its village.
+		if region.owner_kingdom_id == -1 and not region.has_river and not main.world_map_data.get_settlements_in_region(region.id).is_empty():
 			frontier = region
 			break
 	_check(frontier != null, "a generated world should have a settled frontier region")

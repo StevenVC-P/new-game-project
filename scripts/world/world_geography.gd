@@ -534,20 +534,39 @@ func fill_lakes() -> void:
 	kept.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["cells"].size() > b["cells"].size() or (a["cells"].size() == b["cells"].size() and a["cells"][0] < b["cells"][0]))
 	lakes = kept
-	var shore: PackedFloat32Array = enlarge(depth, pw, ph, tw, th)
+	# The cells' corners are rounded off, but no further than leaves a small lake its water.
+	var rounded: PackedFloat32Array = soften(depth)
+	for i: int in range(pw * ph):
+		rounded[i] = maxf(rounded[i], 0.55 * depth[i])
+	var shore: PackedFloat32Array = enlarge(soften(rounded), pw, ph, tw, th)
 	var reach: PackedFloat32Array = enlarge(enlarge(depth, pw, ph, pw / 4, ph / 4), pw / 4, ph / 4, tw, th)
 	var ragged: PackedFloat32Array = noises["ragged"]
 	for i: int in range(tw * th):
 		if reach[i] < 0.02 or elevation[i] <= 0.0:
 			continue
 		# The land lowers toward the water over a few cells, then the shore itself, a little ragged.
-		var wet: float = shore[i] + (ragged[i] - 0.5) * 0.5 * smoothstep(0.02, 0.4, shore[i])
+		var wet: float = shore[i] + (ragged[i] - 0.5) * 0.7 * smoothstep(0.02, 0.4, shore[i])
 		elevation[i] = lerpf(elevation[i], minf(elevation[i], 0.03), smoothstep(0.02, 0.42, reach[i] + shore[i] * 0.6))
-		if wet > 0.42:
-			elevation[i] = -0.02 - 0.05 * smoothstep(0.42, 1.0, wet)
+		# One slope from the bank down through the waterline: a step here would draw the shore along the grid.
+		if wet > 0.16:
+			elevation[i] = minf(elevation[i], maxf((0.40 - wet) * 0.13, -0.07))
+		if wet > 0.40:
 			relief[i] = 0.0
 		else:
 			relief[i] *= 1.0 - 0.8 * smoothstep(0.05, 0.4, shore[i])
+
+# Each cell evened out with those round it.
+func soften(field: PackedFloat32Array) -> PackedFloat32Array:
+	var out: PackedFloat32Array = field.duplicate()
+	for y: int in range(1, ph - 1):
+		for x: int in range(pw):
+			var left: int = (x + pw - 1) % pw
+			var right: int = (x + 1) % pw
+			var sum: float = 0.0
+			for row: int in [y - 1, y, y, y + 1]:
+				sum += field[row * pw + left] + field[row * pw + x] * 2.0 + field[row * pw + right]
+			out[y * pw + x] = sum / 16.0
+	return out
 
 # --- Winds and rain --------------------------------------------------------------
 

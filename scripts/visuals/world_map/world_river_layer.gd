@@ -50,7 +50,8 @@ func get_runs(index: int) -> Array:
 			if not wet and from < 0:
 				from = maxi(at - 1, 0)
 			if from >= 0 and (wet or at == river.points.size() - 1):
-				if at > from:
+				# A shallow spot in the middle of a lake is no stretch of river.
+				if at - from > 2 or (at > from and (from == 0 or at == river.points.size() - 1)):
 					found.append(Vector2i(from, at))
 				from = -1
 		runs[index] = found
