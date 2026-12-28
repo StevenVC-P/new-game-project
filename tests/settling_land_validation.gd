@@ -2,7 +2,8 @@ extends SceneTree
 
 # Settlers found a town beyond the first town's own country (SettlingLand, main.look_farther): the land there is offered
 # and read as it is near home; how far they can go is the food the town can send; the food is gone; the town lives, is
-# saved, and its land is what was surveyed; nothing of the far land is left behind.
+# saved, and its land is what was surveyed; nothing of the far land is left behind. A game saved while they wait has them at
+# home again; one saved with a far town, and with a meeting of the towns unanswered (RealmTies), plays on as it would have.
 
 const MainScript = preload("res://scripts/main.gd")
 const GameState = preload("res://scripts/persistence/game_state.gd")
@@ -17,6 +18,17 @@ func check(passed: bool, what: String) -> void:
 	if not passed:
 		push_error("FAILED: " + what)
 	failures += 0 if passed else 1
+
+func load_game(state: Dictionary) -> Node:
+	var game: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	game.use_authored_world = true
+	game.world_seed = int(state["world_seed"])
+	game.pending_save_state = bytes_to_var(var_to_bytes(state))
+	root.add_child(game)
+	for _frame in range(10):
+		await process_frame
+	game.wait_for_neighbourhood_job()
+	return game
 
 func run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -71,6 +83,9 @@ func run() -> void:
 	check(main.set_pending_founding_tile(site) and main.has_pending_founding_tile(), "the farthest can be chosen, %d days off" % days)
 	var surveyed: Array = main.pending_local_map
 	check(surveyed.size() > 0 and main.pending_site_profile != null and main.pending_site_survey.size() >= 4, "and is surveyed")
+	var waiting: Node = await load_game(GameState.capture(main))
+	check(waiting.pending_settlers.is_empty() and waiting.far_land == null and GameState.capture_city(waiting.cities[main.selected_city_index]) == GameState.capture_city(town), "saved while they wait, they are at home and nothing is spent")
+	waiting.free()
 	var needed: int = DaughterTown.get_road_food(town, DaughterTown.get_party(town, leader), days)
 	var before: int = int(town.resources["food"])
 	var given: int = int(DaughterTown.get_from_stores(town, DaughterTown.get_party(town, leader))["food"])
@@ -86,5 +101,19 @@ func run() -> void:
 	check(made.households.size() >= 3 and made.buildings.size() + made.construction.projects.size() > 0, "it lives and builds: %d families" % made.households.size())
 	var again: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(made))))
 	check(again.global_site == made.global_site and again.tile == made.tile, "it is saved where it is")
+	town.realm["ties"] = {"way": RealmTies.MEETING, "since": town.construction.day, "met": town.construction.day, "free_until": town.construction.day + 60,
+		"ask": {"what": RealmTies.DUES, "key": SisterTowns.get_key(made), "town": made.name, "day": town.construction.day, "answer": ""}}
+	made.realm["dues"] = Realm.HEAVY
+	var loaded: Node = await load_game(GameState.capture(main))
+	for day in range(100):
+		if day == 40:
+			for game: Node in [main, loaded]:
+				Realm.act(game.cities[main.cities.find(town)], {"do": "ties_answer", "answer": RealmTies.GRANT})
+		main.run_simulation_day()
+		loaded.run_simulation_day()
+	check(not RealmTies.get_state(town).has("ask") and made.realm.get("dues_free", false), "the towns had their answer")
+	var apart: Array = range(main.cities.size()).filter(func(index: int) -> bool: return GameState.capture_city(main.cities[index]) != GameState.capture_city(loaded.cities[index]))
+	check(apart.is_empty(), "a hundred days on, the loaded game is the same in every town: apart in %s" % [apart])
+	loaded.free()
 	print("settling_land_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)

@@ -75,18 +75,25 @@ static func get_cut(city: City) -> float:
 # --- Choosing one ----------------------------------------------------------------------------------------------------
 
 static func can_govern(city: City) -> bool:
-	return Realm.is_held(city) and TownSteward.is_kept(city) and not is_governor(city) and not Realm.is_refusing(city) and not (city.realm.get("near", []) as Array).is_empty()
+	return Realm.is_held(city) and TownSteward.is_kept(city) and not is_governor(city) and not is_under(city) and not Realm.is_refusing(city) and not (city.realm.get("near", []) as Array).is_empty()
 
 static func appoint(city: City) -> bool:
 	if not can_govern(city):
 		return false
 	var family: Household = TownSteward.get_keeper(city)
 	city.realm[KEY] = {"id": family.id, "since": city.construction.day, "ask": FAIR, "terms": [], "bond": Realm.get_bond(city), "names": (city.realm["near"] as Array).duplicate(), "named": {}, "breaking": 0, "news": ""}
-	city.realm.erase(UNDER)
 	city.realm.erase("recalled")
 	city.social.adjust_trust(family, EconomyBalance.GOVERNOR_HONOURED, "you set it over the towns around")
 	city.settlement.record("governor_%d" % city.construction.day, "%s was set over the towns around" % FamilyNames.get_full(city, family))
 	return true
+
+# The towns just given to it are offered to no one else this month, nor their keepers set over others: two named in one
+# month would find themselves with the same towns, or none.
+static func settle_offers(governor: City, towns: Array[City]) -> void:
+	var given: Array = governor.realm[KEY]["names"]
+	for town: City in towns:
+		if town.realm.has("near"):
+			town.realm["near"] = [] if given.has(town.name) else (town.realm["near"] as Array).filter(func(name: String) -> bool: return name != governor.name and not given.has(name))
 
 # The player takes the towns back in hand. The family goes on keeping its own.
 static func recall(city: City) -> bool:
@@ -349,10 +356,11 @@ static func lead_out(seat: City, city: City, towns: Array, name: String, followi
 # --- For the player --------------------------------------------------------------------------------------------------
 
 # {"do": "govern", "govern_ask" ("ask"), "govern_end", "govern_yes" or "govern_no"} (Realm.act).
-static func act(city: City, option: Dictionary) -> void:
+static func act(city: City, option: Dictionary, towns: Array[City]) -> void:
 	match str(option.get("do", "")):
 		"govern":
-			appoint(city)
+			if appoint(city):
+				settle_offers(city, towns)
 		"govern_ask":
 			if is_governor(city) and ASKS.has(option.get("ask", "")):
 				city.realm[KEY]["ask"] = option["ask"]

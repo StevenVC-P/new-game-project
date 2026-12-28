@@ -1725,7 +1725,7 @@ func apply_city_action(option_data: Dictionary) -> void:
 	elif action == "foreign":
 		ForeignAffairs.act(city, option_data)
 	elif action == "realm":
-		Realm.act(city, option_data)
+		Realm.act(city, option_data, cities)
 	elif action == "realm_guard":
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "quarters":

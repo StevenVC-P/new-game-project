@@ -69,6 +69,9 @@ static func get_month_parts(places: Array[Dictionary], gone: Array[City]) -> Arr
 			(place["city"] as City).realm["towns"] = places.size()
 			(place["city"] as City).realm["people"] = people
 	if places.size() < 2:
+		for place: Dictionary in places:
+			(place["city"] as City).realm.erase("in_person")
+			(place["city"] as City).realm.erase("can_hold")
 		return []
 	var seat: Dictionary = places[0]
 	(seat["city"] as City).realm["news"] = ""
@@ -254,10 +257,11 @@ static func go(city: City, seat: City, because: String) -> void:
 # --- For the player --------------------------------------------------------------------------------------------------
 
 # {"do": "dues", "dues": one of DUES} (main.apply_city_action).
-static func act(city: City, option: Dictionary) -> void:
+# "towns": every town there is, for what changes in the others.
+static func act(city: City, option: Dictionary, towns: Array[City] = []) -> void:
 	if is_held(city) and str(option.get("do", "")) == "dues" and DUES.has(option.get("dues", "")):
 		city.realm["dues"] = option["dues"]
-	Governors.act(city, option)
+	Governors.act(city, option, towns)
 	RealmTies.act(city, option)
 
 static func get_blocks(city: City) -> Array:

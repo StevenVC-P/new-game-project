@@ -11,7 +11,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_who_it_is_over", "test_dues", "test_the_cut", "test_naming", "test_loyal", "test_a_demand", "test_given", "test_leading_out", "test_stopped", "test_taken_back", "test_the_post", "test_the_page", "test_saved"]:
+	for test: String in ["test_who_it_is_over", "test_two_in_a_month", "test_dues", "test_the_cut", "test_naming", "test_loyal", "test_a_demand", "test_given", "test_leading_out", "test_stopped", "test_taken_back", "test_the_post", "test_the_page", "test_saved"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Governors validation failed: %d failure(s)" % failure_count)
@@ -84,7 +84,23 @@ func test_who_it_is_over() -> bool:
 	_check(Governors.appoint(first), "and is")
 	Governors.prepare(places)
 	_check(Governors.is_under(places[2]["city"]) and Governors.is_under(places[3]["city"]) and not Governors.is_under(places[0]["city"]), "over every town but the seat")
+	(places[2]["city"] as City).realm["near"] = ["Holm"]
 	_check(not Governors.can_govern(places[2]["city"]), "no one under a governor is set over others")
+	return true
+
+func test_two_in_a_month() -> bool:
+	var places: Array[Dictionary] = make_realm()
+	Governors.prepare(places)
+	var towns: Array[City] = []
+	towns.assign(places.map(func(place: Dictionary) -> City: return place["city"]))
+	var farther: City = make_town("Farther", 5, Vector2i(120, 0))
+	Realm.join(farther, towns[0])
+	TownSteward.appoint(farther, farther.households[0])
+	farther.realm["near"] = ["Holm", "Beyond"]
+	towns.append(farther)
+	Realm.act(towns[1], {"do": "govern"}, towns)
+	_check(not Governors.can_govern(towns[2]) and not Governors.can_govern(towns[3]), "the towns given to one are not set over others in the same month")
+	_check(farther.realm["near"] == ["Beyond"], "nor offered to another")
 	return true
 
 func test_dues() -> bool:

@@ -477,7 +477,7 @@ func dares_rise(seat: City, day: int) -> bool:
 # means to hold the land themselves; and one about to leave finds its towns let off their dues.
 func hear_governor(town: City, note: Callable) -> void:
 	if Governors.can_govern(town) and (town.realm["near"] as Array).size() >= 2 and float(TownSteward.get_loyalty(town, TownSteward.get_keeper(town))["score"]) >= 0.0:
-		Realm.act(town, {"do": "govern"})
+		Realm.act(town, {"do": "govern"}, main.cities)
 		note.call("governor")
 	if not Governors.is_governor(town):
 		return
