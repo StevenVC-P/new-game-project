@@ -28,6 +28,9 @@ const LATITUDE_MOISTURE: Array = [
 
 var data: WorldMapData
 var definition: Dictionary
+# Half the sheet's height in map degrees. A map degree is a 360th of the way round the planet, the same length in both
+# directions: a definition gives its places in them. On a sheet half as tall as it is wide they are true latitudes.
+var half_tall: float = 90.0
 var tw: int
 var th: int
 var pw: int
@@ -70,13 +73,24 @@ func begin_world(world_definition: Dictionary) -> void:
 	data.terrain_size = definition["terrain_size"]
 	data.political_size = definition["political_size"]
 	data.world_seed = int(definition.get("world_seed", -1))
+	data.generation = int(definition.get("generation", 0))
+	data.latitude_range = definition.get("latitude_range", data.latitude_range)
+	half_tall = float(definition.get("half_tall", half_tall))
 	tw = data.terrain_size.x
 	th = data.terrain_size.y
 	pw = data.political_size.x
 	ph = data.political_size.y
 
+	if definition.has("fields"):
+		take_fields(definition["fields"])
+		return
 	build_coast()
 	build_elevation()
+
+# Land a generator made itself (WorldGeography) instead of describing it for this builder to draw.
+func take_fields(fields: Dictionary) -> void:
+	elevation = fields["elevation"]
+	relief = fields["relief"]
 
 func finish_world() -> WorldMapData:
 	build_rivers()
@@ -93,10 +107,10 @@ func finish_world() -> WorldMapData:
 # --- Coordinates -----------------------------------------------------------
 
 func deg_to_world(deg: Vector2) -> Vector2:
-	return Vector2(deg.x / 360.0 * data.world_size.x, (90.0 - deg.y) / 180.0 * data.world_size.y)
+	return Vector2(deg.x / 360.0 * data.world_size.x, (half_tall - deg.y) / (half_tall * 2.0) * data.world_size.y)
 
 func deg_to_terrain(deg: Vector2) -> Vector2:
-	return Vector2(deg.x / 360.0 * tw, (90.0 - deg.y) / 180.0 * th)
+	return Vector2(deg.x / 360.0 * tw, (half_tall - deg.y) / (half_tall * 2.0) * th)
 
 func world_to_terrain(world_pos: Vector2) -> Vector2:
 	return Vector2(world_pos.x / data.world_size.x * tw, world_pos.y / data.world_size.y * th)
@@ -108,7 +122,7 @@ func political_index(x: int, y: int) -> int:
 	return clampi(y, 0, ph - 1) * pw + posmod(x, pw)
 
 func latitude_of_terrain_row(y: int) -> float:
-	return 90.0 - (y + 0.5) / th * 180.0
+	return data.latitude_range.x - (y + 0.5) / th * (data.latitude_range.x - data.latitude_range.y)
 
 static func temperature(latitude: float, land_elevation: float) -> float:
 	# Same formula as the terrain shader, so derived forests agree with drawn biomes.
@@ -253,6 +267,8 @@ func build_rivers() -> void:
 		river.points = chaikin(meander(densify(authored, 8.0), river_index), 2)
 		var width: Vector2 = river_definition["width"] as Vector2
 		river.widths = widths_along(river.points, width.x, width.y)
+		if river_definition.has("widths"):
+			river.widths = widths_from(river.points, river_definition["widths"])
 		carve_river(river)
 		data.rivers.append(river)
 		river_index += 1
@@ -281,6 +297,19 @@ func widths_along(points: PackedVector2Array, start_width: float, end_width: flo
 		widths.append(lerpf(start_width, end_width, pow(travelled / total, 0.8)))
 	return widths
 
+# Widths measured along the course by the water it carries, so a river grows where another joins it.
+func widths_from(points: PackedVector2Array, measured: PackedFloat32Array) -> PackedFloat32Array:
+	var widths: PackedFloat32Array = PackedFloat32Array()
+	var total: float = maxf(polyline_length(points), 0.001)
+	var travelled: float = 0.0
+	for i in range(points.size()):
+		if i > 0:
+			travelled += points[i - 1].distance_to(points[i])
+		var at: float = travelled / total * (measured.size() - 1)
+		var from: int = mini(int(at), measured.size() - 1)
+		widths.append(lerpf(measured[from], measured[mini(from + 1, measured.size() - 1)], at - from))
+	return widths
+
 func carve_river(river: WorldMapData.River) -> void:
 	for point: Vector2 in river.points:
 		var cell: Vector2 = world_to_terrain(point)
@@ -307,6 +336,8 @@ func trim_river_mouths() -> void:
 		while river.points.size() > 3 and data.elevation_at(river.points[river.points.size() - 2]) < -0.002:
 			river.points.remove_at(river.points.size() - 1)
 			river.widths.remove_at(river.widths.size() - 1)
+		if definition.has("fields") and data.elevation_at(river.points[-1]) >= -0.002:
+			end_at_nearest_sea(river)
 		var last: int = river.points.size() - 1
 		var heading: Vector2 = (river.points[last] - river.points[last - 1]).normalized()
 		var mouth_width: float = river.widths[last]
@@ -318,9 +349,25 @@ func trim_river_mouths() -> void:
 		if steps == RIVER_MOUTH_SEARCH_STEPS:
 			data.build_warnings.append("River does not reach the sea: " + river.name)
 
+# The last stretch of a river whose end is still on land: straight to the closest sea, not on along its heading.
+func end_at_nearest_sea(river: WorldMapData.River) -> void:
+	var end: Vector2 = river.points[-1]
+	for ring: int in range(1, 16):
+		for turn: int in range(16):
+			var shore: Vector2 = end + Vector2.from_angle(turn * TAU / 16.0) * ring * 4.0
+			if data.elevation_at(shore) >= -0.002:
+				continue
+			for step: int in range(1, ring + 1):
+				river.points.append(end.lerp(shore, float(step) / ring))
+				river.widths.append(river.widths[-1])
+			return
+
 # --- Climate ---------------------------------------------------------------
 
 func build_climate_and_store_terrain() -> void:
+	if definition.has("fields"):
+		store_given_climate(definition["fields"])
+		return
 	var interior_medium: PackedFloat32Array = blur(land_binary, tw, th, 6, 2)
 	var moisture_zones: PackedFloat32Array = make_field(tw, th)
 	var forest_zones: PackedFloat32Array = make_field(tw, th)
@@ -359,6 +406,20 @@ func build_climate_and_store_terrain() -> void:
 			texels[i * 4 + 2] = forest
 			texels[i * 4 + 3] = clampf(relief[i], 0.0, 1.0)
 
+	data.terrain_image = Image.create_from_data(tw, th, false, Image.FORMAT_RGBAF, texels.to_byte_array())
+
+func store_given_climate(fields: Dictionary) -> void:
+	var moisture: PackedFloat32Array = fields["moisture"]
+	var forest: PackedFloat32Array = fields["forest"]
+	var texels: PackedFloat32Array = PackedFloat32Array()
+	texels.resize(tw * th * 4)
+	for i in range(tw * th):
+		# River banks are greener than the land they cross, and wooded where that land is not already full of trees.
+		var valley: float = river_valley[i]
+		texels[i * 4] = elevation[i]
+		texels[i * 4 + 1] = minf(moisture[i] + 0.16 * valley, 1.0)
+		texels[i * 4 + 2] = forest[i]
+		texels[i * 4 + 3] = relief[i] * (1.0 - 0.45 * valley)
 	data.terrain_image = Image.create_from_data(tw, th, false, Image.FORMAT_RGBAF, texels.to_byte_array())
 
 func stamp_zone(zone: Dictionary, field: PackedFloat32Array) -> void:
@@ -558,6 +619,8 @@ func summarize_regions() -> void:
 		field.resize(count)
 		sums.append(field)
 	var cell_size: Vector2 = Vector2(data.world_size.x / pw, data.world_size.y / ph)
+	# Which water is sea, where the generator says: a lake's shore is then no coast.
+	var sea: PackedByteArray = definition.get("sea", PackedByteArray())
 
 	for y in range(ph):
 		for x in range(pw):
@@ -580,7 +643,7 @@ func summarize_regions() -> void:
 				region.has_river = true
 			if not region.has_coast:
 				for offset: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					if political_land[political_index(x + offset.x, y + offset.y)] == 0:
+					if political_land[political_index(x + offset.x, y + offset.y)] == 0 and (sea.is_empty() or sea[political_index(x + offset.x, y + offset.y)] == 1):
 						region.has_coast = true
 						break
 
@@ -737,6 +800,9 @@ func build_labels() -> void:
 		label.kind = label_definition["kind"]
 		label.position = deg_to_world(label_definition["at"])
 		label.angle = deg_to_rad(float(label_definition.get("angle", 0.0)))
+		label.extent = int(label_definition.get("extent", 0))
+		for point: Vector2 in label_definition.get("path", []):
+			label.path.append(deg_to_world(point))
 		data.geo_labels.append(label)
 
 func nearest_political_land(cell: Vector2i, max_radius: int) -> Vector2i:

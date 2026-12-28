@@ -34,7 +34,6 @@ const MIN_RIVER_CELLS: int = 12
 const MAX_RIVERS: int = 26
 
 const CELLS_PER_REGION: float = 420.0
-const MAX_REGIONS: int = 180
 const MIN_ISLAND_REGION_CELLS: int = 20
 # Below this temperature land is frozen: no towns, no kingdoms.
 const FROZEN_TEMPERATURE: float = 0.12
@@ -44,6 +43,14 @@ const KINGDOM_COLORS: Array[Color] = [
 	Color(0.08, 0.52, 0.40), Color(0.46, 0.30, 0.72), Color(0.88, 0.45, 0.10), Color(0.22, 0.52, 0.18),
 	Color(0.10, 0.46, 0.62), Color(0.55, 0.34, 0.18),
 ]
+
+# What a later generator of the same family does otherwise (AtlasWorldGenerator). Every value here is part of the planets
+# already saved: a changed one is a save that no longer opens.
+var most_regions: int = 180
+var kingdom_count: Vector2i = Vector2i(5, 8)
+var largest_kingdom: Vector2i = Vector2i(9, 14)
+var other_kingdoms: Vector2i = Vector2i(3, 8)
+var kingdom_colors: Array[Color] = KINGDOM_COLORS
 
 var rng: RandomNumberGenerator
 var names: WorldNameGenerator
@@ -704,7 +711,7 @@ func plan_regions() -> void:
 			if coast_distance[i] >= 2:
 				candidates.append(i)
 	shuffle(candidates)
-	var target: int = clampi(int(land_count / CELLS_PER_REGION), 40, MAX_REGIONS)
+	var target: int = clampi(int(land_count / CELLS_PER_REGION), 40, most_regions)
 	var spacing: float = sqrt(float(land_count) / target) * 0.92
 
 	# Dart throwing with a bucket grid: seeds at least `spacing` cells apart.
@@ -713,7 +720,7 @@ func plan_regions() -> void:
 	var buckets: Dictionary = {}
 	var taken: Dictionary = {}
 	for cell: int in candidates:
-		if region_seeds.size() >= MAX_REGIONS:
+		if region_seeds.size() >= most_regions:
 			break
 		if seed_is_clear(cell, spacing, bucket, bucket_columns, buckets):
 			add_seed(cell, bucket, bucket_columns, buckets, taken)
@@ -731,7 +738,7 @@ func plan_regions() -> void:
 		if id >= 0 and (best_cell[id] < 0 or coast_distance[i] > coast_distance[best_cell[id]]):
 			best_cell[id] = i
 	for id in range(landmass_sizes.size()):
-		if seeded[id] == 0 and landmass_sizes[id] >= MIN_ISLAND_REGION_CELLS and region_seeds.size() < MAX_REGIONS:
+		if seeded[id] == 0 and landmass_sizes[id] >= MIN_ISLAND_REGION_CELLS and region_seeds.size() < most_regions:
 			add_seed(best_cell[id], bucket, bucket_columns, buckets, taken)
 
 	nudge_seeds_to_good_ground(taken)
@@ -860,7 +867,7 @@ func plan_kingdoms() -> void:
 		var sa: float = region_stats[a]["score"]
 		var sb: float = region_stats[b]["score"]
 		return sa > sb or (sa == sb and a < b))
-	var wanted: int = rng.randi_range(5, 8)
+	var wanted: int = rng.randi_range(kingdom_count.x, kingdom_count.y)
 	var capital_hops: Array[PackedInt32Array] = []
 	for region_id: int in by_score:
 		if kingdom_capital_region.size() >= wanted or float(region_stats[region_id]["score"]) < 0.35:
@@ -879,7 +886,7 @@ func plan_kingdoms() -> void:
 	# Kingdoms grow region by region toward their size; what none takes is frontier.
 	var sizes: Array[int] = []
 	for k in range(kingdom_capital_region.size()):
-		sizes.append(rng.randi_range(9, 14) if k == 0 else rng.randi_range(3, 8))
+		sizes.append(rng.randi_range(largest_kingdom.x, largest_kingdom.y) if k == 0 else rng.randi_range(other_kingdoms.x, other_kingdoms.y))
 		region_kingdom[kingdom_capital_region[k]] = k
 	var grew: bool = true
 	while grew:
@@ -929,7 +936,7 @@ func plan_kingdoms() -> void:
 	for culture in range(names.culture_count()):
 		cultures.append(culture)
 	shuffle_ints(cultures)
-	var colors: Array[Color] = KINGDOM_COLORS.duplicate()
+	var colors: Array[Color] = kingdom_colors.duplicate()
 	for k in range(kingdom_capital_region.size()):
 		kingdom_culture.append(cultures[k % cultures.size()])
 		var kingdom_name: String = names.realm_name(kingdom_culture[k])

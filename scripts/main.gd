@@ -166,6 +166,8 @@ var _decisions_seen: int = -1
 # What each town had asked by then: {instance id: [claims, cards]}.
 var _asked_by_town: Dictionary = {}
 var use_authored_world: bool = false
+# Which generator makes the planet (WorldMaker). A saved or replayed game keeps the one it began with.
+var world_generation: int = WorldMaker.CURRENT
 # A saved game (GameState.capture) to restore once the world is built; set before _ready,
 # together with world_seed and use_authored_world from the save.
 var pending_save_state: Dictionary = {}
@@ -530,7 +532,9 @@ func _ensure_world_map_view() -> void:
 	if use_authored_world:
 		world_map_data = FixedWorldDefinition.build()
 	else:
-		world_map_data = WorldGenerator.build(resolve_world_seed())
+		if not pending_save_state.is_empty() or not pending_replay.is_empty():
+			world_generation = WorldMaker.generation_of(pending_replay if pending_save_state.is_empty() else pending_save_state)
+		world_map_data = WorldMaker.build(resolve_world_seed(), world_generation)
 		print("World seed: ", world_map_data.world_seed)
 	# A new world's sites are never compared with another world's.
 	last_surveyed_site = {}

@@ -3,7 +3,7 @@ extends RefCounted
 
 # What a saved game holds, and how it is put back into main.gd.
 #
-# The planet is not saved: it is rebuilt from its seed (WorldGenerator), and the regional land
+# The planet is not saved: it is rebuilt from its seed (WorldMaker, by the generator it began with), and the regional land
 # around the player from the planet (RegionalTerrain.extract_window). A fingerprint of the
 # world refuses a save whose planet this build would rebuild differently. Everything play
 # changes is saved: every town in the neighbourhood (families, buildings, stores, town map,
@@ -23,6 +23,7 @@ const CLOCK_SKIP: Array[String] = ["speed_options"]
 static func capture(main: Node) -> Dictionary:
 	var state: Dictionary = {
 		"world_seed": main.world_map_data.world_seed,
+		"world_generation": main.world_generation,
 		"authored_world": main.use_authored_world,
 		"world_fingerprint": world_fingerprint(main.world_map_data),
 		"calendar": SaveCodec.capture(main.world_calendar, CALENDAR_SKIP),
@@ -200,6 +201,7 @@ static func get_replay(state: Dictionary) -> Dictionary:
 			continue
 		return {
 			"world_seed": int(state["world_seed"]),
+			"world_generation": WorldMaker.generation_of(state),
 			"authored_world": bool(state["authored_world"]),
 			"origin": state["neighbourhood_origin"],
 			"tile": Vector2i(fields["tile"]),
