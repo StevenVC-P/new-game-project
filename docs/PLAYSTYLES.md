@@ -31,7 +31,7 @@ Owner, 2026-12-25: players should be able to test their world views in the game,
 
 ## Do they make different towns?
 
-`tests/sim/campaign.gd` ends each game with a RECORD of what the town has become (`tests/sim/town_portrait.gd`), and `python scripts/dev/tell_towns_apart.py <since>` compares them for lines 4 and 13 of `DEFINITION_OF_DONE.md`. A town is described by its size and stores, its families' work, their beliefs, and the main events of its story. What its leader set (laws, wisdoms, the common share, the charter) is left out of every mark, because it would give the leader away.
+`tests/sim/campaign.gd` ends each game with a RECORD of what the town has become (`tests/sim/town_portrait.gd`), and `python scripts/dev/tell_towns_apart.py <since>` compares them for lines 4 and 13 of `DEFINITION_OF_DONE.md`. A town is described by its size and stores, its families' work, their beliefs, and the main events of its story. What its leader set (laws, wisdoms, the common share, the charter) is left out of every mark, because it would give the leader away. The whole measure is one command, `python scripts/dev/ten_views.py [--worlds=388-397] [--trial]`; `--trial` adds the same games without each rule on trial.
 
 **The first measure, set before any run (2026-12-27):** worlds 241 to 250, unused, ten years, on the first site that isn't deadly. (Written for the best site of ten; changed before any run, because the best land hid the leader in `M1_BALANCE.md`, section 13.)
 

@@ -632,9 +632,10 @@ static func guard(city: City, style: Dictionary, note: Callable) -> void:
 
 # Once a month, up to a few carts, each a fair offer the town at the other end would take: what is short first,
 # food above all, and then, for one who lives by it, the land's plenty for coin.
-static func trade(city: City, style: Dictionary, note: Callable) -> void:
+# A part for each good, as looking round every town for one takes a while (DayRunner).
+static func trade(city: City, style: Dictionary, note: Callable) -> Array:
 	if style["trade"] == "" or not NationTrade.is_on(city):
-		return
+		return []
 	var wants: Array[String] = []
 	if get_food_days(city) + get_coming(city, "food") / get_eating(city) < float(style["buy_below"]):
 		wants.append("food")
@@ -642,10 +643,13 @@ static func trade(city: City, style: Dictionary, note: Callable) -> void:
 		wants.append("tools")
 	if float(TownLedger.get_community(city, "wood")) + get_coming(city, "wood") < WOOD_BOUGHT_BELOW * FamilyInitiative.get_wood_need(city):
 		wants.append("wood")
-	for good: String in wants:
-		var deal: Dictionary = find_deal(city, good, wants, style)
-		if send_cart(city, deal):
-			note.call("cart_for_" + good)
+	var parts: Array = DayRunner.each(wants, func(good: String) -> void:
+		if send_cart(city, find_deal(city, good, wants, style)):
+			note.call("cart_for_" + good))
+	parts.append(sell_plenty.bind(city, style, note, wants))
+	return parts
+
+static func sell_plenty(city: City, style: Dictionary, note: Callable, wants: Array[String]) -> void:
 	# One who lives by trade, or by one good, sells what is spare for coin: the town's living first.
 	if style["trade"] == "plenty" or style.has("main"):
 		var sells: Array[String] = []
