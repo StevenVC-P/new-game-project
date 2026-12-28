@@ -38,7 +38,9 @@ A historical atlas and a town clerk's ledger: parchment, dark forest green, aged
 
 ## The signature sound
 
-Kept apart from the fixes, and nothing in the game yet. Three original themes in `docs/media/signature/`, each also as `_in_play`: at the game's own volumes, with the birds and the button sounds over it.
+**Settled the same day.** The owner liked the mood of the music but not its sound: "so whistly it hurts". The same three themes played by recorded harp, cello and violas were "much better", if a bit slow. So the music model is dropped for music: `road` is now spring's tune, `stones` autumn's and `hearth` winter's, each faster and with a second strain, and summer has a new dance (`scripts/dev/play_tunes.py`). What follows is how the sketches stood; their files are the old, harsh versions.
+
+Three original themes in `docs/media/signature/`, each also as `_in_play`: at the game's own volumes, with the birds and the button sounds over it.
 
 | Theme | Idea |
 |---|---|
@@ -46,7 +48,7 @@ Kept apart from the fixes, and nothing in the game yet. Three original themes in
 | `road` | G mixolydian: the wagons, open and walking |
 | `stones` | A minor: old land, slower and darker |
 
-They need the owner's ears. The one chosen becomes the seasons' shared phrase, the title music and the seal of the charter.
+Still open: a theme for the title and the seal of the charter.
 
 ## Seeing it again
 

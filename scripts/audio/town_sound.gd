@@ -5,7 +5,7 @@ extends Node
 # it, louder the bigger it is and the closer one looks; a tune now and then, with silence between; and a sound for each
 # thing worth looking up for. It only listens: it reads the game each frame and the game knows nothing of it.
 #
-# The files are made by scripts/dev/record_sounds.py and, for the plain signals, scripts/dev/make_sounds.py.
+# The files are made by scripts/dev/play_tunes.py (the tunes), record_sounds.py and, for the plain signals, make_sounds.py.
 
 const FOLDER: String = "res://assets/audio/"
 const LOOPS: Array[String] = ["wind", "winter_wind", "birds", "crickets", "rain", "town"]

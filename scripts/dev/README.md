@@ -29,6 +29,6 @@ python scripts/dev/sim_digest.py --base test-logs/div/B0 --new test-logs/div/S1 
 .\scripts\dev\godot_run.ps1 tests/benchmarks/scale_check.gd -Filter '\[SCALE\]'                                                                              # cost of a day
 python scripts/dev/project_index.py docs petition                                                                                                           # find a doc
 ```
-Python tools use only the standard library (Python 3.13+), except `make_engravings.py` (Pillow and numpy; turns the picture model's ink drawings into `assets/ui/`) and the two that make sounds: `make_sounds.py` needs numpy, and `record_sounds.py` the workspace's asset tool (`D:/AI/shared/asset-tools/README.md`).
+Python tools use only the standard library (Python 3.13+), except `make_engravings.py` (Pillow and numpy; turns the picture model's ink drawings into `assets/ui/`) and the three that make sounds: `make_sounds.py` needs numpy, `play_tunes.py` numpy and PyAV (ComfyUI's Python has both; it plays the season tunes from their notes and refuses one that whistles or hisses), and `record_sounds.py` the workspace's asset tool (`D:/AI/shared/asset-tools/README.md`).
 
 - `python scripts/dev/token_budget.py [--since <ISO time>]`: the token split by kind of work (writing, planning, testing) against the owner's budget, from the session logs. Edits made through the shell count as writing since 2026-12-27; earlier reports filed them under planning, so their writing share reads far too low.
