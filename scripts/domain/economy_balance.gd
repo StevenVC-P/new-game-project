@@ -2767,7 +2767,9 @@ const QUARTER_CORE_MOST: int = 48
 # rise to a name of their own by the same causes (QuarterLife, QuarterHouses).
 # 220 since 2026-12-28 (was 360): fourteen towns with 25 each took half a second a day, and a realm whose towns had 12 grew as fast to year 25 (one world).
 const QUARTER_CORES_IN_ALL: int = 220
-const QUARTER_CORE_LEAST: int = 12
+# 7 since 2026-12-28 (was 12): a realm of 45 towns played on eight years from its 30th had 2% more people each year and
+# a day 30% cheaper.
+const QUARTER_CORE_LEAST: int = 7
 const QUARTER_CORE_LEAVES: float = 6.0
 # A family with its own workplace goes only where this many others in the first ground do its work.
 const QUARTER_CORE_SAME: int = 4
