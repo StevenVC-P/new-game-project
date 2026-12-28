@@ -126,7 +126,7 @@ static func get_gift_card(city: City) -> Dictionary:
 static func open(sidebar: TownSidebar) -> void:
 	sidebar.show_tab(TownSidebar.TAB_COMMUNITY)
 	sidebar.expanded[SECTION_ID] = true
-	sidebar.rebuild()
+	sidebar.reveal(SECTION_ID)
 	var target: float = 0.0
 	for prim: Dictionary in sidebar.prims:
 		if str(prim.get("p", "")) == "hit" and prim["action"].get("id", "") == SECTION_ID:

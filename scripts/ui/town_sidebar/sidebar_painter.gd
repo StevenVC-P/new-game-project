@@ -17,6 +17,8 @@ extends RefCounted
 #
 # A tone is never shown by colour alone: each has its own glyph shape, and the words say it too.
 
+# A page of this many headings folds its parts away.
+const FOLD_FROM: int = 6
 const TONE_GOOD: String = "good"
 const TONE_CAUTION: String = "caution"
 const TONE_ALERT: String = "alert"
@@ -99,6 +101,8 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_buttons(prims, block["items"], int(block.get("columns", 1)), x, y, width) + BLOCK_GAP
 		"expander":
 			return layout_expander(prims, block, x, y, width, expanded)
+		"section":
+			return layout_section(prims, block, x, y, width, expanded)
 		"chart":
 			return layout_chart(prims, block, x, y, width)
 		"picture":
@@ -251,6 +255,39 @@ func layout_steppers(prims: Array, steppers: Array, x: float, y: float, width: f
 			prims.append({"p": "hit", "rect": side[0], "action": side[2], "style": "button", "text": side[1], "label": PackedStringArray([side[1]]), "detail": PackedStringArray(), "active": false, "toggle": false, "enabled": true})
 		y += BUTTON_HEIGHT + BUTTON_GAP
 	return y
+
+# A part of a long page under its heading, folded away until it is wanted (fold).
+func layout_section(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary) -> float:
+	var open: bool = expanded.get(str(block["id"]), false)
+	prims.append({"p": "hit", "rect": Rect2(x - 4.0, y + 4.0, width + 8.0, 26.0), "action": {"action": "toggle_expand", "id": str(block["id"])}, "style": "row"})
+	prims.append({"p": "chevron", "center": Vector2(x + 5.0, y + 16.0), "open": open, "color": tone_color(block["tone"]) if block.has("tone") else COLOR_HEADING})
+	var under: float = layout_heading(prims, {"text": block["title"], "note": str(block.get("note", ""))}, x + INDENT, y, width - INDENT)
+	if not open:
+		return under
+	for child: Dictionary in block["blocks"]:
+		under = layout_block(prims, child, x, under, width, expanded)
+	return under
+
+# A page with many headings, each part after the first folded under its own: one with something to answer or worry over
+# says so by its colour. A short page is left as it is.
+static func fold(blocks: Array, page: String) -> Array:
+	if blocks.filter(func(block: Dictionary) -> bool: return str(block.get("kind", "")) == "heading").size() < FOLD_FROM:
+		return blocks
+	var folded: Array = []
+	var seen: int = 0
+	for block: Dictionary in blocks:
+		if str(block.get("kind", "")) == "heading":
+			seen += 1
+			if seen > 1:
+				folded.append({"kind": "section", "id": "%s_%s" % [page, block["text"]], "title": block["text"], "note": block.get("note", ""), "blocks": []})
+				continue
+		if seen < 2:
+			folded.append(block)
+			continue
+		(folded[-1]["blocks"] as Array).append(block)
+		if str(block.get("tone", "")) in [TONE_ALERT, TONE_CAUTION] and str(folded[-1].get("tone", "")) != TONE_ALERT:
+			folded[-1]["tone"] = block["tone"]
+	return folded
 
 func layout_expander(prims: Array, block: Dictionary, x: float, y: float, width: float, expanded: Dictionary) -> float:
 	var id: String = str(block["id"])

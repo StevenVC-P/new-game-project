@@ -54,8 +54,10 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(TakenTown.get_blocks(city))
 		blocks.append_array(ForeignAffairs.get_blocks(city))
 	if TownPetitions.is_on(city):
+		blocks.append({"kind": "heading", "text": "Standing answers"})
 		blocks.append(get_policies(city))
 	if WayOfLife.is_on(city):
+		blocks.append({"kind": "heading", "text": "How the town lives"})
 		blocks.append(WayOfLife.get_card(city))
 	if not is_kept:
 		blocks.append_array(TownSteward.get_blocks(city))
@@ -285,8 +287,7 @@ static func open_policies(sidebar: TownSidebar, city: City, data: Dictionary) ->
 		kinds = TownPolicies.get_reviewing(city)
 	for kind: String in kinds:
 		sidebar.expanded[POLICY_DETAIL_PREFIX + kind] = true
-	sidebar.dirty = true
-	sidebar.scroll_to(0.0)
+	sidebar.reveal(POLICIES_ID)
 
 # The community's asks (FocusedAppeal; docs/PLAYER_AUTHORITY_INVESTIGATION.md): each standing ask,
 # who raised it, how many families it still waits for and who has answered, with buttons to ask for

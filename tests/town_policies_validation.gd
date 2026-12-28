@@ -459,6 +459,7 @@ func test_the_council_card_opens_the_rules() -> void:
 	_check(not TownPolicies.is_on(city), "without the meta, policies are off")
 	main.show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
 	sidebar.expanded[SidebarCommunityPage.POLICIES_ID] = true
+	sidebar.reveal(SidebarCommunityPage.POLICIES_ID)
 	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "set_policies" and bool(a.get("on", false))), "the Policies section offers On")
 	_check(city.policies_enabled and TownPolicies.is_on(city) and city.policies.has(TownPetitions.NEWCOMER), "clicking it turns standing policies on, the rule kept")
 	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "set_policies" and not bool(a.get("on", true))), "and offers Off")

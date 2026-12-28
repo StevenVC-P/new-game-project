@@ -155,9 +155,22 @@ func test_tabs_and_keys(main: Node2D) -> void:
 		await _settle()
 		_check(sidebar.tab == TownSidebar.TABS[index]["id"], "clicking the %s tab shows it" % TownSidebar.TABS[index]["id"])
 
+func test_folding() -> void:
+	var page: Array = []
+	for index: int in range(SidebarPainter.FOLD_FROM):
+		page.append({"kind": "heading", "text": "Part %d" % index})
+		page.append({"kind": "card", "title": "Card %d" % index, "tone": SidebarPainter.TONE_ALERT if index == 3 else SidebarPainter.TONE_INFO})
+	var folded: Array = SidebarPainter.fold(page, "community")
+	_check(folded.size() == 2 + SidebarPainter.FOLD_FROM - 1 and folded[0]["text"] == "Part 0" and folded[1]["title"] == "Card 0", "a long page keeps its first part open and folds the rest")
+	_check(folded.filter(func(b: Dictionary) -> bool: return b.has("tone") and b["kind"] == "section").map(func(b: Dictionary) -> String: return b["title"]) == ["Part 3"], "a folded part with something wrong in it shows so")
+	_check(SidebarPainter.fold(page.slice(2), "community") == page.slice(2), "a short page is left as it is")
+
 func test_clicks(main: Node2D, city: City) -> void:
 	var sidebar: TownSidebar = main.town_sidebar
 	main.show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
+	await _settle()
+	test_folding()
+	sidebar.expand_all(true)
 	await _settle()
 	sidebar.rebuild()
 	for priority: String in [CommunityPriority.NONE] + CommunityPriority.ALL:
