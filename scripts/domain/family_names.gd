@@ -56,3 +56,7 @@ static func get_head(city: City, household: Household) -> String:
 
 static func get_full(city: City, household: Household) -> String:
 	return "%s %s" % [get_head(city, household), get_lineage(city, household)]
+
+# What a founding family will be called in the town founded at this tile from this seed, before there is a town.
+static func get_founder(founding_seed: int, tile: Vector2, id: int) -> String:
+	return "%s %s" % [pick_at(HEADS, founding_seed, tile, id, "head"), pick_at(LINEAGES, founding_seed, tile, id, "lineage")]

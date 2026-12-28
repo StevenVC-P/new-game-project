@@ -18,7 +18,7 @@ const MIN_CITY_DISTANCE: int = 24
 const RIVER_NEAR_RANGE: int = 5
 const CITY_RESOURCE_RANGE: int = 7
 const PANEL_MARGIN: int = VisualStyle.PANEL_MARGIN
-const PANEL_WIDTH: int = 290
+const PANEL_WIDTH: int = 324
 const PANEL_PADDING: int = VisualStyle.SIDEBAR_PADDING
 const VIEW_REGION: String = "region"
 const VIEW_CITY: String = "city"
@@ -115,6 +115,8 @@ var trade_menu: TradeMenu = TradeMenu.new()
 var realm_list: RealmList = RealmList.new()
 # The founding's required choices, in a window that opens when the player picks a site.
 var founding_dialog: FoundingDialog = FoundingDialog.new()
+var site_hint: SiteHint = SiteHint.new()
+var charter_window: CharterWindow = CharterWindow.new()
 var selected_building_type: String = BUILDING_HOUSE
 # Nothing in hand until the player picks a tool: a stray click on the town must not plan a building.
 var is_placing_building: bool = false
@@ -488,8 +490,29 @@ func on_region_map_clicked(mouse_pos: Vector2) -> void:
 	if trade_menu.is_open():
 		try_handle_trade_city_click(mouse_pos)
 	elif not try_open_city_at_position(mouse_pos):
-		try_select_founding_tile_at_position(mouse_pos)
+		# A numbered marker stands for its place, wherever on the marker the click lands.
+		var marker: int = region_map_view.get_flag_at(mouse_pos) if region_map_view != null and is_choosing_site() else -1
+		if marker >= 0 and marker < first_sites.found.size():
+			apply_region_action({"action": "choose_good_place", "tile": first_sites.found[marker]["tile"]})
+		else:
+			try_select_founding_tile_at_position(mouse_pos)
 	queue_redraw()
+
+# Which of the recommended places the pointer is on: its entry in the panel, its marker, or the land beside it. -1: none.
+func get_place_pointed_at() -> int:
+	var pointer: Vector2 = get_pointer()
+	for option_data: Dictionary in region_action_options:
+		if option_data["action"] == "choose_good_place" and (option_data["rect"] as Rect2).has_point(pointer):
+			return int(option_data["place"])
+	if region_map_view == null or is_over_region_panels(pointer):
+		return -1
+	var marker: int = region_map_view.get_flag_at(pointer)
+	if marker >= 0:
+		return marker
+	for index: int in range(first_sites.found.size()):
+		if Vector2(first_sites.found[index]["tile"] - hovered_tile).length() <= 1.5:
+			return index
+	return -1
 
 # Keeps the landscape's overlays in step with the founding state.
 func sync_region_map_view() -> void:
@@ -497,6 +520,7 @@ func sync_region_map_view() -> void:
 		return
 	var choosing_site: bool = is_choosing_site()
 	region_map_view.set_founding_state(choosing_site, region_founding_sites, pending_founding_tile, MIN_CITY_DISTANCE, CITY_RESOURCE_RANGE)
+	region_map_view.set_highlighted_site(get_place_pointed_at())
 	region_map_view.set_selected_city(selected_city_index)
 	region_map_view.set_hover(hovered_tile, choosing_site and is_valid_founding_tile(hovered_tile), hovered_city_index)
 
@@ -954,7 +978,8 @@ func _process(_delta: float):
 		var mouse_pos: Vector2 = get_pointer()
 		update_hovered_tile(mouse_pos)
 		update_hovered_city(mouse_pos)
-		if hovered_city_index != -1:
+		site_hint.point_at(hovered_tile if is_choosing_site() else Vector2i(-1, -1))
+		if hovered_city_index != -1 or site_hint.just_became_due():
 			queue_redraw()
 	elif current_view == VIEW_CITY:
 		update_city_hovered_tile(get_pointer())
@@ -988,7 +1013,12 @@ func _input(event: InputEvent):
 		return
 	if event is InputEventKey:
 		if founding_dialog.is_open() and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-			founding_dialog.close()
+			founding_dialog.step_back()
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
+		if is_charter_open() and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			charter_window.close()
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
@@ -1029,6 +1059,15 @@ func _input(event: InputEvent):
 		if current_view == VIEW_REGION and is_region_map_input(local_mouse_pos) and region_map_view.handle_mouse_event(mouse_event):
 			queue_redraw()
 			return
+		# The charter's sheet has the town to itself while it is open; the bar over it still works.
+		if is_charter_open() and local_mouse_pos.y >= TOP_BAR_HEIGHT:
+			if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+				var written: Dictionary = charter_window.get_action_at(local_mouse_pos)
+				if str(written.get("action", "")) != "":
+					answer_town(written, str(written.get("text", "")))
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
 		# The same for the town map; its clicks come back through on_town_map_clicked.
 		if current_view == VIEW_CITY and is_town_map_input(local_mouse_pos) and town_map_view.handle_mouse_event(mouse_event):
 			queue_redraw()
@@ -1037,14 +1076,7 @@ func _input(event: InputEvent):
 		if current_view == VIEW_CITY and town_sidebar != null and town_sidebar.visible:
 			var sidebar_action: Dictionary = town_sidebar.handle_mouse_button(mouse_event, local_mouse_pos)
 			if not sidebar_action.is_empty():
-				if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
-					action_taken.emit(str(sidebar_action.get("action", "")))
-				var chosen_in: City = cities[selected_city_index]
-				var foreseen: Dictionary = ChoiceEchoes.foresee(chosen_in, sidebar_action)
-				apply_city_action(sidebar_action)
-				ChoiceEchoes.note(chosen_in, foreseen)
-				if str(sidebar_action.get("action", "")) != "" and selected_city_index >= 0:
-					town_sidebar.say(SidebarAnswerNote.describe(cities[selected_city_index], sidebar_action, town_sidebar.pressed_text))
+				answer_town(sidebar_action, town_sidebar.pressed_text, mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT)
 				get_viewport().set_input_as_handled()
 				queue_redraw()
 				return
@@ -1592,6 +1624,7 @@ func found_player_city_at_pending_site() -> bool:
 
 	selected_city_index = founded_city_index
 	current_view = VIEW_CITY
+	charter_window.close()
 	hovered_tile = Vector2i(-1, -1)
 	hovered_city_index = -1
 	# A new town starts paused so the player can plan the first buildings before time runs.
@@ -1687,6 +1720,12 @@ func apply_region_action(option_data: Dictionary):
 	elif action == "choose_families_carefully":
 		founding_dialog.show_trades()
 		queue_redraw()
+	elif action == "founding_window":
+		founding_dialog.turn(option_data)
+		queue_redraw()
+	elif action == "reset_founding_trades":
+		pending_founding_trades.clear()
+		queue_redraw()
 	elif action == "choose_founding_trade":
 		var founder_id: int = int(option_data["household"])
 		var current: String = str(pending_founding_trades.get(founder_id, FoundingPreparation.OWN_CHOICE))
@@ -1726,6 +1765,21 @@ func apply_region_action(option_data: Dictionary):
 		found_player_city_at_pending_site()
 	else:
 		apply_time_control_action(action)
+
+func is_charter_open() -> bool:
+	return charter_window.is_open() and current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size()
+
+# What the player decided in the town, by the panel or the charter's sheet: done, remembered, and said back.
+func answer_town(action: Dictionary, pressed_text: String, heard: bool = true) -> void:
+	if heard:
+		action_taken.emit(str(action.get("action", "")))
+	var chosen_in: City = cities[selected_city_index]
+	var foreseen: Dictionary = ChoiceEchoes.foresee(chosen_in, action)
+	apply_city_action(action)
+	ChoiceEchoes.note(chosen_in, foreseen)
+	town_sidebar.dirty = true
+	if not str(action.get("action", "")) in ["", "open_charter", "close_charter"] and selected_city_index >= 0:
+		town_sidebar.say(SidebarAnswerNote.describe(cities[selected_city_index], action, pressed_text))
 
 # What a click in the sidebar asks of the town (TownSidebar returns it; its own page and section
 # changes come back as "").
@@ -1791,6 +1845,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownLaws.act(city, option_data)
 	elif action == "charter":
 		TownCharter.act(city, option_data)
+	elif action == "open_charter":
+		charter_window.open()
+	elif action == "close_charter":
+		charter_window.close()
 	elif action == "tenure":
 		TownTenure.act(city, option_data)
 	elif action == "weather":
@@ -2509,6 +2567,7 @@ func _draw():
 		draw_hover()
 	draw_inspector_panel()
 	draw_trade_menu_popup()
+	draw_site_hint()
 	draw_founding_dialog()
 	draw_city_resource_tooltip()
 	draw_top_bar()
@@ -2593,53 +2652,50 @@ func draw_pending_founding_site():
 func draw_top_bar():
 	top_bar_action_options.clear()
 
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = UiKit.title_font()
 	var font_size: int = 14
-	var title_size: int = 16
+	var title_size: int = 18
 	var viewport_width: float = max(1100.0, get_viewport_rect().size.x)
-	var bar_rect: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_width, TOP_BAR_HEIGHT))
 	var x: float = 12.0
 	var y: float = 26.0
 
-	draw_rect(bar_rect, VisualStyle.COLOR_UI_PANEL_BACKGROUND)
-	draw_rect(Rect2(Vector2(0.0, TOP_BAR_HEIGHT - 2.0), Vector2(viewport_width, 2.0)), VisualStyle.COLOR_UI_PANEL_BORDER)
+	UiKit.draw_band(self, Rect2(Vector2.ZERO, Vector2(viewport_width, TOP_BAR_HEIGHT)))
 
 	if current_view == VIEW_CITY:
-		x = draw_top_bar_button(font, font_size, "Back", x, y, 78.0, {"action": "back_to_region"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
+		x = draw_top_bar_button("Back", x, 70.0, {"action": "back_to_region"})
 		x += 14.0
 	elif world_map_view != null:
-		x = draw_top_bar_button(font, font_size, "World", x, y, 78.0, {"action": "open_world_map"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
+		x = draw_top_bar_button("World", x, 74.0, {"action": "open_world_map"})
 		x += 14.0
 
 	# The clock's buttons come before anything whose width changes: they slid sideways as the date's words grew, and a
-	# press meant for one speed hit another. The active button is the clock's state, so no label repeats it.
-	var paused: bool = simulation_clock.get_speed_label() == "Paused"
+	# press meant for one speed hit another. The lit button is the clock's state, so no label repeats it, and a stopped
+	# clock is lit whole in brass: a town standing still must never look like a slow one.
 	if has_player_city():
-		x = draw_top_bar_button(font, font_size, "Paused" if paused else "Pause", x, y, 66.0, {"action": "toggle_pause"}, get_time_control_color("Paused"))
-		x = draw_top_bar_button(font, font_size, "1x", x, y, 40.0, {"action": "speed_1x"}, get_time_control_color("1x"))
-		x = draw_top_bar_button(font, font_size, "3x", x, y, 40.0, {"action": "speed_3x"}, get_time_control_color("3x"))
-		x = draw_top_bar_button(font, font_size, "10x", x, y, 46.0, {"action": "speed_10x"}, get_time_control_color("10x"))
-		x = draw_top_bar_button(font, font_size, "30x", x, y, 46.0, {"action": "speed_30x"}, get_time_control_color("30x"))
+		var speed: String = simulation_clock.get_speed_label()
+		x = draw_top_bar_button("Paused" if speed == "Paused" else "Pause", x, 84.0, {"action": "toggle_pause"}, speed == "Paused", "pause")
+		for label: String in ["1x", "3x", "10x", "30x"]:
+			x = draw_top_bar_button(label, x, 46.0, {"action": "speed_" + label}, speed == label)
 		x = draw_top_bar_divider(x + 2.0)
 
 	# Groups, divided by thin rules: where (the town and its stage), when (the date), and the town's
 	# status chips. Each takes the room its text needs, so the chips get the rest.
 	var in_town: bool = current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size()
 	var title: String = get_top_bar_title()
-	draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, 280.0, title_size, VisualStyle.COLOR_UI_TITLE)
-	x += minf(280.0, font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size).x) + 14.0
+	draw_string(font, Vector2(x, y + 1.0), title, HORIZONTAL_ALIGNMENT_LEFT, 320.0, title_size, UiKit.CREAM)
+	x += minf(320.0, UiKit.width_of(font, title, title_size)) + 14.0
 	x = draw_top_bar_divider(x)
 	var date: String = world_calendar.get_formatted_date()
-	draw_string(font, Vector2(x, y), date, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, VisualStyle.COLOR_POPULATION_LABOR)
-	x += font.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x + 12.0
-	draw_top_bar_button(font, font_size, "Menu", get_viewport_rect().size.x - 78.0, y, 66.0, {"action": "open_menu"}, VisualStyle.COLOR_UI_BUTTON_BACKGROUND)
+	draw_string(font, Vector2(x, y), date, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, UiKit.BRASS_LIGHT)
+	x += UiKit.width_of(font, date, font_size) + 12.0
+	draw_top_bar_button("Menu", get_viewport_rect().size.x - 82.0, 70.0, {"action": "open_menu"})
 	top_bar_tooltip_shown = false
 	if in_town:
 		x = draw_top_bar_divider(x + 2.0)
-		draw_town_status_chips(font, font_size, cities[selected_city_index], x, y, get_viewport_rect().size.x - 90.0)
+		draw_town_status_chips(UiKit.body_font(), font_size, cities[selected_city_index], x, y, get_viewport_rect().size.x - 94.0)
 
 func draw_top_bar_divider(x: float) -> float:
-	draw_rect(Rect2(Vector2(x, 9.0), Vector2(1.0, TOP_BAR_HEIGHT - 18.0)), VisualStyle.COLOR_UI_PANEL_BORDER)
+	draw_rect(Rect2(Vector2(x, 9.0), Vector2(1.0, TOP_BAR_HEIGHT - 18.0)), Color(UiKit.BRASS, 0.7))
 	return x + 12.0
 
 # The town's status at a glance (TownStatusBar): people, free homes, labor, and alerts while they
@@ -2668,16 +2724,17 @@ func get_top_bar_title() -> String:
 
 	return "Regional Map"
 
-func draw_top_bar_button(font: Font, font_size: int, text: String, x: float, y: float, width: float, option_data: Dictionary, color: Color) -> float:
-	var button_rect: Rect2 = Rect2(Vector2(x, y - 17.0), Vector2(width, 24.0))
+func draw_top_bar_button(text: String, x: float, width: float, option_data: Dictionary, lit: bool = false, sign: String = "") -> float:
+	var button_rect: Rect2 = Rect2(Vector2(x, 7.0), Vector2(width, 26.0))
 	var stored_option: Dictionary = option_data.duplicate()
 	stored_option["rect"] = button_rect
 	top_bar_action_options.append(stored_option)
-
-	draw_rect(button_rect, color)
-	draw_rect(button_rect, VisualStyle.COLOR_UI_OPTION_BORDER, false, VisualStyle.OPTION_BORDER_WIDTH)
-	draw_string(font, Vector2(x + 7.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, width - 14.0, font_size, VisualStyle.COLOR_UI_TEXT)
-	return x + width + 6.0
+	UiKit.draw_button(self, button_rect, text if sign == "" else "    " + text, UiKit.BAR, {"chosen": lit, "mouse": get_pointer()})
+	if sign == "pause":
+		var ink: Color = UiKit.INK if lit else UiKit.CREAM
+		draw_rect(Rect2(x + 10.0, 14.0, 3.0, 12.0), ink)
+		draw_rect(Rect2(x + 16.0, 14.0, 3.0, 12.0), ink)
+	return x + width + 5.0
 
 func draw_city_view():
 	var font: Font = ThemeDB.fallback_font
@@ -2691,6 +2748,8 @@ func draw_city_view():
 
 	draw_building_overlay(font, font_size)
 	draw_build_menu(font, font_size)
+	if is_charter_open():
+		charter_window.draw(self, Rect2(0.0, TOP_BAR_HEIGHT, get_viewport_rect().size.x, get_viewport_rect().size.y - TOP_BAR_HEIGHT), cities[selected_city_index], get_pointer())
 	draw_top_bar()
 
 func get_placement_status_message() -> String:
@@ -2730,9 +2789,8 @@ func draw_build_menu(font: Font, font_size: int):
 	var y: float = menu_rect.position.y + 24.0
 	var current_category: String = ""
 
-	draw_rect(menu_rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
-	draw_rect(menu_rect, VisualStyle.COLOR_UI_OVERLAY_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
-	draw_string(font, Vector2(text_x, y), "Build Menu", HORIZONTAL_ALIGNMENT_LEFT, menu_rect.size.x - 24.0, 16, VisualStyle.COLOR_UI_SECTION_HEADER)
+	UiKit.draw_panel(self, menu_rect)
+	draw_string(UiKit.title_font(), Vector2(text_x, y), "Build Menu", HORIZONTAL_ALIGNMENT_LEFT, menu_rect.size.x - 24.0, 16, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 24.0
 
 	for building_data: Dictionary in BuildMenuHelper.get_tools(cities[selected_city_index] if selected_city_index >= 0 and selected_city_index < cities.size() else null):
@@ -2749,7 +2807,7 @@ func draw_build_menu(font: Font, font_size: int):
 		var label_color: Color = VisualStyle.COLOR_UI_TEXT
 		if building_id == selected_building_type and is_placing_building:
 			option_color = VisualStyle.COLOR_UI_BUTTON_ACTIVE
-			label_color = VisualStyle.COLOR_UI_TITLE
+			label_color = UiKit.CREAM
 
 		var cost_text: String = building_placement.get_cost_text(building_placement.get_building_cost(building_id))
 		var label: String = display_name + "  " + cost_text
@@ -2829,80 +2887,102 @@ func draw_hover():
 
 func draw_inspector_panel():
 	region_action_options.clear()
+	# The founding window has the site's facts itself, and the screen to itself while it is open.
+	if founding_dialog.is_open():
+		return
 
 	var panel_rect: Rect2 = get_region_inspector_rect()
-	var panel_pos: Vector2 = panel_rect.position
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = UiKit.body_font()
 	var font_size: int = 14
-	var title_size: int = 16
-	var text_pos: Vector2 = panel_pos + Vector2(PANEL_PADDING, PANEL_PADDING + 18)
-
+	var x: float = panel_rect.position.x + PANEL_PADDING + 4.0
+	var width: float = PANEL_WIDTH - (PANEL_PADDING + 4.0) * 2.0
 	var region_in_view: WorldMapData.Region = get_region_in_view() if world_map_data != null else null
-	# This is a drawn inspector area, not a UI panel node yet.
-	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BACKGROUND)
-	draw_rect(panel_rect, VisualStyle.COLOR_UI_PANEL_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
-	draw_string(font, text_pos, region_in_view.name if region_in_view != null else "The land", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size, VisualStyle.COLOR_UI_SECTION_HEADER)
+	UiKit.draw_panel(self, panel_rect, false)
+	draw_string(UiKit.title_font(), Vector2(x, panel_rect.position.y + 32.0), region_in_view.name if region_in_view != null else "The land", HORIZONTAL_ALIGNMENT_LEFT, width, 21, UiKit.INK)
 
-	var y: float = text_pos.y + 32.0
+	var y: float = panel_rect.position.y + 56.0
 	if region_in_view != null:
-		y = draw_region_label_value(font, font_size, "Climate", region_in_view.climate, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-		y = draw_region_label_value(font, font_size, "Land", region_in_view.landscape, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
 		var kingdom: WorldMapData.Kingdom = world_map_data.get_kingdom(region_in_view.owner_kingdom_id)
 		var status: String = "Held by " + kingdom.name if kingdom != null else ("Contested frontier" if region_in_view.is_contested() else "Open frontier")
-		y = draw_region_label_value(font, font_size, "Status", status, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-		y += 4.0
-	# What is under the pointer takes the same room whether or not the pointer is on the land, so that the buttons
-	# below don't move away from a hand on its way to them.
-	var below_pointed: float = y + REGION_POINTED_HEIGHT
-	if is_known_land(hovered_tile):
-		y = draw_region_hover_summary(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
-	else:
-		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
-
-	y = maxf(y, below_pointed) + 12.0
+		y = draw_sidebar_like_line(UiKit.story_font(), font_size, "%s. %s, %s." % [status, region_in_view.climate, region_in_view.landscape.to_lower()], x, y, width, UiKit.INK_SOFT)
+	UiKit.draw_rule(self, x, y - 8.0, width)
+	y += 14.0
 	if is_choosing_site():
-		y = draw_region_section_title(font, "Founding", text_pos.x, y)
-		y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
-	if not pending_settlers.is_empty():
-		y = draw_region_action_option(font, font_size, "Keep the settlers home", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+		y = draw_region_section_title(font, get_founding_prompt_text(), x, y)
 	if is_choosing_site() and not has_pending_founding_tile():
-		y = draw_good_places(font, font_size, text_pos.x, y + 4.0, PANEL_WIDTH - PANEL_PADDING * 2)
+		y = draw_good_places(font, font_size, x, y, width)
 	if has_pending_founding_tile():
-		y = draw_sidebar_like_line(font, font_size, RegionTileDisplayHelper.describe_site_character(pending_site_profile), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-		for survey_line: String in pending_site_survey:
-			y = draw_sidebar_like_line(font, font_size, survey_line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_NORMAL)
-		if region_map_view != null:
-			y = draw_sidebar_like_line(font, font_size, "The gold circle is the town's land.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
-		if can_found_player_city():
-			var prepared: int = pending_founders.size() if not pending_settlers.is_empty() else pending_founding_trades.values().filter(func(t) -> bool: return str(t) != FoundingPreparation.OWN_CHOICE).size()
-			y = draw_sidebar_like_line(font, font_size, "%d families will settle here%s." % [pending_founders.size(), "" if prepared == 0 or not pending_settlers.is_empty() else ", %d with a trade you chose" % prepared], text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_UI_TEXT_SOFT)
-			y = draw_region_action_option(font, font_size, "Prepare the founding..." if pending_settlers.is_empty() else "Look it over and send them...", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
-		y = draw_region_action_option(font, font_size, "Look elsewhere (right-click)", text_pos.x, y + 4.0, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "look_elsewhere"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+		y = draw_chosen_site(font, font_size, x, y, width)
+	if not pending_settlers.is_empty():
+		y = draw_region_action_option(font, font_size, "Keep the settlers home", x, y + 4.0, width, {"action": "keep_settlers_home"}, UiKit.QUIET)
+	# What is under the pointer comes last, so that nothing above it moves away from a hand on its way there.
+	if not has_pending_founding_tile():
+		UiKit.draw_rule(self, x, y, width)
+		y += 24.0
+		y = draw_region_section_title(font, "Under the pointer", x, y)
+		if is_known_land(hovered_tile):
+			y = draw_region_hover_summary(font, font_size, x, y, width)
+		else:
+			y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", x, y, width, UiKit.INK_SOFT)
+		y = maxf(y, panel_rect.position.y + 200.0) + 10.0
 
 	# Nothing to trade between before there is a town.
 	if not has_player_city():
 		return
-	y = realm_list.draw(self, cities, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, panel_rect.end.y - TRADE_ROUTES_HEIGHT, region_action_options)
+	y = realm_list.draw(self, cities, x, y, width, panel_rect.end.y - TRADE_ROUTES_HEIGHT, region_action_options)
 	y += 24.0
-	y = draw_region_section_title(font, "Trade routes", text_pos.x, y)
-	y = draw_region_action_option(font, font_size, "Trade", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "new_trade_route"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+	y = draw_region_section_title(font, "Trade routes", x, y)
+	y = draw_region_action_option(font, font_size, "Trade", x, y, width, {"action": "new_trade_route"}, UiKit.CHOICE)
 	y += 8.0
-	draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
+	draw_trade_route_summaries(font, font_size, x, y, width)
 
 # Room under the towns for the trade button and the first routes.
-const TRADE_ROUTES_HEIGHT: float = 130.0
+const TRADE_ROUTES_HEIGHT: float = 150.0
 
-# The flagged places (FirstSites), a button each, and how to choose any other.
+# The site chosen: what is hardest about it, what it gives, and the way on.
+func draw_chosen_site(font: Font, font_size: int, x: float, y: float, width: float) -> float:
+	y = draw_sidebar_like_line(UiKit.story_font(), 15, RegionTileDisplayHelper.describe_site_character(pending_site_profile), x, y, width, UiKit.INK_SOFT) + 2.0
+	if not last_surveyed_site.is_empty():
+		var concern: Dictionary = SiteSurvey.get_first_concern(last_surveyed_site)
+		var rows: float = UiKit.height_of(font, str(concern["text"]), width - 74.0, 13, 16.0)
+		var box: Rect2 = Rect2(x - 4.0, y - 12.0, width + 8.0, maxf(66.0, rows + 34.0))
+		draw_rect(box, Color(0.955, 0.845, 0.640) if not concern["grave"] else Color(0.935, 0.765, 0.660))
+		draw_rect(box, UiKit.BRASS if not concern["grave"] else VisualStyle.COLOR_WARNING, false, 1.5)
+		UiKit.draw_icon(self, str(concern["icon"]), Rect2(box.position + Vector2(6.0, 8.0), Vector2(50.0, 50.0)))
+		var word_y: float = UiKit.write(self, UiKit.title_font(), str(concern["title"]), x + 62.0, box.position.y + 5.0, width - 66.0, 15, UiKit.INK, 20.0)
+		UiKit.write(self, font, str(concern["text"]), x + 62.0, word_y, width - 66.0, 13, UiKit.INK, 16.0)
+		y = box.end.y + 8.0
+		for fact: Dictionary in FoundingDialog.get_site_facts(last_surveyed_site, pending_site_survey):
+			y = UiKit.draw_fact(self, fact["icon"], fact["label"], fact["value"], x, y, width, 112.0, UiKit.INK if fact["good"] else VisualStyle.COLOR_WARNING)
+		y += 22.0
+	if region_map_view != null:
+		y = draw_sidebar_like_line(font, 13, "The gold circle on the map is the town's land.", x, y, width, UiKit.INK_SOFT) + 6.0
+	if can_found_player_city():
+		var prepared: int = FoundingDialog.count_prepared(pending_founding_trades) if pending_settlers.is_empty() else 0
+		y = draw_region_action_option(font, font_size, "Prepare the founding" if pending_settlers.is_empty() else "Look it over and send them", x, y, width, {"action": "open_founding_dialog"}, UiKit.PRIMARY)
+		y = draw_sidebar_like_line(font, 13, "%d families will settle here%s." % [pending_founders.size(), "" if prepared == 0 else ", %d with a trade you chose" % prepared], x, y, width, UiKit.INK_SOFT)
+	return draw_region_action_option(font, font_size, "Look elsewhere  (right-click)", x, y, width, {"action": "look_elsewhere"}, UiKit.QUIET)
+
+# The recommended places (FirstSites), numbered as their markers on the map are, and how to choose any other.
 func draw_good_places(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	if region_founding_sites.is_empty() and not pending_settlers.is_empty():
-		return draw_sidebar_like_line(font, font_size, "No town can stand on this land. Move the map to look farther. The farther they go, the more of the town's food they take for the road.", x, y, width, VisualStyle.COLOR_UI_TITLE)
+		return draw_sidebar_like_line(font, font_size, "No town can stand on this land. Move the map to look farther. The farther they go, the more of the town's food they take for the road.", x, y, width, UiKit.INK)
+	var pointed: int = region_map_view.highlighted_site if region_map_view != null else -1
 	for index in range(first_sites.found.size()):
 		var place: Dictionary = first_sites.found[index]
-		y = draw_region_action_option(font, font_size, "%d  %s" % [index + 1, FirstSites.NAMES[place["kind"]]], x, y, width, {"action": "choose_good_place", "tile": place["tile"]}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
-		y = draw_sidebar_like_line(font, font_size, str(place["why"]), x, y, width, VisualStyle.COLOR_UI_TEXT_SOFT) + 8.0
+		var why: String = str(place["why"])
+		var card: Rect2 = Rect2(x - 4.0, y - 10.0, width + 8.0, 36.0 + UiKit.height_of(font, why, width - 46.0, 13, 16.0))
+		var lit: bool = index == pointed
+		draw_rect(card, UiKit.GREEN if lit else UiKit.PAPER_LIGHT)
+		draw_rect(card, UiKit.BRASS_LIGHT if lit else UiKit.RULE, false, 2.0 if lit else 1.0)
+		UiKit.draw_shield(self, card.position + Vector2(20.0, 22.0), 13.0, str(index + 1), UiKit.BRASS_LIGHT if lit else UiKit.GREEN, UiKit.INK if lit else UiKit.CREAM)
+		draw_string(UiKit.title_font(), Vector2(x + 38.0, y + 10.0), FirstSites.NAMES[place["kind"]], HORIZONTAL_ALIGNMENT_LEFT, width - 42.0, 16, UiKit.CREAM if lit else UiKit.INK)
+		UiKit.write(self, font, why, x + 38.0, y + 17.0, width - 46.0, 13, UiKit.CREAM_SOFT if lit else UiKit.INK_SOFT, 16.0)
+		region_action_options.append({"action": "choose_good_place", "tile": place["tile"], "place": index, "rect": card})
+		y = card.end.y + 16.0
 	if first_sites.is_looking():
-		y = draw_sidebar_like_line(font, font_size, "Your people are looking over the land for good places...", x, y, width, VisualStyle.COLOR_UI_TITLE) + 8.0
-	return draw_sidebar_like_line(font, font_size, "%s any ground with a pale dot: a town can stand there. The panel tells what the land would give." % ("Click" if first_sites.found.is_empty() else "Or click"), x, y, width, VisualStyle.COLOR_MUTED)
+		y = draw_sidebar_like_line(UiKit.story_font(), 15, "Your people are looking over the land for good places...", x, y + 6.0, width, UiKit.INK) + 4.0
+	return draw_sidebar_like_line(font, 13, "%s any ground with a pale dot: a town can stand there. Rest the pointer on the land to see why or why not." % ("Click" if first_sites.found.is_empty() else "These are your people's picks. You can also click"), x, y + 6.0, width, UiKit.INK_SOFT)
 
 func draw_trade_route_summaries(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	if trade_routes.is_empty():
@@ -2917,43 +2997,43 @@ func draw_trade_route_summaries(font: Font, font_size: int, x: float, y: float, 
 
 	return y
 
-func draw_region_section_title(font: Font, text: String, x: float, y: float) -> float:
-	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, VisualStyle.COLOR_UI_SECTION_HEADER)
-	return y + 18.0
+func draw_region_section_title(_font: Font, text: String, x: float, y: float) -> float:
+	draw_string(UiKit.title_font(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, UiKit.INK)
+	return y + 22.0
 
 func draw_region_label_value(font: Font, font_size: int, label: String, value: String, x: float, y: float, width: float, color: Color) -> float:
-	draw_string(font, Vector2(x, y), label + ":", HORIZONTAL_ALIGNMENT_LEFT, 74.0, font_size, VisualStyle.COLOR_MUTED)
+	draw_string(UiKit.title_font(), Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, 74.0, font_size, UiKit.INK_SOFT)
 	draw_multiline_string(font, Vector2(x + 76.0, y), value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size, -1, color)
 	return y + maxf(18.0, font.get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, width - 76.0, font_size).y + 2.0)
-
-# Room for the tile, its ground, what it offers and whether a town can stand there.
-const REGION_POINTED_HEIGHT: float = 92.0
 
 func draw_region_hover_summary(font: Font, font_size: int, x: float, y: float, width: float) -> float:
 	var tile: Dictionary = get_land_tile(hovered_tile)
 	var city_name: String = get_city_name_at_tile(hovered_tile.x, hovered_tile.y)
 
-	y = draw_region_label_value(font, font_size, "Tile", str(hovered_tile.x) + ", " + str(hovered_tile.y), x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
-	y = draw_region_label_value(font, font_size, "Terrain", RegionTileDisplayHelper.describe_terrain(tile), x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
+	y = draw_region_label_value(font, font_size, "Land", RegionTileDisplayHelper.describe_terrain(tile), x, y, width, UiKit.INK)
 	var offer: String = RegionTileDisplayHelper.describe_offer(tile)
 	if offer != "":
-		y = draw_region_label_value(font, font_size, "Offers", offer, x, y, width, VisualStyle.COLOR_RESOURCE_TOOLS)
+		y = draw_region_label_value(font, font_size, "Offers", offer, x, y, width, UiKit.INK)
 	if city_name != "none":
-		y = draw_region_label_value(font, font_size, "City", city_name, x, y, width, VisualStyle.COLOR_UI_TITLE)
+		y = draw_region_label_value(font, font_size, "Town", city_name, x, y, width, UiKit.INK)
 		var city: City = get_city_at_tile(hovered_tile.x, hovered_tile.y)
 		if city != null:
-			y = draw_region_label_value(font, font_size, "Role", get_city_role_display_name(city), x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
-			y = draw_region_label_value(font, font_size, "Site", city.site_profile.get_tag_text(), x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
-	var founding_status: String = get_founding_hover_status_text(hovered_tile)
-	var founding_color: Color = VisualStyle.COLOR_UI_TEXT_NORMAL
-	if is_valid_founding_tile(hovered_tile) and is_choosing_site():
-		founding_color = VisualStyle.COLOR_POSITIVE
-	else:
-		founding_color = VisualStyle.COLOR_UI_TEXT_SOFT
-	if is_choosing_site() and not has_pending_founding_tile():
-		y = draw_region_label_value(font, font_size, "Founding", founding_status, x, y, width, founding_color)
-
+			y = draw_region_label_value(font, font_size, "Whose", get_city_role_display_name(city), x, y, width, UiKit.INK)
+			y = draw_region_label_value(font, font_size, "Site", city.site_profile.get_tag_text(), x, y, width, UiKit.INK)
+	if is_choosing_site():
+		y = draw_region_label_value(font, font_size, "A town", get_founding_hover_status_text(hovered_tile).replace(FoundingSiteHelper.VALID_FOUNDING_SITE, "Can stand here"), x, y, width, VisualStyle.COLOR_POSITIVE if is_valid_founding_tile(hovered_tile) else VisualStyle.COLOR_WARNING)
 	return y
+
+# Beside the pointer: whether a town can stand there and why not.
+func draw_site_hint() -> void:
+	if region_map_view == null or not is_choosing_site() or has_pending_founding_tile() or founding_dialog.is_open() or trade_menu.is_open():
+		return
+	if not site_hint.is_due() or not is_known_land(hovered_tile) or hovered_city_index != -1 or region_map_view.is_dragging or is_over_region_panels(get_pointer()):
+		return
+	var marked: int = region_map_view.highlighted_site
+	var place: Dictionary = first_sites.found[marked] if marked >= 0 and marked < first_sites.found.size() else {}
+	var reason: String = get_founding_tile_invalid_reason(hovered_tile) if place.is_empty() else FoundingSiteHelper.VALID_FOUNDING_SITE
+	site_hint.draw(self, reason, place, RegionTileDisplayHelper.describe_offer(get_land_tile(hovered_tile)), get_pointer(), get_region_map_screen_rect())
 
 func get_founding_prompt_text() -> String:
 	if not is_choosing_site():
@@ -2962,13 +3042,6 @@ func get_founding_prompt_text() -> String:
 		return "Confirm the chosen site."
 	return "Choose a founding site." if pending_settlers.is_empty() else "Choose where your settlers go."
 
-func get_founding_prompt_color() -> Color:
-	if not is_choosing_site():
-		return VisualStyle.COLOR_POSITIVE
-	if has_pending_founding_tile():
-		return VisualStyle.COLOR_UI_TITLE
-	return VisualStyle.COLOR_UI_TEXT_NORMAL
-
 func get_founding_hover_status_text(tile_pos: Vector2i) -> String:
 	if not is_choosing_site():
 		return "Player town already founded"
@@ -2976,20 +3049,6 @@ func get_founding_hover_status_text(tile_pos: Vector2i) -> String:
 	if reason == FoundingSiteHelper.VALID_FOUNDING_SITE:
 		return "Valid founding site"
 	return "Not here: " + reason
-
-func draw_time_control_options(font: Font, font_size: int, x: float, y: float, width: float) -> float:
-	y = draw_region_action_option(font, font_size, "Pause", x, y, width, {"action": "toggle_pause"}, get_time_control_color("Paused"))
-	y = draw_region_action_option(font, font_size, "1x", x, y, width, {"action": "speed_1x"}, get_time_control_color("1x"))
-	y = draw_region_action_option(font, font_size, "3x", x, y, width, {"action": "speed_3x"}, get_time_control_color("3x"))
-	y = draw_region_action_option(font, font_size, "10x", x, y, width, {"action": "speed_10x"}, get_time_control_color("10x"))
-	y = draw_region_action_option(font, font_size, "30x", x, y, width, {"action": "speed_30x"}, get_time_control_color("30x"))
-	return y
-
-func get_time_control_color(label: String) -> Color:
-	if simulation_clock.get_speed_label() == label:
-		return VisualStyle.COLOR_UI_BUTTON_ACTIVE
-
-	return VisualStyle.COLOR_UI_BUTTON_DISABLED
 
 func draw_founding_dialog() -> void:
 	if not founding_dialog.is_open():
@@ -3000,28 +3059,33 @@ func draw_founding_dialog() -> void:
 	if not pending_settlers.is_empty():
 		var home: City = cities[int(pending_settlers["town"])]
 		settlers = DaughterTown.describe_party(home, home.get_household_by_id(int(pending_settlers["leader"])))
-	founding_dialog.draw(self, get_region_map_screen_rect(), site_lines, pending_founders, pending_founding_trades, pending_site_meaning, settlers)
+	var region: WorldMapData.Region = world_map_data.get_region(regional_terrain.region_id_at_tile(local_to_global_tile(pending_founding_tile))) if world_map_data != null and regional_terrain != null else null
+	var kingdom: WorldMapData.Kingdom = get_kingdom_holding_tile(pending_founding_tile)
+	var names: Dictionary = {}
+	for founder: Household in pending_founders:
+		names[founder.id] = FamilyNames.get_founder(pending_founding_seed, Vector2(pending_founding_tile), founder.id)
+	var viewport_size: Vector2 = get_viewport_rect().size
+	founding_dialog.draw(self, Rect2(0.0, TOP_BAR_HEIGHT, viewport_size.x, viewport_size.y - TOP_BAR_HEIGHT), {
+		"lines": site_lines, "meaning": pending_site_meaning, "assessment": last_surveyed_site, "founders": pending_founders, "names": names,
+		"trades": pending_founding_trades, "settlers": settlers, "mouse": get_pointer(),
+		"place": "%s  ·  %s" % [region.name if region != null else "The frontier", kingdom.name if kingdom != null else "under no crown"],
+	})
 
 func draw_trade_menu_popup():
 	var font: Font = ThemeDB.fallback_font
 	trade_menu.draw(self, font, cities, get_viewport_rect().size)
 
-func draw_region_action_option(font: Font, font_size: int, text: String, x: float, y: float, width: float, option_data: Dictionary, color: Color) -> float:
-	var option_rect: Rect2 = Rect2(Vector2(x - 4.0, y - 13.0), Vector2(width + 8.0, 18.0))
+func draw_region_action_option(_font: Font, _font_size: int, text: String, x: float, y: float, width: float, option_data: Dictionary, kind: String = UiKit.CHOICE) -> float:
+	var tall: float = 38.0 if kind == UiKit.PRIMARY else 26.0
+	var option_rect: Rect2 = Rect2(Vector2(x - 4.0, y - 13.0), Vector2(width + 8.0, tall))
 	var stored_option: Dictionary = option_data.duplicate()
 	stored_option["rect"] = option_rect
 	region_action_options.append(stored_option)
-
-	draw_rect(option_rect, color)
-	draw_rect(option_rect, VisualStyle.COLOR_UI_OPTION_BORDER, false, VisualStyle.OPTION_BORDER_WIDTH)
-	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, VisualStyle.COLOR_UI_TEXT)
-	return y + 21.0
+	UiKit.draw_button(self, option_rect if kind != UiKit.QUIET else Rect2(Vector2(x, y - 13.0), Vector2(width, tall)), text, kind, {"mouse": get_pointer(), "size": 16 if kind == UiKit.PRIMARY else 14, "arrow": kind == UiKit.PRIMARY})
+	return y + tall + 8.0
 
 func draw_sidebar_like_line(font: Font, font_size: int, text: String, x: float, y: float, width: float, color: Color) -> float:
-	for row: String in FoundingDialog.wrap_lines(font, [text] as Array[String], width):
-		draw_string(font, Vector2(x, y), row, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
-		y += 18.0
-	return y
+	return UiKit.write(self, font, text, x, y - 14.0, width, font_size, color) + 14.0
 
 func get_trade_city_label(city_index: int) -> String:
 	if city_index < 0 or city_index >= cities.size():
@@ -3071,9 +3135,9 @@ func draw_city_resource_tooltip():
 	var text_x: float = tooltip_pos.x + 10.0
 	var y: float = tooltip_pos.y + 18.0
 
-	draw_rect(tooltip_rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
-	draw_rect(tooltip_rect, VisualStyle.COLOR_SELECTION_OUTLINE, false, VisualStyle.PANEL_BORDER_WIDTH)
-	draw_string(font, Vector2(text_x, y), city.name, HORIZONTAL_ALIGNMENT_LEFT, tooltip_size.x - 20.0, font_size, VisualStyle.COLOR_UI_SECTION_HEADER)
+	UiKit.draw_paper(self, tooltip_rect, UiKit.PAPER_LIGHT)
+	draw_rect(tooltip_rect, UiKit.BRASS, false, 1.0)
+	draw_string(UiKit.title_font(), Vector2(text_x, y), city.name, HORIZONTAL_ALIGNMENT_LEFT, tooltip_size.x - 20.0, 15, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 22.0
 	y = draw_city_resource_tooltip_line(font, font_size, "Food", int(resources["food"]), float(trends["food"]), text_x, y, tooltip_size.x)
 	y = draw_city_resource_tooltip_line(font, font_size, "Wood", int(resources["wood"]), float(trends["wood"]), text_x, y, tooltip_size.x)

@@ -893,7 +893,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		if record.has("policy_note"):
 			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
 			buttons.append({"text": "Open the rule", "action": {"action": "show_policies", "kind": str(record["kind"])}})
-		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons})
+		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons, "household": int(record["household"])})
 	return cards
 
 # What the card says leaving a petition unanswered does.

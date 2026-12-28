@@ -17,6 +17,8 @@ const TRADE_NAMES: Dictionary = {"": "its own choice", "farm": "farming", "woodc
 const FAMILY_TRADES: Dictionary = {"farm": "farming", "herder": "farming", "woodcutter": "woodcraft", "toolmaker": "toolmaking"}
 # Its pull on the family's choice of work: as strong as a calling (FamilyInitiative).
 const PREPARED_WEIGHT: float = 3.0
+# From here a family can be said to know a trade.
+const KNOWS: float = 0.35
 
 # The town's founders as they would be founded at `tile` from `founding_seed` (City), for the player
 # to prepare before founding; the town founded with the same tile and seed has the same families.
@@ -52,6 +54,47 @@ static func get_counsel(choices: Dictionary, families: int) -> String:
 	if elsewhere <= EconomyBalance.FOUNDING_OTHER_WORK:
 		return ""
 	return "%d of %d families would come set to other work than raising food, and hold to it. Small towns founded so often starve in their second year. Left to choose, a family turns to what the town is short of." % [elsewhere, families]
+
+# What a trade would mean for a family from its first day, from the rules its work is reckoned by: {"fit": a
+# CultureEffects.MATCH_*, "fit_percent": what its calling adds to or takes from what it makes, "first_output": the
+# share of a skilled family's day it makes at first, prepared or not (HouseholdEconomy.get_output_factor), "called"}.
+static func get_outlook(household: Household, trade: String, prepared: bool) -> Dictionary:
+	var fit: String = CultureEffects.get_calling_match(household.values, trade)
+	var level: float = float(household.proficiency.get(trade, 0.0))
+	if prepared:
+		level = maxf(level, HouseholdEconomy.ESTABLISHED)
+	var percent: int = CultureEffects.CALLING_MATCH_PERCENT if fit == CultureEffects.MATCH_GOOD else CultureEffects.CALLING_POOR_MATCH_PERCENT if fit == CultureEffects.MATCH_POOR else 0
+	return {"fit": fit, "fit_percent": percent, "first_output": HouseholdEconomy.NOVICE_OUTPUT + (1.0 - HouseholdEconomy.NOVICE_OUTPUT) * minf(1.0, level / HouseholdEconomy.ESTABLISHED), "level": level}
+
+# The trades a family comes knowing already, best first.
+static func get_known_trades(household: Household) -> Array[String]:
+	var known: Array[String] = []
+	for trade: String in TRADES:
+		if float(household.proficiency.get(trade, 0.0)) >= KNOWS:
+			known.append(trade)
+	known.sort_custom(func(a: String, b: String) -> bool: return float(household.proficiency[a]) > float(household.proficiency[b]))
+	return known
+
+static func get_callings_text(household: Household) -> String:
+	var callings: Array = CultureEffects.get_callings(household.values)
+	return ", ".join(callings.map(func(c) -> String: return CultureValues.get_display_name(str(c)).trim_prefix("Of the ").trim_prefix("Of "))) if not callings.is_empty() else "None"
+
+# What a family's callings change among the founding trades, in a line.
+static func describe_callings(household: Household) -> String:
+	var good: Array[String] = []
+	var poor: Array[String] = []
+	for trade: String in TRADES:
+		match CultureEffects.get_calling_match(household.values, trade):
+			CultureEffects.MATCH_GOOD: good.append(str(TRADE_NAMES[trade]))
+			CultureEffects.MATCH_POOR: poor.append(str(TRADE_NAMES[trade]))
+	if good.is_empty() and poor.is_empty():
+		return "No founding trade suits it better or worse than another."
+	var parts: Array[String] = []
+	if not good.is_empty():
+		parts.append("Makes %d%% more at %s." % [CultureEffects.CALLING_MATCH_PERCENT, " or ".join(good)])
+	if not poor.is_empty():
+		parts.append("%d%% less at %s." % [-CultureEffects.CALLING_POOR_MATCH_PERCENT, " or ".join(poor)])
+	return " ".join(parts)
 
 # A founding family in one short line for the founding panel: its life stage, size and callings
 # ("Young (4): Soil, Forest").

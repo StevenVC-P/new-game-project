@@ -175,7 +175,7 @@ func draw(canvas: CanvasItem, font: Font, font_size: int, city: City):
 	var text_x: float = overlay_rect.position.x + 10.0
 	var y: float = overlay_rect.position.y + 18.0
 
-	canvas.draw_rect(overlay_rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
+	UiKit.draw_panel(canvas, overlay_rect)
 	canvas.draw_rect(overlay_rect, VisualStyle.COLOR_UI_OVERLAY_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
 	canvas.draw_string(font, Vector2(text_x, y), get_building_label(city, inspected_building_index), HORIZONTAL_ALIGNMENT_LEFT, overlay_size.x - 20.0, font_size, VisualStyle.COLOR_UI_SECTION_HEADER)
 	y += 20.0
@@ -294,7 +294,7 @@ func get_footprint_screen_rect(tile_pos: Vector2i, size: Vector2i) -> Rect2:
 	return Rect2(Vector2(tile_pos.x * city_tile_size, city_view_top + tile_pos.y * city_tile_size), Vector2(size) * city_tile_size)
 
 func draw_card_frame(canvas: CanvasItem, font: Font, font_size: int, title: String) -> float:
-	canvas.draw_rect(overlay_rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
+	UiKit.draw_panel(canvas, overlay_rect)
 	canvas.draw_rect(overlay_rect, VisualStyle.COLOR_UI_OVERLAY_BORDER, false, VisualStyle.PANEL_BORDER_WIDTH)
 	var y: float = overlay_rect.position.y + 18.0
 	canvas.draw_string(font, Vector2(overlay_rect.position.x + 10.0, y), title, HORIZONTAL_ALIGNMENT_LEFT, overlay_rect.size.x - 20.0, font_size, VisualStyle.COLOR_UI_SECTION_HEADER)
@@ -495,7 +495,7 @@ func draw_overlay_action_option(canvas: CanvasItem, font: Font, font_size: int, 
 
 	canvas.draw_rect(option_rect, color)
 	canvas.draw_rect(option_rect, VisualStyle.COLOR_UI_OPTION_BORDER, false, VisualStyle.OPTION_BORDER_WIDTH)
-	canvas.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, overlay_width - 20.0, font_size, VisualStyle.COLOR_UI_TEXT)
+	canvas.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, overlay_width - 20.0, font_size, UiKit.text_on(color))
 	return y + 22.0
 
 func get_building_label(city: City, building_index: int) -> String:

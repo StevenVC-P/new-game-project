@@ -158,7 +158,7 @@ func draw(canvas: CanvasItem, font: Font, cities: Array[City], viewport_size: Ve
 	var y: float = menu_position.y + 24.0
 	var width: float = menu_size.x - 28.0
 
-	canvas.draw_rect(menu_rect, VisualStyle.COLOR_UI_POPUP_BACKGROUND)
+	UiKit.draw_panel(canvas, menu_rect)
 	canvas.draw_rect(get_header_rect(), VisualStyle.COLOR_UI_POPUP_HEADER)
 	canvas.draw_rect(menu_rect, VisualStyle.COLOR_SELECTION_OUTLINE, false, VisualStyle.PANEL_BORDER_WIDTH)
 	canvas.draw_string(font, Vector2(text_x, y), "Create Trade Route", HORIZONTAL_ALIGNMENT_LEFT, width, 16, VisualStyle.COLOR_UI_SECTION_HEADER)
@@ -190,7 +190,7 @@ func draw_action_option(canvas: CanvasItem, font: Font, font_size: int, text: St
 
 	canvas.draw_rect(option_rect, color)
 	canvas.draw_rect(option_rect, VisualStyle.COLOR_UI_OPTION_BORDER, false, VisualStyle.OPTION_BORDER_WIDTH)
-	canvas.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, VisualStyle.COLOR_UI_TEXT)
+	canvas.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, UiKit.text_on(color))
 	return y + 21.0
 
 func draw_sidebar_like_line(canvas: CanvasItem, font: Font, font_size: int, text: String, x: float, y: float, width: float, color: Color) -> float:

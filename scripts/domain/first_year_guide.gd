@@ -137,10 +137,19 @@ static func act(city: City, option: Dictionary) -> void:
 
 # Who speaks: a family whose own work the matter is, or the first of the founders.
 static func get_voice(city: City, types: Array = []) -> String:
+	return city.get_household_label(find_voice(city, types).id)
+
+static func find_voice(city: City, types: Array = []) -> Household:
 	for building: Building in city.buildings:
 		if building.assigned_household_id >= 0 and types.has(building.type) and city.get_household_by_id(building.assigned_household_id) != null:
-			return city.get_household_label(building.assigned_household_id)
-	return city.get_household_label(city.households[0].id)
+			return city.get_household_by_id(building.assigned_household_id)
+	return city.households[0]
+
+# Whose word a step is, for the face beside it.
+const VOICES: Dictionary = {"food": [Building.BUILDING_FARM, Building.BUILDING_FISHER], "wood": [Building.BUILDING_WOODCUTTER]}
+
+static func get_speaker(city: City, id: String) -> Household:
+	return find_voice(city, VOICES.get(id, []))
 
 static func get_card(city: City) -> Dictionary:
 	var step: Dictionary = get_step(city)
@@ -151,8 +160,12 @@ static func get_card(city: City) -> Dictionary:
 	var buttons: Array = []
 	if step.has("ask"):
 		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"], "to": step.get("to", "")} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
+	if id == "charter":
+		buttons.append({"text": "Read the charter", "action": {"action": "open_charter"}})
+	if not buttons.is_empty():
+		buttons[0]["primary"] = true
 	buttons.append({"text": "I know my way, thank you", "action": {"action": "guide", "do": "leave"}})
-	return {"kind": "card", "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
+	return {"kind": "card", "household": get_speaker(city, id).id, "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
 
 static func tell(city: City, id: String) -> Dictionary:
 	var food: int = int(floor(city.get_food_days_stored()))
@@ -160,10 +173,11 @@ static func tell(city: City, id: String) -> Dictionary:
 		"arrive":
 			return {"title": "%s would like a word" % get_voice(city), "lines": [
 				"\"We are %d families with food for %d days. We choose our own work and build our own homes, and nobody here is waiting for orders.\"" % [city.households.size(), food],
-				"\"What we lack is someone to speak for all of us.\""]}
+				"\"What we lack is someone to speak for all of us.\"",
+				"\"What a first year turns on is set out below: what we promise each other, food, roofs, and the winter.\""]}
 		"charter":
 			return {"title": "First, what are we here for?", "lines": [
-				"\"Start with the matter below. Each answer says what it would hold you to, and how many of us believe in it.\""]}
+				"\"We have written down what each of us would have you promise, who is for it and who is not. Choose two or three before summer.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
 				"\"Space starts and stops the days. 1x, 3x, 10x and 30x, at the top, are how fast they go.\"",
@@ -173,7 +187,7 @@ static func tell(city: City, id: String) -> Dictionary:
 				"\"No two of us believe the same things, and what we believe decides what we work at, what we share and whether we stay.\"",
 				"\"Click a home on the map, or any of our names.\""]}
 		"food":
-			return {"title": "%s has been counting" % get_voice(city, [Building.BUILDING_FARM, Building.BUILDING_FISHER]), "lines": [
+			return {"title": "%s has been counting" % get_voice(city, VOICES["food"]), "lines": [
 				"\"There is food for %d days. The sheaf at the top of the screen keeps that count.\"" % food,
 				"\"Some of it is ours and some is the town's. When the town's runs low you can ask us, buy from us or take it. We will remember which.\""]}
 		"planning":
@@ -189,7 +203,7 @@ static func tell(city: City, id: String) -> Dictionary:
 		"wood":
 			var need: int = int(ceil(TownFuel.get_need_over(city, Calendar.DAYS_PER_YEAR - city.get_day_of_year() + 1)))
 			var held: int = int(city.resources.get("wood", 0))
-			return {"title": "%s looks at the sky" % get_voice(city, [Building.BUILDING_WOODCUTTER]), "lines": [
+			return {"title": "%s looks at the sky" % get_voice(city, VOICES["wood"]), "lines": [
 				"\"From now to spring we will burn about %d wood. Between us and the common store we have %d%s.\"" % [need, held, "" if held >= need else ", so somebody had better start cutting"],
 				"\"A cold family works badly, and then it leaves.\""]}
 		"winter":

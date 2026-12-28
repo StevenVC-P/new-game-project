@@ -29,7 +29,8 @@ static func add_the_year(city: City, blocks: Array) -> void:
 	blocks.append(get_stage_card(city))
 	var guide: Dictionary = FirstYearGuide.get_card(city)
 	if not guide.is_empty():
-		blocks.append(guide.merged({"tone": SP.TONE_GOOD}))
+		blocks.append(with_face(city, guide.merged({"tone": SP.TONE_GOOD})))
+	blocks.append_array(SidebarFirstYear.get_blocks(city))
 	var echoes: Dictionary = ChoiceEchoes.get_card(city)
 	if not echoes.is_empty():
 		blocks.append(echoes)
@@ -43,9 +44,13 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	var city: City = context["city"]
 	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = context["attention"] if context.has("attention") else get_attention(city, context)
+	var listed: bool = SidebarFirstYear.is_shown(city)
+	if listed:
+		# The first year's own list has these already, with more said of each.
+		attention = attention.filter(func(card: Dictionary) -> bool: return not (str(card["title"]) == TownCharter.ASK_TITLE or (str(card["title"]) == HOMES_TITLE and city.construction.families_without_plot == 0)))
 	blocks.append({"kind": "heading", "text": "Needs attention", "note": "%d" % SidebarDecisions.count(attention) if SidebarDecisions.count(attention) > 0 else ""})
 	if SidebarDecisions.count(attention) == 0:
-		blocks.append({"kind": "text", "text": "Nothing needs you right now.", "tone": SP.TONE_GOOD})
+		blocks.append({"kind": "text", "text": "Nothing else needs you right now." if listed else "Nothing needs you right now.", "tone": SP.TONE_GOOD})
 	blocks.append_array(SidebarDecisions.get_blocks(attention))
 	# What standing rules did lately (TownPolicies): notices, not decisions, so they sit apart from
 	# Needs attention and never pause the game; a misfire offers its rule.
@@ -59,8 +64,16 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	for notice: Dictionary in TownCommissions.get_notices(city):
 		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
 
+const HOMES_TITLE: String = "Permanent housing needed"
+
+# The face of whichever family a card is from.
+static func with_face(city: City, card: Dictionary) -> Dictionary:
+	var household: Household = city.get_household_by_id(int(card.get("household", -1)))
+	return card.merged({"face": FamilyFaces.get_town_face(city, household)}) if household != null else card
+
 static func add_the_town(city: City, blocks: Array) -> void:
 	blocks.append({"kind": "heading", "text": "Settlement"})
+	blocks.append(SidebarFirstYear.get_stores(city))
 	blocks.append_array(get_summary(city))
 
 static func add_homes_and_effort(city: City, blocks: Array) -> void:
@@ -182,13 +195,14 @@ static func get_stage_card(city: City) -> Dictionary:
 	var settlement: SettlementStage = city.settlement
 	var lines: Array = []
 	var muted: Array = []
+	var progress: Dictionary = {}
 	match settlement.stage:
 		SettlementStage.CAMP:
 			var housed: int = 0
 			for household: Household in city.households:
 				housed += 1 if household.housing_status == Household.RESIDENCE_HOUSED else 0
 			lines.append("Becomes a hamlet when every family has a home.")
-			muted.append("%d of %d families housed" % [housed, city.households.size()])
+			progress = {"done": housed, "of": city.households.size(), "text": "%d of %d families housed" % [housed, city.households.size()]}
 		SettlementStage.HAMLET:
 			var met: Dictionary = settlement.get_village_conditions()
 			var done: Array[String] = []
@@ -212,7 +226,7 @@ static func get_stage_card(city: City) -> Dictionary:
 	var latest: Array[String] = settlement.get_chronicle_lines()
 	if not latest.is_empty():
 		muted.append("Latest: " + latest.back())
-	return {"kind": "card", "title": settlement.get_title(), "tag": "%s families · %s people" % [TakenTown.format_people(TownQuarters.get_town_families(city)), TakenTown.format_people(TownQuarters.get_town_people(city))], "lines": lines, "muted": muted}
+	return {"kind": "card", "title": settlement.get_title(), "tag": "%s families · %s people" % [TakenTown.format_people(TownQuarters.get_town_families(city)), TakenTown.format_people(TownQuarters.get_town_people(city))], "lines": lines, "muted": muted, "progress": progress}
 
 # --- Summary --------------------------------------------------------------------------------------
 
@@ -463,7 +477,7 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 	# Families' petitions and the season's council (TownPetitions), where families lead.
 	for petition: Dictionary in TownPetitions.get_cards(city):
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
-		cards.append(make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]))
+		cards.append(with_face(city, make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]).merged({"household": int(petition.get("household", -1))})))
 
 static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
@@ -475,7 +489,8 @@ static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 
 static func add_calls(city: City, cards: Array[Dictionary], cards_from: Callable) -> void:
 	for call: Dictionary in cards_from.call(city):
-		cards.append(make_card(90 if bool(call["alert"]) else 60, SP.TONE_ALERT if bool(call["alert"]) else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
+		var alert: bool = call.get("alert", false)
+		cards.append(make_card(90 if alert else 60, SP.TONE_ALERT if alert else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
 
 static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 	var resources: Dictionary = city.resources
@@ -505,7 +520,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 		else:
 			lines.append("Suggested: set aside home plots, or plan houses.")
 			buttons.append({"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}})
-		cards.append(make_card(85 if unsheltered > 0 else 60, SP.TONE_ALERT if unsheltered > 0 else SP.TONE_CAUTION, "Permanent housing needed", lines, buttons))
+		cards.append(make_card(85 if unsheltered > 0 else 60, SP.TONE_ALERT if unsheltered > 0 else SP.TONE_CAUTION, HOMES_TITLE, lines, buttons))
 	elif want_plot > 0 and families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families cannot find a home site", [get_home_site_obstacle(city)], [LAND_BUTTON]))
 	# Grown children ready to start families of their own, and no empty home for them (City: a new
