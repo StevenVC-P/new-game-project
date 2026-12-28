@@ -59,14 +59,12 @@ static var in_turn: bool = false
 
 static func run_abreast(runners: Array, until_usec: int) -> void:
 	var busy: Array = runners.filter(func(runner: DayRunner) -> bool: return not runner.is_idle())
-	if busy.size() < 2 or in_turn or noting:
-		for runner: DayRunner in busy:
-			runner.run(until_usec)
-			if until_usec >= 0 and Time.get_ticks_usec() >= until_usec:
-				return
+	if busy.is_empty():
 		return
 	fill_tables()
-	var task: int = WorkerThreadPool.add_group_task(func(index: int) -> void: (busy[index] as DayRunner).run(until_usec), busy.size(), mini(busy.size(), most_abreast), true, "towns live their day")
+	# On a worker even when it's one town, or one after another: on Windows, Godot's pow() and exp() round the last digit
+	# differently on the main thread (2026-12-28), and a town mustn't depend on which of them happened to live its day.
+	var task: int = WorkerThreadPool.add_group_task(func(index: int) -> void: (busy[index] as DayRunner).run(until_usec), busy.size(), 1 if in_turn or noting else mini(busy.size(), most_abreast), true, "towns live their day")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 
 # What every town looks up and no town changes, worked out before the first of them asks on a thread.

@@ -30,8 +30,7 @@ const SHARED: Array[String] = [
 	"building.gd:_is_workplace", "culture_values.gd:_category_of", "line_specialties.gd:_reach", "town_market.gd:_workshop_inputs",
 	"family_initiative.gd:_rings", "horse_country.gd:_noise", "local_city_map_generator.gd:noise_quantiles",
 	"family_initiative.gd:check_memo", "family_initiative.gd:memo_misses", "focused_appeal.gd:in_passing", "focused_appeal.gd:_likely",
-	"tool_outlook.gd:_cache", "tool_outlook.gd:_cache_key", "town_battle.gd:_forecast", "town_march.gd:_forecast",
-	"town_commissions.gd:_sites_memo", "town_land_opening.gd:_offers_memo", "site_survey.gd:water_time_on",
+	"tool_outlook.gd:_cache", "tool_outlook.gd:_cache_key", "site_survey.gd:water_time_on",
 	"mineral_deposits.gd:_districts", "world_wars.gd:_neighbours", "world_wars.gd:_told", "product_lines.gd:_workers_of",
 ]
 
@@ -59,6 +58,10 @@ func found(index: int) -> City:
 	city.influence.self_sufficiency = true
 	city.social.set_enabled(true)
 	TownCompact.set_preset(city, EconomyBalance.DEFAULT_COMPACT_PRESET)
+	# Every other town is kept by one of its own families, who decides at the end of the day.
+	if index % 2 == 1:
+		TownSteward.turn_on(city)
+		_check(TownSteward.appoint(city, city.households[0]), "town %d has a keeper" % index)
 	return city
 
 # As main.gd lays out a day: the month's turn, the day, and each town's end of it. Slices of `ms`, or whole days for 0.
@@ -72,9 +75,7 @@ func live(ms: float, reload: bool = false) -> Array:
 			runner.add_abreast(range(TOWNS).map(func(index: int) -> Array: return towns[index].get_month_parts(index)))
 		runner.add_abreast(towns.map(func(city: City) -> Array:
 			city.day_of_year = day % Calendar.DAYS_PER_YEAR + 1
-			return [city.get_day_parts]))
-		for city: City in towns:
-			runner.add([city.get_last_parts])
+			return [city.get_day_parts, city.get_last_parts]))
 		while not runner.is_idle():
 			runner.run(-1 if ms <= 0.0 else Time.get_ticks_usec() + int(ms * 1000.0))
 		if reload and day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 1:

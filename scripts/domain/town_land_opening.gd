@@ -14,7 +14,7 @@ extends RefCounted
 
 # What each area's opening would take, for the Planning page's buttons, read again when the town changes.
 # A view's memo only: opening reads the town afresh.
-static var _offers_memo: Dictionary = {}
+const OFFERS_MEMO: String = "land_offers"
 
 # The ground that could be opened for `work` in the area: {"tile", "trees"}, {} when none could.
 static func find(city: City, work: String, area: PackedByteArray, anchor: Vector2i) -> Dictionary:
@@ -70,11 +70,12 @@ static func find_for(city: City, record: Dictionary) -> Dictionary:
 # How many wooded tiles opening an area for `work` would fell; 0 when it can't be opened. For the page.
 static func count_offer(city: City, work: String, area: String, household_id: int = -1) -> int:
 	var key: int = hash([TownCommissions.get_layout_key(city), work, area, household_id, city.woodland.protected.size()])
-	if not _offers_memo.has(key):
-		if _offers_memo.size() > 32:
-			_offers_memo.clear()
-		_offers_memo[key] = (find(city, work, TownCommissions.get_area(city, area, household_id), get_anchor(city, area, household_id)).get("trees", []) as Array).size()
-	return int(_offers_memo[key])
+	var memo: Dictionary = city._notes.get_or_add(OFFERS_MEMO, {})
+	if not memo.has(key):
+		if memo.size() > 32:
+			memo.clear()
+		memo[key] = (find(city, work, TownCommissions.get_area(city, area, household_id), get_anchor(city, area, household_id)).get("trees", []) as Array).size()
+	return int(memo[key])
 
 static func is_opening(record: Dictionary) -> bool:
 	return not (record.get("opened", []) as Array).is_empty()

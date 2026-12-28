@@ -73,7 +73,7 @@ const LENS_PREFIX: String = "commission:"
 
 # The clear sites of each area for the Planning page's counts and the lens, read again when the town
 # changes. A view's memo only: siting never reads it.
-static var _sites_memo: Dictionary = {}
+const SITES_MEMO: String = "known_sites"
 
 static func is_on(city: City) -> bool:
 	return city.role == City.ROLE_PLAYER and city.influence.enabled and (city.commissions_enabled or city.has_meta(META))
@@ -731,12 +731,13 @@ static func describe_site(city: City, work: String, tile: Vector2i, context: Dic
 # woods, fields or residential land change (what a site's clearness depends on), not read every day.
 static func get_known_sites(city: City, work: String, area: String) -> Array[Vector2i]:
 	var key: int = hash([get_layout_key(city), work, area])
-	if not _sites_memo.has(key):
-		if _sites_memo.size() > 32:
-			_sites_memo.clear()
-		_sites_memo[key] = get_sites(city, work, get_area(city, area))
+	var memo: Dictionary = city._notes.get_or_add(SITES_MEMO, {})
+	if not memo.has(key):
+		if memo.size() > 32:
+			memo.clear()
+		memo[key] = get_sites(city, work, get_area(city, area))
 	var sites: Array[Vector2i] = []
-	sites.assign(_sites_memo[key])
+	sites.assign(memo[key])
 	return sites
 
 # Changes whenever a site's clearness could.

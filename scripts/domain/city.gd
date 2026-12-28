@@ -1177,7 +1177,8 @@ func get_day_parts() -> Array:
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
 
-# The end of the day, one town after another: who keeps the town may deal with the others and with crowns.
+# The end of the day: who keeps the town decides. What they settle with the other towns and with crowns is written in this
+# town only, and carried out when the month turns, so this too is lived abreast.
 func get_last_parts() -> Array:
 	return [TownSteward.get_day_parts.bind(self), close_day]
 

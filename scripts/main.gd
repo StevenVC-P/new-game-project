@@ -2278,9 +2278,7 @@ func finish_day_before(event: InputEvent) -> void:
 func begin_day() -> void:
 	# The month's turn and the season's, if today begins one, come first (on_calendar_month_changed).
 	world_calendar.advance_day()
-	day_runner.add_abreast(cities.map(func(city: City) -> Array: return [open_town_day.bind(city)]))
-	for city: City in cities:
-		day_runner.add([end_town_day.bind(city)])
+	day_runner.add_abreast(cities.map(func(city: City) -> Array: return [open_town_day.bind(city), end_town_day.bind(city)]))
 	day_runner.add([close_world_day])
 	if _save_is_due:
 		_save_is_due = false
