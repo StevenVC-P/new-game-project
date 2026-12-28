@@ -29,6 +29,10 @@ const LABEL_OCEAN: String = "ocean"
 const LABEL_SEA: String = "sea"
 const LABEL_LANDFORM: String = "landform"
 const LABEL_CONTINENT: String = "continent"
+const LABEL_ISLAND: String = "island"
+const LABEL_LAKE: String = "lake"
+const LABEL_FOREST: String = "forest"
+const LABEL_DESERT: String = "desert"
 
 class Kingdom:
 	var id: int = -1
@@ -95,14 +99,33 @@ class Lake:
 	var center: Vector2 = Vector2.ZERO
 	# World-unit radii of the shoreline ellipse.
 	var radius: Vector2 = Vector2.ONE
+	# A lake that filled a hollow of the land has the hollow's shape: the political cells it covers and those on its
+	# shore, as {cell index: true}. Empty for a drawn lake, which is its ellipse.
+	var cells: Dictionary = {}
 
 class GeoLabel:
 	var text: String = ""
 	var kind: String = LABEL_LANDFORM
 	var position: Vector2 = Vector2.ZERO
 	var angle: float = 0.0
+	# The line a long feature runs along, for a name written along it; empty for one written level. Unwrapped.
+	var path: PackedVector2Array = PackedVector2Array()
+	# How large the feature is, in political cells: the larger of two is named first.
+	var extent: int = 0
+
+# A remarkable place in the land itself, found in the geography (WorldLandmarks): a pass, a strait, a harbour, a delta.
+class Landmark:
+	var kind: String = ""
+	var name: String = ""
+	var position: Vector2 = Vector2.ZERO
+	var region_id: int = -1
 
 var world_size: Vector2 = Vector2(7200.0, 3600.0)
+# Latitude at the top and the bottom edge. The first planets ran from pole to pole; later ones stop short of the poles, so
+# the sheet isn't framed by empty ice.
+var latitude_range: Vector2 = Vector2(90.0, -90.0)
+# Which generator made it (WorldMaker): a save's planet is rebuilt by the one it was begun on.
+var generation: int = 0
 # The seed a generated world was built from (WorldGenerator); -1 for the authored world.
 var world_seed: int = -1
 
@@ -122,6 +145,7 @@ var roads: Array[Road] = []
 var rivers: Array[River] = []
 var lakes: Array[Lake] = []
 var geo_labels: Array[GeoLabel] = []
+var landmarks: Array[Landmark] = []
 
 # Problems found while building from a definition (unroutable roads, settlements at sea).
 var build_warnings: PackedStringArray = PackedStringArray()
@@ -146,7 +170,10 @@ func wrapped_distance(a: Vector2, b: Vector2) -> float:
 	return Vector2(wrapped_delta_x(a.x, b.x), b.y - a.y).length()
 
 func latitude_at(world_y: float) -> float:
-	return 90.0 - world_y / world_size.y * 180.0
+	return latitude_range.x - world_y / world_size.y * (latitude_range.x - latitude_range.y)
+
+func y_of_latitude(latitude: float) -> float:
+	return (latitude_range.x - latitude) / (latitude_range.x - latitude_range.y) * world_size.y
 
 func longitude_at(world_x: float) -> float:
 	return wrap_x(world_x) / world_size.x * 360.0
@@ -187,10 +214,16 @@ func is_land_at(world_pos: Vector2) -> bool:
 # The lake whose shoreline ellipse, scaled by reach, contains the position; null if none.
 func lake_at(world_pos: Vector2, reach: float = 1.0) -> Lake:
 	for lake: Lake in lakes:
-		var offset: Vector2 = Vector2(wrapped_delta_x(lake.center.x, world_pos.x), world_pos.y - lake.center.y)
-		if (offset / lake.radius).length() <= reach:
+		if is_in_lake(lake, world_pos, reach):
 			return lake
 	return null
+
+func is_in_lake(lake: Lake, world_pos: Vector2, reach: float = 1.0) -> bool:
+	if not lake.cells.is_empty():
+		var cell: Vector2i = political_cell_at(world_pos)
+		return lake.cells.has(cell.y * political_size.x + cell.x)
+	var offset: Vector2 = Vector2(wrapped_delta_x(lake.center.x, world_pos.x), world_pos.y - lake.center.y)
+	return (offset / lake.radius).length() <= reach
 
 # The region's heart is frozen ground, which the founding rules refuse (RegionalChunk.is_frozen).
 func is_frozen_region(region: Region) -> bool:
@@ -263,6 +296,13 @@ func get_settlements_in_region(region_id: int) -> Array[Settlement]:
 		if settlement.region_id == region_id:
 			result.append(settlement)
 	result.sort_custom(func(a: Settlement, b: Settlement) -> bool: return a.population > b.population)
+	return result
+
+func get_landmarks_in_region(region_id: int) -> Array[Landmark]:
+	var result: Array[Landmark] = []
+	for landmark: Landmark in landmarks:
+		if landmark.region_id == region_id:
+			result.append(landmark)
 	return result
 
 func get_kingdom_regions(kingdom_id: int) -> Array[Region]:

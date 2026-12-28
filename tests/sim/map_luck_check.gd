@@ -4,7 +4,7 @@ extends SceneTree
 # founds towns at valid sites, generates their town maps exactly as the game does, and plays two
 # years with the stand-in player placing every building on the real map.
 # Run: <godot> --headless --path . --script res://tests/sim/map_luck_check.gd   (filter for [MAP])
-# Add "-- --world-seed=N" to play only the continuous map of a generated world (WorldGenerator).
+# Add "-- --world-seed=N" to play only the continuous map of a generated world (WorldMaker; "--generation=1" for the first kind).
 #
 # Reports how many farms and gatherer's camps each site's map can hold before play, and which
 # kinds of sites (by site profile tag) struggle.
@@ -32,7 +32,11 @@ func run_all() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--world-seed="):
 			var world_seed: int = int(arg.trim_prefix("--world-seed="))
-			_summarize(_play_continuous_map(WorldGenerator.build(world_seed)), "continuous regional map of generated world %d, %d frontier regions" % [world_seed, CONTINUOUS_REGIONS])
+			var generation: int = WorldMaker.CURRENT
+			for other: String in OS.get_cmdline_user_args():
+				if other.begins_with("--generation="):
+					generation = int(other.trim_prefix("--generation="))
+			_summarize(_play_continuous_map(WorldMaker.build(world_seed, generation)), "continuous regional map of generated world %d, %d frontier regions" % [world_seed, CONTINUOUS_REGIONS])
 			quit()
 			return
 	var results: Array[Dictionary] = []

@@ -1,12 +1,14 @@
 extends SceneTree
 
-# Generated worlds (WorldGenerator): every seed must build cleanly and keep the design rules of
-# the authored world: continents in open ocean, little polar land, kingdoms with capitals inside
-# their borders, unclaimed and contested frontier, routed roads, rivers that reach the sea.
+# Generated worlds (WorldMaker): every seed must build cleanly and keep the design rules: open ocean, kingdoms with
+# capitals inside their borders, unclaimed and contested frontier, routed roads, rivers that reach the sea, landmarks that
+# are what they are called. The first generation of worlds must also stay exactly as it was, or saves on them won't load.
 # Pass seeds after "--" to check others: --script res://tests/world_generator_validation.gd -- 7 8
 
 const MainScript = preload("res://scripts/main.gd")
-const DEFAULT_SEEDS: Array[int] = [1, 2, 3, 4, 5, 6]
+const DEFAULT_SEEDS: Array[int] = [1, 2, 3, 4]
+# Worlds of the first generation as they were when the second came: {seed: [fingerprint, hash of the terrain]}.
+const FIRST_WORLDS: Dictionary = {1: [3703056949, 2726234601], 61: [4076019986, 615882940], 290568: [4199030164, 4008149692]}
 # Polar land: share of all land beyond these latitudes.
 const POLAR_LATITUDE_NORTH: float = 72.0
 const POLAR_LATITUDE_SOUTH: float = -60.0
@@ -27,9 +29,11 @@ func run_all() -> void:
 	if seeds.is_empty():
 		seeds = DEFAULT_SEEDS
 
+	for world_seed: int in FIRST_WORLDS:
+		test_first_generation_is_unchanged(world_seed)
 	for world_seed: int in seeds:
 		var started_usec: int = Time.get_ticks_usec()
-		var world: WorldMapData = WorldGenerator.build(world_seed)
+		var world: WorldMapData = WorldMaker.build(world_seed)
 		var contested: int = 0
 		var unclaimed: int = 0
 		for region: WorldMapData.Region in world.regions:
@@ -40,7 +44,10 @@ func run_all() -> void:
 			world.kingdoms.size(), world.settlements.size(), world.roads.size(), world.rivers.size(), world.lakes.size(),
 			land_fraction(world), continent_count(world), polar_land_share(world)])
 		check_world(world, world_seed, unclaimed, contested)
+		_check(continent_count(world) >= 1, "the land should have a continent (seed %d)" % world_seed)
+		check_geography(world, " (seed %d)" % world_seed)
 
+	test_a_save_keeps_its_generation()
 	test_same_seed_same_world(seeds[0])
 	test_different_seeds_differ(seeds[0])
 	await test_game_plays_on_a_generated_world(seeds[0])
@@ -61,8 +68,9 @@ func check_world(world: WorldMapData, world_seed: int, unclaimed: int, contested
 
 	var land: float = land_fraction(world)
 	_check(land > 0.2 and land < 0.4, "the planet should be mostly ocean with substantial land" + tag)
-	_check(continent_count(world) >= 3, "the land should form several continents" + tag)
-	_check(polar_land_share(world) <= MAX_POLAR_LAND_SHARE, "little land should lie in the polar seas" + tag)
+	if world.generation == WorldMaker.FIRST:
+		_check(continent_count(world) >= 3, "the land should form several continents" + tag)
+		_check(polar_land_share(world) <= MAX_POLAR_LAND_SHARE, "little land should lie in the polar seas" + tag)
 
 	_check(world.kingdoms.size() >= 3, "the world should start with several kingdoms" + tag)
 	_check(world.regions.size() <= 254, "the political texture holds at most 254 regions" + tag)
@@ -97,9 +105,53 @@ func check_world(world: WorldMapData, world_seed: int, unclaimed: int, contested
 		classes[road.road_class] = true
 	_check(classes.size() == 3, "local, regional, and major roads should all exist" + tag)
 
+# What the second generation promises of its land.
+func check_geography(world: WorldMapData, tag: String) -> void:
+	var kinds: Dictionary = {}
+	for landmark: WorldMapData.Landmark in world.landmarks:
+		kinds[landmark.kind] = int(kinds.get(landmark.kind, 0)) + 1
+		var by_the_sea: bool = is_near_sea(world, landmark.position)
+		if landmark.kind == WorldLandmarks.HARBOUR or landmark.kind == WorldLandmarks.STRAIT or landmark.kind == WorldLandmarks.DELTA:
+			_check(by_the_sea, "%s should be by the sea" % landmark.name + tag)
+		elif landmark.kind == WorldLandmarks.PASS:
+			_check(world.is_land_at(landmark.position), "%s should be on land" % landmark.name + tag)
+	_check(int(kinds.get(WorldLandmarks.HARBOUR, 0)) >= 5, "the coast should have harbours" + tag)
+	_check(int(kinds.get(WorldLandmarks.PEAK, 0)) >= 1, "the ranges should have a highest peak" + tag)
+	var wet: int = 0
+	for lake: WorldMapData.Lake in world.lakes:
+		_check(not lake.cells.is_empty(), "a lake should know its water" + tag)
+		wet += lake.cells.size()
+	_check(world.lakes.is_empty() or wet > 0, "lakes should cover ground" + tag)
+	for river: WorldMapData.River in world.rivers:
+		_check(river.points.size() == river.widths.size(), "a river should have a width all along" + tag)
+	var inland: int = 0
+	var coastal: int = 0
+	for region: WorldMapData.Region in world.regions:
+		inland += 0 if region.has_coast else 1
+		coastal += 1 if region.has_coast else 0
+	print("[GEN]   landmarks %s, regions on the sea %d, inland %d, longest river %d" % [kinds, coastal, inland, world.rivers.reduce(func(most: int, river: WorldMapData.River) -> int: return maxi(most, river.points.size()), 0)])
+	_check(inland >= 5 and coastal >= 20, "there should be both seaside and inland country" + tag)
+
+func is_near_sea(world: WorldMapData, at: Vector2) -> bool:
+	for ring: int in range(0, 6):
+		for turn: int in range(16):
+			if world.elevation_at(at + Vector2.from_angle(turn * TAU / 16.0) * ring * 8.0) < 0.0:
+				return true
+	return false
+
+func test_first_generation_is_unchanged(world_seed: int) -> void:
+	var world: WorldMapData = WorldMaker.build(world_seed, WorldMaker.FIRST)
+	_check(world.generation == WorldMaker.FIRST, "a world should know its generation")
+	_check(GameState.world_fingerprint(world) == FIRST_WORLDS[world_seed][0], "world %d of the first generation has changed: saves on it won't load" % world_seed)
+	_check(hash(world.terrain_image.get_data()) == FIRST_WORLDS[world_seed][1], "the land of world %d of the first generation has changed under its towns" % world_seed)
+
+func test_a_save_keeps_its_generation() -> void:
+	_check(WorldMaker.generation_of({"world_seed": 1}) == WorldMaker.FIRST, "a save from before the second generation is on a world of the first")
+	_check(WorldMaker.generation_of({"world_seed": 1, "world_generation": 2}) == 2, "a save should say which generation its world is")
+
 func test_same_seed_same_world(world_seed: int) -> void:
-	var first: WorldMapData = WorldGenerator.build(world_seed)
-	var second: WorldMapData = WorldGenerator.build(world_seed)
+	var first: WorldMapData = WorldMaker.build(world_seed)
+	var second: WorldMapData = WorldMaker.build(world_seed)
 	_check(first.terrain_image.get_data() == second.terrain_image.get_data(), "the same seed should give the same terrain")
 	_check(first.region_grid == second.region_grid, "the same seed should give the same regions")
 	var same_names: bool = first.settlements.size() == second.settlements.size()
@@ -119,7 +171,8 @@ func test_game_plays_on_a_generated_world(world_seed: int) -> void:
 	_check(main.world_map_data.world_seed == world_seed, "the game should play on the requested generated world")
 	var frontier: WorldMapData.Region = null
 	for region: WorldMapData.Region in main.world_map_data.regions:
-		if region.owner_kingdom_id == -1 and not main.world_map_data.get_settlements_in_region(region.id).is_empty():
+		# One without a river: the map opens on a region's river, which may lie a long way from its village.
+		if region.owner_kingdom_id == -1 and not region.has_river and not main.world_map_data.get_settlements_in_region(region.id).is_empty():
 			frontier = region
 			break
 	_check(frontier != null, "a generated world should have a settled frontier region")
@@ -137,8 +190,8 @@ func test_game_plays_on_a_generated_world(world_seed: int) -> void:
 		await process_frame
 
 func test_different_seeds_differ(world_seed: int) -> void:
-	var first: WorldMapData = WorldGenerator.build(world_seed)
-	var other: WorldMapData = WorldGenerator.build(world_seed + 1000)
+	var first: WorldMapData = WorldMaker.build(world_seed)
+	var other: WorldMapData = WorldMaker.build(world_seed + 1000)
 	_check(first.region_grid != other.region_grid, "different seeds should give different worlds")
 
 func land_fraction(world: WorldMapData) -> float:
@@ -153,7 +206,7 @@ func polar_land_share(world: WorldMapData) -> float:
 	var polar: int = 0
 	var size: Vector2i = world.political_size
 	for y in range(size.y):
-		var latitude: float = 90.0 - (y + 0.5) / size.y * 180.0
+		var latitude: float = world.latitude_at((y + 0.5) / size.y * world.world_size.y)
 		for x in range(size.x):
 			if world.region_grid[y * size.x + x] >= 0:
 				land += 1

@@ -99,7 +99,8 @@ func draw_footprint(settlement: WorldMapData.Settlement, visibility: float) -> v
 		var r: float = radius * footprint_shape(theta, phase)
 		var ribbon: float = 0.0
 		for road_angle: float in angles:
-			ribbon = maxf(ribbon, pow(maxf(0.0, cos(theta - road_angle)), 12.0))
+			if is_finite(road_angle):
+				ribbon = maxf(ribbon, pow(maxf(0.0, cos(theta - road_angle)), 12.0))
 		var direction: Vector2 = Vector2(cos(theta), sin(theta))
 		outline.append(settlement.position + direction * r * (1.0 + 0.6 * ribbon))
 		core.append(settlement.position + direction * r * 0.42)

@@ -192,8 +192,7 @@ func place_water() -> void:
 				continue
 			var world_pos: Vector2 = terrain.tile_center_to_world(origin + Vector2i(x, y))
 			for lake: WorldMapData.Lake in nearby_lakes:
-				var offset: Vector2 = Vector2(world.wrapped_delta_x(lake.center.x, world_pos.x), world_pos.y - lake.center.y)
-				if (offset / lake.radius).length() <= LAKE_REACH:
+				if world.is_in_lake(lake, world_pos, LAKE_REACH):
 					types[i] = RegionalChunk.TYPE_LAKE
 					break
 

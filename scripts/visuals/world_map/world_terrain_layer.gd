@@ -19,10 +19,15 @@ func setup(world_data: WorldMapData) -> void:
 	shader_material.set_shader_parameter("world_size", data.world_size)
 	shader_material.set_shader_parameter("terrain_size", Vector2(data.terrain_size))
 	shader_material.set_shader_parameter("political_size", Vector2(data.political_size))
+	shader_material.set_shader_parameter("latitude_range", data.latitude_range)
 	rebuild_terrain()
 	rebuild_political()
 	rebuild_development()
 	queue_redraw()
+
+func set_plan(plan: AtlasPlan) -> void:
+	shader_material.set_shader_parameter("coast_tex", ImageTexture.create_from_image(plan.coast))
+	shader_material.set_shader_parameter("coast_known", 1.0)
 
 func set_view_zoom(new_zoom: float) -> void:
 	zoom = new_zoom
@@ -57,8 +62,10 @@ func rebuild_political() -> void:
 			continue
 		bytes[i * 4] = region.owner_kingdom_id + 1
 		bytes[i * 4 + 1] = mini(region.id + 1, 255)
-		bytes[i * 4 + 2] = 255 if region.is_contested() else 0
-		bytes[i * 4 + 3] = 255
+		# Who claims land no one holds, two at most: the map stripes it in their colours.
+		if region.is_contested():
+			bytes[i * 4 + 2] = region.claimant_kingdom_ids[0] + 1
+			bytes[i * 4 + 3] = region.claimant_kingdom_ids[1 if region.claimant_kingdom_ids.size() > 1 else 0] + 1
 	var image: Image = Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, bytes)
 	shader_material.set_shader_parameter("political_tex", ImageTexture.create_from_image(image))
 

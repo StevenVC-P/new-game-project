@@ -33,7 +33,7 @@ func run() -> void:
 	quit()
 
 func live(world_seed: int) -> Dictionary:
-	var world: WorldMapData = WorldGenerator.build(world_seed)
+	var world: WorldMapData = WorldMaker.build(world_seed)
 	var facts: Dictionary = {"living": true}
 	var before: Dictionary = WorldTowns.get_founding_people(world)
 	var began: int = Time.get_ticks_msec()
