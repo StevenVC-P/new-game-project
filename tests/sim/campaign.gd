@@ -19,6 +19,7 @@ extends SceneTree
 #   --parts             each year, what the parts of a day cost, the dearest first
 #   --keep=<file>       writes the whole game to this file at the end of each year in --keep-at=12,18
 #   --from=<file>       goes on from such a file for --years more, instead of founding
+#   --tie=kin           what holds its realm together once it is asked (RealmTies.WAYS); left out, as its beliefs have it
 #   --luck=1            the same game with its luck dealt again from the end of the tenth month
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
@@ -59,6 +60,7 @@ var trace: bool = false
 var traced: Dictionary = {}
 var watch_work: bool = false
 var left_out: PackedStringArray = []
+var tie: String = ""
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -105,12 +107,17 @@ func run() -> void:
 			"--keep": keep_path = value
 			"--keep-at": keep_at = value.split(",")
 			"--from": from_path = value
+			"--tie": tie = value
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
 		if not Playstyles.WITHOUT.has(lever):
 			push_error("--without knows no lever '%s': %s" % [lever, ", ".join(Playstyles.WITHOUT.keys())])
 			quit(1)
 			return
+	if tie != "" and not RealmTies.WAYS.has(tie):
+		push_error("--tie is one of %s" % ", ".join(RealmTies.WAYS.keys()))
+		quit(1)
+		return
 	for rule: String in left_out:
 		if not WholeWorld.PARTS.has(rule) and not (City.new("", Vector2.ZERO).get(rule) is bool):
 			push_error("--no knows no rule '%s' (a true-or-false field of City, or one of WholeWorld.PARTS). To take a habit from the player: --without" % rule)
@@ -280,6 +287,9 @@ func live(world_seed: int) -> void:
 		if trace and not towns.is_empty():
 			trace_families(towns[0], day)
 		if style_name != "":
+			if tie != "" and not towns.is_empty() and RealmTies.is_asked(towns[0]):
+				RealmTies.choose(towns[0], tie)
+				note.call("ties_" + tie)
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
 					TownRule.act(town, day, get_style(town, day), note)
@@ -503,6 +513,9 @@ func mind_the_mint(seat: City, note: Callable) -> void:
 		note.call("coin_recalled")
 
 func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: Callable) -> bool:
+	# The page says when another town would be one too many to look to.
+	if temper != "careless" and int(home.realm.get("in_person", 0)) >= int(home.realm.get("can_hold", EconomyBalance.REALM_IN_PERSON)):
+		return false
 	for leader: Household in DaughterTown.get_leaders(home):
 		if DaughterTown.get_why_not(home, leader) != "":
 			continue

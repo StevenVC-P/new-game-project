@@ -16,13 +16,16 @@ extends RefCounted
 # Kept in City.realm, empty in a town founded from nowhere: "bond", "dues", "from", "terms" (the last month's), "given"
 # (food's worth got from the realm this month), "paid" (dues since the last letter), "refusing" (the months it has), "news", "months" (as the player's town), and what
 # was granted it (KeeperClaims).
-# The seat keeps only "news", and every town "towns", how many the realm has (TownQuarters.get_core_most), and "people", all of them (OwnNation.count_people).
+# What holds all of them together: RealmTies. The seat keeps only "news" and "ties", and every town "towns", how many the realm has (TownQuarters.get_core_most), "in_person" and "can_hold" (stretch), and "people", all of them (OwnNation.count_people).
 
 const NONE: String = "none"
 const LIGHT: String = "light"
 const HEAVY: String = "heavy"
 const DUES: Array[String] = [NONE, LIGHT, HEAVY]
 const DUES_NAMES: Dictionary = {NONE: "No dues", LIGHT: "Light dues", HEAVY: "Heavy dues"}
+const WHY_DUES: String = "it pays you dues"
+const WHY_HUNGER: String = "families went hungry under you"
+const WHY_KEEPER: String = "they dislike the family keeping it"
 const SELF_RULERS: Array[String] = ["self_governing", "free_spirited", "proud"]
 
 static func is_on(city: City) -> bool:
@@ -69,15 +72,37 @@ static func get_month_parts(places: Array[Dictionary], gone: Array[City]) -> Arr
 		return []
 	var seat: Dictionary = places[0]
 	(seat["city"] as City).realm["news"] = ""
+	RealmTies.prepare(places)
 	Governors.prepare(places)
+	stretch(places)
 	var governors: Dictionary = {}
 	for place: Dictionary in Governors.get_governors(places):
 		governors[SisterTowns.get_key(place["city"])] = place["city"]
 	var parts: Array = []
 	for place: Dictionary in places.slice(1):
 		parts.append(live_month.bind(place, seat, governors, gone))
-	parts.append(func() -> void: gone.append_array(Governors.judge(places)))
+	parts.append(func() -> void:
+		RealmTies.judge(places)
+		gone.append_array(Governors.judge(places)))
 	return parts
+
+# How many towns the player looks to in person, and how far that is past what one leader can. Governors are the way
+# round it, so a realm that goes on growing needs them.
+static func stretch(places: Array[Dictionary]) -> void:
+	var held: Array = places.slice(1).map(func(place: Dictionary) -> City: return place["city"]).filter(is_held)
+	var in_person: int = held.filter(func(town: City) -> bool: return not Governors.is_under(town)).size()
+	var most: int = EconomyBalance.REALM_IN_PERSON + int(EconomyBalance.TIES_REACH[RealmTies.get_way(places[0]["city"])])
+	for place: Dictionary in places:
+		(place["city"] as City).realm["in_person"] = in_person
+		(place["city"] as City).realm["can_hold"] = most
+
+static func get_stretched(city: City) -> int:
+	return maxi(0, int(city.realm.get("in_person", 0)) - int(city.realm.get("can_hold", EconomyBalance.REALM_IN_PERSON)))
+
+static func describe_reach(city: City) -> String:
+	var over: int = get_stretched(city)
+	var said: String = "You look to %d of your towns yourself. One leader can look to %d" % [int(city.realm.get("in_person", 0)), int(city.realm.get("can_hold", EconomyBalance.REALM_IN_PERSON))]
+	return said + (": past that all of them drift from you, a little more for each. A keeper made governor looks to those around it." if over > 0 else "; those under a governor don't count.")
 
 static func live_month(place: Dictionary, seat: Dictionary, governors: Dictionary, gone: Array[City]) -> void:
 	var town: City = place["city"]
@@ -109,16 +134,16 @@ static func get_month_food(city: City) -> float:
 	return float(city.get_food_consumption_for_population(city.get_total_population()) * Calendar.DAYS_PER_MONTH)
 
 static func get_due(city: City) -> float:
-	return get_month_food(city) * float(EconomyBalance.REALM_DUES[city.realm.get("dues", NONE)])
+	return get_month_food(city) * float(EconomyBalance.REALM_DUES[city.realm.get("dues", NONE)]) * RealmTies.get_dues_part(city)
 
 # The dues, as a cart to the seat: what the seat lacks first, then coin, then food. Returns their worth. governor: the town
-# of the family set over this one, which keeps its part (Governors).
+# of the family set over this one, which keeps its part (Governors). What the realm's clerks eat (RealmTies) never leaves.
 static func pay(city: City, seat: City, days: int, governor: City = null) -> float:
 	var due: float = get_due(city)
 	if due < 1.0:
 		return 0.0
 	var keeper: Household = TownSteward.get_keeper(city)
-	var in_full: bool = keeper == null or float(TownSteward.get_loyalty(city, keeper)["score"]) >= 0.0
+	var in_full: bool = keeper == null or RealmTies.get_tie(city) == RealmTies.OFFICES or float(TownSteward.get_loyalty(city, keeper)["score"]) >= 0.0
 	var order: Array[String] = SisterTowns.list_lacks(seat)
 	if SisterTowns.can_sell(city, seat):
 		order.append(NationCoin.COIN)
@@ -126,6 +151,7 @@ static func pay(city: City, seat: City, days: int, governor: City = null) -> flo
 		if not order.has(good):
 			order.append(good)
 	var goods: Dictionary = {}
+	due *= RealmTies.get_arriving(city)
 	var left: float = due
 	# From what it can spare; then, from a keeper who pays in full, from what it can't.
 	for spared: bool in [true, false]:
@@ -148,21 +174,21 @@ static func pay(city: City, seat: City, days: int, governor: City = null) -> flo
 	if not seat.trade.sisters.has("carts"):
 		seat.trade.sisters["carts"] = []
 	seat.trade.sisters["carts"].append({"from": city.name, "goods": goods, "arrives": seat.construction.day + days})
-	return due - left
+	return (due - left) / RealmTies.get_arriving(city)
 
 # What the month did to the bond, by reason.
 static func weigh(city: City, paid: float) -> Array:
 	var terms: Array = []
 	var month: float = maxf(1.0, get_month_food(city))
 	if paid > 0.0:
-		FamilyInitiative.add(terms, -EconomyBalance.REALM_DUES_FELT * paid / month, "it pays you dues")
+		FamilyInitiative.add(terms, -EconomyBalance.REALM_DUES_FELT * paid / month, WHY_DUES)
 	var given: float = float(city.realm["given"]) / month
 	if given > 0.0:
 		FamilyInitiative.add(terms, minf(EconomyBalance.REALM_HELP_MOST, EconomyBalance.REALM_HELP_FELT * given), "your other towns sent it carts")
 	var families: float = float(city.households.size())
 	var hungry: int = city.households.filter(func(h: Household) -> bool: return HouseholdMigration.get_short_days(city, h) > 0).size()
 	if hungry > 0:
-		FamilyInitiative.add(terms, -EconomyBalance.REALM_HUNGER_FELT * hungry / families, "families went hungry under you")
+		FamilyInitiative.add(terms, -EconomyBalance.REALM_HUNGER_FELT * hungry / families, WHY_HUNGER)
 	var trust: float = float(city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.trust, 0)) / families
 	if absf(trust) >= 0.1:
 		FamilyInitiative.add(terms, EconomyBalance.REALM_TRUST_FELT * trust, "its people trust you" if trust > 0.0 else "its people don't trust you")
@@ -171,13 +197,16 @@ static func weigh(city: City, paid: float) -> Array:
 		var opinion: Dictionary = TownSteward.count_opinion(city, keeper)
 		var liking: float = float(int(opinion["for"]) - int(opinion["against"])) / families
 		if absf(liking) >= 0.1:
-			FamilyInitiative.add(terms, EconomyBalance.REALM_KEEPER_FELT * liking, "they are fond of the family keeping it" if liking > 0.0 else "they dislike the family keeping it")
+			FamilyInitiative.add(terms, EconomyBalance.REALM_KEEPER_FELT * liking, "they are fond of the family keeping it" if liking > 0.0 else WHY_KEEPER)
 		var own_rule: int = SELF_RULERS.reduce(func(sum: int, value: String) -> int: return sum + HouseholdCharacter.get_strength(keeper, value), 0)
 		if own_rule > 0:
 			FamilyInitiative.add(terms, -EconomyBalance.REALM_OWN_RULE_FELT * own_rule, "the family keeping it would answer to no one")
 	if TownQuarters.get_town_people(city) >= EconomyBalance.REALM_STANDS_ALONE:
 		FamilyInitiative.add(terms, -EconomyBalance.REALM_SIZE_FELT, "it has grown big enough to do without you")
+	if get_stretched(city) > 0 and not Governors.is_under(city):
+		FamilyInitiative.add(terms, -minf(EconomyBalance.REALM_STRETCHED_MOST, EconomyBalance.REALM_STRETCHED_FELT * get_stretched(city)), "you have more towns than you can look to yourself")
 	KeeperClaims.add_bond(city, terms)
+	RealmTies.add_bond(city, terms)
 	# What was felt fades, either way.
 	var fading: float = (EconomyBalance.REALM_BOND_START - get_bond(city)) * EconomyBalance.REALM_FADES
 	if absf(fading) >= 0.05:
@@ -229,11 +258,14 @@ static func act(city: City, option: Dictionary) -> void:
 	if is_held(city) and str(option.get("do", "")) == "dues" and DUES.has(option.get("dues", "")):
 		city.realm["dues"] = option["dues"]
 	Governors.act(city, option)
+	RealmTies.act(city, option)
 
 static func get_blocks(city: City) -> Array:
 	if not is_held(city):
 		var word: Array = ([] if str(city.realm.get("news", "")) == "" else [str(city.realm["news"])]) + (city.realm.get("governors", []) as Array)
-		return [] if word.is_empty() else [{"kind": "heading", "text": "Your realm"}] + word.map(func(line: String) -> Dictionary: return {"kind": "text", "text": line})
+		if int(city.realm.get("in_person", 0)) > 1:
+			word.append(describe_reach(city))
+		return ([] if word.is_empty() else [{"kind": "heading", "text": "Your realm"}] + word.map(func(line: String) -> Dictionary: return {"kind": "text", "text": line})) + RealmTies.get_blocks(city)
 	var lines: Array = []
 	if str(city.realm["news"]) != "":
 		lines.append(str(city.realm["news"]))

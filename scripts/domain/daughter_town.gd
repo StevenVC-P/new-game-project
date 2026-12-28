@@ -348,6 +348,8 @@ static func get_blocks(city: City) -> Array:
 		return [heading, {"kind": "text", "text": "With %d families, some could leave to found a town of their own. Until then their stores can be put by." % (EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST), "muted": true}, SettlersChest.get_card(city)]
 	var blocks: Array = [heading,
 		{"kind": "text", "text": "Families would follow one they trust to land of their own. They take all they own, and the community gives the rest of what a founding needs. The family that leads them keeps the new town.", "muted": true}]
+	if int(city.realm.get("in_person", 0)) >= int(city.realm.get("can_hold", EconomyBalance.REALM_IN_PERSON)):
+		blocks.append({"kind": "text", "text": Realm.describe_reach(city)})
 	blocks.append(SettlersChest.get_card(city))
 	var leaders: Array[Household] = get_leaders(city)
 	if leaders.is_empty():

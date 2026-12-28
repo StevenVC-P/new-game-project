@@ -113,6 +113,21 @@ The test (2026-12-26): the same 12 towns, forested and balanced land, five years
 
 The player sets each town's dues at none, light (a twentieth of what it eats) or heavy (an eighth). A loyal keeper pays in full and its people may go short. Another pays only what the town can spare. Below 35 the town says it is uneasy. Below 20 it refuses to pay. After six months of that it goes its own way, and is the player's no longer. The regional map lists every town with its people, food, keeper and mood.
 
+**How many towns one leader can look to** (`Realm.stretch`, 2026-12-28). Eight in person, a governor and all its towns counting as one. Each town past that pulls every ungoverned town 0.15 a month from you, up to 2.4. Until this, nothing minded how many towns a realm had: once settlers could go to far land, a scripted realm of 6,600 people had 43 towns at year 25, all fond of a leader who never came. Governors are now what a growing realm needs, and not only a convenience. A town stays with the governor it has when another is named, and a governor with no towns left loses the post.
+
+**What holds it together** (`RealmTies`, 2026-12-28). Dues, carts and keepers are settled town by town. This is the one thing settled for all of them. It can be from four towns on, and is asked of a realm of 50,000 people; it holds for five years. Nothing new was asked of the player after a great city's bread, and by then most of the realm's people have never seen its leader.
+
+| Way | What it does | What it costs |
+|---|---|---|
+| Your word | nothing: each town goes by what it has had of you | |
+| Kin: each keeper's house marries into yours | towns that look to forebears and elders hold closer | a governor who is kin is followed more; when one town turns on you, all the others hear of it |
+| Offices, held by people from elsewhere | dues in full whoever keeps the town; governors are watched | clerks eat three tenths of the dues; towns that rule themselves resent it |
+| A meeting of the towns | towns that hold with equals and self-rule are closer | dues are three tenths lighter; every three years it asks for one thing |
+
+The meeting asks for whatever pulls most towns away that month: dues (two years without them), hunger (bread for the hungriest, from the seat's own store) or a keeper its people dislike (another). Granted, every town is closer. Refused, or not answered in a season, every town holds it against you. Whichever way is chosen, how far it moves a town depends on what that town's people believe, so a way that holds one realm loosens another. The sizes of these effects are guesses until measured.
+
+*The check, its marks set before running (2026-12-28):* the realm of world 201 at year 50 (167,000 people, 14 towns), lived ten years more in each of the four ways (`campaign.gd --from --tie=<way>`). The ways should leave the towns' bonds at least 5 apart on average between the best and the worst, and no way should be best at once in people, in bonds and in towns kept. One realm can show that a way does nothing or costs nothing; it can't show which is best.
+
 **R4. Foreign affairs** (`ForeignAffairs`, `TradeLands`), once a town has founded its own nation:
 - **Every crown it borders or trades with holds it in some regard,** 0 to 100. A trading nation minds your duty, a hard-money one your coin, a grasping one your weakness, a guarded one your conduct in war. The card lists what is for and against you.
 - **An envoy is a family.** It is away for the journey and its stay, and who it is matters: conquerors get nowhere with a guarded crown. Before they leave, the card says whether the crown will agree, won't, or may go either way.

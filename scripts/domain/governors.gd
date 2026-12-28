@@ -119,6 +119,10 @@ static func prepare(places: Array[Dictionary]) -> void:
 		var seat: City = governor["city"]
 		var state: Dictionary = seat.realm[KEY]
 		var towns: Array = provinces[SisterTowns.get_key(seat)]
+		if towns.is_empty():
+			seat.realm.erase(KEY)
+			seat.realm["news"] = "There are no towns left for its keeper to govern."
+			continue
 		var way: String = get_way(seat)
 		state["names"] = towns.map(func(town: City) -> String: return town.name)
 		for town: City in [seat] + towns:
@@ -146,7 +150,8 @@ static func keep_post(city: City) -> void:
 	city.realm["news"] = "Its governor is gone, and the towns around answer to you again."
 	city.decisions_opened += 1
 
-# {governor's town key: [its towns]}: each town goes to the nearest governor who has room, the nearest pairs first.
+# {governor's town key: [its towns]}: each town goes to the nearest governor who has room, the nearest pairs first. A town
+# stays with the governor it has: a new one gets only those nobody governs.
 static func share_out(places: Array[Dictionary], governors: Array[Dictionary]) -> Dictionary:
 	var provinces: Dictionary = {}
 	var pairs: Array = []
@@ -160,15 +165,15 @@ static func share_out(places: Array[Dictionary], governors: Array[Dictionary]) -
 		if not Realm.is_held(city) or is_governor(city):
 			continue
 		for governor: Dictionary in governors:
-			pairs.append([(places[index]["position"] as Vector2).distance_to(governor["position"]), index, SisterTowns.get_key(governor["city"])])
+			pairs.append([0 if str(before.get("key", "")) == SisterTowns.get_key(governor["city"]) else 1, (places[index]["position"] as Vector2).distance_to(governor["position"]), index, SisterTowns.get_key(governor["city"])])
 		if not before.is_empty():
 			feel_recall(places, city, before)
 	pairs.sort()
 	var taken: Dictionary = {}
 	for pair: Array in pairs:
-		if not taken.has(pair[1]) and (provinces[pair[2]] as Array).size() < EconomyBalance.GOVERNOR_TOWNS:
-			taken[pair[1]] = true
-			provinces[pair[2]].append(places[pair[1]]["city"])
+		if not taken.has(pair[2]) and (provinces[pair[3]] as Array).size() < EconomyBalance.GOVERNOR_TOWNS:
+			taken[pair[2]] = true
+			provinces[pair[3]].append(places[pair[2]]["city"])
 	for place: Dictionary in places.slice(1):
 		(place["city"] as City).realm.erase("recalled")
 	return provinces
@@ -224,6 +229,7 @@ static func weigh(city: City, towns: Array) -> void:
 	var homes: int = city.get_lineage_household_count(city.get_lineage_origin_id(family))
 	if homes >= 2:
 		FamilyInitiative.add(terms, minf(EconomyBalance.GOVERNOR_HOMES_MOST, EconomyBalance.GOVERNOR_HOMES_FELT * homes), "%d homes bear its name" % homes)
+	RealmTies.add_following(city, terms)
 	state["terms"] = terms
 	state["bond"] = bond
 

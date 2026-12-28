@@ -465,7 +465,7 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
 	# or its woods are going, or their rule is broken (CommonWoods).
-	for notice: Dictionary in TownQuarters.get_notices(city) + GreatWorks.get_notices(city):
+	for notice: Dictionary in TownQuarters.get_notices(city) + GreatWorks.get_notices(city) + RealmTies.get_notices(city):
 		cards.append(make_card(int(notice["priority"]), SP.TONE_ALERT if notice.get("alert", false) else SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))
 	for notice: Dictionary in DaughterTown.get_notices(city):
 		cards.append(make_card(62, SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))

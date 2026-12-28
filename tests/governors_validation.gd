@@ -25,7 +25,7 @@ func _check(ok: bool, message: String) -> void:
 		failure_count += 1
 		push_error("FAILED: " + message)
 
-func make_town(name: String, families: int, at: Vector2i) -> City:
+static func make_town(name: String, families: int, at: Vector2i) -> City:
 	var city: City = ConstructionTest.make_city()
 	city.role = City.ROLE_PLAYER
 	city.influence.enabled = true
@@ -46,13 +46,13 @@ func make_town(name: String, families: int, at: Vector2i) -> City:
 	city.resources["food"] = 3000
 	return city
 
-func hold(household: Household, values: Array) -> void:
+static func hold(household: Household, values: Array) -> void:
 	for value: String in values:
 		var category: String = CultureValues.get_category_of(value)
 		household.values[category] = household.values.get(category, []) + [value]
 
 # A seat and three towns in a row; the first is kept by a family that holds the values.
-func make_realm(values: Array = []) -> Array[Dictionary]:
+static func make_realm(values: Array = []) -> Array[Dictionary]:
 	var places: Array[Dictionary] = []
 	for index: int in range(4):
 		var town: City = make_town(["Oldham", "Newstead", "Farley", "Holm"][index], 5, Vector2i(30 * index, 0))
