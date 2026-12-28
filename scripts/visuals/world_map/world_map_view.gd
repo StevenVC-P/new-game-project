@@ -19,6 +19,8 @@ signal zoom_in_past_max(world_position: Vector2, screen_position: Vector2, remai
 const HANDOFF_OVERSHOOT: float = 8.0
 # While zooming, layers are re-recorded once the zoom has changed this much (see refresh_layer_recordings).
 const REDRAW_ZOOM_DRIFT: float = 1.15
+# How far past the view, in views, the layers draw on every side.
+const RECORDED_MARGIN: float = 0.6
 
 var recorded_zoom: float = -1.0
 var recorded_area: Rect2 = Rect2()
@@ -32,7 +34,8 @@ const ZOOM_SMOOTHING: float = 14.0
 const COUNTRY_ZOOM: float = 0.9
 const KEY_PAN_SPEED_PX: float = 750.0
 const DRAG_THRESHOLD_PX: float = 4.0
-# Longitude the camera opens on: the old kingdoms of the Heartland.
+# Longitude the camera opens on: the old kingdoms of the Heartland on the authored and the first generated worlds. Newer
+# worlds have their date line at sea and open on the whole sheet, its edges at the date line.
 const START_LONGITUDE: float = 195.0
 
 var data: WorldMapData = null
@@ -47,7 +50,9 @@ var icon_layer: WorldSettlementLayer = null
 # The player's own towns, above the world's.
 var realm_layer: WorldRealmLayer = null
 var label_layer: WorldLabelLayer = null
+var marker_layer: WorldMarkerLayer = null
 var panel: WorldMapPanel = null
+var plate: WorldPlateLayer = null
 var layers: Array[WorldMapLayer] = []
 
 var camera_center: Vector2 = Vector2.ZERO
@@ -100,14 +105,22 @@ func setup(world_data: WorldMapData) -> void:
 	add_layer(icon_layer, "Settlements")
 	add_layer(realm_layer, "Realm")
 	add_layer(label_layer, "Labels")
+	marker_layer = WorldMarkerLayer.new()
+	add_layer(marker_layer, "Markers")
 
+	plate = WorldPlateLayer.new()
+	plate.name = "Plate"
+	plate.view = self
+	add_child(plate)
 	panel = WorldMapPanel.new()
 	panel.name = "Panel"
 	panel.view = self
 	add_child(panel)
 
+	begin_plan()
 	data.changed.connect(on_world_data_changed)
 	get_viewport().size_changed.connect(on_viewport_resized)
+	show_places()
 	reset_camera()
 
 func add_layer(layer: WorldMapLayer, layer_name: String) -> void:
@@ -115,6 +128,29 @@ func add_layer(layer: WorldMapLayer, layer_name: String) -> void:
 	world_root.add_child(layer)
 	layer.setup(data)
 	layers.append(layer)
+
+# What takes the atlas a moment to work out arrives while the map is already up: see AtlasPlan.
+var plan: AtlasPlan = null
+var plan_task: int = -1
+
+func begin_plan() -> void:
+	finish_plan()
+	var world: WorldMapData = data
+	plan_task = WorkerThreadPool.add_task(func() -> void: plan = AtlasPlan.make(world), false, "Atlas")
+
+func finish_plan() -> void:
+	if plan_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(plan_task)
+	plan_task = -1
+	terrain_layer.set_plan(plan)
+	art_layer.set_plan(plan)
+	label_layer.set_plan(plan)
+
+func _exit_tree() -> void:
+	if plan_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(plan_task)
+		plan_task = -1
 
 func set_active(active: bool) -> void:
 	visible = active
@@ -126,12 +162,22 @@ func set_active(active: bool) -> void:
 func set_home_region(region_id: int, lock_other_regions: bool) -> void:
 	home_region_id = region_id
 	other_regions_locked = lock_other_regions
+	show_places()
 	panel.queue_redraw()
 
 # The player's towns as they stand now; see WorldRealmLayer.set_towns.
 func set_own_towns(entries: Array[Dictionary]) -> void:
 	realm_layer.set_towns(entries)
-	label_layer.queue_redraw()
+	label_layer.forget()
+
+# The suggested places, pinned to the map until the player has a home.
+func show_places() -> void:
+	var regions: PackedInt32Array = PackedInt32Array()
+	if home_region_id < 0:
+		for place: Dictionary in panel.get_places():
+			regions.append(int(place["region"]))
+	marker_layer.set_places(regions)
+	label_layer.set_pins(regions)
 
 func _draw() -> void:
 	# Backdrop for the strip under the top bar and any frame before the map draws.
@@ -156,10 +202,55 @@ func min_zoom() -> float:
 func reset_camera() -> void:
 	zoom = min_zoom()
 	target_zoom = zoom
-	camera_center = Vector2(START_LONGITUDE / 360.0 * data.world_size.x, data.world_size.y * 0.5)
+	flight.clear()
+	camera_center = Vector2((180.0 if data.generation >= WorldMaker.ATLAS else START_LONGITUDE) / 360.0 * data.world_size.x, data.world_size.y * 0.5) - get_focus_offset() / zoom
 	apply_camera()
 
+# --- Flights: the camera carried smoothly to a place ------------------------------
+
+# {"from", "to", "from_zoom", "to_zoom", "part", "seconds"}; empty when the camera is the player's.
+var flight: Dictionary = {}
+
+# How far the middle of the open map (beside the sidebar) is from the middle of the whole map area, in pixels.
+func get_focus_offset() -> Vector2:
+	return get_open_rect().get_center() - map_screen_rect().get_center()
+
+# The part of the map nothing covers.
+func get_open_rect() -> Rect2:
+	var rect: Rect2 = map_screen_rect()
+	var covered: float = panel.get_sidebar_width() if panel != null else 0.0
+	return Rect2(rect.position + Vector2(covered, 0.0), rect.size - Vector2(covered, 0.0))
+
+# To a place, so that it ends in the middle of the open map. Any touch of the map by the player takes the camera back.
+func fly_to(world_position: Vector2, new_zoom: float) -> void:
+	var goal_zoom: float = clampf(new_zoom, min_zoom(), WorldMapStyle.MAX_ZOOM)
+	var goal: Vector2 = world_position - get_focus_offset() / goal_zoom
+	goal = Vector2(camera_center.x + data.wrapped_delta_x(camera_center.x, data.wrap_x(goal.x)), goal.y)
+	var far: float = camera_center.distance_to(goal) * minf(zoom, goal_zoom) / 900.0
+	flight = {"from": camera_center, "to": goal, "from_zoom": zoom, "to_zoom": goal_zoom, "part": 0.0, "seconds": clampf(0.55 + 0.25 * far + 0.18 * absf(log(goal_zoom / zoom)), 0.55, 1.6)}
+	target_zoom = goal_zoom
+
+func fly_on(delta: float) -> void:
+	flight["part"] = minf(1.0, float(flight["part"]) + delta / float(flight["seconds"]))
+	var part: float = smoothstep(0.0, 1.0, float(flight["part"]))
+	var from_zoom: float = flight["from_zoom"]
+	var to_zoom: float = flight["to_zoom"]
+	zoom = from_zoom * pow(to_zoom / from_zoom, part)
+	# Closing in, the way is measured on the screen, not on the ground, or the place would rush past at the end.
+	var along: float = part if absf(to_zoom - from_zoom) < 0.001 else (1.0 / from_zoom - 1.0 / zoom) / (1.0 / from_zoom - 1.0 / to_zoom)
+	camera_center = (flight["from"] as Vector2).lerp(flight["to"], clampf(along, 0.0, 1.0))
+	if float(flight["part"]) >= 1.0:
+		zoom = to_zoom
+		flight.clear()
+	apply_camera()
+
+func stop_flight() -> void:
+	if not flight.is_empty():
+		flight.clear()
+		target_zoom = zoom
+
 func focus_on(world_position: Vector2, new_zoom: float) -> void:
+	flight.clear()
 	camera_center = world_position
 	zoom = new_zoom
 	target_zoom = new_zoom
@@ -181,30 +272,47 @@ func apply_camera() -> void:
 	world_root.position = map_rect.get_center() - camera_center * zoom
 	var copies: Array[int] = visible_wrap_copies(get_viewport_rect().size)
 	refresh_layer_recordings()
-	for layer: WorldMapLayer in layers:
-		layer.set_visible_copies(copies)
+	terrain_layer.set_visible_copies(copies)
+	plate.queue_redraw()
 	queue_redraw()
 
-# Layers record their drawing for an area around the view at one zoom. Re-recording all of
-# them costs tens of milliseconds, so while the zoom animates they are re-recorded only once
-# it has drifted REDRAW_ZOOM_DRIFT (strokes and icons are briefly a little off their exact
-# screen size), and once more when it settles; panning re-records only on leaving the area.
+# Layers record their drawing for an area around the view at one zoom. Re-recording all of them at once shows as a hitch, so
+# while the map moves they take turns, one a frame (see _process), and start before the view reaches the edge of what is
+# recorded. They are re-recorded when the zoom has drifted REDRAW_ZOOM_DRIFT (strokes and symbols are briefly a little off
+# their exact size) and once more when it settles. A jump to somewhere else re-records them all on the spot.
+var to_record: Array[WorldMapLayer] = []
+var recorded_copies: Array[int] = []
+
 func refresh_layer_recordings() -> void:
 	terrain_layer.set_view_zoom(zoom)
+	river_layer.set_live_zoom(zoom)
 	var view_rect: Rect2 = Rect2(camera_center - map_screen_rect().size * 0.5 / zoom, map_screen_rect().size / zoom)
-	var settled: bool = is_equal_approx(zoom, target_zoom)
-	var drifted: bool = recorded_zoom <= 0.0 or maxf(zoom / recorded_zoom, recorded_zoom / zoom) > REDRAW_ZOOM_DRIFT
-	var stale: bool = drifted or (settled and not is_equal_approx(zoom, recorded_zoom)) or not recorded_area.encloses(view_rect)
-	if not stale:
+	var drift: float = INF if recorded_zoom <= 0.0 else maxf(zoom / recorded_zoom, recorded_zoom / zoom)
+	var settled: bool = is_equal_approx(zoom, target_zoom) and flight.is_empty()
+	var margin: Vector2 = view_rect.size * RECORDED_MARGIN
+	var near_edge: bool = not recorded_area.encloses(view_rect.grow_individual(margin.x * 0.4, margin.y * 0.4, margin.x * 0.4, margin.y * 0.4))
+	if drift <= REDRAW_ZOOM_DRIFT and not (settled and not is_equal_approx(zoom, recorded_zoom)) and not near_edge:
+		return
+	var jumped: bool = drift > REDRAW_ZOOM_DRIFT * REDRAW_ZOOM_DRIFT or not recorded_area.encloses(view_rect)
+	if not jumped and not to_record.is_empty() and not settled:
 		return
 	recorded_zoom = zoom
-	# A screen's margin on every side: labels just off screen still keep room for those on it.
-	recorded_area = view_rect.grow_individual(view_rect.size.x, view_rect.size.y, view_rect.size.x, view_rect.size.y)
-	for layer: WorldMapLayer in layers:
-		if layer == terrain_layer:
-			continue
-		layer.set_cull_rect(recorded_area)
-		layer.set_view_zoom(zoom)
+	label_layer.lowest_zoom = min_zoom()
+	recorded_area = view_rect.grow_individual(margin.x, margin.y, margin.x, margin.y)
+	recorded_copies = []
+	for copy: int in [-1, 0, 1]:
+		if recorded_area.position.x < (copy + 1) * data.world_size.x and recorded_area.end.x > copy * data.world_size.x:
+			recorded_copies.append(copy)
+	to_record = layers.filter(func(layer: WorldMapLayer) -> bool: return layer != terrain_layer)
+	if jumped:
+		while not to_record.is_empty():
+			record_next()
+
+func record_next() -> void:
+	var layer: WorldMapLayer = to_record.pop_front()
+	layer.set_cull_rect(recorded_area)
+	layer.set_visible_copies(recorded_copies)
+	layer.set_view_zoom(recorded_zoom)
 
 # Wrap copies (one world-width apart) that overlap the screen, with a margin so labels
 # and icons hanging over the seam are not clipped.
@@ -222,6 +330,7 @@ func screen_to_world(screen_position: Vector2) -> Vector2:
 	return (screen_position - world_root.position) / zoom
 
 func zoom_toward(factor: float, screen_position: Vector2) -> void:
+	stop_flight()
 	target_zoom = clampf(target_zoom * factor, min_zoom(), WorldMapStyle.MAX_ZOOM * HANDOFF_OVERSHOOT)
 	zoom_anchor_screen = screen_position
 
@@ -230,6 +339,10 @@ func on_viewport_resized() -> void:
 	panel.queue_redraw()
 
 func _process(delta: float) -> void:
+	if plan_task >= 0 and WorkerThreadPool.is_task_completed(plan_task):
+		finish_plan()
+	if not to_record.is_empty():
+		record_next()
 	var moved: bool = false
 	var pan: Vector2 = Vector2.ZERO
 	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
@@ -241,10 +354,14 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
 		pan.y += 1.0
 	if pan != Vector2.ZERO:
+		stop_flight()
 		camera_center += pan.normalized() * KEY_PAN_SPEED_PX * delta / zoom
 		moved = true
 
-	if target_zoom > WorldMapStyle.MAX_ZOOM and zoom >= WorldMapStyle.MAX_ZOOM * 0.999:
+	if not flight.is_empty():
+		fly_on(delta)
+		update_hover(get_local_mouse_position())
+	elif target_zoom > WorldMapStyle.MAX_ZOOM and zoom >= WorldMapStyle.MAX_ZOOM * 0.999:
 		# Eased in to the closest view with zoom still to go: the regional map carries on.
 		var remaining: float = target_zoom / WorldMapStyle.MAX_ZOOM
 		target_zoom = WorldMapStyle.MAX_ZOOM
@@ -307,6 +424,7 @@ func handle_mouse_button(event: InputEventMouseButton) -> void:
 				zoom_toward(1.0 / ZOOM_STEP, event.position)
 		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 			if event.pressed:
+				stop_flight()
 				is_dragging = true
 				drag_button = event.button_index
 				drag_distance = 0.0
@@ -351,8 +469,14 @@ func apply_hud_action(action: String) -> void:
 	if action.begins_with("country_"):
 		var chosen: WorldMapData.Region = data.get_region(int(action.trim_prefix("country_")))
 		select_region(chosen.id)
-		focus_on(chosen.centroid, maxf(zoom, COUNTRY_ZOOM))
+		fly_to(chosen.centroid, maxf(zoom, COUNTRY_ZOOM))
 	match action:
+		"toggle_sidebar":
+			panel.sidebar_open = not panel.sidebar_open
+			plate.queue_redraw()
+		"all_places":
+			clear_selection()
+			fly_to(data.world_size * 0.5, min_zoom())
 		"toggle_borders":
 			show_borders = not show_borders
 			terrain_layer.set_borders_visible(show_borders)
@@ -381,14 +505,28 @@ func apply_hud_action(action: String) -> void:
 func update_hover(screen_position: Vector2) -> void:
 	var settlement_id: int = -1
 	var region_id: int = -1
-	if not panel.is_over_hud(screen_position):
+	var place: int = panel.get_place_at(screen_position) if panel.is_over_hud(screen_position) else place_at(screen_position)
+	if place >= 0:
+		region_id = place
+	elif not panel.is_over_hud(screen_position):
 		settlement_id = settlement_at(screen_position)
 		region_id = data.region_id_at(screen_to_world(screen_position))
+	if region_id != marker_layer.hovered_region_id:
+		marker_layer.set_hovered(region_id)
 	if settlement_id != hovered_settlement_id or region_id != hovered_region_id:
 		hovered_settlement_id = settlement_id
 		hovered_region_id = region_id
 		refresh_highlights()
 	panel.queue_redraw()
+
+# The suggested place whose pin is here, or -1.
+func place_at(screen_position: Vector2) -> int:
+	for region_id: int in marker_layer.places:
+		var anchor: Vector2 = world_root.position + data.get_region(region_id).centroid * zoom
+		for copy: int in [-1, 0, 1]:
+			if WorldMarkerLayer.get_rect(anchor + Vector2(copy * data.world_size.x * zoom, 0.0)).has_point(screen_position):
+				return region_id
+	return -1
 
 func settlement_at(screen_position: Vector2) -> int:
 	if not show_settlements:
@@ -409,6 +547,10 @@ func settlement_at(screen_position: Vector2) -> int:
 	return best_id
 
 func select_at(screen_position: Vector2) -> void:
+	var place: int = place_at(screen_position)
+	if place >= 0:
+		apply_hud_action("country_%d" % place)
+		return
 	var settlement_id: int = settlement_at(screen_position)
 	if settlement_id >= 0:
 		selected_settlement_id = settlement_id
@@ -432,6 +574,7 @@ func refresh_highlights() -> void:
 	terrain_layer.set_region_highlight(hovered_region_id, selected_region_id)
 	icon_layer.set_highlight(hovered_settlement_id, selected_settlement_id)
 	label_layer.set_selected_region(selected_region_id)
+	plate.queue_redraw()
 	panel.queue_redraw()
 
 # --- Entering regions ------------------------------------------------------
@@ -469,17 +612,17 @@ func on_world_data_changed(layer: String) -> void:
 	match layer:
 		WorldMapData.LAYER_TERRAIN:
 			terrain_layer.rebuild_terrain()
-			art_layer.setup(data)
-			river_layer.queue_redraw()
+			begin_plan()
+			river_layer.rebuild()
 		WorldMapData.LAYER_POLITICAL:
 			terrain_layer.rebuild_political()
 			icon_layer.queue_redraw()
-			label_layer.queue_redraw()
+			begin_plan()
 		WorldMapData.LAYER_SETTLEMENTS:
 			terrain_layer.rebuild_development()
 			footprint_layer.queue_redraw()
 			icon_layer.queue_redraw()
-			label_layer.queue_redraw()
+			label_layer.forget()
 		WorldMapData.LAYER_ROADS:
 			footprint_layer.rebuild_road_angles()
 			footprint_layer.queue_redraw()

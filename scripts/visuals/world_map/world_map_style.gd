@@ -84,14 +84,14 @@ static func settlement_visibility(settlement: WorldMapData.Settlement, zoom: flo
 
 # Icon half-size in screen pixels; icons grow gently as the player zooms in.
 static func settlement_icon_radius(settlement: WorldMapData.Settlement, zoom: float) -> float:
-	var base: float = 7.0
+	var base: float = 8.0
 	match settlement.tier:
 		WorldMapData.TIER_GREAT_CITY:
-			base = 14.0
+			base = 16.5
 		WorldMapData.TIER_CITY:
-			base = 11.5
+			base = 13.5
 		WorldMapData.TIER_TOWN:
-			base = 9.0
+			base = 10.5
 	return base * clampf(0.85 + 0.2 * zoom, 0.9, 1.5)
 
 # Exaggerated urban footprint radius in world units, from population.
@@ -139,25 +139,37 @@ static func road_width_px(road_class: int, zoom: float) -> float:
 static func river_visibility(river: WorldMapData.River, zoom: float) -> float:
 	if river.is_major:
 		return 1.0
+	return small_river_visibility(zoom)
+
+static func small_river_visibility(zoom: float) -> float:
 	return fade(zoom, 0.3, 0.5)
 
 # --- Labels ----------------------------------------------------------------
 
 static func kingdom_label_visibility(zoom: float) -> float:
-	return 1.0 - smoothstep(0.75, 1.1, zoom)
+	return 1.0 - smoothstep(0.95, 1.35, zoom)
 
 static func region_label_visibility(zoom: float) -> float:
 	return fade(zoom, 0.55, 0.75)
 
+# When each kind of name on the land and the water is written: the widest first, the smallest only near by.
 static func geo_label_visibility(kind: String, zoom: float) -> float:
 	match kind:
 		WorldMapData.LABEL_CONTINENT:
 			return 1.0 - smoothstep(0.255, 0.27, zoom)
 		WorldMapData.LABEL_OCEAN:
-			return 1.0 - smoothstep(0.7, 1.0, zoom)
+			return 1.0 - smoothstep(0.9, 1.3, zoom)
 		WorldMapData.LABEL_SEA:
-			return fade(zoom, 0.30, 0.32) * (1.0 - smoothstep(2.2, 3.0, zoom))
-	return fade(zoom, 0.33, 0.36) * (1.0 - smoothstep(1.8, 2.6, zoom))
+			return fade(zoom, 0.20, 0.22) * (1.0 - smoothstep(2.2, 3.0, zoom))
+		WorldMapData.LABEL_LANDFORM:
+			return fade(zoom, 0.24, 0.27) * (1.0 - smoothstep(2.2, 3.0, zoom))
+		WorldMapData.LABEL_ISLAND:
+			return fade(zoom, 0.27, 0.30) * (1.0 - smoothstep(2.2, 3.0, zoom))
+		"river":
+			return fade(zoom, 0.42, 0.46)
+		"landmark":
+			return fade(zoom, 0.72, 0.80) * (1.0 - smoothstep(3.4, 4.0, zoom))
+	return fade(zoom, 0.33, 0.36) * (1.0 - smoothstep(2.2, 3.0, zoom))
 
 static func kingdom_color(data: WorldMapData, kingdom_id: int) -> Color:
 	var kingdom: WorldMapData.Kingdom = data.get_kingdom(kingdom_id)

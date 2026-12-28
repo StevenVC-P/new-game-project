@@ -4,7 +4,8 @@ extends SceneTree
 # Needs a real window and GPU, so run it without --headless:
 #   & (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/world_map_capture.gd -- <output_dir>
 # Without an output directory, images go to user://world_map_capture.
-# Add seed=N after the directory to review a generated world (WorldGenerator) instead:
+# Add seed=N after the directory to review a generated world (WorldMaker; generation=1 for the first) instead, and
+# only=planet,capital to take some of the shots:
 #   ... -- <output_dir> seed=12
 
 const WINDOW_SIZE: Vector2i = Vector2i(1600, 900)
@@ -29,9 +30,15 @@ func run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var output_dir: String = args[0] if args.size() > 0 else "user://world_map_capture"
 	var world_seed: int = -1
+	var generation: int = WorldMaker.CURRENT
+	var only: PackedStringArray = PackedStringArray()
 	for arg: String in args:
 		if arg.begins_with("seed="):
 			world_seed = int(arg.trim_prefix("seed="))
+		elif arg.begins_with("generation="):
+			generation = int(arg.trim_prefix("generation="))
+		elif arg.begins_with("only="):
+			only = arg.trim_prefix("only=").split(",")
 	DirAccess.make_dir_recursive_absolute(output_dir)
 	# The game opens maximized; leave that so screenshots have a fixed size.
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
@@ -39,21 +46,29 @@ func run() -> void:
 	for _frame in range(3):
 		await process_frame
 
-	var world: WorldMapData = FixedWorldDefinition.build() if world_seed < 0 else WorldGenerator.build(world_seed)
+	var world: WorldMapData = FixedWorldDefinition.build() if world_seed < 0 else WorldMaker.build(world_seed, generation)
 	var view: WorldMapView = WorldMapView.new()
 	root.add_child(view)
 	view.setup(world)
+	view.finish_plan()
 
 	for shot: Dictionary in (SHOTS if world_seed < 0 else generated_world_shots(world, world_seed)):
+		if not only.is_empty() and not Array(only).any(func(word: String) -> bool: return str(shot["name"]).contains(word)):
+			continue
 		print("[CAPTURE] rendering ", shot["name"])
 		var at: Vector2 = shot["at"]
-		var world_position: Vector2 = Vector2(at.x / 360.0 * world.world_size.x, (90.0 - at.y) / 180.0 * world.world_size.y)
+		var world_position: Vector2 = Vector2(at.x / 360.0 * world.world_size.x, world.y_of_latitude(at.y))
 		var zoom: float = float(shot["zoom"])
-		view.focus_on(world_position, zoom if zoom > 0.0 else view.min_zoom())
+		if zoom > 0.0:
+			view.focus_on(world_position, zoom)
+		else:
+			view.reset_camera()
 		if shot.has("select"):
 			view.select_region(world.find_region_by_name(shot["select"]).id)
 		else:
 			view.clear_selection()
+		await process_frame
+		view.label_layer.place_now()
 		for _frame in range(4):
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -86,4 +101,4 @@ func generated_world_shots(world: WorldMapData, world_seed: int) -> Array:
 	return shots
 
 func to_degrees(world: WorldMapData, world_position: Vector2) -> Vector2:
-	return Vector2(world_position.x / world.world_size.x * 360.0, 90.0 - world_position.y / world.world_size.y * 180.0)
+	return Vector2(world_position.x / world.world_size.x * 360.0, world.latitude_at(world_position.y))

@@ -10,7 +10,7 @@ extends RefCounted
 # -1..1 and the ground line sits near y = 0.6.
 
 const GROUND_Y: float = 0.6
-const INK_WIDTH: float = 0.07
+const INK_WIDTH: float = 0.055
 
 static func draw_icon(canvas: CanvasItem, settlement: WorldMapData.Settlement, kingdom_color: Color, alpha: float, highlight: Color) -> void:
 	var width: float = 0.95 if settlement.tier < WorldMapData.TIER_GREAT_CITY else 1.15

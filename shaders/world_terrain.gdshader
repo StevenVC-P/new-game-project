@@ -6,17 +6,22 @@ shader_type canvas_item;
 // Detail noise is a fixed function of world position (no randomness) and tiles
 // horizontally with the planet so the wrap seam is invisible.
 //
-// From afar it is a printed atlas: washed colour on paper, lines following the coast, land a crown
-// or the player has marked in ink. The wash fades as the view closes, so the hand-over to the
-// regional map keeps its colours.
+// From afar it is a hand-coloured engraving: thin washes over parchment, an indigo sea whose lines follow the coast, a
+// band of its crown's colour inside every border. The wash fades as the view closes, so the hand-over to the regional map
+// keeps its colours. The symbols that stand on the land are WorldArtLayer's.
 
 // R elevation (sea level 0), G moisture, B forest, A mountain relief.
 uniform sampler2D terrain_tex : filter_linear, repeat_enable;
 // R cultivated land around settlements.
 uniform sampler2D development_tex : filter_linear, repeat_enable;
-// R kingdom id + 1, G region id + 1, B contested flag. Spread into the sea so borders end at coasts.
+// R kingdom id + 1, G region id + 1, B and A the crowns (id + 1) that claim land no one holds. Spread into the sea so borders end at coasts.
 uniform sampler2D political_tex : filter_nearest, repeat_enable;
 uniform sampler2D kingdom_palette : filter_nearest;
+// R political cells to the coast, water below 0; G 1 on a lake (AtlasPlan.measure_coast). Arrives a moment after the map.
+uniform sampler2D coast_tex : filter_linear, repeat_enable;
+uniform float coast_known = 0.0;
+// Latitude at the top and the bottom edge.
+uniform vec2 latitude_range = vec2(90.0, -90.0);
 uniform vec2 world_size = vec2(7200.0, 3600.0);
 uniform vec2 terrain_size = vec2(1024.0, 512.0);
 uniform vec2 political_size = vec2(512.0, 256.0);
@@ -87,7 +92,7 @@ vec4 bspline_weights(float f) {
 void fragment() {
 	vec2 wp = world_pos;
 	vec2 uv = wp / world_size;
-	float latitude = 90.0 - clamp(uv.y, 0.0, 1.0) * 180.0;
+	float latitude = mix(latitude_range.x, latitude_range.y, clamp(uv.y, 0.0, 1.0));
 	float texel = world_size.x / terrain_size.x;
 
 	vec4 terrain = sample_smooth(terrain_tex, uv, terrain_size);
@@ -120,8 +125,14 @@ void fragment() {
 	vec3 light = normalize(vec3(-0.65, -0.75, 0.9));
 	float shade = dot(normal, light) / light.z;
 
+	// Close by, the shore is where the ground meets sea level. From afar that line is finer than a pixel and breaks up, so it is
+	// drawn from the measured distance to the coast instead, which is smooth.
+	vec4 coast = sample_smooth(coast_tex, uv, political_size);
+	float cell = world_size.x / political_size.x;
+	float far = (1.0 - smoothstep(0.42, 0.75, zoom)) * coast_known;
 	float e_width = max(fwidth(e), 1e-5);
-	float land = smoothstep(-e_width, e_width, e);
+	float inland_px = mix(e / e_width, (coast.r * cell + (coast_noise * 9.0)) * zoom, far);
+	float land = smoothstep(mix(-1.0, -0.6, far), mix(1.0, 0.6, far), inland_px);
 	float land_e = max(e, 0.0);
 	float t = temperature(latitude, land_e);
 	float m = terrain.g;
@@ -172,11 +183,21 @@ void fragment() {
 	land_col *= 1.0 + (strokes - 0.5) * 0.06 * smoothstep(0.5, 1.5, zoom);
 	land_col *= mix(1.0, clamp(shade, 0.45, 1.35), 0.85);
 
-	// Watercolour over paper.
+	// Watercolour over parchment: a thin wash for the kind of country, pooling unevenly, its woods and high ground a second
+	// wash over the first. The engraved symbols carry the detail, so the wash stays light.
 	float atlas = 1.0 - smoothstep(1.3, 3.2, zoom);
-	float land_light = dot(land_col, vec3(0.30, 0.59, 0.11));
-	vec3 wash = mix(vec3(0.30, 0.25, 0.14), vec3(1.0, 0.95, 0.80), smoothstep(0.06, 0.82, land_light));
-	land_col = mix(land_col, wash, 0.44 * atlas);
+	vec3 parchment = vec3(0.925, 0.865, 0.715);
+	vec3 pigment = biome_color(biome_t, m + (tone - 0.5) * 0.16);
+	pigment = mix(vec3(dot(pigment, vec3(0.30, 0.59, 0.11))), pigment, 1.25);
+	vec3 wood_wash = mix(vec3(0.50, 0.60, 0.44), mix(vec3(0.53, 0.63, 0.36), vec3(0.40, 0.60, 0.33), smoothstep(0.68, 0.84, t)), smoothstep(0.34, 0.52, t));
+	pigment = mix(pigment, wood_wash, smoothstep(0.34, 0.60, forest + (canopy - 0.5) * 0.35) * 0.85);
+	pigment = mix(pigment, vec3(0.74, 0.62, 0.48), smoothstep(0.10, 0.55, relief) * 0.62 * smoothstep(0.24, 0.40, t));
+	pigment = mix(pigment, vec3(0.93, 0.93, 0.92), max(snow * 0.8, 1.0 - smoothstep(0.12, 0.26, t)));
+	pigment = mix(pigment, vec3(0.86, 0.77, 0.47), cultivated * 0.55);
+	float pool = fbm(wp + vec2(67.0, 201.0), 112.5, 4);
+	vec3 washed = mix(parchment, pigment * 1.10, 0.60 + (pool - 0.5) * 0.55);
+	washed *= 1.0 + (clamp(shade, 0.45, 1.35) - 1.0) * 0.30;
+	land_col = mix(land_col, washed, atlas * 0.94);
 
 	// Light beach line just inside the coast.
 	float beach = (1.0 - smoothstep(0.0, 0.012, e)) * smoothstep(0.6, 1.4, zoom) * (1.0 - snow);
@@ -186,7 +207,7 @@ void fragment() {
 	float depth = max(-e, 0.0);
 	vec3 shallow = vec3(0.47, 0.66, 0.68);
 	vec3 coastal = vec3(0.26, 0.47, 0.60);
-	vec3 deep = mix(vec3(0.10, 0.22, 0.38), vec3(0.085, 0.205, 0.300), atlas);
+	vec3 deep = vec3(0.10, 0.22, 0.38);
 	vec3 water_col = mix(shallow, coastal, smoothstep(0.0, 0.07, depth));
 	water_col = mix(water_col, deep, smoothstep(0.07, 0.55, depth));
 	float swell = fbm(wp + vec2(331.0, 773.0), 45.0, 3);
@@ -197,20 +218,49 @@ void fragment() {
 	float lining_width = max(fwidth(lining), 1e-5);
 	float lining_line = 1.0 - clamp(abs(fract(lining) - 0.5) / lining_width - 0.6, 0.0, 1.0);
 	lining_line *= (1.0 - smoothstep(0.03, 0.1, depth)) * (1.0 - smoothstep(0.12, 0.3, lining_width)) * step(0.004, depth);
-	water_col = mix(water_col, water_col * 0.82, lining_line * 0.5);
+	water_col = mix(water_col, water_col * 0.82, lining_line * 0.5 * (1.0 - atlas));
 
-	// Engraved lines that follow the coast at a steady distance on the screen, each fainter than the last.
+	// The atlas's sea: indigo in the open, paling slowly to the shore. Distance from land gives the paling, so a narrow sound
+	// or a lake is lighter than an ocean whatever its floor.
 	float shore_px = max(-terrain.r, 0.0) / max(length(vec2(dFdx(terrain.r), dFdy(terrain.r))), 1e-5);
+	float offshore = mix(depth * 900.0, max(-coast.r, 0.0) * cell, coast_known);
+	float broad_water = fbm(wp + vec2(901.0, 129.0), 450.0, 3) - 0.5;
+	vec3 indigo = mix(vec3(0.092, 0.128, 0.235), vec3(0.118, 0.178, 0.300), clamp(0.5 + broad_water * 1.3, 0.0, 1.0));
+	vec3 sound = vec3(0.225, 0.360, 0.455);
+	vec3 shoal = vec3(0.520, 0.650, 0.620);
+	float reach = offshore * (1.0 + broad_water * 0.7);
+	vec3 sea = mix(shoal, sound, smoothstep(0.0, 62.0, reach));
+	sea = mix(sea, indigo, smoothstep(26.0, 200.0, reach + smoothstep(0.08, 0.5, depth) * 24.0));
+	sea = mix(sea, mix(shoal, sound, 0.35 + 0.5 * smoothstep(0.0, 40.0, reach)), smoothstep(0.25, 0.75, coast.g) * coast_known);
+
+	// Copperplate: fine level lines over the open water, a steady few pixels apart, swelling and thinning.
+	float plate = exp2(floor(log2(max(zoom, 1e-3))));
+	float line_y = (wp.y + (vnoise(wp / 90.0, world_size.x / 90.0) - 0.5) * 26.0) * plate / 4.0;
+	float engraved = smoothstep(0.62, 0.95, abs(fract(line_y) - 0.5) * 2.0) * (0.35 + 0.9 * swell);
+	sea *= 1.0 - engraved * 0.13 * smoothstep(30.0, 140.0, reach);
+
+	// Engraved lines that follow the coast, each a little farther out and fainter than the last. Close in they follow the
+	// drawn shore; farther out, the measured distance.
+	float out_px = mix(shore_px, offshore * zoom, max(smoothstep(0.6, 2.2, offshore / cell), far) * coast_known);
+	out_px += (fbm(wp + vec2(12.0, 88.0), 56.25, 3) - 0.5) * 3.0 * smoothstep(3.0, 14.0, out_px);
 	float ripples = 0.0;
-	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 5.0))) * 0.60;
-	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 10.0))) * 0.38;
-	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 16.0))) * 0.22;
-	water_col = mix(water_col, vec3(0.66, 0.78, 0.78), clamp(ripples, 0.0, 1.0) * atlas * step(0.0001, -terrain.r) * 0.75);
+	float line_at = 3.6;
+	float line_gap = 4.2;
+	float line_ink = 0.85;
+	for (int n = 0; n < 7; n++) {
+		ripples = max(ripples, (1.0 - smoothstep(0.35, 1.05, abs(out_px - line_at))) * line_ink);
+		line_at += line_gap;
+		line_gap *= 1.17;
+		line_ink *= 0.74;
+	}
+	sea = mix(sea, vec3(0.80, 0.86, 0.80), ripples * 0.62 * (1.0 - land));
+	water_col = mix(water_col, sea, atlas);
 
 	// Pack ice only close to the poles: the map stretches high latitudes, so a wide ice
 	// band reads as a far larger cap than it is.
 	float ice_noise = fbm(wp + vec2(17.0, 431.0), 60.0, 4);
-	float ice = smoothstep(77.0, 84.0, latitude) + 1.0 - smoothstep(-80.0, -72.0, latitude);
+	// Newer worlds stop short of the poles, and the ice with them.
+	float ice = smoothstep(77.0, 84.0, latitude) * step(85.0, latitude_range.x) + 1.0 - smoothstep(-80.0, -72.0, latitude);
 	ice = smoothstep(0.45, 0.6, ice + (ice_noise - 0.5) * 0.6);
 	// On the atlas the far north and south are bare paper.
 	water_col = mix(water_col, mix(vec3(0.84, 0.89, 0.92), vec3(0.835, 0.805, 0.715), atlas), ice * 0.9);
@@ -218,8 +268,8 @@ void fragment() {
 	vec3 col = mix(water_col, land_col, land);
 
 	// Inked coastline.
-	float coast_line = 1.0 - smoothstep(0.6, 1.5, abs(e) / e_width);
-	col = mix(col, mix(vec3(0.20, 0.25, 0.26), vec3(0.13, 0.11, 0.08), atlas), coast_line * mix(0.6, 0.85, atlas));
+	float coast_line = 1.0 - smoothstep(0.6, 1.5, abs(inland_px));
+	col = mix(col, mix(vec3(0.20, 0.25, 0.26), vec3(0.11, 0.09, 0.08), atlas), coast_line * mix(0.6, 0.92, atlas));
 
 	// Paper grain: fibres of a steady size on the screen that move with the land, not with the camera.
 	float waves = exp2(floor(log2(zoom * world_size.x / 2.2)));
@@ -230,7 +280,9 @@ void fragment() {
 	// --- Political overlay ---
 	// A smooth vote over the 4x4 political cells around this point turns the blocky id grid
 	// into curved borders at any zoom. Kingdoms and regions are voted on separately.
-	vec2 pc = uv * political_size - 0.5;
+	// The data's borders run from cell to cell; drawn, they wander a little, less than a cell, as surveyed borders do.
+	vec2 wander = vec2(fbm(wp + vec2(71.0, 13.0), 90.0, 4), fbm(wp + vec2(17.0, 543.0), 90.0, 4)) - 0.5;
+	vec2 pc = (wp + wander * 26.0) / world_size * political_size - 0.5;
 	vec2 base_cell = floor(pc);
 	vec2 cell_f = pc - base_cell;
 	vec4 wx = bspline_weights(cell_f.x);
@@ -242,8 +294,8 @@ void fragment() {
 	int k_n = 0;
 	int r_ids[16];
 	float r_w[16];
+	vec2 r_claims[16];
 	int r_n = 0;
-	float contested = 0.0;
 	for (int j = 0; j < 4; j++) {
 		int cy = clamp(int(base_cell.y) - 1 + j, 0, int(political_size.y) - 1);
 		for (int i = 0; i < 4; i++) {
@@ -252,7 +304,6 @@ void fragment() {
 			float w = wxa[i] * wya[j];
 			int kid = int(s.r * 255.0 + 0.5);
 			int rid = int(s.g * 255.0 + 0.5);
-			contested += s.b * w;
 			int k_slot = -1;
 			for (int q = 0; q < 16; q++) {
 				if (q >= k_n) { break; }
@@ -265,7 +316,7 @@ void fragment() {
 				if (q >= r_n) { break; }
 				if (r_ids[q] == rid) { r_slot = q; break; }
 			}
-			if (r_slot < 0) { r_slot = r_n; r_ids[r_slot] = rid; r_w[r_slot] = 0.0; r_n++; }
+			if (r_slot < 0) { r_slot = r_n; r_ids[r_slot] = rid; r_w[r_slot] = 0.0; r_claims[r_slot] = s.ba; r_n++; }
 			r_w[r_slot] += w;
 		}
 	}
@@ -289,6 +340,7 @@ void fragment() {
 	int second_r = 0;
 	float best_rw = -1.0;
 	float second_rw = 0.0;
+	vec2 claims = vec2(0.0);
 	for (int q = 0; q < 16; q++) {
 		if (q >= r_n) { break; }
 		if (r_w[q] > best_rw) {
@@ -296,6 +348,7 @@ void fragment() {
 			second_r = best_r;
 			best_rw = r_w[q];
 			best_r = r_ids[q];
+			claims = r_claims[q];
 		} else if (r_w[q] > second_rw) {
 			second_rw = r_w[q];
 			second_r = r_ids[q];
@@ -310,11 +363,14 @@ void fragment() {
 	float political = land * show_borders;
 
 	if (best_k > 0) {
-		// Soft ribbon of the kingdom's color just inside its borders; the interior stays natural.
+		// The colourist's brush: a band of the crown's colour laid along the inside of its border, strong at the line and
+		// running out toward the middle, over a wash so thin that the land shows through.
 		vec3 kingdom_col = texelFetch(kingdom_palette, ivec2(best_k - 1, 0), 0).rgb;
-		float ribbon_px = mix(5.0, 16.0, smoothstep(0.2, 2.0, zoom));
+		float ribbon_px = mix(9.0, 20.0, smoothstep(0.2, 2.0, zoom));
 		float ribbon = (1.0 - smoothstep(0.0, ribbon_px, k_px)) * step(0.0001, second_kw);
-		col = mix(col, kingdom_col, ribbon * 0.42 * political);
+		vec3 glazed = col * mix(vec3(1.0), kingdom_col * 1.5 + 0.12, 0.85);
+		col = mix(col, glazed, 0.20 * atlas * political);
+		col = mix(col, mix(glazed, kingdom_col, 0.55), ribbon * mix(0.50, 0.72, atlas) * political);
 	}
 
 	float border_px = mix(1.2, 2.4, smoothstep(0.3, 2.5, zoom));
@@ -327,15 +383,22 @@ void fragment() {
 	}
 	col = mix(col, line_col, k_line * 0.9 * political);
 
-	// Region boundaries appear as faint lines once regions become the unit of interest.
+	// Region boundaries: a dotted line once regions become the unit of interest.
 	float r_line = (1.0 - smoothstep(0.35, 1.15, r_px)) * step(0.0001, second_rw);
+	float dots = mix(1.0, smoothstep(0.30, 0.45, abs(fract((wp.x - wp.y * 0.62) * zoom / 7.0) - 0.5) * 2.0), atlas);
 	float region_visibility = smoothstep(0.38, 0.75, zoom) * (1.0 - k_line);
-	col = mix(col, vec3(0.24, 0.21, 0.17), r_line * 0.4 * region_visibility * political);
+	col = mix(col, vec3(0.24, 0.19, 0.14), r_line * dots * 0.55 * region_visibility * political);
 
-	// Contested ground: diagonal hatching anchored to the world, spaced in screen pixels.
-	float hatch_px = abs(fract((wp.x + wp.y) * zoom / 8.0) - 0.5) * 8.0;
-	float hatch = (1.0 - smoothstep(0.55, 1.35, hatch_px)) * smoothstep(0.35, 0.65, contested);
-	col = mix(col, vec3(0.48, 0.17, 0.12), hatch * 0.32 * political);
+	// Land claimed but held by no one: broad stripes in the claimants' colours, one after the other, inked between.
+	if (claims.x > 0.0) {
+		float stripe = (wp.x + wp.y) * zoom / 18.0;
+		int claimant = int((fract(stripe) < 0.5 ? claims.x : claims.y) * 255.0 + 0.5);
+		vec3 claim_col = texelFetch(kingdom_palette, ivec2(claimant - 1, 0), 0).rgb;
+		float seam_px = min(abs(fract(stripe * 2.0) - 0.5), 1.0) * 9.0;
+		float inside = smoothstep(0.0, 3.0, r_px + 10.0 * step(second_rw, 0.0001));
+		col = mix(col, col * (claim_col * 1.2 + 0.28), 0.50 * inside * political);
+		col = mix(col, vec3(0.30, 0.14, 0.10), (1.0 - smoothstep(0.35, 1.0, 4.5 - seam_px)) * 0.30 * inside * political);
+	}
 
 	// Hover and selection: lift the region slightly and trace its outline.
 	int region_id = best_r - 1;
@@ -349,9 +412,9 @@ void fragment() {
 	}
 	if (selected_region >= 0 && (region_id == selected_region || neighbor_region_id == selected_region)) {
 		if (region_id == selected_region) {
-			col = mix(col, vec3(0.98, 0.80, 0.32), 0.26 * land);
+			col = mix(col, vec3(1.0, 0.90, 0.60), 0.20 * land);
 			// Deeper toward its edge, so the whole shape can be followed at a glance.
-			col = mix(col, vec3(0.90, 0.62, 0.14), (1.0 - smoothstep(2.0, 16.0, r_px)) * 0.38 * land * step(0.0001, second_rw));
+			col = mix(col, vec3(0.90, 0.62, 0.14), (1.0 - smoothstep(2.0, 14.0, r_px)) * 0.42 * land * step(0.0001, second_rw));
 		}
 		float selected_edge = (1.0 - smoothstep(1.7, 2.7, r_px)) * step(0.0001, second_rw);
 		float selected_ink = (1.0 - smoothstep(3.0, 4.2, r_px)) * step(0.0001, second_rw);
