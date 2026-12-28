@@ -12,7 +12,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_off", "test_who_calls", "test_who_follows", "test_quarters", "test_told"]:
+	for test: String in ["test_off", "test_who_calls", "test_who_follows", "test_quarters", "test_told", "test_the_first_month"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Word home validation failed: %d failure(s)" % failure_count)
@@ -55,6 +55,14 @@ func test_off() -> bool:
 	_check(WordHome.describe(city) == "", "and the page says nothing of it")
 	return true
 
+# A family may come before the town has its place in the world's wars (TownFront); greeting it mustn't half make that.
+func test_the_first_month() -> bool:
+	var city: City = make_town(3)
+	city.defense.front = {}
+	WordHome.greet(city, city.households[1], city.households[0])
+	_check(city.defense.front.is_empty(), "a town without its place in the world is left without: %s" % [city.defense.front])
+	return true
+
 func test_who_calls() -> bool:
 	_check(count_calls(make_town(-1)) == {-1: 600}, "families who don't trust their leader call no one")
 	var city: City = make_town(1)
@@ -95,6 +103,8 @@ static func count_shared(one: Household, other: Household) -> int:
 func test_who_follows() -> bool:
 	var city: City = make_town(2)
 	city.resources["food"] = 20000
+	# Its place in the world, where newcomers' origins are kept.
+	city.defense.front = {"since": 1}
 	var caller: Household = city.households[0]
 	# One glad family in a town of three: it is the only one anyone comes after.
 	while city.households.size() > 4:

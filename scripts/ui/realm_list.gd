@@ -102,7 +102,7 @@ static func read(cities: Array[City]) -> Array[Dictionary]:
 	return told
 
 static func make_row(cities: Array[City], index: int) -> Dictionary:
-	return {"kind": "town", "town": index, "text": cities[index].name, "side": "%s  food %d days" % [TakenTown.format_people(TownQuarters.get_town_people(cities[index])), mini(999, floori(TownRule.get_food_days(cities[index])))]}
+	return {"kind": "town", "town": index, "text": cities[index].name, "side": "%s  food %d days" % [TakenTown.format_people(TownQuarters.get_town_people(cities[index])), mini(999, floori(float(TownQuarters.get_larder(cities[index])["days"])))]}
 
 static func get_height(row: Dictionary, font: Font, width: float) -> float:
 	match str(row["kind"]):

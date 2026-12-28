@@ -45,6 +45,9 @@ static func greet(city: City, newcomer: Household, caller: Household) -> void:
 		return
 	HouseholdMemory.touch_tie(city, newcomer, caller, 1, "They told us to come")
 	HouseholdMemory.touch_tie(city, caller, newcomer, 1, "They came on our word")
+	# Where a town's people come from is kept with its place in the world, once it has one (TownFront).
+	if city.defense.front.is_empty():
+		return
 	var origins: Dictionary = city.defense.front.get("origins", {})
 	var from: String = WorldTowns.get_origin(city, newcomer)
 	origins[newcomer.id] = "%son the word of %s" % [from + ", " if from != "" else "", FamilyNames.get_full(city, caller)]

@@ -21,6 +21,7 @@ const COLOR_CHIP: Color = Color(0.16, 0.17, 0.15)
 const COLOR_TOOLTIP: Color = Color(0.08, 0.09, 0.08, 0.96)
 const COLOR_BORDER: Color = Color(0.48, 0.50, 0.44)
 const COLOR_TEXT: Color = Color(0.94, 0.94, 0.84)
+const QUARTERS_SHORT_DAYS: float = 15.0
 
 # The chips for a town, in order: {"icon", "text", "color", "tooltip": Array[String]}.
 static func get_chips(city: City) -> Array[Dictionary]:
@@ -33,7 +34,15 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var food: Dictionary = city.get_pressure_summary()["food"]
 	var food_days: int = int(floor(float(food["values"]["days_stored"])))
 	var food_color: Color = COLOR_ALERT if food["severity"] == "danger" else (COLOR_CAUTION if food["severity"] == "warning" else COLOR_OK)
-	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food in store: %d days" % food_days, "color": food_color, "tooltip": ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]})
+	var food_lines: Array = ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]
+	if TownQuarters.get_people(city) > 0:
+		# A grown town mostly lives in its quarters, and eats there.
+		var larder: Dictionary = TownQuarters.get_larder(city)
+		food_days = floori(float(larder["days"]))
+		if float(larder["quarter_days"]) < QUARTERS_SHORT_DAYS and food_color == COLOR_OK:
+			food_color = COLOR_CAUTION
+		food_lines = ["Food: %s in the whole town; %s eaten a day" % [TakenTown.format_people(int(larder["food"])), TakenTown.format_people(int(larder["eaten"]))], "The old town has %d days' worth, the quarters %d" % [floori(float(larder["old_days"])), floori(float(larder["quarter_days"]))]]
+	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food in store: %d days" % food_days, "color": food_color, "tooltip": food_lines})
 	var free_homes: int = city.get_empty_house_building_ids().size()
 	var blocker: String = HouseholdMigration.get_arrival_blocker(city)
 	chips.append({"icon": "house", "tab": "planning", "text": "%d free" % free_homes, "long": "%d empty home%s" % [free_homes, "" if free_homes == 1 else "s"], "color": COLOR_CAUTION if free_homes == 0 else COLOR_OK, "tooltip": ["Empty homes: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})

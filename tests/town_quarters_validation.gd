@@ -94,6 +94,8 @@ func check_kept_town() -> void:
 	var people: int = TownQuarters.get_town_people(town)
 	for _month: int in 40:
 		TownQuarters.leave_old_town(town)
+	var larder: Dictionary = TownQuarters.get_larder(town)
+	check(absf(float(larder["food"]) - float(town.resources["food"]) - QuarterLife.get_cohorts(town).reduce(func(sum: float, cohort: Dictionary) -> float: return sum + TownQuarters.get_goods(cohort, "food"), 0.0)) < 1.0 and larder["eaten"] > town.get_food_consumption_for_population(town.get_total_population()), "the town's food is the old town's and the quarters': %s" % [larder])
 	check(town.households.size() == most and TownQuarters.get_town_people(town) == people, "the rest go to it over the months, and nobody is lost: %d by name" % town.households.size())
 	check(TownSteward.get_keeper(town) != null, "the keeper stays")
 
