@@ -1582,7 +1582,7 @@ const ERRAND_ROUND_TRIPS_PER_DAY: Dictionary = {
 # water at all, the family carries less and the day is a short-water day. A well serves WELL_PEOPLE
 # comfortably (Sphere 2018: 250 people per well); past that each trip waits WELL_QUEUE_TILES of
 # effort for each further WELL_PEOPLE drawing on it. A bank has no queue: it is many tiles. A well is
-# a common work the player places (owner D6; brief: player only), of timber or stone like any
+# dug by the families it serves, or commissioned by the player, of timber or stone like any
 # communal building, and on a hill the dig takes WELL_HILL_WORK_FACTOR times the work. Path wear
 # keeps today's one water trip a day (ERRAND_ROUND_TRIPS_PER_DAY), so URB1a moves one variable.
 const WATER_LITRES_PER_PERSON: float = 15.0
@@ -1591,6 +1591,8 @@ const WATER_TIME_CAP: float = 0.25
 const WELL_PEOPLE: int = 250
 const WELL_QUEUE_TILES: float = 10.0
 const WELL_HILL_WORK_FACTOR: float = 2.0
+# Each month at most this many families, the longest walks first, look for ground to dig a well on.
+const WELL_SITERS_ASKED: int = 3
 # A family choosing a home site (HomeSites, "Water at hand") weighs each tile of straight distance to
 # drinking water by this much per daily trip: half the walk to work's weight, since it is a short
 # errand a child can share; a family of five then weighs water a little above its work.

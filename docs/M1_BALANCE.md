@@ -414,3 +414,16 @@ On used worlds 161 to 172 a careful realm then had 391 people in 10 towns, a car
 **The premise that fell:** that these eight years are about leading a town. In 16 of 24 worlds the careful player had founded *its own kingdom* before the third year, with 8 to 13 families, because eight families in one town were enough. Ten careless rulers rose and lost three or four times each; thirteen won, most in the first two years. One battle in the first two years was deciding more than anything done after it, and a hamlet with a crown of its own is neither gradual nor plausible.
 
 **Changed:** a nation takes 150 people, in all the player's towns together (`OWN_NATION_PEOPLE`), which a careful realm reaches in about its sixth year. The card says how many there are.
+
+**The same worlds with that rule** (used worlds now, so a check on the change and not a result): 48 games at 61f7380. Careful 323 people in the middle world, careless 302; careful bigger in 15 of 24, its first town alive in 23 and the careless one's in all 24. The kingdoms founded in year one are gone. The gap between careful and careless mostly is too, so it had been a gap in who survived that battle.
+
+## 14. Is the careful player careful?
+
+Two changes hadn't opened a gap, and both rested on one assumption: that the careful scripted player leads well. Tested on six of those worlds by counting every refusal of a newcomer.
+
+- The careful player asked more families in, and then turned a quarter of them away. The careless one turned nobody away. In towns run by a keeper of the player's own (`TownRule`, so in real games too), about 30% were refused whoever led.
+- 114 of 139 refusals were for one reason: the town didn't feed itself and held under 120 days of food. **All 114 families had open ground in reach that would feed more than themselves,** and in only 7 cases was anyone in the town hungry.
+
+The rule asked for 120 days of everyone's food, as if the town would bring in nothing until the newcomers' first harvest. It now asks for what the town falls short by, plus what the newcomers eat, over those 120 days (`TownRule.lasts_to_harvest`). A town of 40 that grows four fifths of its food can take a family of four with 36 days in store. That somebody else is thinking of leaving no longer counts against the newcomers.
+
+**A third way to lead.** "Careless" only means not looking: that ruler is generous, takes everyone in and offends nobody. So the test players now have a *grasping* one (`--temper=grasping`), who levies whenever a levy brings anything and doesn't open the store in a hungry spring. If leading matters, that one should end below the careful player, and below careless.

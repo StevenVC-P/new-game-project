@@ -34,6 +34,8 @@ func run_all() -> void:
 	test_the_families_it_serves_dig_the_well()
 	test_the_site_survey_names_a_dry_heart()
 	test_a_commissioned_well()
+	test_families_dig_their_own_well()
+	test_a_whole_world_has_water()
 	if failure_count > 0:
 		push_error("Town water validation failed: " + str(failure_count) + " failure(s)")
 		quit(1)
@@ -368,9 +370,10 @@ func test_the_families_it_serves_dig_the_well() -> void:
 # drinking water near it, and the sea does not count.
 func test_the_site_survey_names_a_dry_heart() -> void:
 	var line: String = "No drinking water near the heart: the founders' first work would be a well."
+	SiteSurvey.water_time_on = false
 	var off: String = "
 ".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map(""), null)))
-	_check(not off.contains(line), "with water time off (the default) the survey makes no claim about wells")
+	_check(not off.contains(line), "with water time off the survey makes no claim about wells")
 	SiteSurvey.water_time_on = true
 	var river: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("river"), null)))
 	var sea: String = "\n".join(SiteSurvey.get_meaning_lines(SiteSurvey.get_assessment(make_map("sea"), null)))
@@ -379,7 +382,6 @@ func test_the_site_survey_names_a_dry_heart() -> void:
 	_check(sea.contains(line), "a sea by the heart is not: " + sea)
 	# This bare map has nothing to burn, so it is deadly land, and that is said first.
 	_check("\n".join(dry_lines).contains(line) and not dry_lines[0].contains(line) and dry_lines[0].begins_with("A town is likely to die here"), "a dry heart is named among what the land lacks, after the warning: " + str(dry_lines))
-	SiteSurvey.water_time_on = false
 
 # Commissioned commons, C2b (TownCommissions; docs/COMMISSIONING_BRIEF.md): families whose water is a
 # long walk are the reading that argues for a well (the council's line, a family's petition); a
@@ -423,6 +425,43 @@ func test_a_commissioned_well() -> void:
 		return
 	_check(ConstructionTest.run_until_built(city, project, 200) > 0, "families dig it")
 	_check(float(city.social.trust_by_source.get("a well near home", 0.0)) >= 4.0 * EconomyBalance.COMMISSION_SERVED_TRUST - 0.001, "the homes it serves think better of the town: %s" % str(city.social.trust_by_source))
+
+# With no word from the player, the families whose water is a long walk dig a well among their homes, one at a time.
+func test_families_dig_their_own_well() -> void:
+	var city: City = town()
+	city.influence.enabled = true
+	for index in range(4):
+		city.households[index].total_population = 5
+		home(city, city.households[index], Vector2i(44 + 2 * index, 20))
+	city.logistics.ensure_ready()
+	TownWater.plan_day(city)
+	var before: float = city.households[0].water_share
+	city.set_meta(TownWater.NO_OWN_WELLS, true)
+	TownWater.dig_where_walks_are_long(city)
+	_check(city.construction.projects.is_empty(), "with the switch they wait for the player")
+	city.remove_meta(TownWater.NO_OWN_WELLS)
+	TownWater.dig_where_walks_are_long(city)
+	TownWater.dig_where_walks_are_long(city)
+	var wells: Array = city.construction.projects.filter(func(p: ConstructionProject) -> bool: return TownWater.is_well_type(p.building_type))
+	_check(wells.size() == 1, "they begin one well, and no second while it is dug: %d" % wells.size())
+	if wells.is_empty():
+		return
+	var project: ConstructionProject = wells[0]
+	_check(Vector2(project.tile).distance_to(Vector2(47, 20)) <= 6.0 and project.claimant_household_id < 0, "near their homes and nobody's own: %s" % str(project.tile))
+	_check(ConstructionTest.run_until_built(city, project, 200) > 0, "and they dig it")
+	TownWater.plan_day(city)
+	_check(city.households[0].water_share < before * 0.5, "so water takes less of the day (%.3f, was %.3f)" % [city.households[0].water_share, before])
+	TownWater.dig_where_walks_are_long(city)
+	_check(not city.construction.projects.any(func(p: ConstructionProject) -> bool: return TownWater.is_well_type(p.building_type)), "with water near, no one digs another")
+
+func test_a_whole_world_has_water() -> void:
+	var bare: City = town()
+	bare.remove_meta(TownWater.META)
+	_check(not TownWater.is_on(bare) and not ToolOutlook.is_on(bare), "a bare city has neither the walk to water nor the tools outlook")
+	WholeWorld.turn_on(bare)
+	_check(TownWater.is_on(bare) and ToolOutlook.is_on(bare) and ToolOutlook.is_work_on(bare), "a whole world has both")
+	bare.set_meta("no_" + TownWater.META, true)
+	_check(not TownWater.is_on(bare), "unless a comparison run turns one off")
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

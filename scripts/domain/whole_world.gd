@@ -9,6 +9,11 @@ extends RefCounted
 static func is_on(city: City) -> bool:
 	return city != null and ProductLines.is_on(city) and city.defense.battles and city.commissions_enabled and city.policies_enabled
 
+# A part with no switch of its own to save: on in every whole world, unless a comparison run turns it off with the
+# meta "no_<part>", and on in a bare city that has the part's own meta.
+static func has_part(city: City, part: String) -> bool:
+	return city != null and (city.has_meta(part) or (is_on(city) and not city.has_meta("no_" + part)))
+
 static func turn_on(city: City) -> void:
 	ProductLines.turn_on(city)
 	SecondCraft.turn_on(city)
