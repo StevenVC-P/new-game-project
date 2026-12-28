@@ -33,12 +33,13 @@ static func get_institutions(city: City) -> Array:
 		found.append({"name": {TownTenure.FAMILIES: "families owning their workshops", TownTenure.TOWN: "the town owning the workshops", TownTenure.NEIGHBOURS: "neighbours owning workshops together"}[TownTenure.get_way(city)], "felt": EconomyBalance.TENURE_FELT[TownTenure.get_way(city)], "weight": EconomyBalance.LIVED_TENURE})
 		if bool(city.tenure["limit"]):
 			found.append({"name": "no one holding a workshop they don't work", "felt": EconomyBalance.TENURE_LIMIT_FELT, "weight": EconomyBalance.LIVED_TENURE})
-	if CitySay.is_on(city) and CitySay.WAYS.has(CitySay.get_way(city)):
-		found.append({"name": "the way the city is ruled", "felt": CitySay.WAYS[CitySay.get_way(city)]["felt"], "weight": 1.0})
-	if not CityBread.get_state(city).is_empty() and CityBread.WAYS.has(CityBread.get_way(city)):
-		found.append({"name": "the way the city gets its bread", "felt": CityBread.WAYS[CityBread.get_way(city)]["felt"], "weight": 1.0})
-	if not TownStalls.get_state(city).is_empty() and TownStalls.WAYS.has(TownStalls.get_way(city)):
-		found.append({"name": "the way its market is kept", "felt": TownStalls.WAYS[TownStalls.get_way(city)]["felt"], "weight": 1.0})
+	# A city's three great choices teach once the city has made them, not while it goes on as towns do.
+	if CitySay.is_open(city) and (bool(CitySay.get_state(city).get("answered", false)) or CitySay.get_way(city) != CitySay.LEADER):
+		found.append({"name": "\"%s\"" % CitySay.WAYS[CitySay.get_way(city)]["name"], "felt": CitySay.WAYS[CitySay.get_way(city)]["felt"], "weight": 1.0})
+	if CityBread.get_way(city) != CityBread.FIELDS:
+		found.append({"name": "\"%s\"" % CityBread.WAYS[CityBread.get_way(city)]["name"], "felt": CityBread.WAYS[CityBread.get_way(city)]["felt"], "weight": 1.0})
+	if TownStalls.get_way(city) != TownStalls.OWN:
+		found.append({"name": "\"%s\"" % TownStalls.WAYS[TownStalls.get_way(city)]["name"], "felt": TownStalls.WAYS[TownStalls.get_way(city)]["felt"], "weight": 1.0})
 	return found
 
 # What it all teaches, the strongest first: [{"value", "lean" (below 0: it teaches against), "by" (the name of what teaches it most)}]
@@ -173,10 +174,20 @@ static func get_blocks(city: City) -> Array:
 	var lessons: Array = get_lessons(city)
 	if lessons.is_empty():
 		return []
+	# By what teaches it, so a law is named once: "The law "..." teaches sharing (5 of 14), and against acquisitive (2)."
+	var taught: Dictionary = {}
+	for lesson: Dictionary in lessons:
+		var words: String = "%s (%d)" % [CultureValues.get_display_name(lesson["value"]).to_lower(), count_held(city, lesson["value"])]
+		(taught.get_or_add(lesson["by"], [[], []])[0 if float(lesson["lean"]) > 0.0 else 1] as Array).append(words)
 	var lines: Array = []
-	for lesson: Dictionary in lessons.slice(0, 5):
-		lines.append("%s \"%s\", by %s. %d of %d families hold with it." % ["For" if float(lesson["lean"]) > 0.0 else "Against", CultureValues.get_display_name(lesson["value"]).to_lower(), lesson["by"], count_held(city, lesson["value"]), TownQuarters.get_town_families(city)])
+	for by: String in taught:
+		var parts: Array = []
+		if not (taught[by][0] as Array).is_empty():
+			parts.append("for " + ", ".join(taught[by][0]))
+		if not (taught[by][1] as Array).is_empty():
+			parts.append("against " + ", ".join(taught[by][1]))
+		lines.append("%s: %s." % [TownHalls.capitalize(by), "; ".join(parts)])
 	var well: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) > 0.0).size()
 	var ill: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) < 0.0).size()
 	return [{"kind": "card", "title": "What the town's ways teach", "tag": "%d learning%s" % [well, ", %d turning away" % ill if ill > 0 else ""], "lines": lines, "buttons": [], "columns": 1,
-		"muted": ["A family that eats well and is content comes to believe in what it lives by. One that goes hungry turns against it."]}]
+		"muted": ["How many of the town's %d families hold with each. A family that eats well and is content comes to believe in what it lives by; one that goes hungry turns against it." % TownQuarters.get_town_families(city)]}]

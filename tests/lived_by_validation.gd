@@ -154,7 +154,7 @@ func test_it_is_told() -> bool:
 
 func test_the_card() -> bool:
 	var blocks: Array = LivedBy.get_blocks(town())
-	_check(blocks.size() == 1 and (blocks[0]["lines"] as Array).size() >= 3 and LivedBy.get_blocks(town("")).is_empty(), "the player can read what the ways teach: %s" % [blocks])
+	_check(blocks.size() == 1 and (blocks[0]["lines"] as Array).size() == 1 and str(blocks[0]["lines"][0]).contains("sharing (") and str(blocks[0]["lines"][0]).contains("; against ") and LivedBy.get_blocks(town("")).is_empty(), "the player can read what the ways teach: %s" % [blocks])
 	return true
 
 func test_saves_and_off() -> bool:

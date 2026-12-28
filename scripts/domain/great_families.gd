@@ -390,7 +390,7 @@ static func get_card(city: City, line: int) -> Dictionary:
 		if speaks != "":
 			lines.append("%s: %s" % [FamilyNames.get_head(city, household), speaks])
 	if trade != "":
-		lines.append("Most at the %s's trade." % FamilyInitiative.describe_type(trade, false))
+		lines.append("Trade: mostly %s." % FamilyInitiative.describe_type(trade, false))
 	if not (character["holds"] as Array).is_empty():
 		lines.append("Known for: %s." % ", ".join((character["holds"] as Array).map(CultureValues.get_display_name)).to_lower())
 	for pair: Array in character["divides"]:
@@ -407,5 +407,6 @@ static func get_card(city: City, line: int) -> Dictionary:
 	var kin: int = QuarterHouses.count_kin(city, line)
 	var tag: String = "%d %s, %d people" % [homes.size(), "home" if homes.size() == 1 else "homes", people]
 	if kin > 0:
-		tag = "%d homes, %d of them in the quarters" % [homes.size() + kin, kin]
+		# A small place's further homes are counted as a quarter too, but nobody there would call them one.
+		tag = "%d homes" % (homes.size() + kin) + (", %d of them in the quarters" % kin if city.settlement.stage >= SettlementStage.TOWN else "")
 	return {"kind": "card", "title": TownHalls.capitalize(name_line(city, line)), "tag": tag, "lines": lines, "buttons": buttons, "columns": 1, "muted": [] if buttons.is_empty() or right != "" else ["With the right, no other family may take the trade up; the community is paid each month. If they fall short, so does the town."]}
