@@ -921,6 +921,11 @@ const GRANT_BROKEN_BOND: float = 20.0
 const DAUGHTER_KEEPS: int = 10
 const DAUGHTER_LEAST: int = 4
 const DAUGHTER_OFFICE: float = 1.0
+# In a town with quarters, the part of their families ready to go.
+const DAUGHTER_QUARTERS_PART: float = 0.02
+# How far off settlers know the land, in regional tiles; past it, how many of them a day families cover with all they own.
+const DAUGHTER_KNOWN_TILES: float = 100.0
+const DAUGHTER_TILES_A_DAY: float = 10.0
 # The settlers' chest (SettlersChest): days of food the community keeps before any is locked away, and the trust each
 # hungry family loses a month while there is food in it.
 const CHEST_FOOD_DAYS_KEPT: int = 45
@@ -2849,6 +2854,10 @@ const WORLD_HUNGER_TOLD: float = 0.06
 const WORLD_FEVER: float = 0.02
 const WORLD_FEVER_MOST: float = 0.18
 const WORLD_SACK_MOST: float = 0.2
+# The part of a town's people who leave it in an ordinary year, and how large a town must be to be heard of beyond a few
+# days' walk: ten times that is heard of twice as far.
+const WORLD_LEAVES: float = 0.006
+const WORLD_HEARD_OF: float = 500.0
 # Of those who leave, the part who find another town. The rest are on the roads.
 const WORLD_FIND_A_HOME: float = 0.7
 # A hungry place this small empties; after so many years, each year has this chance in a hundred that people from a

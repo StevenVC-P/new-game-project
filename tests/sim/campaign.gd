@@ -510,6 +510,7 @@ func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: 
 		main.send_settlers(leader.id)
 		if main.pending_settlers.is_empty():
 			return false
+		look_farther(picker, home)
 		var site: Vector2i = choose_site(picker, home.tile)
 		if site.x < 0 or not main.set_pending_founding_tile(site) or not main.found_daughter_town():
 			main.keep_settlers_home()
@@ -518,6 +519,16 @@ func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: 
 		note.call("settlers")
 		return true
 	return false
+
+# Where the towns' own country is full, a player moves the map: outward a side at a time until there is ground.
+func look_farther(picker: RandomNumberGenerator, home: City) -> void:
+	var turn_first: int = picker.randi() % 8
+	for look in range(16):
+		if not main.region_founding_sites.is_empty():
+			return
+		var way: Vector2 = Vector2.RIGHT.rotated((turn_first + look) % 8 * PI / 4.0) * (1 + look / 8)
+		var center: Vector2i = main.regional_terrain.wrap_tile(home.global_site + Vector2i(way * Vector2(main.NEIGHBOURHOOD_SIZE) * 0.8))
+		main.look_farther(center)
 
 func rule_the_nation(seat: City, month: int, note: Callable) -> void:
 	mind_the_mint(seat, note)

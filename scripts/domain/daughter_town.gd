@@ -8,6 +8,8 @@ extends RefCounted
 #   risk, a friend or kin in the leader. One that has built itself a good home stays.
 # - Settlers are the same families there: name, values, skills, wounds, trust, and their ties and memories of one
 #   another. Those who stayed are left behind, and a craft's way goes with whoever holds it.
+# - A family of the old town leads. In a grown town most who follow come from its quarters (TownQuarters): some there are
+#   always ready to go, and stand as households again once they do.
 # - They take what they own. The community makes up the rest of what a founding needs, or they can't leave.
 # - The new town starts with the old one's agreement on who owns what's made. Its leader keeps it (TownSteward) and
 #   rules by its own view, so it need not stay like the town it came from.
@@ -95,9 +97,35 @@ static func get_party(city: City, leader: Household) -> Array[Household]:
 				willing.append({"household": household, "score": score})
 	willing.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"] or (a["score"] == b["score"] and a["household"].id < b["household"].id))
 	var party: Array[Household] = [leader]
-	for entry: Dictionary in willing.slice(0, mini(EconomyBalance.FOUNDING_FAMILIES, city.households.size() - EconomyBalance.DAUGHTER_KEEPS) - 1):
+	for entry: Dictionary in willing.slice(0, maxi(0, mini(EconomyBalance.FOUNDING_FAMILIES, city.households.size() - EconomyBalance.DAUGHTER_KEEPS) - 1)):
 		party.append(entry["household"])
 	return party
+
+# How many families of the quarters would follow whoever led settlers.
+static func count_ready_in_quarters(city: City) -> int:
+	return floori(TownQuarters.get_families(city) * EconomyBalance.DAUGHTER_QUARTERS_PART) if TownQuarters.is_open(city) else 0
+
+# And how many of them there is room for beside those of the old town.
+static func count_more(city: City, party: Array[Household]) -> int:
+	return mini(count_ready_in_quarters(city), maxi(0, EconomyBalance.FOUNDING_FAMILIES - party.size()))
+
+# So many families of the quarters made households, by lot, more from where more live.
+static func call_from_quarters(city: City, count: int) -> Array[Household]:
+	var called: Array[Household] = []
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([city.founding_seed, city.construction.day, "settlers"])
+	for _one in range(count):
+		var pick: int = rng.randi_range(0, maxi(0, TownQuarters.get_families(city) - 1))
+		for quarter: Dictionary in TownQuarters.get_list(city):
+			for livelihood: String in (quarter["cohorts"] as Dictionary).keys():
+				if pick < 0:
+					break
+				pick -= TownQuarters.count_families(quarter["cohorts"][livelihood])
+				if pick < 0:
+					var household: Household = TownQuarters.unfold(city, quarter, livelihood, rng)
+					if household != null:
+						called.append(household)
+	return called
 
 # --- What they take -------------------------------------------------------------------------------------------------
 
@@ -121,17 +149,37 @@ static func get_from_stores(city: City, party: Array[Household]) -> Dictionary:
 		supplies[good] = maxi(0, int(supplies[good]) - SettlersChest.get_held(city, good))
 	return supplies
 
+# How many days' walk it is past the country the town knows, for a place so many regional tiles away.
+static func get_days_out(tiles: float) -> int:
+	return maxi(0, ceili((tiles - EconomyBalance.DAUGHTER_KNOWN_TILES) / EconomyBalance.DAUGHTER_TILES_A_DAY))
+
+# What they eat on the way, out of the common store.
+static func get_road_food(city: City, party: Array[Household], days: int) -> int:
+	return ceili(count_going(city, party) * float(days) / EconomyBalance.PEOPLE_FED_PER_FOOD)
+
+static func count_going(city: City, party: Array[Household]) -> float:
+	return party.reduce(func(sum: int, household: Household) -> int: return sum + household.total_population, 0) + count_more(city, party) * EconomyBalance.TAKEN_FAMILY
+
+# How far off, in regional tiles, the town's food would take those who follow this family.
+static func get_reach(city: City, leader: Household) -> float:
+	if leader == null:
+		return 0.0
+	var party: Array[Household] = get_party(city, leader)
+	var spare: int = TownLedger.get_community(city, "food") - int(get_from_stores(city, party)["food"])
+	return EconomyBalance.DAUGHTER_KNOWN_TILES + floorf(maxf(0.0, spare) * EconomyBalance.PEOPLE_FED_PER_FOOD / count_going(city, party)) * EconomyBalance.DAUGHTER_TILES_A_DAY
+
 # Why settlers can't leave behind this family now, "" when they can.
 static func get_why_not(city: City, leader: Household) -> String:
 	if not is_on(city):
 		return "The town can't send settlers."
-	if city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+	if TownQuarters.get_town_families(city) < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
 		return "The town is too small to send settlers. It needs %d families." % (EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST)
 	if leader == null or not city.households.has(leader) or not is_free(city, leader):
 		return "No family would lead them."
 	var party: Array[Household] = get_party(city, leader)
-	if party.size() < EconomyBalance.DAUGHTER_LEAST:
-		return "Only %d would go with it. A founding needs %d families." % [party.size() - 1, EconomyBalance.DAUGHTER_LEAST]
+	var going: int = party.size() + count_more(city, party)
+	if going < EconomyBalance.DAUGHTER_LEAST:
+		return "Only %d would go with it. A founding needs %d families." % [going - 1, EconomyBalance.DAUGHTER_LEAST]
 	var supplies: Dictionary = get_from_stores(city, party)
 	for good: String in supplies:
 		if TownLedger.get_community(city, good) < int(supplies[good]):
@@ -165,11 +213,18 @@ static func make_town(parent: City, town_name: String, tile: Vector2, seed_value
 		turn_on(town)
 	return town
 
-# The settlers leave one town and are in the other. False, and nothing changed, when they can't go.
-static func settle(parent: City, leader: Household, town: City) -> bool:
+# The settlers leave one town and are in the other, `days` beyond the country it knows. False, and nothing changed, when
+# they can't go.
+static func settle(parent: City, leader: Household, town: City, days: int = 0) -> bool:
 	if get_why_not(parent, leader) != "" or not town.households.is_empty():
 		return false
 	var party: Array[Household] = get_party(parent, leader)
+	var on_the_road: int = get_road_food(parent, party, days)
+	if on_the_road > TownLedger.get_community(parent, "food") - int(get_from_stores(parent, party)["food"]):
+		return false
+	if on_the_road > 0:
+		parent.remove_resource("food", on_the_road, "settlers")
+	party.append_array(call_from_quarters(parent, count_more(parent, party)))
 	var supplies: Dictionary = get_supplies(party)
 	var ids: Dictionary = {}
 	for index: int in party.size():
@@ -285,10 +340,11 @@ static func leave(parent: City, household: Household) -> void:
 # --- For the player --------------------------------------------------------------------------------------------------
 
 static func get_blocks(city: City) -> Array:
-	if not is_on(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS and SettlersChest.is_empty(city):
+	var families: int = TownQuarters.get_town_families(city)
+	if not is_on(city) or families < EconomyBalance.DAUGHTER_KEEPS and SettlersChest.is_empty(city):
 		return []
 	var heading: Dictionary = {"kind": "heading", "text": "Founding another town"}
-	if city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+	if families < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
 		return [heading, {"kind": "text", "text": "With %d families, some could leave to found a town of their own. Until then their stores can be put by." % (EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST), "muted": true}, SettlersChest.get_card(city)]
 	var blocks: Array = [heading,
 		{"kind": "text", "text": "Families would follow one they trust to land of their own. They take all they own, and the community gives the rest of what a founding needs. The family that leads them keeps the new town.", "muted": true}]
@@ -312,7 +368,7 @@ static func get_card(city: City, leader: Household) -> Dictionary:
 # On the Overview: once, that a town of their own is what some would like; later, that they could go.
 static func get_notices(city: City) -> Array[Dictionary]:
 	var cards: Array[Dictionary] = []
-	if not is_on(city) or TownSteward.is_kept(city) or city.households.size() < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
+	if not is_on(city) or TownSteward.is_kept(city) or TownQuarters.get_town_families(city) < EconomyBalance.DAUGHTER_KEEPS + EconomyBalance.DAUGHTER_LEAST:
 		return cards
 	if not city.settlers_chest.is_empty() and not SettlersChest.is_full(city):
 		return cards
@@ -347,6 +403,9 @@ static func describe_party(city: City, leader: Household) -> Array[String]:
 				ways.append(CraftWays.name_craft(craft))
 	var work: Array = trades.keys().map(func(trade: String) -> String: return "%s %d" % [trade, trades[trade]])
 	var lines: Array[String] = ["%s: %s" % [FamilyNames.get_full(city, leader), TownSteward.describe_view(leader)], "%d families would go, %d people: %s." % [party.size(), people, ", ".join(work)]]
+	var more: int = count_more(city, party)
+	if more > 0:
+		lines.append("%d more %s from the quarters would join them." % [more, "family" if more == 1 else "families"])
 	if not ways.is_empty():
 		lines.append("With them goes all this town knows of the master's way: %s." % ", ".join(ways))
 	var supplies: Dictionary = get_from_stores(city, party)

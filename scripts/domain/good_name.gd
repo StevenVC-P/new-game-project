@@ -119,6 +119,8 @@ static func get_blocks(city: City) -> Array:
 	var words: Array[String] = ["%s set out for it in a year." % ("No family would" if a_year == 0 else "About one family would" if a_year == 1 else "About %d families would" % a_year)]
 	if int(city.realm.get("towns", 1)) > 1:
 		words.append("Your %d towns share those who are looking for a place." % int(city.realm["towns"]))
+	if TownQuarters.is_open(city) and WorldTowns.get_able(city) > 0.0:
+		words.append("Families leaving the towns within reach come to its quarters too, about %d a year at the very most. Past that a city grows by its own children." % maxi(1, roundi(WorldTowns.get_able(city))))
 	if not reasons.is_empty() and float(reasons[0][1]) > 0.0:
 		words.append("Most for it: %s." % reasons[0][0])
 	if not reasons.is_empty() and float(reasons[-1][1]) < 0.0:

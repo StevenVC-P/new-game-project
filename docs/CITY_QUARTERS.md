@@ -39,6 +39,7 @@ Owner's suggestion, 2026-12-26: powerful or wealthy families should still show i
 - **Ground.** Fields spread outward as more families farm a side. What they grow is eaten by the haul home: most by cart, least by water. A town without a river or harbour stops growing far sooner than one with.
 - **Work.** Families leave poor livelihoods for better paid ones, a few each month, and their callings lean on the choice.
 - **Homes.** Families without one bear no children and build when they have the wood.
+- **Newcomers.** Only so many people leave the world's towns in a year (`WorldTowns.count_on_the_roads`), and the player's towns share them. A greater town is heard of farther off. A village can double by newcomers; a city grows by its own children. Before this (2026-12-28) every town drew 8% of its own size a year, whatever its size, from nowhere.
 
 ## On the map
 

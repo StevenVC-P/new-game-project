@@ -99,7 +99,8 @@ The test (2026-12-26): the same 12 towns, forested and balanced land, five years
 - **They are the same families there:** name, values, skills, wounds, trust, kin, and their memories of each other. A master's way goes with whoever holds it, and the card says so when the old town would lose it.
 - **Nothing is made from nowhere.** They take what they own, and the community gives the rest of what a founding needs. If it can't, they can't go.
 - **The leader keeps the new town** and the old one starts by sharing the food, wood and tools it can spare.
-- **Where:** within the neighbourhood of the first town, on land under the same crown. Farther regions and other crowns wait for R4.
+- **Where:** on land under the same crown. Near the first town the whole country is known. Beyond it, move the map: the land the settlers look at opens as it does before a first founding (`SettlingLand`, 2026-12-28). Every ten tiles past the hundred nearest is a day on the road, and the common store feeds them on the way, so how far they can go is how much the town has put by. Before this a realm stopped at the fourteen or so towns its first country had room for.
+- **From a grown town** most who go come out of its quarters: one family in fifty there is ready to. A family of the old town still leads them.
 
 **R3. The realm** (`Realm`). Each founded town has a bond to the player, 0 to 100, moved monthly for reasons the page lists.
 

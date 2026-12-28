@@ -12,7 +12,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_who_goes", "test_why_not", "test_they_go", "test_names", "test_nothing_lost", "test_their_way", "test_they_live", "test_the_chest", "test_saved", "test_off"]:
+	for test: String in ["test_who_goes", "test_why_not", "test_they_go", "test_names", "test_nothing_lost", "test_their_way", "test_they_live", "test_the_chest", "test_from_the_quarters", "test_saved", "test_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Daughter town validation failed: %d failure(s)" % failure_count)
@@ -235,6 +235,32 @@ func test_they_live() -> bool:
 	_check(made.households.size() >= 4, "the new town lives: %d families" % made.households.size())
 	_check(made.buildings.size() + made.construction.projects.size() > 0, "and builds")
 	_check(city.households.size() >= 8, "so does the old one")
+	return true
+
+# One of a city's old families leads; the others have good homes and stay, and those who follow come out of the quarters.
+func test_from_the_quarters() -> bool:
+	var city: City = town(24)
+	TownQuarters.turn_on(city)
+	var quarter: Dictionary = TownQuarters.add(city, "n")
+	var fields: Dictionary = TownQuarters.make_cohort()
+	fields["stages"][1] = [500, 400, 200, 0]
+	fields["callings"][""] = 500
+	fields["goods"] = {"food": 20000.0, "wood": 3000.0}
+	fields["values"] = {"daring": 200}
+	TownQuarters.merge(TownQuarters.get_cohort(quarter, "fields"), fields)
+	var leader: Household = city.households[0]
+	leader.value_strengths = {"daring": 1}
+	leader.ladder_rung = 0
+	_check(DaughterTown.get_leaders(city) == ([leader] as Array[Household]), "one family would lead")
+	_check(DaughterTown.get_party(city, leader).size() == 1 and DaughterTown.get_why_not(city, leader) == "", "none of the old town follows, and there are enough without them")
+	_check(DaughterTown.describe_party(city, leader).any(func(line: String) -> bool: return line.contains("from the quarters")), "the player is told so")
+	var people: int = TownQuarters.get_town_people(city)
+	var made: City = send(city)
+	_check(made.households.size() == EconomyBalance.FOUNDING_FAMILIES and city.households.size() == 23, "%d families go, one of them from the old town" % made.households.size())
+	_check(TownQuarters.get_town_people(city) + made.get_total_population() == people, "nobody is made or lost")
+	_check(made.households.slice(1).any(func(one: Household) -> bool: return one.total_population > 2) and made.households.all(func(one: Household) -> bool: return FamilyNames.get_full(made, one) != ""), "they are families with names and children")
+	live(made, 60)
+	_check(made.households.size() >= 4, "and they live there")
 	return true
 
 func test_saved() -> bool:
