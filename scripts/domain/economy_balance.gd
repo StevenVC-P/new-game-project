@@ -2573,6 +2573,22 @@ const FEUD_WORST: int = -2
 const FEUD_FEAST_MEALS: int = 4
 const FEUD_FEAST_DAYS: int = 90
 const FEUD_JUDGED_TRUST: float = 0.5
+# What a town lives by teaches (LivedBy): evidence a month for a belief one institution wholly stands for, the strength it
+# can bring a belief to, how a hungry month under it counts against, the hungry days that make one, the contentment a good
+# one needs, what a broken word weighs, what ownership weighs beside a law, the least lean that teaches, how many beliefs
+# at once, how much couples and newcomers lean to it, and when a belief most hold is told of.
+const LIVED_EVIDENCE: float = 0.12
+const LIVED_TEACHES_MOST: int = 2
+const LIVED_TURNS: float = 2.0
+const LIVED_HUNGRY_DAYS: int = 5
+const LIVED_CONTENT: int = 1
+const LIVED_BROKEN: float = 0.5
+const LIVED_TENURE: float = 2.0
+const LIVED_LEAST: float = 0.2
+const LIVED_LESSONS: int = 8
+const LIVED_LEANS: float = 3.0
+const LIVED_TOLD_FROM: int = 8
+const LIVED_TOLD_AFTER_DAYS: int = 720
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
 # a home thinks of another after one, and how long the matter then rests.
@@ -2587,7 +2603,7 @@ const QUARREL_WEDDINGS_MOST: float = 0.8
 const QUARREL_SHARED: float = 0.3
 const QUARREL_SHARED_MOST: float = 0.9
 const QUARREL_FROM: float = 0.5
-const QUARREL_MONTHLY: float = 0.02
+const QUARREL_MONTHLY: float = 0.008
 const QUARREL_DEPTH: int = 2
 const QUARREL_REST_DAYS: int = 360
 const RIGHTS_LIKED: Array[String] = ["hierarchical", "traditionalist", "keepers_of_craft"]

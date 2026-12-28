@@ -1,0 +1,135 @@
+class_name LivedBy
+extends RefCounted
+
+# What a town lives by, its families come to believe (docs/CULTURE_AND_VALUES_MODEL.md, What a town lives by).
+#
+# - Its laws, the lines of its charter, who owns its workshops, and in a city who has a say, whose market it is and where
+#   the bread comes from: each already says which beliefs hold with it and which against ("felt"). Until 2026-12-28 living
+#   under them taught no one anything, and what a leader believed left no mark on what the town's families did.
+# - It works through how a family fares. One that eats and is content comes, over years, to hold with the beliefs behind the
+#   ways it lives by. One that goes hungry under them turns against those same beliefs. So a way of ruling takes root where
+#   the town's living bears it, and dies where it doesn't.
+# - Couples who found homes, and the people who come, lean to what the town lives by (lean).
+# - A belief that more than half the families come to hold is told of in the town's story, and so is its loss.
+#
+# Kept in City.product_lines["lived"]: {"common": {belief: day it became common}}.
+
+const PART: String = "lived_by"
+const KEY: String = "lived"
+
+static func is_on(city: City) -> bool:
+	return WholeWorld.has_part(city, PART) and ProductLines.is_on(city)
+
+# Everything the town lives by: [{"name" (as in "Years under ..."), "felt", "weight" (below 0 for a word it broke)}]
+static func get_institutions(city: City) -> Array:
+	var found: Array = []
+	for law: Dictionary in TownLaws.get_book(city):
+		found.append({"name": "the law \"%s\"" % TownLaws.LAWS[law["id"]]["name"], "felt": TownLaws.LAWS[law["id"]]["felt"], "weight": 1.0})
+	for aim: Dictionary in TownCharter.get_aims(city) if TownCharter.is_sworn(city) else []:
+		# A word not yet judged teaches nothing.
+		if str(aim.get("last", "")) in [TownCharter.KEPT, TownCharter.BROKEN]:
+			found.append({"name": "the charter's word \"%s\"" % str(TownCharter.AIMS[aim["id"]]["words"]).trim_suffix("."), "felt": TownCharter.AIMS[aim["id"]]["felt"], "weight": 1.0 if str(aim["last"]) == TownCharter.KEPT else -EconomyBalance.LIVED_BROKEN})
+	if TownTenure.is_on(city) and TownTenure.WAYS.has(TownTenure.get_way(city)):
+		found.append({"name": {TownTenure.FAMILIES: "families owning their workshops", TownTenure.TOWN: "the town owning the workshops", TownTenure.NEIGHBOURS: "neighbours owning workshops together"}[TownTenure.get_way(city)], "felt": EconomyBalance.TENURE_FELT[TownTenure.get_way(city)], "weight": EconomyBalance.LIVED_TENURE})
+		if bool(city.tenure["limit"]):
+			found.append({"name": "no one holding a workshop they don't work", "felt": EconomyBalance.TENURE_LIMIT_FELT, "weight": EconomyBalance.LIVED_TENURE})
+	if CitySay.is_on(city) and CitySay.WAYS.has(CitySay.get_way(city)):
+		found.append({"name": "the way the city is ruled", "felt": CitySay.WAYS[CitySay.get_way(city)]["felt"], "weight": 1.0})
+	if not CityBread.get_state(city).is_empty() and CityBread.WAYS.has(CityBread.get_way(city)):
+		found.append({"name": "the way the city gets its bread", "felt": CityBread.WAYS[CityBread.get_way(city)]["felt"], "weight": 1.0})
+	if not TownStalls.get_state(city).is_empty() and TownStalls.WAYS.has(TownStalls.get_way(city)):
+		found.append({"name": "the way its market is kept", "felt": TownStalls.WAYS[TownStalls.get_way(city)]["felt"], "weight": 1.0})
+	return found
+
+# What it all teaches, the strongest first: [{"value", "lean" (below 0: it teaches against), "by" (the name of what teaches it most)}]
+static func get_lessons(city: City) -> Array:
+	var sums: Dictionary = {}
+	for institution: Dictionary in get_institutions(city):
+		for value: String in institution["felt"]:
+			if not is_taught(value):
+				continue
+			var lean: float = float(institution["felt"][value]) * float(institution["weight"])
+			var sum: Dictionary = sums.get_or_add(value, {"value": value, "lean": 0.0, "by": "", "most": 0.0})
+			sum["lean"] = float(sum["lean"]) + lean
+			if absf(lean) > float(sum["most"]):
+				sum["most"] = absf(lean)
+				sum["by"] = institution["name"]
+	var lessons: Array = sums.values().filter(func(sum: Dictionary) -> bool: return absf(float(sum["lean"])) >= EconomyBalance.LIVED_LEAST)
+	lessons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a["lean"])) > absf(float(b["lean"])) or (is_equal_approx(absf(float(a["lean"])), absf(float(b["lean"]))) and str(a["value"]) < str(b["value"])))
+	return lessons.slice(0, EconomyBalance.LIVED_LESSONS)
+
+# How to live with others and what is owed can be learned from a law; what a family is called to can't.
+static func is_taught(value: String) -> bool:
+	return not HouseholdCharacter.MIGRATED_VALUES.has(value) and not CultureValues.get_category_of(value) in ["", CultureValues.CATEGORY_CALLING]
+
+# How a family has fared this month under it all: 1 well, below 0 badly, 0 neither.
+static func get_fortune(household: Household) -> float:
+	if household.short_days_this_month >= EconomyBalance.LIVED_HUNGRY_DAYS:
+		return -EconomyBalance.LIVED_TURNS
+	return 1.0 if household.short_days_this_month == 0 and household.contentment >= EconomyBalance.LIVED_CONTENT else 0.0
+
+static func advance_month(city: City) -> void:
+	if not is_on(city):
+		return
+	var lessons: Array = get_lessons(city)
+	for household: Household in city.households:
+		var fortune: float = get_fortune(household)
+		if fortune == 0.0:
+			continue
+		for lesson: Dictionary in lessons:
+			var amount: float = EconomyBalance.LIVED_EVIDENCE * float(lesson["lean"]) * fortune
+			# Life under a law makes a belief held, never a family's defining one.
+			if amount > 0.0 and HouseholdCharacter.get_strength(household, lesson["value"]) >= EconomyBalance.LIVED_TEACHES_MOST:
+				continue
+			HouseholdMemory.add_evidence(city, household, lesson["value"], amount, ("Good years under %s" if fortune > 0.0 else "Going hungry under %s") % lesson["by"])
+	tell(city)
+
+# What more than half the families hold, told once when it comes and once when it goes.
+static func tell(city: City) -> void:
+	if city.households.size() < EconomyBalance.LIVED_TOLD_FROM:
+		return
+	var common: Dictionary = ProductLines.get_table(city, KEY).get_or_add("common", {})
+	var lessons: Dictionary = {}
+	for lesson: Dictionary in get_lessons(city):
+		if float(lesson["lean"]) > 0.0:
+			lessons[lesson["value"]] = lesson
+	for value: String in lessons:
+		if not common.has(value) and count_held(city, value) * 2 > city.households.size():
+			common[value] = city.construction.day
+			# What most already held when the town began to live so is no news.
+			if city.construction.day >= EconomyBalance.LIVED_TOLD_AFTER_DAYS:
+				city.settlement.record("belief_%s_%d" % [value, city.construction.day], "Most families had come to hold with \"%s\", living by %s" % [CultureValues.get_display_name(value).to_lower(), lessons[value]["by"]])
+	for value: String in common.keys():
+		if count_held(city, value) * 3 < city.households.size():
+			common.erase(value)
+			city.settlement.record("belief_lost_%s_%d" % [value, city.construction.day], "Fewer than one family in three still held with \"%s\"" % CultureValues.get_display_name(value).to_lower())
+
+static func count_held(city: City, value: String) -> int:
+	return city.households.filter(func(household: Household) -> bool: return HouseholdCharacter.get_strength(household, value) > 0).size()
+
+# What couples who found a home and people who come here lean to (CultureValues.inherit_profile's counts), after TownHalls.lean.
+static func lean(city: City, counts: Dictionary) -> Dictionary:
+	if not is_on(city):
+		return counts
+	var leaning: Dictionary = counts.duplicate()
+	for lesson: Dictionary in get_lessons(city):
+		var by: int = roundi(EconomyBalance.LIVED_LEANS * float(lesson["lean"]))
+		if by != 0:
+			leaning[lesson["value"]] = maxi(0, int(leaning.get(lesson["value"], 0)) + by)
+	return leaning
+
+# --- For the player -----------------------------------------------------------------------------------------
+
+static func get_blocks(city: City) -> Array:
+	if not is_on(city):
+		return []
+	var lessons: Array = get_lessons(city)
+	if lessons.is_empty():
+		return []
+	var lines: Array = []
+	for lesson: Dictionary in lessons.slice(0, 5):
+		lines.append("%s \"%s\", by %s. %d of %d families hold with it." % ["For" if float(lesson["lean"]) > 0.0 else "Against", CultureValues.get_display_name(lesson["value"]).to_lower(), lesson["by"], count_held(city, lesson["value"]), city.households.size()])
+	var well: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) > 0.0).size()
+	var ill: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) < 0.0).size()
+	return [{"kind": "card", "title": "What the town's ways teach", "tag": "%d learning%s" % [well, ", %d turning away" % ill if ill > 0 else ""], "lines": lines, "buttons": [], "columns": 1,
+		"muted": ["A family that eats well and is content comes to believe in what it lives by. One that goes hungry turns against it."]}]

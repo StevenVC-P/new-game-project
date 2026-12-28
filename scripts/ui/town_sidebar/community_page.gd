@@ -59,6 +59,7 @@ static func build(context: Dictionary) -> Array:
 	if WayOfLife.is_on(city):
 		blocks.append({"kind": "heading", "text": "How the town lives"})
 		blocks.append(WayOfLife.get_card(city))
+		blocks.append_array(LivedBy.get_blocks(city))
 	if not is_kept:
 		blocks.append_array(TownSteward.get_blocks(city))
 	blocks.append_array(TownQuarters.get_blocks(city))

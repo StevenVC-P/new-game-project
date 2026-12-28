@@ -136,12 +136,12 @@ func test_it_comes_in_time() -> bool:
 		var city: City = at_odds()
 		city.founding_seed = 100 + seed_value
 		var count: int = 0
-		while count < 240 and GreatFamilies.get_table(city, "quarrels").is_empty():
+		while count < 480 and GreatFamilies.get_table(city, "quarrels").is_empty():
 			month(city)
 			count += 1
 		months.append(count)
 	months.sort()
-	_check(months[0] < months[-1] and months[6] >= 6 and months[6] <= 120, "in years, not weeks, and not to a day anyone knows: %s" % [months])
+	_check(months[0] < months[-1] and months[6] >= 6 and months[6] <= 200, "in years, not weeks, and not to a day anyone knows: %s" % [months])
 	return true
 
 func feuding() -> City:
