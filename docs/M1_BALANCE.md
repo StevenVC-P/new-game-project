@@ -387,3 +387,62 @@ Hunger, deaths and trust are reported beside it. Easy land staying easy is allow
 3. The town left alone was the smaller in 23 of 24. In world 259, a poor site, it had 48 people against the careful player's 37.
 
 **What this doesn't show.** Line 3 also says careless play is "worse still", which can be read as worse than no leader. It isn't: a careless realm was bigger than the town left alone in 21 of 24, because even a careless leader founds other towns. Its first town was the smaller in only 8 of 24, though its families went hungry slightly more. And these are eight-year games on one road; the line asks for ten years on 60 sites (worlds 101 to 160, still untouched).
+
+**That game no longer exists.** Looking at the same 72 games by year showed 16 towns by year 8 in a careful realm, growing by half a year. Every new town drew its own families out of nowhere, so founding villages beat growing one, and most of the 51% was village-founding. Changed the same day:
+- A realm's towns share the people on the roads: together they draw as the number of towns to the power 0.4 (two draw a third more than one, sixteen three times as many). A daughter town begins half known by its mother's name, with nobody on the way.
+- A name tells more: nobody sets out below 35, and each point above is a quarter of a family a year.
+- A scripted ruler levies at most once a year what nobody starves for.
+
+On used worlds 161 to 172 a careful realm then had 391 people in 10 towns, a careless one 290 in 7, hungry on 0.16% of days against 1.60%; careful was bigger in 7 of 12. A careful first town took in 4.8 families a year and a careless one 3.0. One of the five losses is a merchant lord over people of the old rites, who dislike most of what that lord does: the more it acts, the worse its name. That is meant.
+
+**The mark, set before any run:** the same three as above, on worlds 275 to 298, unused, at the commit that holds this line.
+
+**The result: missed, on one part of the first mark.** 72 games at 2ab34bc. In the middle world:
+
+| | Careful | Careless | Left alone |
+|---|---|---|---|
+| People | 302 | 225 | 104 |
+| Towns, mean | 7.8 | 5.5 | 1 |
+| Family-days hungry, mean | 3.65% | 5.20% | 5.68% |
+
+1. Careful is 34% ahead (the mark: 25%), but bigger in only 13 of 24 (the mark: 16).
+2. 23 of 24 careful first towns lived (the mark: 22).
+3. The town left alone was the smaller in 23 of 24.
+
+**World 293 is the one to learn from:** both led towns died and the one left alone lived. Both led ones had declared themselves free of their crown, were beaten, and had its soldiers in their houses eating what was left of a hungry year.
+
+**The premise that fell:** that these eight years are about leading a town. In 16 of 24 worlds the careful player had founded *its own kingdom* before the third year, with 8 to 13 families, because eight families in one town were enough. Ten careless rulers rose and lost three or four times each; thirteen won, most in the first two years. One battle in the first two years was deciding more than anything done after it, and a hamlet with a crown of its own is neither gradual nor plausible.
+
+**Changed:** a nation takes 150 people, in all the player's towns together (`OWN_NATION_PEOPLE`), which a careful realm reaches in about its sixth year. The card says how many there are.
+
+**The same worlds with that rule** (used worlds now, so a check on the change and not a result): 48 games at 61f7380. Careful 323 people in the middle world, careless 302; careful bigger in 15 of 24, its first town alive in 23 and the careless one's in all 24. The kingdoms founded in year one are gone. The gap between careful and careless mostly is too, so it had been a gap in who survived that battle.
+
+## 14. Is the careful player careful?
+
+Two changes hadn't opened a gap, and both rested on one assumption: that the careful scripted player leads well. Tested on six of those worlds by counting every refusal of a newcomer.
+
+- The careful player asked more families in, and then turned a quarter of them away. The careless one turned nobody away. In towns run by a keeper of the player's own (`TownRule`, so in real games too), about 30% were refused whoever led.
+- 114 of 139 refusals were for one reason: the town didn't feed itself and held under 120 days of food. **All 114 families had open ground in reach that would feed more than themselves,** and in only 7 cases was anyone in the town hungry.
+
+The rule asked for 120 days of everyone's food, as if the town would bring in nothing until the newcomers' first harvest. It now asks for what the town falls short by, plus what the newcomers eat, over those 120 days (`TownRule.lasts_to_harvest`). A town of 40 that grows four fifths of its food can take a family of four with 36 days in store. That somebody else is thinking of leaving no longer counts against the newcomers.
+
+**A third way to lead.** "Careless" only means not looking: that ruler is generous, takes everyone in and offends nobody. So the test players now have a *grasping* one (`--temper=grasping`), who levies whenever a levy brings anything and doesn't open the store in a hungry spring. If leading matters, that one should end below the careful player, and below careless.
+
+**The result, on the same used worlds** (275 to 298, 72 games at 4276d8f; left alone from the earlier run, 24 games at 2ab34bc):
+
+| | Careful | Careless | Grasping | Left alone |
+|---|---|---|---|---|
+| People, middle world | 354 | 303 | 48 | 104 |
+| Towns, mean | 8.6 | 5.9 | 1.6 | 1 |
+| Family-days hungry, middle world | 0.05% | 0.45% | 15.8% | not compared |
+| First towns alive | 23 | 24 | 23 | |
+
+- **Leading badly is worse than not leading.** The grasping ruler's realm is less than half a town left alone, and its families are hungry one day in six.
+- **Not looking costs less.** A careless ruler, who is generous and offends nobody, has a sixth fewer people than a careful one and is the smaller in 15 worlds of 24. A careful ruler's realm goes hungry a ninth as often in the middle world.
+- World 293, where the careful town died again, is poor land: the careless town there lived on 30 to 40 people through hungry years.
+
+**What line 3 is judged by from here,** set now, before any of its worlds has been looked at. "Careless play" in the line meant playing badly, and the test had been using a player who only doesn't look. Sixty worlds (101 to 160), ordinary land, ten years, four players:
+1. the careful player's first town is alive in at least 48 of 60;
+2. the town left alone is smaller than the careful realm in at least 45 of 60;
+3. the grasping ruler's realm is smaller than the town left alone in at least 45 of 60;
+4. the careless ruler's realm is smaller than the careful one's in at least 36 of 60, and hungrier in the middle world.

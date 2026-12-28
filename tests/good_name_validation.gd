@@ -79,6 +79,13 @@ func test_who_sets_out() -> bool:
 	var middling: float = GoodName.get_a_year(city)
 	city.record[GoodName.KEY]["said"] = 80.0
 	_check(middling > 0.0 and GoodName.get_a_year(city) > middling * 2.0, "a good name draws more than twice a middling one")
+	var alone: float = GoodName.get_a_year(city)
+	city.realm["towns"] = 16
+	_check(GoodName.get_a_year(city) < alone * 0.25 and GoodName.get_a_year(city) * 16.0 > alone * 2.0, "sixteen towns share those who come, and are heard of farther off than one")
+	var daughter: City = make_town()
+	daughter.resources["regional_migrant_families"] = 5
+	GoodName.begin_from(daughter, city)
+	_check(GoodName.get_said(daughter) > EconomyBalance.NAME_AT_FIRST and int(daughter.resources["regional_migrant_families"]) == 0, "a daughter town is half known by its mother's name, and draws nobody yet")
 	var good: City = make_town(3)
 	pass_months(good, 24)
 	_check(int(good.resources["regional_migrant_families"]) >= 5, "and in two years families are on the road: %d" % int(good.resources["regional_migrant_families"]))

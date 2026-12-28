@@ -1,24 +1,21 @@
 extends SceneTree
 
-# The food limit's real causes (FOOD2; docs/sprint/briefs/FOOD1_food_limit.md), four fixes each behind
-# its own city meta, off by default but for the second and third (sprint defaults, SprintDefaults:
-# the tests turn those off with "no_<meta>" where they mean off):
-# - "food_card_shows_holders": while the common table is bare and families hold food of their own,
+# The food limit's real causes (FOOD2; docs/sprint/briefs/FOOD1_food_limit.md), three fixes, the second
+# and third sprint defaults (SprintDefaults: the tests turn those off with "no_<meta>" where they mean off):
+# - while the common table is bare and families hold food of their own,
 #   the Overview's food card says who holds it and offers the compact's food rate and the release;
 #   it says "Food has run out" only while families go short;
 # - "arrivals_read_hunger": the newcomers' food-shortage gate reads families actually short this
 #   month, not the table's flag, and the production gate counts the newcomer's hands and passes while
 #   what the town holds covers its shortfall plus the newcomer's eating for ARRIVAL_STORES_COVER_DAYS;
 # - "land_failing_review": a family on woods, water or pasture work whose land yields far below its
-#   best looks at its work again, and improving hand work weighs the land under it;
-# - "field_fertile_share": a field's tiles that aren't farmland yield nothing, so it yields by its
-#   fertile share and all it yields tires.
-# With all four off, a 240-day reference town plays exactly as before FOOD2 (field for field).
+#   best looks at its work again, and improving hand work weighs the land under it.
+# With both off, a 240-day reference town plays exactly as before FOOD2 (field for field).
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
 const Reference = preload("res://tests/food_limit_reference_town.gd")
 
-const ALL_METAS: Array[String] = [SidebarOverviewPage.FOOD_CARD_SHOWS_HOLDERS, HouseholdMigration.ARRIVALS_READ_HUNGER, OccupationReview.LAND_FAILING_REVIEW, TownLand.FIELD_FERTILE_SHARE]
+const ALL_METAS: Array[String] = [HouseholdMigration.ARRIVALS_READ_HUNGER, OccupationReview.LAND_FAILING_REVIEW]
 const FIELD: Vector2i = Vector2i(28, 4)
 # Far from the test map's woods (x >= 56): a snare line here finds no game.
 const BARE: Vector2i = Vector2i(30, 24)
@@ -31,15 +28,13 @@ func _init() -> void:
 func run_all() -> void:
 	test_card_names_holders_and_levers()
 	test_card_says_run_out_only_when_hungry()
-	test_card_off_and_without_holders()
+	test_card_without_holders()
 	test_arrivals_read_hunger_not_the_table()
 	test_month_keeps_the_hungry_count()
 	test_arrivals_count_hands_and_stores()
 	test_spent_land_starts_a_review()
 	test_spent_land_reviews_in_play()
 	test_improving_weighs_the_land()
-	test_field_yields_by_fertile_share()
-	test_whole_field_tires()
 	test_off_is_unchanged()
 	if failure_count > 0:
 		push_error("Food limit validation failed: " + str(failure_count) + " failure(s)")
@@ -52,7 +47,7 @@ func run_all() -> void:
 
 # A family-led town under the shared compact whose common table is bare: the first family farms and
 # holds 300 food of its own in the store; the community holds 10.
-func bare_table(metas: Array = [SidebarOverviewPage.FOOD_CARD_SHOWS_HOLDERS]) -> City:
+func bare_table(metas: Array = []) -> City:
 	var city: City = ConstructionTest.make_city()
 	city.influence.enabled = true
 	TownCompact.set_preset(city, "shared")
@@ -114,13 +109,10 @@ func test_card_says_run_out_only_when_hungry() -> void:
 	_check(text.contains("1 family is going hungry") and text.contains("hold 97%"), "on: it says who is hungry and who holds the food (%s)" % text)
 	_check(not has_action(card, "change_compact_rate").is_empty() and not has_action(card, "make_appeal").is_empty(), "on: with the levers and the usual responses")
 
-func test_card_off_and_without_holders() -> void:
-	var off: City = bare_table([])
-	var card: Dictionary = find_card(off, "Food has run out")
-	_check(not card.is_empty() and str(card["lines"][0]).begins_with("Families are going hungry") and has_action(card, "change_compact_rate").is_empty(), "off: the card is as before")
+func test_card_without_holders() -> void:
 	var empty: City = bare_table()
 	TownLedger.set_share(empty.households[0], "food", 0)
-	_check(not find_card(empty, "Food has run out").is_empty() and find_card(empty, "The common table is empty").is_empty(), "on, with no family holding food: the usual card")
+	_check(not find_card(empty, "Food has run out").is_empty() and find_card(empty, "The common table is empty").is_empty(), "with no family holding food: the usual card")
 
 # --- 2. Arrivals read hunger ---------------------------------------------------------------------
 
@@ -298,34 +290,6 @@ func one_in_nine(metas: Array = []) -> Array:
 	for meta: String in metas:
 		city.set_meta(meta, true)
 	return [city, farm]
-
-func test_field_yields_by_fertile_share() -> void:
-	var off: Array = one_in_nine()
-	var on: Array = one_in_nine([TownLand.FIELD_FERTILE_SHARE])
-	var off_city: City = off[0]
-	var on_city: City = on[0]
-	_check(is_equal_approx(off_city.land.get_fertility_at(FIELD, Vector2i(3, 3)), 1.0), "off: one fertile tile in nine yields in full (the defect)")
-	_check(is_equal_approx(on_city.land.get_fertility_at(FIELD, Vector2i(3, 3)), 1.0 / 9.0), "on: it yields a ninth (%.3f)" % on_city.land.get_fertility_at(FIELD, Vector2i(3, 3)))
-	_check(is_equal_approx(on_city.land.get_output_factor(on[1]), off_city.land.get_output_factor(off[1]) / 9.0), "on: and the field's output follows")
-	var full: City = ConstructionTest.make_city()
-	full.set_meta(TownLand.FIELD_FERTILE_SHARE, true)
-	_check(is_equal_approx(full.land.get_fertility_at(FIELD, Vector2i(3, 3)), 1.0), "on: a field all on farmland yields as before")
-
-# Ten years cropped: on, what the field yields tires toward the soil's steady level; off, eight
-# tiles of nine never tire and the field barely notices.
-func test_whole_field_tires() -> void:
-	var steady: float = EconomyBalance.SOIL_RECOVERY_PER_YEAR / (EconomyBalance.SOIL_RECOVERY_PER_YEAR + EconomyBalance.SOIL_TIRING_PER_YEAR)
-	var shares: Dictionary = {}
-	for on: bool in [false, true]:
-		var made: Array = one_in_nine([TownLand.FIELD_FERTILE_SHARE] if on else [])
-		var city: City = made[0]
-		var fresh: float = city.land.get_fertility_at(FIELD, Vector2i(3, 3))
-		for _month in range(120):
-			city.land.advance_soil_month()
-		shares[on] = city.land.get_fertility_at(FIELD, Vector2i(3, 3)) / fresh
-	print("[FOOD2] ten years cropped, share of fresh yield: off %.3f, on %.3f (steady %.3f)" % [float(shares[false]), float(shares[true]), steady])
-	_check(absf(float(shares[true]) - steady) < 0.08, "on: the whole field's yield tires to the soil's steady level")
-	_check(float(shares[false]) > 0.9, "off: the field barely tires")
 
 # --- Off means unchanged -------------------------------------------------------------------------
 

@@ -29,13 +29,13 @@ extends RefCounted
 # post and the meeting hall (under standing policies), each with its own terms; the petition that asks
 # for one near the asking family's home (TownPetitions.COMMONS, from get_needs); the council's
 # readings for each; the player's direct placement of these four retired while the switch is on
-# (retires_placement; the meta "c2_direct_placement" keeps it, for comparison); and a commissioned
+# (retires_placement); and a commissioned
 # commons' first claim on the town's free builders (order_builders, director after C2a's measure: a
 # storehouse waited about a year, mostly for builders), with what families' own building gave up kept
 # on the record (note_builders).
 #
 # Off unless the town's switch City.commissions_enabled is on (the meta "c2_commissions" sets it for
-# comparison runs, "--commissions" at founding for a playtest); a town that never commissions plays
+# comparison runs, WholeWorld in every new town); a town that never commissions plays
 # exactly as before (tests/town_commissions_validation.gd). Numbers in EconomyBalance (Commissioning
 # commons).
 
@@ -55,10 +55,8 @@ const AREA_BUTTONS: Dictionary = {HOMES: "Among the homes", HEART: "At the heart
 # What can be commissioned, in the order the Planning page offers it: the storehouse (keeps food dry),
 # the well (under urb1_water), the watch post, the meeting hall (under standing policies). get_works.
 const WORKS: Array[String] = [Building.BUILDING_STOREHOUSE, Building.BUILDING_WELL, Building.BUILDING_WATCH_POST, Building.BUILDING_MEETING_HALL]
-# The player's placing tools these replace while commissions are on (retires_placement), and the
-# comparison meta that keeps them (as "-- --builder" keeps the whole catalog).
+# The player's placing tools these replace while commissions are on (retires_placement).
 const RETIRED_TOOLS: Array[String] = [Building.BUILDING_STOREHOUSE, Building.BUILDING_WELL, Building.BUILDING_WATCH_POST, Building.BUILDING_MEETING_HALL]
-const DIRECT_PLACEMENT_META: String = "c2_direct_placement"
 
 const SOURCE_COUNCIL: String = "council"
 const SOURCE_PLAYER: String = "player"
@@ -94,10 +92,9 @@ static func get_works(city: City) -> Array[String]:
 
 # With commissions on the player no longer places the commons (brief C2, "What happens to direct
 # placement"): the Planning page drops their rows and main.gd ignores their keys and a map click with
-# their tools. The meta "c2_direct_placement" keeps them, for comparison; a builder town ("--builder")
-# has no commissions and keeps them anyway.
+# their tools.
 static func retires_placement(city: City) -> bool:
-	return city != null and is_on(city) and not city.has_meta(DIRECT_PLACEMENT_META)
+	return city != null and is_on(city)
 
 # And, since C2c, every building: a family's home or workplace is the family's to build (owner,
 # 2026-12-12). What is left to the player's tools is land: roads, plots, woods, fields, work ground.

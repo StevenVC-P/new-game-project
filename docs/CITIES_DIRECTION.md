@@ -14,7 +14,7 @@ So:
 
 ## The four decisions (owner, 2026-12-12)
 
-1. **The builder mode retires and is archived, not deleted.** New towns no longer offer "You build the town". The code stays dormant behind the `-- --builder` flag, which is now for development and tests only. The home ladder keeps running in every town. Its design is in `docs/archive/BUILDER_DIRECTION.md`.
+1. **The builder mode retires and is archived, not deleted.** New towns no longer offer "You build the town". Its flag, `-- --builder`, and the switch for old saves were removed on 2026-12-27, when 1.0 was to hold no dead switches (`docs/DEFINITION_OF_DONE.md`, line 1); they are in the history before that. The home ladder keeps running in every town. Its design is in `docs/archive/BUILDER_DIRECTION.md`.
 2. **Commissioning (option a).** The player decides what the community commissions (a well, a granary, a meeting hall) and which area or land opens for it. Families choose the site within that area and build it, with the labour and materials the town has. The player never places a family's building.
 3. **Grouped families (Phase 4).** The design brief is written now and built later, once played towns pass about 300 people. Until then, households stay individual.
 4. **The map grows by districts.** A district is a new piece of land opened beside the existing core map, as in the roadmap's continuous land in sectors (MASTER_ROADMAP settled decision 2). The core map is not replaced by one bigger map.

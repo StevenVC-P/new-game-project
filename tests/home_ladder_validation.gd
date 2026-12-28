@@ -223,12 +223,8 @@ func test_the_player_sees_what_homes_lack() -> void:
 	_check(not heading.is_empty() and not cards.is_empty() and not (cards[0]["buttons"] as Array).is_empty(), "the overview shows how families live, what they lack, and a button to answer it")
 	var sidebar: TownSidebar = TownSidebar.new()
 	sidebar.context = {"city": city}
-	_check(sidebar.get_tabs().all(func(entry: Dictionary) -> bool: return entry["id"] != TownSidebar.TAB_COMMUNITY), "a town the player builds has no community page")
-	sidebar.tab = TownSidebar.TAB_COMMUNITY
-	sidebar.rebuild()
-	_check(sidebar.tab == TownSidebar.TAB_OVERVIEW, "and a sidebar left on it goes back to the overview")
 	city.influence.enabled = true
-	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size(), "where families lead it is there")
+	_check(sidebar.get_tabs().size() == TownSidebar.TABS.size(), "every page is there")
 	sidebar.free()
 
 func test_the_ladder_is_saved() -> void:

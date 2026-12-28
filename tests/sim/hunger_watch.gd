@@ -132,7 +132,5 @@ static func describe(city: City, household: Household, holding: Building) -> Dic
 static func get_summary(city: City) -> Dictionary:
 	var summary: Dictionary = get_data(city).duplicate(true)
 	summary.erase("last_review")
-	summary["search_days"] = float(city.influence.secondary_share_days.get(FoodSearch.KEY, 0.0)) / EconomyBalance.FOOD_SEARCH_SHARE
 	summary["bought_by_neighbours"] = int(city.nation.get("bought_by_neighbours", 0))
-	summary["search_found"] = float(city.influence.secondary_output.get(FoodSearch.KEY, 0.0))
 	return summary

@@ -8,11 +8,11 @@ extends RefCounted
 # default; docs/MARKET_MODEL.md.
 #
 # Under the meta, each family plans over the horizon its values set (FamilyWood.get_horizon_months: 1, 3,
-# 6 or 12 months; the wood reckoning's horizon, now every good's). What it keeps back from market:
+# 6 or 12 months). What it keeps back from market:
 # - food: its eating over the horizon. Food comes in at harvest, so what its fields will bring is not
 #   counted against it: a family keeps what it will eat until then.
 # - wood: its hearth over the horizon, season by season, less its own cutting over the same days
-#   (FamilyWood.get_keep), whether or not the wood reckoning's plans are on.
+#   (FamilyWood.get_keep).
 # - tools: its holding's upkeep over the horizon when it keeps the holding up, less what its own
 #   toolmaking will bring it over the same days.
 # Every good also keeps what its own sites still wait for, and the inputs its workshop uses
@@ -27,21 +27,16 @@ const META: String = "family_market"
 const META_WORK: String = "market_work"
 
 # The whole living market as a town plays with it (City.live_market, saved; WholeWorld turns it on). The metas
-# turn one part on alone, for comparison runs, and "old_market" keeps a whole-world town on the earlier market.
+# turn one part on alone, for comparison runs.
 # Not among the parts: "community_inputs_paid", which charges a workshop twice under the shared compact.
 static func turn_on(city: City) -> void:
-	city.live_market = not city.has_meta("old_market")
+	city.live_market = true
 
 static func has_part(city: City, part: String) -> bool:
 	return city.live_market or city.has_meta(part)
 
 static func is_on(city: City) -> bool:
 	return has_part(city, META) and TownMarket.is_on(city)
-
-# Whether a good's market price goes uncapped: every good under this meta, and wood under the wood
-# reckoning (WOOD2, which uncapped wood first).
-static func is_uncapped(city: City, good: String) -> bool:
-	return is_on(city) or (good == TownInfluence.ACTIVITY_WOOD and FamilyWood.is_on(city))
 
 # The price demand and supply make, uncapped: supply is above zero (no price without it), so the ratio
 # is finite; no demand reads as the lowest price a division may take (WOOD_PRICE_EPSILON).
@@ -60,27 +55,27 @@ static func get_uncapped_price(good: String, demand: int, supply: int) -> float:
 # (fertile_valley_s2, docs/market/MARKET_MEASURE.md).
 const PAYING_PRICE_STEPS: int = 40
 
-static func get_paying_price(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], unpaid_price: float) -> float:
+static func get_paying_price(good: String, supply: int, buying: Dictionary, budget: Dictionary, ids: Array[int], unpaid_price: float) -> float:
 	var low: float = EconomyBalance.WOOD_PRICE_EPSILON
 	var high: float = unpaid_price
-	if high <= low or get_paying_gap(good, supply, buying, in_work, budget, ids, high) >= 0.0:
+	if high <= low or get_paying_gap(good, supply, buying, budget, ids, high) >= 0.0:
 		return high
-	if get_paying_gap(good, supply, buying, in_work, budget, ids, low) < 0.0:
+	if get_paying_gap(good, supply, buying, budget, ids, low) < 0.0:
 		return low
 	for step in range(PAYING_PRICE_STEPS):
 		var middle: float = (low + high) * 0.5
-		if get_paying_gap(good, supply, buying, in_work, budget, ids, middle) >= 0.0:
+		if get_paying_gap(good, supply, buying, budget, ids, middle) >= 0.0:
 			low = middle
 		else:
 			high = middle
 	return maxf(snappedf(low, 0.01), EconomyBalance.WOOD_PRICE_EPSILON)
 
 # How far the price paying demand at `price` makes lies above `price` (falls as `price` rises).
-static func get_paying_gap(good: String, supply: int, buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> float:
-	return TownMarket.get_base_price(good) * sqrt(float(get_paying_demand(buying, in_work, budget, ids, price)) / float(supply)) - price
+static func get_paying_gap(good: String, supply: int, buying: Dictionary, budget: Dictionary, ids: Array[int], price: float) -> float:
+	return TownMarket.get_base_price(good) * sqrt(float(get_paying_demand(buying, budget, ids, price)) / float(supply)) - price
 
-static func get_paying_demand(buying: Dictionary, in_work: int, budget: Dictionary, ids: Array[int], price: float) -> int:
-	var demand: int = in_work
+static func get_paying_demand(buying: Dictionary, budget: Dictionary, ids: Array[int], price: float) -> int:
+	var demand: int = 0
 	for id: int in ids:
 		var units: int = int(buying.get(id, 0))
 		if units > 0:
@@ -204,7 +199,7 @@ static func get_glut_pace(city: City, building: Building) -> float:
 	var pace: float = clampf(2.0 - stock / enough, EconomyBalance.GLUT_LEAST, 1.0)
 	if pace >= 1.0:
 		return 1.0
-	return 1.0 - (1.0 - pace) * OutsideDemand.get_enough_part(city, BuildingTiers.get_base_type(building.type)) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
+	return 1.0 - (1.0 - pace) * TownOrders.get_enough_part(city, BuildingTiers.get_base_type(building.type), building)
 
 # What the town will use of a good over GLUT_DAYS. While the workplaces work it is counted once (City.open_work): every
 # workplace of the trade asks, and a count goes over them all. Any other time it is counted afresh, or a town saved and

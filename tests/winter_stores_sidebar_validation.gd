@@ -1,9 +1,9 @@
 extends SceneTree
 
-# The Winter stores card (WIN1c; docs/sprint/briefs/WIN1_winter_options.md, sections 1-2, and WOOD2's slice 3)
+# The Winter stores card (WIN1c; docs/sprint/briefs/WIN1_winter_options.md, sections 1-2)
 # in the Community page's Shared resources, in both modes: each option's row state (locked, off, on, paused),
 # what it does and costs now and whether it is working or misfiring, its switches and the actions they send,
-# the unlock notice and the fuel card's pointer, a family's warmth and wood-plan lines, and the Give firewood
+# the unlock notice and the fuel card's pointer, a family's warmth lines, and the Give firewood
 # button. Pages are built straight from a test town (no window); the real click path is in
 # tests/town_sidebar_validation.gd.
 
@@ -21,7 +21,6 @@ func run_all() -> void:
 	test_actions()
 	test_notice_and_pointer()
 	test_family_lines()
-	test_wood_reckoning_lines()
 	test_page_changes_nothing()
 	test_pages_leave_saved_state()
 	if failure_count > 0:
@@ -177,48 +176,23 @@ func test_family_lines() -> void:
 	_check(summary.size() >= 1 and "Last month homes burned" in summary[0], "the town's lines say where homes' wood came from")
 	_check(summary.size() == 2 and "went cold" in summary[1], "and a single cold home is named: %s" % str(summary))
 
-func test_wood_reckoning_lines() -> void:
-	var city: City = town(true)
-	var household: Household = city.households[0]
-	household.wood_plan = FamilyWood.MAKE
-	household.wood_gap = 40
-	household.wood_plan_reason = "Short 40 wood for the next 3 months; gathering (its work goes to the community, so gathering costs it nothing of its own)."
-	_check(FamilyWood.get_plan_line(city) == "" and FamilyWood.get_family_line(city, household) == "", "with wood_reckoning off the plan lines stay silent")
-	_check(not "Short 40" in text_of(SidebarFamiliesPage.get_card(city, household, false)), "and the Families page shows no plan")
-	city.set_meta(FamilyWood.META, true)
-	if not FamilyWood.is_on(city):
-		_check(false, "wood_reckoning should be on in a compact town with fuel and the family economy")
-		return
-	_check("Short 40 wood" in text_of(SidebarFamiliesPage.get_card(city, household, true)), "with it on an opened family's card shows its plan and why")
-	household.wood_plan = FamilyWood.HAVE
-	household.wood_plan_reason = "Has the wood it plans for."
-	var detail: Array = SidebarFamiliesPage.get_detail_lines(city, household)
-	_check(detail.any(func(l: String) -> bool: return l == "Has the wood it plans for."), "a family with its wood says so in its detail")
-	var plan_line: String = FamilyWood.get_plan_line(city)
-	_check(plan_line.begins_with("For winter: ") and "gather" in plan_line and "count on the store" in plan_line and "short" in plan_line, "the fuel card counts families by plan: %s" % plan_line)
-	var lead: Dictionary = find_card(city, "Winter stores")
-	_check(plan_line in text_of(lead), "the Winter stores card carries it too")
-	city.market_last["wood"] = {"price": 2.0, "units": 5}
-	_check("families want wood" in text_of(SidebarCommunityPage.get_market_card(city)), "the market card tags the wood line with families wanting wood")
-
 func test_page_changes_nothing() -> void:
 	var city: City = town(true)
 	WinterOptions.unlock(city, WinterOptions.W4, "cold_while_toolmaker", {"days": 14})
 	city.winter_bank_wood = true
-	var before: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.wood_plan, h.warmth_own_month])])
+	var before: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.warmth_own_month])])
 	for _i in range(3):
 		SidebarCommunityPage.build({"city": city})
 		SidebarOverviewPage.get_fuel_card(city)
 		for household: Household in city.households:
 			SidebarFamiliesPage.get_card(city, household, true)
-	var after: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.wood_plan, h.warmth_own_month])])
+	var after: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.warmth_own_month])])
 	_check(before == after, "building the pages changes nothing in the town")
 
 func test_pages_leave_saved_state() -> void:
 	# Opening the sidebar must not change what a save holds: no tally made, no season rolled.
 	for options_on: bool in [false, true]:
 		var city: City = town(true)
-		city.set_meta(FamilyWood.META, true)
 		if options_on:
 			for id: String in [WinterOptions.W1, WinterOptions.W2, WinterOptions.W4, WinterOptions.SELL]:
 				WinterOptions.unlock(city, id, "cold_while_families_hold", {"days": 12, "own": 300, "community": 20, "household": 0, "spare": 50, "want": 20})

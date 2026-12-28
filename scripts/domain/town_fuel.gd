@@ -159,7 +159,7 @@ static func burn(city: City) -> void:
 		if hearth > 0.0:
 			cold.append(household)
 			cold_need.append(hearth)
-	if city.has_meta(HEARTHS_WARM_IN_PART) or city.has_meta(WARM_BY_STANCE):
+	if WholeWorld.has_part(city, HEARTHS_WARM_IN_PART) or city.has_meta(WARM_BY_STANCE):
 		var warmth: Dictionary = warm_in_part(cold, cold_need, hoarders, fed, city)
 		cold = warmth["cold"]
 		# What it warmed no one with stays in the store for tomorrow (the fuel bucket is wood alone).
@@ -179,7 +179,7 @@ static func burn(city: City) -> void:
 		household.warmth_store_month = maxf(0.0, household.warmth_store_month - unmet)
 
 # FUEL1 (fix 3 of docs/sprint/briefs/BOOM1_boom_bust.md; director's call, behind the city meta
-# "hearths_warm_in_part", off by default): on a short day the wood the store gave warms the hearths it
+# "hearths_warm_in_part"; on in every whole world, WholeWorld.has_part): on a short day the wood the store gave warms the hearths it
 # covers, one by one, instead of none. Hoarders already made up their own (above), so the wood that
 # reached the others is their share `fed` of what they needed. The order is the one families sharing
 # fuel would keep (FUEL1 review): hearths in danger (TownCommons.is_in_danger) first, then those cold on
@@ -187,7 +187,7 @@ static func burn(city: City) -> void:
 # the families and the same state warms the same hearths. A hearth the wood left can't cover is passed
 # over for smaller ones after it, unless it has been cold more than HARDSHIP_COLD_DAYS this month: then
 # no hearth after it is warmed today, and the wood stays in store so it is first in line tomorrow.
-# The trade (an owner call before any default): fewer cold deaths, more families with some cold days.
+# The trade: fewer cold deaths, more families with some cold days.
 # Returns {"cold": the hearths that stay cold, in town order, "left": the wood that warmed no one}.
 const HEARTHS_WARM_IN_PART: String = "hearths_warm_in_part"
 

@@ -107,10 +107,10 @@ const WORK_META: String = "tools_deficit_work"
 const CALLING_COST_META: String = "calling_tools_cost"
 
 static func is_on(city: City) -> bool:
-	return city.has_meta(OUTLOOK_META)
+	return WholeWorld.has_part(city, OUTLOOK_META)
 
 static func is_work_on(city: City) -> bool:
-	return city.has_meta(WORK_META)
+	return WholeWorld.has_part(city, WORK_META)
 
 static func is_calling_cost_on(city: City) -> bool:
 	return city.has_meta(CALLING_COST_META) or SprintDefaults.is_on(city, CALLING_COST_META)

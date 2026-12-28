@@ -44,14 +44,13 @@ extends RefCounted
 # a settler blocked since the last council) wait for the season's council and are brought to it
 # together, up to PETITION_COUNCIL_MAX, so the council is a spike and the game pauses for councils
 # and urgent petitions only. And a calling's card shows what the town would lose (get_calling_cost):
-# FL1's "yes" took a food producer off the land with no warning. The meta "fl1_petition_pacing"
-# restores FL1's pacing, "no_calling_cost" its calling card.
+# FL1's "yes" took a food producer off the land with no warning. The meta "no_calling_cost" restores
+# FL1's calling card.
 #
 # FL3 (owner, 2026-11-28: docs/sprint/briefs/POL1_standing_policies.md). Newcomers' petitions were
 # most of FL2's pauses. Now a newcomer is noted on arrival (City.newcomers_waiting) and brought to the
 # next council, first among the kinds it takes in turn; one not brought stays, as an unanswered one
-# does. Its card says how long it has lived here and what work it would leave. Off with the meta
-# "fl1_newcomers_on_arrival", which restores FL2 (and FL1's pacing keeps FL1's newcomers).
+# does. Its card says how long it has lived here and what work it would leave.
 #
 # Standing policies (POL1a, TownPolicies, behind the meta "pol1a_policies"): before a petition opens
 # (bring), a rule for its kind may answer it through apply_answer, the player's own answer, without a
@@ -82,7 +81,6 @@ const BUILD_HOME: String = "build_home"
 const BUILD_IT: String = "build_it"
 const TURN_AWAY: String = "turn_away"
 const LAPSED: String = "lapsed"
-const NEGLECT_LAPSES: String = "neglect_lapses"
 const COMMISSION: String = "commission"
 
 # Each kind's answers, the first the generous one.
@@ -123,14 +121,6 @@ const SETTLER_BLOCKED_KEY: String = "settler_blocked"
 static func is_on(city: City) -> bool:
 	return city.influence.enabled and city.role == City.ROLE_PLAYER and not city.has_meta("no_petitions")
 
-# FL2's pacing: non-urgent petitions wait for the council (off with the meta "fl1_petition_pacing").
-static func gathers_at_council(city: City) -> bool:
-	return not city.has_meta("fl1_petition_pacing")
-
-# FL3: newcomers wait for the council (off with the meta "fl1_newcomers_on_arrival").
-static func newcomers_wait(city: City) -> bool:
-	return gathers_at_council(city) and not city.has_meta("fl1_newcomers_on_arrival")
-
 # Daily, at the end of City.tick.
 static func advance_day(city: City) -> void:
 	if not is_on(city):
@@ -142,7 +132,6 @@ static func advance_day(city: City) -> void:
 		clear_backing(city, today)
 	if council_opened:
 		TownPolicies.on_council(city)
-	if council_opened and gathers_at_council(city):
 		gather_for_council(city, today)
 	TownPolicies.advance_day(city, today)
 	var paced: bool = can_open(city, today)
@@ -152,25 +141,6 @@ static func advance_day(city: City) -> void:
 		var relief: Dictionary = find_relief(city, today)
 		if not relief.is_empty() and not TownPolicies.decide(city, relief, today) and paced:
 			open(city, relief, today)
-			return
-	if not paced:
-		return
-	if today % Calendar.DAYS_PER_MONTH == MONTH_DAY and not gathers_at_council(city):
-		var work: Dictionary = find_work(city, today)
-		if not work.is_empty():
-			bring(city, work, today)
-			return
-		var land: Dictionary = find_land(city, today)
-		if not land.is_empty():
-			open(city, land, today)
-			return
-		var calling: Dictionary = find_calling(city, today)
-		if not calling.is_empty():
-			bring(city, calling, today)
-			return
-		var commons: Dictionary = find_commons(city, today)
-		if not commons.is_empty():
-			bring(city, commons, today)
 
 # A family has just arrived (HouseholdMigration.resolve_arrival): it asks to stay. With FL3 it waits
 # for the next council, unless a welcome rule takes it in now.
@@ -179,19 +149,14 @@ static func on_arrival(city: City, household: Household) -> void:
 		return
 	var today: int = city.construction.day
 	var record: Dictionary = {"kind": NEWCOMER, "household": household.id}
-	if newcomers_wait(city):
-		record["arrived"] = today
-		# On arrival a rule may only welcome; its "no" waits for the council (find_newcomer, bring).
-		if not TownPolicies.decide(city, record, today, false):
-			city.newcomers_waiting.append({"household": household.id, "day": today})
-		return
-	if TownPolicies.decide(city, record, today, false) or not can_open(city, today):
-		return
-	open(city, record, today)
+	record["arrived"] = today
+	# On arrival a rule may only welcome; its "no" waits for the council (find_newcomer, bring).
+	if not TownPolicies.decide(city, record, today, false):
+		city.newcomers_waiting.append({"household": household.id, "day": today})
 
 # A family from the region would have come this month (the arrival roll passed) but no house stands
 # empty (HouseholdMigration.resolve_arrival).
-# With FL2's pacing the family's coming waits for the next council (gather_for_council).
+# The family's coming waits for the next council (gather_for_council).
 static func on_settler_blocked(city: City) -> void:
 	var today: int = city.construction.day
 	if not is_on(city):
@@ -202,15 +167,7 @@ static func on_settler_blocked(city: City) -> void:
 		record = find_settler(city, today)
 		if not record.is_empty() and TownPolicies.decide(city, record, today):
 			return
-	if gathers_at_council(city):
-		city.petition_recent[SETTLER_BLOCKED_KEY] = today
-		return
-	if not can_open(city, today):
-		return
-	if record.is_empty():
-		record = find_settler(city, today)
-	if not record.is_empty():
-		open(city, record, today)
+	city.petition_recent[SETTLER_BLOCKED_KEY] = today
 
 # A settler petition, unless one is open or was brought within REPEAT_DAYS.
 static func find_settler(city: City, today: int) -> Dictionary:
@@ -289,9 +246,9 @@ static func gather_for_council(city: City, today: int) -> void:
 			elif kind == WORK:
 				ruled_work.append(str(record["activity"]))
 	# The settler's wait ends once the council reaches it (brought, answered by rule, or no longer
-	# needed). With FL3 newcomers lead each turn, so the places can fill first: then it waits for the
-	# next council. FL2's council (fl1_newcomers_on_arrival) let it go, and still does.
-	if settler_reached or not settler_waiting or not newcomers_wait(city):
+	# needed). Newcomers lead each turn, so the places can fill first: then it waits for the
+	# next council.
+	if settler_reached or not settler_waiting:
 		city.petition_recent.erase(SETTLER_BLOCKED_KEY)
 	for entry: Dictionary in city.newcomers_waiting:
 		if city.get_household_by_id(int(entry["household"])) != null:
@@ -346,30 +303,6 @@ static func expire(city: City, today: int) -> void:
 		elif today - int(record["day"]) >= EconomyBalance.PETITION_EXPIRY_DAYS:
 			city.petitions.remove_at(index)
 			count(city, "%s:%s" % [record["kind"], LAPSED])
-			if neglect_lapses(city):
-				apply_neglect(city, record)
-
-# LEAD5 (meta "neglect_lapses", off by default): leading must add things and neglect must cost. A
-# newcomer no one welcomed moves on, and a family in danger no one answered loses some regard for the
-# town's leadership and reconsiders staying. A by-law's answer is an answer: it never opens, so never
-# lapses. Work, land, calling and settler petitions lapse as before.
-static func neglect_lapses(city: City) -> bool:
-	return city.has_meta(NEGLECT_LAPSES)
-
-static func apply_neglect(city: City, record: Dictionary) -> void:
-	var household: Household = city.get_household_by_id(int(record["household"]))
-	if household == null:
-		return
-	match str(record["kind"]):
-		NEWCOMER:
-			# The leaving path of a family that goes (HouseholdMigration.resolve_departure).
-			count(city, "newcomer:neglected")
-			send_on(city, household, "departed_households")
-		RELIEF:
-			count(city, "relief:neglected")
-			city.social.adjust_trust(household, -EconomyBalance.NEGLECT_REGARD_STEP, "petition neglected")
-			# What it takes off a family's endurance is what a humbled one loses (TownRelease.advance_month).
-			household.contentment = maxi(0, household.contentment - 1)
 
 # --- Finding petitions ---------------------------------------------------------------------------
 
@@ -950,7 +883,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			var choice: String = ANSWERS[str(record["kind"])][index]
 			buttons.append({"text": (card["answers"] as Array)[index], "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
 		var days_left: int = EconomyBalance.PETITION_EXPIRY_DAYS - (city.construction.day - int(record["day"]))
-		(card["lines"] as Array).append(get_lapse_line(city, str(record["kind"]), days_left))
+		(card["lines"] as Array).append(get_lapse_line(days_left))
 		# Passed up by its standing rule (TownPolicies): why the rule didn't decide it.
 		if record.has("policy_note"):
 			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
@@ -958,15 +891,8 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons})
 	return cards
 
-# What the card says leaving a petition unanswered does. With "neglect_lapses" a newcomer's and a
-# relief petition's lapse costs something (apply_neglect), and the card says so plainly.
-static func get_lapse_line(city: City, kind: String, days_left: int) -> String:
-	var days: String = "It lapses in %d day%s." % [days_left, "" if days_left == 1 else "s"]
-	if neglect_lapses(city):
-		if kind == NEWCOMER:
-			return "%s If no one welcomes them, they will move on." % days
-		if kind == RELIEF:
-			return "%s If no one answers, the family will think less of the town's leaders." % days
+# What the card says leaving a petition unanswered does.
+static func get_lapse_line(days_left: int) -> String:
 	return "Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"]
 
 # How many people the town's food work feeds, against how many live here (docs/MIDDLE_YEARS.md: led towns

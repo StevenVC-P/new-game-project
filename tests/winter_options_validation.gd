@@ -12,6 +12,8 @@ const FuelReference = preload("res://tests/winter_wood_reference_town.gd")
 const ToolReference = preload("res://tests/tool_reserve_reference_town.gd")
 const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 
+const NEAR_WOODS: Vector2i = Vector2i(52, 20)
+
 var failure_count: int = 0
 
 func _init() -> void:
@@ -25,6 +27,7 @@ func run_all() -> void:
 	test_stance_order()
 	test_warmth_counters()
 	test_cold_reasons()
+	test_reasons_are_told_apart()
 	test_wait_counters()
 	test_save_mid_autumn()
 	test_old_save_loads_locked()
@@ -225,6 +228,8 @@ func test_warmth_counters() -> void:
 func test_cold_reasons() -> void:
 	var city: City = town()
 	var household: Household = city.households[0]
+	place(city, Building.BUILDING_HOUSE, NEAR_WOODS, household)
+	place(city, Building.BUILDING_FARM, Vector2i(28, 4), household)
 	household.cold_days_this_month = 5
 	var woods: float = HouseholdEconomy.get_woods_land(city, household)
 	household.secondary_activity = ""
@@ -235,6 +240,29 @@ func test_cold_reasons() -> void:
 	_check(WinterOptions.get_cold_reason(city, household) == expected_short, "a home gathering wood that is still cold reads %s" % expected_short)
 	WinterOptions.advance_month(city)
 	_check(WinterOptions.get_count(city, "cold_" + expected_short) == 1, "the month step tallies the reason")
+
+# No home, no work to give side time from, and no woods a family may cut are three different reasons, and
+# woods the town keeps are not woods in reach: a family beside them would plan to gather and get nothing.
+func test_reasons_are_told_apart() -> void:
+	var city: City = town()
+	var homeless: Household = city.households[1]
+	place(city, Building.BUILDING_FARM, Vector2i(28, 4), homeless)
+	homeless.residence_building_id = -1
+	_check(WinterOptions.get_cold_reason(city, homeless) == WinterOptions.NO_HOME, "a cold family with no home reads no_home: %s" % WinterOptions.get_cold_reason(city, homeless))
+	var idle: Household = city.households[2]
+	place(city, Building.BUILDING_HOUSE, NEAR_WOODS, idle)
+	_check(WinterOptions.get_cold_reason(city, idle) == WinterOptions.NO_SIDE_TIME, "one with no work reads no_side_time: %s" % WinterOptions.get_cold_reason(city, idle))
+	var keeper: Household = city.households[3]
+	place(city, Building.BUILDING_HOUSE, NEAR_WOODS, keeper)
+	place(city, Building.BUILDING_FARM, Vector2i(28, 4), keeper)
+	_check(HouseholdEconomy.get_woods_land(city, keeper) > 0.0, "there are woods by its home")
+	var home: Vector2i = city.logistics.get_home_tile(keeper)
+	var reach: int = HouseholdEconomy.WOODS_REACH
+	for y in range(home.y - reach, home.y + reach + 1, 3):
+		for x in range(home.x - reach, home.x + reach + 1, 3):
+			city.woodland.protect_block(Vector2i(x, y), Vector2i(x + 2, y + 2))
+	_check(city.land.count_near(home, Vector2i.ONE, reach, "woods") > 0, "kept, they still stand")
+	_check(HouseholdEconomy.get_woods_land(city, keeper) == 0.0 and WinterOptions.get_cold_reason(city, keeper) == WinterOptions.NO_WOODS, "and no longer count as woods in reach: %s" % WinterOptions.get_cold_reason(city, keeper))
 
 # The count-only waits: a carver kept off the reserved tools, a toolmaker short of wood.
 func test_wait_counters() -> void:

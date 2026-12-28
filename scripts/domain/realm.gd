@@ -16,7 +16,7 @@ extends RefCounted
 # Kept in City.realm, empty in a town founded from nowhere: "bond", "dues", "from", "terms" (the last month's), "given"
 # (food's worth got from the realm this month), "paid" (dues since the last letter), "refusing" (the months it has), "news", "months" (as the player's town), and what
 # was granted it (KeeperClaims).
-# The seat keeps only "news", and every town "towns", how many the realm has (TownQuarters.get_core_most).
+# The seat keeps only "news", and every town "towns", how many the realm has (TownQuarters.get_core_most), and "people", all of them (OwnNation.count_people).
 
 const NONE: String = "none"
 const LIGHT: String = "light"
@@ -60,9 +60,11 @@ static func advance_month(places: Array[Dictionary]) -> Array[City]:
 # A town at a time, so that a great realm's month never holds up a frame (DayRunner). Those that go their own way are added
 # to `gone`.
 static func get_month_parts(places: Array[Dictionary], gone: Array[City]) -> Array:
+	var people: int = places.reduce(func(sum: int, place: Dictionary) -> int: return sum + TownQuarters.get_town_people(place["city"]), 0)
 	for place: Dictionary in places:
 		if places.size() > 1 or (place["city"] as City).realm.has("towns"):
 			(place["city"] as City).realm["towns"] = places.size()
+			(place["city"] as City).realm["people"] = people
 	if places.size() < 2:
 		return []
 	var seat: Dictionary = places[0]

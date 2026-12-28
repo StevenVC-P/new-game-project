@@ -5,9 +5,6 @@ extends SceneTree
 # - fix 0 (test-only harness, tests/sim/growth_pressure_check.gd): stores read the wood by owner, and
 #   the "cold_hearths" limit holds when hearths were short on 20 or more days of a month while families'
 #   own wood exceeds the community's; the readings change nothing;
-# - "fuel_card_shows_holders": the fuel card counts the wood that can warm the hearths (the community's
-#   and what families hold for their own hearths), names who holds the town's wood, and offers the
-#   compact's wood rate and the release;
 # - "hearths_warm_in_part": a day short of wood warms the hearths it covers, in a fixed order (danger,
 #   largest need, family id), instead of none;
 # - "fuel_reserve_ahead": from autumn the hearths' reserve that workshops leave is the coming winter's
@@ -20,7 +17,6 @@ const Reference = preload("res://tests/winter_wood_reference_town.gd")
 const ToolReference = preload("res://tests/tool_reserve_reference_town.gd")
 const Growth = preload("res://tests/sim/growth_pressure_check.gd")
 
-const CARD: String = SidebarOverviewPage.FUEL_CARD_SHOWS_HOLDERS
 const IN_PART: String = TownFuel.HEARTHS_WARM_IN_PART
 const AHEAD: String = TownFuel.FUEL_RESERVE_AHEAD
 const AUTUMN_DAY: int = 200
@@ -34,7 +30,6 @@ func _init() -> void:
 
 func run_all() -> void:
 	test_harness_reads_wood_by_owner()
-	test_card_names_holders()
 	test_warm_in_part()
 	test_warm_in_part_rotates()
 	test_cold_hearth_first_in_line()
@@ -115,34 +110,6 @@ func boom_town(community: int, cut: int) -> City:
 	for household: Household in city.households:
 		household.total_population = 12
 	return city
-
-func test_card_names_holders() -> void:
-	# The woodcutter holds a season's wood for the whole town, the community almost none.
-	var cut: int = int(ceil(TownFuel.get_need_over(boom_town(0, 0), FamilyInitiative.FUEL_RISK_DAYS))) + 20
-	var off: City = boom_town(6, cut)
-	_check(SidebarOverviewPage.get_fuel_card(off).is_empty(), "off: the card counts the woodcutter's %d as the hearths' and stays silent (the blind spot)" % cut)
-	var on: City = boom_town(6, cut)
-	on.set_meta(CARD, true)
-	var card: Dictionary = SidebarOverviewPage.get_fuel_card(on)
-	_check(not card.is_empty(), "on: the card shows, since only the community's wood and families' own hearths' wood can warm the hearths")
-	var text: String = " ".join(PackedStringArray(card.get("lines", [])))
-	_check(text.contains("woodcutters' families hold %d of the town's %d wood; the community holds 6" % [cut, cut + 6]), "it names who holds the wood: " + text)
-	var actions: Array = []
-	for button: Dictionary in card.get("buttons", []):
-		actions.append(str((button["action"] as Dictionary).get("action", "")))
-	_check(actions.has("change_compact_rate") and actions.has("change_release"), "it offers the compact's wood rate and the release: %s" % str(actions))
-	for button: Dictionary in card.get("buttons", []):
-		if str((button["action"] as Dictionary)["action"]) == "change_compact_rate":
-			_check(str((button["action"] as Dictionary)["category"]) == TownCompact.WOOD, "the rate it offers is wood's")
-	# The community holding a winter's wood: nothing to say.
-	var warm: City = boom_town(int(ceil(TownFuel.get_need_over(on, FamilyInitiative.FUEL_RISK_DAYS))) + 10, 0)
-	warm.set_meta(CARD, true)
-	_check(SidebarOverviewPage.get_fuel_card(warm).is_empty(), "on: silent while the community holds the coming season's wood")
-	# The card is UI only: the town plays the same with it.
-	var plain: City = Reference.make()
-	plain.set_meta(CARD, true)
-	Reference.play(plain)
-	_check(Reference.fingerprint(plain) == Reference.REFERENCE_MD5, "the card's meta changes nothing in play")
 
 # --- Fix 3: warm in part ---------------------------------------------------------------------------
 
@@ -346,11 +313,11 @@ func test_off_is_unchanged() -> void:
 # plays on as the original does.
 func test_save_round_trip() -> void:
 	var original: City = Reference.make()
-	for meta: String in [IN_PART, AHEAD, CARD]:
+	for meta: String in [IN_PART, AHEAD]:
 		original.set_meta(meta, true)
 	Reference.play(original, 150)
 	var loaded: City = GameState.restore_city(GameState.capture_city(original))
-	for meta: String in [IN_PART, AHEAD, CARD]:
+	for meta: String in [IN_PART, AHEAD]:
 		loaded.set_meta(meta, true)
 	# And the reference town's off switches for the sprint defaults (Reference.make sets them).
 	SprintDefaults.turn_all_off(loaded)

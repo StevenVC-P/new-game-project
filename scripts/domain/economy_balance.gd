@@ -41,16 +41,6 @@ const FARM_FOOD_PER_DAY: float = 4.0
 # founded in spring (map luck 32/48); 0.7/1.0/1.6/0.7 with founding stores of 300 still lost 3 of 20
 # sensible openings; 0.8/1.0/1.4/0.8 keeps the year's shape and the towns.
 const FARM_SEASON_YIELD: Array[float] = [0.8, 1.0, 1.4, 0.8]
-# The farming year as sowing and harvest (sprint S11; TownHarvest), behind the comparison switch
-# "farming_year" until the owner decides (docs/phase2/OPEN_QUESTIONS.md): a grain field grows its
-# crop through spring and summer (FARM_GROWTH_YIELD, the year's total unchanged), its family brings
-# it in through autumn at HARVEST_PER_WORKER_DAY for each working adult, by its skill, and what still
-# stands at winter is lost. In forecasts the grain arrives at harvest (FARM_HARVEST_YIELD). Judged
-# before any comparison: a proper farm's year, 1,440, needs 16 a day over autumn's 90 days; two
-# skilled hands bring in 24, two novices (60%) about 14.
-const FARM_GROWTH_YIELD: Array[float] = [2.0, 2.0, 0.0, 0.0]
-const FARM_HARVEST_YIELD: Array[float] = [0.0, 0.0, 4.0, 0.0]
-const HARVEST_PER_WORKER_DAY: float = 12.0
 # Soil (sprint S12; TownLand): each field tile's fertility, 1 when the land is new to the plough,
 # tires while a family crops it (SOIL_TIRING_PER_YEAR of what it has) and recovers toward 1 always
 # (SOIL_RECOVERY_PER_YEAR of what it lacks), so cropped without rest it settles near
@@ -58,24 +48,6 @@ const HARVEST_PER_WORKER_DAY: float = 12.0
 # soil. Judged before any comparison, from unmanured cropping's long decline to a lower steady yield.
 const SOIL_TIRING_PER_YEAR: float = 0.12
 const SOIL_RECOVERY_PER_YEAR: float = 0.2
-# Good land (TownLand.GOOD_LAND): what a field gives with no farmland under it, and what a whole field of
-# new farmland adds. Judged before any comparison: fields had farmland under half their ground on the mean
-# (12 towns, 2026-12-25) and gave in full, so half a field of it still gives about what it did.
-const POOR_FIELD_YIELD: float = 0.5
-const FARMLAND_YIELD: float = 0.9
-# The town's way with its fields (CommonFields). Judged before any comparison: beans in part of a field
-# give an eighth less food and tire it half as fast, so it settles near 0.77 for 0.62 (0.68 in food), ahead
-# from about the fourth year; with muck near 0.85 (0.75 in food), for a week or so of every hand.
-const BEANS_YIELD: float = 0.88
-const BEANS_TIRING: float = 0.5
-const MUCK_RECOVERY_FACTOR: float = 1.75
-const MUCK_DAYS: int = 8
-const MUCK_FIELDS_PER_FAMILY: float = 0.6
-# A family with no lean either way takes up the town's rule; one this much worse off than those it can see
-# comes round by itself; and the soil at which the town begins to talk about it.
-const FIELDS_HEED: float = 0.0
-const FIELDS_SEEN_BETTER: float = 0.08
-const FIELDS_WARN_SOIL: float = 0.85
 # Flocks (sprint S14; TownLand): a herder's fold keeps a flock, FLOCK_START head when it is first
 # worked, that breeds in spring and summer (FLOCK_GROWTH_PER_YEAR, logistic) toward what its pasture
 # carries, FLOCK_FULL head at full pasture. Its wool follows the flock: HERDER_WOOL_PER_DAY at
@@ -636,17 +608,6 @@ const FOOD_EATEN_FIRST: Array[String] = ["fish", "game", "meat", "fruit", "veget
 # a town with the lines off is saved exactly as before.
 const LINE_FOODS: Array[String] = ["fruit", "bread", "butter", "pickles", "cheese", "preserves", "salted_fish"]
 
-# Hungry families look for food (FoodSearch): the share of a day it takes, what a family of two workers finds in a
-# full day where the land is good, each season's part of that (spring, summer, autumn, winter), the woods tiles one
-# family can look over, a water tile's worth in those, and the days of food it wants before it stops. Set before any
-# comparison: a full day finds what a fisher's hut makes by hand and half as much again, so half a day feeds two of a
-# family of four in summer and hardly one in winter.
-const FOOD_SEARCH_SHARE: float = 0.5
-const FOOD_SEARCH_PER_DAY: float = 2.0
-const FOOD_SEARCH_SEASON: Array[float] = [0.7, 1.0, 1.2, 0.4]
-const FOOD_SEARCH_TILES: float = 40.0
-const FOOD_SEARCH_WATER_WORTH: float = 2.0
-const FOOD_SEARCH_KEEP_DAYS: float = 10.0
 # Fish and game stocks (sprint S13; TownLand): the town's fish and game, each a share of what its
 # water and woods can hold, regrow logistically (FISH_GROWTH_PER_YEAR, GAME_GROWTH_PER_YEAR at half
 # stock) and fall by every catch; a stock of 0 recovers only from beyond the town's reach
@@ -860,18 +821,6 @@ const COIN_STALLS_VISITED: int = 8
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.
 const TRADE_TOWNS_KNOWN: int = 6
 const TRADE_TILES_PER_DAY: float = 30.0
-# Families' own carts to other towns for food (FamilyCarts). A family goes when its own food and its part of
-# the common store won't last FAMILY_CART_OWN_DAYS, or the whole town's FAMILY_CART_TOWN_DAYS. A cart holds
-# goods worth FAMILY_CART_WORTH food at most, and doesn't go for less than FAMILY_CART_LEAST.
-const FAMILY_CART_THINKS_DAYS: int = 7
-const FAMILY_CART_OWN_DAYS: float = 40.0
-const FAMILY_CART_TOWN_DAYS: float = 30.0
-const FAMILY_CART_WORTH: float = 150.0
-const FAMILY_CART_LEAST: int = 15
-# Hungry neighbours' cart, bought with their coins (NeighboursCart): the days of food each pays for, and the least worth
-# the road.
-const NEIGHBOURS_CART_DAYS: float = 30.0
-const NEIGHBOURS_CART_LEAST: int = 10
 # Trust each month from sharing the common stores alike, by what each family holds right (TownSocial.
 # judge_equal_share): it costs more with those against it than it wins with those for it.
 const EQUAL_SHARE_WELCOMED: float = 0.1
@@ -895,10 +844,6 @@ const TRADE_STOCK_BY_LEAN: Dictionary = {"plenty": 2.5, "usual": 1.0, "scarce": 
 const TRADE_STOCK_DRIFT: float = 0.25
 # The most of its stock a town parts with at once, and what it must gain on a deal.
 const TRADE_STOCK_PART: float = 0.5
-# What other towns would buy, in a family's choice of work (OutsideDemand): the pull of work earning
-# twice a farm's food there, and how much more food than it eats a town grows before food is for sale.
-const OUTSIDE_DEMAND_WEIGHT: float = 2.0
-const OUTSIDE_FOOD_RATIO: float = 1.25
 const TRADE_PARTNER_GAIN: float = 1.1
 const TRADE_STEP_WORTH: float = 15.0
 # Offers that come in: how many stand at once, the monthly chance of one, how long it stands, what it is
@@ -1331,24 +1276,10 @@ const PRICE_REVIEW_HIGH: float = 2.0
 const PRICE_LIVE_DAYS: int = 90
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
-# --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---
-# Each way to close a family's wood gap is a scored term list in the range of the side-work weights
-# (0.5 to 1.5). The cost of a way is in food, as a multiple of wood's base price (so a way that costs a
-# unit of wood's worth scores -WOOD_COST_WEIGHT); gathering at its side-work cost is the old flat
-# SECONDARY_COST at that same ratio (WOOD_MAKE_COST_WEIGHT). Culture terms are per point of strength.
-const WOOD_COST_WEIGHT: float = 1.0
-const WOOD_MAKE_COST_WEIGHT: float = 1.5
-# A draw on the community's store may not cover the gap: at worst this much against it.
-const WOOD_DRAW_SHORT_WEIGHT: float = 1.5
-const WOOD_HANDS_ON_WEIGHT: float = 0.5
-const WOOD_COMMON_STORES_WEIGHT: float = 0.5
-const WOOD_COIN_MINDED_WEIGHT: float = 0.5
-const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
-const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
-# Planning horizon (WOOD2c, owner 2026-12-03): a family plans its wood over 1, 3, 6 or 12 months, by its
-# values (FamilyWood.get_horizon_months). The horizon replaces the old need-to-winter's-end and the thrifty
-# pad on it. Each strength point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one
-# in WOOD_HORIZON_SHORT pulls it shorter; the net picks the step, so a family with neither plans a season.
+# --- How far ahead a family plans (FamilyWood; owner 2026-12-03) ---
+# A family plans over 1, 3, 6 or 12 months, by its values (FamilyWood.get_horizon_months). Each strength
+# point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one in WOOD_HORIZON_SHORT
+# pulls it shorter; the net picks the step, so a family with neither plans a season.
 const WOOD_HORIZON_MONTHS: Array[int] = [1, 3, 6, 12]
 const WOOD_HORIZON_NEUTRAL_STEP: int = 1
 const WOOD_HORIZON_LONG: Dictionary = {
@@ -1363,50 +1294,9 @@ const WOOD_HORIZON_SHORT: Dictionary = {
 	"hopeful": "it expects things to turn out",
 	"wanderlust": "it may not stay",
 }
-# Surplus beyond its planned need (WOOD2c): each month a sharing family gives this share of the surplus,
-# a point of strength, to kin and neighbours whose hearths are short; a common-stores family gives the same
-# share to the community's store. Acquisitive families only sell (get_offers).
-const WOOD_SHARE_SURPLUS_PER_STRENGTH: float = 0.1
-# Side work: a family whose plan is to gather gives it up to this much extra pull, by the share of
-# its need the gap is. Taking up woodcutting (get_work_desire): "it is short wood and could cut its own".
-const WOOD_PLAN_MAKE_WEIGHT: float = 2.0
-const WOOD_OWN_CUT_WEIGHT: float = 2.0
-# The town's honest reading of wood (FamilyInitiative.get_waiting_risk under the meta): families'
-# gaps no plan closes, as a share of the town's need to winter's end. Under WOOD_UNCLOSED_MIN_SHARE
-# the town reads no risk; from WOOD_UNCLOSED_FULL_SHARE up, WOOD_UNCLOSED_RISK (the top of
-# get_waiting_risk's range); between, in proportion.
-const WOOD_UNCLOSED_MIN_SHARE: float = 0.05
-const WOOD_UNCLOSED_FULL_SHARE: float = 0.5
-const WOOD_UNCLOSED_RISK: float = 1.5
-# The market's price for wood under the meta is the base price times sqrt(demand / supply) with no
-# floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price the market will
-# write, so a buyer's food budget never divides by zero.
+# The market's price has no floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price
+# the market will write, so a buyer's food budget never divides by zero.
 const WOOD_PRICE_EPSILON: float = 0.01
-
-# --- Work for wood (WOOD4 S2-S3, city meta "work_for_wood", needs "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD4_work_for_wood.md) ---
-# A cutter's camp takes at most this many helpers (game convention: a cutter and two helpers). Not tuned to a
-# target: WOOD4's S0 readings found it likely to bind (4.6 slots against 13.4 cold families in winter).
-const WOOD_HANDS_PER_CAMP: int = 2
-# A family asks at most this many camps, nearest first.
-const WOOD_CAMPS_ASKED: int = 3
-# The family's score for cutting on shares, in the range of the other ways' terms: its cost per wood against
-# base is WOOD_COST_WEIGHT's; culture terms are per point of strength.
-const WOOD_WORK_HANDS_ON_WEIGHT: float = 0.5
-const WOOD_WORK_SELF_RELIANT_WEIGHT: float = 0.5
-const WOOD_WORK_PROUD_WEIGHT: float = 0.75
-# The side-work pull of a plan to cut on shares (as WOOD_PLAN_MAKE_WEIGHT for gathering).
-const WOOD_PLAN_WORK_WEIGHT: float = 2.0
-# A cutter's own reckoning of a helper (a score at or above WOOD_HANDS_ACCEPT_AT takes the hands): the rent its
-# part of the hand's day brings (after the compact's rate, at the price over base) against the cutter's own
-# day's output, per point of strength for values.
-const WOOD_HANDS_ACCEPT_AT: float = 0.0
-const WOOD_HANDS_RENT_WEIGHT: float = 1.0
-const WOOD_HANDS_ACQUISITIVE_WEIGHT: float = 0.5
-const WOOD_HANDS_SHARING_WEIGHT: float = 0.5
-const WOOD_HANDS_SHARED_VALUE_WEIGHT: float = 0.25
-const WOOD_HANDS_CLASH_WEIGHT: float = 0.25
-const WOOD_HANDS_VALUE_CAP: int = 3
-const WOOD_HANDS_GRIEVANCE_WEIGHT: float = 1.0
 
 # --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
 # "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps
@@ -1434,7 +1324,7 @@ const COMMUNITY_WOOD_DAYS: int = 30
 # "fuel_reserve_ahead" (TownFuel.get_reserve_ahead): from autumn the hearths' reserve that workshops
 # leave in store is the coming winter's expected shortfall, at most this many days of the hearths'
 # winter need: one cold season, the 90 days a family keeps for its own hearth (GIVE_KEEPS_FUEL_DAYS,
-# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" and "fuel_card_shows_holders" add no numbers.
+# MARKET_WANTS_FUEL_DAYS). "hearths_warm_in_part" adds no numbers.
 const FUEL_RESERVE_AHEAD_CAP_DAYS: float = 90.0
 
 # --- Winter options (WIN1, WinterOptions; docs/sprint/briefs/WIN1_winter_options.md) ---
@@ -1493,8 +1383,6 @@ const EFFORT_PREPARED_PLENTY: float = 1.5
 const PETITION_MIN_GAP_DAYS: int = 40
 const PETITION_MAX_OPEN: int = 2
 const PETITION_EXPIRY_DAYS: int = 30
-# LEAD5 (meta "neglect_lapses"): a relief petition left to lapse costs the family this much trust.
-const NEGLECT_REGARD_STEP: float = 1.0
 const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3
@@ -1694,7 +1582,7 @@ const ERRAND_ROUND_TRIPS_PER_DAY: Dictionary = {
 # water at all, the family carries less and the day is a short-water day. A well serves WELL_PEOPLE
 # comfortably (Sphere 2018: 250 people per well); past that each trip waits WELL_QUEUE_TILES of
 # effort for each further WELL_PEOPLE drawing on it. A bank has no queue: it is many tiles. A well is
-# a common work the player places (owner D6; brief: player only), of timber or stone like any
+# dug by the families it serves, or commissioned by the player, of timber or stone like any
 # communal building, and on a hill the dig takes WELL_HILL_WORK_FACTOR times the work. Path wear
 # keeps today's one water trip a day (ERRAND_ROUND_TRIPS_PER_DAY), so URB1a moves one variable.
 const WATER_LITRES_PER_PERSON: float = 15.0
@@ -1703,6 +1591,8 @@ const WATER_TIME_CAP: float = 0.25
 const WELL_PEOPLE: int = 250
 const WELL_QUEUE_TILES: float = 10.0
 const WELL_HILL_WORK_FACTOR: float = 2.0
+# Each month at most this many families, the longest walks first, look for ground to dig a well on.
+const WELL_SITERS_ASKED: int = 3
 # A family choosing a home site (HomeSites, "Water at hand") weighs each tile of straight distance to
 # drinking water by this much per daily trip: half the walk to work's weight, since it is a short
 # errand a child can share; a family of five then weighs water a little above its work.
@@ -2385,10 +2275,11 @@ const WAR_UNREST_OPENED: float = 40.0
 const WAR_UNREST_CRUSHED: float = 25.0
 const WAR_UNREST_FADES: float = 1.0
 const WAR_UNREST_RISES: float = 30.0
-# A nation of the player's own (OwnNation): the families it takes to found one; what a land held beyond the first
+# A nation of the player's own (OwnNation): the people it takes to found one, in all the player's towns together. It was
+# eight families in one town, and 16 of 24 sensible rulers had a kingdom before their third year (docs/M1_BALANCE.md, 13); what a land held beyond the first
 # pays the chest a month, and duty for each person in town, in food's worth; what settlers take with them; how
 # much more its own fighters weigh in its wars; and the people it counts for beside a great crown's.
-const OWN_NATION_FAMILIES: int = 8
+const OWN_NATION_PEOPLE: int = 150
 const OWN_LAND_INCOME: float = 60.0
 const OWN_DUTY_INCOME: float = 8.0
 # Its mint (NationMint): the coin struck a month against what families want, by law, and the most of the community's
@@ -3077,13 +2968,16 @@ const STALLS_KEEPS_DAYS: int = 1800
 const AIM_SETTLES: float = 2.0
 
 # --- What is said of a town (GoodName; docs/M1_BALANCE.md, section 13) -------------------------------------------
-# Out of 100. A new town is a rumour; at 30 nobody sets out for it, and each point above that is a fifth of a family a
-# year, so a middling town draws seven, about what every town drew before, and one people tell their children of twelve.
+# Out of 100. A new town is a rumour; at 35 nobody sets out for it, and each point above that is a quarter of a family a
+# year, so a middling town draws six or seven, about what every town drew before, and one people tell their children of
+# thirteen.
 const NAME_AT_FIRST: float = 45.0
 const NAME_BASE: float = 35.0
-const NAME_NOBODY_COMES: float = 30.0
-const NAME_FAMILIES_A_YEAR: float = 0.2
+const NAME_NOBODY_COMES: float = 35.0
+const NAME_FAMILIES_A_YEAR: float = 0.25
 const NAME_FULL_ROADS: float = 1.4
+# How a realm's draw grows with its towns: two draw a third more than one between them, sixteen three times as many.
+const NAME_REALM_REACH: float = 0.4
 # The part of the way it moves in a month toward what the town deserves: up slowly, down fast.
 const NAME_RISES: float = 0.08
 const NAME_FALLS: float = 0.33

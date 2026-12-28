@@ -21,7 +21,7 @@ static func look(city: City) -> Dictionary:
 	var tile: Vector2i = FamilyInitiative.search_site(city, Building.BUILDING_FARM, city.logistics.stockpile_tile, 0.0)
 	if tile.x >= 0:
 		var a_head: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population()))) / maxf(1.0, float(city.get_total_population()))
-		var brings: float = float(city.get_base_building_output_amount(Building.BUILDING_FARM)) * city.land.get_field_yield(tile, city.construction.get_size(Building.BUILDING_FARM))
+		var brings: float = float(city.get_base_building_output_amount(Building.BUILDING_FARM)) * city.land.get_fertility_at(tile, city.construction.get_size(Building.BUILDING_FARM))
 		found = {"tile": tile, "feeds": brings / a_head}
 	city._notes[KEPT] = [stamp, found]
 	return found

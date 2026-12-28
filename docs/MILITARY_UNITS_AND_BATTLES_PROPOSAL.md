@@ -397,7 +397,7 @@ Three militia with spears and shields hold against five raiders in 26 of 150 fig
 
 ## 17. M6 as Built: A Nation of Your Own (2026-12-24)
 
-- **`OwnNation`:** a town of eight families can found a nation and choose its coin's metal. A free town declares it; one under a crown must first beat the crown's garrison, or be punished.
+- **`OwnNation`:** 150 people, in all the player's towns together, can found a nation and choose its coin's metal. A free town declares it; one under a crown must first beat the crown's garrison, or be punished.
 - **Its laws are the player's,** the same ones other nations have, with the usual month's notice. Families welcome or resent each change by their values. This changes the first coin rule, that a player can't set nation policies: they still can't under another crown.
 - **Each year** it keeps the peace, settles open land, or makes war on a neighbour. The card says how each war looks with and without the town's fighters. The land it holds pays the chest, and neighbours can take it back.
 - **One seat:** with several towns in the nation, the founding one sets the laws and wars, and the others follow.

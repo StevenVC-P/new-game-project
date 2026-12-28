@@ -1,7 +1,7 @@
 class_name TownWater
 extends RefCounted
 
-# Water costs time (URB1a, behind the city meta "urb1_water", default off; brief:
+# Water costs time (URB1a; on in every whole world, WholeWorld.has_part, or by the city meta "urb1_water"; brief:
 # docs/sprint/briefs/URB1_urban_pressures.md). Every family fetches its water from the nearest
 # drinking water: a bank beside a river or lake (never the sea, which is salt) or a finished well.
 # Its daily round trips grow with its people (EconomyBalance, Water), and the walk there and back
@@ -11,18 +11,21 @@ extends RefCounted
 # reach, the family carries less and the day counts as short of water (Household.water_short_days;
 # URB1b will turn it into sickness). A family with no holding loses no output, only its own time.
 #
-# Wells are a common work the player places (owner D6): they shorten the walk of the families around
-# them, so where homes stand and where wells go is the decision. No population count enters: the
+# Wells shorten the walk of the families around them. Families whose water takes too much of their day dig one
+# themselves, one at a time in the town (dig_where_walks_are_long); the player may commission others sooner, or
+# where they would serve more homes. No population count enters: the
 # share comes from (home tile, people) and the route, so a later record standing for several
 # families gets the same answer. Shares are found once a day, O(households); a family's route effort
 # is kept with its errand and found again when the errand is (at most monthly, or on a new layout).
 
 const META: String = "urb1_water"
+# A comparison run's switch: families wait for the player to commission their wells.
+const NO_OWN_WELLS: String = "no_own_wells"
 # Kept on a family's water errand (TownErrands): the effort of its route, found once per route.
 const EFFORT_KEY: String = "water_effort"
 
 static func is_on(city: City) -> bool:
-	return city != null and city.has_meta(META)
+	return WholeWorld.has_part(city, META)
 
 static func is_well_type(building_type: String) -> bool:
 	return building_type == Building.BUILDING_WELL
@@ -85,6 +88,31 @@ static func will_draw_from(city: City, household: Household, tile: Vector2i) -> 
 	if now.x < 0:
 		return true
 	return (tile - home).length_squared() < (now - home).length_squared()
+
+# Each month (HouseholdMigration.open_month): the family with the longest walk to water that has open ground near
+# it sites a well there, and those who will draw from it dig it. One well at a time.
+static func dig_where_walks_are_long(city: City) -> void:
+	if not is_on(city) or city.has_meta(NO_OWN_WELLS) or not city.errands.has_map():
+		return
+	for project: ConstructionProject in city.construction.projects:
+		if is_well_type(project.building_type):
+			return
+	var tried: int = 0
+	for need: Dictionary in TownCommissions.get_well_needs(city):
+		if tried >= EconomyBalance.WELL_SITERS_ASKED:
+			return
+		tried += 1
+		var digger: Household = city.get_household_by_id(int(need["household"]))
+		var area: PackedByteArray = TownCommissions.get_area(city, TownCommissions.NEAR, digger.id)
+		var chosen: Dictionary = TownCommissions.choose_site(city, Building.BUILDING_WELL, area, TownCommissions.NEAR, TownCommissions.get_area_name(city, TownCommissions.NEAR, digger.id))
+		if (chosen["tile"] as Vector2i).x < 0:
+			continue
+		var project: ConstructionProject = city.construction.request_building(Building.BUILDING_WELL, chosen["tile"], ConstructionProject.REQUESTED_BY_TOWN, digger.id)
+		if project == null:
+			continue
+		project.site_note = str(chosen["note"])
+		FamilyInitiative.note(city, digger, "Began a well near its home: water took %d%% of its day" % roundi(digger.water_share * 100.0))
+		return
 
 # --- The day ---------------------------------------------------------------------------------------
 

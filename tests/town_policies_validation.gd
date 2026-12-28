@@ -130,7 +130,7 @@ func test_the_welcome_rule_answers_on_arrival() -> void:
 # A family can't tell a rule from a reply: the same effects either way.
 func test_a_rule_answer_is_the_players_answer() -> void:
 	var by_rule: City = hamlet([TownPetitions.RELIEF])
-	var by_player: City = hamlet([], ["fl1_newcomers_on_arrival"])
+	var by_player: City = hamlet()
 	var today: int = relief_day(10)
 	for city: City in [by_rule, by_player]:
 		in_danger(city.households[0])
@@ -424,7 +424,6 @@ func find_action(blocks: Array, matches: Callable) -> bool:
 # it too); and a stepper clicked there changes the rule through main.gd's actions.
 func test_the_council_card_opens_the_rules() -> void:
 	var main: Node2D = MainScript.new()
-	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = FOUNDING_SEED

@@ -69,6 +69,7 @@ func play(region_name: String, way: String) -> Dictionary:
 	NationTrade.meet_towns(city, world, region.centroid)
 	var places: Array[Dictionary] = [{"city": city, "position": region.centroid, "region": region.id}]
 	TownFront.advance_month(world, places, 0, 2)
+	city.realm["people"] = EconomyBalance.OWN_NATION_PEOPLE
 	OwnNation.declare(city, "iron")
 	TownFront.end_siege(city, true, true)
 	city.defense.end_raid()

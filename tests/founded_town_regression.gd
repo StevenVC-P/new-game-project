@@ -15,7 +15,8 @@ extends SceneTree
 #   went to hunting and the town lost one family, not three (docs/economic_foundations/S2_forests.md).
 #   20261116 was chosen by --probe as a founding that fails for the same reasons under S2's rules,
 #   until essentials came first (EssentialsFirst, 2026-12-24) and it came through its year unhungry;
-#   20261112 still fails, chosen the same way.
+#   20261112 failed until families dug wells and a short day warmed the hearths it could (2026-12-27);
+#   20261103 still fails, chosen the same way.
 # - Both: the state stays consistent (no negative stores, no work held by a family that is gone, no
 #   family at two workplaces, no empty family), and the failing town, saved in the middle of its decline and
 #   loaded, plays on exactly as the original (saves to a folder of this process's own, removed
@@ -29,7 +30,7 @@ const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
 # Chosen by --probe among the save and hunting tests' founding seeds as one that comes through its
 # year under the rules of 2026-11-02 (docs/AUTONOMOUS_OCCUPATIONS.md, sixth round).
 const VIABLE_SEED: int = 20261102
-const FAILING_SEED: int = 20261112
+const FAILING_SEED: int = 20261103
 const DAYS: int = 360
 # Between its families leaving (days 269, 299, 329 and 359 under S2's rules), mid-decline.
 const SAVE_DAY: int = 280
@@ -82,8 +83,6 @@ func run_all() -> void:
 func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary:
 	var main: Node2D = MainScript.new()
 	main.whole_world = whole_world
-	# Families lead in this town, as in every new town.
-	main.families_lead_by_default = true
 	main.use_authored_world = true
 	root.add_child(main)
 	main.rng.seed = seed
@@ -230,7 +229,7 @@ func test_failed_founding() -> void:
 	print("Failed founding after a year: " + describe(record))
 	_check((record["consistent"] as Array).is_empty(), "its state stays consistent all year: %s" % str((record["consistent"] as Array).slice(0, 3)))
 	var departures: Array = record["departures"]
-	_check(not departures.is_empty() and city.households.size() < EconomyBalance.FOUNDING_FAMILIES, "it loses founding families in its first year (%d families; departures %s)" % [city.households.size(), str(departures)])
+	_check(departures.size() >= 2, "it loses families in its first year (%d families; departures %s)" % [city.households.size(), str(departures)])
 	_check(int(record["short_days"]) >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS * 2, "the town goes hungry first: %d days short of food" % int(record["short_days"]))
 	_check(departures.all(func(d: Dictionary) -> bool: return int(d["short_days_before"]) >= HouseholdMigration.HARDSHIP_SHORTAGE_DAYS * 2), "every family that leaves does so after months of hunger, not before: %s" % str(departures))
 	_check(departures.all(func(d: Dictionary) -> bool: return int(d["day"]) > int(record["first_short_day"])), "and none before the stores first ran out (day %d)" % int(record["first_short_day"]))

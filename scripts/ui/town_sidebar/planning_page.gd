@@ -14,10 +14,7 @@ const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 # The town view's shortcut for each tool. It mirrors main.gd's handle_building_selection_key_event;
 # tests/town_sidebar_validation.gd presses each key and checks the tool it selects.
 const TOOL_KEYS: Dictionary = {
-	"house": "1", "farm": "2", "woodcutter": "3", "toolmaker": "4", "quarry": "5", "stonecutter": "6",
-	"brickworks": "7", "lime_kiln": "8", "mortar_yard": "9", "mason_yard": "0", "sculptor": "Q",
-	"carver": "W", "tileworks": "E", "paver_yard": "R", "storehouse": "T", "fisher": "Y",
-	"hunter": "U", "watch_post": "O", "herder": "H", "plot": "P", "clear_woods": "C", "protect_woods": "V", "till_land": "F",
+	"plot": "P", "clear_woods": "C", "protect_woods": "V", "till_land": "F",
 	"road": "G", "work_ground": "K", "residential": "N",
 }
 # The key that cycles the map's lenses (TownLenses), mirroring main.gd's KEY_Z; not a tool, so
@@ -43,7 +40,6 @@ static func build(context: Dictionary) -> Array:
 	if TownCommissions.is_on(city):
 		blocks.append_array(get_commission_blocks(city))
 
-	blocks.append_array(CommonFields.get_blocks(city))
 	blocks.append_array(CommonWoods.get_blocks(city))
 	blocks.append({"kind": "heading", "text": "Designate", "note": "where things may go"})
 	if city.influence.enabled:
@@ -91,9 +87,7 @@ static func build(context: Dictionary) -> Array:
 	blocks.append_array(get_project_blocks(city))
 
 	var keys: Array = []
-	# With commissions on no key picks up a building (main.gd); B lists the land tools.
-	var building_keys: String = "B lists the land tools; families build the rest" if TownCommissions.retires_placement(city) else "1-0, Q-R, T, Y, U, O, H choose a building (B opens the catalog)"
-	for line: String in [building_keys, "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses; I switches the town's rules"]:
+	for line: String in ["B lists the land tools; families build the rest", "P home plot, G road, C clear woods, F till land" + (", K work ground, N residential land" if city.influence.enabled else ""), "Click the map to place; roads and areas take two clicks", "Esc or right click stops placing and clears a selection", "M calls the militia, L shows families, Tab changes page", LENS_KEY + " shows the land's lenses in turn: soil, water, woods, stone & clay, pasture (Esc for the plain map)","Space pauses"]:
 		keys.append({"kind": "text", "text": line, "muted": true})
 	blocks.append({"kind": "gap", "size": 6.0})
 	blocks.append({"kind": "expander", "id": "planning_keys", "title": "Keyboard shortcuts", "blocks": keys})
@@ -211,8 +205,7 @@ static func get_tool_row(city: City, id: String, display_name: String, tool: Str
 	var cost: Dictionary = EconomyBalance.get_build_cost(id, city.construction.resolve_material(id, ConstructionProject.REQUESTED_BY_PLAYER, ""))
 	var ready: bool = city.construction.can_supply(cost)
 	var row: Dictionary = {"kind": "row", "label": display_name, "value": cost_text(cost), "tone": SP.TONE_GOOD if ready else SP.TONE_CAUTION, "action": {"action": "select_tool", "tool": id}, "selected": placing and tool == id}
-	# Where families build for themselves the numbers set the clock's speed.
-	if TOOL_KEYS.has(id) and not (city.influence.enabled and str(TOOL_KEYS[id]).is_valid_int()):
+	if TOOL_KEYS.has(id):
 		row["key"] = TOOL_KEYS[id]
 	return row
 

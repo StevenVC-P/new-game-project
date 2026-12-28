@@ -14,7 +14,6 @@ signal save_requested(slot_name: String)
 signal resume_requested
 signal quit_to_start_requested
 signal quit_requested
-signal families_lead_chosen(on: bool)
 signal auto_pause_chosen(on: bool)
 signal town_renamed(new_name: String)
 # A button was pressed (for its sound), and a volume moved (TownSound.VOLUMES).
@@ -31,7 +30,7 @@ const TELLING_SIZE: Vector2 = Vector2(760.0, 620.0)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
-# The town in hand, for the Your town page: {"name", "families_lead", "auto_pause"}; empty before founding.
+# The town in hand, for the Your town page: {"name", "auto_pause"}; empty before founding.
 var town_rules: Dictionary = {}
 # RealmTelling.tell, as the menu was opened.
 var telling: Array[Dictionary] = []
@@ -254,8 +253,7 @@ func show_sound(back: Callable) -> void:
 		content.add_child(slider)
 	add_button("Back", back).grab_focus()
 
-# The town's name, and how the game treats its decisions. Families lead in every town. The builder mode is
-# retired (docs/archive/BUILDER_DIRECTION.md); a town saved under it can switch to families leading here.
+# The town's name, and how the game treats its decisions.
 func show_town_rules() -> void:
 	open_page(BACKDROP_IN_GAME, show_pause)
 	add_title(String(town_rules["name"]))
@@ -267,12 +265,9 @@ func show_town_rules() -> void:
 	rename.disabled = true
 	name_field.text_changed.connect(func(text: String) -> void: rename.disabled = text.strip_edges() == "" or text.strip_edges() == String(town_rules["name"]))
 	name_field.text_submitted.connect(func(text: String) -> void: town_renamed.emit(text))
-	if not bool(town_rules["families_lead"]):
-		add_button("Let families lead", func() -> void: families_lead_chosen.emit(true))
-		add_note("This town was founded under older rules, in which you placed every workplace. Families lead every town now, and once switched this town stays that way.")
 	var pausing: bool = bool(town_rules.get("auto_pause", true))
 	add_button(("[x] " if pausing else "[  ] ") + "Pause when a family brings a petition or the council sits", func() -> void: auto_pause_chosen.emit(not pausing))
-	add_note("Unanswered petitions lapse after a month. Each petition's card says what that costs: a family may move on or think less of the town's leaders, or may simply go on as it would have.")
+	add_note("Unanswered petitions lapse after a month. The family goes on as it would have.")
 	add_button("Back", show_pause).grab_focus()
 
 func show_save() -> void:

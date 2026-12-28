@@ -370,7 +370,6 @@ func test_in_the_game() -> void:
 		root.size = window
 		var main: Node2D = MainScript.new()
 		# Families lead in this town, as in every new town.
-		main.families_lead_by_default = true
 		main.use_authored_world = true
 		root.add_child(main)
 		main.rng.seed = FOUNDING_SEED

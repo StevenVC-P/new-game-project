@@ -108,22 +108,14 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	layout_footer()
 	queue_redraw()
 
-# The pages this town shows: a town under the retired builder rules has no community page, since its families
-# make no choices the player guides (docs/archive/BUILDER_DIRECTION.md, owner decision 5), unless it has a
-# compact: then the page holds only the tax and what the community gives back (docs/TAX_AND_RELEASE.md).
+# The pages this town shows: trade is one of them once there is anyone to trade with by road.
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")
-	if city == null or city.influence.enabled or city.social.enabled or TownCompact.is_set(city):
-		if city != null and (NationCoin.is_on(city) or not SisterTowns.get_towns(city).is_empty() or WagonTrain.is_on(city)):
-			var with_trade: Array[Dictionary] = TABS.duplicate()
-			with_trade.append(TRADE_ENTRY)
-			return with_trade
+	if city == null or not (NationCoin.is_on(city) or not SisterTowns.get_towns(city).is_empty() or WagonTrain.is_on(city)):
 		return TABS
-	var tabs: Array[Dictionary] = []
-	for entry: Dictionary in TABS:
-		if entry["id"] != TAB_COMMUNITY:
-			tabs.append(entry)
-	return tabs
+	var with_trade: Array[Dictionary] = TABS.duplicate()
+	with_trade.append(TRADE_ENTRY)
+	return with_trade
 
 func show_tab(id: String) -> void:
 	if context.get("city") != null:

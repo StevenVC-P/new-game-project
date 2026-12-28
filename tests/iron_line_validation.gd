@@ -462,7 +462,8 @@ func test_a_played_town_is_deterministic() -> void:
 # before C3b) from Reference.make() with IronLine.META set, Reference.play() and the capture below.
 # Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
 # And again the same day: shared water, woods and pasture are settled before anyone works (City.open_work).
-const C3A_REFERENCE_MD5: String = "20180bd04ff034f487a5fde39443111b"
+# Pinned anew 2026-12-27: saves no longer hold the removed wood plans and farming year; play is the same (checked apart).
+const C3A_REFERENCE_MD5: String = "c8512394afb80c8b986dd4a21860547d"
 # A mine on the ore's north-west corner and a collier's hearth by the woods, on the reference land.
 const MINE_SITE: Vector2i = Vector2i(40, 4)
 const COLLIER_SITE: Vector2i = Vector2i(43, 12)
@@ -482,8 +483,6 @@ func test_c3b_off_plays_as_before() -> void:
 	(saved["fields"] as Dictionary).erase("wagon_train")
 	_check((saved["fields"]["common_woods"] as Dictionary).is_empty(), "and the woods have no rule")
 	(saved["fields"] as Dictionary).erase("common_woods")
-	_check((saved["fields"]["common_fields"] as Dictionary).is_empty(), "nor have the fields")
-	(saved["fields"] as Dictionary).erase("common_fields")
 	_check((saved["fields"]["town_orders"] as Dictionary).is_empty(), "nor has the town ordered anything")
 	(saved["fields"] as Dictionary).erase("town_orders")
 	for key: String in ["steward", "carried_names", "realm"]:

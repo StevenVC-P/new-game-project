@@ -69,8 +69,6 @@ var local_map: Array = []
 var food_mix: Dictionary = {}
 var food_spoil_owed: float = 0.0
 var food_spoiled: int = 0
-# Grain left standing when winter came (TownHarvest, sprint S11).
-var crop_lost: int = 0
 # Meat from flocks culled each autumn (TownLand, sprint S14).
 var meat_culled: int = 0
 var buildings: Array[Building] = []
@@ -153,8 +151,6 @@ var laws: Dictionary = {}
 var makes_do: bool = false
 # What the town has raised to last (GreatWorks), {} when off.
 var works: Dictionary = {}
-# The town's way with its fields (CommonFields).
-var common_fields: Dictionary = {}
 # What the year has come to so far, and the years told (YearTale): empty while it is off.
 var year_tale: Dictionary = {}
 var iron_line: Dictionary = {}
@@ -227,7 +223,7 @@ var founders_values: Dictionary = {}
 # Commissioned commons (TownCommissions, C2; docs/COMMISSIONING_BRIEF.md): the player names a common
 # work and an area, a family sites it, builders raise it. The commissions open and lately closed
 # (plain records), the next id, and the town's switch (off by default, so a save from before it loads
-# with it off; the meta "c2_commissions" or the "--commissions" founding flag sets it).
+# with it off; WholeWorld or the meta "c2_commissions" sets it).
 var commissions: Array = []
 var next_commission_id: int = 1
 var commissions_enabled: bool = false
@@ -1269,8 +1265,6 @@ func meet_neighbours() -> void:
 	WagonTrain.advance_day(self)
 	NationPolicy.advance_day(self)
 	NationTrade.advance_day(self)
-	FamilyCarts.advance_day(self)
-	NeighboursCart.advance_day(self)
 	TownCredit.advance_day(self)
 	SisterTowns.advance_day(self)
 	defense.advance_day()
@@ -1697,8 +1691,6 @@ func skips_work_today(household_id: int) -> bool:
 	# Spring planting, where the town's rule for its woods asks it.
 	if not common_woods.is_empty() and CommonWoods.is_planting(self, household):
 		return true
-	if not common_fields.is_empty() and CommonFields.is_carting(self, household):
-		return true
 	if not should_skip_for_food_shortage():
 		return false
 	if not HouseholdEconomy.is_on(self):
@@ -1748,9 +1740,6 @@ func apply_building_production(building: Building):
 		output_amount = IronLine.self_supply(self, building, output_amount)
 	if output_amount > 0 and iron_on and IronLine.is_toolmaker(building):
 		output_amount = IronLine.work_iron(self, building, output_amount)
-	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
-	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):
-		output_amount = TownHarvest.take(self, building, output_amount)
 	if output_amount > 0:
 		# Tier 0 buildings produce the same goods as their tier 1 counterpart, at a lower rate.
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})
@@ -1920,8 +1909,6 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 	family_output *= land.get_output_factor(building)
 	# Ploughs, boats, carts and the rest of the town's gear (ProductLines; 1 off).
 	family_output *= ProductLines.get_gear_factor(self, building)
-	# One of the family away with its cart (FamilyCarts).
-	family_output *= FamilyCarts.get_hands_left(self, household)
 	# No one wears itself out over what no one will take (1 with the living market off).
 	family_output *= FamilyMarket.get_glut_pace(self, building)
 	# Families it feeds for their work (HiredHands; 1 off).
@@ -1940,12 +1927,10 @@ func get_work_time_factor(building: Building) -> float:
 	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
-	# Hunger (FoodSearch): the half day a family short of food gives to finding some.
-	var search: float = FoodSearch.get_share_of(self, building.assigned_household_id)
-	# And the half day a family works for another's food (HiredHands).
-	search += HiredHands.get_share_of(self, building.assigned_household_id)
+	# The half day a family works for another's food (HiredHands).
+	var hired: float = HiredHands.get_share_of(self, building.assigned_household_id)
 	# And what the town's laws ask of everyone's time (TownLaws).
-	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - search)
+	return maxf(0.0, TownLaws.get_factor(self, "work") - logistics.get_travel_share(building) - spare - secondary - water - hired)
 
 # Balance outputs assume a two-adult family; a family with one working adult works at half.
 # Workplaces without a household (starter neutral workers) work at full rate.

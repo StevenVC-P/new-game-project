@@ -5,7 +5,7 @@ extends RefCounted
 # back for winter and what it does with the wood it holds, in the Community page's Shared resources in both
 # modes. A lead card says where homes' wood came from and who holds it (always shown, it is the reading);
 # under one expander each option is a card with its state tag, what it does, what it costs now, and whether
-# it is working or misfiring, and its switch. Every word comes from WinterOptions (and FamilyWood) readings;
+# it is working or misfiring, and its switch. Every word comes from WinterOptions readings;
 # nothing here decides anything. Clicks answer through main.gd's set_winter_option, give_wood and
 # show_winter_stores.
 
@@ -45,9 +45,6 @@ static func get_lead_card(city: City, open: int, on: int) -> Dictionary:
 		lines.append("No month's warmth has been read yet: the first month of cold will show where homes' wood comes from.")
 	lines.append(WinterOptions.get_holders_line(city))
 	var muted: Array = []
-	var plan_line: String = FamilyWood.get_plan_line(city)
-	if plan_line != "":
-		muted.append(plan_line)
 	var cold: int = WinterOptions.count_cold_now(city)
 	var tone: String = SP.TONE_ALERT if cold > 0 else ""
 	if cold > 0:

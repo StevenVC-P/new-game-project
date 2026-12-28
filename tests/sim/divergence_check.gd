@@ -842,11 +842,7 @@ static func act_as_player(city: City, day: int, policy: String, state: Dictionar
 # and food is asked for in any season it doesn't.
 # The town's woods (CommonWoods), with a meta: woods_coppice or woods_plant sets that rule when the card
 # first warns; breakers are talked to if they'd listen and fined if not. With woods_lax they are let pass.
-# And its fields (CommonFields), with a meta: fields_beans or fields_muck, when the card first warns.
 static func mind_the_woods(city: City, state: Dictionary) -> void:
-	if (city.has_meta("fields_beans") or city.has_meta("fields_muck")) and CommonFields.get_rule(city) == CommonFields.GRAIN and not CommonFields.get_cards(city).is_empty():
-		CommonFields.set_rule(city, CommonFields.MUCK if city.has_meta("fields_muck") else CommonFields.BEANS)
-		note_act(state, "fields_rule")
 	if not city.has_meta("woods_coppice") and not city.has_meta("woods_plant"):
 		return
 	if city.common_woods.has("caught"):

@@ -20,8 +20,9 @@ const HOME: Vector2i = Vector2i(10, 5)
 # paying wants with none offered raise it). With family_market off the TOOLR pins
 # (tool_reserve_validation) hold.
 const PINS: Dictionary = {
-	"family_market": "c4da0f1b4fcd8ae039fbad341a47eb78",
-	"family_market,market_work,market_worth": "f2b1e1227734c2b8fbf02e3b9c8bc0b6",
+	# Pinned anew 2026-12-27: saves no longer hold the farming year's fields; play is the same (checked apart).
+	"family_market": "b21ffdd3db1eaffadaa01277d6e8c7d1",
+	"family_market,market_work,market_worth": "62626f58522aea88e3e27470ebb49ffa",
 }
 
 var failure_count: int = 0

@@ -84,8 +84,6 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines.append("Content")
 	if household.humbled_months > 0:
 		lines.append("Humbled: it had to take from the common stores")
-	if household.wood_plan != "" and household.wood_plan != FamilyWood.HAVE:
-		lines.append(FamilyWood.get_family_line(city, household))
 	if HouseholdEffort.is_on(city) and household.effort_note != "":
 		lines.append(household.effort_note)
 	var muted: Array = []
@@ -171,9 +169,6 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 	if household.work_review_note != "" and household.work_review_note != household.initiative_note:
 		lines.append("Its work (%s): %s" % [SidebarOverviewPage.days_ago(today - household.work_review_note_day), household.work_review_note])
 	if HouseholdEconomy.is_on(city):
-		var search: String = FoodSearch.describe(city, household)
-		if search != "":
-			lines.append(search)
 		var hired: String = HiredHands.describe(city, household)
 		if hired != "":
 			lines.append(hired)
@@ -216,8 +211,6 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
-	if household.wood_plan == FamilyWood.HAVE:
-		lines.append(FamilyWood.get_family_line(city, household))
 	lines.append_array(WinterOptions.get_home_lines(city, household))
 	if TownRelease.is_on(city):
 		var stance: String = TownRelease.get_stance(city, household)

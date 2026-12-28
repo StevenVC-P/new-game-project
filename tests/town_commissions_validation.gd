@@ -413,15 +413,13 @@ func test_builders_go_to_the_commission_first() -> void:
 			_check(own.crew_household_ids == [builder.id] and commons.crew_household_ids.is_empty(), "off, the queue's order holds: the farm gets its builder: %s %s / %s %s; builder %d aw %d; queue %s" % [str(own.crew_household_ids), own.blocked_reason, str(commons.crew_household_ids), commons.blocked_reason, builder.id, builder.assigned_workers, str(city.construction.projects.map(func(p: ConstructionProject) -> String: return "%s:%d" % [p.building_type, p.claimant_household_id]))])
 
 # Brief C2, "What happens to direct placement": with the switch on the Planning page has no rows for the
-# storehouse, watch post, well and hall and no "Commission a building" expander; roads stay. Off, or with
-# the comparison meta c2_direct_placement, they are as before.
+# storehouse, watch post, well and hall and no "Commission a building" expander; roads stay. Off, they
+# are as before.
 func test_direct_placement_retires_with_the_switch() -> void:
-	for arm: String in ["on", "off", "direct"]:
+	for arm: String in ["on", "off"]:
 		var city: City = town(arm != "off")
 		city.set_meta(TownWater.META, true)
 		city.set_meta("pol1a_policies", true)
-		if arm == "direct":
-			city.set_meta(TownCommissions.DIRECT_PLACEMENT_META, true)
 		days(city, 2)
 		var blocks: Array = SidebarPlanningPage.build({"city": city, "tool": "", "placing": false})
 		var retired: bool = arm == "on"

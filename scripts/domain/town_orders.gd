@@ -248,7 +248,7 @@ static func add_specialty_term(city: City, goods: Array, terms: Array) -> void:
 	if is_ordered(city, good) and goods.has(good) and get_pull(city, false) > 0.0:
 		FamilyInitiative.add(terms, EconomyBalance.ORDER_WEIGHT * get_pull(city, false), "the town has promised to buy " + name_good(good))
 
-# How much of "the town has enough of that" still counts, as OutsideDemand.get_enough_part.
+# How much of "the town has enough of that" still counts, for a family weighing work and a maker pacing itself.
 static func get_enough_part(city: City, occupation: String, own: Building) -> float:
 	var good: String = str(get_order(city).get("good", ""))
 	return 1.0 - get_pull(city, own != null and BuildingTiers.get_base_type(own.type) == occupation) if is_ordered(city, good) and is_maker(city, occupation, good) else 1.0

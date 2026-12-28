@@ -329,7 +329,6 @@ const ACTS: Dictionary = {
 	"sister_none": ["stopped sending anything to your other towns", "stopped sending anything to your other towns"],
 	"speaker": ["named a Speaker", "named %d Speakers"],
 	"woods_rule": ["set a rule for the woods", "set rules for the woods"],
-	"fields_rule": ["set a rule for the fields", "set rules for the fields"],
 }
 
 static func describe_acts(tally: Dictionary) -> Array[String]:

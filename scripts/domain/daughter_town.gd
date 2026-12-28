@@ -209,6 +209,7 @@ static func settle(parent: City, leader: Household, town: City) -> bool:
 	town.settlement.record("founded_from", "%d families of %s founded the town" % [party.size(), parent.name])
 	TownSteward.appoint(town, town.households[0])
 	Realm.join(town, parent)
+	GoodName.begin_from(town, parent)
 	if parent.global_site.x >= 0 and town.global_site.x >= 0:
 		SisterTowns.change_deal(parent, SisterTowns.get_key(town), {"how": SisterTowns.SHARE, "what": SisterTowns.NEEDS})
 	return true

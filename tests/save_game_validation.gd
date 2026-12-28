@@ -45,12 +45,11 @@ func run_all() -> void:
 	quit()
 
 func test_town_round_trip_plays_on_identically() -> void:
-	# The builder town a plain founding makes, the founding window's default (the Shared compact,
-	# which turns on giving back, the draw stances and working to need), and a town where families
-	# lead: each saves different state, and only a play-on compare catches what a save missed.
-	await round_trip("builder", {})
+	# The town a plain founding makes, and one under the founding window's default (the Shared compact,
+	# which turns on giving back, the draw stances and working to need):
+	# each saves different state, and only a play-on compare catches what a save missed.
+	await round_trip("plain", {})
 	await round_trip("compact", {"pending_founding_compact": EconomyBalance.DEFAULT_COMPACT_PRESET}, true)
-	await round_trip("families lead", {"families_lead_by_default": true})
 
 func round_trip(label: String, settings: Dictionary, hold_back: bool = false) -> void:
 	var main_settings: Dictionary = {"use_authored_world": true}
@@ -98,7 +97,7 @@ func round_trip(label: String, settings: Dictionary, hold_back: bool = false) ->
 # The game lives its days a few parts a frame (main.live_days). Two games from one save, one living whole days and one
 # in slivers with its panel and map on screen, have to end the same, and a save in the middle of a day finishes it first.
 func test_days_in_parts_are_the_same_days() -> void:
-	var original: Node2D = await make_main({"use_authored_world": true, "families_lead_by_default": true})
+	var original: Node2D = await make_main({"use_authored_world": true})
 	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
 	for _day in range(DAYS_BEFORE_SAVE):
 		original.run_simulation_day()
@@ -263,7 +262,7 @@ func test_app_menus() -> void:
 # starting land when loaded, around what already stands; a town whose player cleared the land keeps
 # it cleared.
 func test_older_saves_get_starting_land() -> void:
-	var original: Node2D = await make_main({"use_authored_world": true, "families_lead_by_default": true})
+	var original: Node2D = await make_main({"use_authored_world": true})
 	await found_town(original, original.world_map_data.find_region_by_name("Meander Plains"))
 	var town_index: int = original.get_player_city_index()
 	var town: City = original.cities[town_index]

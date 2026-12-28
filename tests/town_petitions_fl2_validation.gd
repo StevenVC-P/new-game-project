@@ -3,7 +3,7 @@ extends SceneTree
 # Petitions FL2 (TownPetitions, docs/FAMILIES_LEAD_PLAY.md, owner decisions 9b and 10): non-urgent
 # petitions (work, land, calling, a settler turned back) wait for the season's council and open with
 # it, up to PETITION_COUNCIL_MAX on the same day, while relief and newcomers still come as they arise;
-# a calling's card shows what the town would lose; the metas fl1_petition_pacing and no_calling_cost
+# a calling's card shows what the town would lose; the meta no_calling_cost
 # restore FL1; and what waits for the council survives a save.
 
 const ConstructionTest = preload("res://tests/town_construction_validation.gd")
@@ -21,7 +21,6 @@ func run_all() -> void:
 	test_non_urgent_petitions_wait_for_the_council()
 	test_the_council_brings_them_together()
 	test_urgent_petitions_still_come_between_councils()
-	test_fl1_pacing_restores_the_drip()
 	test_the_calling_card_shows_its_cost_in_food()
 	test_the_calling_card_shows_its_cost_in_wood()
 	test_the_cost_counts_an_upgrade_under_way()
@@ -50,8 +49,6 @@ func town() -> City:
 	city.influence.enabled = true
 	city.social.set_enabled(true)
 	city.set_meta("economy_no_proficiency_effects", true)
-	# FL2's newcomers, who ask on arrival (FL3 has them wait for the council: tests/fl3_newcomers_validation.gd).
-	city.set_meta("fl1_newcomers_on_arrival", true)
 	city.resources["wood"] = 500
 	city.resources["tools"] = 200
 	TownCompact.set_preset(city, "shared")
@@ -134,18 +131,6 @@ func test_urgent_petitions_still_come_between_councils() -> void:
 		today += 1
 	day(city, today)
 	_check(city.petitions.any(func(r: Dictionary) -> bool: return str(r["kind"]) == TownPetitions.RELIEF and int(r["household"]) == hungry.id), "relief opens as it arises, the council's batch counting toward neither gap nor cap: %s" % str(kinds(city)))
-	city.petition_last_day = -1
-	TownPetitions.on_arrival(city, city.households[4])
-	_check(kinds(city).has(TownPetitions.NEWCOMER), "and so does a newcomer: %s" % str(kinds(city)))
-
-func test_fl1_pacing_restores_the_drip() -> void:
-	var city: City = crowded_town(["fl1_petition_pacing"])
-	day(city, TownPetitions.MONTH_DAY)
-	_check(kinds(city) == [TownPetitions.WORK], "with fl1_petition_pacing the month's scan opens one at once: %s" % str(kinds(city)))
-	TownPetitions.on_settler_blocked(city)
-	_check(not city.petition_recent.has(TownPetitions.SETTLER_BLOCKED_KEY), "a settler doesn't wait for a council")
-	day(city, SUMMER_COUNCIL_DAY)
-	_check(city.petitions.size() <= 1 and not city.petitions.any(func(r: Dictionary) -> bool: return bool(r.get("council", false))), "and the council brings none: %s" % str(kinds(city)))
 
 # A six-family town where three families farm: the hand computation of what the town would lose if
 # the first left its farm for a carver's shop.

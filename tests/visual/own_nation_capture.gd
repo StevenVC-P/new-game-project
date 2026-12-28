@@ -43,7 +43,8 @@ func run() -> void:
 		main.run_simulation_day()
 	print("[OWN] families %d, bar '%s', nation %s" % [town.households.size(), OwnNation.get_bar(town), town.nation.get("name", "none")])
 	# A town this young has too few families: neighbours are copied in to stand for a grown one.
-	while town.households.size() < EconomyBalance.OWN_NATION_FAMILIES:
+	town.realm["people"] = EconomyBalance.OWN_NATION_PEOPLE
+	while town.households.size() < 8:
 		var more: Household = GameState.restore_city(str_to_var(var_to_str(GameState.capture_city(town)))).households[0]
 		more.id = 9000 + town.households.size()
 		town.households.append(more)

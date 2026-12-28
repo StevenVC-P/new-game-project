@@ -362,8 +362,8 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what
 	# it sees around it (others already at the work, plenty in store, its own wood) it still weighs.
 	var reads_town: bool = not FocusedAppeal.is_gathering_view(city)
-	# How far "the town has enough of that" still counts, when other towns would buy it (1 when off).
-	var outside: float = OutsideDemand.get_enough_part(city, occupation) * TownOrders.get_enough_part(city, occupation, own)
+	# How far "the town has enough of that" still counts, when the town has promised to buy it (1 when it has not).
+	var outside: float = TownOrders.get_enough_part(city, occupation, own)
 	var enough: float = outside * get_crowding(city)
 	match activity:
 		TownInfluence.ACTIVITY_FOOD:
@@ -398,9 +398,6 @@ static func get_work_desire(city: City, household: Household, occupation: String
 			var plenty: float = get_wood_plenty(city, household)
 			if plenty > 0.0:
 				add(terms, -WOOD_PLENTY_WEIGHT * plenty, WOOD_PLENTY_REASON)
-			# WOOD2: a family short of its own winter wood has its own reason to cut.
-			if FamilyWood.is_on(city):
-				FamilyWood.add_own_cut_term(city, household, terms)
 		TownInfluence.ACTIVITY_TOOLS:
 			var producers: int = count_producers(city, activity) - (1 if own != null and get_activity(own.type) == activity else 0)
 			var priced: bool = FamilyMarket.reads_price(city, activity)
@@ -486,12 +483,6 @@ static func get_work_desire(city: City, household: Household, occupation: String
 		var land: float = LAND_WEIGHT * (city.get_base_building_output_amount(occupation) * reach / get_best_output(city, activity) - 1.0)
 		if land <= -0.2:
 			add(terms, land, LAND_REASONS[reach_kind] if reach < 0.75 else "it yields less than other ways of getting " + GoodsNeedBucketHelper.get_good_display_name(activity).to_lower())
-	# Good farmland draws families to the plough, and thin land turns them from it (TownLand.GOOD_LAND).
-	if occupation == Building.BUILDING_FARM and city.has_meta(TownLand.GOOD_LAND) and not city.local_map.is_empty():
-		var gives: float = get_field_prospect(city, household, own)
-		if absf(gives - 1.0) >= 0.1:
-			add(terms, LAND_WEIGHT * (gives - 1.0), "the land here is rich" if gives > 1.0 else "the land open to it is thin")
-	OutsideDemand.add_term(city, occupation, reach, 1.0 - level, terms)
 	TownOrders.add_term(city, occupation, own, 1.0 - level, terms)
 	TownMasters.add_term(city, household, occupation, terms)
 	TownTenure.add_term(city, household, occupation, own, terms)
@@ -610,8 +601,7 @@ static func get_season_days(city: City, building_type: String) -> float:
 	var base: String = BuildingTiers.get_base_type(building_type)
 	var yields: Array[float] = []
 	if base == Building.BUILDING_FARM:
-		# Under the farming year (S11) a grain field's food arrives at harvest.
-		yields = EconomyBalance.FARM_HARVEST_YIELD if TownHarvest.is_on(city) and building_type == Building.BUILDING_FARM else EconomyBalance.FARM_SEASON_YIELD
+		yields = EconomyBalance.FARM_SEASON_YIELD
 	elif base == Building.BUILDING_HUNTER:
 		yields = EconomyBalance.HUNT_SEASON_YIELD
 	if yields.is_empty():
@@ -632,14 +622,6 @@ static func get_food_relief(city: City, household: Household, occupation: String
 	var own_hand: String = BuildingTiers.get_hand_work_type(occupation)
 	var own: float = city.get_base_building_output_amount(own_hand) * reach * get_season_days(city, own_hand) * HouseholdEconomy.get_output_factor(city, household, occupation)
 	return clampf(own / best, 0.0, 1.0)
-
-# What the field a family has, or the best it would find, gives against the usual one (1 with none open).
-static func get_field_prospect(city: City, household: Household, own: Building) -> float:
-	if own != null and TownLogistics.is_field(own):
-		return city.land.get_field_yield(own.tile, own.size)
-	var hand_work: String = BuildingTiers.get_hand_work_type(Building.BUILDING_FARM)
-	var site: Vector2i = choose_site(city, household, hand_work)
-	return city.land.get_field_yield(site, city.construction.get_size(hand_work)) if site.x >= 0 else 1.0
 
 # The most a proper workplace of any trade makes of a good on the best land.
 static func get_best_output(city: City, good: String) -> float:
@@ -1000,10 +982,6 @@ static func get_waiting_risk(city: City, activity: String) -> float:
 				risk += 0.5
 			return risk
 		TownInfluence.ACTIVITY_WOOD:
-			# WOOD2 (meta "wood_reckoning"): the families' own gaps no plan closes, not the whole store,
-			# which read no risk while woodcutters held the wood and the hearths went cold.
-			if FamilyWood.is_on(city) and FamilyWood.has_plans(city):
-				return FamilyWood.get_waiting_risk(city)
 			# Little wood in store, or less than the hearths will burn this coming season (TownFuel).
 			var wood: float = float(int(city.resources["wood"]))
 			return 0.75 if wood < 20.0 or wood < TownFuel.get_need_over(city, FUEL_RISK_DAYS) else 0.0
@@ -1291,7 +1269,7 @@ static func search_site(city: City, building_type: String, anchor: Vector2i, pul
 			score -= LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
 		elif is_field:
 			# A field is worth its soil (S12): tired land counts against a site as thin land does.
-			score -= LAND_SITE_TILES * (city.land.get_field_yield(origin, size) - 1.0)
+			score -= LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
 		if score < best_score:
 			best = origin
 			best_score = score

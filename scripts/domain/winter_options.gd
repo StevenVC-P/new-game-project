@@ -40,8 +40,7 @@ const PAUSED: String = "paused"
 const NO_WOODS: String = "no_woods"
 const OTHER_WORK: String = "other_work"
 const STORE_SHORT: String = "store_short"
-# WOOD4 (meta "wood_reckoning"): "no woods within reach" no longer stands for a family with no home or no
-# work to give side time from; each has its own reason.
+# A family with no home, or no work to give side time from, has its own reason: not "no woods within reach".
 const NO_HOME: String = "no_home"
 const NO_SIDE_TIME: String = "no_side_time"
 
@@ -249,12 +248,11 @@ static func read_warmth(city: City) -> void:
 	get_tally(city)["homes"] = homes
 
 static func get_cold_reason(city: City, household: Household) -> String:
-	if FamilyWood.is_on(city):
-		if city.logistics.has_map() and household.residence_building_id < 0:
-			return NO_HOME
-		var holding: Building = FamilyInitiative.get_holding(city, household)
-		if (holding == null or household.labor_capacity <= 0 or city.has_meta("economy_no_secondary")) and not is_woodcutting_home(city, household):
-			return NO_SIDE_TIME
+	if city.logistics.has_map() and household.residence_building_id < 0:
+		return NO_HOME
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if (holding == null or household.labor_capacity <= 0 or city.has_meta("economy_no_secondary")) and not is_woodcutting_home(city, household):
+		return NO_SIDE_TIME
 	if HouseholdEconomy.get_woods_land(city, household) <= 0.0:
 		return NO_WOODS
 	if household.secondary_activity != TownInfluence.ACTIVITY_WOOD and not is_woodcutting_home(city, household):
@@ -548,20 +546,12 @@ static func get_warmth_summary(city: City) -> Dictionary:
 	return {"own": own, "store": store, "reasons": reasons}
 
 const COLD_ANSWERS: Dictionary = {
-	NO_WOODS: "no woods within reach of home (mark woods to fell, or homes nearer them)",
+	NO_WOODS: "no woods within reach of home (keep the woods near homes, back a woodcutter to bring wood in, or trade for it)",
 	OTHER_WORK: "it chose other side work this month (an appeal for wood, or the priority, could draw it)",
 	STORE_SHORT: "the community's wood ran short (the wood rate or the release, a woodcutter, an option here, or a gift)",
 	NO_HOME: "it has no home to gather from (a home first)",
 	NO_SIDE_TIME: "it has no work of its own to give side time to wood from (work of its own first, or the community's wood)",
 }
-
-# What answers a cold home's reason. Under "wood_reckoning" the no-woods answer no longer says to mark woods
-# to fell: marking woods near homes speeds their loss, and keeping them blocked gathering until WOOD4's fix.
-# What works: woods kept near homes, a woodcutter backed to bring wood in, or trade for it.
-static func get_cold_answer(city: City, reason: String) -> String:
-	if reason == NO_WOODS and FamilyWood.is_on(city):
-		return "no woods within reach of home (keep the woods near homes, back a woodcutter to bring wood in, or trade for it)"
-	return str(COLD_ANSWERS[reason])
 
 # "Last month homes burned ... Cold homes: ..." as one line, and a single cold home named with its reason.
 static func get_town_warmth_lines(city: City) -> Array[String]:
@@ -577,7 +567,7 @@ static func get_town_warmth_lines(city: City) -> Array[String]:
 		var household: Household = city.get_household_by_id(int(cold_ids[0]))
 		for reason: String in (summary["reasons"] as Dictionary).keys():
 			if household != null:
-				lines.append("%s went cold: %s." % [city.get_household_label(household.id), get_cold_answer(city, reason)])
+				lines.append("%s went cold: %s." % [city.get_household_label(household.id), COLD_ANSWERS[reason]])
 	return lines
 
 # "The community holds %d wood; families hold %d (woodcutters %d)." (a compact only).
@@ -606,7 +596,7 @@ static func get_home_lines(city: City, household: Household) -> Array[String]:
 	lines.append("%sWoods near home: %s. Side work: %s." % [burned, near, side])
 	var reason: String = get_cold_reason(city, household) if household.cold_today else (str(home[2]) if not home.is_empty() else "")
 	if reason != "":
-		lines.append("%s: %s." % ["Cold now" if household.cold_today else "Went cold last month", get_cold_answer(city, reason)])
+		lines.append("%s: %s." % ["Cold now" if household.cold_today else "Went cold last month", COLD_ANSWERS[reason]])
 	return lines
 
 # The Give firewood row: what a gift is, what the store holds, and how the town took the gifts.

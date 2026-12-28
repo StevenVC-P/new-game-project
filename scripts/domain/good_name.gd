@@ -80,7 +80,19 @@ static func advance_month(city: City) -> void:
 # works that draw or keep people off do so here too.
 static func get_a_year(city: City) -> float:
 	var a_year: float = maxf(0.0, get_said(city) - EconomyBalance.NAME_NOBODY_COMES) * EconomyBalance.NAME_FAMILIES_A_YEAR
-	return a_year * TownLaws.get_factor(city, "arrivals") * (EconomyBalance.NAME_FULL_ROADS if WorldTowns.are_roads_full(city) else 1.0)
+	return a_year * get_share(city) * TownLaws.get_factor(city, "arrivals") * (EconomyBalance.NAME_FULL_ROADS if WorldTowns.are_roads_full(city) else 1.0)
+
+# The people on the roads here are the same people, whichever of the player's towns they hear of. A realm of many towns is
+# known farther off, but not many times as far, so ten small towns don't draw what one great name would ten times over.
+static func get_share(city: City) -> float:
+	var towns: float = maxf(1.0, int(city.realm.get("towns", 1)))
+	return pow(towns, EconomyBalance.NAME_REALM_REACH) / towns
+
+# A town founded from another: it is half known by the town its people left, and nobody has set out for it yet.
+static func begin_from(town: City, parent: City) -> void:
+	if is_on(town) and is_on(parent):
+		town.record[KEY]["said"] = lerpf(EconomyBalance.NAME_AT_FIRST, get_said(parent), 0.5)
+		town.resources["regional_migrant_families"] = 0
 
 # For what draws people to a town's quarters: 1 for a middling name.
 static func get_factor(city: City) -> float:
@@ -105,6 +117,8 @@ static func get_blocks(city: City) -> Array:
 	reasons.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	var a_year: int = roundi(get_a_year(city))
 	var words: Array[String] = ["%s set out for it in a year." % ("No family would" if a_year == 0 else "About one family would" if a_year == 1 else "About %d families would" % a_year)]
+	if int(city.realm.get("towns", 1)) > 1:
+		words.append("Your %d towns share those who are looking for a place." % int(city.realm["towns"]))
 	if not reasons.is_empty() and float(reasons[0][1]) > 0.0:
 		words.append("Most for it: %s." % reasons[0][0])
 	if not reasons.is_empty() and float(reasons[-1][1]) < 0.0:

@@ -16,7 +16,8 @@ const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 # Re-pinned at 34462da + TOOL0b (one shared strip list, SprintAddedFields): the old pin 1dc5b0e5ff4f8d958ced4b1bd210fe3d passed at 34462da; stripping a superset of fields changes the hash, not the town.
 # Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
 # And again the same day: shared water, woods and pasture are settled before anyone works, so the screen can't be first to ask.
-const REFERENCE_MD5: String = "233c71a298f7a64bf04776f3760efbef"
+# Pinned anew 2026-12-27: saves no longer hold the removed wood plans and farming year; play is the same (checked apart).
+const REFERENCE_MD5: String = "a146d841268732f53e993b53bb38681c"
 const DAYS: int = 240
 
 static func make() -> City:

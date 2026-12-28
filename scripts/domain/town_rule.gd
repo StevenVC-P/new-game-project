@@ -15,23 +15,23 @@ extends RefCounted
 # "welcome": who is let in: "all", "fed" (30 days of food, or open ground that would feed them), "kin" (fed, and shares the
 # town's ways).
 # "give": relief petitions: "all", "spare", "". "callings": "all", "covered" (while others cover its work).
-# "call": how the families' stores are called on, "food_call" for food. "woods", "fields", "breakers".
+# "call": how the families' stores are called on, "food_call" for food. "woods", "breakers".
 # "trade": carts to the neighbours: "needs" for what is short, "plenty" sells what is spare for coin too, "" none;
 # "wagons". "food_days": the food it wants in hand; below "buy_below" it buys. "works": commissioned in turn.
 # "drill"; "fight": calls the militia; "toll"; "speaker". "failing": the answer when crops fail (TownWeather).
-# "demands": what an angry town is told (TownMood). "tenure": who owns the workshops, else it follows from the rest.
+# "demands": what an angry town is told (TownMood). "restrained": false takes without a thought for trust. "tenure": who owns the workshops, else it follows from the rest.
 const MIDDLE: Dictionary = {"load": "mixed", "compact": "shared", "grants": "none", "ask": true, "keep": true, "welcome": "fed", "give": "spare", "callings": "covered", "call": "buy", "food_call": "ask",
-	"woods": "coppice", "fields": "beans", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save", "demands": "grant"}
+	"woods": "coppice", "breakers": "talk", "trade": "needs", "wagons": true, "food_days": 90, "buy_below": 30, "works": ["storehouse"], "wisdoms": ["endure_together"], "failing": "save", "demands": "grant"}
 
 const QUESTIONS: Dictionary = {
 	# Who owns what's made?
 	"own": {
 		"family": {"compact": "private", "grants": "none", "give": "", "call": "buy", "food_call": ""},
-		"common": {"compact": "communal", "grants": "equal", "relief": true, "give": "all", "fields": "muck"},
+		"common": {"compact": "communal", "grants": "equal", "relief": true, "give": "all"},
 	},
 	# Who decides?
 	"decide": {
-		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "fields": "", "failing": "leave", "wisdoms": ["respect_what_others_build"]},
+		"families": {"ask": false, "keep": false, "callings": "all", "call": "", "food_call": "", "woods": "", "failing": "leave", "wisdoms": ["respect_what_others_build"]},
 		"office": {"callings": "", "demands": "refuse", "call": "levy", "food_call": "levy", "breakers": "fine", "hold": 0.5, "toll": 0.1, "wisdoms": ["prepare_for_hard_times"]},
 	},
 	# Who belongs?
@@ -184,7 +184,7 @@ static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Cal
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return []
 	var style: Dictionary = keep_word(city, own_style)
-	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, mind_the_fields, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
 	if day % 28 == 0:
 		parts.append(trade)
 	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
@@ -310,15 +310,23 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 	var how: String = str(style.get("welcome", ""))
 	if how == "all":
 		return true
-	if get_food_days(city) < 30.0 or int(city.resources.get("households_considering_departure", 0)) > 0:
+	if get_food_days(city) < 30.0:
 		return false
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
 	if newcomer == null:
 		return false
 	# A town that doesn't feed itself still has room for a family that would, if stores last until its first harvest.
-	if not feeds_all(city) and (get_food_days(city) < DAYS_TO_HARVEST or OpenFields.feeds(city, newcomer) <= newcomer.total_population):
+	if not feeds_all(city) and (OpenFields.feeds(city, newcomer) <= newcomer.total_population or not lasts_to_harvest(city, newcomer)):
 		return false
 	return how == "fed" or (keeps_creed(city, newcomer) if how == "creed" else shares_ways(city, newcomer))
+
+# Whether the stores cover what the town's own work falls short by, and all the newcomers eat, until their first
+# harvest. Asking for that many days of everyone's food instead refused 114 families in six games of eight years whose own
+# fields would have fed them, in towns where hardly anyone was hungry (docs/M1_BALANCE.md, section 14).
+static func lasts_to_harvest(city: City, newcomer: Household) -> bool:
+	var short: float = get_eating(city) * maxf(0.0, 1.0 - FamilyInitiative.get_food_ratio(city))
+	var guests: float = float(city.get_food_consumption_for_population(newcomer.total_population))
+	return float(int(city.resources.get("food", 0))) >= (short + guests) * DAYS_TO_HARVEST
 
 # As the card says (TownPetitions.get_table_line): what stands in store hides a town that can't feed itself.
 static func feeds_all(city: City) -> bool:
@@ -344,7 +352,7 @@ static func shares_ways(city: City, newcomer: Household) -> bool:
 
 static func sit_in_council(city: City, style: Dictionary, note: Callable) -> void:
 	if style.has("hold") and TownCompact.is_set(city):
-		var target: float = float(style["hold"]) if city.council_season == 2 else (1.0 if city.council_season == 0 else TownRelease.get_release(city))
+		var target: float = float(style["hold"]) if city.council_season == 2 else (1.0 if city.council_season == 0 and bool(style.get("restrained", true)) else TownRelease.get_release(city))
 		var steps: int = roundi((target - TownRelease.get_release(city)) / EconomyBalance.RELEASE_STEP)
 		if steps != 0:
 			TownRelease.change_release(city, steps)
@@ -439,13 +447,6 @@ static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> voi
 		CommonWoods.set_rule(city, str(style["woods"]))
 		note.call("woods_rule")
 
-# The rule for the fields, when the town first warns of them (the metas fields_beans and fields_muck, before the style).
-static func mind_the_fields(city: City, style: Dictionary, note: Callable) -> void:
-	var rule: String = CommonFields.MUCK if city.has_meta("fields_muck") else (CommonFields.BEANS if city.has_meta("fields_beans") else str(style["fields"]))
-	if rule != "" and CommonFields.get_rule(city) == CommonFields.GRAIN and not CommonFields.get_cards(city).is_empty():
-		CommonFields.set_rule(city, rule)
-		note.call("fields_rule")
-
 # When the crops fail: everyone out, the rites, or each family for itself. Rites the store can't pay for aren't held.
 static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> void:
 	if not TownWeather.can_answer(city):
@@ -533,11 +534,16 @@ static func get_call(city: City, style: Dictionary, good: String) -> String:
 	var how: String = str(style.get("food_call" if good == "food" else "call", ""))
 	if good == "" or how == "":
 		return ""
+	if how == CommonCall.LEVY and not bool(style.get("restrained", true)):
+		return how if int(CommonCall.get_forecast(city, good, how)["units"]) > 0 else ""
 	# No sensible ruler levies a town that is already grumbling over it.
 	if how == CommonCall.LEVY and TownMood.get_stage(city) > TownMood.CALM:
 		how = CommonCall.ASK if good == "food" else CommonCall.BUY
 	# Nor takes what most would give for the asking: a levy costs trust, and trust is what brings families here (GoodName).
 	if how == CommonCall.LEVY and int(CommonCall.get_forecast(city, good, CommonCall.ASK)["units"]) >= ceili(CommonCall.get_want(city, good) * EconomyBalance.LEADER_ASK_ENOUGH):
+		how = CommonCall.ASK
+	# Nor levies twice in a year what nobody starves for: each one costs more trust than the last, and the card says so.
+	if how == CommonCall.LEVY and good != "food" and CommonCall.count_calls(city, CommonCall.LEVY) > 0:
 		how = CommonCall.ASK
 	if how == CommonCall.BUY and int(CommonCall.get_forecast(city, good, how)["units"]) <= 0:
 		how = CommonCall.ASK

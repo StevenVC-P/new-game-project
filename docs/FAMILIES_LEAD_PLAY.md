@@ -83,7 +83,7 @@ Not in FL1: the founding culture choice, the chronicle, new common works, new in
 
 ## What FL1 built
 
-- **Families lead by default again** (`main.gd`, `families_lead_by_default`; `-- --builder` for the builder). Town rules offers both, and a setting for auto-pause. *(Since 2026-12-12 Town rules offers families leading only; `--builder` is for development and tests.)*
+- **Families lead by default again** (`main.gd`, `families_lead_by_default`; `-- --builder` for the builder). Town rules offers both, and a setting for auto-pause. *(Since 2026-12-12 Town rules offers families leading only; `--builder` went on 2026-12-27.)*
 - **Petitions** (`TownPetitions`), six kinds. The first four were proposed; a smoke run showed a well-led town got none in two years, because relief, work and land arise only in trouble. Two everyday kinds were added, so a town doing well still brings decisions:
 
 | Kind | Arises when | Answers |
