@@ -65,7 +65,7 @@ $Lines = @()
 if (Test-Path -LiteralPath $Summary) { $Lines = @(Get-Content -LiteralPath $Summary -Encoding utf8 | Select-Object -Skip 1) }
 $Result.summary = $Summary
 $Result.total = $Lines.Count
-$Bad = @($Lines | Where-Object { $_ -match '^(FAIL|TIMEOUT)\s' })
+$Bad = @($Lines | Where-Object { $_ -match '^(FAIL|TIMEOUT|ERRORS)\s' })
 $Result.passed = $Lines.Count - $Bad.Count
 foreach ($Line in $Bad) {
 	$Parts = $Line -split '\s+', 4

@@ -19,7 +19,7 @@ param(
 # Runs one Godot script, waits for a slot under the owner's four-process limit, writes the whole
 # log to a file (piping Godot's household log stalls it on Windows), and prints only a digest:
 # exit code, time, errors and warnings with their script lines, lines matching -Filter, and the tail.
-# Exits with Godot's exit code (124 on timeout, 3 when Godot can't be found).
+# Exits with Godot's exit code (124 on timeout, 3 when Godot can't be found, 4 when it exited 0 over script errors).
 #   .\scripts\dev\godot_run.ps1 tests/home_ladder_validation.gd
 #   .\scripts\dev\godot_run.ps1 tests/sim/divergence_check.gd -ScriptArgs "--environments=forested --starts=1 --years=1" -Filter '^\[DIV\] (SUM|INV|REPEAT)'
 
@@ -59,6 +59,9 @@ $null = $Process.Handle  # without it, ExitCode reads as null after the process 
 $Finished = $Process.WaitForExit($TimeoutSeconds * 1000)
 $Code = 124
 if ($Finished) { $Code = $Process.ExitCode } else { Stop-ProcessTree $Process.Id }
+# A script error ends the function it is in and nothing else, so a run can exit 0 over hundreds of them.
+$ScriptErrors = $Finished -and $Code -eq 0 -and [bool](Select-String -LiteralPath "$Log.err" -Pattern "^SCRIPT ERROR" -Quiet)
+if ($ScriptErrors) { $Code = 4 }
 $Seconds = [int]$Timer.Elapsed.TotalSeconds
 $Commit = (& git -c safe.directory=* -C $ProjectRoot rev-parse --short HEAD 2>$null)
 
@@ -75,7 +78,7 @@ if ($Json) {
 	$Result["digest"] = $Digest
 	$Result | ConvertTo-Json -Depth 6
 } else {
-	$State = if (-not $Finished) { "TIMEOUT" } elseif ($Code -eq 0) { "ok" } else { "FAILED" }
+	$State = if (-not $Finished) { "TIMEOUT" } elseif ($Code -eq 0) { "ok" } elseif ($ScriptErrors) { "SCRIPT ERRORS" } else { "FAILED" }
 	Write-Host "RUN $ResPath $State (exit $Code) in ${Seconds}s at $Commit; log $Log"
 	& python @DigestArgs
 }

@@ -18,6 +18,7 @@ func _init() -> void:
 
 const TESTS: Array[String] = [
 	"test_off_offers_nothing",
+	"test_no_two_share_a_name",
 	"test_every_input_can_be_had",
 	"test_every_good_has_a_use",
 	"test_every_trade_is_whole",
@@ -67,6 +68,24 @@ func town(on: bool = true) -> City:
 	if on:
 		ProductLines.turn_on(city)
 	return city
+
+# Several systems keep their own table in City.product_lines, each under its KEY. On 2026-12-28 a new one took the name taken
+# towns use, and every town was treated as conquered.
+func test_no_two_share_a_name() -> bool:
+	var keys: Dictionary = {}
+	for file: String in DirAccess.get_files_at("res://scripts/domain"):
+		if not file.ends_with(".gd"):
+			continue
+		var text: String = FileAccess.get_file_as_string("res://scripts/domain/" + file)
+		if not text.contains("product_lines[KEY]") and not text.contains("get_table(city, KEY)") and not text.contains("product_lines.get(KEY"):
+			continue
+		var found: RegExMatch = RegEx.create_from_string("(?m)^const KEY: String = \"([a-z_]+)\"").search(text)
+		if found == null:
+			continue
+		_check(not keys.has(found.get_string(1)), "%s and %s both keep their table under \"%s\"" % [file, keys.get(found.get_string(1), ""), found.get_string(1)])
+		keys[found.get_string(1)] = file
+	_check(keys.has("beliefs") and keys.has("lived") and keys.has("great"), "the tables are found: %s" % [keys])
+	return true
 
 func test_off_offers_nothing() -> bool:
 	var city: City = town(false)

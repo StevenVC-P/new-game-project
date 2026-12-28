@@ -12,10 +12,10 @@ extends RefCounted
 # - Couples who found homes, and the people who come, lean to what the town lives by (lean).
 # - A belief that more than half the families come to hold is told of in the town's story, and so is its loss.
 #
-# Kept in City.product_lines["lived"]: {"common": {belief: day it became common}}.
+# Kept in City.product_lines["beliefs"]: {"common": {belief: day it became common}}.
 
 const PART: String = "lived_by"
-const KEY: String = "lived"
+const KEY: String = "beliefs"
 
 static func is_on(city: City) -> bool:
 	return WholeWorld.has_part(city, PART) and ProductLines.is_on(city)

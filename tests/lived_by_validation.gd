@@ -162,6 +162,7 @@ func test_saves_and_off() -> bool:
 	live(city, 6)
 	var again: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	_check(var_to_str(again.product_lines) == var_to_str(city.product_lines), "it saves whole")
+	_check(not TakenTown.is_lived(city), "and the town isn't taken for a conquered one")
 	var bare: City = town()
 	bare.remove_meta(LivedBy.PART)
 	live(bare, 120)
