@@ -23,15 +23,16 @@ const MEANS: Dictionary = {
 }
 const TIPPED: Dictionary = {"help": "days of help", "long_days": "long days on homes", "improve": "better workplaces", "work": "changes of work", "secondary": "days of other work"}
 
-# Worked out once a day: the card is redrawn far more often. The panel's alone, so it is not part of any town.
-static var _heard: Dictionary = {}
+# Worked out once a day and kept in the town's notes: the card is redrawn far more often.
+const HEARD: String = "council_heard"
 
 # [{"priority", "for": [families], "against": [families], "reason" (of the first for it), "backing"}], the most wanted
 # first, without what the town puts first now.
 static func get_voices(city: City) -> Array:
-	var state: Array = [city.get_instance_id(), city.construction.day, city.influence.priority, city.households.size()]
-	if _heard.get("state", []) == state:
-		return _heard["voices"]
+	var state: Array = [city.construction.day, city.influence.priority, city.households.size()]
+	var heard: Dictionary = city._notes.get(HEARD, {})
+	if heard.get("state", []) == state:
+		return heard["voices"]
 	var voices: Array = []
 	for priority: String in CommunityPriority.ALL:
 		if priority == city.influence.priority:
@@ -60,8 +61,8 @@ static func get_voices(city: City) -> Array:
 		if not (voice["for"] as Array).is_empty():
 			voices.append(voice)
 	voices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["strength"]) > float(b["strength"]) if a["strength"] != b["strength"] else str(a["priority"]) < str(b["priority"]))
-	_heard = {"state": state, "voices": voices.slice(0, MOST)}
-	return _heard["voices"]
+	city._notes[HEARD] = {"state": state, "voices": voices.slice(0, MOST)}
+	return city._notes[HEARD]["voices"]
 
 static func get_lines(city: City) -> Array[String]:
 	var lines: Array[String] = []
