@@ -16,7 +16,8 @@ const SprintAddedFields = preload("res://tests/support/sprint_added_fields.gd")
 # TOOL0b (34462da): the pin passed there and is unchanged; its list equalled the shared one.
 # Pinned anew 2026-12-27: town-wide sums settle once a day (9ad6bcc) and paths once a week (08f3b07), for speed.
 # And again the same day: shared water, woods and pasture are settled before anyone works, so the screen can't be first to ask.
-const REFERENCE_MD5: String = "129012ac8c56a32fa61f6c456d4df15c"
+# Pinned anew 2026-12-27: saves no longer hold the removed wood plans and farming year; play is the same (checked apart).
+const REFERENCE_MD5: String = "7c95939b5a3b019b3bd854a58206939e"
 const DAYS: int = 240
 
 static func profile(calling: String) -> Dictionary:

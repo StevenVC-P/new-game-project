@@ -1013,14 +1013,10 @@ static func get_fuel_card(city: City) -> Dictionary:
 		add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
 	return make_card(88 if cold > 0 else 58, SP.TONE_ALERT if cold > 0 else SP.TONE_CAUTION, FUEL_COLD_TITLE if cold > 0 else FUEL_SHORT_TITLE, lines, buttons)
 
-# WIN1c and WOOD2 slice 3 on the fuel card: where homes' wood came from and why homes went cold, how
-# families plan to close their wood gaps (wood_reckoning only), and a pointer to the Winter stores options
+# WIN1c on the fuel card: where homes' wood came from and why homes went cold, and a pointer to the Winter stores options
 # when one is open while hearths are cold or one that is on is costing.
 static func add_winter_lines(city: City, lines: Array, buttons: Array) -> void:
 	lines.append_array(WinterOptions.get_town_warmth_lines(city))
-	var plans: String = FamilyWood.get_plan_line(city)
-	if plans != "":
-		lines.append(plans)
 	var pointer: Dictionary = WinterOptions.get_pointer(city)
 	if not pointer.is_empty():
 		lines.append(str(pointer["text"]))

@@ -225,7 +225,7 @@ func get_output_factor(building: Building) -> float:
 	var base: String = BuildingTiers.get_base_type(building.type)
 	var factor: float = 1.0
 	if TownLogistics.is_field(building):
-		factor *= (EconomyBalance.FARM_GROWTH_YIELD if TownHarvest.is_on(city) and TownHarvest.is_grain_field(building) else EconomyBalance.FARM_SEASON_YIELD)[season]
+		factor *= EconomyBalance.FARM_SEASON_YIELD[season]
 		# The soil under it (S12).
 		factor *= get_fertility_at(building.tile, building.size)
 		if season == SEASON_SPRING and is_waterlogged(building):

@@ -84,8 +84,6 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines.append("Content")
 	if household.humbled_months > 0:
 		lines.append("Humbled: it had to take from the common stores")
-	if household.wood_plan != "" and household.wood_plan != FamilyWood.HAVE:
-		lines.append(FamilyWood.get_family_line(city, household))
 	if HouseholdEffort.is_on(city) and household.effort_note != "":
 		lines.append(household.effort_note)
 	var muted: Array = []
@@ -213,8 +211,6 @@ static func get_detail_lines(city: City, household: Household) -> Array:
 		defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
-	if household.wood_plan == FamilyWood.HAVE:
-		lines.append(FamilyWood.get_family_line(city, household))
 	lines.append_array(WinterOptions.get_home_lines(city, household))
 	if TownRelease.is_on(city):
 		var stance: String = TownRelease.get_stance(city, household)

@@ -465,11 +465,7 @@ static func get_market_card(city: City) -> Dictionary:
 	for good: String in goods:
 		var deal: Dictionary = city.market_last[good]
 		var line: String = "%s (%d traded)" % [describe_rate(float(deal["price"]), GoodsNeedBucketHelper.get_good_display_name(good).to_lower()), int(deal["units"])]
-		if good == "wood" and FamilyWood.is_on(city):
-			line += " (%d families want wood)" % FamilyWood.count_wanting(city)
 		lines.append(line)
-	if FamilyWood.is_on(city) and not city.market_last.has("wood") and FamilyWood.count_wanting(city) > 0:
-		lines.append("%d families want wood." % FamilyWood.count_wanting(city))
 	if lines.is_empty():
 		lines.append("Nothing changed hands at the last market day.")
 	if NationCoin.is_on(city):

@@ -41,16 +41,6 @@ const FARM_FOOD_PER_DAY: float = 4.0
 # founded in spring (map luck 32/48); 0.7/1.0/1.6/0.7 with founding stores of 300 still lost 3 of 20
 # sensible openings; 0.8/1.0/1.4/0.8 keeps the year's shape and the towns.
 const FARM_SEASON_YIELD: Array[float] = [0.8, 1.0, 1.4, 0.8]
-# The farming year as sowing and harvest (sprint S11; TownHarvest), behind the comparison switch
-# "farming_year" until the owner decides (docs/phase2/OPEN_QUESTIONS.md): a grain field grows its
-# crop through spring and summer (FARM_GROWTH_YIELD, the year's total unchanged), its family brings
-# it in through autumn at HARVEST_PER_WORKER_DAY for each working adult, by its skill, and what still
-# stands at winter is lost. In forecasts the grain arrives at harvest (FARM_HARVEST_YIELD). Judged
-# before any comparison: a proper farm's year, 1,440, needs 16 a day over autumn's 90 days; two
-# skilled hands bring in 24, two novices (60%) about 14.
-const FARM_GROWTH_YIELD: Array[float] = [2.0, 2.0, 0.0, 0.0]
-const FARM_HARVEST_YIELD: Array[float] = [0.0, 0.0, 4.0, 0.0]
-const HARVEST_PER_WORKER_DAY: float = 12.0
 # Soil (sprint S12; TownLand): each field tile's fertility, 1 when the land is new to the plough,
 # tires while a family crops it (SOIL_TIRING_PER_YEAR of what it has) and recovers toward 1 always
 # (SOIL_RECOVERY_PER_YEAR of what it lacks), so cropped without rest it settles near
@@ -1286,24 +1276,10 @@ const PRICE_REVIEW_HIGH: float = 2.0
 const PRICE_LIVE_DAYS: int = 90
 const PROSPEROUS_WEALTH_SHARE: float = 2.0
 
-# --- A family's own wood: make, buy or draw (WOOD2, city meta "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD2_scarcity_value.md) ---
-# Each way to close a family's wood gap is a scored term list in the range of the side-work weights
-# (0.5 to 1.5). The cost of a way is in food, as a multiple of wood's base price (so a way that costs a
-# unit of wood's worth scores -WOOD_COST_WEIGHT); gathering at its side-work cost is the old flat
-# SECONDARY_COST at that same ratio (WOOD_MAKE_COST_WEIGHT). Culture terms are per point of strength.
-const WOOD_COST_WEIGHT: float = 1.0
-const WOOD_MAKE_COST_WEIGHT: float = 1.5
-# A draw on the community's store may not cover the gap: at worst this much against it.
-const WOOD_DRAW_SHORT_WEIGHT: float = 1.5
-const WOOD_HANDS_ON_WEIGHT: float = 0.5
-const WOOD_COMMON_STORES_WEIGHT: float = 0.5
-const WOOD_COIN_MINDED_WEIGHT: float = 0.5
-const WOOD_HOARDER_DRAW_WEIGHT: float = 0.75
-const WOOD_PROUD_DRAW_WEIGHT: float = 1.5
-# Planning horizon (WOOD2c, owner 2026-12-03): a family plans its wood over 1, 3, 6 or 12 months, by its
-# values (FamilyWood.get_horizon_months). The horizon replaces the old need-to-winter's-end and the thrifty
-# pad on it. Each strength point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one
-# in WOOD_HORIZON_SHORT pulls it shorter; the net picks the step, so a family with neither plans a season.
+# --- How far ahead a family plans (FamilyWood; owner 2026-12-03) ---
+# A family plans over 1, 3, 6 or 12 months, by its values (FamilyWood.get_horizon_months). Each strength
+# point of a value in WOOD_HORIZON_LONG pulls the horizon longer, each point of one in WOOD_HORIZON_SHORT
+# pulls it shorter; the net picks the step, so a family with neither plans a season.
 const WOOD_HORIZON_MONTHS: Array[int] = [1, 3, 6, 12]
 const WOOD_HORIZON_NEUTRAL_STEP: int = 1
 const WOOD_HORIZON_LONG: Dictionary = {
@@ -1318,50 +1294,9 @@ const WOOD_HORIZON_SHORT: Dictionary = {
 	"hopeful": "it expects things to turn out",
 	"wanderlust": "it may not stay",
 }
-# Surplus beyond its planned need (WOOD2c): each month a sharing family gives this share of the surplus,
-# a point of strength, to kin and neighbours whose hearths are short; a common-stores family gives the same
-# share to the community's store. Acquisitive families only sell (get_offers).
-const WOOD_SHARE_SURPLUS_PER_STRENGTH: float = 0.1
-# Side work: a family whose plan is to gather gives it up to this much extra pull, by the share of
-# its need the gap is. Taking up woodcutting (get_work_desire): "it is short wood and could cut its own".
-const WOOD_PLAN_MAKE_WEIGHT: float = 2.0
-const WOOD_OWN_CUT_WEIGHT: float = 2.0
-# The town's honest reading of wood (FamilyInitiative.get_waiting_risk under the meta): families'
-# gaps no plan closes, as a share of the town's need to winter's end. Under WOOD_UNCLOSED_MIN_SHARE
-# the town reads no risk; from WOOD_UNCLOSED_FULL_SHARE up, WOOD_UNCLOSED_RISK (the top of
-# get_waiting_risk's range); between, in proportion.
-const WOOD_UNCLOSED_MIN_SHARE: float = 0.05
-const WOOD_UNCLOSED_FULL_SHARE: float = 0.5
-const WOOD_UNCLOSED_RISK: float = 1.5
-# The market's price for wood under the meta is the base price times sqrt(demand / supply) with no
-# floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price the market will
-# write, so a buyer's food budget never divides by zero.
+# The market's price has no floor or ceiling (owner, 2026-12-03). This is not a floor: it is the least price
+# the market will write, so a buyer's food budget never divides by zero.
 const WOOD_PRICE_EPSILON: float = 0.01
-
-# --- Work for wood (WOOD4 S2-S3, city meta "work_for_wood", needs "wood_reckoning"; FamilyWood; docs/sprint/briefs/WOOD4_work_for_wood.md) ---
-# A cutter's camp takes at most this many helpers (game convention: a cutter and two helpers). Not tuned to a
-# target: WOOD4's S0 readings found it likely to bind (4.6 slots against 13.4 cold families in winter).
-const WOOD_HANDS_PER_CAMP: int = 2
-# A family asks at most this many camps, nearest first.
-const WOOD_CAMPS_ASKED: int = 3
-# The family's score for cutting on shares, in the range of the other ways' terms: its cost per wood against
-# base is WOOD_COST_WEIGHT's; culture terms are per point of strength.
-const WOOD_WORK_HANDS_ON_WEIGHT: float = 0.5
-const WOOD_WORK_SELF_RELIANT_WEIGHT: float = 0.5
-const WOOD_WORK_PROUD_WEIGHT: float = 0.75
-# The side-work pull of a plan to cut on shares (as WOOD_PLAN_MAKE_WEIGHT for gathering).
-const WOOD_PLAN_WORK_WEIGHT: float = 2.0
-# A cutter's own reckoning of a helper (a score at or above WOOD_HANDS_ACCEPT_AT takes the hands): the rent its
-# part of the hand's day brings (after the compact's rate, at the price over base) against the cutter's own
-# day's output, per point of strength for values.
-const WOOD_HANDS_ACCEPT_AT: float = 0.0
-const WOOD_HANDS_RENT_WEIGHT: float = 1.0
-const WOOD_HANDS_ACQUISITIVE_WEIGHT: float = 0.5
-const WOOD_HANDS_SHARING_WEIGHT: float = 0.5
-const WOOD_HANDS_SHARED_VALUE_WEIGHT: float = 0.25
-const WOOD_HANDS_CLASH_WEIGHT: float = 0.25
-const WOOD_HANDS_VALUE_CAP: int = 3
-const WOOD_HANDS_GRIEVANCE_WEIGHT: float = 1.0
 
 # --- Goods reach the work that needs them (TOOLS2, behind metas, the first on by default: SprintDefaults; docs/sprint/briefs/TOOLS1_tool_collapse.md) ---
 # "upkeep_tools_reach": while the community's tools are below the protected reserve, a family keeps

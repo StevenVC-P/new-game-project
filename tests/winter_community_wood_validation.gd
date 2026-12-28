@@ -112,7 +112,7 @@ func test_selling_limits() -> void:
 	_check(TownMarket.community_sells_wood(broke, sorted(broke)) == 0, "families with no food of their own buy nothing")
 	# No trade for a payment that rounds to nothing: a price under half a food a unit, one unit wanted.
 	var cheap: City = town(5000)
-	cheap.set_meta(FamilyWood.META, true)
+	cheap.set_meta(FamilyMarket.META, true)
 	cheap.market_prices["wood"] = 0.01
 	for household: Household in cheap.households:
 		TownLedger.set_share(household, "food", 3000)
@@ -121,20 +121,20 @@ func test_selling_limits() -> void:
 	for household: Household in cheap.households:
 		cheap_paid += 3000 - TownLedger.get_share(household, "food")
 	_check(cheap_sold == 0 or cheap_paid > 0, "wood is never sold for no food at all (%d wood for %d food)" % [cheap_sold, cheap_paid])
-	# Without the reckoning the price is the market's capped price; with it, uncapped.
+	# Without the family market the price is capped; with it, uncapped.
 	var capped: City = town(5000)
 	var price: float = TownMarket.get_sell_price(capped, 10, 1)
-	_check(is_equal_approx(price, TownMarket.get_price(capped, "wood")), "without wood_reckoning the community sells at the market's last price")
+	_check(is_equal_approx(price, TownMarket.get_price(capped, "wood")), "without family_market the community sells at the market's last price")
 	var reckoned: City = town(5000)
-	reckoned.set_meta(FamilyWood.META, true)
-	if FamilyWood.is_on(reckoned):
+	reckoned.set_meta(FamilyMarket.META, true)
+	if FamilyMarket.is_on(reckoned):
 		var scarce: float = TownMarket.get_sell_price(reckoned, 100, 1)
-		_check(scarce > TownMarket.get_base_price("wood") * EconomyBalance.MARKET_PRICE_MAX, "under wood_reckoning the community's price is uncapped: %.2f against a cap of %.2f" % [scarce, TownMarket.get_base_price("wood") * EconomyBalance.MARKET_PRICE_MAX])
+		_check(scarce > TownMarket.get_base_price("wood") * EconomyBalance.MARKET_PRICE_MAX, "under family_market the community's price is uncapped: %.2f against a cap of %.2f" % [scarce, TownMarket.get_base_price("wood") * EconomyBalance.MARKET_PRICE_MAX])
 		reckoned.market_last["wood"] = {"units": 1, "price": 3.0, "food": 3}
 		reckoned.market_prices["wood"] = 3.0
 		_check(is_equal_approx(TownMarket.get_sell_price(reckoned, 100, 1), 3.0), "and when the families' market cleared wood this month it sells at that price")
 	else:
-		_check(false, "the reckoning should be on in the test town")
+		_check(false, "the family market should be on in the test town")
 
 func test_buying_wins_the_month() -> void:
 	# W2 and selling both on, a community short of wood and a woodcutter's family holding plenty: it buys, and sells none.

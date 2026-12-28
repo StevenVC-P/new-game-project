@@ -65,14 +65,7 @@ func run() -> void:
 	for index in range(mini(3, city.households.size())):
 		city.households[index].cold_today = true
 		city.households[index].cold_days_this_month = 4
-	city.set_meta(FamilyWood.META, true)
 	WinterOptions.advance_month(city)
-	# Wood plans as the families reckon them (FamilyWood), reasons and all.
-	FamilyWood.advance_month(city)
-	var kinds: Dictionary = {}
-	for household: Household in city.households:
-		kinds[household.wood_plan] = int(kinds.get(household.wood_plan, 0)) + 1
-	print("[CAPTURE] wood plans: ", kinds)
 	for size: Vector2i in SIZES:
 		set_size(size)
 		await _settle()

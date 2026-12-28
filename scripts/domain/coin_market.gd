@@ -47,8 +47,6 @@ static func get_input_needs(city: City, household: Household) -> Dictionary:
 # inputs and gear, and one of each thing for the home that is on sale and it has none of.
 static func get_wants(city: City, household: Household, on_sale: Dictionary) -> Dictionary:
 	var wants: Dictionary = TownMarket.get_wants(city, household)
-	if wants.has("wood") and FamilyWood.is_work_on(city):
-		wants["wood"] = maxi(0, int(wants["wood"]) - FamilyWood.get_work_want(city, household))
 	var inputs: Dictionary = get_input_needs(city, household)
 	for good: String in inputs:
 		if on_sale.has(good):

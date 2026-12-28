@@ -69,8 +69,6 @@ var local_map: Array = []
 var food_mix: Dictionary = {}
 var food_spoil_owed: float = 0.0
 var food_spoiled: int = 0
-# Grain left standing when winter came (TownHarvest, sprint S11).
-var crop_lost: int = 0
 # Meat from flocks culled each autumn (TownLand, sprint S14).
 var meat_culled: int = 0
 var buildings: Array[Building] = []
@@ -1742,9 +1740,6 @@ func apply_building_production(building: Building):
 		output_amount = IronLine.self_supply(self, building, output_amount)
 	if output_amount > 0 and iron_on and IronLine.is_toolmaker(building):
 		output_amount = IronLine.work_iron(self, building, output_amount)
-	# Under the farming year (S11), a grain field grows its crop and brings it in at harvest.
-	if TownHarvest.is_on(self) and TownHarvest.is_grain_field(building):
-		output_amount = TownHarvest.take(self, building, output_amount)
 	if output_amount > 0:
 		# Tier 0 buildings produce the same goods as their tier 1 counterpart, at a lower rate.
 		var chain: Dictionary = EconomyBalanceScript.PRODUCTION.get(BuildingTiersScript.get_base_type(building_type), {})

@@ -63,9 +63,7 @@ static func get_month_parts(city: City, city_index: int = 0) -> Array:
 
 static func open_month(city: City) -> Array:
 	city.resources["migration_month_index"] = int(city.resources["migration_month_index"]) + 1
-	# WOOD2 (meta "wood_reckoning"): families' wood plans before the review reads them (the review's
-	# waiting risk and woodcutting desire); HouseholdEconomy plans again after it.
-	return [FamilyAmbitions.advance_month.bind(city), HomeLadder.advance_month.bind(city), FamilyWood.advance_month.bind(city)]
+	return [FamilyAmbitions.advance_month.bind(city), HomeLadder.advance_month.bind(city)]
 
 # After the market day, when families barter what they hold beyond their needs (TownMarket).
 static func deal_abroad(city: City) -> Array:
