@@ -852,6 +852,13 @@ const TRADE_OFFERS_STANDING: int = 3
 const TRADE_OFFER_CHANCE: float = 0.6
 const TRADE_OFFER_DAYS: int = 45
 const TRADE_OFFER_WORTH: float = 90.0
+# A town of this many people is asked for a cart's worth, a bigger one for more.
+const TRADE_OFFER_CART_PEOPLE: float = 250.0
+const TRADE_OFFER_MOST_CARTS: float = 12.0
+# Food's worth a cart costs for each day on the road, there and back: less than that isn't sent for.
+const TRADE_OFFER_ROAD_COST: float = 0.4
+# The least part of what it asks for that a town offers in return, at the asked town's own prices.
+const TRADE_OFFER_FAIREST: float = 0.6
 const TRADE_OFFER_PART: float = 0.34
 const TRADE_OFFER_COIN_CHANCE: float = 0.5
 const TRADE_OFFER_MEANEST: float = 0.8

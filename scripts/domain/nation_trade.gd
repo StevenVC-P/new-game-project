@@ -343,15 +343,21 @@ static func receive_offer(city: City) -> void:
 	var wanted: String = pays[rng.randi_range(0, pays.size() - 1)]
 	var amount: int = get_offer_amount(city, give)
 	var most: int = int(float(get_most(city, town, give, amount, wanted)) * rng.randf_range(EconomyBalance.TRADE_OFFER_MEANEST, 1.0))
-	if most <= 0:
+	if most <= 0 or not is_worth_sending(city, town, float(amount) * get_worth(city, give), float(most) * get_worth(city, wanted)):
 		return
 	var id: int = int(city.nation.get("offers_made", 0)) + 1
 	city.nation["offers_made"] = id
 	offers.append({"id": id, "town": index, "give": give, "give_amount": amount, "get": wanted, "get_amount": most, "until": city.construction.day + EconomyBalance.TRADE_OFFER_DAYS})
 
-# What a town asks for at once: a cart's worth, and never more than part of what the community holds.
+# No one sends a cart for less than the road costs, nor asks for much while paying little.
+static func is_worth_sending(city: City, town: Dictionary, given: float, got: float) -> bool:
+	return minf(given, got) >= EconomyBalance.TRADE_OFFER_ROAD_COST * 2.0 * get_days(city, town) and got >= given * EconomyBalance.TRADE_OFFER_FAIREST
+
+# What a town asks for at once: a cart's worth, more carts of a bigger place, and never more than part of what
+# the community holds.
 static func get_offer_amount(city: City, good: String) -> int:
-	return mini(int(EconomyBalance.TRADE_OFFER_WORTH / get_worth(city, good)), int(float(TownLedger.get_community(city, good)) * EconomyBalance.TRADE_OFFER_PART))
+	var carts: float = clampf(TownQuarters.get_town_people(city) / EconomyBalance.TRADE_OFFER_CART_PEOPLE, 1.0, EconomyBalance.TRADE_OFFER_MOST_CARTS)
+	return mini(int(EconomyBalance.TRADE_OFFER_WORTH * carts / get_worth(city, good)), int(float(TownLedger.get_community(city, good)) * EconomyBalance.TRADE_OFFER_PART))
 
 # --- Independent traders -------------------------------------------------------------------------------
 

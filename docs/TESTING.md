@@ -84,6 +84,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/taken_town_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/towns_abreast_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/take_town_in_game_validation.gd
+# The list of the player's towns, and how both maps draw them
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_list_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_maps_validation.gd
 # The story of the realm (RealmTelling): what it picks and says, that it changes nothing, its page in the menu
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_telling_validation.gd
 # Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.

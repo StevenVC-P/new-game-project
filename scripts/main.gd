@@ -112,6 +112,7 @@ var current_view: String = VIEW_REGION
 var selected_city_index: int = -1
 var household_debug_inspector: Control = null
 var trade_menu: TradeMenu = TradeMenu.new()
+var realm_list: RealmList = RealmList.new()
 # The founding's required choices, in a window that opens when the player picks a site.
 var founding_dialog: FoundingDialog = FoundingDialog.new()
 var selected_building_type: String = BUILDING_HOUSE
@@ -556,8 +557,9 @@ func open_world_map() -> void:
 		household_debug_inspector.visible = false
 	if city_pressure_debug_panel != null:
 		city_pressure_debug_panel.visible = false
-	# Only one player settlement exists for now, so founding locks the player to its region.
+	# Once a town stands, new ones are founded by settlers from it; other regions are only looked at.
 	world_map_view.set_home_region(entered_world_region_id, has_player_city())
+	world_map_view.set_own_towns(get_own_towns_on_world_map())
 	world_map_layer.visible = true
 	world_map_view.set_active(true)
 	if coming_from_region and region_map_view != null:
@@ -568,6 +570,16 @@ func open_world_map() -> void:
 	elif entered_world_region_id >= 0:
 		world_map_view.select_region(entered_world_region_id)
 	queue_redraw()
+
+# The player's towns for the world map (WorldRealmLayer.set_towns).
+func get_own_towns_on_world_map() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if regional_terrain == null:
+		return entries
+	for city: City in get_player_towns():
+		entries.append({"name": city.name, "position": regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(city.tile))),
+			"people": TownQuarters.get_town_people(city), "seat": entries.is_empty()})
+	return entries
 
 func close_world_map() -> void:
 	if not has_shown_region_map:
@@ -1047,6 +1059,12 @@ func _input(event: InputEvent):
 			is_placing_building = false
 			is_build_menu_open = false
 			clear_selected_household()
+			queue_redraw()
+			return
+
+		if current_view == VIEW_REGION and mouse_event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and get_region_inspector_rect().has_point(local_mouse_pos):
+			realm_list.scroll_by(-1.0 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
+			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
 
@@ -2842,8 +2860,9 @@ func draw_inspector_panel():
 		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 
 	y = maxf(y, below_pointed) + 12.0
-	y = draw_region_section_title(font, "Founding", text_pos.x, y)
-	y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
+	if is_choosing_site():
+		y = draw_region_section_title(font, "Founding", text_pos.x, y)
+		y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
 	if not pending_settlers.is_empty():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	if is_choosing_site() and not has_pending_founding_tile():
@@ -2860,24 +2879,18 @@ func draw_inspector_panel():
 			y = draw_region_action_option(font, font_size, "Prepare the founding..." if pending_settlers.is_empty() else "Look it over and send them...", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 		y = draw_region_action_option(font, font_size, "Look elsewhere (right-click)", text_pos.x, y + 4.0, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "look_elsewhere"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
-	var held: Array = range(cities.size()).filter(func(index: int) -> bool: return cities[index].is_player_city())
-	if held.size() > 1:
-		y += 12.0
-		y = draw_region_section_title(font, "Your towns", text_pos.x, y)
-		for index: int in held:
-			y = draw_region_action_option(font, font_size, cities[index].name, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_town", "town": index}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
-			for line: String in Realm.get_state_lines(cities[index]):
-				y = draw_sidebar_like_line(font, font_size, line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_WARNING if line == Realm.UNEASY_LINE or line == Realm.REFUSES_LINE else VisualStyle.COLOR_UI_TEXT_SOFT)
-			y += 4.0
-
 	# Nothing to trade between before there is a town.
-	if held.is_empty():
+	if not has_player_city():
 		return
-	y += 12.0
+	y = realm_list.draw(self, cities, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, panel_rect.end.y - TRADE_ROUTES_HEIGHT, region_action_options)
+	y += 24.0
 	y = draw_region_section_title(font, "Trade routes", text_pos.x, y)
 	y = draw_region_action_option(font, font_size, "Trade", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "new_trade_route"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	y += 8.0
 	draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
+
+# Room under the towns for the trade button and the first routes.
+const TRADE_ROUTES_HEIGHT: float = 130.0
 
 # The flagged places (FirstSites), a button each, and how to choose any other.
 func draw_good_places(font: Font, font_size: int, x: float, y: float, width: float) -> float:

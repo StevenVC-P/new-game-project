@@ -180,4 +180,10 @@ In the same 12 towns over four years of a leader (first town only, so no grants)
 
 **Reaching a second town is rare in the runs** (2026-12-26, a commune on four sites, seven years). One of four towns founded another, just after its third year. One never grew to the 14 families it takes. One stood ready but for wood in 47 months. One shrank to 10 people by year 3, was too small in some months and had no one who would lead in the rest, and died. The stand-in never asks for wood with settlers in mind, as a player could, so this shows a hurdle, not yet a fault. The pair saw no raid in nearly four years, so fighters going to another town have been seen only in the test and in a staged raid in the real game.
 
-**Not built:** founding a town far off or under another crown, and marriages or hostages between ruling families.
+**Seeing the realm** (2026-12-28).
+- **The list** (`scripts/ui/realm_list.gd`), in the regional map's panel: towns that need the player first, each with why, then the ones in the player's own hands, then each governor's. The old one stopped at ten towns.
+- **The regional map** draws a town by its people: 60 houses at 800 people, 360 at 43,000, never more than 700. From 5,000 people it has an old wall inside the new, a church to each parish, and has felled the woods it stands on. The wall follows the houses.
+- **The world map** shows the player's towns (`WorldRealmLayer`), from the towns themselves; they never enter the world's own data. Where symbols would touch, the seat or the largest stands for the rest ("Holtham and 4 more").
+- Tests: `tests/realm_list_validation.gd`, `tests/realm_maps_validation.gd`.
+
+**Not built:** marriages or hostages between ruling families.

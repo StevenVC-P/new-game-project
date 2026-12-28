@@ -289,18 +289,6 @@ static func get_blocks(city: City) -> Array:
 const UNEASY_LINE: String = "Uneasy about belonging to you"
 const REFUSES_LINE: String = "Refuses you"
 
-# The same in short lines, for the map's narrow panel.
-static func get_state_lines(city: City) -> Array[String]:
-	var lines: Array[String] = ["%d people, food for %d days" % [TownQuarters.get_town_people(city), floori(TownRule.get_food_days(city))]]
-	var keeper: Household = TownSteward.get_keeper(city)
-	if keeper != null:
-		lines.append("Kept by " + FamilyNames.get_full(city, keeper))
-	if is_refusing(city):
-		lines.append(REFUSES_LINE)
-	elif is_held(city) and get_bond(city) < EconomyBalance.REALM_UNEASY:
-		lines.append(UNEASY_LINE)
-	return lines
-
 static func has_just_refused(city: City) -> bool:
 	return int(city.realm.get("refusing", 0)) == 1
 
@@ -311,16 +299,3 @@ static func get_warnings(city: City) -> Array[Dictionary]:
 	if news != "":
 		warnings.append({"priority": 92 if is_refusing(city) or not is_held(city) else 70, "title": "Its bond to you is failing" if is_held(city) else "Word from your towns", "lines": [news], "buttons": []})
 	return warnings
-
-# One line for each town, for the regional map (main.gd): "Harrowstead: 34 people, food for 40 days, kept by Edda Harrow, uneasy".
-static func describe_town(city: City) -> String:
-	var parts: Array[String] = ["%d people" % TownQuarters.get_town_people(city), "food for %d days" % floori(TownRule.get_food_days(city))]
-	var keeper: Household = TownSteward.get_keeper(city)
-	if keeper != null:
-		parts.append("kept by " + FamilyNames.get_full(city, keeper))
-	if is_held(city):
-		parts.append(describe_bond(city))
-	# Only a name worth a look: most towns are neither shunned nor sought.
-	if GoodName.is_on(city) and GoodName.get_said(city) < EconomyBalance.NAME_NOBODY_COMES:
-		parts.append("people are warned off it")
-	return "%s: %s" % [city.name, ", ".join(parts)]

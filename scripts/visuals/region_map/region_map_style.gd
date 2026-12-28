@@ -162,6 +162,8 @@ const TIER_HAMLET: int = 0
 const TIER_VILLAGE: int = 1
 const TIER_TOWN: int = 2
 const TIER_LARGE_TOWN: int = 3
+const TIER_CITY: int = 4
+const TIER_GREAT_CITY: int = 5
 
 static func settlement_tier_name(tier: int) -> String:
 	match tier:
@@ -171,6 +173,10 @@ static func settlement_tier_name(tier: int) -> String:
 			return "town"
 		TIER_LARGE_TOWN:
 			return "large town"
+		TIER_CITY:
+			return "city"
+		TIER_GREAT_CITY:
+			return "great city"
 	return "hamlet"
 
 static func faded(color: Color, alpha: float) -> Color:

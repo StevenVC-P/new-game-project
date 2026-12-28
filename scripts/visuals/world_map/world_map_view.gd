@@ -42,6 +42,8 @@ var river_layer: WorldRiverLayer = null
 var footprint_layer: WorldSettlementLayer = null
 var road_layer: WorldRoadLayer = null
 var icon_layer: WorldSettlementLayer = null
+# The player's own towns, above the world's.
+var realm_layer: WorldRealmLayer = null
 var label_layer: WorldLabelLayer = null
 var panel: WorldMapPanel = null
 var layers: Array[WorldMapLayer] = []
@@ -83,13 +85,16 @@ func setup(world_data: WorldMapData) -> void:
 	road_layer = WorldRoadLayer.new()
 	icon_layer = WorldSettlementLayer.new()
 	icon_layer.pass_kind = WorldSettlementLayer.Pass.ICONS
+	realm_layer = WorldRealmLayer.new()
 	label_layer = WorldLabelLayer.new()
+	label_layer.realm = realm_layer
 	# Bottom to top: footprints sit under roads so roads visibly run into towns.
 	add_layer(terrain_layer, "Terrain")
 	add_layer(river_layer, "Rivers")
 	add_layer(footprint_layer, "Footprints")
 	add_layer(road_layer, "Roads")
 	add_layer(icon_layer, "Settlements")
+	add_layer(realm_layer, "Realm")
 	add_layer(label_layer, "Labels")
 
 	panel = WorldMapPanel.new()
@@ -118,6 +123,11 @@ func set_home_region(region_id: int, lock_other_regions: bool) -> void:
 	home_region_id = region_id
 	other_regions_locked = lock_other_regions
 	panel.queue_redraw()
+
+# The player's towns as they stand now; see WorldRealmLayer.set_towns.
+func set_own_towns(entries: Array[Dictionary]) -> void:
+	realm_layer.set_towns(entries)
+	label_layer.queue_redraw()
 
 func _draw() -> void:
 	# Backdrop for the strip under the top bar and any frame before the map draws.
@@ -422,8 +432,8 @@ func refresh_highlights() -> void:
 # --- Entering regions ------------------------------------------------------
 
 # Every region can be looked at on the regional map. A town may be founded on a kingdom's land, and
-# then belongs to it (owner, 2026-12-23), or on land no kingdom holds. Only one settlement is
-# supported today.
+# then belongs to it (owner, 2026-12-23), or on land no kingdom holds. Once the player has a town,
+# new ones are founded by settlers going out from it, so other regions are only looked at from here.
 func get_region_entry_status(region: WorldMapData.Region) -> Dictionary:
 	if region == null:
 		return {"allowed": false, "button": "Look for a site here", "reason": "", "can_settle": false}
@@ -431,7 +441,7 @@ func get_region_entry_status(region: WorldMapData.Region) -> Dictionary:
 		return {"allowed": true, "button": "Return to region", "reason": "Your people live here.", "can_settle": false}
 	if other_regions_locked and home_region_id >= 0:
 		var home: WorldMapData.Region = data.get_region(home_region_id)
-		return {"allowed": true, "button": "View region", "reason": "Your settlement is in " + home.name + ". Settling a second region is not possible yet.", "can_settle": false}
+		return {"allowed": true, "button": "View region", "reason": "Your first town is in %s. When settlers set out from one of your towns, they can go as far as this." % home.name, "can_settle": false}
 	if data.is_frozen_region(region):
 		return {"allowed": true, "button": "View region", "reason": "Frozen land: too cold for free settlers to found a town.", "can_settle": false}
 	var kingdom: WorldMapData.Kingdom = data.get_kingdom(region.owner_kingdom_id)
