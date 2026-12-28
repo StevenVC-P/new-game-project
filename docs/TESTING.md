@@ -49,6 +49,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # What is said of a town: earned slowly, lost at once, and who sets out for it because of that
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/good_name_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/word_home_validation.gd
 
 # Every people to lead and every size of town has its painted scene, of one shape
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/scene_pictures_validation.gd

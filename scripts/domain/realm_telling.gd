@@ -23,9 +23,18 @@ const WEIGHTS: Dictionary = {
 	"nation_crushed_": 9.0, "feud_wedding_": 8.0, "great_": 7.5, "stage_": 7.0, "fire_": 7.0, "fallen_": 7.0, "feud_": 6.5, "feud_over_": 6.0,
 	"way_old_": 6.0, "way_lost_": 6.0, "treaty_": 6.0, "broke_word_": 7.0, "refused_summons_": 7.0, "camp_burned_": 6.5, "seized_": 6.5,
 	"death_": 6.0, "battle_death_": 6.5, "quarter_": 5.5, "law_struck_": 5.0, "say_": 7.0, "ties_": 8.0, "met_": 5.0, "bars_": 7.5, "bars_broken_": 8.0, "bars_fed_": 6.0, "seats_taken_": 9.0, "bread_": 6.5, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
-	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 4.5, "master_": 4.5,
+	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 9.0, "master_": 4.5,
 	"governor_": 5.5, "governor_broke_": 9.0, "coin_first": 6.0, "coin_doubted_": 6.5, "coin_trusted_": 5.0, "coin_famed": 7.0, "coin_recalled_": 5.5,
-	"hall_for_": 4.5, "left_": 3.0, "sent_to_war_": 6.0, "tenure_": 4.0, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
+	# What the people of a place made, and what they fell out over: until 2026-12-28 none of it had a weight, and a dry summer
+	# was told of before a hall twenty years in the building.
+	"work_done_": 8.5, "work_": 3.0, "hall_": 7.5, "hall_closed_": 6.0, "hall_shut_": 4.0, "hall_keeper_": 1.5, "hall_day_": 2.0,
+	"way_": 7.5, "way_gone_": 7.0, "way_learned_": 3.0, "honours_": 5.0, "feast_": 3.0, "right_": 6.0, "right_over_": 4.0,
+	"great_end_": 6.5, "holder_left_": 5.0, "mood_": 6.5, "demand_": 6.0, "estate_": 5.5, "parted_": 3.5, "common_woods": 5.5,
+	"first_common_levy": 4.0, "tenure_limit_": 6.0, "stalls_": 6.5, "debt_failed_": 7.0, "debt_taken_": 6.5, "debt_work_": 6.0,
+	"debt_paid_": 4.0, "borrowed_": 3.0, "grant_town": 7.0, "grant_house": 7.0, "grant_broken_": 6.5, "claim_": 3.0,
+	"realm_refused_": 7.0, "realm_left": 9.0, "joined_": 9.0, "passed_to_": 9.0, "quartered_": 6.0, "lent_": 4.5,
+	"first_raid": 5.5, "raid_driven_off": 5.0, "moved_out": 5.0, "first_winter": 3.0,
+	"hall_for_": 4.5, "left_": 3.0, "sent_to_war_": 6.0, "tenure_": 5.5, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
 }
 const EVERYDAY: float = 2.0
 # Each more of the same kind in a chapter matters this much less.

@@ -395,12 +395,14 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 	household.origin_household_id = household.id
 	household.generation = 0
 	var source: Dictionary = WorldTowns.choose_source(city, month_index + more * 1000)
-	household.set_values(CultureValuesScript.inherit_profile([], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city))))))
+	var caller: Household = WordHome.choose_caller(city, month_index, more)
+	household.set_values(CultureValuesScript.inherit_profile([] if caller == null else [caller.values], rng, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city))))))
 	WorldTowns.remember_origin(city, household, source)
 	household.family_trade = get_family_trade_for_calling(household.values)
 	household.move_to_house(house_id)
 	household.update_labor_capacity()
 	city.households.append(household)
+	WordHome.greet(city, household, caller)
 	NationCoin.give_purse(city, household)
 
 	city.resources["regional_migrant_families"] = int(city.resources["regional_migrant_families"]) - 1
@@ -412,7 +414,7 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 	# Where families lead, the newcomer asks the player to let it stay (TownPetitions).
 	TownPetitions.on_arrival(city, household)
 
-# Newcomers bring the culture of the region they come from, not the town's.
+# Newcomers bring the culture of the region they come from, except those who follow a family already here (WordHome).
 static func get_regional_value_counts(city) -> Dictionary:
 	if not city.regional_value_counts.is_empty():
 		return city.regional_value_counts

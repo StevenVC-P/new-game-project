@@ -563,9 +563,11 @@ static func choose_source(city: City, month: int) -> Dictionary:
 
 # Where a family came from, for as long as it lives here.
 static func remember_origin(city: City, household: Household, source: Dictionary) -> void:
+	var origins: Dictionary = city.defense.front.get("origins", {})
+	# An id can be a gone family's.
+	origins.erase(household.id)
 	if source.is_empty():
 		return
-	var origins: Dictionary = city.defense.front.get("origins", {})
 	for id: int in origins.keys():
 		if city.get_household_by_id(id) == null:
 			origins.erase(id)

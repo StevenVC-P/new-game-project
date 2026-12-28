@@ -6,6 +6,10 @@ extends RefCounted
 
 # Events that matter this much in the realm's telling are a town's main ones.
 const MAIN_EVENT: float = 5.0
+# What an event was, where one kind covers several: a hall for the dead isn't a hall for song, nor a drought a flood. Told by
+# the part of its key that isn't a number, or by its words, where those name no one.
+const TOLD_BY_KEY: Array[String] = ["hall_", "hall_closed_", "hall_age_", "work_done_", "law_", "law_struck_", "law_keeper_", "tradition_", "charter_known_", "right_", "way_old_", "way_gone_"]
+const TOLD_BY_WORDS: Array[String] = ["weather_", "tenure_", "tenure_limit_", "stalls_", "mood_", "demand_", "honours_"]
 
 static func read(towns: Array[City]) -> Dictionary:
 	var town: City = towns[0]
@@ -16,7 +20,7 @@ static func read(towns: Array[City]) -> Dictionary:
 	for entry: Dictionary in RealmTelling.get_events(town):
 		var kind: String = RealmTelling.get_kind(entry["key"])
 		if float(RealmTelling.WEIGHTS.get(kind, 0.0)) >= MAIN_EVENT and int(entry["day"]) > 0:
-			events.append("%s@%d" % [kind, int(entry["day"]) / Calendar.DAYS_PER_YEAR])
+			events.append("%s%s@%d" % [kind, get_detail(kind, entry), int(entry["day"]) / Calendar.DAYS_PER_YEAR])
 	return {
 		"alive": not town.households.is_empty(),
 		"size": {
@@ -48,6 +52,15 @@ static func read(towns: Array[City]) -> Dictionary:
 			"charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return str(aim["id"])),
 		},
 	}
+
+static func get_detail(kind: String, entry: Dictionary) -> String:
+	if kind == "way_":
+		return ":" + str(entry["text"]).get_slice(", for ", 1)
+	if TOLD_BY_WORDS.has(kind):
+		return ":" + str(entry["text"])
+	if TOLD_BY_KEY.has(kind):
+		return ":" + "_".join(Array(str(entry["key"]).trim_prefix(kind).split("_")).filter(func(part: String) -> bool: return not part.is_valid_int()))
+	return ""
 
 static func share(table: Dictionary) -> Dictionary:
 	var all: float = 0.0

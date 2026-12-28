@@ -3041,3 +3041,7 @@ const NAME_A_REFUSAL: float = 1.0
 const NAME_MIDDLING: float = 62.0
 const NAME_FACTOR_LEAST: float = 0.1
 const NAME_FACTOR_MOST: float = 1.6
+
+# --- Those who follow (WordHome) ---------------------------------------------------------------------------------
+# Of the families who come to a town where everyone is glad to be, the part who come after someone they know.
+const WORD_FOLLOWED: float = 0.6
