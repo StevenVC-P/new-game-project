@@ -10,3 +10,7 @@ Made 2026-12-28 with the PC's own picture model (FLUX.2 klein, through the `make
 | `map_` | 512x512 | 33 (ship: 52) | , antique atlas map symbol, black ink line art, sparse bold strokes, shading on the right side only, on a pure white background, centred with wide white margins, no ground, no frame, no text, no colour |
 
 What each shows is its name, said plainly: "a stone well with a small shingled roof and a bucket", "a woman of forty with a linen wimple", "three mountain peaks in a row", "an eight pointed compass rose star seen flat from above". The people are invented; none is drawn from a real person.
+
+## The atlas's stamps
+
+`atlas_stamps.png` (peaks, hills, trees, dunes, grass) is drawn by code, not by a model: `py -3.14 scripts/dev/make_atlas_stamps.py` makes it again. Its rows are `AtlasPlan.Row`.

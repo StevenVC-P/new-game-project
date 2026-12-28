@@ -443,11 +443,19 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_map_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_map_flow_validation.gd
 
-# Generated planets: design rules on seeds 1-6 (filter for [GEN]; pass other seeds after "--" for a sweep)
+# Generated planets: design rules on seeds 1-4, and first-generation planets unchanged (filter for [GEN]; pass other seeds after "--" for a sweep)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_generator_validation.gd
 
 # World map screenshots for visual review (needs a window, so no --headless); add "seed=N" for a generated planet
 & (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/world_map_capture.gd -- <output_dir>
+
+# The atlas's drawing: names hold still while the map moves, symbols and names come out the same every time, every region described
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_atlas_validation.gd
+
+# Many planets' land on one sheet; the same places on the atlas and the regional map; frame times (all need a window)
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/geography_sheet.gd -- <file.png> seeds=1-24
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/atlas_region_capture.gd -- <output_dir> seed=7
+& (Get-Content .godot-exe).Trim() --path . --script res://tests/benchmarks/atlas_bench.gd -- seed=7
 
 # Continuous regional map: seamless chunks (also across the date line), determinism, matches the world, view coordinates ([PERF] lines)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/regional_terrain_validation.gd

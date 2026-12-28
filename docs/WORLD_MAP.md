@@ -1,6 +1,6 @@
 # World Map
 
-The world atlas: the planet shown as a painterly physical atlas, sitting above the regional map in the hierarchy **World -> Region -> Settlement**. Built 2026-10-25 on `feature/world-map` around one hand-authored planet; since 2026-10-26 every game is played on a newly generated planet (`feature/procedural-world`), and the authored planet remains as the reference and test world. It is a foundation for later political, economic, and cultural simulation; none of that simulation exists yet.
+The world atlas: the planet shown as a painterly physical atlas, sitting above the regional map in the hierarchy **World -> Region -> Settlement**. Built 2026-10-25 on `feature/world-map` around one hand-authored planet; since 2026-10-26 every game is played on a newly generated planet (`feature/procedural-world`), and the authored planet remains as the reference and test world. On 2026-12-28 the planets, the drawing and the way a first country is chosen were redone (`feature/world-atlas`): see "The Second Generation" below.
 
 ## Seeing It
 
@@ -16,19 +16,60 @@ Data, its construction, and its presentation are separate so generated or simula
 
 | Stage | File | Role |
 | --- | --- | --- |
-| Generated world | `scripts/world/world_generator.gd`, `world_name_generator.gd` | A definition of the same shape from a seed: continents, ranges, climate, lakes, rivers, kingdoms, regions, settlements, roads, labels, and names. What the game plays on. |
+| Which world | `scripts/world/world_maker.gd` | Builds a planet from a seed and a generation: 2 for new games, 1 for games saved before 2026-12-28. |
+| Second generation | `world_geography.gd`, `world_landmarks.gd`, `atlas_world_generator.gd` | Land, water, climate and rivers; then what the land offers (havens, straits, passes, deltas, peaks); then regions, crowns, towns, roads and names. What new games play on. |
+| First generation | `scripts/world/world_generator.gd`, `world_name_generator.gd` | The planets of older saves, and the planning steps the second generation reuses. **Its output is frozen.** |
+| What a region is like | `scripts/world/region_facts.gd` | Advantages, drawbacks and terms of any region, read from the world; used by the side panel and by `first_country.gd`'s suggestions. |
 | Authored world | `scripts/world/fixed_world_definition.gd` | Everything hand-placed, in degrees: landmass outlines, lakes, mountain ranges, plateaus, climate and forest zones, rivers, kingdoms, region seeds, settlements, roads, map labels. The reference planet for tests and demos. |
 | Builder | `scripts/world/world_field_builder.gd` | Turns a definition into `WorldMapData`: terrain fields, region partition, settlement placement, road geometry, region summaries. Deterministic. Runs in two halves (`begin_world`, `finish_world`) so the generator can read the built land in between. |
 | Model | `scripts/world/world_map_data.gd` | The world as data (kingdoms, regions, settlements, roads, rivers, fields) plus lookups (`region_id_at`, wrapping). Emits `changed(layer)`. |
 | Renderer | `scripts/visuals/world_map/` | `WorldMapView` (camera, input, selection) and one node per layer: terrain shader, rivers, settlement footprints, roads, settlement icons, labels. `WorldMapStyle` holds colors and zoom rules. |
+| Drawing plan | `atlas_plan.gd`, `heraldry.gd` | Worked out once per planet on a worker: distance from the coast, the line each crown's name follows, where every engraved symbol stands. Only drawing reads it, never play. |
 | Terrain shader | `shaders/world_terrain.gdshader` | Biomes, relief shading, water, coast, cultivated land, and political borders, all from data textures. |
-| HUD | `scripts/ui/world_map_panel.gd` | Top bar, layer toggles, region/settlement inspector, tooltip, legend. |
+| HUD | `scripts/ui/world_map_panel.gd` | Top bar, layer toggles, the collapsible side panel (suggested places, or the chosen region), tooltip, legend. |
 
 A future system changes the world by editing `WorldMapData` and calling `notify_changed(layer)` with `terrain`, `political`, `settlements`, or `roads`; the view rebuilds only that layer (a texture upload or one layer's draw commands).
 
+## The Second Generation (2026-12-28)
+
+**The sheet.** 7200 x 5400 world units, 4:3, against 7200 x 3600 before: the same scale, half as much world again. Of 4:3, 10:7 and 3:2, 4:3 shows the whole world beside the side panel on a 16:9 screen and keeps terrain cells square. It runs from 80 degrees north to 68 south, so no empty ice frames it. It still wraps east to west.
+
+**How the land is made** (`WorldGeography`). Each world draws its own character (how many cradles of land, how broken, whether an ocean belt parts them), then: plates and the ranges where they meet; land raised and cut by noise; water drained downhill, filling hollows into lakes; winds that carry rain and lose it on ranges; rivers gathered from that rain, cutting valleys; forests where it is wet enough. So a desert behind a range, or a river's size, has a cause.
+
+**What the rest reads from it.** Towns are drawn to havens, river mouths, straits and the feet of passes. Borders settle on ranges and rivers. Large ranges, deserts, woods, lakes and islands are named along or across themselves.
+
+**Measured on seeds 1 to 24:** every design rule passes. Land 29-39% of the sheet, 143-207 regions, 8-12 crowns, 122-175 rivers, 14-42 lakes, one to four continents (large archipelagos aside). Built in 5.2-6.4 s, against about 3.3 s before.
+
+**Decisions**
+
+- **Generations, not a changed generator.** A save rebuilds its planet from the seed, so changing the generator would have made every older save unloadable. Games record `world_generation`; one without it is generation 1. Once a build with generation 2 is released, freeze that too and add a third for any change.
+- **Symbols come from the terrain.** Peaks, hills and trees are placed where relief and forest are, by three sets for three ranges of zoom, so the picture can't show a range that isn't there.
+- **Names are placed for a whole zoom step at once** (`WorldLabelLayer`), the most important first. So nothing jumps while the map is dragged. Placing takes a few milliseconds of each frame, and the nearest finished step shows until the right one is ready.
+- **Rivers are one mesh** whose width the shader sets. As drawn lines they took up to a quarter of a second at each step of a zoom.
+- **Layers redraw in turns,** one a frame, while the map moves.
+
+**Speed** (`tests/benchmarks/atlas_bench.gd`, RTX 3070 Ti, 1600x900): a steady view 2-6 ms a frame, dragging the same; a flight across the world 11 ms, with one frame in twenty near 47 ms (the settlement symbols redrawing). Opening the map takes about 0.6 s after the world is built, and the symbols follow about 0.3 s later.
+
+**Limitations**
+
+- The brief's reference pictures never reached the session that built this. The style follows its words.
+- Straits are common in some worlds and absent in others. Where a world has no pass or strait, there is no "Passage" suggestion.
+- Suggested places can stand close together when a world's kindest land is in one corner.
+- New worlds vary more in height and wetness than the old. Founding odds on three plays held (39 and 41 of 42 on new seeds 7 and 17, 40 of 42 on old seed 7), but the long balance measures were all made on first-generation worlds.
+
+**Geography as data: what play could use next.** All of this is in `WorldMapData.landmarks` or `RegionFacts` now, and says something to the player, but no rule reads it yet:
+
+| Known now | Could mean |
+| --- | --- |
+| Havens and straits | Sea trade and its tolls; a port that outgrows its crown's capital |
+| Passes | Roads that must go that way; tolls; a place to hold in war |
+| River width | Which rivers carry boats, and how far grain can travel |
+| Deltas and flood plains | Richer fields with a risk of flood |
+| Distance to the sea, size of the landmass | What an isolated town must make for itself, and pays for what it can't |
+
 ## Decisions And Why
 
-- **A generated planet each game, continent styled (owner, 2026-10-26).** The owner asked for more random generation while keeping continents. `WorldGenerator` plans what the authored world spells out by hand and leaves the drawing to the same builder, so the atlas, regional map, and town map work unchanged. How it plans:
+- **A generated planet each game, continent styled (owner, 2026-10-26).** The owner asked for more random generation while keeping continents. (This is the first generation; its habits below still hold where the second reuses them.) `WorldGenerator` plans what the authored world spells out by hand and leaves the drawing to the same builder, so the atlas, regional map, and town map work unchanged. How it plans:
   - *Continents* are chains of overlapping, stretched, wobbly lobes along a wandering spine, grown outward lobe by lobe until about 27-32% of the planet is land, with at least 7 degrees of sea between continents (the builder's coastline warp moves coasts up to about 6 degrees, so narrower gaps let continents merge). Archipelagos and lone islands come after. The date line is moved into the emptiest ocean, because roads are pathfound without wrapping.
   - *Ranges, highlands, lakes, and climate* are placed on the planned continents. Ranges cast rain shadows by latitude (easterlies in the tropics and polar zones, westerlies between 30 and 60 degrees); a subtropical interior gets at most one great desert; wet belts get rain and forest.
   - *Rivers* are drained over the built elevation with a priority flood from the sea, so every river reaches the sea (through lakes and out of hollows). The largest basins become rivers; major rivers get tributaries.
@@ -74,7 +115,7 @@ The rules live in `WorldMapStyle`, shared by drawing and label collision.
 ## Remaining Work And Limitations
 
 - **Regional maps follow the world** (done since): the regional map is one continuous, true-scale map of the planet; see `docs/REGIONAL_MAP.md`.
-- **Startup cost.** Generating and building the world takes about 3.4 s on the main thread when the game starts (the authored world 2.4 s; the generator's own share is about 1 s), and the regional terrain's setup about 1 s more when the regional map is first needed. Caching the built fields or building on a thread are the options if it becomes a problem.
+- **Startup cost.** Generating and building the world takes 5 to 6 s on the main thread when a game starts (a first-generation world about 3.3 s, the authored one 2.4 s), and the regional terrain's setup about 1 s more when the regional map is first needed. Caching the built fields or building on a thread are the options if it becomes a problem.
 - **Only one player settlement is supported,** so after founding other regions are view-only.
 - **Capacity.** The political texture carries at most 254 regions and 64 kingdoms.
 - **Not built (per the brief):** trade, wealth, culture, migration, or resource map modes; sea lanes; culture-specific architecture; world simulation of any kind.
@@ -84,6 +125,6 @@ The rules live in `WorldMapStyle`, shared by drawing and label collision.
 
 ## Changing The World
 
-For generated worlds, change `scripts/world/world_generator.gd` and run `tests/world_generator_validation.gd` (pass more seeds after `--` for a wider sweep), then look at a few seeds with `tests/visual/world_map_capture.gd -- <dir> seed=N` and play openings on one with `tests/sim/map_luck_check.gd -- --world-seed=N` (on 2026-10-26: 38/42 and 40/42 towns off the ground on seeds 1 and 2, against 40/42 on the authored planet, which the polar change left at 40/42 and 46/48).
+For generated worlds, change `world_geography.gd` or `atlas_world_generator.gd` (never the first generation: its fingerprints are pinned) and run `tests/world_generator_validation.gd` (pass more seeds after `--` for a wider sweep), then look at many at once with `tests/visual/geography_sheet.gd -- <file.png> seeds=1-24`, at a few with `tests/visual/world_map_capture.gd -- <dir> seed=N`, at both maps side by side with `tests/visual/atlas_region_capture.gd -- <dir> seed=N`, and play openings on one with `tests/sim/map_luck_check.gd -- --world-seed=N` (on 2026-10-26: 38/42 and 40/42 towns off the ground on seeds 1 and 2, against 40/42 on the authored planet, which the polar change left at 40/42 and 46/48).
 
 For the authored world, edit `scripts/world/fixed_world_definition.gd`, then run `tests/world_map_validation.gd`. It fails on any build warning (a road that cannot be routed over land, a settlement at sea, a capital outside its kingdom, a river that does not reach the sea) and checks the design rules (unclaimed and contested frontier exist, a small capital and an outgrown capital exist, the build is deterministic).
