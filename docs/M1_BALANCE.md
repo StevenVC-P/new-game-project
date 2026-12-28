@@ -446,3 +446,15 @@ The rule asked for 120 days of everyone's food, as if the town would bring in no
 2. the town left alone is smaller than the careful realm in at least 45 of 60;
 3. the grasping ruler's realm is smaller than the town left alone in at least 45 of 60;
 4. the careless ruler's realm is smaller than the careful one's in at least 36 of 60, and hungrier in the middle world.
+
+### Two parts judged apart: families of the town's ways, and wells
+
+Worlds 275 to 298 (used), eight years, the careful ruler, at da3ddd9. One mark, written first: the part does no harm. Each world was played with everything on, without `pol1f_cohesion` (families of the town's ways help more and quarrel less) and without `urb1_water` (wells and the walk to water).
+
+| | People, middle world | Family-days hungry, middle | First towns alive | Everything on is bigger in | Middle difference |
+|---|---|---|---|---|---|
+| Everything on | 341 | 0.28% | 22 of 24 | | |
+| Without the ways that help | 299 | 0.60% | 22 | 11 of 24 | 0 people |
+| Without wells | 336 | 0.25% | 23 | 10 of 24 | 15 fewer |
+
+Neither harms, and neither can be told from luck in a town's size. Both stay on. Wells are there for the walk and for fever, not for growth. The ways that help have measured as nothing once; the ten-view measure is their second hearing, and if they don't show there they go.

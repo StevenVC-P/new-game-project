@@ -102,7 +102,7 @@ func test_working_and_misfiring() -> void:
 	_check("Misfiring: 1 hearth is cold now; the store sold 30 wood" in text_of(card), "sell misfiring names the cold hearths: %s" % text_of(card))
 	_check("hearth is cold" in text_of(find_card(city, "Winter stores")), "the lead card counts the cold hearths")
 	var offered: Dictionary = find_card(city, "Offered to families")
-	_check(offered.has("buttons") and (offered["buttons"] as Array).size() == 2, "offering freely mirrors the release's two buttons")
+	_check(offered.has("buttons") and (offered["buttons"] as Array).size() == (2 if TownRelease.get_release(city) < 1.0 else 1), "offering freely mirrors the release's buttons, without 'more' when all is open")
 
 func test_actions() -> void:
 	var city: City = town(true)

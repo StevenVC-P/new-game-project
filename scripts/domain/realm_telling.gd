@@ -25,7 +25,7 @@ const WEIGHTS: Dictionary = {
 	"death_": 6.0, "battle_death_": 6.5, "quarter_": 5.5, "law_struck_": 5.0, "say_": 7.0, "bars_": 7.5, "bars_broken_": 8.0, "bars_fed_": 6.0, "seats_taken_": 9.0, "bread_": 6.5, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
 	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 4.5, "master_": 4.5,
 	"governor_": 5.5, "governor_broke_": 9.0, "coin_first": 6.0, "coin_doubted_": 6.5, "coin_trusted_": 5.0, "coin_famed": 7.0, "coin_recalled_": 5.5,
-	"hall_for_": 4.5, "sent_to_war_": 6.0, "tenure_": 4.0, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
+	"hall_for_": 4.5, "left_": 3.0, "sent_to_war_": 6.0, "tenure_": 4.0, "forgiven_": 4.0, "charter": 0.0, "founded_from": 0.0,
 }
 const EVERYDAY: float = 2.0
 # Each more of the same kind in a chapter matters this much less.

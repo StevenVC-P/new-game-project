@@ -149,7 +149,7 @@ static func describe_home(city: City, household: Household) -> String:
 	match household.housing_status:
 		Household.RESIDENCE_HOUSED:
 			if city.is_household_in_rough_housing(household):
-				return "a hut (rough shelter)"
+				return "a hut, not yet a house"
 			return "its own house"
 		Household.RESIDENCE_TEMPORARY:
 			return "temporary shelter"

@@ -170,7 +170,7 @@ func draw(canvas: CanvasItem, font: Font, font_size: int, city: City):
 		return
 
 	var building: Building = buildings[inspected_building_index]
-	var overlay_size: Vector2 = get_building_overlay_size(city, building)
+	var overlay_size: Vector2 = get_building_overlay_size(city, building, font, font_size)
 	place_card(get_building_screen_rect(building), overlay_size)
 	var text_x: float = overlay_rect.position.x + 10.0
 	var y: float = overlay_rect.position.y + 18.0
@@ -220,10 +220,8 @@ func draw(canvas: CanvasItem, font: Font, font_size: int, city: City):
 		if succession_hint != "":
 			y = draw_overlay_line(canvas, font, font_size, succession_hint, text_x, y, overlay_size.x)
 	y = draw_overlay_section_title(canvas, font, font_size, "Production Requirements", text_x, y, overlay_size.x)
-	for requirement_text: String in ProductionRequirementHelper.get_requirement_lines(city, building):
-		y = draw_overlay_line(canvas, font, font_size, requirement_text, text_x, y, overlay_size.x)
-	for travel_text: String in ConstructionDisplayHelper.get_travel_lines(city, building):
-		y = draw_overlay_line(canvas, font, font_size, travel_text, text_x, y, overlay_size.x)
+	for work_text: String in get_work_lines(city, building, font, font_size, overlay_size.x):
+		y = draw_overlay_line(canvas, font, font_size, work_text, text_x, y, overlay_size.x)
 
 	if building.assigned_workers > 0:
 		y = draw_overlay_action_option(canvas, font, font_size, "Unassign worker", text_x, y, overlay_size.x, {"action": "unassign"}, VisualStyle.COLOR_UI_BUTTON_DANGER)
@@ -383,7 +381,29 @@ static func wrap_line(line: String, max_chars: int) -> Array[String]:
 		wrapped.append(current)
 	return wrapped
 
-func get_building_overlay_size(city: City, building: Building) -> Vector2:
+# The widest a workplace's card grows before its lines wrap.
+const WORK_CARD_MOST: float = 380.0
+
+# What a workplace needs and what its travel costs, wrapped to a card this wide.
+static func get_work_lines(city: City, building: Building, font: Font, font_size: int, card_width: float) -> Array[String]:
+	var wrapped: Array[String] = []
+	for line: String in ProductionRequirementHelper.get_requirement_lines(city, building) + ConstructionDisplayHelper.get_travel_lines(city, building):
+		wrapped.append_array(wrap_text(line, font, font_size, card_width - 20.0))
+	return wrapped
+
+static func wrap_text(text: String, font: Font, font_size: int, width: float) -> Array[String]:
+	var lines: Array[String] = []
+	var line: String = ""
+	for word: String in text.split(" "):
+		var longer: String = word if line == "" else line + " " + word
+		if line.strip_edges() != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > width:
+			lines.append(line)
+			longer = "  " + word
+		line = longer
+	lines.append(line)
+	return lines
+
+func get_building_overlay_size(city: City, building: Building, font: Font, font_size: int) -> Vector2:
 	var width: float = 260.0
 	var line_count: int = 4
 	var option_count: int = 0
@@ -398,7 +418,12 @@ func get_building_overlay_size(city: City, building: Building) -> Vector2:
 		else:
 			line_count = 7 + get_house_lifecycle_lines(city, building.id).size() + get_house_demand_lines(city, building.id).size() + get_house_prosperity_lines(city, building.id).size()
 	else:
-		line_count = 6 + ProductionRequirementHelper.get_requirement_lines(city, building).size() + ConstructionDisplayHelper.get_travel_lines(city, building).size()
+		# As wide as its longest line, within reason.
+		var longest: Array[String] = ProductionRequirementHelper.get_requirement_lines(city, building)
+		longest.append("Upgrade to %s (%s)" % [capitalize_building_name(BuildingTiers.get_upgrade_type(building.type)), get_cost_summary(city.get_upgrade_cost(building.id))] if building.is_tier0() and BuildingTiers.get_upgrade_type(building.type) != "" else "")
+		for line: String in longest:
+			width = clampf(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x + 24.0, width, WORK_CARD_MOST)
+		line_count = 6 + get_work_lines(city, building, font, font_size, width).size()
 		if building.assigned_workers <= 0 and get_work_succession_hint(city, building) != "":
 			line_count += 1
 		if building.assigned_workers > 0:

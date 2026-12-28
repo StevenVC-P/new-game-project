@@ -719,6 +719,17 @@ static func answer(city: City, id: int, choice: String) -> bool:
 	city.petitions.erase(record)
 	return apply_answer(city, record, choice)
 
+# Food or wood from the community's stores to a family in want, asked for or offered (Partings); the rest judge whether it
+# was fair.
+static func give(city: City, household: Household, good: String, wanted: int) -> void:
+	var amount: int = mini(wanted, TownLedger.get_community(city, good))
+	if amount > 0:
+		TownLedger.set_share(household, good, TownLedger.get_share(household, good) + amount)
+		city.social.count_grant(household)
+	HouseholdMemory.experience(city, household, "food_received" if good == "food" else "helped", "The town gave us %s from its stores" % good)
+	city.social.adjust_trust(household, 0.5, "petition answered")
+	city.social.judge_distribution(household, "%s from the stores" % good, null, true)
+
 # An answer's effects, the same whether the player gives it or a standing rule does (TownPolicies);
 # only the tally tells them apart ("newcomer:welcome:policy"). The family can't.
 static func apply_answer(city: City, record: Dictionary, choice: String, by_policy: bool = false) -> bool:
@@ -729,13 +740,7 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 	count(city, "%s:%s%s" % [record["kind"], choice, ":policy" if by_policy else ""])
 	match choice:
 		GIVE:
-			var amount: int = mini(int(record["amount"]), TownLedger.get_community(city, "food"))
-			if amount > 0:
-				TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + amount)
-				city.social.count_grant(household)
-			HouseholdMemory.experience(city, household, "food_received", "The town gave us food from its stores")
-			city.social.adjust_trust(household, 0.5, "petition answered")
-			city.social.judge_distribution(household, "food from the stores", null, true)
+			give(city, household, "food", int(record["amount"]))
 		REFUSE:
 			var could_not: bool = TownLedger.get_community(city, "food") < int(record["amount"])
 			HouseholdMemory.experience(city, household, "food_refused", "The town refused us food from its stores", null, {"could_not": could_not})

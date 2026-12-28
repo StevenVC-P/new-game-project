@@ -8,7 +8,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 - Work is on **`feature/v1`**, in the worktree `ngg-v1` beside the main folder. Claude Code sessions merge it into `develop` when every test passes, and push both; `main` is the owner's.
 - **M0** is built, bar the last dead switches (line 1). Every town founded in the game has the whole world on; the game is called Hearthlines (a working title).
-- **M1, a town worth leading:** built. The balance is in `docs/M1_BALANCE.md`; section 14 is the newest. On 24 used worlds of ordinary land, eight years: careful 354 people, careless 303, a grasping ruler 48, a town left alone 104. Left: the last check of line 3, ten years on worlds 101 to 160 (untouched), with the marks in section 14. Every town now has wells, hearths warmed in part and the tools outlook (b1fe8ab); their effect on growth is not measured yet.
+- **M1, a town worth leading:** built. The balance is in `docs/M1_BALANCE.md`; section 14 is the newest. On 24 used worlds of ordinary land, eight years: careful 354 people, careless 303, a grasping ruler 48, a town left alone 104. Left: the last check of line 3, ten years on worlds 101 to 160 (untouched), with the marks in section 14. Every town now has wells, hearths warmed in part and the tools outlook (b1fe8ab); wells do nothing measurable to growth, and neither do the ways that help (section 14).
 - **M2, the first hour:** built. Blind plays (line 2) have begun: a fresh agent plays by pictures, mouse and keys (`tests/visual/remote_play.gd`, `scripts/dev/play.py`), and what confuses it gets fixed before the next. Four of five must reach year 2. Nobody has listened to the sound.
 - **M3, quarters:** built (`docs/CITY_QUARTERS.md`). A town past 24 families whose couples find no home may open a side; from there it can grow to a great city, drawn on the map. Families of note rise out of the quarters by name (`QuarterHouses`).
 - **M4, cities:** laws, fire, fever, great works, inheritance and debts between families are in the game (`docs/LAWS.md`). Keepers and scripted players make laws by what they believe, and a burnt quarter shows on the map. Quarters grow in real play since d41a622: before that a first quarter starved beside its own town, because it couldn't trade with it. A market town asks who may sell in it (`TownStalls`), a city who has a say in it (`CitySay`), and a great city where its bread comes from (`CityBread`).
@@ -28,6 +28,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Risks and gotchas
 
+- **The PC's graphics card was lost on 2026-12-27 at about 22:30** (`nvidia-smi`: "GPU is lost. Reboot the system"). Until the owner restarts the PC nothing that opens a window works: pictures, blind plays, frame timing, made art. Headless tests and runs are fine. Waiting on it: `tests/benchmarks/great_city_bench.gd` (never run), the crash on closing in `DEFINITION_OF_DONE.md`, pictures of the new Overview cards, the Windows build's day timing.
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - Relative paths land in the main folder. Use absolute ones.
 - `tests/world_map_flow_validation.gd` is flaky (wheel-zoom drift); the gate reruns it once.

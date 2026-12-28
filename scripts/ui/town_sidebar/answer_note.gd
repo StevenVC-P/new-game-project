@@ -50,7 +50,7 @@ static func describe_charter(city: City, action: Dictionary) -> String:
 			var words: PackedStringArray = []
 			for aim: Dictionary in TownCharter.get_aims(city):
 				words.append("\"%s\"" % TownCharter.AIMS[aim["id"]]["words"])
-			return "Sworn: %s. How the town keeps each is on the Community page." % " and ".join(words)
+			return "Sworn: %s How the town keeps each is on the Community page." % " and ".join(words)
 		"strike":
 			return "Struck out: \"%s\"" % TownCharter.AIMS[id]["words"]
 		"again":
