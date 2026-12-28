@@ -42,7 +42,7 @@ func _draw() -> void:
 	if view.founding_active:
 		for index in range(view.flagged_sites.size()):
 			if view.flagged_sites[index]["tile"] != view.pending_tile:
-				draw_flag(RegionMapGeometry.tile_center(view.flagged_sites[index]["tile"]), str(index + 1), str(view.flagged_sites[index]["name"]))
+				draw_flag(RegionMapGeometry.tile_center(view.flagged_sites[index]["tile"]), str(index + 1), str(view.flagged_sites[index]["name"]), index == view.highlighted_site)
 
 	if view.is_on_known_land(view.hovered_tile) and view.hovered_city < 0:
 		var rect: Rect2 = Rect2(Vector2(view.hovered_tile) * tile_size, Vector2(tile_size, tile_size))
@@ -54,18 +54,25 @@ func _draw() -> void:
 		if view.founding_active and view.hovered_tile_valid and view.hovered_tile != view.pending_tile:
 			dashed_circle(self, rect.get_center(), view.catchment_radius_tiles * tile_size, faded(RegionMapStyle.COLOR_CATCHMENT, 0.85), px(1.5), px(6.0))
 
-# A numbered flag on a good place to found (FirstSites), the same size on screen however near the map is.
-func draw_flag(at: Vector2, number: String, words: String) -> void:
-	var font: Font = ThemeDB.fallback_font
-	var width: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13).x + 34.0
+# Where a flag stands on the screen about the point it marks, for drawing it and for knowing the pointer is on it.
+static func get_flag_rect(words: String) -> Rect2:
+	return Rect2(-16.0, -62.0, UiKit.width_of(UiKit.title_font(), words, 14) + 48.0, 30.0)
+
+# A numbered marker on a recommended place to found (FirstSites), the same size on screen however near the map is and
+# the same number as its entry in the panel; green and brass while either is pointed at.
+func draw_flag(at: Vector2, number: String, words: String, lit: bool) -> void:
+	var plate: Rect2 = get_flag_rect(words)
 	draw_set_transform(at, 0.0, Vector2.ONE * px(1.0))
-	draw_circle(Vector2.ZERO, 5.0, Color(0.1, 0.08, 0.05))
-	draw_circle(Vector2.ZERO, 3.5, RegionMapStyle.COLOR_PENDING)
-	draw_line(Vector2(0.0, -4.0), Vector2(0.0, -30.0), Color(0.1, 0.08, 0.05), 2.0)
-	draw_rect(Rect2(0.0, -52.0, width, 22.0), Color(0.09, 0.10, 0.08, 0.94))
-	draw_rect(Rect2(0.0, -52.0, width, 22.0), RegionMapStyle.COLOR_PENDING, false, 1.5)
-	draw_string(font, Vector2(8.0, -36.5), number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, RegionMapStyle.COLOR_PENDING)
-	draw_string(font, Vector2(24.0, -36.5), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(0.95, 0.94, 0.86))
+	if lit:
+		draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 32, UiKit.BRASS_LIGHT, 3.0, true)
+	draw_circle(Vector2.ZERO, 5.5, UiKit.GREEN_DEEP)
+	draw_circle(Vector2.ZERO, 3.5, UiKit.BRASS_LIGHT)
+	draw_line(Vector2(0.0, -4.0), Vector2(0.0, plate.end.y), UiKit.GREEN_DEEP, 2.5)
+	draw_rect(plate.grow(2.0), Color(0.0, 0.0, 0.0, 0.25))
+	draw_rect(plate, UiKit.GREEN if lit else UiKit.PAPER)
+	draw_rect(plate, UiKit.BRASS_LIGHT if lit else UiKit.BRASS, false, 2.0 if lit else 1.5)
+	UiKit.draw_shield(self, Vector2(0.0, plate.get_center().y - 1.0), 11.0, number, UiKit.BRASS_LIGHT if lit else UiKit.GREEN, UiKit.INK if lit else UiKit.CREAM)
+	draw_string(UiKit.title_font(), Vector2(20.0, plate.get_center().y + 5.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, UiKit.CREAM if lit else UiKit.INK)
 	draw_set_transform(Vector2.ZERO)
 
 # The surveyor's stake marking the chosen founding site.

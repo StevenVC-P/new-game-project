@@ -115,6 +115,23 @@ var flagged_sites: Array = []
 func set_flagged_sites(sites: Array) -> void:
 	flagged_sites = sites
 	overlay_layer.queue_redraw()
+
+# The flagged place pointed at here or in the panel's list, -1 for none: both show it together.
+var highlighted_site: int = -1
+
+func set_highlighted_site(index: int) -> void:
+	if index != highlighted_site:
+		highlighted_site = index
+		overlay_layer.queue_redraw()
+
+# The flagged place whose marker is under a point on the screen, -1 for none.
+func get_flag_at(point: Vector2) -> int:
+	if founding_active:
+		for index: int in range(flagged_sites.size()):
+			if flagged_sites[index]["tile"] != pending_tile and RegionOverlayLayer.get_flag_rect(str(flagged_sites[index]["name"])).has_point(point - map_to_screen(RegionMapGeometry.tile_center(flagged_sites[index]["tile"]))):
+				return index
+	return -1
+
 var exclusion_radius_tiles: float = 24.0
 var catchment_radius_tiles: float = 7.0
 
@@ -715,16 +732,10 @@ func draw_hud(canvas: CanvasItem) -> void:
 		x = draw_hud_button(canvas, font, "Borders (B)", x, y, show_borders, "borders")
 	x = draw_hud_button(canvas, font, "Legend", x, y, show_legend, "legend")
 	var hint: String = "Drag or WASD to pan, wheel to zoom" + (" (out to the world map)" if is_continuous() else "")
-	canvas.draw_rect(Rect2(x, y, font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0, HUD_BUTTON_HEIGHT), RegionMapStyle.COLOR_HUD)
+	canvas.draw_rect(Rect2(x, y, font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0, HUD_BUTTON_HEIGHT), Color(RegionMapStyle.COLOR_HUD, 0.7))
 	canvas.draw_string(font, Vector2(x + 6.0, y + 15.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_TEXT)
 	if show_legend:
 		draw_legend(canvas, font)
-	if is_continuous() and hud_region_text != "":
-		var text_size: Vector2 = font.get_string_size(hud_region_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-		var box: Rect2 = Rect2(screen_rect.position + Vector2(HUD_MARGIN, HUD_MARGIN), text_size + Vector2(16.0, 10.0))
-		canvas.draw_rect(box, RegionMapStyle.COLOR_HUD)
-		canvas.draw_rect(box, RegionMapStyle.COLOR_HUD_BORDER, false, 1.0)
-		canvas.draw_string(font, box.position + Vector2(8.0, 5.0 + font.get_ascent(14)), hud_region_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, RegionMapStyle.COLOR_HUD_TEXT)
 
 # Temperature that colors the legend's woodland: the region's, or the chunk in view.
 func legend_temperature() -> float:
@@ -735,18 +746,15 @@ func legend_temperature() -> float:
 	return RegionMapStyle.BOUNDED_TEMPERATURE
 
 func draw_hud_button(canvas: CanvasItem, font: Font, text: String, x: float, y: float, active: bool, action: String) -> float:
-	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
+	var width: float = UiKit.width_of(UiKit.title_font(), text, 13) + 24.0
 	var rect: Rect2 = Rect2(Vector2(x, y), Vector2(width, HUD_BUTTON_HEIGHT))
-	canvas.draw_rect(rect, RegionMapStyle.COLOR_HUD_BUTTON_ON if active else RegionMapStyle.COLOR_HUD_BUTTON)
-	canvas.draw_rect(rect, RegionMapStyle.COLOR_HUD_BORDER, false, 1.0)
-	canvas.draw_string(font, Vector2(x + 8.0, y + 15.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, RegionMapStyle.COLOR_HUD_TEXT)
+	UiKit.draw_button(canvas, rect, text, UiKit.CHOICE, {"chosen": active, "mouse": last_mouse, "size": 13, "centred": true})
 	hud_buttons.append({"rect": rect, "action": action})
 	return x + width + 6.0
 
 func draw_legend(canvas: CanvasItem, font: Font) -> void:
 	var rect: Rect2 = legend_rect()
-	canvas.draw_rect(rect, RegionMapStyle.COLOR_HUD)
-	canvas.draw_rect(rect, RegionMapStyle.COLOR_HUD_BORDER, false, 1.0)
+	UiKit.draw_panel(canvas, rect)
 	var forest: Color = RegionMapStyle.forest_color(legend_temperature())
 	var rows: Array = [
 		["Fertile land (farms)", Color(0.42, 0.58, 0.27)],
@@ -761,14 +769,14 @@ func draw_legend(canvas: CanvasItem, font: Font) -> void:
 		["Farm fields", RegionMapStyle.COLOR_FIELD_WHEAT],
 	]
 	var y: float = rect.position.y + 20.0
-	canvas.draw_string(font, Vector2(rect.position.x + 10.0, y), "Legend", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, RegionMapStyle.COLOR_HUD_TEXT)
+	canvas.draw_string(UiKit.title_font(), Vector2(rect.position.x + 10.0, y), "Legend", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK)
 	y += 8.0
 	for row: Array in rows:
 		canvas.draw_rect(Rect2(Vector2(rect.position.x + 10.0, y + 4.0), Vector2(14.0, 11.0)), row[1])
-		canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_TEXT)
+		canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.INK)
 		y += 17.0
-	canvas.draw_circle(Vector2(rect.position.x + 17.0, y + 9.5), 2.4, RegionMapStyle.COLOR_SITE_DOT)
-	canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), "Can found a town here", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_TEXT)
+	canvas.draw_circle(Vector2(rect.position.x + 17.0, y + 9.5), 2.4, UiKit.INK_SOFT)
+	canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), "Can found a town here", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.INK)
 	y += 17.0
 	canvas.draw_arc(Vector2(rect.position.x + 17.0, y + 9.5), 6.0, 0.0, TAU, 16, RegionMapStyle.COLOR_EXCLUSION, 1.5)
-	canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), "Too close to a town", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_HUD_TEXT)
+	canvas.draw_string(font, Vector2(rect.position.x + 32.0, y + 14.0), "Too close to a town", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.INK)

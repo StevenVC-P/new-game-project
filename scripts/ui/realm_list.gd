@@ -142,7 +142,7 @@ func draw_row(canvas: CanvasItem, font: Font, row: Dictionary, x: float, y: floa
 	var side_width: float = font.get_string_size(side, HORIZONTAL_ALIGNMENT_LEFT, -1.0, SMALL).x
 	match str(row["kind"]):
 		"heading":
-			canvas.draw_string(font, Vector2(x, y + 19.0), str(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, width - side_width - 8.0, 15, VisualStyle.COLOR_UI_SECTION_HEADER)
+			canvas.draw_string(UiKit.title_font(), Vector2(x, y + 19.0), str(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, width - side_width - 8.0, 15, VisualStyle.COLOR_UI_SECTION_HEADER)
 			canvas.draw_string(font, Vector2(x + width - side_width, y + 19.0), side, HORIZONTAL_ALIGNMENT_LEFT, -1.0, SMALL, VisualStyle.COLOR_MUTED)
 		"town":
 			var rect: Rect2 = Rect2(x - 4.0, y + 1.0, width + 8.0, ROW - 3.0)

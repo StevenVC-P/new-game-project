@@ -159,13 +159,15 @@ func look_at_homes() -> void:
 	var around: Rect2 = Rect2(Vector2(city.logistics.stockpile_tile), Vector2(TownLogistics.STOCKPILE_SIZE))
 	for building: Building in city.buildings:
 		around = around.expand(Vector2(building.tile)).expand(Vector2(building.tile + building.size))
-	around = around.grow(YOUNG_TOWN_MARGIN)
+	# A camp of tents opens nearest: near enough to see who is there.
+	around = around.grow(lerpf(CAMP_MARGIN, YOUNG_TOWN_MARGIN, clampf(city.buildings.size() / 24.0, 0.0, 1.0)))
 	var near: float = minf(screen_rect.size.x / (around.size.x * TownMapStyle.TILE), screen_rect.size.y / (around.size.y * TownMapStyle.TILE))
 	focus_on(around.get_center() * TownMapStyle.TILE, clampf(near, min_zoom(), min_zoom() * YOUNG_TOWN_NEAREST))
 
 const YOUNG_TOWN_BUILDINGS: int = 80
 const YOUNG_TOWN_MARGIN: float = 6.0
-const YOUNG_TOWN_NEAREST: float = 2.2
+const CAMP_MARGIN: float = 2.5
+const YOUNG_TOWN_NEAREST: float = 3.2
 
 # The map lens to show, "" for none (docs/TOWN_MAP.md, Lenses). The lens layer reads the town
 # when the lens changes, and again once a day or when the land changes, while it is on.

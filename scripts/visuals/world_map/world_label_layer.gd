@@ -3,11 +3,15 @@ extends WorldMapLayer
 
 # Atlas lettering at a constant screen size. Labels are placed greedily by priority
 # (kingdoms, settlements by importance, geography, then regions) and any label that
-# would collide with an icon or an earlier label is left out for this zoom.
+# would collide with an icon or an earlier label is left out for this zoom. The chosen region is named
+# whatever the zoom, and a crown's name stands beside its shield.
 
 const LABEL_PADDING: float = 3.0
 const OUTLINE_PX: int = 4
-const OUTLINE_LIGHT: Color = Color(0.97, 0.94, 0.85, 0.7)
+const OUTLINE_LIGHT: Color = Color(0.97, 0.94, 0.85, 0.8)
+const INK_KINGDOM: Color = Color(0.13, 0.10, 0.07)
+# How far a crown's shield stands out to the left of its name, as a share of the letters' size.
+const SHIELD_ROOM: float = 1.35
 
 class PlacedLabel:
 	var text: String
@@ -21,6 +25,10 @@ class PlacedLabel:
 	var angle: float
 	var tracking: float
 	var alpha: float
+	# A crown's colour, for the shield before its name; clear for every other label.
+	var shield: Color = Color(0, 0, 0, 0)
+
+var selected_region_id: int = -1
 
 var placed: Array[PlacedLabel] = []
 var occupied: Array[Rect2] = []
@@ -36,6 +44,7 @@ func before_draw() -> void:
 	occupied.clear()
 	icon_rect_index.clear()
 	place_realm_labels()
+	place_selected_label()
 	reserve_settlement_icons()
 	place_kingdom_labels()
 	place_settlement_labels()
@@ -70,6 +79,16 @@ func place_realm_labels() -> void:
 			if add_label(text, WorldMapStyle.serif_bold_font(), WorldRealmLayer.LABEL_SIZE, COLOR_OWN_TOWN, town.position, offset, 0.0, 0.0, 1.0, true, OUTLINE_LIGHT, icon):
 				break
 
+func set_selected_region(region_id: int) -> void:
+	if region_id != selected_region_id:
+		selected_region_id = region_id
+		queue_redraw()
+
+func place_selected_label() -> void:
+	var region: WorldMapData.Region = data.get_region(selected_region_id)
+	if region != null:
+		add_label(region.name, WorldMapStyle.serif_bold_font(), 15, INK_KINGDOM, region.centroid, Vector2.ZERO, 0.0, 0.0, 1.0, false, Color(1.0, 0.93, 0.70, 0.9))
+
 func reserve_settlement_icons() -> void:
 	for settlement: WorldMapData.Settlement in data.settlements:
 		if WorldMapStyle.settlement_visibility(settlement, zoom) <= 0.3 or not is_in_any_view(Rect2(settlement.position, Vector2.ZERO)):
@@ -96,16 +115,36 @@ func place_kingdom_labels() -> void:
 		var tracking: float = size * 0.3
 		var text: String = kingdom.name.to_upper()
 		var text_size: Vector2 = measure(text, WorldMapStyle.serif_bold_font(), size, tracking)
-		for offset: Vector2 in [Vector2.ZERO, Vector2(0.0, -text_size.y * 1.3), Vector2(0.0, text_size.y * 1.3)]:
-			var rect: Rect2 = Rect2(kingdom.label_position * zoom + offset - text_size * 0.5, text_size).grow(LABEL_PADDING)
-			var clear: bool = true
-			for other: Rect2 in kingdom_rects:
-				clear = clear and not other.intersects(rect)
-			if clear:
+		var shield_room: float = size * SHIELD_ROOM
+		var best: Vector2 = Vector2.INF
+		# On its own land and clear of the towns if it can be; failing that, over a town but never over another crown.
+		for strict: bool in [true, false]:
+			for offset: Vector2 in get_kingdom_offsets(text_size.y):
+				var rect: Rect2 = Rect2(kingdom.label_position * zoom + offset - text_size * 0.5 - Vector2(shield_room, 0.0), text_size + Vector2(shield_room, 0.0)).grow(LABEL_PADDING)
+				if kingdom_rects.any(func(other: Rect2) -> bool: return other.intersects(rect)):
+					continue
+				if strict and (occupied.any(func(other: Rect2) -> bool: return other.intersects(rect)) or not is_on_own_land(kingdom.id, offset)):
+					continue
+				best = offset
 				kingdom_rects.append(rect)
-				# Kingdom names ignore icons; every later label makes room for them.
-				add_label(text, WorldMapStyle.serif_bold_font(), size, kingdom.color.darkened(0.45), kingdom.label_position, offset, 0.0, tracking, visibility * 0.9, false)
 				break
+			if best != Vector2.INF:
+				break
+		if best != Vector2.INF and add_label(text, WorldMapStyle.serif_bold_font(), size, INK_KINGDOM.lerp(kingdom.color.darkened(0.6), 0.5), kingdom.label_position, best, 0.0, tracking, visibility, false):
+			placed[-1].shield = kingdom.color
+			occupied.append(kingdom_rects[-1])
+
+static func get_kingdom_offsets(row: float) -> Array[Vector2]:
+	var offsets: Array[Vector2] = [Vector2.ZERO]
+	for reach: float in [1.0, 1.7, 2.5, 3.4]:
+		for side: float in [0.0, 1.6, -1.6, 3.2, -3.2]:
+			offsets.append(Vector2(side, -reach) * row)
+			offsets.append(Vector2(side, reach) * row)
+	return offsets
+
+func is_on_own_land(kingdom_id: int, offset: Vector2) -> bool:
+	var region: WorldMapData.Region = data.get_region(data.region_id_at(data.get_kingdom(kingdom_id).label_position + offset / zoom))
+	return region != null and region.owner_kingdom_id == kingdom_id
 
 func place_settlement_labels() -> void:
 	var ordered: Array[WorldMapData.Settlement] = data.settlements.duplicate()
@@ -120,7 +159,7 @@ func place_settlement_labels() -> void:
 		if visibility <= 0.3:
 			continue
 		var size: int = WorldMapStyle.settlement_label_size(settlement)
-		var font: Font = WorldMapStyle.serif_bold_font() if settlement.is_capital else WorldMapStyle.serif_font()
+		var font: Font = WorldMapStyle.serif_bold_font() if settlement.is_capital or settlement.tier >= WorldMapData.TIER_CITY else WorldMapStyle.serif_font()
 		var radius: float = WorldMapStyle.settlement_icon_radius(settlement, zoom)
 		var text_size: Vector2 = measure(settlement.name, font, size, 0.0)
 		# Try below the icon, then right, left, and above.
@@ -140,11 +179,11 @@ func place_geo_labels() -> void:
 			continue
 		match geo_label.kind:
 			WorldMapData.LABEL_OCEAN:
-				add_label(geo_label.text.to_upper(), WorldMapStyle.serif_italic_font(), 15, WorldMapStyle.COLOR_LABEL_OCEAN, geo_label.position, Vector2.ZERO, geo_label.angle, 4.0, visibility * 0.85, true, Color(0.06, 0.14, 0.24, 0.5))
+				add_label(geo_label.text.to_upper(), WorldMapStyle.serif_italic_font(), 16, WorldMapStyle.COLOR_LABEL_OCEAN, geo_label.position, Vector2.ZERO, geo_label.angle, 4.0, visibility * 0.85, true, Color(0.06, 0.14, 0.24, 0.5))
 			WorldMapData.LABEL_SEA:
 				add_label(geo_label.text, WorldMapStyle.serif_italic_font(), 13, WorldMapStyle.COLOR_LABEL_SEA, geo_label.position, Vector2.ZERO, geo_label.angle, 1.5, visibility * 0.85, true, Color(0.08, 0.18, 0.28, 0.5))
 			WorldMapData.LABEL_CONTINENT:
-				add_label(geo_label.text.to_upper(), WorldMapStyle.serif_font(), 22, WorldMapStyle.COLOR_LABEL_CONTINENT, geo_label.position, Vector2.ZERO, geo_label.angle, 9.0, visibility * 0.42, true)
+				add_label(geo_label.text.to_upper(), WorldMapStyle.serif_italic_font(), 17, WorldMapStyle.COLOR_LABEL_CONTINENT, geo_label.position, Vector2.ZERO, geo_label.angle, 6.0, visibility * 0.75, true)
 			_:
 				add_label(geo_label.text.to_upper(), WorldMapStyle.serif_italic_font(), 12, WorldMapStyle.COLOR_LABEL_LANDFORM, geo_label.position, Vector2.ZERO, geo_label.angle, 2.5, visibility * 0.85, true)
 
@@ -153,6 +192,8 @@ func place_region_labels() -> void:
 	if visibility <= 0.02:
 		return
 	for region: WorldMapData.Region in data.regions:
+		if region.id == selected_region_id:
+			continue
 		add_label(region.name.to_upper(), WorldMapStyle.serif_font(), 10, WorldMapStyle.COLOR_LABEL_REGION, region.centroid, Vector2.ZERO, 0.0, 1.6, visibility * 0.75, true)
 
 func add_label(text: String, font: Font, size: int, color: Color, world_position: Vector2, screen_offset: Vector2, angle: float, tracking: float, alpha: float, avoid_collisions: bool, outline_color: Color = OUTLINE_LIGHT, ignored_rect: int = -1) -> bool:
@@ -202,6 +243,8 @@ func draw_label(label: PlacedLabel) -> void:
 	var baseline: Vector2 = Vector2(-text_size.x * 0.5, label.font.get_ascent(label.size) - text_size.y * 0.5)
 	var outline_color: Color = faded(label.outline_color, label.alpha)
 	var color: Color = faded(label.color, label.alpha)
+	if label.shield.a > 0.0:
+		UiKit.draw_shield(self, baseline + Vector2(-label.size * SHIELD_ROOM * 0.55, -label.size * 0.36), label.size * 0.46, "", faded(label.shield, label.alpha), Color.WHITE, faded(WorldMapStyle.COLOR_PARCHMENT, label.alpha))
 	if is_zero_approx(label.tracking):
 		draw_string_outline(label.font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, OUTLINE_PX, outline_color)
 		draw_string(label.font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, color)

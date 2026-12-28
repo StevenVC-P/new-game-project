@@ -32,6 +32,35 @@ static func add_broadleaf(batch: RegionMapLayer.TriangleBatch, style: Dictionary
 	batch.add_blob(center + Vector2(-r * 0.12, -r * 0.16), Vector2(r * 0.8, r * 0.8), colors[1])
 	batch.add_blob(center + Vector2(-r * 0.34, -r * 0.38), Vector2(r * 0.4, r * 0.4), colors[2], 8)
 
+# A crown seen near to: boughs round a trunk rather than one ball, each catching its own light.
+static func add_near_broadleaf(batch: RegionMapLayer.TriangleBatch, style: Dictionary, center: Vector2, r: float, variant: float) -> void:
+	var colors: Array[Color] = tree_colors(style, variant)
+	batch.add_blob(center + Vector2(r * 0.45, r * 0.55), Vector2(r * 1.1, r * 0.86), RegionMapStyle.COLOR_SHADOW)
+	var boughs: int = 5 + int(variant * 2.99)
+	var salt: int = int(variant * 1000.0)
+	for pass_index: int in range(2):
+		for k: int in range(boughs):
+			var angle: float = TAU * k / boughs + variant * TAU
+			var reach: float = r * (0.46 + 0.16 * hash01(k, salt, 3))
+			var size: float = r * (0.46 + 0.16 * hash01(k, salt, 4))
+			var at: Vector2 = center + Vector2.from_angle(angle) * reach
+			if pass_index == 0:
+				batch.add_blob(at, Vector2(size, size), colors[0], 9)
+			else:
+				batch.add_blob(at + Vector2(-0.16, -0.20) * size, Vector2(size, size) * 0.74, colors[1].lerp(colors[0], 0.35 * hash01(k, salt, 5)), 8)
+	batch.add_blob(center + Vector2(-r * 0.10, -r * 0.12), Vector2(r * 0.52, r * 0.50), colors[1], 9)
+	for k: int in range(3):
+		# Uneven, or three lights in a row look like a face.
+		var at: Vector2 = center + Vector2.from_angle(PI * (1.02 + 0.55 * hash01(k, salt, 6))) * r * (0.18 + 0.27 * k)
+		batch.add_blob(at, Vector2(r, r * 0.8) * (0.20 - 0.045 * k), Color(colors[2], 0.42), 7)
+
+# A few blades leaning together.
+static func add_tuft(batch: RegionMapLayer.TriangleBatch, center: Vector2, r: float, variant: float, color: Color) -> void:
+	for k: int in range(4):
+		var lean: float = (k - 1.5) * 0.36 + (variant - 0.5) * 0.4
+		var foot: Vector2 = center + Vector2((k - 1.5) * r * 0.22, 0.0)
+		batch.add_polygon(PackedVector2Array([foot - Vector2(r * 0.08, 0.0), foot + Vector2(sin(lean), -cos(lean)) * r * (0.8 + 0.3 * hash01(k, int(variant * 1000.0), 8)), foot + Vector2(r * 0.08, 0.0)]), color)
+
 static func add_conifer(batch: RegionMapLayer.TriangleBatch, style: Dictionary, center: Vector2, r: float, variant: float) -> void:
 	var colors: Array[Color] = tree_colors(style, variant)
 	batch.add_blob(center + Vector2(r * 0.6, r * 0.7), Vector2(r * 0.95, r * 0.6), RegionMapStyle.COLOR_SHADOW)
