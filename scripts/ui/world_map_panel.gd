@@ -1,27 +1,36 @@
 class_name WorldMapPanel
 extends Node2D
 
-# Screen-space HUD for the world map: top bar with layer toggles, an inspector for the
-# selected region or settlement, a hover tooltip, and a small legend. It only reads
-# state from the WorldMapView and asks the view to act; it never changes world data.
+# Screen-space HUD for the world map: the top bar with its switches, a sheet docked at the left, a hover note, and a small
+# legend. The sheet shows the places suggested to a new player, numbered as on the map, or whatever region or town is
+# chosen; it folds away to leave the map alone. The panel only reads state from the WorldMapView and asks the view to
+# act; it never changes world data.
 
 const TOP_BAR_HEIGHT: float = 42.0
-const INSPECTOR_WIDTH: float = 324.0
-const INSPECTOR_MARGIN: float = 14.0
-const COUNTRIES_WIDTH: float = 404.0
+const SIDEBAR_WIDTH: float = 372.0
+# The tab that folds the sheet away and brings it back.
+const TAB: Vector2 = Vector2(20.0, 72.0)
+const MARGIN: float = 14.0
 const PADDING: float = 20.0
 const LEGEND_SIZE: Vector2 = Vector2(214.0, 176.0)
-const ROSE: float = 96.0
 
 var view: WorldMapView = null
 var buttons: Array[Dictionary] = []
 var blocking_rects: Array[Rect2] = []
-var show_legend: bool = true
+var show_legend: bool = false
 # Where a new player might begin (FirstCountry), worked out once a world; shown until a region is chosen.
 var countries: Array[Dictionary] = []
 var countries_of: WorldMapData = null
 # Whether the pass being laid out draws, or only measures the sheet it needs.
 var inking: bool = true
+var sidebar_open: bool = true
+# Where each suggested place's entry is on the sheet: [[rect, region]].
+var entries: Array[Array] = []
+# What RegionFacts says of the region last shown.
+var described: Dictionary = {}
+var described_region: int = -1
+# How much of the sheet's trimmings a low window leaves out: 0 none, 1 the picture, 2 also the list of towns.
+var trimmed: int = 0
 
 func _draw() -> void:
 	if view == null or view.data == null:
@@ -29,11 +38,9 @@ func _draw() -> void:
 	buttons.clear()
 	blocking_rects.clear()
 	draw_top_bar()
-	draw_inspector()
-	draw_first_countries()
+	draw_sidebar()
 	if show_legend:
 		draw_legend()
-	draw_rose()
 	draw_tooltip()
 
 # Returns true when the press landed on the HUD, so the map ignores it.
@@ -51,7 +58,7 @@ func is_over_hud(screen_position: Vector2) -> bool:
 	for rect: Rect2 in blocking_rects:
 		if rect.has_point(screen_position):
 			return true
-	return false
+	return view.plate != null and view.plate.is_over(screen_position)
 
 # --- Top bar ---------------------------------------------------------------
 
@@ -79,7 +86,7 @@ func draw_top_bar() -> void:
 		["Legend", "toggle_legend", show_legend, ""]]
 	for index: int in range(toggles.size() - 1, -1, -1):
 		right -= draw_toggle(toggles[index], right)
-	var help: String = "Drag to move, wheel to zoom, click a country to read about it"
+	var help: String = "Drag to move, wheel to zoom, click any land to read about it"
 	if x + UiKit.width_of(UiKit.body_font(), help, 13) + 20.0 < right:
 		draw_string(UiKit.body_font(), Vector2(x, 26.0), help, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, UiKit.CREAM_SOFT)
 
@@ -122,47 +129,99 @@ func rule(x: float, y: float, width: float) -> float:
 		UiKit.draw_rule(self, x, y, width)
 	return y + 1.0
 
-# A sheet as tall as what `lay` puts on it, which is run once to measure and once to draw.
-func draw_sheet(at: Vector2, width: float, lay: Callable) -> void:
-	inking = false
-	var foot: float = float(lay.call(at.x + PADDING, at.y + PADDING * 0.8, width - PADDING * 2.0))
-	inking = true
-	var frame: Rect2 = Rect2(at, Vector2(width, foot + PADDING * 0.8 - at.y))
-	blocking_rects.append(frame)
-	UiKit.draw_panel(self, frame)
-	lay.call(at.x + PADDING, at.y + PADDING * 0.8, width - PADDING * 2.0)
+# --- The sheet at the left ------------------------------------------------------
+
+func has_sidebar() -> bool:
+	return view.data.get_region(view.selected_region_id) != null or (view.home_region_id < 0 and not get_places().is_empty())
+
+func get_sidebar_width() -> float:
+	return SIDEBAR_WIDTH if sidebar_open and has_sidebar() else 0.0
+
+func draw_sidebar() -> void:
+	entries.clear()
+	if not has_sidebar():
+		return
+	var width: float = get_sidebar_width()
+	var tall: float = get_viewport_rect().size.y - TOP_BAR_HEIGHT
+	var tab: Rect2 = Rect2(width, TOP_BAR_HEIGHT + 24.0, TAB.x, TAB.y)
+	if width > 0.0:
+		var frame: Rect2 = Rect2(0.0, TOP_BAR_HEIGHT, width, tall)
+		blocking_rects.append(frame)
+		for step: int in range(4):
+			draw_rect(Rect2(width, TOP_BAR_HEIGHT, 2.0 + step * 2.0, tall), Color(0.0, 0.0, 0.0, 0.10))
+		UiKit.draw_paper(self, frame)
+		draw_rect(Rect2(width - 2.0, TOP_BAR_HEIGHT, 2.0, tall), UiKit.BRASS)
+		draw_rect(Rect2(width - 6.0, TOP_BAR_HEIGHT, 1.0, tall), Color(UiKit.BRASS, 0.55))
+		var lay: Callable = lay_region if view.data.get_region(view.selected_region_id) != null else lay_places
+		inking = false
+		trimmed = 0
+		while trimmed < 2 and float(lay.call(PADDING, TOP_BAR_HEIGHT + 14.0, width - PADDING * 2.0)) > get_viewport_rect().size.y - 6.0:
+			trimmed += 1
+		inking = true
+		lay.call(PADDING, TOP_BAR_HEIGHT + 14.0, width - PADDING * 2.0)
+	blocking_rects.append(tab)
+	buttons.append({"rect": tab, "action": "toggle_sidebar", "enabled": true})
+	UiKit.draw_paper(self, tab, UiKit.PAPER_LIGHT if tab.has_point(get_local_mouse_position()) else UiKit.PAPER)
+	draw_rect(tab, UiKit.BRASS, false, 1.5)
+	var middle: Vector2 = tab.get_center()
+	var way: float = -1.0 if width > 0.0 else 1.0
+	draw_polyline(PackedVector2Array([middle + Vector2(-3.0 * way, -8.0), middle + Vector2(3.0 * way, 0.0), middle + Vector2(-3.0 * way, 8.0)]), UiKit.INK, 2.0, true)
 
 # --- Where to begin --------------------------------------------------------
 
-func draw_first_countries() -> void:
-	if view.home_region_id >= 0 or view.selected_region_id >= 0:
-		return
+func get_places() -> Array[Dictionary]:
 	if countries_of != view.data:
 		countries_of = view.data
 		countries = FirstCountry.suggest(view.data)
-	draw_sheet(Vector2(INSPECTOR_MARGIN, TOP_BAR_HEIGHT + INSPECTOR_MARGIN), COUNTRIES_WIDTH, lay_first_countries)
+	return countries
 
-func lay_first_countries(x: float, y: float, width: float) -> float:
+# The suggested place whose entry on the sheet is here, or -1.
+func get_place_at(at: Vector2) -> int:
+	for entry: Array in entries:
+		if (entry[0] as Rect2).has_point(at):
+			return entry[1]
+	return -1
+
+func lay_places(x: float, y: float, width: float) -> float:
 	y = put(UiKit.title_font(), "Where will your families settle?", x, y, width, 21, UiKit.INK, 29.0)
 	y = put(UiKit.body_font(), "A few families have left their old homes and look to you to lead them. Choose the country they will settle in, then the ground for their town. Click any land on the map, or begin with one of these.", x, y, width, 13, UiKit.INK, 18.0) + 8.0
-	for country: Dictionary in countries:
-		draw_button(str(country["title"]), Rect2(x, y, width, 42.0), "country_%d" % int(country["region"]), UiKit.CHOICE, {"note": view.data.get_region(int(country["region"])).name, "arrow": true})
-		y = put(UiKit.body_font(), str(country["why"]), x, y + 46.0, width, 12, UiKit.INK_SOFT, 16.0) + 9.0
-	return y - 6.0
+	for index: int in range(get_places().size()):
+		y = lay_place(index, x, y, width) + (9.0 if trimmed == 0 else 5.0)
+	return y
 
-# --- Inspector -------------------------------------------------------------
+func lay_place(index: int, x: float, y: float, width: float) -> float:
+	var place: Dictionary = get_places()[index]
+	var region: WorldMapData.Region = view.data.get_region(int(place["region"]))
+	var room: float = width - 58.0
+	var foot: float = y + 47.0
+	if trimmed < 2:
+		foot += UiKit.height_of(UiKit.body_font(), str(place["why"]), room, 12, 15.0) + 4.0
+	if not inking:
+		return foot
+	var rect: Rect2 = Rect2(x, y, width, foot - y)
+	var lit: bool = view.marker_layer.hovered_region_id == region.id
+	draw_rect(rect, UiKit.PAPER_LIGHT if not lit else Color(0.995, 0.965, 0.860))
+	draw_rect(rect, UiKit.BRASS if lit else UiKit.RULE.darkened(0.1), false, 2.0 if lit else 1.0)
+	WorldMarkerLayer.draw_seal(self, Vector2(x + 24.0, y + 25.0), 13.0, index + 1, lit)
+	put(UiKit.title_font(), str(place["title"]), x + 48.0, y + 5.0, room, 15, UiKit.INK, 20.0)
+	put(UiKit.story_font(), region.name, x + 48.0, y + 24.0, room, 13, UiKit.INK_SOFT, 18.0)
+	if trimmed < 2:
+		put(UiKit.body_font(), str(place["why"]), x + 48.0, y + 44.0, room, 12, UiKit.INK_SOFT, 15.0)
+	entries.append([rect, region.id])
+	buttons.append({"rect": rect, "action": "country_%d" % region.id, "enabled": true})
+	return foot
 
-func draw_inspector() -> void:
-	if view.data.get_region(view.selected_region_id) != null:
-		draw_sheet(Vector2(get_viewport_rect().size.x - INSPECTOR_WIDTH - INSPECTOR_MARGIN, TOP_BAR_HEIGHT + INSPECTOR_MARGIN), INSPECTOR_WIDTH, lay_inspector)
+# --- A region, or a town in it -------------------------------------------------------------
 
-func lay_inspector(x: float, y: float, width: float) -> float:
+func lay_region(x: float, y: float, width: float) -> float:
 	var region: WorldMapData.Region = view.data.get_region(view.selected_region_id)
 	var settlement: WorldMapData.Settlement = view.data.get_settlement(view.selected_settlement_id)
 	var residents: Array[WorldMapData.Settlement] = view.data.get_settlements_in_region(region.id)
 	var center: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Short windows go without the picture.
-	if get_viewport_rect().size.y >= 760.0:
+	if view.home_region_id < 0:
+		draw_button("All suggested places", Rect2(x, y - 4.0, 170.0, 20.0), "all_places", UiKit.QUIET, {"size": 13})
+		y += 24.0
+	if trimmed == 0:
 		if inking:
 			UiKit.draw_vignette(self, get_picture(region, residents.size()), Rect2(x, y, width, 78.0), Color(UiKit.INK, 0.85))
 		y += 82.0
@@ -176,23 +235,43 @@ func lay_inspector(x: float, y: float, width: float) -> float:
 		y = put(UiKit.title_font(), region.name, x, y, width, 16, UiKit.INK, 22.0, center)
 	for told: String in WorldCrowns.get_lines(view.data, view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id):
 		y = put(UiKit.body_font(), told, x, y, width, 13, UiKit.INK_SOFT, 17.0)
-	y = rule(x, y + 6.0, width) + 5.0
-	y = put_fact("Climate", region.climate, x, y, width)
-	y = put_fact("Land", region.landscape + describe_water(region), x, y, width)
+	if inking or described_region != region.id:
+		described = RegionFacts.describe(view.data, region)
+		described_region = region.id
+	y = rule(x, y + 6.0, width) + 6.0
+	for told: String in described["good"]:
+		y = put_reason(true, told, x, y, width)
+	for told: String in described["bad"]:
+		y = put_reason(false, told, x, y, width)
+	y = rule(x, y + 4.0, width) + 5.0
+	for condition: Array in described["conditions"]:
+		y = put_fact(condition[0], condition[1], x, y, width)
 	y = rule(x, y + 5.0, width) + 6.0
-	y = put(UiKit.title_font(), "SETTLEMENTS", x, y, width, 12, UiKit.INK_SOFT, 20.0, center)
-	if residents.is_empty():
-		y = put(UiKit.body_font(), "None. Open frontier.", x, y, width, 13, UiKit.INK_SOFT, 18.0, center)
-	for resident: WorldMapData.Settlement in residents.slice(0, 6):
-		if inking:
-			draw_string(UiKit.body_font(), Vector2(x, y + 14.0), "Capital" if resident.is_capital else view.data.get_tier_name(resident.tier), HORIZONTAL_ALIGNMENT_RIGHT, width, 13, UiKit.INK_SOFT)
-		y = put(UiKit.title_font(), resident.name, x, y, width - 100.0, 14, UiKit.INK, 20.0)
-	if residents.size() > 6:
-		y = put(UiKit.body_font(), "and %d more" % (residents.size() - 6), x, y, width, 12, UiKit.INK_SOFT, 17.0)
+	if trimmed < 2:
+		y = put(UiKit.title_font(), "SETTLEMENTS", x, y, width, 12, UiKit.INK_SOFT, 20.0, center)
+		if residents.is_empty():
+			y = put(UiKit.body_font(), "None. Open frontier.", x, y, width, 13, UiKit.INK_SOFT, 18.0, center)
+		for resident: WorldMapData.Settlement in residents.slice(0, 5):
+			if inking:
+				draw_string(UiKit.body_font(), Vector2(x, y + 14.0), "Capital" if resident.is_capital else view.data.get_tier_name(resident.tier), HORIZONTAL_ALIGNMENT_RIGHT, width, 13, UiKit.INK_SOFT)
+			y = put(UiKit.title_font(), resident.name, x, y, width - 100.0, 14, UiKit.INK, 20.0)
+		if residents.size() > 5:
+			y = put(UiKit.body_font(), "and %d more" % (residents.size() - 5), x, y, width, 12, UiKit.INK_SOFT, 17.0)
 	var entry: Dictionary = view.get_region_entry_status(region)
-	y += 9.0
+	y += 8.0
 	draw_button(str(entry["button"]), Rect2(x, y, width, 42.0), "enter_region", UiKit.PRIMARY, {"enabled": bool(entry["allowed"]), "arrow": true, "size": 17})
 	return put(UiKit.body_font(), str(entry["reason"]), x, y + 48.0, width, 12, UiKit.INK_SOFT, 16.0)
+
+# One thing that speaks for a place, or against it.
+func put_reason(good: bool, words: String, x: float, y: float, width: float) -> float:
+	if inking:
+		var middle: Vector2 = Vector2(x + 7.0, y + 9.5)
+		var tone: Color = Color(0.20, 0.42, 0.20) if good else Color(0.62, 0.20, 0.12)
+		draw_circle(middle, 6.5, tone, true, -1.0, true)
+		draw_line(middle - Vector2(3.4, 0.0), middle + Vector2(3.4, 0.0), UiKit.CREAM, 1.7, true)
+		if good:
+			draw_line(middle - Vector2(0.0, 3.4), middle + Vector2(0.0, 3.4), UiKit.CREAM, 1.7, true)
+	return put(UiKit.body_font(), words, x + 22.0, y, width - 22.0, 13, UiKit.INK, 18.0) + 1.0
 
 # The crown's shield before whose land it is, both in the middle.
 func put_allegiance(kingdom_id: int, words: String, x: float, y: float, width: float) -> float:
@@ -202,7 +281,7 @@ func put_allegiance(kingdom_id: int, words: String, x: float, y: float, width: f
 		return put(font, words, x, y, width, 15, UiKit.INK_SOFT, 20.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if inking:
 		var left: float = x + (width - UiKit.width_of(font, words, 15) - 24.0) * 0.5
-		UiKit.draw_shield(self, Vector2(left + 8.0, y + 9.0), 8.0, "", kingdom.color, UiKit.CREAM)
+		Heraldry.draw(self, Heraldry.get_arms(view.data.world_seed, kingdom), Vector2(left + 8.0, y + 9.0), 9.0)
 		draw_string(font, Vector2(left + 24.0, y + 16.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, UiKit.INK_SOFT)
 	return y + 21.0
 
@@ -241,25 +320,16 @@ func describe_control(region: WorldMapData.Region) -> String:
 		return "Contested frontier, claimed by " + " and ".join(names)
 	return "Unclaimed frontier"
 
-func describe_water(region: WorldMapData.Region) -> String:
-	if region.has_river and region.has_coast:
-		return ", river and coast"
-	if region.has_river:
-		return ", river"
-	if region.has_coast:
-		return ", coast"
-	return ""
-
 static func format_population(population: int) -> String:
 	if population >= 1000:
 		return "%s,%03d" % [population / 1000, population % 1000]
 	return str(population)
 
-# --- Legend, compass and tooltip -------------------------------------------
+# --- Legend and tooltip -------------------------------------------
 
 func draw_legend() -> void:
-	var frame: Rect2 = Rect2(Vector2(INSPECTOR_MARGIN, get_viewport_rect().size.y - LEGEND_SIZE.y - INSPECTOR_MARGIN), LEGEND_SIZE)
-	# A low window has room for the choice of country or the legend, not both.
+	var frame: Rect2 = Rect2(get_viewport_rect().size - LEGEND_SIZE - Vector2(MARGIN, MARGIN), LEGEND_SIZE)
+	# A narrow window has room for the sheet or the legend, not both.
 	for other: Rect2 in blocking_rects:
 		if other.intersects(frame):
 			return
@@ -279,16 +349,17 @@ func draw_legend() -> void:
 	draw_dashed_line(Vector2(x, y - 4.0), Vector2(x + 28.0, y - 4.0), WorldMapStyle.COLOR_ROAD_LOCAL, 1.6, 4.0)
 	name_mark("Local road", x, y)
 	y += 19.0
-	for step: int in range(5):
-		draw_line(Vector2(x + step * 6.0, y), Vector2(x + 4.0 + step * 6.0, y - 10.0), Color(0.48, 0.17, 0.12, 0.8), 1.2, true)
+	for step: int in range(4):
+		draw_colored_polygon(PackedVector2Array([Vector2(x + step * 7.0, y), Vector2(x + 4.0 + step * 7.0, y - 11.0), Vector2(x + 11.0 + step * 7.0, y - 11.0), Vector2(x + 7.0 + step * 7.0, y)]), Color(0.75, 0.45, 0.36) if step % 2 == 0 else Color(0.45, 0.58, 0.62))
 	name_mark("Claimed, held by none", x, y)
 	y += 19.0
 	draw_line(Vector2(x + 8.0, y - 14.0), Vector2(x + 8.0, y + 1.0), UiKit.INK, 1.2)
 	draw_colored_polygon(PackedVector2Array([Vector2(x + 8.0, y - 13.0), Vector2(x + 22.0, y - 10.0), Vector2(x + 8.0, y - 6.0)]), Color(0.60, 0.16, 0.12))
 	name_mark("A crown's capital", x, y)
 	y += 20.0
-	UiKit.draw_shield(self, Vector2(x + 13.0, y - 5.0), 7.0, "", Color(0.18, 0.34, 0.52), UiKit.CREAM)
-	name_mark("A crown, in its colour", x, y)
+	if not view.data.kingdoms.is_empty():
+		Heraldry.draw(self, Heraldry.get_arms(view.data.world_seed, view.data.kingdoms[0]), Vector2(x + 13.0, y - 5.0), 7.0)
+	name_mark("A crown's arms", x, y)
 	y += 19.0
 	if view.data.world_seed >= 0:
 		# The seed replays this planet: --world-seed=N on the command line.
@@ -296,16 +367,6 @@ func draw_legend() -> void:
 
 func name_mark(words: String, x: float, y: float) -> void:
 	draw_string(UiKit.body_font(), Vector2(x + 40.0, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, UiKit.INK)
-
-# The rose in the corner, where nothing else stands.
-func draw_rose() -> void:
-	var size: Vector2 = get_viewport_rect().size
-	var place: Rect2 = Rect2(size - Vector2(ROSE + 30.0, ROSE + 26.0), Vector2(ROSE, ROSE))
-	for other: Rect2 in blocking_rects:
-		if other.intersects(place.grow(14.0)):
-			return
-	UiKit.draw_icon(self, "compass", Rect2(place.position + Vector2(2.0, 2.0), place.size), Color(0.0, 0.0, 0.0, 0.45))
-	UiKit.draw_icon(self, "compass", place, UiKit.BRASS_LIGHT)
 
 func draw_tooltip() -> void:
 	var mouse: Vector2 = get_local_mouse_position()
