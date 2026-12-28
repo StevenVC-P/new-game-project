@@ -310,15 +310,23 @@ static func lets_in(city: City, style: Dictionary, record: Dictionary) -> bool:
 	var how: String = str(style.get("welcome", ""))
 	if how == "all":
 		return true
-	if get_food_days(city) < 30.0 or int(city.resources.get("households_considering_departure", 0)) > 0:
+	if get_food_days(city) < 30.0:
 		return false
 	var newcomer: Household = city.get_household_by_id(int(record["household"]))
 	if newcomer == null:
 		return false
 	# A town that doesn't feed itself still has room for a family that would, if stores last until its first harvest.
-	if not feeds_all(city) and (get_food_days(city) < DAYS_TO_HARVEST or OpenFields.feeds(city, newcomer) <= newcomer.total_population):
+	if not feeds_all(city) and (OpenFields.feeds(city, newcomer) <= newcomer.total_population or not lasts_to_harvest(city, newcomer)):
 		return false
 	return how == "fed" or (keeps_creed(city, newcomer) if how == "creed" else shares_ways(city, newcomer))
+
+# Whether the stores cover what the town's own work falls short by, and all the newcomers eat, until their first
+# harvest. Asking for that many days of everyone's food instead refused 114 families in six games of eight years whose own
+# fields would have fed them, in towns where hardly anyone was hungry (docs/M1_BALANCE.md, section 14).
+static func lasts_to_harvest(city: City, newcomer: Household) -> bool:
+	var short: float = get_eating(city) * maxf(0.0, 1.0 - FamilyInitiative.get_food_ratio(city))
+	var guests: float = float(city.get_food_consumption_for_population(newcomer.total_population))
+	return float(int(city.resources.get("food", 0))) >= (short + guests) * DAYS_TO_HARVEST
 
 # As the card says (TownPetitions.get_table_line): what stands in store hides a town that can't feed itself.
 static func feeds_all(city: City) -> bool:
