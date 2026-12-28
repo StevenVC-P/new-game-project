@@ -13,7 +13,8 @@ extends SceneTree
 #   --then=commune-5    the view it turns to, and the year
 #   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
 #   --flows             what the first town's stores gained and lost each year, by cause
-#   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City)
+#   --no=makes_do       the game without a new rule, to compare (a true-or-false field of City, or a part of the whole
+#                       world: WholeWorld.PARTS)
 #   --work              each month, who works at what in the first town, what food it brings and what the town eats
 #   --parts             each year, what the parts of a day cost, the dearest first
 #   --keep=<file>       writes the whole game to this file at the end of each year in --keep-at=12,18
@@ -111,8 +112,8 @@ func run() -> void:
 			quit(1)
 			return
 	for rule: String in left_out:
-		if not (City.new("", Vector2.ZERO).get(rule) is bool):
-			push_error("--no knows no rule '%s' (a true-or-false field of City). To take a habit from the player: --without" % rule)
+		if not WholeWorld.PARTS.has(rule) and not (City.new("", Vector2.ZERO).get(rule) is bool):
+			push_error("--no knows no rule '%s' (a true-or-false field of City, or one of WholeWorld.PARTS). To take a habit from the player: --without" % rule)
 			quit(1)
 			return
 	if view == "":
@@ -183,8 +184,7 @@ func settle_in(world_seed: int) -> bool:
 		if main.get_player_city() == null:
 			continue
 		var town: City = main.get_player_city()
-		for rule: String in left_out:
-			town.set(rule, false)
+		leave_out(town)
 		if style_name != "":
 			Playstyles.found(town, get_style(town))
 		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
@@ -244,6 +244,8 @@ func live(world_seed: int) -> void:
 			for town: City in get_towns():
 				town.founding_seed += luck
 			main.rng.seed = hash([world_seed, luck])
+		if not left_out.is_empty() and day % Calendar.DAYS_PER_MONTH == 0:
+			get_towns().map(leave_out)
 		var from: int = Time.get_ticks_usec()
 		main.run_simulation_day()
 		var took: float = float(Time.get_ticks_usec() - from) / 1000.0
@@ -321,6 +323,14 @@ func get_season_seconds(towns: Array[City]) -> float:
 	var speed: float = 3.0 if main.world_calendar.get_elapsed_years() < 3 else (10.0 if count_people() < 1000 else 30.0)
 	var led: int = towns.filter(func(town: City) -> bool: return not TownSteward.is_kept(town) and not town.households.is_empty()).size()
 	return Calendar.DAYS_PER_YEAR / 4.0 * SimulationClock.DEFAULT_DAY_SECONDS_AT_1X / speed + cards_this_season * SECONDS_A_CARD + acts_this_season * SECONDS_AN_ACT + mini(led, TOWNS_LOOKED_AT) * SECONDS_A_LOOK
+
+# --no, in every town of the realm, those founded since included.
+func leave_out(town: City) -> void:
+	for rule: String in left_out:
+		if WholeWorld.PARTS.has(rule):
+			town.set_meta("no_" + rule, true)
+		else:
+			town.set(rule, false)
 
 func get_towns() -> Array[City]:
 	var towns: Array[City] = []

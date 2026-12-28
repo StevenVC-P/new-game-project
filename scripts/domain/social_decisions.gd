@@ -17,7 +17,7 @@ const AMENDS_THRESHOLD: float = 1.5
 const NORM_APPEAL_WEIGHT: float = 1.5
 const INCENTIVE_WEIGHT: float = 1.25
 
-# --- POL1f: cohesion and friction (city meta pol1f_cohesion; docs/sprint/briefs/POL1f_cohesion_friction.md) ---
+# --- POL1f: cohesion and friction (on in every whole world, WholeWorld.has_part; docs/sprint/briefs/POL1f_cohesion_friction.md) ---
 # How far a family shares the town's ways (belonging, -1 a stranger to 1 of the town's ways) leans on
 # who heeds, who helps, who shares, who presses a claim and who makes amends. Pure functions of state:
 # no RNG, nothing saved. Off, none of it is read. Fit constants set by the director from the S0 check.
@@ -376,9 +376,9 @@ static func add_norm(city: City, household: Household, norm_id: String, terms: A
 # --- POL1f: ways terms ----------------------------------------------------------------------------
 
 static func cohesion_on(city: City) -> bool:
-	return city != null and city.has_meta("pol1f_cohesion")
+	return WholeWorld.has_part(city, "pol1f_cohesion")
 
-# The terms apply only under pol1f_cohesion (pol1f_read leaves play alone and only lets TownSocial.get_ways
+# The terms apply only where cohesion is on (pol1f_read leaves play alone and only lets TownSocial.get_ways
 # and the harness read). With fewer than WAYS_MIN_OTHERS other households there is no "town's ways" yet.
 static func ways_apply(city: City) -> bool:
 	return cohesion_on(city) and city.households.size() - 1 >= WAYS_MIN_OTHERS
