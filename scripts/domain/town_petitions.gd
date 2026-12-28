@@ -868,7 +868,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		cards.append({
 			"title": "The %s council" % SEASON_NAMES[clampi(city.council_season, 0, 3)],
 			"lines": get_council_lines(city),
-			"buttons": [
+			"buttons": CouncilVoices.get_buttons(city) + [
 				{"text": "Open the Community page", "action": {"action": "show_tab", "tab": "community"}},
 				{"text": "Carry on as we are", "action": {"action": "council_done"}},
 			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else [])
@@ -1022,7 +1022,10 @@ static func get_tools_lines(reading: Dictionary) -> Array:
 	return [] if line == "" else [line]
 
 static func get_council_lines(city: City) -> Array:
-	var lines: Array = ["The season turns. Set the town's course: the tax, how much the community gives back, the priority and its guiding wisdom."]
+	var lines: Array = ["The season turns, and the families talk over what the town should put first."] + CouncilVoices.get_lines(city)
+	if CouncilVoices.get_voices(city).is_empty():
+		lines.append("Nobody asks for a change.")
+	lines.append("Dues, what the community gives back and its wisdoms are on the Community page.")
 	if TownCompact.is_set(city):
 		lines.append("Families may draw on %d%% of what the community holds; the rest is kept for families in danger." % int(round(TownRelease.get_release(city) * 100.0)))
 	lines.append("Wisdoms held: %d." % city.social.wisdoms.size())

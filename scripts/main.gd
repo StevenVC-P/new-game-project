@@ -1803,6 +1803,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		sync_town_sidebar()
 	elif action == "set_priority":
 		city.influence.set_priority(str(option_data["priority"]))
+		if bool(option_data.get("council", false)):
+			TownPetitions.close_council(city)
 	elif action == "make_appeal":
 		FocusedAppeal.make(city, str(option_data["good"]))
 	elif action == "ask_more":
