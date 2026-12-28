@@ -93,8 +93,11 @@ Each ends with a full gate and a playable Windows build.
 
 Newest first; one entry a finished check.
 
+- **2026-12-28, why views left no mark on belief (lines 4 and 13): found, and three changes built.** What a family learned in life never reached the record everything else reads, living under a law taught no one, and nothing gave two great families cause to quarrel (6 feuds in 187 games). The second ten-view measure, on worlds 388 to 397, was stopped at 20 of 85 games because it was testing the old rules; it is to be run whole on the new ones, with games that leave out each part on trial. `docs/CULTURE_AND_VALUES_MODEL.md`, "Great families" and "What a town lives by".
+- **2026-12-28, a game closed and opened again plays on exactly as one never closed (line 11): holds** for the kept saves of a first year and of a realm in its ninth, over 65 days (`old_saves_validation.gd`).
+
 - **2026-12-28, the gate at caf5948: 174 of 174, and merged into `develop`.** With it: the list of the realm's towns, cities on the regional and world maps, quieter screens for grown towns, and improvements that can't go on given up after a year.
-- **2026-12-28, saves checked by an independent reader (line 11): one fault, fixed.** 0efe037 to 5dc8976, code read, not run. A letter from home could reach a town that had never known war and fail; nothing loses a save. Asked for and not yet written: a grown town with quarters saved, loaded, and both copies played 60 days and compared.
+- **2026-12-28, saves checked by an independent reader (line 11): one fault, fixed.** 0efe037 to 5dc8976, code read, not run. A letter from home could reach a town that had never known war and fail; nothing loses a save. It asked for a test that plays on from a reopened game and from one never closed and compares them; `old_saves_validation.gd` now does.
 - **2026-12-28, letters from home (line 13): not shown to work.** Two worlds, eight games with and without. Two companies end 2.76 apart where luck makes 2.56; without letters, 2.53 against 2.08. The large measure on worlds 388 to 397 decides whether they stay.
 - **2026-12-28, a day in a realm of 45 towns (line 9): not met.** Working out what each town lacks once a month took that part of the month's first day from 2.3 s to 0.5 s, the game playing out exactly the same. Before that change, measured beside other runs with six towns at a time, a middle day took 325 ms and the worst 5.5 s. The mark is 200 ms. To be measured again with nothing else running.
 

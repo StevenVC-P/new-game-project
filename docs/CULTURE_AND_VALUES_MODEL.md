@@ -337,6 +337,8 @@ None currently. Resolved 2026-10-19: twelve categories are the starting pool; fa
 
 - **They now teach.** Each month a family that ate and is content gains a little evidence for the beliefs behind what the town lives by, and against their opposites. A family that went hungry gains it the other way, twice as fast. A charter word broken teaches against itself.
 - **So a way of ruling takes root where the town's living bears it.** A sharing town that feeds its people raises sharers; one that starves them raises people who keep what they have.
-- It brings a belief no higher than "held" (strength 2), and never touches a family's calling.
+- It brings a belief no higher than "strong" (strength 2), and never touches a family's calling.
+- **What a family learns now counts.** A family's beliefs were kept twice: the profile it was born with, which its work, its children's beliefs, its neighbours and the town's own count all go by, and the strengths its life changes. Nothing it learned from halls, ways, masters or hardship ever reached the profile. Now the profile follows: a belief it comes to hold takes the place of its opposite, or of the weaker of two (`HouseholdCharacter.settle_profile`).
+- **The quarters learn too,** by numbers: each month some of the families who hold otherwise come over, or turn away in a hungry month (`LivedBy.teach_cohort`).
 - **Couples who found homes and people who come** lean to it as well.
 - The Community page's card "What the town's ways teach" lists the beliefs, what teaches each, and how many families hold it. When a belief comes to be held by more than half, or falls under a third, the town's story says so.
