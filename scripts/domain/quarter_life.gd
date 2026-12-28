@@ -768,7 +768,8 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		homeless += maxf(0.0, float(int(TownQuarters.count_quarter(quarter)["families"]) - int(quarter["homes"])))
 	var appeal: float = plenty * clampf(1.0 - 4.0 * homeless / float(families), 0.0, 1.0) * (0.4 + 0.3 * rung / float(families))
-	var coming: int = TownQuarters.draw(rng, families, EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals") * TownStalls.get_factor(city, "arrivals") * GoodName.get_factor(city))
+	var chance: float = EconomyBalance.QUARTER_DRAW * appeal * TownLaws.get_factor(city, "arrivals") * GreatWorks.get_factor(city, "arrivals") * CityBread.get_factor(city, "arrivals") * TownStalls.get_factor(city, "arrivals") * GoodName.get_factor(city)
+	var coming: int = TownQuarters.draw(rng, families, chance * WorldTowns.get_answered(city, families * chance))
 	var quarter: Dictionary = TownQuarters.get_roomiest(city)
 	if coming == 0 or QuarterTroubles.is_shut(city, quarter):
 		return
@@ -776,7 +777,7 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 	for livelihood: String in TownQuarters.LIVELIHOODS:
 		prospects[livelihood] = get_prospect(outlook, quarter, livelihood, hauls)
 	var by_work: Dictionary = deal_out(rng, coming, get_leanings(prospects, 0.0))
-	var region: Dictionary = HouseholdMigration.get_regional_value_counts(city)
+	var held: Dictionary = WordHome.get_chances(city, quarter, HouseholdMigration.get_regional_value_counts(city))
 	for livelihood: String in by_work:
 		var count: int = by_work[livelihood]
 		var part: Dictionary = TownQuarters.make_cohort()
@@ -785,8 +786,8 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 		part["stages"][1][TownQuarters.FAMILIES] = count - newlywed
 		part["stages"][1][TownQuarters.YOUNG] = count - newlywed + TownQuarters.draw(rng, count - newlywed, 0.5)
 		part["callings"][""] = count
-		for value: String in region:
-			var holders: int = TownQuarters.draw(rng, count, float(region[value]) / float(HouseholdMigration.REGIONAL_CULTURE_SAMPLE))
+		for value: String in held:
+			var holders: int = TownQuarters.draw(rng, count, float(held[value]))
 			if holders > 0:
 				part["values"][value] = holders
 		tale["came"] = int(tale["came"]) + TownQuarters.count_people(part)

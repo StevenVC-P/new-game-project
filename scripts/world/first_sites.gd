@@ -34,7 +34,7 @@ var tries: int = 0
 
 # One frame's work. True when there is something new to show.
 func step(main: Node2D) -> bool:
-	var land: Array = [main.neighbourhood_origin, main.region_founding_sites.size()]
+	var land: Array = [main.neighbourhood_origin, main.region_founding_sites.size(), main.far_land.corner if main.far_land != null else Vector2i.ZERO]
 	if land != land_seen:
 		if not stay_flagged(main, land):
 			begin(main, land)
@@ -42,7 +42,7 @@ func step(main: Node2D) -> bool:
 	if not to_look_at.is_empty():
 		for look in range(mini(LOOKED_AT_A_FRAME, to_look_at.size())):
 			var tile: Vector2i = to_look_at.pop_back()
-			looked.append({"tile": tile, "profile": SettlementSiteProfile.analyze(Vector2(tile), main.tiles, main.CITY_RESOURCE_RANGE)})
+			looked.append({"tile": tile, "profile": main.read_site(tile)})
 		return false
 	return not kinds_left.is_empty() and survey_next(main)
 
@@ -52,7 +52,7 @@ func stay_flagged(main: Node2D, land: Array) -> bool:
 	if found.is_empty() or not to_look_at.is_empty() or not kinds_left.is_empty():
 		return false
 	var moved: Array = found.map(func(place: Dictionary) -> Vector2i: return main.global_to_local_tile(place["global"]))
-	if not moved.all(func(tile: Vector2i) -> bool: return main.is_inside_map(tile.x, tile.y)):
+	if not moved.all(func(tile: Vector2i) -> bool: return main.is_known_land(tile)):
 		return false
 	land_seen = land
 	for index in range(found.size()):

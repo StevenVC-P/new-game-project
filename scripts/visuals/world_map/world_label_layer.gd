@@ -27,10 +27,15 @@ var occupied: Array[Rect2] = []
 # Index into `occupied` of each settlement's icon, so its own label may touch it.
 var icon_rect_index: Dictionary = {}
 
+# The player's towns, whose names come first; null on a map without them.
+var realm: WorldRealmLayer = null
+const COLOR_OWN_TOWN: Color = Color(0.40, 0.26, 0.04)
+
 func before_draw() -> void:
 	placed.clear()
 	occupied.clear()
 	icon_rect_index.clear()
+	place_realm_labels()
 	reserve_settlement_icons()
 	place_kingdom_labels()
 	place_settlement_labels()
@@ -43,6 +48,27 @@ func draw_world() -> void:
 	draw_set_transform(draw_offset)
 
 # --- Placement -------------------------------------------------------------
+
+# The player's own towns are named before anything else, and every other label makes room for them.
+func place_realm_labels() -> void:
+	if realm == null:
+		return
+	for entry: Dictionary in realm.get_shown(zoom):
+		var town: WorldMapData.Settlement = entry["town"]
+		if not is_in_any_view(Rect2(town.position, Vector2.ZERO)):
+			continue
+		var icon: int = occupied.size()
+		occupied.append(WorldRealmLayer.get_icon_rect(town, zoom))
+		var radius: float = WorldRealmLayer.get_icon_radius(town, zoom)
+		var text: String = WorldRealmLayer.describe(entry)
+		var text_size: Vector2 = measure(text, WorldMapStyle.serif_bold_font(), WorldRealmLayer.LABEL_SIZE, 0.0)
+		for offset: Vector2 in [
+			Vector2(0.0, radius * 0.95 + text_size.y * 0.5),
+			Vector2(radius * 1.15 + text_size.x * 0.5, radius * 0.1),
+			Vector2(-radius * 1.15 - text_size.x * 0.5, radius * 0.1),
+			Vector2(0.0, -radius * 1.9 - text_size.y * 0.5)]:
+			if add_label(text, WorldMapStyle.serif_bold_font(), WorldRealmLayer.LABEL_SIZE, COLOR_OWN_TOWN, town.position, offset, 0.0, 0.0, 1.0, true, OUTLINE_LIGHT, icon):
+				break
 
 func reserve_settlement_icons() -> void:
 	for settlement: WorldMapData.Settlement in data.settlements:

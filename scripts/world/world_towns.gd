@@ -493,6 +493,29 @@ static func get_sources(world: WorldMapData, state: Dictionary, position: Vector
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["town"]) < int(b["town"]) if is_equal_approx(a["part"], b["part"]) else float(a["part"]) > float(b["part"]))
 	return found.slice(0, 6)
 
+# How many people a year leave the world's towns and could come to this one. A greater town is heard of farther off, but
+# there are only so many people out there: a city can't go on growing by newcomers as fast as a village does.
+static func count_on_the_roads(world: WorldMapData, state: Dictionary, position: Vector2, people: int) -> float:
+	var heard_to: float = 1.0 + maxf(0.0, log(float(people) / EconomyBalance.WORLD_HEARD_OF) / log(10.0))
+	var total: float = 0.0
+	for id: int in state.get("towns", {}):
+		var town: Dictionary = state["towns"][id]
+		var far: float = world.wrapped_distance(position, town["at"]) / EconomyBalance.WORLD_WALK
+		total += (float(town["people"]) * EconomyBalance.WORLD_LEAVES + float((state.get("roads", {}) as Dictionary).get(id, 0.0))) * exp(-far / heard_to)
+	return total
+
+# How much of a town's draw is met by the people there are to answer it: all of it while few are wanted, 1 where the
+# world isn't lived. `families` are those who would come in a month if there were no end of them.
+static func get_answered(city: City, families: float) -> float:
+	if not city.defense.front.has("on_the_roads") or families <= 0.0:
+		return 1.0
+	var able: float = get_able(city) / 12.0
+	return able / (able + families)
+
+# Families a year who leave the country round about and could come to this town rather than another of the player's.
+static func get_able(city: City) -> float:
+	return float(city.defense.front.get("on_the_roads", 0.0)) * GoodName.get_share(city) / EconomyBalance.TAKEN_FAMILY
+
 # What a year in the world brings one of the player's towns (TownFront.turn): how many live in the towns it trades with, who
 # may come to it and what they hold to, and what was heard from near by. Kept in the town's front, so it is saved.
 static func reach(city: City, world: WorldMapData, state: Dictionary, position: Vector2, year: int) -> Array[String]:
@@ -510,6 +533,7 @@ static func reach(city: City, world: WorldMapData, state: Dictionary, position: 
 			most = id if most < 0 or float(source["folk"][id]) > float(source["folk"][most]) else most
 		source["people"] = WorldPeoples.get_people(world, most).get("name", "")
 	city.defense.front["sources"] = sources
+	city.defense.front["on_the_roads"] = count_on_the_roads(world, state, position, TownQuarters.get_town_people(city))
 	if not whole.is_empty():
 		city.regional_value_counts = WorldPeoples.mix(world, whole)
 	var known: Array = NationTrade.get_towns(city).map(func(town: Dictionary) -> int: return int(town["id"])) + sources.slice(0, 3).map(func(source: Dictionary) -> int: return int(source["town"]))
@@ -539,9 +563,11 @@ static func choose_source(city: City, month: int) -> Dictionary:
 
 # Where a family came from, for as long as it lives here.
 static func remember_origin(city: City, household: Household, source: Dictionary) -> void:
+	var origins: Dictionary = city.defense.front.get("origins", {})
+	# An id can be a gone family's.
+	origins.erase(household.id)
 	if source.is_empty():
 		return
-	var origins: Dictionary = city.defense.front.get("origins", {})
 	for id: int in origins.keys():
 		if city.get_household_by_id(id) == null:
 			origins.erase(id)

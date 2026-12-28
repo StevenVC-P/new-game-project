@@ -106,7 +106,7 @@ static func tell(city: City, echo: Dictionary) -> String:
 					names.append(city.get_household_label(id))
 			var good: String = GoodsNeedBucketHelper.get_good_display_name(str(echo["good"])).to_lower()
 			if names.is_empty():
-				return "You asked for %s %s. No family took it up: each found its own work worth more." % [good, when]
+				return " ".join(["You asked for %s %s. No family took it up." % [good, when]] + FocusedAppeal.get_held_back(city, str(echo["good"])))
 			return "You asked for %s %s. %s took it up." % [good, when, name_all(names)]
 		WELCOMED:
 			if household == null:

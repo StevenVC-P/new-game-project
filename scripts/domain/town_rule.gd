@@ -205,9 +205,9 @@ static func make_law(city: City, style: Dictionary, note: Callable) -> void:
 	TownLaws.act(city, {"do": "make" if law != "" else "leave", "law": law})
 	note.call("law_" + law if law != "" else "law_none")
 
-# Whose a market town's stalls are, who has a say in a city, a quarter that has risen over it, and where a great city's bread comes from.
+# Whose a market town's stalls are, who has a say in a city, a quarter that has risen over it, where a great city's bread comes from, and what holds a realm together.
 static func settle_the_city(city: City, style: Dictionary, note: Callable) -> void:
-	for done: String in [CitySay.rule(city, style.get("beliefs", {})), CityBread.rule(city, style.get("beliefs", {})), TownStalls.rule(city, style.get("beliefs", {}))]:
+	for done: String in [CitySay.rule(city, style.get("beliefs", {})), CityBread.rule(city, style.get("beliefs", {})), TownStalls.rule(city, style.get("beliefs", {})), RealmTies.rule(city, style.get("beliefs", {}))]:
 		if done != "":
 			note.call(done)
 

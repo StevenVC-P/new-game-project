@@ -12,7 +12,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_dues", "test_disloyal", "test_reasons", "test_losing_one", "test_winning_back", "test_help", "test_the_letter", "test_no_one_left", "test_saved"]:
+	for test: String in ["test_dues", "test_disloyal", "test_reasons", "test_losing_one", "test_winning_back", "test_help", "test_too_many", "test_the_letter", "test_no_one_left", "test_saved"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Realm validation failed: %d failure(s)" % failure_count)
@@ -156,6 +156,26 @@ func test_help() -> bool:
 	_check(float(town.realm["given"]) > 0.0, "a cart from another of your towns counts")
 	Realm.advance_month(places)
 	_check(FamilyInitiative.get_reasons(town.realm["terms"], true, 9).has("your other towns sent it carts"), "and draws it closer")
+	return true
+
+func test_too_many() -> bool:
+	var places: Array[Dictionary] = make_realm()
+	var town: City = places[1]["city"]
+	var bond: Array[float] = []
+	for count: int in [EconomyBalance.REALM_IN_PERSON - 1, EconomyBalance.REALM_IN_PERSON + 9]:
+		var many: Array[Dictionary] = places.duplicate()
+		for index: int in count:
+			var other: City = City.new("Other %d" % index, Vector2.ZERO)
+			Realm.join(other, places[0]["city"])
+			many.append({"city": other, "position": Vector2(60 + index, 0) * RegionalTerrain.TILE_WORLD_UNITS})
+		town.realm["bond"] = EconomyBalance.REALM_BOND_START
+		Realm.advance_month(many)
+		bond.append(Realm.get_bond(town))
+	_check(bond[0] > bond[1] and Realm.get_stretched(town) == 10, "more towns than a leader can look to drift away: %s" % [bond])
+	_check(Realm.describe_reach(places[0]["city"]).contains("drift"), "and the page says so")
+	town.realm[Governors.UNDER] = {"key": "x", "name": "someone", "following": 0.0}
+	var terms: Array = Realm.weigh(town, 0.0)
+	_check(not FamilyInitiative.get_reasons(terms, false, 9).has("you have more towns than you can look to yourself"), "but not one a governor looks to")
 	return true
 
 func test_the_letter() -> bool:

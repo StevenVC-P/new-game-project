@@ -349,7 +349,17 @@ func is_tile_inside(tile: Vector2i) -> bool:
 	return tile.x >= 0 and tile.y >= 0 and tile.x < map_size.x and tile.y < map_size.y
 
 func has_pending_site() -> bool:
-	return is_tile_inside(pending_tile)
+	return is_on_known_land(pending_tile)
+
+# Land beyond the neighbourhood that settlers are looking at (main.far_land), in the neighbourhood's tiles; empty for none.
+var settling_land: Rect2i = Rect2i()
+
+func set_settling_land(rect: Rect2i) -> void:
+	settling_land = rect
+	overlay_layer.queue_redraw()
+
+func is_on_known_land(tile: Vector2i) -> bool:
+	return is_tile_inside(tile) or settling_land.has_point(tile)
 
 # --- Interaction state ---------------------------------------------------------------
 
@@ -487,7 +497,7 @@ func screen_to_tile(screen_position: Vector2) -> Vector2i:
 	if not screen_rect.has_point(screen_position):
 		return Vector2i(-1, -1)
 	var tile: Vector2i = Vector2i((screen_to_map(screen_position) / RegionMapStyle.TILE).floor())
-	return tile if is_tile_inside(tile) else Vector2i(-1, -1)
+	return tile if is_on_known_land(tile) else Vector2i(-1, -1)
 
 # Continuous map: the global tile under a screen position (x wrapped), or (-1, -1) off the map area.
 func screen_to_global_tile(screen_position: Vector2) -> Vector2i:

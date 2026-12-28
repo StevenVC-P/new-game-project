@@ -131,15 +131,22 @@ def main():
     print(f"   {thriving} of {len(views)} thrive somewhere (mark: 7) {verdict(thriving >= 7)}; none is the biggest everywhere {verdict(max(best.values()) < len({r['seed'] for r in plain}))}")
 
     seeds = sorted({r["seed"] for r in plain})
-    shared = []
-    for turn in range(len(views)):
-        games = [next((r for r in plain if r["seed"] == s and r["view"] == views[(i + turn) % len(views)]), None) for i, s in enumerate(seeds)]
-        kinds = [Counter(e.split("@")[0] for e in g["town"]["events"]) for g in games if g]
-        for a, b in itertools.combinations(kinds, 2):
-            whole = sum((a | b).values())
-            shared.append(sum((a & b).values()) / whole if whole else 1.0)
-    if shared:
-        print(f"\nTwo games with nothing in common share {100 * sum(shared) / len(shared):.0f}% of their main events (mark: a third at most) {verdict(sum(shared) / len(shared) <= 1 / 3)}")
+
+    def share(name):
+        shared = []
+        for turn in range(len(views)):
+            games = [next((r for r in plain if r["seed"] == s and r["view"] == views[(i + turn) % len(views)]), None) for i, s in enumerate(seeds)]
+            kinds = [Counter(name(e) for e in g["town"]["events"]) for g in games if g]
+            for a, b in itertools.combinations(kinds, 2):
+                whole = sum((a | b).values())
+                shared.append(sum((a & b).values()) / whole if whole else 1.0)
+        return sum(shared) / max(1, len(shared))
+
+    whole = share(lambda e: e.split("@")[0])
+    print(f"\nTwo games with nothing in common share {100 * whole:.0f}% of their main events (mark: a third at most) {verdict(whole <= 1 / 3)}")
+    print(f"   {100 * share(lambda e: e.split('@')[0].split(':')[0]):.0f}% if every hall is one kind of event, every law, every weather")
+    told = Counter(e.split("@")[0] for r in plain for e in set(r["town"]["events"]))
+    print("   told in most games:", ", ".join(f"{e} {sum(any(x.split('@')[0] == e for x in r['town']['events']) for r in plain)}" for e, _ in told.most_common(14)))
 
 
 main()

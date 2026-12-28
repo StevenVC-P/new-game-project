@@ -520,6 +520,7 @@ const BUILD_WORK_DAYS: Dictionary = {
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
 const UPGRADE_WORK_FRACTION: float = 0.75
+const STALLED_SITE_DAYS: int = 360
 const ROAD_WORK_DAYS_PER_TILE: float = 0.25
 # Families that can work one site at once.
 const MAX_CREW_TIER0: int = 2
@@ -852,6 +853,13 @@ const TRADE_OFFERS_STANDING: int = 3
 const TRADE_OFFER_CHANCE: float = 0.6
 const TRADE_OFFER_DAYS: int = 45
 const TRADE_OFFER_WORTH: float = 90.0
+# A town of this many people is asked for a cart's worth, a bigger one for more.
+const TRADE_OFFER_CART_PEOPLE: float = 250.0
+const TRADE_OFFER_MOST_CARTS: float = 12.0
+# Food's worth a cart costs for each day on the road, there and back: less than that isn't sent for.
+const TRADE_OFFER_ROAD_COST: float = 0.4
+# The least part of what it asks for that a town offers in return, at the asked town's own prices.
+const TRADE_OFFER_FAIREST: float = 0.6
 const TRADE_OFFER_PART: float = 0.34
 const TRADE_OFFER_COIN_CHANCE: float = 0.5
 const TRADE_OFFER_MEANEST: float = 0.8
@@ -921,6 +929,11 @@ const GRANT_BROKEN_BOND: float = 20.0
 const DAUGHTER_KEEPS: int = 10
 const DAUGHTER_LEAST: int = 4
 const DAUGHTER_OFFICE: float = 1.0
+# In a town with quarters, the part of their families ready to go.
+const DAUGHTER_QUARTERS_PART: float = 0.02
+# How far off settlers know the land, in regional tiles; past it, how many of them a day families cover with all they own.
+const DAUGHTER_KNOWN_TILES: float = 100.0
+const DAUGHTER_TILES_A_DAY: float = 10.0
 # The settlers' chest (SettlersChest): days of food the community keeps before any is locked away, and the trust each
 # hungry family loses a month while there is food in it.
 const CHEST_FOOD_DAYS_KEPT: int = 45
@@ -944,6 +957,11 @@ const REALM_OWN_RULE_FELT: float = 0.3
 const REALM_STANDS_ALONE: int = 100
 const REALM_SIZE_FELT: float = 0.5
 const REALM_FADES: float = 0.03
+# The towns a leader can look to in person (a governor and all under it count as one; RealmTies adds to it), and what
+# each one past that does in a month to every town no governor looks to, up to a most.
+const REALM_IN_PERSON: int = 8
+const REALM_STRETCHED_FELT: float = 0.15
+const REALM_STRETCHED_MOST: float = 2.4
 # Governors (Governors): the towns one can be over; below which bond it spares a town dues and from which it presses it,
 # when asked to take what each can bear; the part of the dues it keeps, when it goes its own way, and more when its house
 # holds the land; what the post and its loss do to its trust, and its loss to its towns' bond at a full following.
@@ -2710,7 +2728,8 @@ const QUARTER_CORE_MOST: int = 48
 # A town left to its keeper has fewer of its families lived out by name the more towns its realm has: about this many in
 # all of them, and never fewer than the least. The rest are its quarters' people, who marry, work, trade, go hungry and
 # rise to a name of their own by the same causes (QuarterLife, QuarterHouses).
-const QUARTER_CORES_IN_ALL: int = 360
+# 220 since 2026-12-28 (was 360): fourteen towns with 25 each took half a second a day, and a realm whose towns had 12 grew as fast to year 25 (one world).
+const QUARTER_CORES_IN_ALL: int = 220
 const QUARTER_CORE_LEAST: int = 12
 const QUARTER_CORE_LEAVES: float = 6.0
 # A family with its own workplace goes only where this many others in the first ground do its work.
@@ -2849,6 +2868,10 @@ const WORLD_HUNGER_TOLD: float = 0.06
 const WORLD_FEVER: float = 0.02
 const WORLD_FEVER_MOST: float = 0.18
 const WORLD_SACK_MOST: float = 0.2
+# The part of a town's people who leave it in an ordinary year, and how large a town must be to be heard of beyond a few
+# days' walk: ten times that is heard of twice as far.
+const WORLD_LEAVES: float = 0.006
+const WORLD_HEARD_OF: float = 500.0
 # Of those who leave, the part who find another town. The rest are on the roads.
 const WORLD_FIND_A_HOME: float = 0.7
 # A hungry place this small empties; after so many years, each year has this chance in a hundred that people from a
@@ -2938,6 +2961,33 @@ const BREAD_FROM_TOWNS: float = 0.1
 const BREAD_BROKEN: float = 0.1
 const BREAD_KEEPS_DAYS: int = 1800
 
+# --- The realm's ties (RealmTies; docs/REALM.md) -----------------------------------------------------------------
+# It may be settled from so many towns, and is asked of a realm of so many people. It holds for five years.
+const TIES_TOWNS: int = 4
+const TIES_ASKED: int = 50000
+const TIES_KEEP_DAYS: int = 1800
+# What a tie does to a town's bond in a month at most by what the town believes, beside a little for anyone.
+const TIES_FELT: float = 1.2
+# How many more towns a leader can look to.
+const TIES_REACH: Dictionary = {"word": 0, "kin": 2, "offices": 5, "meeting": 4}
+const TIES_VOTED_DUES: float = 0.7
+const TIES_CLERKS_EAT: float = 0.3
+# A governor's following, where its house is the leader's kin and where officers sit beside it (of 100).
+const TIES_KIN_FOLLOWED: float = 15.0
+const TIES_CLERKS_WATCH: float = 25.0
+# What each other town's bond loses when one turns on the leader and all are kin.
+const TIES_KIN_HEAR: float = 6.0
+# The meeting: every three years, for what pulls the towns away by so much a month in all; answered within a season.
+const TIES_MEET_DAYS: int = 1080
+const TIES_ASK_LEAST: float = 0.5
+const TIES_WAIT_DAYS: int = 90
+const TIES_FREE_DAYS: int = 720
+const TIES_BREAD_MONTHS: float = 1.0
+const TIES_GRANTED: float = 5.0
+const TIES_CONTENT: float = 3.0
+const TIES_REFUSED: float = 8.0
+const TIES_SENT_HOME: float = 0.2
+
 # --- The market place (TownStalls; docs/LAWS.md) ----------------------------------------------------------------
 # What strangers ask for goods and give for them, against what the goods are worth here in an ordinary year: the road
 # and their trouble are the difference.
@@ -2999,3 +3049,7 @@ const NAME_A_REFUSAL: float = 1.0
 const NAME_MIDDLING: float = 62.0
 const NAME_FACTOR_LEAST: float = 0.1
 const NAME_FACTOR_MOST: float = 1.6
+
+# --- Those who follow (WordHome) ---------------------------------------------------------------------------------
+# Of the families who come to a town where everyone is glad to be, the part who come after someone they know.
+const WORD_FOLLOWED: float = 0.6

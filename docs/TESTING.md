@@ -49,6 +49,7 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 
 # What is said of a town: earned slowly, lost at once, and who sets out for it because of that
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/good_name_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/word_home_validation.gd
 
 # Every people to lead and every size of town has its painted scene, of one shape
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/scene_pictures_validation.gd
@@ -83,6 +84,9 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/taken_town_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/towns_abreast_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/take_town_in_game_validation.gd
+# The list of the player's towns, and how both maps draw them
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_list_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_maps_validation.gd
 # The story of the realm (RealmTelling): what it picks and says, that it changes nothing, its page in the menu
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/realm_telling_validation.gd
 # Six road towns over six years, battles off then on ([SMOKE] lines; about three minutes). The divergence sites have no road, so no raids.
@@ -499,6 +503,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
 - `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
 - `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.
+- `tests/realm_ties_validation.gd`: what holds a realm together: when it is asked, what kin, offices and a meeting each do, and what the meeting asks for.
 - `tests/city_say_validation.gd`: who has a say in a city, a quarter that rises over it, and where a great city's bread comes from. `tests/sim/city_growth.gd --laws=best --say=<way> --bread=<way>` lives a century of each.
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

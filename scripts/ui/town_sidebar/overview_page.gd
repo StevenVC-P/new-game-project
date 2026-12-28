@@ -317,7 +317,10 @@ static func get_work_status(city: City, labor: Dictionary) -> Dictionary:
 	var values: Dictionary = labor["values"]
 	var building: int = mini(int(values["idle"]), city.construction.builders_today.size())
 	var idle: int = int(values["idle"]) - building
-	match str(labor["status"]):
+	var status: String = str(labor["status"])
+	if TownQuarters.get_people(city) > 0 and status in ["Labor Shortage", "Overextended"]:
+		return {"kind": "status", "label": "Work", "value": "%d old-town families at work" % int(values["assigned"]), "tone": SP.TONE_NEUTRAL, "detail": "%d old workshops stand empty" % int(values["unassigned_jobs"])}
+	match status:
 		"Labor Shortage", "Overextended":
 			return {"kind": "status", "label": "Work", "value": "%d workplaces stand empty" % int(values["unassigned_jobs"]), "tone": severity_tone(labor["severity"])}
 		"Idle Labor":
@@ -465,7 +468,7 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
 	# or its woods are going, or their rule is broken (CommonWoods).
-	for notice: Dictionary in TownQuarters.get_notices(city) + GreatWorks.get_notices(city):
+	for notice: Dictionary in TownQuarters.get_notices(city) + GreatWorks.get_notices(city) + RealmTies.get_notices(city):
 		cards.append(make_card(int(notice["priority"]), SP.TONE_ALERT if notice.get("alert", false) else SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))
 	for notice: Dictionary in DaughterTown.get_notices(city):
 		cards.append(make_card(62, SP.TONE_INFO, notice["title"], notice["lines"], notice["buttons"]))
@@ -568,7 +571,7 @@ static func add_empty_workplaces(city: City, cards: Array[Dictionary], pressure:
 		cards.append(make_card(65, SP.TONE_ALERT, "Workplaces are wearing down", ["%d workplaces are below half their upkeep and lose output." % int(upkeep["values"]["critical"]), "Select a workplace to see its upkeep."], []))
 
 	var labor: Dictionary = pressure["labor"]
-	if labor["severity"] == "danger" or labor["severity"] == "warning":
+	if (labor["severity"] == "danger" or labor["severity"] == "warning") and TownQuarters.get_people(city) == 0:
 		var unstaffed: int = int(labor["values"]["unassigned_jobs"])
 		var lines: Array = ["%d workplace%s no family to work %s." % [unstaffed, " has" if unstaffed == 1 else "s have", "it" if unstaffed == 1 else "them"], "Select one to see who could take it."]
 		var buttons: Array = []

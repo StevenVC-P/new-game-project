@@ -99,7 +99,8 @@ The test (2026-12-26): the same 12 towns, forested and balanced land, five years
 - **They are the same families there:** name, values, skills, wounds, trust, kin, and their memories of each other. A master's way goes with whoever holds it, and the card says so when the old town would lose it.
 - **Nothing is made from nowhere.** They take what they own, and the community gives the rest of what a founding needs. If it can't, they can't go.
 - **The leader keeps the new town** and the old one starts by sharing the food, wood and tools it can spare.
-- **Where:** within the neighbourhood of the first town, on land under the same crown. Farther regions and other crowns wait for R4.
+- **Where:** on land under the same crown. Near the first town the whole country is known. Beyond it, move the map: the land the settlers look at opens as it does before a first founding (`SettlingLand`, 2026-12-28). Every ten tiles past the hundred nearest is a day on the road, and the common store feeds them on the way, so how far they can go is how much the town has put by. Before this a realm stopped at the fourteen or so towns its first country had room for.
+- **From a grown town** most who go come out of its quarters: one family in fifty there is ready to. A family of the old town still leads them.
 
 **R3. The realm** (`Realm`). Each founded town has a bond to the player, 0 to 100, moved monthly for reasons the page lists.
 
@@ -111,6 +112,30 @@ The test (2026-12-26): the same 12 towns, forested and balanced land, five years
 | | Growing past 100 people |
 
 The player sets each town's dues at none, light (a twentieth of what it eats) or heavy (an eighth). A loyal keeper pays in full and its people may go short. Another pays only what the town can spare. Below 35 the town says it is uneasy. Below 20 it refuses to pay. After six months of that it goes its own way, and is the player's no longer. The regional map lists every town with its people, food, keeper and mood.
+
+**How many towns one leader can look to** (`Realm.stretch`, 2026-12-28). Eight in person, a governor and all its towns counting as one. Each town past that pulls every ungoverned town 0.15 a month from you, up to 2.4. Until this, nothing minded how many towns a realm had: once settlers could go to far land, a scripted realm of 6,600 people had 43 towns at year 25, all fond of a leader who never came. Governors are now what a growing realm needs, and not only a convenience. A town stays with the governor it has when another is named, and a governor with no towns left loses the post. Towns given to one governor are offered to no other that month, and a town under one can't be made another: a scripted leader who named every loyal keeper at once swung between thirty governors and none from one year to the next.
+
+**What holds it together** (`RealmTies`, 2026-12-28). Dues, carts and keepers are settled town by town. This is the one thing settled for all of them. It can be from four towns on, and is asked of a realm of 50,000 people; it holds for five years. Nothing new was asked of the player after a great city's bread, and by then most of the realm's people have never seen its leader.
+
+| Way | What it does | What it costs |
+|---|---|---|
+| Your word | nothing: each town goes by what it has had of you | |
+| Kin: each keeper's house marries into yours | towns that look to forebears and elders hold closer | a governor who is kin is followed more; when one town turns on you, all the others hear of it |
+| Offices, held by people from elsewhere | dues in full whoever keeps the town; governors are watched | clerks eat three tenths of the dues; towns that rule themselves resent it |
+| A meeting of the towns | towns that hold with equals and self-rule are closer | dues are three tenths lighter; every three years it asks for one thing |
+
+The meeting asks for whatever pulls most towns away that month: dues (two years without them), hunger (bread for the hungriest, from the seat's own store) or a keeper its people dislike (another). Granted, every town is closer. Refused, or not answered in a season, every town holds it against you. Whichever way is chosen, how far it moves a town depends on what that town's people believe, so a way that holds one realm loosens another. The sizes of these effects are guesses until measured.
+
+*The check, its marks set before running (2026-12-28):* the realm of world 201 at year 50 (167,000 people, 14 towns), lived ten years more in each of the four ways (`campaign.gd --from --tie=<way>`). The ways should leave the towns' bonds at least 5 apart on average between the best and the worst, and no way should be best at once in people, in bonds and in towns kept. One realm can show that a way does nothing or costs nothing; it can't show which is best. Both marks were met:
+
+| Year 60 | People | Towns | Average bond to you | Bond of the least loyal town | Most cards in a season |
+|---|---|---|---|---|---|
+| Your word | 311,000 | 37 | 79 | 46 | 14 |
+| Kin | 318,000 | 35 | 86 | 60 | 9 |
+| Offices | 303,000 | 41 | 80 | 20 | 13 |
+| A meeting | 309,000 | 32 | 91 | 68 | 12 |
+
+The meeting is best for bonds and worst for towns, offices the other way round, and kin has the most people by a margin luck could give. No town left the realm in any of them, so what a loose bond costs hasn't been seen here.
 
 **R4. Foreign affairs** (`ForeignAffairs`, `TradeLands`), once a town has founded its own nation:
 - **Every crown it borders or trades with holds it in some regard,** 0 to 100. A trading nation minds your duty, a hard-money one your coin, a grasping one your weakness, a guarded one your conduct in war. The card lists what is for and against you.
@@ -155,4 +180,10 @@ In the same 12 towns over four years of a leader (first town only, so no grants)
 
 **Reaching a second town is rare in the runs** (2026-12-26, a commune on four sites, seven years). One of four towns founded another, just after its third year. One never grew to the 14 families it takes. One stood ready but for wood in 47 months. One shrank to 10 people by year 3, was too small in some months and had no one who would lead in the rest, and died. The stand-in never asks for wood with settlers in mind, as a player could, so this shows a hurdle, not yet a fault. The pair saw no raid in nearly four years, so fighters going to another town have been seen only in the test and in a staged raid in the real game.
 
-**Not built:** founding a town far off or under another crown, and marriages or hostages between ruling families.
+**Seeing the realm** (2026-12-28).
+- **The list** (`scripts/ui/realm_list.gd`), in the regional map's panel: towns that need the player first, each with why, then the ones in the player's own hands, then each governor's. The old one stopped at ten towns.
+- **The regional map** draws a town by its people: 60 houses at 800 people, 360 at 43,000, never more than 700. From 5,000 people it has an old wall inside the new, a church to each parish, and has felled the woods it stands on. The wall follows the houses.
+- **The world map** shows the player's towns (`WorldRealmLayer`), from the towns themselves; they never enter the world's own data. Where symbols would touch, the seat or the largest stands for the rest ("Holtham and 4 more").
+- Tests: `tests/realm_list_validation.gd`, `tests/realm_maps_validation.gd`.
+
+**Not built:** marriages or hostages between ruling families.

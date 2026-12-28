@@ -105,10 +105,14 @@ var pending_founding_trades: Dictionary = {}
 # Families of one of the player's towns choosing where to found another (DaughterTown): {"town": its index, "leader":
 # the family's id}. Empty otherwise. Not saved: a game loaded starts with them still at home.
 var pending_settlers: Dictionary = {}
+# Land beyond the first town's country that those settlers are looking at, and how far their food would take them (tiles).
+var far_land: SettlingLand = null
+var settlers_reach: float = INF
 var current_view: String = VIEW_REGION
 var selected_city_index: int = -1
 var household_debug_inspector: Control = null
 var trade_menu: TradeMenu = TradeMenu.new()
+var realm_list: RealmList = RealmList.new()
 # The founding's required choices, in a window that opens when the player picks a site.
 var founding_dialog: FoundingDialog = FoundingDialog.new()
 var selected_building_type: String = BUILDING_HOUSE
@@ -431,7 +435,11 @@ func refresh_founding_sites() -> void:
 			town_tiles.append(city.tile)
 		region_founding_sites = scan_founding_sites(tiles, town_tiles, neighbourhood_frozen, region_map_size)
 		if not pending_settlers.is_empty():
-			region_founding_sites = region_founding_sites.filter(func(site: Vector2i) -> bool: return not is_beyond_settlers(site))
+			var home: City = cities[int(pending_settlers["town"])]
+			settlers_reach = DaughterTown.get_reach(home, home.get_household_by_id(int(pending_settlers["leader"])))
+			if far_land != null:
+				region_founding_sites.append_array(far_land.open_ground.filter(func(site: Vector2i) -> bool: return not is_inside_map(site.x, site.y) and not SettlingLand.is_near(site, town_tiles, MIN_CITY_DISTANCE)))
+			region_founding_sites = region_founding_sites.filter(func(site: Vector2i) -> bool: return not is_beyond_settlers(site) and not is_too_far_for_settlers(site))
 		return
 	for y in range(region_map_size.y):
 		for x in range(region_map_size.x):
@@ -549,8 +557,9 @@ func open_world_map() -> void:
 		household_debug_inspector.visible = false
 	if city_pressure_debug_panel != null:
 		city_pressure_debug_panel.visible = false
-	# Only one player settlement exists for now, so founding locks the player to its region.
+	# Once a town stands, new ones are founded by settlers from it; other regions are only looked at.
 	world_map_view.set_home_region(entered_world_region_id, has_player_city())
+	world_map_view.set_own_towns(get_own_towns_on_world_map())
 	world_map_layer.visible = true
 	world_map_view.set_active(true)
 	if coming_from_region and region_map_view != null:
@@ -561,6 +570,16 @@ func open_world_map() -> void:
 	elif entered_world_region_id >= 0:
 		world_map_view.select_region(entered_world_region_id)
 	queue_redraw()
+
+# The player's towns for the world map (WorldRealmLayer.set_towns).
+func get_own_towns_on_world_map() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if regional_terrain == null:
+		return entries
+	for city: City in get_player_towns():
+		entries.append({"name": city.name, "position": regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(city.tile))),
+			"people": TownQuarters.get_town_people(city), "seat": entries.is_empty()})
+	return entries
 
 func close_world_map() -> void:
 	if not has_shown_region_map:
@@ -710,8 +729,10 @@ func apply_finished_neighbourhood_job() -> void:
 	if not has_player_city() and pending_neighbourhood_center.x < 0:
 		apply_neighbourhood(neighbourhood_job_result)
 		queue_redraw()
+	elif not pending_settlers.is_empty() and pending_neighbourhood_center.x < 0:
+		open_far_land(neighbourhood_job_result)
 	neighbourhood_job_result = {}
-	if has_player_city():
+	if not is_choosing_site():
 		pending_neighbourhood_center = Vector2i(-1, -1)
 	start_neighbourhood_job()
 
@@ -794,10 +815,46 @@ func place_neighbourhood(center: Vector2i) -> void:
 	wait_for_neighbourhood_job()
 	apply_neighbourhood(prepare_neighbourhood(regional_terrain, world_map_data, center))
 
+# Settlers look beyond the first town's country: the land round a global tile, at once.
+func look_farther(center: Vector2i) -> void:
+	if pending_settlers.is_empty() or not is_continuous_region_map():
+		return
+	pending_neighbourhood_center = Vector2i(-1, -1)
+	wait_for_neighbourhood_job()
+	open_far_land(prepare_neighbourhood(regional_terrain, world_map_data, center))
+
+func open_far_land(data: Dictionary) -> void:
+	far_land = SettlingLand.from_window(data, global_to_local_tile(data["origin"]), CITY_RESOURCE_RANGE)
+	if region_map_view != null:
+		region_map_view.set_settling_land(far_land.get_rect())
+	if has_pending_founding_tile() and not is_known_land(pending_founding_tile):
+		clear_pending_founding_tile()
+	refresh_founding_sites()
+	queue_redraw()
+
+func close_far_land() -> void:
+	far_land = null
+	requested_neighbourhood_origin = Vector2i(-1, -1)
+	if region_map_view != null:
+		region_map_view.set_settling_land(Rect2i())
+
+# On the first town's country, or on the land settlers are looking at.
+func is_known_land(tile_pos: Vector2i) -> bool:
+	return is_inside_map(tile_pos.x, tile_pos.y) or is_far_land(tile_pos)
+
+func is_far_land(tile_pos: Vector2i) -> bool:
+	return far_land != null and tile_pos != Vector2i(-1, -1) and not is_inside_map(tile_pos.x, tile_pos.y) and far_land.has(tile_pos)
+
+func get_land_tile(tile_pos: Vector2i) -> Dictionary:
+	return far_land.get_tile(tile_pos) if is_far_land(tile_pos) else tiles[tile_pos.y][tile_pos.x] as Dictionary
+
+func read_site(tile_pos: Vector2i) -> SettlementSiteProfile:
+	return far_land.read_site(tile_pos, CITY_RESOURCE_RANGE) if is_far_land(tile_pos) else SettlementSiteProfile.analyze(Vector2(tile_pos), tiles, CITY_RESOURCE_RANGE)
+
 # Before founding, the neighbourhood follows the camera once it comes to rest near the
-# neighbourhood's edge.
+# neighbourhood's edge. While settlers wait, the land they look at does.
 func follow_camera_with_neighbourhood() -> void:
-	if not is_continuous_region_map() or has_player_city() or region_map_view == null or not pending_replay.is_empty():
+	if not is_continuous_region_map() or not is_choosing_site() or region_map_view == null or not pending_replay.is_empty():
 		return
 	if not region_map_view.is_camera_resting(NEIGHBOURHOOD_FOLLOW_REST_MSEC):
 		return
@@ -805,6 +862,8 @@ func follow_camera_with_neighbourhood() -> void:
 	var local: Vector2i = global_to_local_tile(center)
 	var margin: int = NEIGHBOURHOOD_MARGIN_TILES
 	if local.x >= margin and local.y >= margin and local.x < region_map_size.x - margin and local.y < region_map_size.y - margin:
+		return
+	if has_player_city() and far_land != null and far_land.has(local, margin):
 		return
 	var origin: Vector2i = neighbourhood_origin_around(center)
 	if origin == neighbourhood_origin or origin == requested_neighbourhood_origin:
@@ -1003,6 +1062,12 @@ func _input(event: InputEvent):
 			queue_redraw()
 			return
 
+		if current_view == VIEW_REGION and mouse_event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and get_region_inspector_rect().has_point(local_mouse_pos):
+			realm_list.scroll_by(-1.0 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
+
 		if mouse_event.button_index != MOUSE_BUTTON_LEFT:
 			return
 
@@ -1097,7 +1162,7 @@ func update_hovered_tile(mouse_pos: Vector2):
 	var tile_pos: Vector2i = get_region_tile_at_position(mouse_pos)
 	var new_hovered_tile: Vector2i = Vector2i(-1, -1)
 
-	if is_inside_map(tile_pos.x, tile_pos.y):
+	if is_known_land(tile_pos):
 		new_hovered_tile = tile_pos
 
 	if new_hovered_tile != hovered_tile:
@@ -1177,7 +1242,7 @@ func make_land_beside_town(town: City, offset: Vector2i, land_size: Vector2i) ->
 	return LocalCityMapGenerator.new(land_size.x, land_size.y).generate_base_from_terrain(regional_terrain, local_to_global_tile(Vector2i(town.tile)) + offset, climate)
 
 func analyze_site(tile_pos: Vector2i) -> SettlementSiteProfile:
-	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2(tile_pos), tiles, CITY_RESOURCE_RANGE)
+	var profile: SettlementSiteProfile = read_site(tile_pos)
 	profile.climate = get_site_climate(tile_pos)
 	return profile
 
@@ -1218,7 +1283,12 @@ func try_select_founding_tile_at_position(mouse_pos: Vector2) -> bool:
 		if global_tile.x >= 0:
 			place_neighbourhood(global_tile)
 			tile_pos = get_region_tile_at_position(mouse_pos)
-	if not is_inside_map(tile_pos.x, tile_pos.y):
+	if not is_known_land(tile_pos) and not pending_settlers.is_empty() and is_continuous_region_map() and not is_over_region_panels(mouse_pos):
+		var far_tile: Vector2i = region_map_view.screen_to_global_tile(mouse_pos)
+		if far_tile.x >= 0:
+			look_farther(far_tile)
+			tile_pos = global_to_local_tile(far_tile)
+	if not is_known_land(tile_pos):
 		return false
 	if set_pending_founding_tile(tile_pos):
 		print("Pending founding site: ", tile_pos)
@@ -1236,6 +1306,8 @@ func get_region_tile_at_position(mouse_pos: Vector2) -> Vector2i:
 	return Vector2i(int(floor(mouse_pos.x / TILE_SIZE)), int(floor(mouse_pos.y / TILE_SIZE)))
 
 func is_valid_founding_tile(tile_pos: Vector2i) -> bool:
+	if is_far_land(tile_pos):
+		return get_founding_tile_invalid_reason(tile_pos) == FoundingSiteHelper.VALID_FOUNDING_SITE
 	if not FoundingSiteHelper.is_valid_founding_tile(tiles, cities, tile_pos, MIN_CITY_DISTANCE):
 		return false
 	return not is_frozen_tile(tile_pos) and not is_beyond_settlers(tile_pos)
@@ -1247,13 +1319,26 @@ func is_beyond_settlers(tile_pos: Vector2i) -> bool:
 	var kingdom: WorldMapData.Kingdom = get_kingdom_holding_tile(tile_pos)
 	return int((cities[int(pending_settlers["town"])] as City).nation.get("id", -1)) != (kingdom.id if kingdom != null else -1)
 
+# How far families can go is set by the food the town can send with them, beyond the country they know.
+func is_too_far_for_settlers(tile_pos: Vector2i) -> bool:
+	return not pending_settlers.is_empty() and get_settlers_way(tile_pos) > settlers_reach
+
+func get_settlers_way(tile_pos: Vector2i) -> float:
+	return (cities[int(pending_settlers["town"])] as City).tile.distance_to(Vector2(tile_pos)) if is_far_land(tile_pos) else 0.0
+
 func get_founding_tile_invalid_reason(tile_pos: Vector2i) -> String:
-	var reason: String = FoundingSiteHelper.get_founding_tile_invalid_reason(tiles, cities, tile_pos, MIN_CITY_DISTANCE)
+	var reason: String = ""
+	if is_far_land(tile_pos):
+		reason = far_land.get_why_not(tile_pos, PackedVector2Array(cities.map(func(city: City) -> Vector2: return city.tile)), MIN_CITY_DISTANCE)
+	else:
+		reason = FoundingSiteHelper.get_founding_tile_invalid_reason(tiles, cities, tile_pos, MIN_CITY_DISTANCE)
 	if reason == FoundingSiteHelper.VALID_FOUNDING_SITE:
 		if is_frozen_tile(tile_pos):
 			return FoundingSiteHelper.REASON_FROZEN
 		if is_beyond_settlers(tile_pos):
 			return "under another crown than their town"
+		if is_too_far_for_settlers(tile_pos):
+			return "%d days on the road, and the town can't send food for so many" % DaughterTown.get_days_out(get_settlers_way(tile_pos))
 	return reason
 
 func set_pending_founding_tile(tile_pos: Vector2i) -> bool:
@@ -1309,7 +1394,7 @@ func clear_pending_founding_tile() -> void:
 	founding_dialog.close()
 
 func has_pending_founding_tile() -> bool:
-	return is_inside_map(pending_founding_tile.x, pending_founding_tile.y)
+	return is_known_land(pending_founding_tile)
 
 func can_found_player_city() -> bool:
 	if not has_pending_founding_tile():
@@ -1336,6 +1421,7 @@ func send_settlers(leader_id: int) -> void:
 	if not is_continuous_region_map() or DaughterTown.get_why_not(home, home.get_household_by_id(leader_id)) != "":
 		return
 	clear_pending_founding_tile()
+	close_far_land()
 	pending_settlers = {"town": selected_city_index, "leader": leader_id}
 	simulation_clock.pause()
 	try_return_to_region(Vector2.ZERO)
@@ -1345,6 +1431,7 @@ func send_settlers(leader_id: int) -> void:
 func keep_settlers_home() -> void:
 	pending_settlers = {}
 	clear_pending_founding_tile()
+	close_far_land()
 	refresh_founding_sites()
 	queue_redraw()
 
@@ -1363,16 +1450,21 @@ func found_daughter_town() -> bool:
 	var kingdom: WorldMapData.Kingdom = get_kingdom_holding_tile(pending_founding_tile)
 	if NationCoin.is_on(home) and kingdom != null:
 		NationCoin.change_nation(town, world_map_data, kingdom, regional_terrain.tile_center_to_world(town.global_site))
-	if not DaughterTown.settle(home, leader, town):
+	if not DaughterTown.settle(home, leader, town, DaughterTown.get_days_out(get_settlers_way(pending_founding_tile))):
 		return false
 	cities.append(town)
+	var from_far: bool = is_far_land(pending_founding_tile)
+	var partner: String = far_land.get_nearest_town(pending_founding_tile) if from_far else get_nearest_neutral_town_name(town)
 	pending_settlers = {}
 	clear_pending_founding_tile()
-	town.trade.partner_name = get_nearest_neutral_town_name(town)
-	# Only its own track: the first town's already stands on the map, so asking for both would drop the first.
-	var generator: RegionMapGenerator = make_region_map_generator()
-	generator.tiles = tiles
-	add_spur_road(generator, Vector2i(town.tile), roads)
+	town.trade.partner_name = partner if partner != "" else home.name
+	close_far_land()
+	# Only its own track: the first town's already stands on the map, so asking for both would drop the first. Beyond the
+	# first town's country only the world's own roads are drawn.
+	if not from_far:
+		var generator: RegionMapGenerator = make_region_map_generator()
+		generator.tiles = tiles
+		add_spur_road(generator, Vector2i(town.tile), roads)
 	refresh_founding_sites()
 	notify_region_map_changed()
 	selected_city_index = cities.size() - 1
@@ -1417,6 +1509,7 @@ func let_town_go(town: City) -> void:
 		route.source_city_id -= 1 if route.source_city_id > index else 0
 		route.destination_city_id -= 1 if route.destination_city_id > index else 0
 	pending_settlers = {}
+	close_far_land()
 	trade_menu.close()
 	hovered_city_index = -1
 	if selected_city_index == index:
@@ -1650,7 +1743,7 @@ func apply_city_action(option_data: Dictionary) -> void:
 	elif action == "foreign":
 		ForeignAffairs.act(city, option_data)
 	elif action == "realm":
-		Realm.act(city, option_data)
+		Realm.act(city, option_data, cities)
 	elif action == "realm_guard":
 		RealmGuard.send(get_town_places(), str(option_data["from"]), str(option_data["to"]))
 	elif action == "quarters":
@@ -1728,6 +1821,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		sync_town_sidebar()
 	elif action == "set_priority":
 		city.influence.set_priority(str(option_data["priority"]))
+		if bool(option_data.get("council", false)):
+			TownPetitions.close_council(city)
 	elif action == "make_appeal":
 		FocusedAppeal.make(city, str(option_data["good"]))
 	elif action == "ask_more":
@@ -2759,14 +2854,15 @@ func draw_inspector_panel():
 	# What is under the pointer takes the same room whether or not the pointer is on the land, so that the buttons
 	# below don't move away from a hand on its way to them.
 	var below_pointed: float = y + REGION_POINTED_HEIGHT
-	if is_inside_map(hovered_tile.x, hovered_tile.y):
+	if is_known_land(hovered_tile):
 		y = draw_region_hover_summary(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 	else:
 		y = draw_sidebar_like_line(font, font_size, "Point at the land to see what it holds.", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_MUTED)
 
 	y = maxf(y, below_pointed) + 12.0
-	y = draw_region_section_title(font, "Founding", text_pos.x, y)
-	y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
+	if is_choosing_site():
+		y = draw_region_section_title(font, "Founding", text_pos.x, y)
+		y = draw_sidebar_like_line(font, font_size, get_founding_prompt_text(), text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, get_founding_prompt_color())
 	if not pending_settlers.is_empty():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "keep_settlers_home"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	if is_choosing_site() and not has_pending_founding_tile():
@@ -2783,27 +2879,23 @@ func draw_inspector_panel():
 			y = draw_region_action_option(font, font_size, "Prepare the founding..." if pending_settlers.is_empty() else "Look it over and send them...", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_founding_dialog"}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
 		y = draw_region_action_option(font, font_size, "Look elsewhere (right-click)", text_pos.x, y + 4.0, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "look_elsewhere"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
-	var held: Array = range(cities.size()).filter(func(index: int) -> bool: return cities[index].is_player_city())
-	if held.size() > 1:
-		y += 12.0
-		y = draw_region_section_title(font, "Your towns", text_pos.x, y)
-		for index: int in held:
-			y = draw_region_action_option(font, font_size, cities[index].name, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "open_town", "town": index}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
-			for line: String in Realm.get_state_lines(cities[index]):
-				y = draw_sidebar_like_line(font, font_size, line, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, VisualStyle.COLOR_WARNING if line == Realm.UNEASY_LINE or line == Realm.REFUSES_LINE else VisualStyle.COLOR_UI_TEXT_SOFT)
-			y += 4.0
-
 	# Nothing to trade between before there is a town.
-	if held.is_empty():
+	if not has_player_city():
 		return
-	y += 12.0
+	y = realm_list.draw(self, cities, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, panel_rect.end.y - TRADE_ROUTES_HEIGHT, region_action_options)
+	y += 24.0
 	y = draw_region_section_title(font, "Trade routes", text_pos.x, y)
 	y = draw_region_action_option(font, font_size, "Trade", text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2, {"action": "new_trade_route"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
 	y += 8.0
 	draw_trade_route_summaries(font, font_size, text_pos.x, y, PANEL_WIDTH - PANEL_PADDING * 2)
 
+# Room under the towns for the trade button and the first routes.
+const TRADE_ROUTES_HEIGHT: float = 130.0
+
 # The flagged places (FirstSites), a button each, and how to choose any other.
 func draw_good_places(font: Font, font_size: int, x: float, y: float, width: float) -> float:
+	if region_founding_sites.is_empty() and not pending_settlers.is_empty():
+		return draw_sidebar_like_line(font, font_size, "No town can stand on this land. Move the map to look farther. The farther they go, the more of the town's food they take for the road.", x, y, width, VisualStyle.COLOR_UI_TITLE)
 	for index in range(first_sites.found.size()):
 		var place: Dictionary = first_sites.found[index]
 		y = draw_region_action_option(font, font_size, "%d  %s" % [index + 1, FirstSites.NAMES[place["kind"]]], x, y, width, {"action": "choose_good_place", "tile": place["tile"]}, VisualStyle.COLOR_UI_BUTTON_CONFIRM)
@@ -2838,7 +2930,7 @@ func draw_region_label_value(font: Font, font_size: int, label: String, value: S
 const REGION_POINTED_HEIGHT: float = 92.0
 
 func draw_region_hover_summary(font: Font, font_size: int, x: float, y: float, width: float) -> float:
-	var tile: Dictionary = tiles[hovered_tile.y][hovered_tile.x] as Dictionary
+	var tile: Dictionary = get_land_tile(hovered_tile)
 	var city_name: String = get_city_name_at_tile(hovered_tile.x, hovered_tile.y)
 
 	y = draw_region_label_value(font, font_size, "Tile", str(hovered_tile.x) + ", " + str(hovered_tile.y), x, y, width, VisualStyle.COLOR_UI_TEXT_NORMAL)
@@ -3021,7 +3113,7 @@ func trend_status_color(trend: float) -> Color:
 	return VisualStyle.COLOR_UI_TEXT_SOFT
 
 func get_hover_info_lines() -> Array[String]:
-	var tile: Dictionary = tiles[hovered_tile.y][hovered_tile.x] as Dictionary
+	var tile: Dictionary = get_land_tile(hovered_tile)
 	var resource: String = tile["resource"] as String
 	var city_name: String = get_city_name_at_tile(hovered_tile.x, hovered_tile.y)
 	var lines: Array[String] = []

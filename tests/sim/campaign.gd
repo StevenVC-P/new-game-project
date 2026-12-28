@@ -19,6 +19,7 @@ extends SceneTree
 #   --parts             each year, what the parts of a day cost, the dearest first
 #   --keep=<file>       writes the whole game to this file at the end of each year in --keep-at=12,18
 #   --from=<file>       goes on from such a file for --years more, instead of founding
+#   --tie=kin           what holds its realm together once it is asked (RealmTies.WAYS); left out, as its beliefs have it
 #   --luck=1            the same game with its luck dealt again from the end of the tenth month
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
@@ -59,6 +60,7 @@ var trace: bool = false
 var traced: Dictionary = {}
 var watch_work: bool = false
 var left_out: PackedStringArray = []
+var tie: String = ""
 var acts: Dictionary = {}
 var acts_this_season: int = 0
 var pauses_this_season: int = 0
@@ -105,12 +107,17 @@ func run() -> void:
 			"--keep": keep_path = value
 			"--keep-at": keep_at = value.split(",")
 			"--from": from_path = value
+			"--tie": tie = value
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
 		if not Playstyles.WITHOUT.has(lever):
 			push_error("--without knows no lever '%s': %s" % [lever, ", ".join(Playstyles.WITHOUT.keys())])
 			quit(1)
 			return
+	if tie != "" and not RealmTies.WAYS.has(tie):
+		push_error("--tie is one of %s" % ", ".join(RealmTies.WAYS.keys()))
+		quit(1)
+		return
 	for rule: String in left_out:
 		if not WholeWorld.PARTS.has(rule) and not (City.new("", Vector2.ZERO).get(rule) is bool):
 			push_error("--no knows no rule '%s' (a true-or-false field of City, or one of WholeWorld.PARTS). To take a habit from the player: --without" % rule)
@@ -280,6 +287,9 @@ func live(world_seed: int) -> void:
 		if trace and not towns.is_empty():
 			trace_families(towns[0], day)
 		if style_name != "":
+			if tie != "" and not towns.is_empty() and RealmTies.is_asked(towns[0]):
+				RealmTies.choose(towns[0], tie)
+				note.call("ties_" + tie)
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
 					TownRule.act(town, day, get_style(town, day), note)
@@ -467,7 +477,7 @@ func dares_rise(seat: City, day: int) -> bool:
 # means to hold the land themselves; and one about to leave finds its towns let off their dues.
 func hear_governor(town: City, note: Callable) -> void:
 	if Governors.can_govern(town) and (town.realm["near"] as Array).size() >= 2 and float(TownSteward.get_loyalty(town, TownSteward.get_keeper(town))["score"]) >= 0.0:
-		Realm.act(town, {"do": "govern"})
+		Realm.act(town, {"do": "govern"}, main.cities)
 		note.call("governor")
 	if not Governors.is_governor(town):
 		return
@@ -503,6 +513,9 @@ func mind_the_mint(seat: City, note: Callable) -> void:
 		note.call("coin_recalled")
 
 func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: Callable) -> bool:
+	# The page says when another town would be one too many to look to.
+	if temper != "careless" and int(home.realm.get("in_person", 0)) >= int(home.realm.get("can_hold", EconomyBalance.REALM_IN_PERSON)):
+		return false
 	for leader: Household in DaughterTown.get_leaders(home):
 		if DaughterTown.get_why_not(home, leader) != "":
 			continue
@@ -510,6 +523,7 @@ func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: 
 		main.send_settlers(leader.id)
 		if main.pending_settlers.is_empty():
 			return false
+		look_farther(picker, home)
 		var site: Vector2i = choose_site(picker, home.tile)
 		if site.x < 0 or not main.set_pending_founding_tile(site) or not main.found_daughter_town():
 			main.keep_settlers_home()
@@ -518,6 +532,16 @@ func send_settlers(index: int, home: City, picker: RandomNumberGenerator, note: 
 		note.call("settlers")
 		return true
 	return false
+
+# Where the towns' own country is full, a player moves the map: outward a side at a time until there is ground.
+func look_farther(picker: RandomNumberGenerator, home: City) -> void:
+	var turn_first: int = picker.randi() % 8
+	for look in range(16):
+		if not main.region_founding_sites.is_empty():
+			return
+		var way: Vector2 = Vector2.RIGHT.rotated((turn_first + look) % 8 * PI / 4.0) * (1 + look / 8)
+		var center: Vector2i = main.regional_terrain.wrap_tile(home.global_site + Vector2i(way * Vector2(main.NEIGHBOURHOOD_SIZE) * 0.8))
+		main.look_farther(center)
 
 func rule_the_nation(seat: City, month: int, note: Callable) -> void:
 	mind_the_mint(seat, note)

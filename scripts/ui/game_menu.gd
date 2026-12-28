@@ -412,7 +412,8 @@ func selected_path(list: ItemList) -> String:
 static func describe(header: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray([String(header["name"]), String(header["place"]), String(header["date"])])
 	if int(header.get("population", 0)) > 0:
-		parts.append("%d people" % int(header["population"]))
+		var towns: int = int(header.get("towns", 1))
+		parts.append(("" if towns < 2 else "%d towns, " % towns) + TakenTown.format_people(int(header["population"])) + " people")
 	var bias_seconds: int = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	var saved: String = Time.get_datetime_string_from_unix_time(int(header["saved_unix"]) + bias_seconds, true)
 	parts.append("saved " + saved.replace("T", " ").left(16))

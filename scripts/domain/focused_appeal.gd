@@ -297,6 +297,40 @@ static func get_responses(city: City, good: String) -> Array[Dictionary]:
 	responses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(order[a["outlook"]]) < int(order[b["outlook"]]) or (a["outlook"] == b["outlook"] and (a["household"] as Household).id < (b["household"] as Household).id))
 	return responses
 
+const HELD_BACK: String = " held back"
+# How long an ask stands before it is told who hasn't taken it up.
+const HEARD_AFTER_DAYS: int = 12
+
+# Why the families readiest for other work haven't taken this up, in their own reasons, a line each: those without work
+# first, then those newest at theirs. Changes nothing.
+static func get_held_back(city: City, good: String, most: int = 3) -> Array[String]:
+	var lines: Array[String] = []
+	var families: Array = city.households.filter(func(household: Household) -> bool:
+		var held: Building = FamilyInitiative.get_holding(city, household)
+		return household.labor_capacity > 0 and (held == null or FamilyInitiative.get_activity(held.type) != good) and not FamilyInitiative.has_own_project(city, household))
+	families.sort_custom(func(a: Household, b: Household) -> bool:
+		var a_free: bool = FamilyInitiative.get_holding(city, a) == null
+		return a_free if a_free != (FamilyInitiative.get_holding(city, b) == null) else (a.work_since > b.work_since if a.work_since != b.work_since else a.id < b.id))
+	var occupations: Array = FamilyInitiative.get_occupations(city).filter(func(occupation: String) -> bool: return FamilyInitiative.get_activity(occupation) == good)
+	for household: Household in families.slice(0, most):
+		lines.append("%s %s." % [city.get_household_label(household.id), get_why_held_back(city, household, occupations)])
+	return lines
+
+static func get_why_held_back(city: City, household: Household, occupations: Array) -> String:
+	var best: Dictionary = {}
+	for occupation: String in occupations:
+		var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, occupation)
+		if bool(desire["available"]) and (best.is_empty() or float(desire["score"]) > float(best["score"])):
+			best = desire
+	if best.is_empty():
+		return "found no ground for it within reach"
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	var against: Array[String] = FamilyInitiative.get_reasons(best["terms"], false, 1)
+	if holding != null:
+		var keeps: Array[String] = FamilyInitiative.get_reasons(OccupationReview.get_stay_desire(city, household, holding)["terms"], true, 1)
+		return "keeps %s%s" % [FamilyInitiative.describe_type(holding.type, true), ": " + keeps[0] if not keeps.is_empty() else ": " + against[0] if not against.is_empty() else ""]
+	return "holds back: %s" % against[0] if not against.is_empty() else "wants other work more"
+
 # The card's lines about an appeal for `good`: the one standing, or who would likely answer one.
 static func describe(city: City, good: String) -> Array:
 	var lines: Array = []
@@ -312,6 +346,13 @@ static func describe(city: City, good: String) -> Array:
 			answered.append(city.get_household_label(household.id))
 		if not answered.is_empty():
 			lines.append("Answered so far by " + ", ".join(answered) + ".")
+		elif city.construction.day - int(appeal["day"]) >= HEARD_AFTER_DAYS:
+			var why: Dictionary = _likely.get(good + HELD_BACK, {})
+			if not in_passing and (why.is_empty() or why["town"] != city.get_instance_id() or city.construction.day - int(why["day"]) >= LIKELY_DAYS):
+				why = {"town": city.get_instance_id(), "day": city.construction.day, "lines": get_held_back(city, good)}
+				_likely[good + HELD_BACK] = why
+			if not why.is_empty() and why["town"] == city.get_instance_id():
+				lines.append_array(why["lines"])
 		return lines
 	# Asking every family what it would do is slow, and the panel redraws every day: the answer stands for some days,
 	# or until someone's work, home or the town's asks change.

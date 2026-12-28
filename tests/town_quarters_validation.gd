@@ -89,11 +89,13 @@ func check_kept_town() -> void:
 	check(TownQuarters.get_core_most(town) == EconomyBalance.QUARTER_CORE_MOST, "where the player rules the old town holds as many as ever")
 	town.steward = {"id": town.households[0].id, "charge": TownSteward.FREE}
 	var most: int = TownQuarters.get_core_most(town)
-	check(most == 18 and TownQuarters.is_wanted(town), "a keeper's town in a realm of twenty holds %d by name, and wants ground for the rest" % most)
+	check(most == maxi(EconomyBalance.QUARTER_CORE_LEAST, EconomyBalance.QUARTER_CORES_IN_ALL / 20) and most < 30 and TownQuarters.is_wanted(town), "a keeper's town in a realm of twenty holds %d by name, and wants ground for the rest" % most)
 	TownQuarters.add(town, "n")
 	var people: int = TownQuarters.get_town_people(town)
 	for _month: int in 40:
 		TownQuarters.leave_old_town(town)
+	var larder: Dictionary = TownQuarters.get_larder(town)
+	check(absf(float(larder["food"]) - float(town.resources["food"]) - QuarterLife.get_cohorts(town).reduce(func(sum: float, cohort: Dictionary) -> float: return sum + TownQuarters.get_goods(cohort, "food"), 0.0)) < 1.0 and larder["eaten"] > town.get_food_consumption_for_population(town.get_total_population()), "the town's food is the old town's and the quarters': %s" % [larder])
 	check(town.households.size() == most and TownQuarters.get_town_people(town) == people, "the rest go to it over the months, and nobody is lost: %d by name" % town.households.size())
 	check(TownSteward.get_keeper(town) != null, "the keeper stays")
 

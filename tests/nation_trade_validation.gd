@@ -154,6 +154,9 @@ func test_offers_come_in() -> void:
 		for offer: Dictionary in city.nation["offers"]:
 			_check(int(offer["give_amount"]) <= TownLedger.get_community(city, offer["give"]), "none asks for what the community lacks")
 		seen = int(city.nation.get("offers_made", 0))
+		for offer: Dictionary in city.nation["offers"]:
+			var town: Dictionary = NationTrade.get_towns(city)[int(offer["town"])]
+			_check(float(int(offer["give_amount"])) * NationTrade.get_worth(city, offer["give"]) >= EconomyBalance.TRADE_OFFER_ROAD_COST * NationTrade.get_days(city, town), "no one sends a cart so far for so little: %s" % [offer])
 	_check(seen >= 5, "towns send offers: %d in two years" % seen)
 	while (city.nation["offers"] as Array).is_empty():
 		city.construction.day += 1

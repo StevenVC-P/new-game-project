@@ -94,6 +94,21 @@ static func get_town_people(city: City) -> int:
 static func get_town_families(city: City) -> int:
 	return city.households.size() + get_families(city)
 
+# What the whole town holds to eat and gets through in a day, the old town and its quarters together: {"food", "eaten",
+# "days", "old_days", "quarter_days"}. For reading only; each part's families still eat from their own stores.
+static func get_larder(city: City) -> Dictionary:
+	var old_food: float = float(int(city.resources.get("food", 0)))
+	var old_eaten: float = float(city.get_food_consumption_for_population(city.get_total_population()))
+	var food: float = 0.0
+	var eaten: float = 0.0
+	if is_open(city):
+		food = float((city.quarters.get("chest", {}) as Dictionary).get("food", 0.0))
+		for cohort: Dictionary in QuarterLife.get_cohorts(city):
+			food += get_goods(cohort, "food")
+			eaten += QuarterLife.get_use(city, cohort, "food") / float(Calendar.DAYS_PER_MONTH)
+	return {"food": roundi(old_food + food), "eaten": roundi(old_eaten + eaten), "days": (old_food + food) / maxf(1.0, old_eaten + eaten),
+		"old_days": old_food / maxf(1.0, old_eaten), "quarter_days": food / maxf(1.0, eaten)}
+
 static func count_values(quarter: Dictionary) -> Dictionary:
 	var counts: Dictionary = {}
 	for cohort: Dictionary in (quarter["cohorts"] as Dictionary).values():

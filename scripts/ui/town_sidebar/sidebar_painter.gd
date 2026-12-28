@@ -112,6 +112,10 @@ func layout_heading(prims: Array, block: Dictionary, x: float, y: float, width: 
 	y += 8.0
 	var note: String = str(block.get("note", ""))
 	var note_width: float = text_width(note, SMALL_SIZE) if note != "" else 0.0
+	if note != "" and text_width(str(block["text"]).to_upper(), HEADING_SIZE) + note_width + 12.0 > width:
+		# Too long to stand beside its heading: under it.
+		y = layout_heading(prims, {"text": block["text"]}, x, y - 8.0, width)
+		return layout_block(prims, {"kind": "text", "text": note, "muted": true}, x, y, width, {})
 	prims.append({"p": "text", "pos": Vector2(x, y + 12.0), "text": str(block["text"]).to_upper(), "size": HEADING_SIZE, "color": COLOR_HEADING, "width": width - note_width - 8.0})
 	if note != "":
 		prims.append({"p": "text", "pos": Vector2(x + width - note_width, y + 12.0), "text": note, "size": SMALL_SIZE, "color": COLOR_MUTED, "width": note_width + 2.0})

@@ -7,6 +7,8 @@ extends SceneTree
 #   --years=100  --deals=3  --laws=none|best   (best: whatever law most people want when they ask, and great works too)
 #   --say=<way>|best  --bread=<way>|best       (what a city and a great city settle, CitySay and CityBread; needs --laws=best)
 #   --stalls=<way>|best                        (whose market it is, TownStalls; needs --laws=best)
+#   --roads=2000                               (people a year who leave the world's towns for a village here, as many
+#                                               more for each ten times its size, WorldTowns.count_on_the_roads; no end of them without)
 #   --land=river|dry                           (one kind of land only)
 
 var years: int = 100
@@ -16,6 +18,7 @@ var say: String = "best"
 var bread: String = "best"
 var stalls: String = "best"
 var lands: Array = [true, false]
+var roads: float = 0.0
 
 func _init() -> void:
 	call_deferred("run")
@@ -34,6 +37,8 @@ func run() -> void:
 			bread = argument.trim_prefix("--bread=")
 		elif argument.begins_with("--stalls="):
 			stalls = argument.trim_prefix("--stalls=")
+		elif argument.begins_with("--roads="):
+			roads = float(argument.trim_prefix("--roads="))
 		elif argument.begins_with("--land="):
 			lands = [argument.trim_prefix("--land=") == "river"]
 	for river: bool in lands:
@@ -99,6 +104,8 @@ func grow(river: bool, deal: int) -> void:
 		town.day_of_year = (town.day_of_year + Calendar.DAYS_PER_MONTH - 1) % Calendar.DAYS_PER_YEAR + 1
 		town.resources["migration_month_index"] = month
 		town.construction.day = month * Calendar.DAYS_PER_MONTH
+		if roads > 0.0:
+			town.defense.front["on_the_roads"] = roads * (1.0 + maxf(0.0, log(TownQuarters.get_town_people(town) / EconomyBalance.WORLD_HEARD_OF) / log(10.0)))
 		var began: int = Time.get_ticks_usec()
 		TownLaws.advance_month(town)
 		var law: String = TownLaws.get_best(town)

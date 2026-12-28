@@ -20,6 +20,15 @@ const ROAD_VERGE: float = 1.6
 const CLEAR_CELLS_PER_TILE: int = 2
 
 const BUILDING_SPACING: float = 5.2
+# By settlement tier (RegionMapStyle.TIER_*): how far its houses reach, how many are drawn, and its fields in tiles.
+const TIER_RADII: Array[float] = [15.0, 24.0, 34.0, 46.0, 70.0, 96.0]
+const TIER_BUILDINGS: Array[int] = [5, 11, 22, 38, 150, 380]
+const TIER_FIELDS: Array[float] = [2.0, 3.5, 5.0, 6.5, 8.5, 11.0]
+const CITY_PEOPLE: int = 5000
+const GREAT_CITY_PEOPLE: int = 40000
+const MOST_BUILDINGS: int = 700
+const BUILDINGS_A_PARISH: int = 60
+const WALL_SIDES: int = 32
 const QUARRY_SEARCH_TILES: int = 7
 
 class RoadShape:
@@ -54,6 +63,10 @@ class SettlementShape:
 	# "", "palisade", or "wall"
 	var enclosure: String = ""
 	var enclosure_radius: float = 0.0
+	# How far out the wall runs in each of WALL_SIDES directions: it follows the houses.
+	var wall: PackedFloat32Array = PackedFloat32Array()
+	# A city's earlier wall, inside its streets; 0 for none.
+	var old_wall_radius: float = 0.0
 	var buildings: Array[BuildingShape] = []
 
 class FieldShape:
@@ -141,6 +154,11 @@ func is_open_land(map_point: Vector2) -> bool:
 	if tile_type == "river" or tile_type == "lake" or tile_type == "sea" or tile_type == "mountain":
 		return false
 	return tile["has_forest"] == false and tile["resource"] == "none"
+
+# A city has felled the woods it stands on.
+func is_woodland(map_point: Vector2) -> bool:
+	var tile: Dictionary = tile_at(map_point)
+	return not tile.is_empty() and tile["has_forest"] == true and tile["type"] not in ["river", "lake", "sea", "mountain"]
 
 func is_cleared(map_point: Vector2) -> bool:
 	var cell: Vector2i = Vector2i(((map_point - map_origin()) / RegionMapStyle.TILE * CLEAR_CELLS_PER_TILE).floor())
@@ -279,21 +297,41 @@ static func chaikin(points: PackedVector2Array, passes: int) -> PackedVector2Arr
 func settlement_tier(city: City) -> int:
 	var population: int = TownQuarters.get_town_people(city)
 	var tier: int = RegionMapStyle.TIER_HAMLET
-	if population >= 400:
+	if population >= GREAT_CITY_PEOPLE:
+		tier = RegionMapStyle.TIER_GREAT_CITY
+	elif population >= CITY_PEOPLE:
+		tier = RegionMapStyle.TIER_CITY
+	elif population >= 400:
 		tier = RegionMapStyle.TIER_LARGE_TOWN
 	elif population >= 120:
 		tier = RegionMapStyle.TIER_TOWN
 	elif population >= 40:
 		tier = RegionMapStyle.TIER_VILLAGE
 	if world_tiers.has(city.name):
-		tier = maxi(tier, mini(int(world_tiers[city.name]), RegionMapStyle.TIER_LARGE_TOWN))
+		tier = maxi(tier, get_tier_of_world_town(int(world_tiers[city.name])))
 	return tier
+
+# The world map calls a place a city from about 12,000 people (WorldTowns.get_tier).
+static func get_tier_of_world_town(world_tier: int) -> int:
+	match world_tier:
+		WorldMapData.TIER_GREAT_CITY:
+			return RegionMapStyle.TIER_GREAT_CITY
+		WorldMapData.TIER_CITY:
+			return RegionMapStyle.TIER_CITY
+	return mini(world_tier, RegionMapStyle.TIER_LARGE_TOWN)
 
 func building_target(city: City, tier: int) -> int:
 	if city.is_player_city():
 		# The player's town grows on the regional map as it is built up on the town map.
-		return clampi(4 + city.buildings.size(), 4, 60)
-	return [5, 11, 22, 38][tier]
+		# Past its first streets a town is quarters (TownQuarters), drawn by how many people they hold.
+		var streets: int = clampi(4 + city.buildings.size(), 4, 60)
+		return maxi(streets, get_city_buildings(TownQuarters.get_town_people(city)))
+	return TIER_BUILDINGS[tier]
+
+# Buildings to draw for a town of so many people: enough that a city plainly outgrows a town, far fewer than
+# it has. 60 at 800 people, 180 at 10,000, 420 at 60,000 and no more than 700.
+static func get_city_buildings(people: int) -> int:
+	return 0 if people < 800 else mini(MOST_BUILDINGS, int(60.0 * pow(people / 800.0, 0.45)))
 
 func build_settlement(city_index: int) -> void:
 	var city: City = cities[city_index]
@@ -302,8 +340,8 @@ func build_settlement(city_index: int) -> void:
 
 # A world settlement the simulation does not run, drawn from its world tier alone.
 func add_world_settlement(settlement_name: String, tile: Vector2, world_tier: int) -> SettlementShape:
-	var tier: int = mini(world_tier, RegionMapStyle.TIER_LARGE_TOWN)
-	return add_settlement(-1, settlement_name, tile, tier, false, [5, 11, 22, 38][tier])
+	var tier: int = get_tier_of_world_town(world_tier)
+	return add_settlement(-1, settlement_name, tile, tier, false, TIER_BUILDINGS[tier])
 
 func add_settlement(city_index: int, settlement_name: String, tile: Vector2, tier: int, is_player: bool, target: int) -> SettlementShape:
 	var shape: SettlementShape = SettlementShape.new()
@@ -312,12 +350,13 @@ func add_settlement(city_index: int, settlement_name: String, tile: Vector2, tie
 	shape.center = tile_center(tile)
 	shape.is_player = is_player
 	shape.tier = tier
-	shape.radius = [15.0, 24.0, 34.0, 46.0][shape.tier]
+	shape.radius = TIER_RADII[shape.tier]
 	if shape.tier >= RegionMapStyle.TIER_TOWN:
 		shape.plaza_radius = 4.5 + shape.tier * 1.2
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(settlement_name + str(tile))
 	var grid_angle: float = rng.randf_range(-0.6, 0.6)
+	var taken: Dictionary = {}
 	var roof_choices: Array[Color] = roof_palette(shape.tier)
 
 	# The landmark: a hall in villages, a church with a tower in towns.
@@ -330,19 +369,26 @@ func add_settlement(city_index: int, settlement_name: String, tile: Vector2, tie
 		landmark.position = shape.center + Vector2(0.0, -(shape.plaza_radius + 3.4)).rotated(grid_angle)
 		if is_open_land(landmark.position):
 			shape.buildings.append(landmark)
+			mark_taken(taken, landmark.position)
 
 	for candidate: Vector3 in building_candidates(shape, grid_angle, rng):
 		if shape.buildings.size() >= target:
 			break
 		var position: Vector2 = Vector2(candidate.x, candidate.y)
-		if not can_place_building(shape, position):
+		if not can_place_building(shape, position, taken):
 			continue
 		var building: BuildingShape = BuildingShape.new()
 		building.position = position
 		building.angle = candidate.z
 		building.size = Vector2(rng.randf_range(4.0, 5.4), rng.randf_range(2.8, 3.4))
 		building.roof = roof_choices[rng.randi_range(0, roof_choices.size() - 1)]
+		if shape.buildings.size() % BUILDINGS_A_PARISH == BUILDINGS_A_PARISH - 1:
+			# Each parish a city adds has its own church.
+			building.kind = "church"
+			building.size = Vector2(6.4, 4.0)
+			building.roof = COLOR_LANDMARK_ROOF
 		shape.buildings.append(building)
+		mark_taken(taken, position)
 
 	var reach: float = shape.plaza_radius
 	for building: BuildingShape in shape.buildings:
@@ -351,11 +397,34 @@ func add_settlement(city_index: int, settlement_name: String, tile: Vector2, tie
 	mark_cleared(shape.center, maxf(shape.plaza_radius, 3.0))
 	if shape.tier == RegionMapStyle.TIER_TOWN:
 		shape.enclosure = "palisade"
-	elif shape.tier == RegionMapStyle.TIER_LARGE_TOWN:
+	elif shape.tier >= RegionMapStyle.TIER_LARGE_TOWN:
 		shape.enclosure = "wall"
 	shape.enclosure_radius = reach + 1.5
+	if shape.enclosure == "wall":
+		shape.wall = get_wall(shape)
+	if shape.tier >= RegionMapStyle.TIER_CITY:
+		# The wall it had as a town, long since built past.
+		shape.old_wall_radius = shape.enclosure_radius * 0.5
 	settlements.append(shape)
 	return shape
+
+# The outermost house in each direction, evened out with its neighbours so the wall has no spikes.
+func get_wall(shape: SettlementShape) -> PackedFloat32Array:
+	var least: float = maxf(shape.plaza_radius + 6.0, shape.enclosure_radius * 0.35)
+	var reach: PackedFloat32Array = PackedFloat32Array()
+	reach.resize(WALL_SIDES)
+	reach.fill(least)
+	for building: BuildingShape in shape.buildings:
+		var offset: Vector2 = building.position - shape.center
+		var side: int = posmod(int(round(offset.angle() / TAU * WALL_SIDES)), WALL_SIDES)
+		for near: int in [-1, 0, 1]:
+			var at: int = posmod(side + near, WALL_SIDES)
+			reach[at] = maxf(reach[at], offset.length() + 3.5)
+	var wall: PackedFloat32Array = PackedFloat32Array()
+	for i in range(WALL_SIDES):
+		var beside: float = (reach[posmod(i - 1, WALL_SIDES)] + reach[(i + 1) % WALL_SIDES]) * 0.5
+		wall.append(maxf(reach[i], beside))
+	return wall
 
 const COLOR_LANDMARK_ROOF: Color = Color(0.45, 0.42, 0.44)
 
@@ -414,34 +483,45 @@ func road_from_center(road: RoadShape, center: Vector2) -> PackedVector2Array:
 		return reversed
 	return PackedVector2Array()
 
-func can_place_building(shape: SettlementShape, position: Vector2) -> bool:
+# Buildings standing, by coarse cell, so a city's streets are laid without comparing every pair.
+static func mark_taken(taken: Dictionary, position: Vector2) -> void:
+	taken.get_or_add(Vector2i((position / BUILDING_SPACING).floor()), PackedVector2Array())
+	(taken[Vector2i((position / BUILDING_SPACING).floor())] as PackedVector2Array).append(position)
+
+static func is_taken(taken: Dictionary, position: Vector2, spacing: float) -> bool:
+	var cell: Vector2i = Vector2i((position / BUILDING_SPACING).floor())
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			for other: Vector2 in taken.get(cell + Vector2i(x, y), PackedVector2Array()) as PackedVector2Array:
+				if other.distance_to(position) < spacing:
+					return true
+	return false
+
+func can_place_building(shape: SettlementShape, position: Vector2, taken: Dictionary) -> bool:
 	if position.distance_to(shape.center) < shape.plaza_radius + 1.6:
 		return false
-	if not is_open_land(position):
+	if not is_open_land(position) and not (shape.tier >= RegionMapStyle.TIER_CITY and is_woodland(position)):
 		return false
 	if distance_to_roads(position) < 2.2:
 		return false
 	for other: SettlementShape in settlements:
 		if other.center.distance_to(position) < other.radius:
 			return false
-	for building: BuildingShape in shape.buildings:
-		if building.position.distance_to(position) < BUILDING_SPACING * 0.92:
-			return false
-	return true
+	return not is_taken(taken, position, BUILDING_SPACING * 0.92)
 
 # --- Fields and extraction ------------------------------------------------------------
 
 func cultivation_radius(settlement: SettlementShape) -> float:
 	if settlement.city_index < 0:
-		return RegionMapStyle.TILE * [2.0, 3.5, 5.0, 6.5][settlement.tier]
+		return RegionMapStyle.TILE * TIER_FIELDS[settlement.tier]
 	var city: City = cities[settlement.city_index]
 	if city.is_player_city():
 		var farms: int = 0
 		for town_building in city.buildings:
 			if BuildingTiers.get_base_type(town_building.type) == "farm":
 				farms += 1
-		return RegionMapStyle.TILE * clampf(1.5 + farms * 0.6, 1.5, 7.0)
-	return RegionMapStyle.TILE * [2.0, 3.5, 5.0, 6.5][settlement.tier]
+		return RegionMapStyle.TILE * maxf(clampf(1.5 + farms * 0.6, 1.5, 7.0), TIER_FIELDS[settlement.tier] if settlement.tier >= RegionMapStyle.TIER_CITY else 0.0)
+	return RegionMapStyle.TILE * TIER_FIELDS[settlement.tier]
 
 # A patchwork of parcels on the fertile tiles around a settlement.
 func build_fields(settlement: SettlementShape) -> void:

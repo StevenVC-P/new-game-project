@@ -80,7 +80,9 @@ func draw_settlement(settlement: RegionMapGeometry.SettlementShape) -> void:
 	for building: RegionMapGeometry.BuildingShape in ordered:
 		draw_building(building)
 	if settlement.enclosure == "wall":
-		draw_town_wall(settlement)
+		draw_town_wall(settlement, 1.0)
+	if settlement.old_wall_radius > 0.0:
+		draw_town_wall(settlement, settlement.old_wall_radius / settlement.enclosure_radius)
 	if settlement.is_player:
 		draw_banner(settlement.center + Vector2(0.0, -1.0), RegionMapStyle.COLOR_PLAYER_BANNER)
 
@@ -97,13 +99,15 @@ func draw_building(building: RegionMapGeometry.BuildingShape) -> void:
 		draw_convex(self, rotated_rect(tower, Vector2(1.2, 1.2), building.angle), RegionMapStyle.COLOR_TOWN_WALL.darkened(0.15))
 		draw_blob(self, tower + Vector2(-0.25, -0.3), Vector2(0.75, 0.75), RegionMapStyle.COLOR_ROOF_SLATE.lightened(0.2), 6)
 
-func draw_town_wall(settlement: RegionMapGeometry.SettlementShape) -> void:
-	var radius: float = settlement.enclosure_radius
-	draw_arc(settlement.center + Vector2(0.6, 0.8), radius, 0.0, TAU, 64, RegionMapStyle.COLOR_SHADOW, 1.8, true)
-	draw_arc(settlement.center, radius, 0.0, TAU, 64, RegionMapStyle.COLOR_TOWN_WALL, 1.4, true)
-	for i in range(8):
-		var angle: float = TAU * i / 8.0 + 0.2
-		var tower: Vector2 = settlement.center + Vector2(cos(angle), sin(angle)) * radius
+func draw_town_wall(settlement: RegionMapGeometry.SettlementShape, share: float) -> void:
+	var line: PackedVector2Array = PackedVector2Array()
+	for i in range(settlement.wall.size()):
+		line.append(settlement.center + Vector2.from_angle(TAU * i / settlement.wall.size()) * settlement.wall[i] * share)
+	line.append(line[0])
+	draw_polyline(Transform2D(0.0, Vector2(0.6, 0.8)) * line, RegionMapStyle.COLOR_SHADOW, 1.8, true)
+	draw_polyline(line, RegionMapStyle.COLOR_TOWN_WALL, 1.4, true)
+	for i in range(0, line.size() - 1, 4):
+		var tower: Vector2 = line[i]
 		draw_blob(self, tower + Vector2(0.5, 0.6), Vector2(1.4, 1.2), RegionMapStyle.COLOR_SHADOW, 8)
 		draw_blob(self, tower, Vector2(1.3, 1.3), RegionMapStyle.COLOR_TOWN_WALL.lightened(0.1), 8)
 

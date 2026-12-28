@@ -55,6 +55,7 @@ static func take_figures(city: City) -> Dictionary:
 		"day": city.construction.day,
 		"families": ids,
 		"people": TownQuarters.get_town_people(city),
+		"quarters": TownQuarters.get_town_people(city) > city.get_total_population(),
 		"tools": int(city.resources.get("tools", 0)),
 		"timber": int(CommonWoods.get_outlook(city)["timber"]) if city.woodland.has_map() else 0,
 		"trust": trust / maxf(1.0, float(ids.size())),
@@ -178,6 +179,9 @@ static func tell_people(start: Dictionary, now: Dictionary) -> String:
 	var gone: int = (start["families"] as Array).filter(func(id: int) -> bool: return not (now["families"] as Array).has(id)).size()
 	var came: int = (now["families"] as Array).filter(func(id: int) -> bool: return not (start["families"] as Array).has(id)).size()
 	var text: String = "%d famil%s, %d people (%d a year ago)." % [now["families"].size(), "y" if now["families"].size() == 1 else "ies", now["people"], start["people"]]
+	if bool(now.get("quarters", false)):
+		# Most of a grown town lives in its quarters; the families counted here are the old town's.
+		text = "%s people (%s a year ago), with %d families in the old town." % [TakenTown.format_people(now["people"]), TakenTown.format_people(start["people"]), now["families"].size()]
 	if came > 0:
 		text += " %d new home%s." % [came, "" if came == 1 else "s"]
 	if gone > 0:
@@ -241,12 +245,16 @@ static func get_card(city: City) -> Dictionary:
 	var past: Array = city.year_tale.get("past", [])
 	if past.is_empty() or bool(city.year_tale.get("read", true)) or not is_on(city):
 		return {}
-	return {"title": "What year %d came to" % int(past[-1]["year"]), "called": past[-1].get("called", {}), "lines": describe_name(past[-1]) + past[-1]["lines"], "buttons": [{"text": "Put it away", "action": {"action": "year_tale"}}]}
+	return {"title": "What the town's year %d came to" % int(past[-1]["year"]), "called": past[-1].get("called", {}), "lines": describe_name(past[-1]) + past[-1]["lines"], "buttons": [{"text": "Put it away", "action": {"action": "year_tale"}}]}
 
 # How the town will speak of the year, and what happened to make it so.
 static func describe_name(entry: Dictionary) -> Array:
 	var called: Dictionary = entry.get("called", {})
-	return [] if called.is_empty() else ["They will call it %s. %s" % [called["name"], called["event"]]]
+	if called.is_empty():
+		return []
+	# "The year it became a village. Became a village." says it twice.
+	var says_it: bool = str(called["name"]).to_lower().contains(str(called["event"]).trim_suffix(".").to_lower())
+	return ["They will call it %s.%s" % [called["name"], "" if says_it else " " + str(called["event"])]]
 
 static func get_past(city: City) -> Array:
 	var blocks: Array = []

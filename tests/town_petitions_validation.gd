@@ -318,6 +318,18 @@ func test_a_calling_is_built_for_the_family() -> void:
 		_check(project.claimant_household_id == family.id, "with the family that asked to work it")
 	_check(TownPetitions.can_run(city, "carver") and not TownPetitions.can_run(city, "stonecutter"), "a stonecutter waits for a quarry")
 
+# The families say what they would put first and why, and the player can settle it there.
+func test_what_is_said(city: City) -> void:
+	for household: Household in city.households:
+		household.value_strengths = {"communal_labor": 2}
+	city._notes.erase(CouncilVoices.HEARD)
+	var before: PackedByteArray = var_to_bytes([city.influence.priority, city.influence.swayed, city.record])
+	var voices: Array = CouncilVoices.get_voices(city)
+	_check(voices.size() >= 1 and voices.size() <= CouncilVoices.MOST and voices.any(func(voice: Dictionary) -> bool: return voice["priority"] == CommunityPriority.COOPERATION and voice["reason"] == "it values working together"), "families who value working together say so: %s" % str(voices.map(func(voice: Dictionary) -> String: return "%s %s" % [voice["priority"], voice["reason"]])))
+	_check(CouncilVoices.get_lines(city).any(func(line: String) -> bool: return line.contains("for working together")), "in words: %s" % " / ".join(CouncilVoices.get_lines(city)))
+	_check(CouncilVoices.get_buttons(city).all(func(button: Dictionary) -> bool: return button["action"]["action"] == "set_priority" and str(button["detail"]).contains("for it")), "each with what it means and how many are for it")
+	_check(before == var_to_bytes([city.influence.priority, city.influence.swayed, city.record]), "hearing them changes nothing")
+
 func test_a_council_sits_each_season() -> void:
 	var city: City = town()
 	# Tools in store, so no family's petition for tool work opens beside the council.
@@ -329,6 +341,7 @@ func test_a_council_sits_each_season() -> void:
 	city.construction.day = 3 * Calendar.DAYS_PER_MONTH + 1
 	TownPetitions.advance_day(city)
 	_check(TownPetitions.is_council_open(city) and city.decisions_opened == opened + 1, "the summer council sits")
+	test_what_is_said(city)
 	TownPetitions.close_council(city)
 	_check(not TownPetitions.is_council_open(city) and int(city.petition_counts.get("council:held", 0)) == 1, "and rises when the player is done")
 	city.construction.day = 6 * Calendar.DAYS_PER_MONTH + 1

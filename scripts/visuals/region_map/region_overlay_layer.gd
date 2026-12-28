@@ -44,7 +44,7 @@ func _draw() -> void:
 			if view.flagged_sites[index]["tile"] != view.pending_tile:
 				draw_flag(RegionMapGeometry.tile_center(view.flagged_sites[index]["tile"]), str(index + 1), str(view.flagged_sites[index]["name"]))
 
-	if view.is_tile_inside(view.hovered_tile) and view.hovered_city < 0:
+	if view.is_on_known_land(view.hovered_tile) and view.hovered_city < 0:
 		var rect: Rect2 = Rect2(Vector2(view.hovered_tile) * tile_size, Vector2(tile_size, tile_size))
 		var color: Color = RegionMapStyle.COLOR_HOVER
 		if view.founding_active:

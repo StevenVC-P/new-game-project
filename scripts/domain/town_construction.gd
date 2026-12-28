@@ -562,6 +562,19 @@ func advance_day() -> void:
 		TownCommissions.note_builders(city, workable)
 	for project: ConstructionProject in finished:
 		complete(project)
+	if day % Calendar.DAYS_PER_MONTH == 0:
+		give_up_stalled()
+
+# A family doesn't wait half its life for a rope: improving a standing building, its own idea, is dropped after a year
+# with nothing done if it still can't go on. What was carried there goes back, and the family may think again. New
+# homes and what the player asked for wait on.
+func give_up_stalled() -> void:
+	for project: ConstructionProject in projects.duplicate():
+		if project.is_on_standing_building() and project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD and project.work_done <= 0.0 and project.blocked_reason != "" and day - project.created_day >= EconomyBalance.STALLED_SITE_DAYS and not can_progress(project):
+			cancel(project.id)
+
+func is_out_of_reach(tile: Vector2i) -> bool:
+	return is_inf(logistics().get_site_haul_days_per_unit(tile))
 
 func project_add_spare(project: ConstructionProject, household: Household) -> void:
 	city.social.record_help_day(household, project)

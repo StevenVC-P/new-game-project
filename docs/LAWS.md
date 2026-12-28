@@ -80,6 +80,7 @@ What a great city of a hundred thousand asks: each ring of quarters farms farthe
 | Market Town (1,000) | whose market it is; great works, and where they stand |
 | City (10,000) | who has a say; risings |
 | Great City (100,000) | where its bread comes from |
+| A realm of 50,000 (from four towns on, if you like) | what holds it together: your word, kin, offices or a meeting ([REALM.md](REALM.md)) |
 | Beside these, by what the player does | second towns and their keepers, governors, a mint, a nation, treaties and wars |
 
 ## Checks
