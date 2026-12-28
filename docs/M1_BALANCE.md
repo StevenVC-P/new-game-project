@@ -427,3 +427,22 @@ Two changes hadn't opened a gap, and both rested on one assumption: that the car
 The rule asked for 120 days of everyone's food, as if the town would bring in nothing until the newcomers' first harvest. It now asks for what the town falls short by, plus what the newcomers eat, over those 120 days (`TownRule.lasts_to_harvest`). A town of 40 that grows four fifths of its food can take a family of four with 36 days in store. That somebody else is thinking of leaving no longer counts against the newcomers.
 
 **A third way to lead.** "Careless" only means not looking: that ruler is generous, takes everyone in and offends nobody. So the test players now have a *grasping* one (`--temper=grasping`), who levies whenever a levy brings anything and doesn't open the store in a hungry spring. If leading matters, that one should end below the careful player, and below careless.
+
+**The result, on the same used worlds** (275 to 298, 72 games at 4276d8f; left alone from the earlier run, 24 games at 2ab34bc):
+
+| | Careful | Careless | Grasping | Left alone |
+|---|---|---|---|---|
+| People, middle world | 354 | 303 | 48 | 104 |
+| Towns, mean | 8.6 | 5.9 | 1.6 | 1 |
+| Family-days hungry, middle world | 0.05% | 0.45% | 15.8% | not compared |
+| First towns alive | 23 | 24 | 23 | |
+
+- **Leading badly is worse than not leading.** The grasping ruler's realm is less than half a town left alone, and its families are hungry one day in six.
+- **Not looking costs less.** A careless ruler, who is generous and offends nobody, has a sixth fewer people than a careful one and is the smaller in 15 worlds of 24. A careful ruler's realm goes hungry a ninth as often in the middle world.
+- World 293, where the careful town died again, is poor land: the careless town there lived on 30 to 40 people through hungry years.
+
+**What line 3 is judged by from here,** set now, before any of its worlds has been looked at. "Careless play" in the line meant playing badly, and the test had been using a player who only doesn't look. Sixty worlds (101 to 160), ordinary land, ten years, four players:
+1. the careful player's first town is alive in at least 48 of 60;
+2. the town left alone is smaller than the careful realm in at least 45 of 60;
+3. the grasping ruler's realm is smaller than the town left alone in at least 45 of 60;
+4. the careless ruler's realm is smaller than the careful one's in at least 36 of 60, and hungrier in the middle world.
