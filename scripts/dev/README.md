@@ -12,6 +12,7 @@ Deterministic helpers, so agents run a script instead of reasoning through logs.
 | `check_gd.ps1 [-Changed] [files]` | `--check-only` parse and compile check, about a second per file | `ok`/`FAIL` per file with its errors |
 | `log_digest.py <logs> [--filter re] [--json]` | errors and warnings deduplicated with their script lines, matched lines, tail | a screenful, or JSON |
 | `sim_digest.py <batches> [--by env]` / `--base B --new N` | divergence batches: towns ok, people, deaths, invariants, repeats; paired change with a sign test | a few lines, or JSON |
+| `ten_views.py [--worlds=388-397] [--trial]` | the ten-view measure (lines 4 and 13): plays 85 pairs of games and prints the verdicts; `--trial`, the same games without each rule on trial | a line a game, then the marks |
 | `project_index.py docs\|code\|loops [filter]` | one line per design doc or GDScript file; the household-loop count | compact text, or `--json` |
 | `status.ps1` | branch, mode, uncommitted files, Godot in use, last gate, board lines (the SessionStart hook) | five or six `[ngg]` lines |
 | `sprint.ps1 start\|launch\|status\|end` | the owner's sprint controls (`docs/sprint/README.md`) | |
