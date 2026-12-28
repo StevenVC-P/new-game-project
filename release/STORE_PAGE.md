@@ -36,7 +36,7 @@ Lead a handful of families into empty country. They choose their own work, build
 
 ## Made with AI
 
-Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its maps and a few plain signals are made by programs written the same way. The music was made with an AI music model (ACE-Step 1.5), most other sounds with an AI sound model (Stable Audio 3 small), and the painted scenes and engravings, in the game and on this page, with an AI picture model (FLUX.2 klein 4B). Nothing is generated while the game is played.
+Stores ask for this to be declared. Most of the game's code and text was written with an AI model. Its maps and a few plain signals are made by programs written the same way. The music was written with an AI model and is played by recordings of real instruments (VSCO 2 Community Edition, CC0). Most other sounds were made with an AI sound model (Stable Audio 3 small), and the painted scenes and engravings, in the game and on this page, with an AI picture model (FLUX.2 klein 4B). Nothing is generated while the game is played.
 
 ## Still needed before it can go up
 
