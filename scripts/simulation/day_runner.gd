@@ -64,7 +64,11 @@ static func run_abreast(runners: Array, until_usec: int) -> void:
 	fill_tables()
 	# On a worker even when it's one town, or one after another: on Windows, Godot's pow() and exp() round the last digit
 	# differently on the main thread (2026-12-28), and a town mustn't depend on which of them happened to live its day.
-	var task: int = WorkerThreadPool.add_group_task(func(index: int) -> void: (busy[index] as DayRunner).run(until_usec), busy.size(), 1 if in_turn or noting else mini(busy.size(), most_abreast), true, "towns live their day")
+	# The first town always gets on; the others don't begin a step once the time is up, or forty towns would each add one.
+	var live: Callable = func(index: int) -> void:
+		if index == 0 or until_usec < 0 or Time.get_ticks_usec() < until_usec:
+			(busy[index] as DayRunner).run(until_usec)
+	var task: int = WorkerThreadPool.add_group_task(live, busy.size(), 1 if in_turn or noting else mini(busy.size(), most_abreast), true, "towns live their day")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 
 # What every town looks up and no town changes, worked out before the first of them asks on a thread.

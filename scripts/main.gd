@@ -134,7 +134,7 @@ var day_runner: DayRunner = DayRunner.new()
 var days_owed: int = 0
 # What a frame gives to the day, and what it gives when the days fall behind; past the most owed, time runs slower instead.
 const DAY_MS_A_FRAME: float = 8.0
-const DAY_MS_WHEN_BEHIND: float = 16.0
+const DAY_MS_WHEN_BEHIND: float = 28.0
 # Enough to make up a month's end in a great realm over the lighter days after it. No more than the speed asks for, so a
 # game slowed down to be watched doesn't first rush through what it owed.
 const MOST_DAYS_OWED: int = 10
