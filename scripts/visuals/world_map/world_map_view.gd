@@ -39,6 +39,8 @@ var data: WorldMapData = null
 var world_root: Node2D = null
 var terrain_layer: WorldTerrainLayer = null
 var river_layer: WorldRiverLayer = null
+# Engraved peaks, trees and sea marks: ornament that follows the terrain.
+var art_layer: WorldArtLayer = null
 var footprint_layer: WorldSettlementLayer = null
 var road_layer: WorldRoadLayer = null
 var icon_layer: WorldSettlementLayer = null
@@ -80,6 +82,7 @@ func setup(world_data: WorldMapData) -> void:
 
 	terrain_layer = WorldTerrainLayer.new()
 	river_layer = WorldRiverLayer.new()
+	art_layer = WorldArtLayer.new()
 	footprint_layer = WorldSettlementLayer.new()
 	footprint_layer.pass_kind = WorldSettlementLayer.Pass.FOOTPRINTS
 	road_layer = WorldRoadLayer.new()
@@ -90,6 +93,7 @@ func setup(world_data: WorldMapData) -> void:
 	label_layer.realm = realm_layer
 	# Bottom to top: footprints sit under roads so roads visibly run into towns.
 	add_layer(terrain_layer, "Terrain")
+	add_layer(art_layer, "Art")
 	add_layer(river_layer, "Rivers")
 	add_layer(footprint_layer, "Footprints")
 	add_layer(road_layer, "Roads")
@@ -427,6 +431,7 @@ func clear_selection() -> void:
 func refresh_highlights() -> void:
 	terrain_layer.set_region_highlight(hovered_region_id, selected_region_id)
 	icon_layer.set_highlight(hovered_settlement_id, selected_settlement_id)
+	label_layer.set_selected_region(selected_region_id)
 	panel.queue_redraw()
 
 # --- Entering regions ------------------------------------------------------
@@ -464,6 +469,7 @@ func on_world_data_changed(layer: String) -> void:
 	match layer:
 		WorldMapData.LAYER_TERRAIN:
 			terrain_layer.rebuild_terrain()
+			art_layer.setup(data)
 			river_layer.queue_redraw()
 		WorldMapData.LAYER_POLITICAL:
 			terrain_layer.rebuild_political()

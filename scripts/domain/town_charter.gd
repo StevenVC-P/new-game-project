@@ -351,7 +351,10 @@ static func act(city: City, option: Dictionary) -> void:
 	var id: String = str(option.get("aim", ""))
 	match str(option.get("do", "")):
 		"choose": choose(city, id)
-		"swear": swear(city)
+		"swear":
+			# Not before there are enough to swear to, whoever asks.
+			if get_aims(city).size() >= EconomyBalance.CHARTER_LEAST:
+				swear(city)
 		"strike": strike(city, id)
 		"again": swear_again(city, id)
 		"add": add_line(city, id)
@@ -363,6 +366,8 @@ static func describe_support(city: City, id: String) -> String:
 	var fors: int = city.households.filter(func(household: Household) -> bool: return get_feeling(household, id) > 0.0).size()
 	var against: int = city.households.filter(func(household: Household) -> bool: return get_feeling(household, id) < 0.0).size()
 	return "%s hold to it%s" % [TownPetitions.plural(fors, "family", "families"), "" if against == 0 else ", %d would rather not" % against]
+
+const ASK_TITLE: String = "What is this town for?"
 
 # "2 of 3 chosen.", and what is still wanting before it can be sworn.
 static func describe_chosen(city: City) -> String:
@@ -378,15 +383,9 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if not is_on(city) or city.households.is_empty():
 		return cards
 	if not is_sworn(city):
-		var lines: Array = ["The families want it said, before summer. Choose two or three.", "Each year's end they will ask whether you lived by them.", "If you say nothing by the end of the season, they will swear to what they hold dearest.", describe_chosen(city)]
-		var full: bool = get_aims(city).size() >= EconomyBalance.CHARTER_MOST_AT_FIRST
-		var buttons: Array = []
-		var own: String = str(OF_COMPANY.get(str(city.founding_company.get("kind", "")), ""))
-		for id: String in get_offers(city):
-			buttons.append({"text": str(AIMS[id]["words"]), "detail": "%s %s%s." % [AIMS[id]["means"], describe_support(city, id), ". It is why they left home" if id == own else ""], "toggle": true, "active": not get_aim(city, id).is_empty(), "enabled": not full or not get_aim(city, id).is_empty(), "action": {"action": "charter", "do": "choose", "aim": id}})
-		if get_aims(city).size() >= EconomyBalance.CHARTER_LEAST:
-			buttons.append(button("Swear to the %d ticked above" % get_aims(city).size(), {"do": "swear"}))
-		cards.append({"title": "What is this town for?", "lines": lines, "buttons": buttons, "alert": true})
+		# The promises are read and sealed on their own sheet (CharterWindow).
+		var lines: Array = ["The families want it said, before summer. Choose two or three promises.", "Each year's end they will ask whether you lived by them.", "If you say nothing by the end of the season, they will swear to what they hold dearest.", describe_chosen(city)]
+		cards.append({"title": ASK_TITLE, "lines": lines, "buttons": [{"text": "Open the charter", "primary": true, "action": {"action": "open_charter"}}], "alert": true})
 		return cards
 	var dead: Dictionary = get_dead_letter(city)
 	if not dead.is_empty():
@@ -424,7 +423,7 @@ static func describe_standing(city: City) -> String:
 static func get_blocks(city: City) -> Array:
 	if not is_on(city) or not is_sworn(city):
 		return []
-	var blocks: Array = [{"kind": "heading", "text": "The charter"}]
+	var blocks: Array = [{"kind": "heading", "text": "The charter"}, {"kind": "buttons", "items": [{"text": "Read the charter", "action": {"action": "open_charter"}}]}]
 	for aim: Dictionary in get_aims(city):
 		var id: String = str(aim["id"])
 		var now: Dictionary = read(city, id)

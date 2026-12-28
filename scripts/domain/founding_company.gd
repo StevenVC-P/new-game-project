@@ -203,6 +203,9 @@ static func apply(city: City, offer: Dictionary) -> void:
 	for good: String in carries:
 		city.resources[good] = maxi(0, int(city.resources.get(good, 0)) + int(carries[good]))
 
+static func get_carries(offer: Dictionary) -> Dictionary:
+	return KINDS[offer["kind"]]["carries"] if KINDS.has(offer.get("kind", NONE)) else {}
+
 # --- In words ---------------------------------------------------------------------------------------------
 
 static func get_company_name(offer: Dictionary) -> String:

@@ -33,7 +33,9 @@ func test_every_sound_is_there() -> void:
 		_check(tune != null and tune.get_length() > 40.0, "a tune for %s" % name)
 	for name: String in TownSound.LOOPS:
 		var loop: AudioStreamWAV = sound.get_stream("loop_" + name)
-		_check(loop != null and loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.loop_end > 20 * loop.mix_rate, "%s goes on and on" % name)
+		_check(loop != null and loop.loop_mode == AudioStreamWAV.LOOP_DISABLED and loop.get_length() > 20.0 and loop.get_length() > 3.0 * TownSound.OVERLAP, "%s is long enough to be handed over, and never jumps back to its start" % name)
+		sound.keep_going(sound.players[name], 1.0)
+		_check((sound.players[name] as Array).filter(func(player: AudioStreamPlayer) -> bool: return player.playing).size() == 1, "%s starts on one player, the other waiting" % name)
 	for setting: String in TownSound.BUSES:
 		_check(AudioServer.get_bus_index(TownSound.BUSES[setting]) >= 0, "a bus for %s" % setting)
 	TownSound.set_volume("volume_music", 0.0)

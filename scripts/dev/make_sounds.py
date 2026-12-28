@@ -75,16 +75,29 @@ def bell(hz, seconds=2.6):
     return sum(np.sin(2 * np.pi * hz * r * t) * np.exp(-t * d) * a for r, d, a in parts) * np.minimum(t / 0.002, 1)
 
 
+def soften(sound, attack, top):
+    """A slower start and no glare: nothing sharp in the first `attack` seconds, little above `top` Hz."""
+    f = np.fft.rfftfreq(len(sound), 1.0 / RATE)
+    out = np.fft.irfft(np.fft.rfft(sound) / (1 + (f / top) ** 4), len(sound))
+    t = times(len(sound) / RATE)[: len(out)]
+    return out * np.sin(np.minimum(t / attack, 1.0) * np.pi / 2) ** 2
+
+
 def effects():
     rng = np.random.default_rng(21)
     out = {}
-    out["click"] = knock(rng, 900, 0.05, 0.5)
-    answer = np.zeros(int(1.4 * RATE))
-    add(answer, knock(rng, 300), 0, 0.8)
-    add(answer, pluck(pitch("D4"), 1.3), 0.03, 0.5)
-    add(answer, pluck(pitch("A4"), 1.3), 0.09, 0.4)
-    out["answer"] = room(answer, rng, 0.8)
-    out["petition"] = room(bell(pitch("A5"), 1.8), rng, 1.0, 0.3)
+    # Heard hundreds of times an evening, so low, soft and short: the owner found the first ones a high, clunky "dink"
+    # (2026-12-28), an instant attack at 440 to 1760 Hz.
+    out["click"] = soften(knock(rng, 340, 0.09, 0.15), 0.004, 1800)
+    answer = np.zeros(int(0.9 * RATE))
+    add(answer, knock(rng, 210, 0.14, 0.2), 0, 0.6)
+    add(answer, pluck(pitch("D3"), 0.85, 0.1, 0.4), 0.02, 0.5)
+    add(answer, pluck(pitch("A3"), 0.8, 0.1, 0.4), 0.08, 0.3)
+    out["answer"] = soften(room(answer, rng, 0.6, 0.18), 0.012, 1600)
+    petition = np.zeros(int(2.6 * RATE))
+    add(petition, bell(pitch("D4"), 2.2), 0, 0.6)
+    add(petition, bell(pitch("A4"), 2.0), 0.34, 0.35)
+    out["petition"] = soften(room(petition, rng, 1.0, 0.3), 0.02, 2200)
     family = np.zeros(int(2.4 * RATE))
     for i, name in enumerate(("D4", "F4", "A4", "D5")):
         add(family, pluck(pitch(name), 1.8), 0.11 * i, 0.55)
@@ -94,6 +107,10 @@ def effects():
         add(loss, pluck(pitch(name), 2.2, 0.3), 0.42 * i, 0.7)
     out["loss"] = room(loss, rng, 1.8, 0.35)
     return out
+
+
+# How loud each stands: the oftener it is heard, the quieter.
+PEAKS = {"click": 0.22, "answer": 0.34, "petition": 0.42, "family": 0.5, "loss": 0.55}
 
 
 def save(folder, name, sound, peak):
@@ -112,7 +129,7 @@ def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/audio")
     folder.mkdir(parents=True, exist_ok=True)
     for name, sound in effects().items():
-        save(folder, "fx_" + name, sound, 0.8)
+        save(folder, "fx_" + name, sound, PEAKS[name])
 
 
 if __name__ == "__main__":

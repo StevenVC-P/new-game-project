@@ -4,7 +4,8 @@ extends TownMapLayer
 # Natural features on the town map, painted like the regional map's (LandscapePainter) at four
 # times the scale: trees only on tree tiles, boulders only on rough ground and deposits, and up
 # close shrubs on open ground and flowers on farmland, never under a building or on a trodden
-# path. What the map shows as woods is woodland the town can use.
+# path. What the map shows as woods is woodland the town can use. Close up there is more to tell apart: kinds of tree,
+# brush under the wood's edge, small stones round the boulders and tufts in the grass. None of it stands for anything.
 #
 # Trees and boulders are recorded once per town map and again when woods are felled or spread
 # (TownMapView.refresh_development). Shrubs and flowers sit on their own canvases, shown or
@@ -12,6 +13,9 @@ extends TownMapLayer
 # and recorded again only when buildings cover new ground, paths wear, or woods change.
 
 var tree_style: Dictionary = {}
+# The wood's own green and two beside it, warmer and brighter, so that it is of several kinds of tree.
+var tree_styles: Array[Dictionary] = []
+const OTHER_GREENS: Array[Color] = [Color(0.47, 0.52, 0.22), Color(0.34, 0.54, 0.26)]
 var shrub_canvas: Canvas = null
 var flower_canvas: Canvas = null
 var details_shown: int = -1
@@ -40,6 +44,12 @@ func setup(map_view: TownMapView) -> void:
 func rebuild() -> void:
 	var climate: Dictionary = view.climate
 	tree_style = RegionMapStyle.tree_style_for(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
+	tree_styles = [tree_style]
+	for green: Color in OTHER_GREENS:
+		var other: Dictionary = tree_style.duplicate()
+		for part: String in ["dark", "base", "light"]:
+			other[part] = (tree_style[part] as Color).lerp(green.darkened(0.30) if part == "dark" else green.lightened(0.25) if part == "light" else green, 0.42)
+		tree_styles.append(other)
 	queue_redraw()
 	rebuild_details()
 
@@ -98,6 +108,10 @@ func _draw() -> void:
 					elif hash01(h.x, h.y, 30 + k) < float(tree_style["conifer_share"]):
 						kind = 1.0
 					items.append(PackedFloat32Array([kind, position.x, position.y, lerpf(radius.x, radius.y, hash01(h.x, h.y, 40 + k)), hash01(h.x, h.y, 50 + k)]))
+				# Brush where the light gets in under the wood's edge.
+				if neighbours < 4 and hash01(h.x, h.y, 3) > 0.35:
+					var under: Vector2 = origin + Vector2(0.1 + hash01(h.x, h.y, 4) * 0.8, 0.1 + hash01(h.x, h.y, 5) * 0.8) * unit
+					items.append(PackedFloat32Array([-1.0, under.x, under.y, 1.5 + hash01(h.x, h.y, 6) * 1.1, 0.5 + hash01(h.x, h.y, 7) * 0.5]))
 			elif DEPOSIT_TINTS.has(tile.get("resource", "none")) and not tile["occupied"]:
 				for k in range(3):
 					var position: Vector2 = origin + Vector2(0.2 + hash01(h.x, h.y, 61 + k) * 0.6, 0.25 + hash01(h.x, h.y, 71 + k) * 0.55) * unit
@@ -110,14 +124,21 @@ func _draw() -> void:
 					var position: Vector2 = origin + Vector2(0.2 + hash01(h.x, h.y, 61 + k) * 0.6, 0.25 + hash01(h.x, h.y, 71 + k) * 0.55) * unit
 					var size: float = (1.6 if resource != "none" else 1.3) + hash01(h.x, h.y, 81 + k) * 1.6
 					items.append(PackedFloat32Array([kind, position.x, position.y, size, hash01(h.x, h.y, 91 + k)]))
+				for k in range(2 + int(hash01(h.x, h.y, 62) * 3.0)):
+					var position: Vector2 = origin + Vector2(0.08 + hash01(h.x, h.y, 160 + k) * 0.84, 0.08 + hash01(h.x, h.y, 170 + k) * 0.84) * unit
+					items.append(PackedFloat32Array([kind, position.x, position.y, 0.35 + hash01(h.x, h.y, 180 + k) * 0.55, hash01(h.x, h.y, 190 + k)]))
 	# Nearer (more southern) things draw over farther ones.
 	items.sort_custom(func(a: PackedFloat32Array, b: PackedFloat32Array) -> bool: return a[2] < b[2])
 	var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
 	for item: PackedFloat32Array in items:
 		var position: Vector2 = Vector2(item[1], item[2])
+		# The same tree is always of the same kind; the last digits of its own chance decide.
+		var style: Dictionary = tree_styles[int(item[4] * 997.0) % 5 % 3]
 		match int(item[0]):
+			-1:
+				LandscapePainter.add_shrub(batch, tree_styles[2], position, item[3], item[4])
 			0:
-				LandscapePainter.add_broadleaf(batch, tree_style, position, item[3], item[4])
+				LandscapePainter.add_near_broadleaf(batch, style, position, item[3], item[4])
 			1:
 				LandscapePainter.add_conifer(batch, tree_style, position, item[3], item[4])
 			2:
@@ -143,10 +164,14 @@ func paint_shrubs(canvas: CanvasItem) -> void:
 			if not is_open_ground(tile, Vector2i(x, y)):
 				continue
 			var h: Vector2i = view.hash_tile(x, y)
+			for k in range(2):
+				if hash01(h.x, h.y, 200 + k) < 0.30:
+					var tuft: Vector2 = (Vector2(x, y) + Vector2(hash01(h.x, h.y, 210 + k), hash01(h.x, h.y, 220 + k))) * TownMapStyle.TILE
+					LandscapePainter.add_tuft(batch, tuft, 1.5 + hash01(h.x, h.y, 230 + k) * 0.9, hash01(h.x, h.y, 240 + k), Color(0.27, 0.40, 0.16, 0.55) if k == 0 else Color(0.80, 0.80, 0.48, 0.50))
 			if hash01(h.x, h.y, 100) > (0.05 if tile["is_fertile"] else 0.11):
 				continue
 			var position: Vector2 = (Vector2(x, y) + Vector2(0.15 + hash01(h.x, h.y, 101) * 0.7, 0.15 + hash01(h.x, h.y, 102) * 0.7)) * TownMapStyle.TILE
-			LandscapePainter.add_shrub(batch, tree_style, position, 2.6 + hash01(h.x, h.y, 103) * 1.4, 0.55 + hash01(h.x, h.y, 104) * 0.45)
+			LandscapePainter.add_shrub(batch, tree_styles[int(hash01(h.x, h.y, 105) * 2.99)], position, 1.5 + hash01(h.x, h.y, 103) * 2.1, 0.55 + hash01(h.x, h.y, 104) * 0.45)
 	batch.flush(canvas)
 
 func paint_flowers(canvas: CanvasItem) -> void:

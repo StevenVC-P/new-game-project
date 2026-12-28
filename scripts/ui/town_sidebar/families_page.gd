@@ -96,7 +96,7 @@ static func get_card(city: City, household: Household, focused: bool) -> Diction
 		lines = [lines[0], get_pressing(city, household, wants)]
 	if speaks != "":
 		lines.append(speaks)
-	var card: Dictionary = {"kind": "card", "title": city.get_household_label(household.id), "tag": "%d %s" % [household.total_population, "person" if household.total_population == 1 else "people"], "lines": lines, "muted": muted, "selected": focused, "action": {"action": "focus_household", "household": household.id}}
+	var card: Dictionary = {"kind": "card", "face": FamilyFaces.get_town_face(city, household), "title": city.get_household_label(household.id), "tag": "%d %s" % [household.total_population, "person" if household.total_population == 1 else "people"], "lines": lines, "muted": muted, "selected": focused, "action": {"action": "focus_household", "household": household.id}}
 	if tone != "":
 		card["tone"] = tone
 	if focused:

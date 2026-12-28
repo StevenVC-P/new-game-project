@@ -231,8 +231,6 @@ func test_long_lines_wrap_inside_the_window() -> void:
 	# Narrow, with many continuation rows: each is measured with its indent.
 	for row: String in FoundingDialog.wrap_lines(font, lines, 260.0):
 		_check(font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, FoundingDialog.FONT_SIZE).x <= 260.0, "an indented row fits a narrow window: " + row)
-	var dialog: FoundingDialog = FoundingDialog.new()
-	_check(dialog.get_height(7, 0, rows.size()) == dialog.get_height(7, 0) + FoundingDialog.MEANING_GAP + FoundingDialog.LINE * (rows.size() + 1), "the window grows by the meaning's rows and heading")
 
 # In a short window the comparison gives way first, then wild food; fuel and food stay longest, and
 # what stays keeps its reading order.

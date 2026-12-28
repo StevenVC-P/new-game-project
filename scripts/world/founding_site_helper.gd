@@ -14,6 +14,23 @@ const REASON_TOO_CLOSE_TOWN: String = "too close to your town"
 # Checked by the owner of the continuous regional map, which knows the climate.
 const REASON_FROZEN: String = "frozen ground"
 
+# Each reason in a sentence, for the note beside the pointer.
+const EXPLAINED: Dictionary = {
+	REASON_RIVER: "Open water. A town can stand on the bank beside it.",
+	REASON_WATER: "Open water. A town can stand on the shore beside it.",
+	REASON_MOUNTAIN: "Too steep to build on. Try the lower ground around it.",
+	REASON_FOREST: "Thick forest. The first homes and fields need open ground; the woods beside it are still in reach.",
+	REASON_RESOURCE: "Something to dig lies here. Settle beside it and it is within reach.",
+	REASON_OCCUPIED: "A town stands here already.",
+	REASON_TOO_CLOSE_NEUTRAL: "Too close to another town, whose land this is.",
+	REASON_TOO_CLOSE_TOWN: "Too close to a town of yours.",
+	REASON_FROZEN: "Frozen ground. Nothing would grow.",
+	REASON_OUTSIDE_REGION: "Not land your people have looked over yet. Move the map a little nearer.",
+}
+
+static func explain(reason: String) -> String:
+	return str(EXPLAINED.get(reason, reason.left(1).to_upper() + reason.substr(1) + "."))
+
 static func is_valid_founding_tile(tiles: Array, cities: Array[City], tile_pos: Vector2i, min_city_distance: int) -> bool:
 	var town_tiles: PackedVector2Array = PackedVector2Array()
 	for city: City in cities:

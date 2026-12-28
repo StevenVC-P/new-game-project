@@ -5,6 +5,10 @@ shader_type canvas_item;
 // never rebuilds geometry and changed world data only means re-uploading a texture.
 // Detail noise is a fixed function of world position (no randomness) and tiles
 // horizontally with the planet so the wrap seam is invisible.
+//
+// From afar it is a printed atlas: washed colour on paper, lines following the coast, land a crown
+// or the player has marked in ink. The wash fades as the view closes, so the hand-over to the
+// regional map keeps its colours.
 
 // R elevation (sea level 0), G moisture, B forest, A mountain relief.
 uniform sampler2D terrain_tex : filter_linear, repeat_enable;
@@ -168,6 +172,12 @@ void fragment() {
 	land_col *= 1.0 + (strokes - 0.5) * 0.06 * smoothstep(0.5, 1.5, zoom);
 	land_col *= mix(1.0, clamp(shade, 0.45, 1.35), 0.85);
 
+	// Watercolour over paper.
+	float atlas = 1.0 - smoothstep(1.3, 3.2, zoom);
+	float land_light = dot(land_col, vec3(0.30, 0.59, 0.11));
+	vec3 wash = mix(vec3(0.30, 0.25, 0.14), vec3(1.0, 0.95, 0.80), smoothstep(0.06, 0.82, land_light));
+	land_col = mix(land_col, wash, 0.44 * atlas);
+
 	// Light beach line just inside the coast.
 	float beach = (1.0 - smoothstep(0.0, 0.012, e)) * smoothstep(0.6, 1.4, zoom) * (1.0 - snow);
 	land_col = mix(land_col, vec3(0.86, 0.80, 0.62), beach * 0.5);
@@ -176,7 +186,7 @@ void fragment() {
 	float depth = max(-e, 0.0);
 	vec3 shallow = vec3(0.47, 0.66, 0.68);
 	vec3 coastal = vec3(0.26, 0.47, 0.60);
-	vec3 deep = vec3(0.10, 0.22, 0.38);
+	vec3 deep = mix(vec3(0.10, 0.22, 0.38), vec3(0.085, 0.205, 0.300), atlas);
 	vec3 water_col = mix(shallow, coastal, smoothstep(0.0, 0.07, depth));
 	water_col = mix(water_col, deep, smoothstep(0.07, 0.55, depth));
 	float swell = fbm(wp + vec2(331.0, 773.0), 45.0, 3);
@@ -189,18 +199,33 @@ void fragment() {
 	lining_line *= (1.0 - smoothstep(0.03, 0.1, depth)) * (1.0 - smoothstep(0.12, 0.3, lining_width)) * step(0.004, depth);
 	water_col = mix(water_col, water_col * 0.82, lining_line * 0.5);
 
+	// Engraved lines that follow the coast at a steady distance on the screen, each fainter than the last.
+	float shore_px = max(-terrain.r, 0.0) / max(length(vec2(dFdx(terrain.r), dFdy(terrain.r))), 1e-5);
+	float ripples = 0.0;
+	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 5.0))) * 0.60;
+	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 10.0))) * 0.38;
+	ripples += (1.0 - smoothstep(0.4, 1.2, abs(shore_px - 16.0))) * 0.22;
+	water_col = mix(water_col, vec3(0.66, 0.78, 0.78), clamp(ripples, 0.0, 1.0) * atlas * step(0.0001, -terrain.r) * 0.75);
+
 	// Pack ice only close to the poles: the map stretches high latitudes, so a wide ice
 	// band reads as a far larger cap than it is.
 	float ice_noise = fbm(wp + vec2(17.0, 431.0), 60.0, 4);
 	float ice = smoothstep(77.0, 84.0, latitude) + 1.0 - smoothstep(-80.0, -72.0, latitude);
 	ice = smoothstep(0.45, 0.6, ice + (ice_noise - 0.5) * 0.6);
-	water_col = mix(water_col, vec3(0.84, 0.89, 0.92), ice * 0.9);
+	// On the atlas the far north and south are bare paper.
+	water_col = mix(water_col, mix(vec3(0.84, 0.89, 0.92), vec3(0.835, 0.805, 0.715), atlas), ice * 0.9);
 
 	vec3 col = mix(water_col, land_col, land);
 
 	// Inked coastline.
 	float coast_line = 1.0 - smoothstep(0.6, 1.5, abs(e) / e_width);
-	col = mix(col, vec3(0.20, 0.25, 0.26), coast_line * 0.6);
+	col = mix(col, mix(vec3(0.20, 0.25, 0.26), vec3(0.13, 0.11, 0.08), atlas), coast_line * mix(0.6, 0.85, atlas));
+
+	// Paper grain: fibres of a steady size on the screen that move with the land, not with the camera.
+	float waves = exp2(floor(log2(zoom * world_size.x / 2.2)));
+	float fibre = vnoise(vec2(wp.x, wp.y * 1.7) * waves / world_size.x, waves);
+	float blotch = vnoise(wp * 48.0 / world_size.x, 48.0);
+	col *= 1.0 + atlas * ((fibre - 0.5) * 0.13 + (blotch - 0.5) * 0.07);
 
 	// --- Political overlay ---
 	// A smooth vote over the 4x4 political cells around this point turns the blocky id grid
@@ -324,10 +349,14 @@ void fragment() {
 	}
 	if (selected_region >= 0 && (region_id == selected_region || neighbor_region_id == selected_region)) {
 		if (region_id == selected_region) {
-			col = mix(col, vec3(1.0, 0.96, 0.82), 0.14 * land);
+			col = mix(col, vec3(0.98, 0.80, 0.32), 0.26 * land);
+			// Deeper toward its edge, so the whole shape can be followed at a glance.
+			col = mix(col, vec3(0.90, 0.62, 0.14), (1.0 - smoothstep(2.0, 16.0, r_px)) * 0.38 * land * step(0.0001, second_rw));
 		}
-		float selected_edge = 1.0 - smoothstep(1.6, 3.0, r_px);
-		col = mix(col, vec3(0.98, 0.78, 0.28), selected_edge * step(0.0001, second_rw) * land);
+		float selected_edge = (1.0 - smoothstep(1.7, 2.7, r_px)) * step(0.0001, second_rw);
+		float selected_ink = (1.0 - smoothstep(3.0, 4.2, r_px)) * step(0.0001, second_rw);
+		col = mix(col, vec3(0.16, 0.10, 0.03), selected_ink * 0.75 * land);
+		col = mix(col, vec3(1.0, 0.82, 0.34), selected_edge * land);
 	}
 
 	COLOR = vec4(col, 1.0);

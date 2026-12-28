@@ -13,14 +13,14 @@ const CHIP_HEIGHT: float = 24.0
 const CHIP_PADDING: float = 7.0
 const CHIP_GAP: float = 6.0
 
-const COLOR_OK: Color = Color(0.82, 0.88, 0.96)
+const COLOR_OK: Color = Color(0.965, 0.930, 0.830)
 const COLOR_ALERT: Color = Color(1.0, 0.42, 0.36)
 const COLOR_CAUTION: Color = Color(0.98, 0.78, 0.32)
 const COLOR_GOOD: Color = Color(0.95, 0.86, 0.45)
-const COLOR_CHIP: Color = Color(0.16, 0.17, 0.15)
-const COLOR_TOOLTIP: Color = Color(0.08, 0.09, 0.08, 0.96)
-const COLOR_BORDER: Color = Color(0.48, 0.50, 0.44)
-const COLOR_TEXT: Color = Color(0.94, 0.94, 0.84)
+const COLOR_CHIP: Color = Color(0.055, 0.150, 0.110)
+const COLOR_TOOLTIP: Color = Color(0.980, 0.958, 0.900)
+const COLOR_BORDER: Color = Color(0.690, 0.530, 0.230)
+const COLOR_TEXT: Color = Color(0.150, 0.125, 0.090)
 const QUARTERS_SHORT_DAYS: float = 15.0
 
 # The chips for a town, in order: {"icon", "text", "color", "tooltip": Array[String]}.
@@ -45,7 +45,9 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food in store: %d days" % food_days, "color": food_color, "tooltip": food_lines})
 	var free_homes: int = city.get_empty_house_building_ids().size()
 	var blocker: String = HouseholdMigration.get_arrival_blocker(city)
-	chips.append({"icon": "house", "tab": "planning", "text": "%d free" % free_homes, "long": "%d empty home%s" % [free_homes, "" if free_homes == 1 else "s"], "color": COLOR_CAUTION if free_homes == 0 else COLOR_OK, "tooltip": ["Empty homes: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})
+	# Families with no house and houses with no family are two different things, and the first matters more.
+	var unhoused: int = SidebarFirstYear.count_unhoused(city)
+	chips.append({"icon": "house", "tab": "planning", "text": "%d unhoused" % unhoused if unhoused > 0 else "%d free" % free_homes, "long": "%d without a house" % unhoused if unhoused > 0 else "%d empty home%s" % [free_homes, "" if free_homes == 1 else "s"], "color": COLOR_CAUTION if free_homes == 0 or unhoused > 0 else COLOR_OK, "tooltip": ["Families without a house of their own: %d of %d" % [unhoused, city.households.size()], "Houses standing empty: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})
 	var labor: Dictionary = city.get_pressure_summary()["labor"]
 	var open_jobs: int = int((labor.get("values", {}) as Dictionary).get("unassigned_jobs", 0))
 	var labor_color: Color = COLOR_ALERT if str(labor.get("severity", "")) == "danger" and open_jobs > 1 else (COLOR_CAUTION if str(labor.get("severity", "")) in ["danger", "warning"] else COLOR_OK)

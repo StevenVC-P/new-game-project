@@ -10,7 +10,7 @@ extends TownMapLayer
 # land or layout changes, never every frame. With no lens it draws nothing, so the map is as before.
 
 const COLOR_WASH: Color = Color(0.06, 0.06, 0.05, 0.38)
-const COLOR_PANEL: Color = Color(0.08, 0.09, 0.08, 0.88)
+const COLOR_PANEL: Color = Color(0.957, 0.925, 0.843, 0.97)
 const PANEL_MARGIN_PX: float = 16.0
 const PANEL_PADDING_PX: float = 10.0
 const TITLE_SIZE: int = 15

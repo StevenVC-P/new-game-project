@@ -28,8 +28,8 @@ const COLOR_SELECTED: Color = Color(0.98, 0.78, 0.28)
 const COLOR_LABEL_SETTLEMENT: Color = Color(0.13, 0.10, 0.08)
 const COLOR_LABEL_REGION: Color = Color(0.22, 0.19, 0.15)
 const COLOR_LABEL_LANDFORM: Color = Color(0.33, 0.22, 0.13)
-const COLOR_LABEL_OCEAN: Color = Color(0.80, 0.88, 0.94)
-const COLOR_LABEL_SEA: Color = Color(0.86, 0.93, 0.97)
+const COLOR_LABEL_OCEAN: Color = Color(0.90, 0.90, 0.80)
+const COLOR_LABEL_SEA: Color = Color(0.92, 0.93, 0.85)
 const COLOR_LABEL_CONTINENT: Color = Color(0.20, 0.17, 0.13)
 
 const MIN_ZOOM_FALLBACK: float = 0.15
@@ -76,10 +76,11 @@ static func settlement_visibility(settlement: WorldMapData.Settlement, zoom: flo
 		return 1.0
 	match settlement.tier:
 		WorldMapData.TIER_CITY:
-			return fade(zoom, 0.2, 0.28)
+			# All there or not there: half-faded names read as a printing fault.
+			return fade(zoom, 0.19, 0.225)
 		WorldMapData.TIER_TOWN:
-			return fade(zoom, 0.36, 0.5)
-	return fade(zoom, 0.75, 1.0)
+			return fade(zoom, 0.36, 0.44)
+	return fade(zoom, 0.75, 0.88)
 
 # Icon half-size in screen pixels; icons grow gently as the player zooms in.
 static func settlement_icon_radius(settlement: WorldMapData.Settlement, zoom: float) -> float:
@@ -109,7 +110,7 @@ static func settlement_label_size(settlement: WorldMapData.Settlement) -> int:
 		WorldMapData.TIER_GREAT_CITY:
 			return 15
 		WorldMapData.TIER_CITY:
-			return 13
+			return 14
 		WorldMapData.TIER_TOWN:
 			return 12
 	return 11
@@ -151,12 +152,12 @@ static func region_label_visibility(zoom: float) -> float:
 static func geo_label_visibility(kind: String, zoom: float) -> float:
 	match kind:
 		WorldMapData.LABEL_CONTINENT:
-			return 1.0 - smoothstep(0.22, 0.32, zoom)
+			return 1.0 - smoothstep(0.255, 0.27, zoom)
 		WorldMapData.LABEL_OCEAN:
 			return 1.0 - smoothstep(0.7, 1.0, zoom)
 		WorldMapData.LABEL_SEA:
-			return fade(zoom, 0.22, 0.32) * (1.0 - smoothstep(2.2, 3.0, zoom))
-	return fade(zoom, 0.25, 0.4) * (1.0 - smoothstep(1.8, 2.6, zoom))
+			return fade(zoom, 0.30, 0.32) * (1.0 - smoothstep(2.2, 3.0, zoom))
+	return fade(zoom, 0.33, 0.36) * (1.0 - smoothstep(1.8, 2.6, zoom))
 
 static func kingdom_color(data: WorldMapData, kingdom_id: int) -> Color:
 	var kingdom: WorldMapData.Kingdom = data.get_kingdom(kingdom_id)

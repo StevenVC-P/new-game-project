@@ -27,18 +27,15 @@ const TABS: Array[Dictionary] = [
 	{"id": TAB_COMMUNITY, "title": "Community", "page": preload("res://scripts/ui/town_sidebar/community_page.gd")},
 ]
 
-const HEADER_HEIGHT: float = 40.0
+const HEADER_HEIGHT: float = 58.0
+const TAB_ICONS: Dictionary = {TAB_OVERVIEW: "house", TAB_FAMILIES: "family", TAB_PLANNING: "compass", TAB_COMMUNITY: "meeting", TAB_TRADE: "scales"}
 const PADDING: float = 14.0
 const SCROLLBAR_WIDTH: float = 6.0
 const SCROLL_STEP: float = 54.0
 const REBUILD_MSEC: int = 5000
 
-const COLOR_BACKGROUND: Color = Color(0.095, 0.10, 0.09)
-const COLOR_HEADER: Color = Color(0.12, 0.125, 0.11)
-const COLOR_BORDER: Color = Color(0.30, 0.31, 0.27)
-const COLOR_TAB_ACTIVE: Color = Color(0.86, 0.78, 0.52)
-const COLOR_SCROLL_TRACK: Color = Color(1.0, 1.0, 1.0, 0.04)
-const COLOR_SCROLL_THUMB: Color = Color(0.55, 0.55, 0.48, 0.7)
+const COLOR_SCROLL_TRACK: Color = Color(0.30, 0.22, 0.05, 0.08)
+const COLOR_SCROLL_THUMB: Color = Color(0.690, 0.530, 0.230, 0.85)
 
 var painter: SidebarPainter = SidebarPainter.new()
 var tab: String = TAB_OVERVIEW
@@ -401,7 +398,7 @@ func apply_own_action(action: Dictionary) -> Dictionary:
 # --- Drawing --------------------------------------------------------------------------------------
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_BACKGROUND)
+	UiKit.draw_paper(self, Rect2(Vector2.ZERO, size))
 	if context.get("city") == null:
 		return
 	painter.draw(self, prims, get_scroll(), get_view_top(), get_view_bottom(), hover)
@@ -411,21 +408,21 @@ func _draw() -> void:
 	draw_header()
 	if not footer_prims.is_empty():
 		var top: float = size.y - footer_height
-		draw_rect(Rect2(0.0, top, size.x, footer_height), COLOR_HEADER)
-		draw_rect(Rect2(0.0, top, size.x, 1.0), COLOR_BORDER)
+		draw_rect(Rect2(0.0, top, size.x, footer_height), UiKit.PAPER_DEEP)
+		draw_rect(Rect2(0.0, top, size.x, 1.0), UiKit.BRASS)
 		painter.draw(self, footer_prims, 0.0, top, size.y, hover)
-	draw_rect(Rect2(0.0, 0.0, 1.0, size.y), COLOR_BORDER)
+	draw_rect(Rect2(0.0, 0.0, 2.0, size.y), UiKit.BRASS)
 
 func draw_header() -> void:
-	draw_rect(Rect2(0.0, 0.0, size.x, HEADER_HEIGHT), COLOR_HEADER)
-	draw_rect(Rect2(0.0, HEADER_HEIGHT - 1.0, size.x, 1.0), COLOR_BORDER)
-	var font: Font = painter.font
-	# The largest size at which every title (and the badge) fits its tab with a little room.
+	draw_rect(Rect2(0.0, 0.0, size.x, HEADER_HEIGHT), UiKit.GREEN_DEEP)
+	draw_rect(Rect2(0.0, HEADER_HEIGHT - 1.0, size.x, 1.0), UiKit.BRASS)
+	var font: Font = UiKit.title_font()
+	# The largest size at which every title fits its tab with a little room.
 	var font_size: int = 14
 	while font_size > 10:
 		var widest: float = 0.0
 		for entry: Dictionary in get_tabs():
-			widest = maxf(widest, font.get_string_size(entry["title"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+			widest = maxf(widest, UiKit.width_of(font, entry["title"], font_size))
 		if widest + 8.0 <= get_tab_rect(1).size.x:
 			break
 		font_size -= 1
@@ -433,26 +430,26 @@ func draw_header() -> void:
 		var rect: Rect2 = get_tab_rect(index)
 		var id: String = get_tabs()[index]["id"]
 		var active: bool = id == tab
-		# Where the first year's guide would send the player next.
-		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
-			# A small pointer, not an outline: an outline reads as the page that is open.
-			var tip: Vector2 = Vector2(rect.get_center().x, HEADER_HEIGHT - 9.0)
-			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5.0, 6.0), tip + Vector2(5.0, 6.0)]), SP.tone_color(SP.TONE_GOOD))
-		if rect.has_point(hover) and not active:
-			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.04))
-		var title: String = get_tabs()[index]["title"]
-		var badge: String = str(attention_count) if id == TAB_OVERVIEW and attention_count > 0 else ""
-		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-		var badge_width: float = BADGE_WIDTH if badge != "" else 0.0
-		var x: float = rect.position.x + (rect.size.x - title_width - badge_width) * 0.5
-		draw_string(font, Vector2(x, 25.0), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, font_size, COLOR_TAB_ACTIVE if active else SP.COLOR_MUTED)
-		if badge != "":
-			# The count of things needing attention: the number reads without the colour.
-			var center: Vector2 = Vector2(x + title_width + 11.0, 20.0)
-			draw_circle(center, 8.0, SP.tone_color(SP.TONE_CAUTION).darkened(0.25))
-			draw_string(font, center + Vector2(-8.0, 4.5), badge, HORIZONTAL_ALIGNMENT_CENTER, 16.0, 12, Color(0.08, 0.08, 0.07))
 		if active:
-			draw_rect(Rect2(rect.position.x + 8.0, HEADER_HEIGHT - 3.0, rect.size.x - 16.0, 3.0), COLOR_TAB_ACTIVE)
+			# The open page's tab is of one sheet with it.
+			var sheet: Rect2 = Rect2(rect.position.x + 2.0, 4.0, rect.size.x - 4.0, HEADER_HEIGHT - 4.0)
+			UiKit.draw_paper(self, sheet)
+			draw_rect(Rect2(sheet.position, Vector2(sheet.size.x, 3.0)), UiKit.BRASS)
+		elif rect.has_point(hover):
+			draw_rect(rect, Color(1.0, 1.0, 1.0, 0.07))
+		var ink: Color = UiKit.INK if active else UiKit.CREAM if rect.has_point(hover) else UiKit.CREAM_SOFT
+		var middle: float = rect.get_center().x
+		UiKit.draw_icon(self, str(TAB_ICONS.get(id, "")), Rect2(middle - 15.0, 8.0, 30.0, 30.0), ink)
+		draw_string(font, Vector2(rect.position.x, 51.0), get_tabs()[index]["title"], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, ink)
+		# Where the first year's guide would send the player next: a small pointer, not an outline, which reads as open.
+		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
+			var tip: Vector2 = Vector2(middle, HEADER_HEIGHT - 6.0)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5.0, 6.0), tip + Vector2(5.0, 6.0)]), UiKit.BRASS_LIGHT)
+		if id == TAB_OVERVIEW and attention_count > 0:
+			# The count of things needing attention: the number reads without the colour.
+			var center: Vector2 = Vector2(middle + 24.0, 16.0)
+			draw_circle(center, 9.0, UiKit.BRASS_LIGHT)
+			draw_string(painter.font, center + Vector2(-9.0, 4.5), str(attention_count), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 12, UiKit.INK)
 
 # --- Footer content -------------------------------------------------------------------------------
 

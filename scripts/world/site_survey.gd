@@ -307,8 +307,8 @@ static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {
 	if not invites.is_empty():
 		entries.append({"text": "The land invites " + "; ".join(invites) + ".", "rank": RANK_INVITES})
 	# URB1a2: where families fetch their water (TownWater; under urb1_water the walk costs their day).
-	if water_time_on and int(assessment.get("drinking_near", 1)) == 0:
-		lacks.append("No drinking water near the heart: the founders' first work would be a well")
+	if is_water_far(assessment):
+		lacks.append("No drinking water within %d tiles of the heart: families walk to it until they dig a well, which they do themselves when the walk grows long" % int(NEAR_HEART_TILES))
 	if not lacks.is_empty():
 		entries.append({"text": ". ".join(lacks) + ".", "rank": RANK_LACKS})
 	# Deadly land says so first, and is never the line a short window drops.
@@ -386,7 +386,26 @@ static func _hardship_text(assessment: Dictionary) -> String:
 			return "Likely first hardship: firewood. The woods near the heart may be burnt through in %s." % _years(float(assessment["fuel_years"]))
 		"food":
 			return "Likely first hardship: hunger. The land near the heart may feed only about %d people, the founders being %d." % [roundi(float(assessment["people_fed_near"])), int(assessment["people"])]
+	if is_water_far(assessment):
+		return "Nothing in the land threatens the first year. The walk for water is the first thing to put right."
 	return "No early hardship stands out in the land."
+
+static func is_water_far(assessment: Dictionary) -> bool:
+	return water_time_on and int(assessment.get("drinking_near", 1)) == 0
+
+# The one thing to know about a site before settling it: {"icon", "title", "text", "grave"}, from the same reckoning as
+# the lines above. "grave" where it can kill the town, not only cost it time.
+static func get_first_concern(assessment: Dictionary) -> Dictionary:
+	if is_deadly(assessment):
+		return {"icon": "snow", "title": "A town is likely to die here", "text": "Little to burn and little to eat. The woods by the heart hold %s of firewood, and the land may feed %d people." % [_years(float(assessment["fuel_years"])), roundi(float(assessment["people_fed_near"]))], "grave": true}
+	match str(assessment["hardship"]):
+		"fuel":
+			return {"icon": "logs", "title": "First hardship: firewood", "text": "No woods stand near the heart to burn." if int(assessment["timber_near"]) == 0 else "The woods by the heart may be burnt through in %s." % _years(float(assessment["fuel_years"])), "grave": true}
+		"food":
+			return {"icon": "wheat", "title": "First hardship: hunger", "text": "The land by the heart may feed about %d people. The founders are %d." % [roundi(float(assessment["people_fed_near"])), int(assessment["people"])], "grave": true}
+	if is_water_far(assessment):
+		return {"icon": "well", "title": "First task: water", "text": "%s Carrying it costs families part of each day; they dig a well of their own accord once the walk grows long." % ("The water by the heart is salt." if int(assessment["water_near"]) > 0 else "The nearest is over %d tiles from the heart." % int(NEAR_HEART_TILES) if int(assessment["water_tiles"]) > 0 else "Any there is lies at the edge of the town's land or beyond it."), "grave": false}
+	return {"icon": "field", "title": "A kind first year", "text": "Food, firewood and water are all within reach of the heart.", "grave": false}
 
 # Short differences from the last site surveyed (an empty `previous`: none).
 static func get_comparison_lines(assessment: Dictionary, previous: Dictionary) -> Array[String]:

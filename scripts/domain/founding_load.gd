@@ -33,6 +33,15 @@ static func apply(city: City, load_id: String) -> void:
 	for good: String in goods.keys():
 		city.resources[good] = int(city.resources.get(good, 0)) + int(goods[good])
 
+# All a town would have in store on its first morning with this load and company: what every founding brings, what
+# the wagons add and what this company carries more or less of. The window shows this; apply gives the same.
+static func get_first_store(load_id: String, company: Dictionary = {}) -> Dictionary:
+	var store: Dictionary = {"food": EconomyBalance.STARTING_FOOD, "wood": EconomyBalance.STARTING_WOOD, "tools": EconomyBalance.STARTING_TOOLS}
+	for goods: Dictionary in [FoundingCompany.get_carries(company), get_goods(load_id)]:
+		for good: String in goods:
+			store[good] = maxi(0, int(store.get(good, 0)) + int(goods[good]))
+	return store
+
 # "Grain: 360 food; time to raise the farms before the store runs out."
 static func describe(load_id: String) -> String:
 	if not NAMES.has(load_id):

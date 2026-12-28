@@ -13,7 +13,11 @@ extends RefCounted
 #   buttons   {items: [{text, action, active?, toggle?, enabled?}], columns?}
 #   expander  {id, title, blocks}                        its blocks show while its id is expanded
 #   chart     {title, values, days, decimals}             one measure over the town's days; the pointer reads it
+#   concerns  {items: [{id, icon, title, when, line, tone, more, buttons}]}  a short list, each opening on a click
+#   stores    {items: [{icon, label, amount, change, lasts}]}  what is held, what goes in a day, how long it lasts
 #   gap       {size}
+# A card may also have a "face" (FamilyFaces) beside its words and "progress" ({done, of, text}); a button may be
+# "primary": the one the card is for.
 #
 # A tone is never shown by colour alone: each has its own glyph shape, and the words say it too.
 
@@ -27,8 +31,13 @@ const TONE_NEUTRAL: String = "neutral"
 
 const BODY_SIZE: int = 14
 const SMALL_SIZE: int = 12
-const HEADING_SIZE: int = 12
-const TITLE_SIZE: int = 15
+const HEADING_SIZE: int = 13
+const TITLE_SIZE: int = 16
+const FACE: Vector2 = Vector2(58.0, 72.0)
+# Whose letters a line is in: the body's, a title's, or somebody speaking.
+const PLAIN: String = ""
+const TITLED: String = "title"
+const SPOKEN: String = "story"
 const BODY_LINE: float = 18.0
 const SMALL_LINE: float = 15.0
 const BUTTON_HEIGHT: float = 26.0
@@ -41,28 +50,28 @@ const BLOCK_GAP: float = 8.0
 const STATUS_LABEL_WIDTH: float = 92.0
 const INDENT: float = 18.0
 const CHART_HEIGHT: float = 54.0
-const COLOR_CHART: Color = Color(0.62, 0.78, 0.95)
+const COLOR_CHART: Color = Color(0.170, 0.330, 0.470)
 
-const COLOR_CARD: Color = Color(0.145, 0.155, 0.135)
-const COLOR_CARD_SELECTED: Color = Color(0.19, 0.20, 0.15)
-const COLOR_CARD_BORDER: Color = Color(0.25, 0.27, 0.23)
-const COLOR_HEADING: Color = Color(0.86, 0.78, 0.52)
-const COLOR_HEADING_RULE: Color = Color(0.30, 0.30, 0.25)
-const COLOR_TITLE: Color = Color(1.0, 0.95, 0.78)
-const COLOR_TEXT: Color = Color(0.90, 0.90, 0.83)
-const COLOR_MUTED: Color = Color(0.66, 0.67, 0.60)
-const COLOR_BUTTON: Color = Color(0.20, 0.22, 0.19)
-const COLOR_BUTTON_HOVER: Color = Color(0.26, 0.28, 0.23)
-const COLOR_BUTTON_ACTIVE: Color = Color(0.27, 0.33, 0.22)
-const COLOR_BUTTON_BORDER: Color = Color(0.40, 0.42, 0.36)
-const COLOR_HOVER: Color = Color(1.0, 1.0, 1.0, 0.05)
+const COLOR_CARD: Color = Color(0.980, 0.958, 0.900)
+const COLOR_CARD_SELECTED: Color = Color(0.915, 0.900, 0.780)
+const COLOR_CARD_BORDER: Color = Color(0.800, 0.730, 0.590)
+const COLOR_HEADING: Color = Color(0.065, 0.240, 0.160)
+const COLOR_HEADING_RULE: Color = Color(0.755, 0.680, 0.530)
+const COLOR_TITLE: Color = Color(0.110, 0.095, 0.070)
+const COLOR_TEXT: Color = Color(0.190, 0.160, 0.115)
+const COLOR_MUTED: Color = Color(0.390, 0.325, 0.235)
+const COLOR_BUTTON: Color = Color(0.957, 0.925, 0.843)
+const COLOR_BUTTON_HOVER: Color = Color(0.900, 0.850, 0.720)
+const COLOR_BUTTON_ACTIVE: Color = Color(0.800, 0.850, 0.700)
+const COLOR_BUTTON_BORDER: Color = Color(0.640, 0.560, 0.400)
+const COLOR_HOVER: Color = Color(0.30, 0.22, 0.05, 0.08)
 
 const TONE_COLORS: Dictionary = {
-	TONE_GOOD: Color(0.56, 0.84, 0.46),
-	TONE_CAUTION: Color(0.95, 0.77, 0.32),
-	TONE_ALERT: Color(1.0, 0.47, 0.38),
-	TONE_INFO: Color(0.62, 0.78, 0.95),
-	TONE_NEUTRAL: Color(0.68, 0.70, 0.62),
+	TONE_GOOD: Color(0.180, 0.450, 0.200),
+	TONE_CAUTION: Color(0.690, 0.440, 0.040),
+	TONE_ALERT: Color(0.700, 0.180, 0.120),
+	TONE_INFO: Color(0.170, 0.360, 0.520),
+	TONE_NEUTRAL: Color(0.420, 0.370, 0.280),
 }
 
 var font: Font = ThemeDB.fallback_font
@@ -108,6 +117,10 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 		"picture":
 			prims.append({"p": "picture", "rect": Rect2(x, y, width, roundf(width * ScenePictures.SHAPE)), "name": str(block["name"])})
 			return y + roundf(width * ScenePictures.SHAPE) + BLOCK_GAP
+		"concerns":
+			return layout_concerns(prims, block["items"], x, y, width, expanded)
+		"stores":
+			return layout_stores(prims, block["items"], x, y, width)
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
@@ -116,11 +129,11 @@ func layout_heading(prims: Array, block: Dictionary, x: float, y: float, width: 
 	y += 8.0
 	var note: String = str(block.get("note", ""))
 	var note_width: float = text_width(note, SMALL_SIZE) if note != "" else 0.0
-	if note != "" and text_width(str(block["text"]).to_upper(), HEADING_SIZE) + note_width + 12.0 > width:
+	if note != "" and text_width(str(block["text"]).to_upper(), HEADING_SIZE, TITLED) + note_width + 12.0 > width:
 		# Too long to stand beside its heading: under it.
 		y = layout_heading(prims, {"text": block["text"]}, x, y - 8.0, width)
 		return layout_block(prims, {"kind": "text", "text": note, "muted": true}, x, y, width, {})
-	prims.append({"p": "text", "pos": Vector2(x, y + 12.0), "text": str(block["text"]).to_upper(), "size": HEADING_SIZE, "color": COLOR_HEADING, "width": width - note_width - 8.0})
+	prims.append({"p": "text", "pos": Vector2(x, y + 12.0), "text": str(block["text"]).to_upper(), "size": HEADING_SIZE, "font": TITLED, "color": COLOR_HEADING, "width": width - note_width - 8.0})
 	if note != "":
 		prims.append({"p": "text", "pos": Vector2(x + width - note_width, y + 12.0), "text": note, "size": SMALL_SIZE, "color": COLOR_MUTED, "width": note_width + 2.0})
 	prims.append({"p": "rect", "rect": Rect2(x, y + 18.0, width, 1.0), "color": COLOR_HEADING_RULE})
@@ -155,21 +168,45 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 	var inner_x: float = x + CARD_PADDING + (CARD_ACCENT if tone != "" else 0.0)
 	var inner_width: float = width - (inner_x - x) - CARD_PADDING
 	var cy: float = y + CARD_PADDING - 2.0
+	var face: String = str(block.get("face", ""))
+	if face != "":
+		content.append({"p": "face", "rect": Rect2(Vector2(inner_x, y + CARD_PADDING), FACE), "face": face})
+		inner_x += FACE.x + 10.0
+		inner_width -= FACE.x + 10.0
 	var tag: String = str(block.get("tag", ""))
 	var tag_width: float = text_width(tag, SMALL_SIZE) if tag != "" else 0.0
 	var title_x: float = inner_x
 	if tone != "":
 		content.append({"p": "glyph", "center": Vector2(inner_x + 6.0, cy + 11.0), "tone": tone})
 		title_x += INDENT
-	for line: String in wrap_text(str(block.get("title", "")), inner_width - (title_x - inner_x) - tag_width - 8.0, TITLE_SIZE):
-		content.append({"p": "text", "pos": Vector2(title_x, cy + 15.0), "text": line, "size": TITLE_SIZE, "color": COLOR_TITLE, "width": inner_width - (title_x - inner_x)})
+	for line: String in wrap_text(str(block.get("title", "")), inner_width - (title_x - inner_x) - tag_width - 8.0, TITLE_SIZE, TITLED):
+		content.append({"p": "text", "pos": Vector2(title_x, cy + 15.0), "text": line, "size": TITLE_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": inner_width - (title_x - inner_x)})
 		cy += BODY_LINE + 1.0
 	if tag != "":
 		content.append({"p": "text", "pos": Vector2(inner_x + inner_width - tag_width, y + CARD_PADDING + 12.0), "text": tag, "size": SMALL_SIZE, "color": tone_color(tone) if tone != "" else COLOR_MUTED, "width": tag_width + 2.0})
+	# Words stand beside a face while it lasts, and have the whole card under it.
+	var beside: float = FACE.x + 10.0 if face != "" else 0.0
 	for line: String in block.get("lines", []):
-		cy = add_wrapped(content, line, inner_x, cy, inner_width, BODY_SIZE - 1, COLOR_TEXT)
+		if beside > 0.0 and cy >= y + CARD_PADDING + FACE.y:
+			inner_x -= beside
+			inner_width += beside
+			beside = 0.0
+		if line.begins_with("\""):
+			cy = add_wrapped(content, line, inner_x, cy + 1.0, inner_width, BODY_SIZE + 1, COLOR_TEXT, SPOKEN) + 3.0
+		else:
+			cy = add_wrapped(content, line, inner_x, cy, inner_width, BODY_SIZE - 1, COLOR_TEXT)
+	if not (block.get("progress", {}) as Dictionary).is_empty():
+		cy = layout_progress(content, block["progress"], inner_x, cy + 3.0, inner_width)
 	for line: String in block.get("muted", []):
+		if beside > 0.0 and cy >= y + CARD_PADDING + FACE.y:
+			inner_x -= beside
+			inner_width += beside
+			beside = 0.0
 		cy = add_wrapped(content, line, inner_x, cy, inner_width, SMALL_SIZE, COLOR_MUTED)
+	if face != "":
+		cy = maxf(cy, y + CARD_PADDING + FACE.y + 4.0)
+		inner_x -= beside
+		inner_width += beside
 	# What a card keeps back until asked (SidebarDecisions).
 	if block.has("more"):
 		var more: Dictionary = block["more"]
@@ -196,6 +233,57 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		prims.append({"p": "hit", "rect": rect, "action": block["action"], "style": "row"})
 	prims.append_array(content)
 	return rect.end.y + BLOCK_GAP
+
+# How far along something is: a bar and its words.
+func layout_progress(prims: Array, progress: Dictionary, x: float, y: float, width: float) -> float:
+	var bar: Rect2 = Rect2(x, y + 2.0, width, 9.0)
+	prims.append({"p": "rect", "rect": bar, "color": COLOR_BUTTON_HOVER})
+	prims.append({"p": "rect", "rect": Rect2(bar.position, Vector2(width * clampf(float(progress["done"]) / maxf(1.0, float(progress["of"])), 0.0, 1.0), bar.size.y)), "color": TONE_COLORS[TONE_GOOD]})
+	# A tick for each family still to come, while they can be told apart.
+	if int(progress["of"]) <= 20:
+		for step: int in range(1, int(progress["of"])):
+			prims.append({"p": "rect", "rect": Rect2(x + width * step / float(progress["of"]), bar.position.y, 1.0, bar.size.y), "color": COLOR_CARD})
+	prims.append({"p": "frame", "rect": bar, "color": COLOR_BUTTON_BORDER})
+	return add_wrapped(prims, str(progress["text"]), x, y + 13.0, width, SMALL_SIZE, COLOR_MUTED)
+
+func layout_concerns(prims: Array, items: Array, x: float, y: float, width: float, expanded: Dictionary) -> float:
+	var top: float = y
+	var sheet: int = prims.size()
+	for item: Dictionary in items:
+		var open: bool = expanded.get(str(item["id"]), false)
+		var row: Rect2 = Rect2(x, y, width, 46.0)
+		prims.append({"p": "hit", "rect": row, "action": {"action": "toggle_expand", "id": str(item["id"])}, "style": "row"})
+		prims.append({"p": "rect", "rect": Rect2(x, y, CARD_ACCENT, row.size.y), "color": tone_color(item["tone"])})
+		prims.append({"p": "icon", "rect": Rect2(x + 10.0, y + 6.0, 34.0, 34.0), "name": str(item["icon"]), "color": COLOR_TITLE})
+		var when_width: float = text_width(str(item["when"]), SMALL_SIZE)
+		prims.append({"p": "text", "pos": Vector2(x + 54.0, y + 20.0), "text": str(item["title"]), "size": TITLE_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": width - 54.0 - when_width - 30.0})
+		prims.append({"p": "text", "pos": Vector2(x + width - when_width - 24.0, y + 19.0), "text": str(item["when"]), "size": SMALL_SIZE, "color": tone_color(item["tone"]), "width": when_width + 2.0})
+		prims.append({"p": "chevron", "center": Vector2(x + width - 12.0, y + 15.0), "open": open, "color": COLOR_MUTED})
+		prims.append({"p": "text", "pos": Vector2(x + 54.0, y + 38.0), "text": str(item["line"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": width - 62.0})
+		y += row.size.y
+		if open:
+			for line: String in item["more"]:
+				y = add_wrapped(prims, line, x + 14.0, y, width - 26.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
+			if not (item["buttons"] as Array).is_empty():
+				y = layout_buttons(prims, item["buttons"], mini(2, (item["buttons"] as Array).size()), x + 14.0, y + 3.0, width - 26.0)
+			y += 6.0
+		prims.append({"p": "rect", "rect": Rect2(x, y, width, 1.0), "color": COLOR_CARD_BORDER})
+		y += 1.0
+	prims.insert(sheet, {"p": "rect", "rect": Rect2(x, top, width, y - top), "color": COLOR_CARD})
+	prims.append({"p": "frame", "rect": Rect2(x, top, width, y - top), "color": COLOR_CARD_BORDER})
+	return y + BLOCK_GAP
+
+func layout_stores(prims: Array, items: Array, x: float, y: float, width: float) -> float:
+	for item: Dictionary in items:
+		prims.append({"p": "icon", "rect": Rect2(x, y + 1.0, 28.0, 28.0), "name": str(item["icon"]), "color": COLOR_TITLE})
+		prims.append({"p": "text", "pos": Vector2(x + 38.0, y + 20.0), "text": str(item["label"]), "size": BODY_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": 60.0})
+		prims.append({"p": "text", "pos": Vector2(x + 90.0, y + 20.0), "text": str(item["amount"]), "size": TITLE_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": 60.0, "align": HORIZONTAL_ALIGNMENT_RIGHT})
+		prims.append({"p": "text", "pos": Vector2(x + 162.0, y + 20.0), "text": str(item["change"]), "size": BODY_SIZE - 1, "color": COLOR_MUTED, "width": width - 242.0})
+		prims.append({"p": "text", "pos": Vector2(x + width - 80.0, y + 20.0), "text": str(item["lasts"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": 80.0, "align": HORIZONTAL_ALIGNMENT_RIGHT})
+		y += 31.0
+		prims.append({"p": "rect", "rect": Rect2(x, y, width, 1.0), "color": COLOR_CARD_BORDER})
+		y += 1.0
+	return y + BLOCK_GAP
 
 func layout_row(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
 	var rect: Rect2 = Rect2(x - 4.0, y, width + 8.0, 24.0)
@@ -239,7 +327,7 @@ func layout_buttons(prims: Array, items: Array, columns: int, x: float, y: float
 		for column: int in range(wrapped.size()):
 			var item: Dictionary = items[row + column]
 			var rect: Rect2 = Rect2(x + column * (button_width + BUTTON_GAP), y, button_width, height)
-			prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "label": wrapped[column][0], "detail": wrapped[column][1], "active": item.get("active", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
+			prims.append({"p": "hit", "rect": rect, "action": item.get("action", {}), "style": "button", "text": str(item["text"]), "label": wrapped[column][0], "detail": wrapped[column][1], "active": item.get("active", false), "primary": item.get("primary", false), "toggle": item.get("toggle", false), "enabled": item.get("enabled", true)})
 		y += height + BUTTON_GAP
 	return y - BUTTON_GAP + 2.0 if not items.is_empty() else y
 
@@ -306,20 +394,20 @@ func layout_expander(prims: Array, block: Dictionary, x: float, y: float, width:
 	return y + 4.0
 
 # Wrapped text from y; returns the y below it.
-func add_wrapped(prims: Array, text: String, x: float, y: float, width: float, size: int, color: Color) -> float:
+func add_wrapped(prims: Array, text: String, x: float, y: float, width: float, size: int, color: Color, letters: String = PLAIN) -> float:
 	var line_height: float = BODY_LINE if size >= BODY_SIZE - 1 else SMALL_LINE
-	for line: String in wrap_text(text, width, size):
-		prims.append({"p": "text", "pos": Vector2(x, y + line_height - 4.0), "text": line, "size": size, "color": color, "width": width})
+	for line: String in wrap_text(text, width, size, letters):
+		prims.append({"p": "text", "pos": Vector2(x, y + line_height - 4.0), "text": line, "size": size, "font": letters, "color": color, "width": width})
 		y += line_height
 	return y
 
-func wrap_text(text: String, width: float, size: int) -> PackedStringArray:
+func wrap_text(text: String, width: float, size: int, letters: String = PLAIN) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	for paragraph: String in text.split("\n"):
 		var line: String = ""
 		for word: String in paragraph.split(" ", false):
 			var candidate: String = word if line == "" else line + " " + word
-			if line != "" and text_width(candidate, size) > width:
+			if line != "" and text_width(candidate, size, letters) > width:
 				lines.append(line)
 				line = word
 			else:
@@ -327,8 +415,11 @@ func wrap_text(text: String, width: float, size: int) -> PackedStringArray:
 		lines.append(line)
 	return lines
 
-func text_width(text: String, size: int) -> float:
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
+func get_letters(letters: String) -> Font:
+	return UiKit.title_font() if letters == TITLED else UiKit.story_font() if letters == SPOKEN else font
+
+func text_width(text: String, size: int, letters: String = PLAIN) -> float:
+	return get_letters(letters).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 
 # --- Drawing --------------------------------------------------------------------------------------
 
@@ -348,7 +439,7 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 			"text":
 				var pos: Vector2 = prim["pos"] + offset
 				if pos.y >= visible_top and pos.y - 16.0 <= visible_bottom:
-					canvas.draw_string(font, pos, prim["text"], prim.get("align", HORIZONTAL_ALIGNMENT_LEFT), prim["width"], prim["size"], prim["color"])
+					canvas.draw_string(get_letters(str(prim.get("font", PLAIN))), pos, prim["text"], prim.get("align", HORIZONTAL_ALIGNMENT_LEFT), prim["width"], prim["size"], prim["color"])
 			"glyph":
 				var center: Vector2 = prim["center"] + offset
 				if center.y >= visible_top - 8.0 and center.y <= visible_bottom + 8.0:
@@ -362,6 +453,13 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 				var picture: Texture2D = ScenePictures.get_picture(prim["name"])
 				if picture != null and rect.end.y >= visible_top and rect.position.y <= visible_bottom:
 					canvas.draw_texture_rect(picture, rect, false)
+			"face", "icon":
+				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
+				if rect.end.y >= visible_top and rect.position.y <= visible_bottom:
+					if prim["p"] == "face":
+						UiKit.draw_face(canvas, prim["face"], rect)
+					else:
+						UiKit.draw_icon(canvas, prim["name"], rect, prim["color"])
 			"chart":
 				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
 				if rect.end.y + SMALL_LINE >= visible_top and rect.position.y <= visible_bottom:
@@ -415,11 +513,14 @@ static func year_of(day: Variant) -> int:
 func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: bool) -> void:
 	var enabled: bool = prim.get("enabled", true)
 	var active: bool = prim.get("active", false)
-	var background: Color = COLOR_BUTTON_ACTIVE if active else COLOR_BUTTON
+	var primary: bool = prim.get("primary", false) and enabled
+	var background: Color = UiKit.GREEN if primary else COLOR_BUTTON_ACTIVE if active else COLOR_BUTTON
 	if hovered and enabled:
-		background = background.lightened(0.12)
+		background = background.lightened(0.10) if primary else COLOR_BUTTON_HOVER if not active else background.darkened(0.05)
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			background = background.darkened(0.15)
 	canvas.draw_rect(rect, background)
-	canvas.draw_rect(rect, COLOR_BUTTON_BORDER if enabled else COLOR_CARD_BORDER, false, 1.0)
+	canvas.draw_rect(rect, UiKit.BRASS if primary or (hovered and enabled) else COLOR_BUTTON_BORDER if enabled else COLOR_CARD_BORDER, false, 1.0)
 	var text_x: float = rect.position.x + 8.0
 	if prim.get("toggle", false):
 		# A box that is ticked while the toggle is on: the state reads without colour.
@@ -428,7 +529,7 @@ func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: boo
 		if active:
 			canvas.draw_rect(box.grow(-3.0), TONE_COLORS[TONE_GOOD])
 		text_x += 18.0
-	var color: Color = COLOR_TEXT if enabled else COLOR_MUTED.darkened(0.2)
+	var color: Color = UiKit.CREAM if primary else COLOR_TEXT if enabled else Color(COLOR_MUTED, 0.7)
 	var label: PackedStringArray = prim.get("label", PackedStringArray([prim["text"]]))
 	var detail: PackedStringArray = prim.get("detail", PackedStringArray())
 	var tall: float = label.size() * BUTTON_LINE + detail.size() * SMALL_LINE
@@ -437,7 +538,7 @@ func draw_button(canvas: CanvasItem, rect: Rect2, prim: Dictionary, hovered: boo
 		canvas.draw_string(font, Vector2(text_x, text_y), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, BODY_SIZE - 1, color)
 		text_y += BUTTON_LINE
 	for line: String in detail:
-		canvas.draw_string(font, Vector2(text_x, text_y - 1.0), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, SMALL_SIZE, COLOR_MUTED)
+		canvas.draw_string(font, Vector2(text_x, text_y - 1.0), line, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - text_x - 6.0, SMALL_SIZE, COLOR_MUTED if not primary else UiKit.CREAM_SOFT)
 		text_y += SMALL_LINE
 
 # Each tone has its own shape: a dot for good, a triangle for caution, a diamond for alert, a ring

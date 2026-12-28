@@ -365,7 +365,8 @@ func add_title(text: String) -> void:
 	var label: Label = Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 26)
+	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_font_override("font", UiKit.title_font())
 	label.add_theme_color_override("font_color", VisualStyle.COLOR_UI_TITLE)
 	content.add_child(label)
 
@@ -427,13 +428,24 @@ static func make_theme() -> Theme:
 	panel.bg_color = VisualStyle.COLOR_UI_POPUP_BACKGROUND
 	panel.border_color = VisualStyle.COLOR_UI_OVERLAY_BORDER
 	panel.set_border_width_all(2)
+	panel.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	panel.shadow_size = 10
 	menu_theme.set_stylebox("panel", "PanelContainer", panel)
 	menu_theme.set_stylebox("normal", "Button", button_box(VisualStyle.COLOR_UI_BUTTON_BACKGROUND))
 	menu_theme.set_stylebox("hover", "Button", button_box(VisualStyle.COLOR_UI_BUTTON_ACTIVE))
 	menu_theme.set_stylebox("pressed", "Button", button_box(VisualStyle.COLOR_UI_BUTTON_CONFIRM))
 	menu_theme.set_stylebox("focus", "Button", focus_box())
 	menu_theme.set_stylebox("disabled", "Button", button_box(VisualStyle.COLOR_UI_BUTTON_DISABLED))
+	menu_theme.set_font("font", "Button", UiKit.title_font())
 	menu_theme.set_color("font_color", "Button", VisualStyle.COLOR_UI_TEXT)
+	menu_theme.set_color("font_focus_color", "Button", VisualStyle.COLOR_UI_TEXT)
+	for state: String in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		menu_theme.set_color(state, "Button", UiKit.CREAM)
+	menu_theme.set_color("font_selected_color", "ItemList", UiKit.CREAM)
+	menu_theme.set_color("font_hovered_color", "ItemList", VisualStyle.COLOR_UI_TITLE)
+	menu_theme.set_color("font_placeholder_color", "LineEdit", VisualStyle.COLOR_UI_TEXT_MUTED)
+	menu_theme.set_color("caret_color", "LineEdit", VisualStyle.COLOR_UI_TEXT)
+	menu_theme.set_color("default_color", "RichTextLabel", VisualStyle.COLOR_UI_TEXT)
 	menu_theme.set_color("font_disabled_color", "Button", VisualStyle.COLOR_UI_TEXT_MUTED * Color(1, 1, 1, 0.6))
 	menu_theme.set_color("font_color", "Label", VisualStyle.COLOR_UI_TEXT)
 	menu_theme.set_stylebox("panel", "ItemList", button_box(VisualStyle.COLOR_UI_PANEL_BACKGROUND))

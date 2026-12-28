@@ -40,6 +40,8 @@ A future system changes the world by editing `WorldMapData` and calling `notify_
 - **Detail noise uses fixed seeds.** Coastlines, climate band edges, ridge texture, and region border wiggle use noise; in a generated world its seed comes from the world seed. Hand-drawing detail at that scale is impractical, and without it coasts read as blobs and borders as boxes.
 - **Less polar ice (owner, 2026-10-26).** Generated land stays below about 72 degrees north and 58 degrees south, so no land shelf spans a pole. The far south's extra chill is smaller and closer to the pole (it had turned everything past 60 degrees south to ice), and pack ice starts at 77 degrees north and 72 degrees south (was 75 and 64). The authored White Shelf is now tundra at its edge with ice toward the pole.
 - **One shader quad instead of tiles or nodes.** Terrain is a 1024x512 field (elevation, moisture, forest, relief) drawn by one shader; panning never touches the CPU. Relief comes from hillshading the elevation plus fixed ridged noise, so ranges read as mountain ranges rather than icons, and forests read as broad textured areas.
+- **A printed atlas from afar (2026-12-28, after the owner's playtest).** The shader washes the land's colours toward paper and adds grain and coast lines; `WorldArtLayer` stamps engraved peaks, hills and trees where relief and forest are. All of it fades out between zoom 0.85 and 3.2, so the hand-over to the regional map keeps its colours. The sea's ships and strokes say nothing.
+- **Labels never lie over one another.** The chosen region's name first, then crowns (each tries places on its own land clear of towns), then towns by importance. Names are wholly there or not there.
 - **Borders without fills.** Kingdoms show a thin border line and a soft ribbon of their color just inside it; land keeps its natural colors. The shader smooths the 512x256 region grid into curved borders, and regions are spread into the sea so borders never trace coastlines.
 - **Borders follow geography.** Regions grow outward from authored seed points; crossing mountains, high ground, and rivers is expensive, so borders settle on ranges and rivers.
 - **Control is separate from claims and influence.** A region has one controlling kingdom (or none) and a list of claimants. Contested regions are hatched. Economic and cultural influence are not modeled and should become their own layers, not reuse ownership.
@@ -53,8 +55,8 @@ A future system changes the world by editing `WorldMapData` and calling `notify_
 
 | Zoom (screen px per world unit) | Shows |
 | --- | --- |
-| Fully out (about 0.17 to 0.4, set by window height) to 0.3 | Continents, biomes, kingdom names and borders, capitals and great cities, faint major routes, ocean and continent names |
-| 0.3 to 0.75 | Cities, then towns; regional roads; minor rivers; landform and sea names; region names and boundaries from ~0.55 |
+| Fully out (about 0.17 to 0.4, set by window height) to 0.3 | Continents, biomes, kingdom names with their shields and borders, capitals and great cities, cities from 0.19, engraved peaks and trees, faint major routes, ocean and continent names |
+| 0.3 to 0.75 | Towns; regional roads; minor rivers; landform and sea names; region names and boundaries from ~0.55 |
 | 0.75 to 1.4 | Villages; local roads; urban footprints fade in; kingdom names fade out |
 | 1.4 to 4.0 | Rooftop texture in footprints, field patchwork around towns, forest clumps |
 

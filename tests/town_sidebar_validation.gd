@@ -12,7 +12,7 @@ extends SceneTree
 
 const MainScript = preload("res://scripts/main.gd")
 const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
-const KNOWN_KINDS: Array[String] = ["heading", "status", "card", "row", "text", "buttons", "expander", "gap"]
+const KNOWN_KINDS: Array[String] = ["heading", "status", "card", "row", "text", "buttons", "expander", "gap", "concerns", "stores"]
 # The game's random numbers (founders, their values) from here, so every run founds the same town.
 const FOUNDING_SEED: int = 20261101
 
