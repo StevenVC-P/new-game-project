@@ -82,11 +82,11 @@ Each ends with a full gate and a playable Windows build.
 
 ## Seen and not yet fixed
 
-- *Line 1, parts no town ever gets:* wells and the walk to water (`TownWater`), warnings before tools run out (`ToolOutlook`) and hearths warmed in part. Each is written and tested but off in every founded town. Each goes in after a measure, or goes out. The same for `pol1f_cohesion` (families of the town's ways help more and quarrel less), to be judged with the ten-view measure.
+- *Line 1, one part no founded town has:* `pol1f_cohesion` (families of the town's ways help more and quarrel less), to be judged with the ten-view measure.
 - *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
 - *Line 10, sound:* the tunes, the countryside and five of the ten effects were made again with local music and sound models on 2026-12-27, but nobody has listened to them. Tests show they load, loop and don't clip, and a listening model finds they fit their descriptions better than the old ones; none of that shows they are pleasant. In the spring tune one ten-second passage, at 42 s, may have a voice in it.
 - *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
-- *Line 8, trade between other towns:* too small. A town that can't feed itself shrinks to its land instead of living off its neighbours. It needs a model of who farms and who doesn't, not another number.
+- *Line 8, trade between other towns:* missed for good unless the world is laid out anew. Three changes to the model on 2026-12-27 left it at 4 to 5% of towns; most of a world's people live in cities that must feed themselves (`docs/LIVING_WORLD.md`).
 
 ## Evidence
 
