@@ -2573,6 +2573,23 @@ const FEUD_WORST: int = -2
 const FEUD_FEAST_MEALS: int = 4
 const FEUD_FEAST_DAYS: int = 90
 const FEUD_JUDGED_TRUST: float = 0.5
+# What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
+# outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
+# a home thinks of another after one, and how long the matter then rests.
+const QUARREL_TRADE: float = 1.0
+const QUARREL_BELIEF: float = 0.6
+const QUARREL_DEBT: float = 0.8
+const QUARREL_DEBT_FROM: float = 10.0
+const QUARREL_RIGHT: float = 1.0
+const QUARREL_OFFICE: float = 0.4
+const QUARREL_WEDDING: float = 0.4
+const QUARREL_WEDDINGS_MOST: float = 0.8
+const QUARREL_SHARED: float = 0.3
+const QUARREL_SHARED_MOST: float = 0.9
+const QUARREL_FROM: float = 0.5
+const QUARREL_MONTHLY: float = 0.02
+const QUARREL_DEPTH: int = 2
+const QUARREL_REST_DAYS: int = 360
 const RIGHTS_LIKED: Array[String] = ["hierarchical", "traditionalist", "keepers_of_craft"]
 const RIGHTS_DISLIKED: Array[String] = ["egalitarian", "self_governing", "free_spirited"]
 const RIGHTS_DUES: float = 8.0

@@ -11,7 +11,9 @@ extends RefCounted
 # - The player may judge a feud for one side, or pay for a feast of peace; and may give a great family the right to
 #   its trade: no one else may take it up, and the family pays the community for it. Some hold with that, some don't.
 #
-# Kept in City.product_lines["great"]: "known" ({line: day}), "feuds" ({"a,b": {"since", "feast" (day)}}) and
+# - What they fall out over is in GreatQuarrels.
+#
+# Kept in City.product_lines["great"]: "known" ({line: day}), "feuds" ({"a,b": {"since", "feast" (day), "left"}}) and
 # "rights" ({trade: {"line", "since"}}), so a town without the lines keeps nothing. A line is its founder's id.
 
 const KEY: String = "great"
@@ -114,6 +116,8 @@ static func advance_month(city: City) -> void:
 	var lines: Dictionary = get_lines(city)
 	watch_lines(city, lines)
 	if get_known(city).size() >= 2:
+		if GreatQuarrels.is_on(city):
+			GreatQuarrels.advance_month(city, month)
 		watch_feuds(city)
 	for key: String in get_table(city, "feuds").keys():
 		spread(city, key, month)
@@ -157,6 +161,9 @@ static func watch_feuds(city: City) -> void:
 			if not at_feud and int(between["sore"]) >= EconomyBalance.FEUD_SORE and float(between["feeling"]) < 0.0:
 				own_table(city, "feuds")[key] = {"since": city.construction.day, "feast": -1}
 				city.settlement.record("feud_%s_%d" % [key, city.construction.day], "Bad blood between %s and %s became a feud" % [name_line(city, known[i]), name_line(city, known[j])])
+				# The player is asked at once what the town will do about it (get_cards).
+				if GreatQuarrels.is_on(city):
+					city.decisions_opened += 1
 			elif at_feud and (int(between["sore"]) == 0 or float(between["feeling"]) >= EconomyBalance.FEUD_MENDED):
 				end_feud(city, key, "made their peace")
 
@@ -236,13 +243,20 @@ static func get_feast_cost(city: City, key: String) -> int:
 
 static func can_feast(city: City, key: String) -> bool:
 	var feud: Dictionary = get_table(city, "feuds").get(key, {})
-	return not feud.is_empty() and (int(feud["feast"]) < 0 or city.construction.day - int(feud["feast"]) >= EconomyBalance.FEUD_FEAST_DAYS) and TownLedger.get_community(city, "food") >= get_feast_cost(city, key)
+	if feud.is_empty():
+		# Families only at odds: a feast puts their quarrel off.
+		var last: int = int(get_table(city, "quarrels").get(key, -EconomyBalance.QUARREL_REST_DAYS))
+		return city.construction.day - last >= EconomyBalance.FEUD_FEAST_DAYS and GreatQuarrels.get_at_odds(city).has(key) and TownLedger.get_community(city, "food") >= get_feast_cost(city, key)
+	return (int(feud["feast"]) < 0 or city.construction.day - int(feud["feast"]) >= EconomyBalance.FEUD_FEAST_DAYS) and TownLedger.get_community(city, "food") >= get_feast_cost(city, key)
 
 static func feast(city: City, key: String) -> bool:
 	if not can_feast(city, key):
 		return false
 	city.remove_resource("food", get_feast_cost(city, key), "feast")
-	get_table(city, "feuds")[key]["feast"] = city.construction.day
+	if get_table(city, "feuds").has(key):
+		get_table(city, "feuds")[key]["feast"] = city.construction.day
+	else:
+		own_table(city, "quarrels")[key] = city.construction.day
 	var sides: Array = get_sides(key)
 	mend(city, sides[0], sides[1], "They ate at one table for the town's sake")
 	return true
@@ -320,6 +334,8 @@ static func answer(city: City, change: Dictionary) -> void:
 		judge_for(city, str(change["feud"]), int(change["judge"]))
 	elif change.has("feud") and change.has("feast"):
 		feast(city, str(change["feud"]))
+	elif change.has("feud") and change.has("leave") and get_table(city, "feuds").has(str(change["feud"])):
+		get_table(city, "feuds")[str(change["feud"])]["left"] = true
 	elif change.has("give_right"):
 		give_right(city, int(change["give_right"]))
 	elif change.has("take_right"):
@@ -331,11 +347,28 @@ static func get_blocks(city: City) -> Array:
 	var blocks: Array = [{"kind": "heading", "text": "Great families"}]
 	for key: String in get_table(city, "feuds"):
 		blocks.append(get_feud_card(city, key))
+	blocks.append_array(GreatQuarrels.get_blocks(city))
 	var known: Array = get_known(city)
 	known.sort_custom(func(a: int, b: int) -> bool: return get_homes(city, a).size() > get_homes(city, b).size() or (get_homes(city, a).size() == get_homes(city, b).size() and a < b))
 	for line: int in known:
 		blocks.append(get_card(city, line))
 	return blocks
+
+# A feud no one has answered yet, for the Overview (overview_page.gd). Judging, feasting or leaving it be puts it away; it
+# stays on the Community page.
+static func get_cards(city: City) -> Array[Dictionary]:
+	var cards: Array[Dictionary] = []
+	if not GreatQuarrels.is_on(city):
+		return cards
+	for key: String in get_table(city, "feuds"):
+		var feud: Dictionary = get_table(city, "feuds")[key]
+		if feud.has("left") or int(feud["feast"]) >= 0:
+			continue
+		var card: Dictionary = get_feud_card(city, key)
+		var sides: Array = get_sides(key)
+		var lines: Array = (GreatQuarrels.weigh(city, sides[0], sides[1])["causes"] as Array).map(func(cause: Dictionary) -> String: return str(cause["text"]))
+		cards.append({"title": card["title"], "alert": false, "lines": lines + card["lines"] + card["muted"], "buttons": card["buttons"] + [{"text": "Leave them to it", "action": {"action": "train", "feud": key, "leave": true}}]})
+	return cards
 
 static func get_feud_card(city: City, key: String) -> Dictionary:
 	var sides: Array = get_sides(key)
