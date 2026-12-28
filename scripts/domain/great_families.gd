@@ -160,7 +160,7 @@ static func watch_feuds(city: City) -> void:
 			var at_feud: bool = get_table(city, "feuds").has(key)
 			if not at_feud and int(between["sore"]) >= EconomyBalance.FEUD_SORE and float(between["feeling"]) < 0.0:
 				own_table(city, "feuds")[key] = {"since": city.construction.day, "feast": -1}
-				city.settlement.record("feud_%s_%d" % [key, city.construction.day], "Bad blood between %s and %s became a feud" % [name_line(city, known[i]), name_line(city, known[j])])
+				city.settlement.record("feud_%s_%d" % [key, city.construction.day], "Bad blood between %s and %s became a feud%s" % [name_line(city, known[i]), name_line(city, known[j]), GreatQuarrels.tell_over(city, key)])
 				# The player is asked at once what the town will do about it (get_cards).
 				if GreatQuarrels.is_on(city):
 					city.decisions_opened += 1

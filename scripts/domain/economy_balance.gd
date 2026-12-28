@@ -2588,6 +2588,10 @@ const LIVED_LEAST: float = 0.2
 const LIVED_LESSONS: int = 8
 const LIVED_LEANS: float = 3.0
 const LIVED_TOLD_FROM: int = 8
+# In the quarters: how many in a hundred come over in a month for a whole lesson, and the hardship a family may bear and still
+# count the month a good one.
+const LIVED_QUARTER_RATE: float = 0.03
+const LIVED_QUARTER_WELL: float = 1.0
 const LIVED_TOLD_AFTER_DAYS: int = 720
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse

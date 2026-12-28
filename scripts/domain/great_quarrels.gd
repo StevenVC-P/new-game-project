@@ -12,7 +12,8 @@ extends RefCounted
 #   quarrel, over the heaviest cause, and every home of either name that isn't peaceable takes its own side. One such
 #   quarrel cools a friendship; a second, or one between families who were never friends, is a feud (GreatFamilies).
 #
-# Kept in the great families' own table: "quarrels" ({"a,b": the day of the last, or of the feast that put it off}).
+# Kept in the great families' own table: "quarrels" ({"a,b": the day of the last, or of the feast that put it off}) and "over"
+# ({"a,b": what the last was over}).
 
 const PART: String = "great_quarrels"
 
@@ -147,6 +148,7 @@ static func break_out(city: City, key: String, weighed: Dictionary) -> bool:
 		return false
 	GreatFamilies.own_table(city, "quarrels")[key] = city.construction.day
 	var over: String = str(weighed["causes"][0]["over"])
+	GreatFamilies.own_table(city, "over")[key] = over
 	for one: Household in first:
 		for other: Household in second:
 			for pair: Array in [[one, other], [other, one]]:
@@ -155,6 +157,11 @@ static func break_out(city: City, key: String, weighed: Dictionary) -> bool:
 					HouseholdMemory.touch_tie(city, pair[0], pair[1], -EconomyBalance.QUARREL_DEPTH, "The quarrel over %s" % over, 0, "the quarrel over %s" % over)
 	city.settlement.record("quarrel_%s_%d" % [key, city.construction.day], "%s and %s quarrelled over %s" % [TownHalls.capitalize(GreatFamilies.name_line(city, sides[0])), GreatFamilies.name_line(city, sides[1]), over])
 	return true
+
+# ", over the potter's trade", or nothing where the bad blood came from elsewhere.
+static func tell_over(city: City, key: String) -> String:
+	var over: String = str(GreatFamilies.get_table(city, "over").get(key, ""))
+	return "" if over == "" else ", over %s" % over
 
 # --- For the player -----------------------------------------------------------------------------------------
 

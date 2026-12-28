@@ -96,7 +96,9 @@ static func read(city: City) -> Dictionary:
 		count["standing"][clampi(household.ladder_rung, 0, 2)] += 1.0
 		for category: String in household.values:
 			for value: String in household.values[category]:
-				add(count["values"], value, 1)
+				# One it was born to and no longer holds stays in its profile until another takes its place.
+				if HouseholdCharacter.MIGRATED_VALUES.has(value) or HouseholdCharacter.get_strength(household, value) > 0:
+					add(count["values"], value, 1)
 	for quarter: Dictionary in TownQuarters.get_list(city):
 		for livelihood: String in quarter["cohorts"]:
 			var cohort: Dictionary = quarter["cohorts"][livelihood]

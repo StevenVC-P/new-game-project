@@ -82,11 +82,53 @@ static func advance_month(city: City) -> void:
 			if amount > 0.0 and HouseholdCharacter.get_strength(household, lesson["value"]) >= EconomyBalance.LIVED_TEACHES_MOST:
 				continue
 			HouseholdMemory.add_evidence(city, household, lesson["value"], amount, ("Good years under %s" if fortune > 0.0 else "Going hungry under %s") % lesson["by"])
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			teach_cohort(city, quarter, livelihood, lessons)
 	tell(city)
+
+# The same for families counted together in the quarters: of those who hold otherwise, some come over each month. Each keeps
+# as many beliefs as it had, so one comes in place of its opposite, or of what most in the cohort hold of its kind.
+static func teach_cohort(city: City, quarter: Dictionary, livelihood: String, lessons: Array) -> void:
+	var cohort: Dictionary = quarter["cohorts"][livelihood]
+	var families: int = TownQuarters.count_families(cohort)
+	var ill: bool = int(cohort["hungry"]) > 0
+	if families == 0 or not ill and float(cohort["hardship"]) > EconomyBalance.LIVED_QUARTER_WELL * float(families):
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([city.founding_seed, int(city.resources.get("migration_month_index", 0)), int(quarter["id"]), livelihood, "lived"])
+	var held: Dictionary = cohort["values"]
+	for lesson: Dictionary in lessons:
+		var value: String = lesson["value"]
+		var toward: bool = (float(lesson["lean"]) > 0.0) != ill
+		var rate: float = EconomyBalance.LIVED_QUARTER_RATE * absf(float(lesson["lean"])) * (EconomyBalance.LIVED_TURNS if ill else 1.0)
+		var other: String = find_other(held, value, not toward)
+		if other == "" or toward and int(held.get(value, 0)) >= families:
+			continue
+		var from: String = other if toward else value
+		var to: String = value if toward else other
+		var count: int = mini(TownQuarters.draw(rng, int(held.get(from, 0)), rate), families - int(held.get(to, 0)))
+		if count > 0:
+			held[to] = int(held.get(to, 0)) + count
+			held[from] = int(held[from]) - count
+			if int(held[from]) <= 0:
+				held.erase(from)
+
+# What stands against a value: its opposite if anyone holds it (or if it may be come to), else the commonest of its kind.
+static func find_other(held: Dictionary, value: String, may_be_new: bool) -> String:
+	var opposite: String = HouseholdCharacter.get_opposite(value)
+	if opposite != "" and (may_be_new or held.has(opposite)):
+		return opposite
+	var best: String = ""
+	for other: String in CultureValues.CATEGORY_VALUES[CultureValues.get_category_of(value)]:
+		if other != value and int(held.get(other, 0)) > int(held.get(best, 0)):
+			best = other
+	return best
 
 # What more than half the families hold, told once when it comes and once when it goes.
 static func tell(city: City) -> void:
-	if city.households.size() < EconomyBalance.LIVED_TOLD_FROM:
+	var families: int = TownQuarters.get_town_families(city)
+	if families < EconomyBalance.LIVED_TOLD_FROM:
 		return
 	var common: Dictionary = ProductLines.get_table(city, KEY).get_or_add("common", {})
 	var lessons: Dictionary = {}
@@ -94,18 +136,23 @@ static func tell(city: City) -> void:
 		if float(lesson["lean"]) > 0.0:
 			lessons[lesson["value"]] = lesson
 	for value: String in lessons:
-		if not common.has(value) and count_held(city, value) * 2 > city.households.size():
+		if not common.has(value) and count_held(city, value) * 2 > families:
 			common[value] = city.construction.day
 			# What most already held when the town began to live so is no news.
 			if city.construction.day >= EconomyBalance.LIVED_TOLD_AFTER_DAYS:
 				city.settlement.record("belief_%s_%d" % [value, city.construction.day], "Most families had come to hold with \"%s\", living by %s" % [CultureValues.get_display_name(value).to_lower(), lessons[value]["by"]])
 	for value: String in common.keys():
-		if count_held(city, value) * 3 < city.households.size():
+		if count_held(city, value) * 3 < families:
 			common.erase(value)
 			city.settlement.record("belief_lost_%s_%d" % [value, city.construction.day], "Fewer than one family in three still held with \"%s\"" % CultureValues.get_display_name(value).to_lower())
 
+# In the whole town, its quarters with it.
 static func count_held(city: City, value: String) -> int:
-	return city.households.filter(func(household: Household) -> bool: return HouseholdCharacter.get_strength(household, value) > 0).size()
+	var count: int = city.households.filter(func(household: Household) -> bool: return HouseholdCharacter.get_strength(household, value) > 0).size()
+	for quarter: Dictionary in TownQuarters.get_list(city):
+		for livelihood: String in quarter["cohorts"]:
+			count += int((quarter["cohorts"][livelihood]["values"] as Dictionary).get(value, 0))
+	return count
 
 # What couples who found a home and people who come here lean to (CultureValues.inherit_profile's counts), after TownHalls.lean.
 static func lean(city: City, counts: Dictionary) -> Dictionary:
@@ -128,7 +175,7 @@ static func get_blocks(city: City) -> Array:
 		return []
 	var lines: Array = []
 	for lesson: Dictionary in lessons.slice(0, 5):
-		lines.append("%s \"%s\", by %s. %d of %d families hold with it." % ["For" if float(lesson["lean"]) > 0.0 else "Against", CultureValues.get_display_name(lesson["value"]).to_lower(), lesson["by"], count_held(city, lesson["value"]), city.households.size()])
+		lines.append("%s \"%s\", by %s. %d of %d families hold with it." % ["For" if float(lesson["lean"]) > 0.0 else "Against", CultureValues.get_display_name(lesson["value"]).to_lower(), lesson["by"], count_held(city, lesson["value"]), TownQuarters.get_town_families(city)])
 	var well: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) > 0.0).size()
 	var ill: int = city.households.filter(func(h: Household) -> bool: return get_fortune(h) < 0.0).size()
 	return [{"kind": "card", "title": "What the town's ways teach", "tag": "%d learning%s" % [well, ", %d turning away" % ill if ill > 0 else ""], "lines": lines, "buttons": [], "columns": 1,

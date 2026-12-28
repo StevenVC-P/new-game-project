@@ -11,7 +11,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_what_teaches", "test_good_years", "test_hungry_years", "test_a_broken_word", "test_no_family_is_made_a_zealot", "test_newcomers_lean", "test_it_is_told", "test_the_card", "test_saves_and_off"]:
+	for test: String in ["test_what_teaches", "test_good_years", "test_hungry_years", "test_a_broken_word", "test_no_family_is_made_a_zealot", "test_newcomers_lean", "test_beliefs_count", "test_the_quarters", "test_it_is_told", "test_the_card", "test_saves_and_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Lived by validation failed: %d failure(s)" % failure_count)
@@ -106,6 +106,41 @@ func test_no_family_is_made_a_zealot() -> bool:
 func test_newcomers_lean() -> bool:
 	var leaning: Dictionary = LivedBy.lean(town(), {"sharing": 1, "acquisitive": 1})
 	_check(int(leaning["sharing"]) > 1 and int(leaning["acquisitive"]) == 0, "people who come lean to what the town lives by: %s" % leaning)
+	return true
+
+func test_beliefs_count() -> bool:
+	var city: City = town()
+	var family: Household = city.households[0]
+	family.set_values({CultureValues.CATEGORY_CALLING: ["soil"], "wealth": ["acquisitive"]} as Dictionary)
+	var kind: String = CultureValues.get_category_of("sharing")
+	_check(kind == CultureValues.get_category_of("acquisitive"), "the two are of one kind")
+	family.set_values({CultureValues.CATEGORY_CALLING: ["soil"], kind: ["acquisitive"]} as Dictionary)
+	live(city, 150)
+	_check(family.values[kind].has("sharing") and not family.values[kind].has("acquisitive"), "what a family comes to believe is what it is known by, and takes the place of the opposite: %s" % family.values)
+	_check(int(TownDemographics.read(city)["values"].get("sharing", 0)) >= 1, "and the town's count of beliefs has it")
+	_check(family.values[CultureValues.CATEGORY_CALLING] == ["soil"], "its calling is its own")
+	var bare: City = town()
+	bare.remove_meta(LivedBy.PART)
+	HouseholdMemory.add_evidence(bare, bare.households[0], "sharing", 10.0, "a test")
+	_check(bare.households[0].values.is_empty(), "without the part profiles stay as they were")
+	return true
+
+func test_the_quarters() -> bool:
+	for hungry: int in [0, 1]:
+		var city: City = town()
+		var cohort: Dictionary = TownQuarters.make_cohort()
+		cohort["stages"][0][0] = 200
+		cohort["values"] = {"sharing": 60, "acquisitive": 60, "thrifty": 80}
+		cohort["hungry"] = hungry
+		var quarter: Dictionary = {"id": 1, "cohorts": {"farm": cohort}}
+		_check(TownQuarters.count_families(cohort) == 200, "two hundred families")
+		for month: int in range(36):
+			city.resources["migration_month_index"] = month
+			LivedBy.teach_cohort(city, quarter, "farm", LivedBy.get_lessons(city))
+		var held: Dictionary = cohort["values"]
+		var more: bool = int(held.get("sharing", 0)) > int(held.get("acquisitive", 0))
+		_check(more == (hungry == 0), "%s families under a bread law: %s" % ["hungry" if hungry == 1 else "fed", held])
+		_check(held.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0) == 200 and held.values().all(func(count: int) -> bool: return count > 0 and count <= 200), "each keeps as many beliefs as it had")
 	return true
 
 func test_it_is_told() -> bool:

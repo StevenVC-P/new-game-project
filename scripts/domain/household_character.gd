@@ -171,6 +171,34 @@ static func get_opposite(value_id: String) -> String:
 static func set_strength(household: Household, value_id: String, strength: int) -> void:
 	household.value_strengths[value_id] = clampi(strength, 0, 3)
 
+# Life has brought a value to be held or let go of (HouseholdMemory.add_evidence): the family's profile follows, which is
+# what its work, its children, its neighbours and the town's count of beliefs go by. Until 2026-12-28 it stayed as it was at
+# birth, so nothing a family learned showed anywhere. A category keeps one or two values: a new one takes the place of its
+# opposite, else of the weaker of two, and the last one left stays until another comes. No one's calling changes.
+static func settle_profile(household: Household, value_id: String) -> void:
+	var category: String = CultureValues.get_category_of(value_id)
+	if category == "" or category == CultureValues.CATEGORY_CALLING or MIGRATED_VALUES.has(value_id) or not household.values.has(category):
+		return
+	var held: Array = (household.values[category] as Array).duplicate()
+	if get_strength(household, value_id) > 0 and not held.has(value_id):
+		held = held.filter(func(other: String) -> bool: return get_strength(household, other) > 0 and not CultureValues.values_conflict(other, value_id))
+		while held.size() >= CultureValues.MAX_VALUES_PER_CATEGORY:
+			var weakest: String = held[0]
+			for other: String in held:
+				if get_strength(household, other) <= get_strength(household, weakest):
+					weakest = other
+			held.erase(weakest)
+		held.append(value_id)
+	elif get_strength(household, value_id) == 0 and held.has(value_id) and held.size() > 1:
+		held.erase(value_id)
+	else:
+		return
+	var typed: Array[String] = []
+	typed.assign(held)
+	var profile: Dictionary = household.values.duplicate()
+	profile[category] = typed
+	household.set_values(profile)
+
 # Every value the household holds at any strength: catalog values (but not the ones that moved to
 # personality) and conduct values.
 static func get_held_values(household: Household) -> Array[String]:
