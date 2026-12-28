@@ -91,6 +91,8 @@ var walkers: PackedFloat32Array = PackedFloat32Array()
 var masks: Dictionary = {}
 # Where the great works stand (GreatWorkSites): sites, the line of the walls in half tiles, its gaps over water, gates.
 var works: Array[Dictionary] = []
+# Where a road goes over a river, bank to bank: {"at", "to"} in tiles. The people who opened the quarter laid timber over it.
+var crossings: Array[Dictionary] = []
 var wall: PackedVector2Array = PackedVector2Array()
 var wall_open: PackedByteArray = PackedByteArray()
 var gates: PackedVector2Array = PackedVector2Array()
@@ -333,6 +335,9 @@ func stand(cell: int, point: Vector2, across: float) -> void:
 	rows[row].append_array(PackedFloat32Array([cell, point.x, point.y, across]))
 	sprite_count += 1
 
+# The widest water a road crosses on timber, in tiles. Over a wider one people go by boat.
+const CROSSING_LONGEST: float = 14.0
+
 # The way in, from the core or the quarter it was opened beyond.
 func lay_road(index: int) -> PackedVector2Array:
 	var from: Vector2 = centers[index]
@@ -354,7 +359,22 @@ func lay_road(index: int) -> PackedVector2Array:
 		var y: int = floori(point.y) - origin.y
 		if x >= 0 and y >= 0 and x < size.x and y < size.y and not is_in_core(point, 0.0) and flag_at(point) & WATER == 0:
 			roads[y * size.x + x] = 1
+	find_crossings(line)
 	return line
+
+func find_crossings(line: PackedVector2Array) -> void:
+	var bank: int = -1
+	for step: int in line.size():
+		if flag_at(line[step]) & WATER != 0:
+			continue
+		if bank >= 0 and step > bank + 1:
+			var at: Vector2 = line[bank]
+			var to: Vector2 = line[step]
+			var is_shown: bool = is_on_land_shown(at) and is_on_land_shown(to) and not is_in_core(at, 0.0) and not is_in_core(to, 0.0)
+			# Two roads that meet at the river share the bridge.
+			if is_shown and at.distance_to(to) <= CROSSING_LONGEST and not crossings.any(func(other: Dictionary) -> bool: return minf(at.distance_to(other["at"]) + to.distance_to(other["to"]), at.distance_to(other["to"]) + to.distance_to(other["at"])) < 5.0):
+				crossings.append({"at": at, "to": to})
+		bank = step
 
 # One street, walked until it meets another, the water, the rock or a neighbour's ground.
 func walk(index: int, from: Vector2, heading: float, is_ring: bool, salt: int) -> PackedVector2Array:

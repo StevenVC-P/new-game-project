@@ -685,7 +685,7 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 		# The outside spouse brings the region's culture.
 		parent_profiles.append(CultureValuesScript.inherit_profile([], rng, HouseholdMigrationScript.get_regional_value_counts(self)))
 	GreatFamilies.on_wedding(self, household, partner)
-	new_household.set_values(CultureValuesScript.inherit_profile(parent_profiles, make_values_rng(new_household, "inherit"), TownHalls.lean(self, get_settlement_value_counts())))
+	new_household.set_values(CultureValuesScript.inherit_profile(parent_profiles, make_values_rng(new_household, "inherit"), LivedBy.lean(self, TownHalls.lean(self, get_settlement_value_counts()))))
 
 	new_household.succession_pressure = 0
 	new_household.move_to_house(house_id)
@@ -1177,7 +1177,8 @@ func get_day_parts() -> Array:
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
 
-# The end of the day, one town after another: who keeps the town may deal with the others and with crowns.
+# The end of the day: who keeps the town decides. What they settle with the other towns and with crowns is written in this
+# town only, and carried out when the month turns, so this too is lived abreast.
 func get_last_parts() -> Array:
 	return [TownSteward.get_day_parts.bind(self), close_day]
 

@@ -184,7 +184,7 @@ static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Cal
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return []
 	var style: Dictionary = keep_word(city, own_style)
-	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, meet_the_weather, hear_the_families, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, meet_the_weather, hear_the_families, settle_feuds, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
 	if day % 28 == 0:
 		parts.append(trade)
 	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
@@ -454,6 +454,32 @@ static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> v
 	TownWeather.act(city, {"do": str(style.get("failing", TownWeather.LEAVE))})
 	if not TownWeather.can_answer(city):
 		note.call("weather_" + str(city.weather["answer"]))
+
+# What a feud between great families brings a ruler to do: one who holds with law and rank rules for the family with more
+# homes, one who holds with sharing pays for a feast if the store can bear it, and the rest leave families to themselves.
+const FEUD_JUDGES: Dictionary = {"hierarchical": 1.0, "lawful": 1.0, "deferential": 0.5}
+const FEUD_FEASTS: Dictionary = {"communal_labor": 1.0, "common_stores": 0.5, "sharing": 1.0, "charitable": 1.0, "festive": 1.0, "peaceable": 1.0}
+
+static func settle_feuds(city: City, style: Dictionary, note: Callable) -> void:
+	if GreatFamilies.get_cards(city).is_empty():
+		return
+	var judges: float = will(style.get("beliefs", {}), FEUD_JUDGES)
+	var feasts: float = will(style.get("beliefs", {}), FEUD_FEASTS)
+	for key: String in GreatFamilies.get_table(city, "feuds").keys():
+		var feud: Dictionary = GreatFamilies.get_table(city, "feuds")[key]
+		if feud.has("left") or int(feud["feast"]) >= 0:
+			continue
+		var sides: Array = GreatFamilies.get_sides(key)
+		var larger: int = sides[0] if GreatFamilies.get_homes(city, sides[0]).size() >= GreatFamilies.get_homes(city, sides[1]).size() else sides[1]
+		if feasts > 0.0 and feasts >= judges and GreatFamilies.can_feast(city, key) and get_food_days(city) > float(style["food_days"]) * 0.5:
+			GreatFamilies.answer(city, {"feud": key, "feast": true})
+			note.call("feud_feast")
+		elif judges > 0.0:
+			GreatFamilies.answer(city, {"feud": key, "judge": larger})
+			note.call("feud_judged")
+		else:
+			GreatFamilies.answer(city, {"feud": key, "leave": true})
+			note.call("feud_left")
 
 # Who owns the workshops (TownTenure): what is held in common is the town's where an office rules, the neighbours' where
 # families do.

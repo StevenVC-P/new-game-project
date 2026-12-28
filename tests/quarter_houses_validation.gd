@@ -98,6 +98,8 @@ func check_kin() -> void:
 	QuarterHouses.add_kin(town, line, int(quarter["id"]), 39)
 	GreatFamilies.advance_month(town)
 	check(GreatFamilies.get_known(town).has(line), "homes in the quarters count to a line's greatness")
+	check(not str(GreatFamilies.get_card(town, line)["tag"]).contains("quarters"), "a small place isn't said to have quarters")
+	town.settlement.stage = SettlementStage.TOWN
 	check(str(GreatFamilies.get_card(town, line)["tag"]).contains("40 of them in the quarters"), "and its card says where they are: %s" % GreatFamilies.get_card(town, line)["tag"])
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 4

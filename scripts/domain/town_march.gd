@@ -214,21 +214,22 @@ static func describe_camp(city: City) -> String:
 		return "%d %s, %d day%s off, on %s." % [camp["strength"], EconomyBalance.BATTLE_BANDS[camp["kind"]]["name"], camp["days"], "" if int(camp["days"]) == 1 else "s", EconomyBalance.BATTLE_GROUND[camp["ground"]]["name"]]
 	return "%s, somewhere within a few days' walk." % ("A handful of raiders" if int(camp["strength"]) <= 3 else "A good many raiders")
 
-static var _forecast: Dictionary = {}
+const FORECAST: String = "march_forecast"
 
 # How often a company would win, 0-1 (as TownBattle.get_forecast).
 static func get_forecast(city: City, ids: Array[int]) -> float:
 	var key: Array = [city.get_instance_id(), city.construction.day, ids.size(), city.defense.camp.duplicate(true), TownArms.get_held(city) if ProductLines.is_on(city) else {}, city.defense.pays]
-	if _forecast.get(ids.size(), {}).get("key", []) == key:
-		return float(_forecast[ids.size()]["odds"])
+	var known: Dictionary = city._notes.get_or_add(FORECAST, {})
+	if known.get(ids.size(), {}).get("key", []) == key:
+		return float(known[ids.size()]["odds"])
 	var company: Dictionary = make_company(city, ids, city.defense.pays and NationCoin.is_on(city))
 	var won: int = 0
 	for index in range(EconomyBalance.BATTLE_FORECAST):
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = hash([index, "forecast"])
 		won += 0 if bool(TownBattle.fight(company.duplicate(true), make_camp(city), 0, city.defense.camp["ground"], rng)["won"]) else 1
-	_forecast[ids.size()] = {"key": key, "odds": float(won) / float(EconomyBalance.BATTLE_FORECAST)}
-	return float(_forecast[ids.size()]["odds"])
+	known[ids.size()] = {"key": key, "odds": float(won) / float(EconomyBalance.BATTLE_FORECAST)}
+	return float(known[ids.size()]["odds"])
 
 static func describe_odds(odds: float) -> String:
 	return "would almost surely win" if odds >= 0.9 else ("would likely win" if odds >= 0.65 else ("could win or lose" if odds >= 0.35 else ("would likely lose" if odds >= 0.1 else "would almost surely lose")))

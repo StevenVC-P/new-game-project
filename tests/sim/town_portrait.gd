@@ -8,7 +8,7 @@ extends RefCounted
 const MAIN_EVENT: float = 5.0
 # What an event was, where one kind covers several: a hall for the dead isn't a hall for song, nor a drought a flood. Told by
 # the part of its key that isn't a number, or by its words, where those name no one.
-const TOLD_BY_KEY: Array[String] = ["hall_", "hall_closed_", "hall_age_", "work_done_", "law_", "law_struck_", "law_keeper_", "tradition_", "charter_known_", "right_", "way_old_", "way_gone_"]
+const TOLD_BY_KEY: Array[String] = ["hall_", "hall_closed_", "hall_age_", "work_done_", "law_", "law_struck_", "law_keeper_", "tradition_", "charter_known_", "right_", "way_old_", "way_gone_", "belief_", "belief_lost_"]
 const TOLD_BY_WORDS: Array[String] = ["weather_", "tenure_", "tenure_limit_", "stalls_", "mood_", "demand_", "honours_"]
 
 static func read(towns: Array[City]) -> Dictionary:
@@ -56,6 +56,8 @@ static func read(towns: Array[City]) -> Dictionary:
 static func get_detail(kind: String, entry: Dictionary) -> String:
 	if kind == "way_":
 		return ":" + str(entry["text"]).get_slice(", for ", 1)
+	if kind == "feud_":
+		return ":" + str(entry["text"]).get_slice(", over ", 1)
 	if TOLD_BY_WORDS.has(kind):
 		return ":" + str(entry["text"])
 	if TOLD_BY_KEY.has(kind):

@@ -437,15 +437,17 @@ static func name_cohort(cohort: Dictionary) -> String:
 # How often the town would hold against the band on the road, 0-1, with this militia: the same fight, fought many
 # times over from seeds of its own, so that it tells nothing of the luck to come. Kept until something changes,
 # as the pages ask again and again.
-static var _forecast: Dictionary = {}
+const FORECAST: String = "battle_forecast"
 
 static func get_forecast(city: City, called: Array[int]) -> float:
 	var paid: bool = city.defense.pays and NationCoin.is_on(city)
 	var key: Array = [city.get_instance_id(), city.construction.day, city.defense.raid_strength, city.defense.get_kind(), called.duplicate(), city.defense.get_keepers(), RealmGuard.get_guests(city).size(), paid, TownArms.get_held(city) if ProductLines.is_on(city) else {}]
-	if _forecast.get("key", []) == key:
-		return float(_forecast["odds"])
-	_forecast = {"key": key, "odds": count_wins(city, make_guard(city, called, paid), city.defense.raid_strength, city.defense.get_kind())}
-	return float(_forecast["odds"])
+	var known: Dictionary = city._notes.get(FORECAST, {})
+	if known.get("key", []) == key:
+		return float(known["odds"])
+	known = {"key": key, "odds": count_wins(city, make_guard(city, called, paid), city.defense.raid_strength, city.defense.get_kind())}
+	city._notes[FORECAST] = known
+	return float(known["odds"])
 
 # The part of so many fights in the head that this guard wins against such a band.
 static func count_wins(city: City, guard: Dictionary, strength: int, kind: String) -> float:

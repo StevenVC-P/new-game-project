@@ -134,8 +134,10 @@ var day_runner: DayRunner = DayRunner.new()
 var days_owed: int = 0
 # What a frame gives to the day, and what it gives when the days fall behind; past the most owed, time runs slower instead.
 const DAY_MS_A_FRAME: float = 8.0
-const DAY_MS_WHEN_BEHIND: float = 16.0
-const MOST_DAYS_OWED: int = 3
+const DAY_MS_WHEN_BEHIND: float = 28.0
+# Enough to make up a month's end in a great realm over the lighter days after it. No more than the speed asks for, so a
+# game slowed down to be watched doesn't first rush through what it owed.
+const MOST_DAYS_OWED: int = 10
 var building_placement: BuildingPlacement = BuildingPlacement.new(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, WOODCUTTER_TREE_RADIUS)
 var city_building_overlay: CityBuildingOverlay = CityBuildingOverlay.new(CITY_TILE_SIZE, TOP_BAR_HEIGHT, CITY_MAP_WIDTH, CITY_MAP_HEIGHT)
 
@@ -934,7 +936,7 @@ func _process(_delta: float):
 	# No day passes before there is a town to live it: a player reading the map lost the best of the first spring.
 	var days_passed: int = simulation_clock.advance_realtime(_delta)
 	if has_player_city():
-		days_owed = mini(days_owed + days_passed, MOST_DAYS_OWED)
+		days_owed = mini(days_owed + days_passed, clampi(roundi(simulation_clock.get_speed_multiplier()), 1, MOST_DAYS_OWED))
 	if simulation_clock.is_paused and day_runner.is_idle():
 		days_owed = 0
 	var began: int = Time.get_ticks_usec()
@@ -2276,9 +2278,7 @@ func finish_day_before(event: InputEvent) -> void:
 func begin_day() -> void:
 	# The month's turn and the season's, if today begins one, come first (on_calendar_month_changed).
 	world_calendar.advance_day()
-	day_runner.add_abreast(cities.map(func(city: City) -> Array: return [open_town_day.bind(city)]))
-	for city: City in cities:
-		day_runner.add([end_town_day.bind(city)])
+	day_runner.add_abreast(cities.map(func(city: City) -> Array: return [open_town_day.bind(city), end_town_day.bind(city)]))
 	day_runner.add([close_world_day])
 	if _save_is_due:
 		_save_is_due = false

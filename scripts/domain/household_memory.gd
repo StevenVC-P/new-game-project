@@ -251,10 +251,14 @@ static func add_evidence(city: City, household: Household, value_id: String, amo
 	if evidence >= EVIDENCE_TO_CHANGE and may_change and strength < 3:
 		HouseholdCharacter.set_strength(household, value_id, strength + 1)
 		note_change(city, household, value_id, true, because)
+		if LivedBy.is_on(city):
+			HouseholdCharacter.settle_profile(household, value_id)
 		evidence = 0.0
 	elif evidence <= -EVIDENCE_TO_CHANGE and may_change and strength > 0:
 		HouseholdCharacter.set_strength(household, value_id, strength - 1)
 		note_change(city, household, value_id, false, because)
+		if LivedBy.is_on(city):
+			HouseholdCharacter.settle_profile(household, value_id)
 		evidence = 0.0
 	household.value_evidence[value_id] = clampf(evidence, -EVIDENCE_TO_CHANGE * 2.0, EVIDENCE_TO_CHANGE * 2.0)
 

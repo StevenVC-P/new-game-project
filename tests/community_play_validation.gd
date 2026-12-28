@@ -151,6 +151,7 @@ func test_reading_a_familys_reasons(main: Node2D, city: City) -> void:
 # funds no family's improvement; opening the stores again ends the warning.
 func test_answering_a_warning(main: Node2D, city: City) -> void:
 	main.show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
+	main.town_sidebar.expand_all(true)
 	await _settle()
 	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "set_store_rule" and a.get("rule") == TownInfluence.RULE_PRIORITIES), "the Community page offers 'priorities first'")
 	var warning: Callable = func() -> bool: return SidebarCommunityPage.build({"city": city}).any(func(b: Dictionary) -> bool: return str(b.get("title", "")) == "Before you lean on it" and (b["lines"] as Array).any(func(line: String) -> bool: return line.begins_with("No family's improvement will be funded")))

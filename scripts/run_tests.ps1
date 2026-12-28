@@ -69,6 +69,9 @@ while ($Queue.Count -gt 0 -or $Running.Count -gt 0) {
 			$Status = "TIMEOUT"
 		} elseif ($Run.process.ExitCode -ne 0) {
 			$Status = "FAIL"
+		} elseif (Select-String -LiteralPath "$($Run.log).err" -Pattern "^SCRIPT ERROR" -Quiet) {
+			# A script error ends the function it is in and nothing else, so a test can pass over one.
+			$Status = "ERRORS"
 		}
 		if ($Status -ne "PASS" -and $Run.attempt -eq 1 -and $Flaky -contains $Run.test.Name) {
 			$Queue.Enqueue(@{ test = $Run.test; attempt = 2 })

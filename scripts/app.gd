@@ -51,6 +51,10 @@ func _ready() -> void:
 		check.app = self
 		add_child(check)
 
+# However the game is closed: a save still being written on its thread when the engine shuts down ends in a crash.
+func _exit_tree() -> void:
+	store.wait()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit()

@@ -22,4 +22,6 @@ Run from the worktree being committed, not the owner's main folder unless that i
 
 4. **Report** in this form: validation result; `N of M tests pass`; each failure with its cause and whether it is pre-existing (with the proof); any balance check run or still owed.
 
-Passing the gate allows a commit on the feature or sprint branch. It does not by itself allow a merge into `develop` or `main`: see `AGENTS.md`, Branches and Commits.
+Passing the gate allows a commit on the feature or sprint branch. A full green gate also allows the merge into `develop`; `main` waits for the owner (`AGENTS.md`, Branches and Commits).
+
+**After a merge into `develop`, run an import pass in the main folder** (`& (Get-Content .godot-exe).Trim() --headless --path . --import`). The owner plays from there, and until it is run the game doesn't know any class the merge added and won't start outside the editor.

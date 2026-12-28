@@ -20,7 +20,7 @@ const YEARS_MOST: int = 8
 const WEIGHTS: Dictionary = {
 	"nation_": 10.0, "taken": 9.0, "fell_": 9.0, "crown_marriage_": 9.0, "realm_lost_": 9.0, "daughter_": 9.0, "charter_known_": 8.0,
 	"charter_struck_": 8.0, "charter_resworn_": 7.0, "charter_added_": 7.0, "fever_": 8.0, "held_": 8.0, "risen_": 8.0, "rising_crushed_": 8.0,
-	"nation_crushed_": 9.0, "feud_wedding_": 8.0, "great_": 7.5, "stage_": 7.0, "fire_": 7.0, "fallen_": 7.0, "feud_": 6.5, "feud_over_": 6.0,
+	"nation_crushed_": 9.0, "feud_wedding_": 8.0, "great_": 7.5, "stage_": 7.0, "fire_": 7.0, "fallen_": 7.0, "feud_": 6.5, "feud_over_": 6.0, "quarrel_": 4.5, "belief_": 7.0, "belief_lost_": 6.5,
 	"way_old_": 6.0, "way_lost_": 6.0, "treaty_": 6.0, "broke_word_": 7.0, "refused_summons_": 7.0, "camp_burned_": 6.5, "seized_": 6.5,
 	"death_": 6.0, "battle_death_": 6.5, "quarter_": 5.5, "law_struck_": 5.0, "say_": 7.0, "ties_": 8.0, "met_": 5.0, "bars_": 7.5, "bars_broken_": 8.0, "bars_fed_": 6.0, "seats_taken_": 9.0, "bread_": 6.5, "law_": 5.0, "tradition_": 5.0, "tradition_lost_": 5.0, "hall_age_": 5.0,
 	"first_trade": 5.0, "first_wagon_train": 5.0, "new_family": 5.5, "winter": 5.0, "steward_": 4.0, "weather_": 5.0, "rose_": 9.0, "master_": 4.5,

@@ -10,8 +10,9 @@ extends RefCounted
 # what comes after waiting for them all. Whoever runs the day waits too, so nothing is ever read half done, and a slice of
 # a frame does as many towns' work as there are cores to share it.
 
-# Towns lived at once. A few cores are left for drawing, sound and whatever else the machine is doing.
-const MOST_ABREAST: int = 6
+# Towns lived at once: half the machine's threads, which leaves room for drawing, sound and whatever else it is doing, and
+# never more than six. Twelve were slower than one after another on a busy machine (2026-12-28).
+static var most_abreast: int = clampi(OS.get_processor_count() / 2, 2, 6)
 
 # Parts, and between them lists of runners to be lived abreast.
 var waiting: Array = []
@@ -58,14 +59,16 @@ static var in_turn: bool = false
 
 static func run_abreast(runners: Array, until_usec: int) -> void:
 	var busy: Array = runners.filter(func(runner: DayRunner) -> bool: return not runner.is_idle())
-	if busy.size() < 2 or in_turn or noting:
-		for runner: DayRunner in busy:
-			runner.run(until_usec)
-			if until_usec >= 0 and Time.get_ticks_usec() >= until_usec:
-				return
+	if busy.is_empty():
 		return
 	fill_tables()
-	var task: int = WorkerThreadPool.add_group_task(func(index: int) -> void: (busy[index] as DayRunner).run(until_usec), busy.size(), mini(busy.size(), MOST_ABREAST), true, "towns live their day")
+	# On a worker even when it's one town, or one after another: on Windows, Godot's pow() and exp() round the last digit
+	# differently on the main thread (2026-12-28), and a town mustn't depend on which of them happened to live its day.
+	# The first town always gets on; the others don't begin a step once the time is up, or forty towns would each add one.
+	var live: Callable = func(index: int) -> void:
+		if index == 0 or until_usec < 0 or Time.get_ticks_usec() < until_usec:
+			(busy[index] as DayRunner).run(until_usec)
+	var task: int = WorkerThreadPool.add_group_task(live, busy.size(), 1 if in_turn or noting else mini(busy.size(), most_abreast), true, "towns live their day")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 
 # What every town looks up and no town changes, worked out before the first of them asks on a thread.

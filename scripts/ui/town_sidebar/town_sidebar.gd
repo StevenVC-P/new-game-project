@@ -44,6 +44,8 @@ var painter: SidebarPainter = SidebarPainter.new()
 var tab: String = TAB_OVERVIEW
 var scroll_by_tab: Dictionary = {}
 var expanded: Dictionary = {}
+# {expander: the folded part of the page it is in} (SidebarPainter.fold).
+var part_of: Dictionary = {}
 var focused_household_id: int = -1
 var context: Dictionary = {}
 var footer_blocks: Array = []
@@ -158,7 +160,20 @@ func scroll_to(y: float) -> void:
 	scroll_by_tab[tab] = y
 	clamp_scroll()
 
+# Opens the folded part of the page an expander is in, and goes to it.
+func reveal(id: String) -> void:
+	rebuild()
+	if part_of.has(id):
+		expanded[part_of[id]["id"]] = true
+		rebuild()
+		scroll_to_heading(str(part_of[id]["title"]))
+	dirty = true
+
 func scroll_to_heading(heading: String) -> void:
+	# It may be folded away.
+	if expander_ids.has("%s_%s" % [tab, heading]) and not expanded.get("%s_%s" % [tab, heading], false):
+		expanded["%s_%s" % [tab, heading]] = true
+		rebuild()
 	for prim: Dictionary in prims:
 		if str(prim["p"]) == "text" and str(prim["text"]) == heading.to_upper():
 			scroll_to((prim["pos"] as Vector2).y - HEADER_HEIGHT - 26.0)
@@ -256,7 +271,10 @@ func lay_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))
+	if tab == TAB_COMMUNITY:
+		blocks = SP.fold(blocks, tab)
 	expander_ids.clear()
+	part_of.clear()
 	collect_expanders(blocks)
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
@@ -275,11 +293,13 @@ func get_focus_strip(city: City, household: Household) -> Dictionary:
 		{"text": "Deselect", "action": {"action": "focus_household", "household": household.id}},
 	]}
 
-func collect_expanders(blocks: Array) -> void:
+func collect_expanders(blocks: Array, part: Dictionary = {}) -> void:
 	for block: Dictionary in blocks:
-		if str(block.get("kind", "")) == "expander":
+		if str(block.get("kind", "")) in ["expander", "section"]:
 			expander_ids.append(str(block["id"]))
-			collect_expanders(block["blocks"])
+			if not part.is_empty():
+				part_of[str(block["id"])] = part
+			collect_expanders(block["blocks"], block if block["kind"] == "section" else part)
 
 func layout_footer() -> void:
 	footer_prims = []
