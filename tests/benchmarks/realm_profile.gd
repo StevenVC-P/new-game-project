@@ -5,6 +5,8 @@ extends SceneTree
 # --parts on the campaign itself says which part of the day to look in.
 #   --from=<file.save>
 #   --days=30   plays that many days instead, for Godot's own profiler (scripts/dev/profile.ps1)
+#   --parts     with --days, what each part of the longest day took, in ms, and what it takes on a middling day
+#   --abreast=6 with --days, so many towns at once instead of one after another, and the days' middle and worst
 
 func _init() -> void:
 	call_deferred("run")
@@ -12,11 +14,15 @@ func _init() -> void:
 func run() -> void:
 	var path: String = ""
 	var days: int = 0
+	var abreast: int = 0
+	var parts: bool = OS.get_cmdline_user_args().has("--parts")
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--from="):
 			path = argument.get_slice("=", 1)
 		elif argument.begins_with("--days="):
 			days = int(argument.get_slice("=", 1))
+		elif argument.begins_with("--abreast="):
+			abreast = int(argument.get_slice("=", 1))
 	var state: Dictionary = SaveStore.new().read_state(path) if path.ends_with(".save") else bytes_to_var(FileAccess.get_file_as_bytes(path))
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.world_seed = int(state["world_seed"])
@@ -27,11 +33,38 @@ func run() -> void:
 	for _day in range(3):
 		main.run_simulation_day()
 	if days > 0:
-		DayRunner.in_turn = true
-		var began: int = Time.get_ticks_msec()
+		DayRunner.in_turn = abreast == 0
+		DayRunner.most_abreast = maxi(1, abreast)
+		var took: Array[float] = []
+		var longest: Dictionary = {}
+		var ordinary: Dictionary = {}
 		for _day in range(days):
+			DayRunner.noting = parts
+			DayRunner.total.clear()
+			var began: int = Time.get_ticks_usec()
 			main.run_simulation_day()
-		print("[P] %d days, %.0f ms a day" % [days, float(Time.get_ticks_msec() - began) / days])
+			took.append((Time.get_ticks_usec() - began) / 1000.0)
+			if took[-1] >= (took.max() as float):
+				longest = DayRunner.total.duplicate()
+			for named: String in DayRunner.total:
+				ordinary.get_or_add(named, []).append(DayRunner.total[named])
+		var whole: float = took.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0)
+		took.sort()
+		print("[P] %d days, %.0f ms a day; the middle one %.0f, the worst %.0f; %d towns at once" % [days, whole / days, took[days / 2], took[-1], maxi(1, abreast)])
+		# The same whatever was made cheaper, or it changed more than its cost.
+		print("[P] towns end as %s" % "".join(main.cities.map(func(city: City) -> String: return var_to_bytes(GameState.capture_city(city)).hex_encode().md5_text())).md5_text())
+		if parts:
+			var names: Array = longest.keys()
+			names.sort_custom(func(a: String, b: String) -> bool: return longest[a] > longest[b])
+			for named: String in names.slice(0, 30):
+				print("[P]   %7.0f  %s" % [longest[named], named])
+			for named: String in ordinary:
+				(ordinary[named] as Array).resize(days)
+				ordinary[named] = (ordinary[named] as Array).map(func(one: Variant) -> float: return 0.0 if one == null else float(one))
+				(ordinary[named] as Array).sort()
+			names.sort_custom(func(a: String, b: String) -> bool: return ordinary[a][days / 2] > ordinary[b][days / 2])
+			for named: String in names.slice(0, 25):
+				print("[P] ordinary %5.0f  %s" % [ordinary[named][days / 2], named])
 		quit()
 		return
 	for town: City in main.cities:

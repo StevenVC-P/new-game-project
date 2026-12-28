@@ -64,18 +64,34 @@ static func get_coming(city: City, good: String) -> int:
 		coming += int((cart["goods"] as Dictionary).get(good, 0))
 	return coming
 
-static func get_lack(city: City, good: String) -> int:
-	return maxi(0, floori(get_wanted(city, good)) - int(city.resources.get(good, 0)) - get_coming(city, good))
+# What a town wants of a good, from `wants` where it is there (list_lacks).
+static func read_wanted(city: City, good: String, wants: Dictionary) -> float:
+	var known: Variant = (wants.get(city, {}) as Dictionary).get(good)
+	return get_wanted(city, good) if known == null else float(known)
 
-static func get_spare(city: City, good: String) -> int:
-	return maxi(0, mini(TownLedger.get_community(city, good), int(city.resources.get(good, 0)) - ceili(get_wanted(city, good) * EconomyBalance.SISTER_KEEPS)))
+static func get_lack(city: City, good: String, wants: Dictionary = {}) -> int:
+	return maxi(0, floori(read_wanted(city, good, wants)) - int(city.resources.get(good, 0)) - get_coming(city, good))
+
+static func get_spare(city: City, good: String, wants: Dictionary = {}) -> int:
+	# Most towns hold nothing in common of most goods.
+	var held: int = TownLedger.get_community(city, good)
+	return 0 if held <= 0 else maxi(0, mini(held, int(city.resources.get(good, 0)) - ceili(read_wanted(city, good, wants) * EconomyBalance.SISTER_KEEPS)))
+
+static func fill_wants(city: City, wants: Dictionary) -> void:
+	if wants.has(city):
+		return
+	wants[city] = {}
+	for good: String in get_goods(city):
+		wants[city][good] = get_wanted(city, good)
 
 # The goods a town is shortest of, the staples before the rest, by how little of what it wants it has.
-static func list_lacks(city: City) -> Array[String]:
+# `wants` keeps what the towns want of each good ({city: {good: amount}}) while carts go round: that doesn't change with them.
+static func list_lacks(city: City, wants: Dictionary = {}) -> Array[String]:
 	var goods: Array[String] = []
 	var fill: Dictionary = {}
-	for good: String in get_goods(city):
-		var wanted: float = get_wanted(city, good)
+	fill_wants(city, wants)
+	for good: String in wants[city]:
+		var wanted: float = wants[city][good]
 		var lack: float = maxf(0.0, floorf(wanted) - float(int(city.resources.get(good, 0)) + get_coming(city, good)))
 		if lack >= maxf(1.0, wanted * EconomyBalance.SISTER_LACKS_FROM):
 			goods.append(good)
@@ -96,21 +112,28 @@ static func get_month_parts(places: Array[Dictionary], month: int) -> Array:
 	if places.size() < 2:
 		return []
 	var lacks: Dictionary = {}
+	# What each lacks as the carts go round: worked out anew only once a cart has changed it.
+	var short: Dictionary = {}
+	var wants: Dictionary = {}
 	var parts: Array = DayRunner.each(towns, func(place: Dictionary) -> void:
 		for other: Dictionary in towns:
-			if place["city"] != other["city"]:
-				send(place["city"], other["city"], get_days(place, other)))
+			if place["city"] != other["city"] and not send(place["city"], other["city"], get_days(place, other), short, wants).is_empty():
+				short.erase(place["city"])
+				short.erase(other["city"]))
 	if month % 3 == 0:
 		parts.append_array(DayRunner.each(towns, func(place: Dictionary) -> void: judge(place["city"])))
-	parts.append_array(DayRunner.each(towns, func(place: Dictionary) -> void: lacks[place["city"]] = list_lacks(place["city"])))
-	parts.append_array(DayRunner.each(places, func(place: Dictionary) -> void: meet(place, towns, lacks)))
+	var people: Dictionary = {}
+	parts.append_array(DayRunner.each(towns, func(place: Dictionary) -> void:
+		lacks[place["city"]] = list_lacks(place["city"])
+		people[place["city"]] = TownQuarters.get_town_people(place["city"])))
+	parts.append_array(DayRunner.each(places, func(place: Dictionary) -> void: meet(place, towns, lacks, people)))
 	return parts
 
 static func get_days(from: Dictionary, to: Dictionary) -> int:
 	return maxi(1, ceili((from["position"] as Vector2).distance_to(to["position"]) / RegionalTerrain.TILE_WORLD_UNITS / EconomyBalance.TRADE_TILES_PER_DAY))
 
 # What each town knows of the others, for the page.
-static func meet(place: Dictionary, towns: Array[Dictionary], all_lacks: Dictionary) -> void:
+static func meet(place: Dictionary, towns: Array[Dictionary], all_lacks: Dictionary, people: Dictionary) -> void:
 	var city: City = place["city"]
 	var spare: Dictionary = {}
 	var can_spare: Callable = func(good: String) -> bool:
@@ -123,26 +146,29 @@ static func meet(place: Dictionary, towns: Array[Dictionary], all_lacks: Diction
 		if sister == city:
 			continue
 		var lacks: Array[String] = all_lacks[sister]
-		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": TownQuarters.get_town_people(sister), "lacks": lacks.slice(0, 4), "spares": lacks.filter(can_spare).slice(0, 4), "buys": can_sell(city, sister)})
+		known.append({"key": get_key(sister), "name": sister.name, "days": get_days(place, other), "people": people[sister], "lacks": lacks.slice(0, 4), "spares": lacks.filter(can_spare).slice(0, 4), "buys": can_sell(city, sister)})
 	city.trade.sisters["towns"] = known
 
 static func can_sell(city: City, sister: City) -> bool:
 	return NationCoin.is_on(city) and NationCoin.is_on(sister) and int(city.nation["id"]) == int(sister.nation["id"])
 
-# One cart, loaded with what the other lacks most.
-static func send(city: City, sister: City, days: int) -> Dictionary:
+# One cart, loaded with what the other lacks most. `short` holds what towns were last found to lack ({city: list_lacks}).
+static func send(city: City, sister: City, days: int, short: Dictionary = {}, wants: Dictionary = {}) -> Dictionary:
 	var key: String = get_key(sister)
 	var deal: Dictionary = get_deal(city, key)
 	if deal["how"] == NONE or (deal["how"] == SELL and not can_sell(city, sister)):
 		return {}
+	fill_wants(city, wants)
 	var room: float = EconomyBalance.SISTER_CART
 	var goods: Dictionary = {}
 	var worth: float = 0.0
-	for good: String in list_lacks(sister):
+	if not short.has(sister):
+		short[sister] = list_lacks(sister, wants)
+	for good: String in short[sister]:
 		var each: float = TownMarket.get_base_price(good)
 		if (deal["what"] == NEEDS and not STAPLES.has(good)) or not may_leave(city, good):
 			continue
-		var amount: int = mini(mini(get_spare(city, good), get_lack(sister, good)), floori(room / maxf(each, 0.01)))
+		var amount: int = mini(mini(get_spare(city, good, wants), get_lack(sister, good, wants)), floori(room / maxf(each, 0.01)))
 		if deal["how"] == SELL and amount > 0:
 			var price: float = each / NationCoin.get_metal_worth(city)
 			amount = mini(amount, floori(float(TownLedger.get_community(sister, NationCoin.COIN)) / price))
