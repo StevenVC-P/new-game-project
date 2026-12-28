@@ -130,9 +130,10 @@ func make_main(settings: Dictionary) -> Node2D:
 	await settle()
 	return main
 
+# On a crown's land: only a town with a nation can take another in hand.
 func found(main: Node2D) -> void:
 	for region: WorldMapData.Region in main.world_map_data.regions:
-		if main.world_map_data.is_frozen_region(region):
+		if region.owner_kingdom_id < 0 or main.world_map_data.is_frozen_region(region):
 			continue
 		main.world_map_view.request_region_entry(region.id)
 		main.wait_for_neighbourhood_job()

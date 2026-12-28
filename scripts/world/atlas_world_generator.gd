@@ -112,6 +112,7 @@ func read_land() -> void:
 	for i: int in range(size):
 		water[i] = 1 - land[i]
 	coast_distance = grid_distance(water, 1)
+	offshore = grid_distance(land, 1)
 	var landmasses: Array = label_components(land, true, true)
 	landmass = landmasses[0]
 	landmass_sizes = landmasses[1]
@@ -221,8 +222,6 @@ func add_delta(course: PackedInt32Array) -> void:
 # On from the shore into open water, so that wherever the coast is drawn the river reaches it; the builder cuts off the rest.
 func run_out_to_sea(path: PackedInt32Array, outlet: int) -> void:
 	path.append(outlet)
-	if offshore.is_empty():
-		offshore = grid_distance(land, 1)
 	for _step: int in range(3):
 		var next: int = path[-1]
 		for offset: Vector2i in NEIGHBORS_8:

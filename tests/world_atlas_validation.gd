@@ -15,6 +15,7 @@ func check(is_true: bool, what: String) -> void:
 		failures.append(what)
 
 func run() -> void:
+	root.size = Vector2i(1600, 900)
 	var world: WorldMapData = WorldMaker.build(7)
 	check_plan(world)
 	check_facts(world)

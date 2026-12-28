@@ -34,6 +34,9 @@ func run() -> void:
 			continue
 		var main: Node = await open(state)
 		var people: int = count(main)
+		var generation: int = WorldMaker.generation_of(state)
+		_check(main.world_generation == generation and main.world_map_data.generation == generation, "%s: it opens on its own kind of planet (%d)" % [name, generation])
+		_check(int(GameState.capture(main)["world_generation"]) == generation, "%s: and is saved as on that one" % name)
 		_check(people > 0 and people == count_saved(state), "%s: everyone is there (%d)" % [name, people])
 		for _day in range(DAYS):
 			main.run_simulation_day()
