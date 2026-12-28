@@ -857,6 +857,9 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 			city.social.on_held_back(household)
 		note(city, household, "Wants to improve its %s, but %s" % [name, block])
 		return null
+	if city.construction.is_out_of_reach(holding.tile + holding.size / 2):
+		note(city, household, "Wants to improve its %s, but nothing can be carried there from a store" % name)
+		return null
 	var project: ConstructionProject = city.construction.request_upgrade(holding.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, material)
 	if project == null:
 		return null

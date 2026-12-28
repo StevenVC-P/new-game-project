@@ -35,6 +35,7 @@ func run_all() -> void:
 	test_paths_form_between_yards()
 	test_paths_in_woods_stay_trails()
 	test_cancel_returns_materials()
+	test_stalled_improvements_are_given_up()
 	test_families_build_on_plots()
 	test_parents_build_for_new_families()
 	test_family_values_shape_homes()
@@ -510,6 +511,25 @@ func test_cancel_returns_materials() -> void:
 	_check(city.construction.cancel(project.id), "a site can be cancelled")
 	_check(int(city.resources["wood"]) == wood + delivered, "cancelling returns the materials to the stores")
 	_check(city.local_map[15][31]["occupied"] == false, "cancelling frees the land")
+
+func test_stalled_improvements_are_given_up() -> void:
+	var city: City = make_city()
+	city.add_building(Building.new(-1, "gatherer_camp", Vector2i(52, 20), Vector2i(2, 2)))
+	var hut: Building = city.buildings[0]
+	var project: ConstructionProject = city.construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, 0)
+	project.materials_needed = {"moonstone": 1}
+	var asked: ConstructionProject = city.construction.request_fence(hut.id)
+	if asked != null:
+		asked.materials_needed = {"moonstone": 1}
+	var id: int = project.id
+	city.construction.day = project.created_day + EconomyBalance.STALLED_SITE_DAYS - 30
+	project.blocked_reason = "waiting for 1 moonstone"
+	city.construction.give_up_stalled()
+	_check(city.construction.get_project(id) != null, "a family waits a year for what it lacks")
+	city.construction.day += 30
+	city.construction.give_up_stalled()
+	_check(city.construction.get_project(id) == null, "then it gives the improvement up")
+	_check(asked == null or city.construction.projects.has(asked), "what the player asked for waits on")
 
 func test_families_build_on_plots() -> void:
 	var city: City = make_city()

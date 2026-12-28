@@ -520,6 +520,7 @@ const BUILD_WORK_DAYS: Dictionary = {
 const BUILD_WORK_DEFAULT_DAYS: float = 12.0
 # An upgrade in place reuses the site, so it takes this share of building the tier 1 type new.
 const UPGRADE_WORK_FRACTION: float = 0.75
+const STALLED_SITE_DAYS: int = 360
 const ROAD_WORK_DAYS_PER_TILE: float = 0.25
 # Families that can work one site at once.
 const MAX_CREW_TIER0: int = 2
