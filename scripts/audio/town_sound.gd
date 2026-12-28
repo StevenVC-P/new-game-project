@@ -27,7 +27,14 @@ const FULL_TOWN: float = 250.0
 const VOICES: int = 4
 
 var game: Node = null
+# {loop: its two players}. A loop is never joined end to start: before one player runs out the other comes up under
+# it from another place in the recording, so there is no seam to hear and no bird that sings every half minute.
 var players: Dictionary = {}
+var levels: Dictionary = {}
+const OVERLAP: float = 6.0
+# A tune comes up and goes out rather than starting and stopping.
+const TUNE_IN: float = 1.5
+const TUNE_OUT: float = 4.0
 var music: AudioStreamPlayer = null
 var voices: Array[AudioStreamPlayer] = []
 var streams: Dictionary = {}
@@ -44,10 +51,11 @@ func _ready() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	for name: String in LOOPS:
-		var player: AudioStreamPlayer = add_player("Country")
-		player.stream = get_stream("loop_" + name)
-		player.volume_linear = 0.0
-		players[name] = player
+		players[name] = [add_player("Country"), add_player("Country")]
+		levels[name] = 0.0
+		for player: AudioStreamPlayer in players[name]:
+			player.stream = get_stream("loop_" + name)
+			player.volume_linear = 0.0
 	music = add_player("Music")
 	music.finished.connect(func() -> void: until_tune = randf_range(QUIET_LEAST, QUIET_MOST))
 	for _i in range(VOICES):
@@ -61,14 +69,8 @@ func add_player(bus: String) -> AudioStreamPlayer:
 
 func get_stream(name: String) -> AudioStream:
 	if not streams.has(name):
-		# Tunes are mp3 for their size; a loop has to be wav, since mp3 leaves a gap where its ends meet.
+		# Tunes are mp3 for their size.
 		var stream: AudioStream = load(FOLDER + name + (".mp3" if name.begins_with("music_") else ".wav"))
-		if stream is AudioStreamWAV and name.begins_with("loop_"):
-			var loop: AudioStreamWAV = stream.duplicate()
-			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			loop.loop_begin = 0
-			loop.loop_end = int(loop.get_length() * loop.mix_rate)
-			stream = loop
 		streams[name] = stream
 	return streams[name]
 
@@ -83,17 +85,36 @@ func _process(delta: float) -> void:
 	var city: City = get_city()
 	var mix: Dictionary = get_mix(city, get_closeness(), is_still()) if game != null else {}
 	for name: String in LOOPS:
-		var player: AudioStreamPlayer = players[name]
-		player.volume_linear = move_toward(player.volume_linear, float(mix.get(name, 0.0)), delta / FADE)
-		if player.volume_linear > 0.0 and not player.playing:
-			player.play(randf() * 20.0)
-		elif player.volume_linear <= 0.0 and player.playing:
-			player.stop()
+		levels[name] = move_toward(float(levels[name]), float(mix.get(name, 0.0)), delta / FADE)
+		keep_going(players[name], float(levels[name]))
 	if not music.playing:
 		until_tune -= delta
 		if until_tune <= 0.0:
 			play_tune(city)
+	else:
+		music.volume_linear = get_swell(music.get_playback_position(), music.stream.get_length(), TUNE_IN, TUNE_OUT)
 	listen(city)
+
+# One loop at `level`, handed from one player to the other before either runs out.
+func keep_going(pair: Array, level: float) -> void:
+	if level <= 0.0:
+		for player: AudioStreamPlayer in pair:
+			player.stop()
+		return
+	var length: float = (pair[0] as AudioStreamPlayer).stream.get_length()
+	var sounding: Array = pair.filter(func(player: AudioStreamPlayer) -> bool: return player.playing)
+	if sounding.is_empty() or (sounding.size() == 1 and (sounding[0] as AudioStreamPlayer).get_playback_position() > length - OVERLAP):
+		var next: AudioStreamPlayer = pair[1] if not sounding.is_empty() and sounding[0] == pair[0] else pair[0]
+		next.set_meta("from", randf() * length * 0.5)
+		next.play(float(next.get_meta("from")))
+	for player: AudioStreamPlayer in pair:
+		if player.playing:
+			var from: float = float(player.get_meta("from", 0.0))
+			player.volume_linear = level * get_swell(player.get_playback_position() - from, length - from, OVERLAP, OVERLAP)
+
+# How far up a sound is, `at` seconds into `length`: two that cross this way keep one loudness between them.
+static func get_swell(at: float, length: float, rise: float, fall: float) -> float:
+	return sin(clampf(minf(at / rise, (length - at) / fall), 0.0, 1.0) * PI * 0.5)
 
 # The town on screen, or none on the maps and in the menu.
 func get_city() -> City:
@@ -115,6 +136,7 @@ func is_still() -> bool:
 func play_tune(city: City) -> void:
 	var season: int = city.get_season_index() if city != null else 0
 	music.stream = get_stream("music_" + SEASON_TUNES[season])
+	music.volume_linear = 0.0
 	music.play()
 
 func play(name: String) -> void:
@@ -127,9 +149,15 @@ func play(name: String) -> void:
 			voice.play()
 			return
 
-# The player did something: a page turned, or a matter answered.
+# The player did something: a page turned, or a matter answered. Answers given one on another are a run of small
+# choices, and only the first is rung; the rest are a soft tap.
+const ANSWER_AGAIN: float = 2.5
+
 func note_action(action: String) -> void:
-	play("page" if action in ["", "show_tab", "toggle_expand", "focus_household", "select_household"] else "answer")
+	if action in ["", "show_tab", "toggle_expand", "focus_household", "select_household", "open_charter", "close_charter"]:
+		play("page")
+	else:
+		play("click" if clock - float(last_played.get("answer", -AGAIN)) < ANSWER_AGAIN else "answer")
 
 func listen(city: City) -> void:
 	var now: Dictionary = take_down(city) if city != null else {}
