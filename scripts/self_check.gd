@@ -10,10 +10,11 @@ extends Node
 # day times, and "ok". Exit code 0 when all held. The player's saves and autosave are never touched.
 # scripts/dev/export_build.ps1 runs it after each export.
 #
-#   Hearthlines.exe -- --self-check=<folder> --speed-from=<save> [--seconds=30]
+#   Hearthlines.exe -- --self-check=<folder> --speed-from=<save> [--seconds=30] [--abreast=4,6,8,12]
 #
 # Only times a saved game instead: at each of the faster speeds, how long the frames took and whether the days kept up
-# (docs/DEFINITION_OF_DONE.md, line 9), then what a day costs with its towns abreast and one after another.
+# (docs/DEFINITION_OF_DONE.md, line 9), then what a day costs with its towns abreast
+# (so many at once, for each number given) and one after another.
 
 const ARGUMENT: String = "--self-check="
 const SAVES: String = "user://self_check"
@@ -27,6 +28,7 @@ var folder: String = ""
 var days: int = 360
 var speed_from: String = ""
 var seconds: float = CLOCK_SECONDS
+var abreast: PackedStringArray = PackedStringArray()
 var report: Dictionary = {"ok": false, "failed": [], "shots": []}
 
 static func is_asked() -> bool:
@@ -42,7 +44,11 @@ func _ready() -> void:
 			speed_from = argument.trim_prefix("--speed-from=")
 		elif argument.begins_with("--seconds="):
 			seconds = float(argument.trim_prefix("--seconds="))
+		elif argument.begins_with("--abreast="):
+			abreast = argument.trim_prefix("--abreast=").split(",")
 	DirAccess.make_dir_recursive_absolute(folder)
+	# A season's autosave goes here too, not over the player's.
+	app.store = SaveStore.new(SAVES)
 	run()
 
 func run() -> void:
@@ -122,6 +128,12 @@ func time_a_save() -> void:
 	DayRunner.watching = false
 	report["long_parts"] = DayRunner.long
 	report["town_days"] = {}
+	var usual: int = DayRunner.most_abreast
+	for count: String in abreast:
+		DayRunner.most_abreast = int(count)
+		await play_at_once(game, towns[0], 30)
+		report["town_days"][count + " abreast"] = report["day_ms"]
+	DayRunner.most_abreast = usual
 	for in_turn: bool in [false, true]:
 		DayRunner.in_turn = in_turn
 		await play_at_once(game, towns[0], 40)
