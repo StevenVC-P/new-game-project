@@ -228,7 +228,10 @@ static func get_designation_card(city: City, designation: String, selected: bool
 			lines.append("An exact site for one family home, for when a home should go just there. Families still choose among the sites open to them." if city.influence.enabled else "Land set aside for a family home. Families build their own houses there.")
 			var waiting: int = city.construction.families_without_plot
 			var free: int = city.construction.plots.filter(func(plot: Dictionary) -> bool: return int(plot["project_id"]) < 0).size()
-			muted.append("%d plot%s free; %d famil%s waiting for one" % [free, "" if free == 1 else "s", waiting, "y" if waiting == 1 else "ies"])
+			muted.append("%d plot%s free; %s" % [free, "" if free == 1 else "s", "no family without a home needs one now, so they wait for newcomers and grown children" if waiting == 0 and free > 0 else "%d famil%s waiting for one" % [waiting, "y" if waiting == 1 else "ies"]])
+			var huts: String = FamilyDevelopment.describe_huts(city)
+			if huts != "":
+				muted.append(huts)
 		TownInfluence.WORK_GROUND:
 			title = "Work ground"
 			lines.append("Where families may open workplaces of their own. Two corners; again to unmark.")

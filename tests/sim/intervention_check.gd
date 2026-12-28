@@ -202,7 +202,7 @@ func play(site: Dictionary, policy: String, stress: bool, years: int) -> Diction
 
 # Answers the warnings on the cards with the cards' own buttons: a priority and a commission.
 func respond(city: City, state: Dictionary, day: int, titles: Array[String], late: bool, priorities: bool = true, commissions: bool = true) -> void:
-	var food_out: bool = titles.has("Food has run out")
+	var food_out: bool = titles.has("Food has run out") or titles.has("Families are going hungry")
 	var food_falling: bool = titles.has("Food stores are falling") or titles.has("Food will run short") or titles.has("The town grows less food than it eats")
 	var tools_out: bool = titles.has("Tools are running out")
 	var tools_low: bool = titles.has("Tools are low")

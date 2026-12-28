@@ -33,15 +33,16 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var food: Dictionary = city.get_pressure_summary()["food"]
 	var food_days: int = int(floor(float(food["values"]["days_stored"])))
 	var food_color: Color = COLOR_ALERT if food["severity"] == "danger" else (COLOR_CAUTION if food["severity"] == "warning" else COLOR_OK)
-	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food: %d days" % food_days, "color": food_color, "tooltip": ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]})
+	chips.append({"icon": "food", "tab": "overview", "text": "%dd" % food_days, "long": "Food in store: %d days" % food_days, "color": food_color, "tooltip": ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]})
 	var free_homes: int = city.get_empty_house_building_ids().size()
 	var blocker: String = HouseholdMigration.get_arrival_blocker(city)
 	chips.append({"icon": "house", "tab": "planning", "text": "%d free" % free_homes, "long": "%d empty home%s" % [free_homes, "" if free_homes == 1 else "s"], "color": COLOR_CAUTION if free_homes == 0 else COLOR_OK, "tooltip": ["Empty homes: %d (newcomers need one)" % free_homes, "Newcomers: " + HouseholdMigration.get_arrival_blocker_text(blocker)]})
 	var labor: Dictionary = city.get_pressure_summary()["labor"]
-	var labor_color: Color = COLOR_ALERT if str(labor.get("severity", "")) == "danger" else (COLOR_CAUTION if str(labor.get("severity", "")) == "warning" else COLOR_OK)
-	chips.append({"icon": "labor", "tab": "families", "text": "%d/%d" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "long": "%d of %d hands at work" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "color": labor_color, "tooltip": ["Labor: %s" % str(labor.get("status", "")), str(labor.get("detail", "")), "%d idle" % int(resources["idle_workers"])]})
+	var open_jobs: int = int((labor.get("values", {}) as Dictionary).get("unassigned_jobs", 0))
+	var labor_color: Color = COLOR_ALERT if str(labor.get("severity", "")) == "danger" and open_jobs > 1 else (COLOR_CAUTION if str(labor.get("severity", "")) in ["danger", "warning"] else COLOR_OK)
+	chips.append({"icon": "labor", "tab": "families", "text": "%d/%d" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "long": "%d of %d hands at work%s" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"]), "" if open_jobs == 0 else ", %d job%s open" % [open_jobs, "" if open_jobs == 1 else "s"]], "color": labor_color, "tooltip": ["Labor: %s" % str(labor.get("status", "")), str(labor.get("detail", "")), "%d idle" % int(resources["idle_workers"])]})
 	if resources["food_shortage"] == true:
-		chips.append({"icon": "hunger", "tab": "overview", "text": "Hungry", "color": COLOR_ALERT, "tooltip": ["Food has run out: families are going hungry", "Hardship builds; newcomers stay away"]})
+		chips.append({"icon": "hunger", "tab": "overview", "text": "Hungry", "color": COLOR_ALERT, "tooltip": ["Families are going hungry", "Hardship builds; newcomers stay away"]})
 	var leaving: int = int(resources.get("households_considering_departure", 0))
 	if leaving > 0:
 		chips.append({"icon": "leaving", "tab": "families", "text": "%d leaving?" % leaving, "color": COLOR_CAUTION, "tooltip": ["%d famil%s thinking of leaving" % [leaving, "y is" if leaving == 1 else "ies are"], "Ease food, housing, and crowding"]})
@@ -69,13 +70,20 @@ static func get_chip_width(font: Font, font_size: int, chip: Dictionary) -> floa
 # returns each drawn chip's rect alongside it for hover.
 static func draw_chips(canvas: CanvasItem, font: Font, font_size: int, chips: Array[Dictionary], x: float, baseline: float, max_x: float) -> Array[Dictionary]:
 	var drawn: Array[Dictionary] = []
-	# In full words where every chip fits so; short ones where the bar is crowded.
+	# In full words where they fit. Where the bar is crowded the plainest to read shorten first, and food last.
 	var spelled: Array[Dictionary] = []
 	var needed: float = 0.0
 	for chip: Dictionary in chips:
 		spelled.append(chip.merged({"text": chip.get("long", chip["text"])}, true))
 		needed += get_chip_width(font, font_size, spelled.back()) + CHIP_GAP
-	for chip: Dictionary in (spelled if x + needed <= max_x else chips):
+	for icon: String in ["people", "house", "labor", "food"]:
+		if x + needed <= max_x:
+			break
+		for index: int in chips.size():
+			if chips[index]["icon"] == icon:
+				needed += get_chip_width(font, font_size, chips[index]) - get_chip_width(font, font_size, spelled[index])
+				spelled[index] = chips[index]
+	for chip: Dictionary in spelled:
 		var width: float = get_chip_width(font, font_size, chip)
 		if x + width > max_x:
 			break

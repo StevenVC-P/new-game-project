@@ -90,6 +90,58 @@ static func get_hut(city: City, household: Household) -> Building:
 		return null
 	return city.buildings[home_id]
 
+# What a house costs that the family and the community can't spare yet: {material: how much}; {} when it can be built.
+static func get_house_wants(city: City, household: Household) -> Dictionary:
+	var cost: Dictionary = EconomyBalance.get_build_cost(Building.BUILDING_HOUSE)
+	var reserve: Dictionary = EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String])
+	var committed: Dictionary = city.construction.get_committed_materials()
+	var wants: Dictionary = {}
+	for material: String in cost:
+		var free: int = TownLedger.get_community(city, material) - int(committed.get(material, 0)) - int(reserve.get(material, 0)) + TownLedger.get_share(household, material)
+		if int(cost[material]) > free:
+			wants[material] = int(cost[material]) - free
+	return wants
+
+# Why the families in huts are still in them, in a line; "" when none are. A hut is made into a house where it stands,
+# so land set aside for homes does nothing for them.
+static func describe_huts(city: City) -> String:
+	var huts: int = 0
+	var building: int = 0
+	var content: int = 0
+	var early: int = 0
+	var short: Dictionary = {}
+	var waiting: int = 0
+	for household: Household in city.households:
+		if get_hut(city, household) == null:
+			continue
+		huts += 1
+		var wants: Dictionary = get_house_wants(city, household)
+		if city.construction.get_home_project_for(household.id) != null:
+			building += 1
+		elif CultureValues.has_value(household.values, "simple_living"):
+			content += 1
+		elif not wants_better_home(household):
+			early += 1
+		elif not wants.is_empty():
+			waiting += 1
+			for material: String in wants:
+				short[material] = mini(int(short.get(material, 1 << 30)), int(wants[material]))
+	if huts == 0:
+		return ""
+	var parts: Array[String] = []
+	if building > 0:
+		parts.append("%d building now" % building)
+	if waiting > 0:
+		var goods: Array[String] = []
+		for material: String in short:
+			goods.append("%d more %s" % [short[material], material.replace("_", " ")])
+		parts.append("%d waiting for %s to spare" % [waiting, " and ".join(goods)])
+	if early > 0:
+		parts.append("%d not ready to yet" % early)
+	if content > 0:
+		parts.append("%d content as they are" % content)
+	return "A family makes its hut into a house where it stands, with no plot needed. %d in huts%s." % [huts, "" if parts.is_empty() else ": " + ", ".join(parts)]
+
 static func wants_better_home(household: Household) -> bool:
 	if CultureValues.has_value(household.values, "simple_living"):
 		return false

@@ -43,6 +43,15 @@ func get_tillable_in_block(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 				tiles.append(Vector2i(x, y))
 	return tiles
 
+# Fields' worth of open farmland no one works yet, over the whole map.
+func count_free_fields() -> int:
+	var tiles: int = 0
+	for row: Array in city.local_map:
+		for tile: Dictionary in row:
+			if tile["is_fertile"] == true and tile["type"] == "ground" and tile["occupied"] != true and tile["has_trees"] != true and tile.get("has_road", false) != true:
+				tiles += 1
+	return tiles / 9
+
 # Why a block holds nothing to till, for the player who marked one and saw nothing happen.
 func describe_why_none(from: Vector2i, to: Vector2i) -> String:
 	var rect: Rect2i = city.woodland.block_rect(from, to)
@@ -54,7 +63,7 @@ func describe_why_none(from: Vector2i, to: Vector2i) -> String:
 			fertile += 1 if tile["type"] == "ground" and tile["is_fertile"] == true and tile["has_trees"] != true else 0
 			wooded += 1 if tile["has_trees"] == true else 0
 	if fertile > 0 and fertile >= wooded:
-		return "That is farmland already: families can plant it as it is."
+		return "That is farmland already: a family can plant it as it is. Tilling is for plain open grass."
 	return "Woods have to be cleared before the ground can be tilled." if wooded > 0 else "There is no open ground there to till."
 
 # Marks every tillable tile in the block; when all of them are marked already, takes the marks

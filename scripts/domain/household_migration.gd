@@ -220,6 +220,7 @@ static func resolve_departure(city, city_index: int) -> void:
 		return
 
 	city.log_household_lifecycle_event(city_index, leaving.id, "HouseholdDeparted", "hardship=" + str(leaving.hardship_points) + " threshold=" + str(get_departure_threshold(leaving)))
+	Partings.note_departure(city, leaving)
 	release_departing_household_work(city, leaving, city_index)
 	city.households.erase(leaving)
 	city.resources["departed_households"] = int(city.resources["departed_households"]) + 1

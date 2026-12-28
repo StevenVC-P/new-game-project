@@ -389,7 +389,7 @@ static func get_backing_card(city: City, priority: String) -> Dictionary:
 	# Worked out afresh: the weekly figure families act on (get_town_backing) is cached on the town,
 	# and a page must not set it.
 	var backing: float = CommunityPriority.get_backing(city, priority)
-	var lines: Array = ["%d support it, %d do not much mind, %d oppose it." % [counts[CommunityPriority.SUPPORTS], counts[CommunityPriority.INDIFFERENT], counts[CommunityPriority.OPPOSES]]]
+	var lines: Array = ["For it: %d. Don't much mind: %d. Against: %d." % [counts[CommunityPriority.SUPPORTS], counts[CommunityPriority.INDIFFERENT], counts[CommunityPriority.OPPOSES]]]
 	lines.append("What the town backs pulls on time families give freely, never on their choice of work.")
 	var tipped: Array[String] = []
 	for decision: String in SWAYED_NAMES.keys():
@@ -548,8 +548,9 @@ static func get_release_card(city: City) -> Dictionary:
 	]
 	var buttons: Array = [
 		{"text": "Release less", "action": {"action": "change_release", "steps": -1}},
-		{"text": "Release more", "action": {"action": "change_release", "steps": 1}},
 	]
+	if percent < 100:
+		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
 	return {"kind": "card", "title": "Giving back", "tag": "%d%%" % percent, "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
 
 # The founding compact (TownCompact): what share of each kind of work families give the community.
@@ -601,7 +602,7 @@ static func get_wisdom_card(city: City, wisdom: String, held: bool, choosable: b
 	var counts: Dictionary = {GuidingWisdom.SUPPORTS: 0, GuidingWisdom.INDIFFERENT: 0, GuidingWisdom.RESERVED: 0}
 	for household: Household in city.households:
 		counts[GuidingWisdom.get_view(household, wisdom)["stance"]] += 1
-	var muted: Array = ["%d support it, %d do not much mind, %d have reservations." % [counts[GuidingWisdom.SUPPORTS], counts[GuidingWisdom.INDIFFERENT], counts[GuidingWisdom.RESERVED]]]
+	var muted: Array = ["For it: %d. Don't much mind: %d. With reservations: %d." % [counts[GuidingWisdom.SUPPORTS], counts[GuidingWisdom.INDIFFERENT], counts[GuidingWisdom.RESERVED]]]
 	var card: Dictionary = {"kind": "card", "title": GuidingWisdom.NAMES[wisdom], "lines": [GuidingWisdom.MEANINGS[wisdom]], "muted": muted}
 	if held:
 		card["tag"] = "held"
@@ -672,7 +673,7 @@ static func get_regard(city: City) -> Array:
 			lines.append(social.speaker_policy_note)
 		if social.speaker_stance != "":
 			lines.append("On the community's priority it %s." % {CommunityPriority.SUPPORTS: "speaks for it", CommunityPriority.OPPOSES: "speaks against it"}.get(social.speaker_stance, "does not much mind"))
-		var muted: Array = ["%d families back it, %d oppose it." % [(parts["supporters"] as Array).size(), (parts["detractors"] as Array).size()], "Disputes it urged settled: %d of %d" % [int(social.speaker_record.get("mediated_settled", 0)), int(social.speaker_record.get("mediations", 0))], "It keeps its own counsel: the Elder appoints, but does not direct it."]
+		var muted: Array = ["Families for it: %d. Against: %d." % [(parts["supporters"] as Array).size(), (parts["detractors"] as Array).size()], "Disputes it urged settled: %d of %d" % [int(social.speaker_record.get("mediated_settled", 0)), int(social.speaker_record.get("mediations", 0))], "It keeps its own counsel: the Elder appoints, but does not direct it."]
 		blocks.append({"kind": "card", "title": "Speaker: " + city.get_household_label(speaker.id), "tag": "since day %d" % social.speaker_since, "lines": lines, "muted": muted})
 	elif village:
 		blocks.append({"kind": "card", "title": "Speaker of the Gathering", "tone": SP.TONE_CAUTION, "lines": ["The town is a Village: as Elder you may appoint one of its three most influential households to speak for the gathering."], "muted": ["The Speaker keeps its own counsel. It sways how families take the community's priority, decides who gets first claim on the stores within your rules, and urges settlement in disputes. Families judge it, and you, for the choice."]})

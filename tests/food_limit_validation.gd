@@ -101,8 +101,8 @@ func test_card_names_holders_and_levers() -> void:
 func test_card_says_run_out_only_when_hungry() -> void:
 	var city: City = bare_table()
 	city.households[1].short_days_this_month = 3
-	var card: Dictionary = find_card(city, "Food has run out")
-	_check(not card.is_empty(), "on: a family going short makes it 'Food has run out'")
+	var card: Dictionary = find_card(city, "Families are going hungry")
+	_check(not card.is_empty(), "on: a family going short makes it 'Families are going hungry'")
 	if card.is_empty():
 		return
 	var text: String = " | ".join(card["lines"])

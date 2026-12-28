@@ -109,8 +109,7 @@ static func get_offer_card(city: City) -> Dictionary:
 	if TownRelease.is_on(city):
 		card["buttons"] = [
 			{"text": "Release less", "action": {"action": "change_release", "steps": -1}},
-			{"text": "Release more", "action": {"action": "change_release", "steps": 1}},
-		]
+		] + ([{"text": "Release more", "action": {"action": "change_release", "steps": 1}}] if percent < 100 else [])
 	else:
 		card["muted"] = ["Offering applies once the town keeps a compact: until then every hearth burns from the one store."]
 	return card

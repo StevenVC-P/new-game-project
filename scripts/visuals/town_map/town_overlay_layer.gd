@@ -379,6 +379,7 @@ func draw_road_preview() -> void:
 func draw_residential(city: City) -> void:
 	# Edge points: where each line of string meets another, and which ways it runs from there.
 	var ends: Dictionary = {}
+	var first: Vector2i = Vector2i(-1, -1)
 	for y in range(city.local_map.size()):
 		var row: Array = city.local_map[y]
 		for x in range(row.size()):
@@ -386,6 +387,7 @@ func draw_residential(city: City) -> void:
 			if level == HomeSites.LAND_NONE:
 				continue
 			var tile: Vector2i = Vector2i(x, y)
+			first = tile if first.x < 0 else first
 			var color: Color = COLOR_PREFERRED if level == HomeSites.LAND_PREFERRED else COLOR_RESIDENTIAL
 			var rect: Rect2 = TownMapStyle.tile_rect(tile)
 			draw_rect(rect, RegionMapLayer.faded(color, 0.07 if level == HomeSites.LAND_PREFERRED else 0.04))
@@ -406,6 +408,14 @@ func draw_residential(city: City) -> void:
 					if (along == "h" and posmod(x, 3) == 0) or (along == "v" and posmod(y, 3) == 0):
 						seen["every"] = true
 					ends[key] = seen
+	# What the staked ground is, for as long as the town is small enough to wonder.
+	if first.x >= 0 and city.settlement.stage < SettlementStage.VILLAGE:
+		var font: Font = RegionMapStyle.serif_font()
+		var at: Vector2 = TownMapStyle.tile_rect(first).position + Vector2(px(8.0), px(17.0))
+		draw_set_transform(at, 0.0, Vector2.ONE * px(1.0))
+		draw_string_outline(font, Vector2.ZERO, "Land for homes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, RegionMapStyle.COLOR_LABEL_HALO)
+		draw_string(font, Vector2.ZERO, "Land for homes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, RegionMapStyle.COLOR_LABEL)
+		draw_set_transform(Vector2.ZERO)
 	for point: Vector2 in ends.keys():
 		var seen: Dictionary = ends[point]
 		var corner: bool = seen.has("h") and seen.has("v")
@@ -520,8 +530,13 @@ func draw_selection(city: City) -> void:
 		if related < 0 or related >= city.buildings.size():
 			continue
 		var end: Vector2 = building_center(city, related)
-		draw_line(start + Vector2(px(1.0), px(1.0)), end + Vector2(px(1.0), px(1.0)), Color(0.05, 0.05, 0.05, 0.7), px(4.0))
-		draw_line(start, end, TownMapStyle.COLOR_LINK, px(2.0))
+		# Along the way the family walks, so a workplace out of sight still reads as somewhere it goes.
+		var workplace: Building = city.buildings[view.inspected_index] if city.buildings[view.inspected_index].is_production_building() else city.buildings[related]
+		var way: PackedVector2Array = PackedVector2Array([start, end])
+		if workplace.is_production_building() and walker_path(city, "commute", workplace)["points"].size() > 1:
+			way = walker_path(city, "commute", workplace)["points"]
+		draw_polyline(way, Color(0.05, 0.05, 0.05, 0.7), px(4.0))
+		draw_polyline(way, TownMapStyle.COLOR_LINK, px(2.0))
 		draw_circle(start, px(4.0), TownMapStyle.COLOR_LINK)
 		draw_circle(end, px(5.0), TownMapStyle.COLOR_LINK)
 
