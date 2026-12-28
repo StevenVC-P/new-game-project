@@ -49,6 +49,10 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	var labor: Dictionary = city.get_pressure_summary()["labor"]
 	var open_jobs: int = int((labor.get("values", {}) as Dictionary).get("unassigned_jobs", 0))
 	var labor_color: Color = COLOR_ALERT if str(labor.get("severity", "")) == "danger" and open_jobs > 1 else (COLOR_CAUTION if str(labor.get("severity", "")) in ["danger", "warning"] else COLOR_OK)
+	if TownQuarters.get_people(city) > 0:
+		# Its other hands are in the quarters, and the old workshops they left are no loss.
+		open_jobs = 0
+		labor_color = COLOR_OK
 	chips.append({"icon": "labor", "tab": "families", "text": "%d/%d" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"])], "long": "%d of %d hands at work%s" % [int(resources["assigned_workers"]), int(resources["total_labor_capacity"]), "" if open_jobs == 0 else ", %d job%s open" % [open_jobs, "" if open_jobs == 1 else "s"]], "color": labor_color, "tooltip": ["Labor: %s" % str(labor.get("status", "")), str(labor.get("detail", "")), "%d idle" % int(resources["idle_workers"])]})
 	if resources["food_shortage"] == true:
 		chips.append({"icon": "hunger", "tab": "overview", "text": "Hungry", "color": COLOR_ALERT, "tooltip": ["Families are going hungry", "Hardship builds; newcomers stay away"]})

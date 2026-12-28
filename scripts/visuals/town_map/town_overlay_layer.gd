@@ -133,8 +133,10 @@ func _draw() -> void:
 			draw_errand_walkers(city)
 			draw_builders(city)
 		MARKS:
+			# A grown town's work is in its quarters, and many an old workshop stands empty for good: no cause for alarm.
+			var has_quarters: bool = TownQuarters.get_people(city) > 0
 			for building: Building in city.buildings:
-				if building.is_production_building():
+				if building.is_production_building() and not (has_quarters and building.assigned_workers <= 0):
 					draw_workplace_marks(building)
 			draw_site_plates(city)
 			draw_clearing(city)
