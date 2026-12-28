@@ -115,6 +115,19 @@ static func bridge(c: CanvasItem, from: Vector2, to: Vector2, built: float) -> v
 	for side: float in [-1.0, 1.0]:
 		c.draw_line(from + across * side, from + along * reach + across * side, STONE_LIGHT if side < 0.0 else STONE, 2.0)
 
+# Planks on trestles, just wide enough for a cart: what a quarter's first families put over the river.
+static func timber_bridge(c: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var along: Vector2 = (to - from).normalized()
+	var across: Vector2 = along.orthogonal() * TownMapStyle.TILE * 0.4
+	var length: float = from.distance_to(to)
+	c.draw_line(from + Vector2(3.0, 4.0), to + Vector2(3.0, 4.0), TownBuildingPainter.SHADOW, across.length() * 2.0)
+	c.draw_colored_polygon(PackedVector2Array([from - across, to - across, to + across, from + across]), PLANK)
+	for plank: int in range(1, int(length / 3.0)):
+		var at: Vector2 = from + along * plank * 3.0
+		c.draw_line(at - across, at + across, PLANK.darkened(0.25), 0.6)
+	for side: float in [-1.0, 1.0]:
+		c.draw_line(from + across * side, to + across * side, PLANK.darkened(0.45), 1.4)
+
 static func quay(c: CanvasItem, from: Vector2, to: Vector2, built: float) -> void:
 	var along: Vector2 = (to - from).normalized()
 	var bank: Vector2 = along.orthogonal()

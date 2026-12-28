@@ -58,6 +58,8 @@ func run() -> void:
 	var small: QuarterPlan = make_plan([make_quarter("e", 0, 20), make_quarter("n", 0, 60)])
 	var buildings: Array[Vector3] = get_buildings(small)
 	check(small.homes_placed[0] == 20 and small.homes_placed[1] == 60, "every home finds a plot (%s)" % str(small.homes_placed))
+	var over: QuarterPlan = make_plan([make_quarter("e", 0, 20), make_quarter("e", 1, 20), make_quarter("e", 2, 20)])
+	check(over.crossings.size() >= 1 and over.crossings.all(func(crossing: Dictionary) -> bool: return over.flag_at(crossing["at"]) & QuarterPlan.WATER == 0 and over.flag_at(crossing["to"]) & QuarterPlan.WATER == 0 and over.flag_at((crossing["at"] + crossing["to"]) * 0.5) & QuarterPlan.WATER != 0), "a road goes over the river on timber, bank to bank: %s, quarters at %s" % [over.crossings, over.centers])
 	check(buildings.all(func(at: Vector3) -> bool: return not small.is_in_core(Vector2(at.y, at.z), 0.0)), "nothing is drawn over the town's own map")
 	check(buildings.all(func(at: Vector3) -> bool: return int(at.x) >= QuarterPlan.CELL_FARM or small.flag_at(Vector2(at.y, at.z)) & QuarterPlan.WATER == 0), "no home stands in the river")
 	var homes: Array[Vector3] = buildings.filter(func(at: Vector3) -> bool: return at.x < QuarterPlan.CELL_FARM)

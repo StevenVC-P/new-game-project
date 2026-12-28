@@ -288,6 +288,8 @@ func paint_works(canvas: CanvasItem) -> void:
 	if shown_plan == null:
 		return
 	paint_fires(canvas)
+	for crossing: Dictionary in shown_plan.crossings:
+		GreatWorkPainter.timber_bridge(canvas, crossing["at"] * TownMapStyle.TILE, crossing["to"] * TownMapStyle.TILE)
 	for work: Dictionary in GreatWorks.get_list(view.city):
 		if work["id"] == "walls":
 			GreatWorkPainter.walls(canvas, shown_plan, get_built(work))
