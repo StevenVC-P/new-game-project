@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_the_issuers_doings_but_not_its_laws()
 	test_a_coin_of_its_own()
 	test_changing_keeps_what_is_held()
+	test_trade_goes_on_through_changes()
 	test_no_crowns_business()
 	test_coin_between_towns()
 	test_joining_a_nation()
@@ -206,6 +207,45 @@ func test_changing_keeps_what_is_held() -> void:
 	give(city, NationCoin.COIN, 60)
 	settle_on(city, "coin_0")
 	_check(NationCoin.get_purse(family) > 40 and ForeignCoin.get_goods(city).size() == EconomyBalance.FOREIGN_NATIONS_KNOWN - 1, "given up, the town's own goes for its metal")
+
+# Coins change month after month while towns, traders and carts deal: no record may keep a name no one here knows, nor
+# count one coin as another.
+func test_trade_goes_on_through_changes() -> void:
+	var city: City = town()
+	var towns: Array = NationTrade.get_towns(city)
+	towns[0]["stocks"] = {NationCoin.COIN: 11.0, "coin_1": 22.0, "wood": 5.0}
+	city.trade.sisters["carts"] = [{"from": "Elsewhere", "goods": {NationCoin.COIN: 9, "wood": 4}, "arrives": 99999}]
+	settle_on(city, "coin_1")
+	_check(towns[0]["stocks"] == {NationCoin.COIN: 22.0, "coin_0": 11.0, "wood": 5.0}, "what a town holds goes by its new names: %s" % towns[0]["stocks"])
+	_check(city.trade.sisters["carts"][0]["goods"] == {"coin_0": 9, "wood": 4}, "and what is on its way")
+	city.trade.sisters.erase("carts")
+	city.add_resource("copper", 300, "found")
+	smithy(city)
+	var turns: Array = ["coin_0", FreeCoin.OWN + "copper", "coin_2", FreeCoin.OWN + "tin", "coin_1", ""]
+	var strays: Array = []
+	for month in range(36):
+		city.market_prices["wood"] = 0.4
+		city.resources["migration_month_index"] = int(city.resources.get("migration_month_index", 0)) + 1
+		city.trade.trader_until_day = -1
+		settle_on(city, turns[month % turns.size()])
+		TownMarket.hold(city)
+		NationPolicy.advance_month(city)
+		ForeignCoin.advance_month(city)
+		NationTrade.advance_month(city)
+		city.construction.day += Calendar.DAYS_PER_MONTH
+		NationTrade.advance_day(city)
+		city.trade.arrive(city.construction.day, TownTrade.LINK_ROAD)
+		for lot: Dictionary in city.trade.get_lots().slice(0, 1):
+			city.trade.accept_lot(0)
+		var known: Array[String] = ForeignCoin.get_goods(city)
+		for one: Dictionary in NationTrade.get_towns(city):
+			for good: String in (one["stocks"] as Dictionary):
+				if ForeignCoin.is_foreign(good) and not known.has(good):
+					strays.append(good)
+		for good: String in city.resources:
+			if ForeignCoin.is_foreign(good) and not known.has(good) and total(city, good) > 0:
+				strays.append(good)
+	_check(strays.is_empty() and ForeignCoin.get_goods(city).size() + (0 if FreeCoin.is_struck_here(city) else 1) == EconomyBalance.FOREIGN_NATIONS_KNOWN, "three years of changes lose no coin's name: %s" % [strays])
 
 func test_no_crowns_business() -> void:
 	var city: City = town()

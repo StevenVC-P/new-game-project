@@ -88,8 +88,24 @@ static func change(city: City, to: String) -> void:
 				journey["get_amount"] = maxi(1, int(float(journey["get_amount"]) * worth / NationCoin.get_metal_worth(city)))
 			else:
 				journey["get"] = before
+	# So do the coins other towns hold, and those on the way from the player's own.
+	for town: Dictionary in NationTrade.get_towns(city):
+		rename(city, town["stocks"], before, to)
+	for cart: Dictionary in city.trade.sisters.get("carts", []):
+		rename(city, cart["goods"], before, to)
 	CoinMarket.read_coin(city, {})
 	city.settlement.record("town_coin_%d" % city.construction.day, "The town's smiths struck %s of its own" % city.nation["many"] if is_struck_here(city) else "The town took to dealing in %s" % city.nation["many"])
+
+# {good: amount}, once the usual coin is `to` and no longer `before`. A coin given up that no one knows is left out.
+static func rename(city: City, amounts: Dictionary, before: String, to: String) -> void:
+	var old: Variant = amounts.get(NationCoin.COIN)
+	var new: Variant = amounts.get(to)
+	amounts.erase(NationCoin.COIN)
+	amounts.erase(to)
+	if new != null:
+		amounts[NationCoin.COIN] = new
+	if old != null and not ForeignCoin.get_nation(city, before).is_empty():
+		amounts[before] = old
 
 static func can_use(city: City, to: String) -> bool:
 	return NationCoin.METALS.has(to.trim_prefix(OWN)) if to.begins_with(OWN) else not ForeignCoin.get_nation(city, to).is_empty()
