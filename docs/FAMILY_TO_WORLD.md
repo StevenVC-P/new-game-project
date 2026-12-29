@@ -1,0 +1,70 @@
+# From a family to the world
+
+**Owner direction, 2026-12-29.** Families you know, in a world their lives change, where you can go and see what changed. It sits on top of `docs/CITIES_DIRECTION.md` (families build, the player decides on culture, markets and the military), which still holds. The order of work: `docs/MASTER_ROADMAP.md`, "The order now". The finish line: `docs/DEFINITION_OF_DONE.md`, line 6.
+
+## In the owner's words
+
+What other games leave out:
+- **Civilization:** "I can plant cities and influence a global map against other world leaders, but I never get to really know those cities or the people in them, and the best way to play often is dictated by the [civilization] you chose".
+- **Dwarf Fortress:** "I get to know the individual dwarves, but its hard to feel like im making an actual impact on the map, I can see it, but I can't always explore it."
+- **Bannerlord:** "I can make an impact with markets, to at least some extent, but if I raize a town, my exploration of it later looks mostly the same, but with less people."
+- **All of them:** "economies tend to feel [too] simple, shared on a single metric for value and none get to explore how the local level impacts the global stage. And the local level starts with families and the people who live there".
+
+The other half is culture: "not all cultures are equal. Different beliefs lead to [different] kinds of people, leading to different kinds of lives. you can see it in various kinds of freedom reports".
+
+## What it means
+
+1. **The road runs both ways.** What a family makes can change another town, and what happens there comes back to families the player knows. Goods, people and beliefs travel the same road.
+2. **Places keep what was done to them.** A town that was sacked, starved or made rich looks and lives differently when the player goes there, and for years.
+3. **Ways of life aren't equal, and the game doesn't rank them.** Beliefs shape the rules, the rules shape how people live, and those lives shape what their children believe. Some ways lead to worse lives. The game shows the lives and their causes; the player judges.
+4. **Worth isn't one number.** What a thing is worth depends on who is asking: their needs, and what they believe.
+5. **Several ways of playing do well.** No choice at the founding dictates the best way to play.
+
+## Where the game stands
+
+Read from the code on 2026-12-29, at c9c3d2f.
+
+| | Has | Lacks |
+|---|---|---|
+| Knowing the people | Every family's reasons, beliefs and history in the player's towns | Most become a count once a town has quarters |
+| Moving the world | Other towns eat, trade, sicken, fight and move by real causes (`WorldTowns.live_year`). Wars, marriages and newcomers cross to the player's towns | **The player's trade isn't one of the causes.** A deal moves that town's stock (`NationTrade.change_stock`), a quarter of the gap closes each month (`TRADE_STOCK_DRIFT`), and the town's year never reads it |
+| Places that change | A sack takes people, drives some out and sets back the town's trades; the story tells of it | Nothing found that shows the damage when the town is opened (`TakenTown`). Only a town on the land of the player's own nation can be opened at all |
+| Worth | Families bargain from their own needs over their own horizon; rival coins stand on trust | Every price starts from one table of worth in grain (`VALUE_IN_GRAIN`), the same for every people |
+| Lives | Beliefs in twelve areas, laws that grow from troubles, and living under them teaches (`LivedBy`) | Nothing says what life in a town is like. The tests call a view thriving if its town is alive, fed and larger than one left alone, which a harsh town can pass. Seven of ten views thrived on all ten sites |
+
+## What life is like here
+
+Every town, the player's or not, has a report in the spirit of the freedom reports, told through its families where it has families and through its record where it doesn't:
+- Can they choose their work, own what they make, and leave?
+- Can they speak against whoever leads, and be safe?
+- Do their children live, and do better than they did?
+- Who looks after them in a bad year?
+- What happens to those who don't fit?
+
+Rules for it:
+- **No total score, and no people marked good or bad.** Real reports such as Freedom House's score rights and liberties, which are what a place allows, more than what its people believe. Here too the answers come from rules, goods and what happened, never from a value given to a people.
+- **It can differ within one town.** A close-knit town may be the best home on the map for its own and a hard one for a stranger, so it is told by kind of family as well as for the whole.
+- **Every answer names its cause:** a law, a shortage, a belief most hold, a year.
+- **People act on it.** Families weigh it when they stay, leave or come, each by what it values.
+- The peoples are invented and stay invented. None stands for a real one.
+
+## The first piece
+
+One good, one neighbouring town that lives differently, and one family the player knows:
+1. The player's families sell what the neighbour's own people make, and part of that trade there comes undone.
+2. The neighbour's rules decide who bears it. Where only those born there may take up another trade, an outsider can't.
+3. That person leaves, and comes to the player's gate by name, knowing whose goods did it.
+4. What they believe begins to count in the player's town.
+
+The player has a choice at each end: sell or hold back, and let them in or not. Neither choice should be free.
+
+It is played by the owner before it is widened.
+
+**Where it goes in the code.** Other towns' years are worked out again from the world's seed and a record of what the player's towns did (`WorldWars.replay`, `TownFront`'s facts), and never saved. So trade has to enter as a fact: what each of the player's towns sold to and bought from a place in a year. The town's year then reads it as food come or gone, or as a trade undercut. A save from before has no such facts and keeps its past.
+
+## Risks
+
+- **Old worlds must not change.** Anything a town's year reads that isn't in the seed or the facts breaks saved games. The save checker reads this before it merges.
+- **Too small to notice, or too strong.** One camp's axes shouldn't ruin a city. The effect goes by the size of the trade against the size of the town, so early on it shows in villages nearby.
+- **A lecture.** If the report tells the player what to think, it has failed. It says what happened to whom.
+- **More to read.** The game already leans on its side panel. Each step has to show something on the map as well.

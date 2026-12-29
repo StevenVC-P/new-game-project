@@ -1,5 +1,29 @@
 # Master Roadmap
 
+## The order now (owner, 2026-12-29)
+
+The direction and its reasons: `docs/FAMILY_TO_WORLD.md`. This is the order of all new work. The phases below it are how the game got here: their settled decisions still hold, and their schedules and authorizations are history.
+
+| | Milestone | Done when |
+|---|---|---|
+| FW1 | **The road runs both ways.** One good, one neighbouring town that lives differently, one family, out and back | The same world played with and without the trade ends with that town changed for years, not months, and with someone at the player's gate because of it who says why. The change shows on the map. Old saves keep their past. **The owner has played it** |
+| FW2 | **What life is like here.** A report for every town, by kind of family, each answer with its cause; families weigh it when they stay, leave or come | Two towns of equal size and stores under different rules read differently, a harsh one can't pass as thriving, and people move by it |
+| FW3 | **Places keep their scars.** A sacked, starved or enriched place looks it and mends over years; towns the player doesn't rule can be visited | From pictures alone, a fresh reader can tell a sacked town from the same town left in peace, one year on and five |
+| FW4 | **A town known for what its families make** (owner's note, 2026-12-28). The land sets what is possible; talents and wants decide which of it the town sells. A family's page keeps its last eight decisions (`docs/MENU_REVIEW.md`) | One site settled by different families usually ends with different exports, and the page says why. First, measure how far they differ today |
+| FW5 | **Worth depends on who is asking.** Peoples value goods by what they believe and how they live | The same load is a good trade in one town and a poor one in another for a reason the player can read, and no single good is the best to sell everywhere |
+| FW6 | **Strangers play.** Five people who have never seen it | After an hour, most can name three families and say what they did to them. What confuses or bores them is mended before FW7 |
+| FW7 | **Prove it and release.** The long measures, then the rest of `docs/DEFINITION_OF_DONE.md` | All its lines hold |
+
+Rules for each of them:
+- **Something to decide, something to see.** Each brings at least one choice between people the player knows, where neither answer is free, and shows its result on the map as well as in the panel.
+- **Small first.** One case followed the whole way and played, then widened.
+- **Long measures wait for FW7.** The rules will change until then, so earlier results wouldn't stand. Each milestone gets its tests, one smoke run, and a small matched check of its own "done when".
+- **A strange result is traced to its cause** before anything is tuned.
+
+Carried along, done when a milestone touches them and otherwise in FW7: quarters that send people to the militia, and a realm of 45 towns keeping up at ten times speed (line 9).
+
+## How the game got here: the phases of 2026-11-07
+
 *Approved by the owner on 2026-11-07.* Work is authorized through the end of Phase 1, including Phase 0's integration. The sprints inside that span go ahead without separate permission, but the Phase 0 checkpoint (owner review and playtest) comes before Phase 1 starts. Nothing merges into `develop` or `main` without the owner's review. Settled design decisions don't change, and no new major system starts, without consulting the owner. Each sprint still builds on a branch, runs matched sims and regression checks, and is reported honestly. The doc orders three planning threads into six phases, and the owner playtests after each phase before the next is built.
 
 **2026-12-12 (owner):** `docs/CITIES_DIRECTION.md` orders the next work within Phases 2–6 as milestones C0–C7, each with a playable target. The phases and the settled decisions below still hold. The Phase 4 design brief is authorized now, and its build waits until towns pass about 300 people. Districts (Phases 5–6) open beside the core map, as land in sectors.
