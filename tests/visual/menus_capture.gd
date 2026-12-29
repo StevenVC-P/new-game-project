@@ -62,15 +62,19 @@ func run() -> void:
 		quit()
 		return
 	await shoot("00_first_morning")
-	for _day in range(days):
-		town.tick()
+	live(days)
 	await pages("camp", town)
-	for _day in range(grown):
-		town.tick()
+	live(grown)
 	print("Grown: %d families" % town.households.size())
 	await pages("grown", town)
 	main.regional_terrain.wait_for_tasks()
 	quit()
+
+# Days as the game lives them, so the calendar and the town agree.
+func live(count: int) -> void:
+	for _day in range(count):
+		main.begin_day()
+		main.finish_day()
 
 func pages(stage: String, town: City) -> void:
 	var sidebar: TownSidebar = main.town_sidebar
@@ -83,6 +87,13 @@ func pages(stage: String, town: City) -> void:
 		if sidebar.get_max_scroll() > 60.0:
 			sidebar.scroll_to(sidebar.get_view_bottom() - TownSidebar.HEADER_HEIGHT - 40.0)
 			await shoot("%s_%s_down" % [stage, entry["id"]])
+	for home: bool in [false, true]:
+		for building: Building in town.buildings:
+			if building.is_house() == home and not building.is_store():
+				main.city_building_overlay.inspected_building_index = building.id
+				await shoot("%s_card_%s" % [stage, "home" if home else "work"])
+				break
+	main.city_building_overlay.clear()
 	main.show_sidebar_tab(TownSidebar.TAB_FAMILIES)
 	for family: Household in town.households:
 		if family.initiative_note.contains("(") or family == town.households.back():

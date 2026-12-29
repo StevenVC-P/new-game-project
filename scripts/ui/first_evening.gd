@@ -63,7 +63,7 @@ const YOURS: Array[Dictionary] = [
 	{"icon": "field", "title": "Which land is opened", "text": "Families choose their own spot on the land you open. You also ask for what the town builds together.", "page": "Planning"},
 	{"icon": "meeting", "title": "What comes first, and what is shared", "text": "What you ask for, how much each family puts in the common store, who stands watch.", "page": "Community"},
 	{"icon": "scales", "title": "What is bought and sold", "text": "Which traders' offers to take. A thing that sells well is a thing somebody may start making.", "page": "Trade"},
-	{"icon": "family", "title": "Who gets help", "text": "Every family has its reasons, and you can read them. Give one firewood, and the others will have opinions.", "page": "Families"},
+	{"icon": "family", "title": "Who gets help", "text": "You can read every family's reasons. Give one firewood, and the others will have opinions.", "page": "Families"},
 ]
 const THEIRS: Array[String] = ["choose their work", "build their homes and workshops", "marry, and raise children", "help a neighbour, or fall out with one", "stay, or pack up and leave"]
 

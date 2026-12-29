@@ -448,6 +448,8 @@ func find_block(blocks: Array, id: String) -> Dictionary:
 
 func find_action(blocks: Array, matches: Callable) -> bool:
 	for block: Dictionary in blocks:
+		if str(block.get("kind", "")) == "expander" and find_action(block["blocks"], matches):
+			return true
 		for button: Dictionary in block.get("buttons", []):
 			if matches.call(button["action"]):
 				return true

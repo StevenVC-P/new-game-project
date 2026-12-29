@@ -115,7 +115,9 @@ func show_pause() -> void:
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
 	add_button("Your story so far", show_telling.bind(show_pause)).disabled = telling.is_empty()
-	add_button("How this game is played", evening_requested.emit).disabled = not has_evening
+	var how_played: Button = add_button("How this game is played", evening_requested.emit)
+	how_played.disabled = not has_evening
+	how_played.tooltip_text = "" if has_evening else "Open one of your towns first: its families show you."
 	add_button("Settings", show_settings.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)

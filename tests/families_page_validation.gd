@@ -39,6 +39,7 @@ func run_all() -> void:
 	await test_ways_to_the_map(main, city)
 	await test_actions(main, city)
 	test_work_is_told_as_it_is(city)
+	test_map_cards(city)
 	main.regional_terrain.wait_for_tasks()
 	print("Families page validation: %s" % ("ok" if failure_count == 0 else "%d failures" % failure_count))
 	quit(0 if failure_count == 0 else 1)
@@ -52,6 +53,20 @@ func test_reading_a_decision() -> void:
 	_check(read["did"] == "Found no work it could take up" and (read["reasons"] as Array).is_empty(), "a note without reasons gives none")
 	read = SidebarFamiliesPage.read_note("Took up a farm (no one cuts wood)")
 	_check(read["reasons"] == ["no one cuts wood"], "a reason that stands alone is kept")
+
+# The card beside a building on the map: whose, what goes on there, and nothing that sends or removes a worker.
+func test_map_cards(city: City) -> void:
+	_check(city.buildings.any(func(b: Building) -> bool: return b.assigned_household_id >= 0), "somebody has taken up work")
+	for building: Building in city.buildings:
+		var card: Dictionary = MapCard.get_card(city, building)
+		for option: Dictionary in card["options"]:
+			_check(str(option["action"]) in ["upgrade", "fence", "toggle_maintenance", "cancel_project"], "%s offers only what is the community's: %s" % [card["title"], option["action"]])
+		var family: Household = city.get_household_by_id(building.assigned_household_id)
+		if family != null and not building.is_house():
+			_check(str(card["title"]).begins_with(city.get_household_label(family.id)), "it says whose it is: %s" % card["title"])
+		for line: String in card["lines"]:
+			_check(not line.contains("Assigned") and not line.contains("Inputs") and not line.contains("_"), "in words: %s" % line)
+		print("[CARD] %s | %s | %s" % [card["title"], " / ".join(card["lines"]), " / ".join((card["options"] as Array).map(func(o: Dictionary) -> String: return o["text"]))])
 
 # A family in a tent was told to have "all it needs", because no month had been counted yet.
 func test_first_days(city: City) -> void:

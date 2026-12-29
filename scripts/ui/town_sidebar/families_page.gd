@@ -295,7 +295,7 @@ static func get_reason_blocks(city: City, household: Household) -> Array:
 		var read: Dictionary = read_note(notes[index][0])
 		var about_work: bool = WORK_DECISIONS.any(func(start: String) -> bool: return str(read["did"]).begins_with(start))
 		var reasons: Array = read["reasons"]
-		var card: Dictionary = {"kind": "card", "title": "Why this work?" if about_work else "What it decided", "tag": SidebarOverviewPage.days_ago(today - int(notes[index][1])), "lines": [str(read["did"]) + "."], "muted": []}
+		var card: Dictionary = {"kind": "card", "title": "Why this work?" if about_work else "What it decided", "tag": SettlementStage.format_day(city, int(notes[index][1])).to_lower(), "lines": [str(read["did"]) + "."], "muted": []}
 		if not reasons.is_empty():
 			(card["lines"] as Array).append("Mostly because " + str(reasons[0]) + ".")
 		if reasons.size() > 1:

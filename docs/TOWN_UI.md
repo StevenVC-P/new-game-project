@@ -67,7 +67,7 @@ Pages are rebuilt when the day changes, after a click, and otherwise twice a sec
 
 - **L opens the Families page** (and back) instead of the roster overlay over the map; **Tab / Shift+Tab** change pages. Every other key is unchanged; `tests/town_sidebar_validation.gd` presses each shortcut the Planning page lists.
 - **Z shows the map's lenses** (sprint GEO1a): soil, water, woods, stone & clay, pasture, then the plain map; Esc also returns to it. It is listed under the Planning page's shortcuts (`SidebarPlanningPage.LENS_KEY`); being no tool, it is pressed by `tests/town_lenses_validation.gd`, not the sidebar's shortcut test. The lens's legend and summary sit in a panel at the map's lower left (`docs/TOWN_MAP.md`, Lenses).
-- **The house card on the map is short** (temperament and a pointer to Families); its social lines moved to the sidebar, which opens on the family whose house is selected.
+- **The card beside a building on the map** (`MapCard`, 2026-12-28) says whose it is, what goes on there and what holds it back, and offers only what is the community's: a better building, a fence, its upkeep. Nothing on it sends or removes a worker. Towns not led by families keep the older card. A house's selection opens its family in the sidebar.
 - **A click on the sidebar no longer clears the map's selection**; Esc and right click still do.
 - **The catalog folds away while families lead** (owner, 2026-10-31): land and shared works lead the Planning page; a family's own buildings are an optional commission, closed by default. Every tool and shortcut still works.
 - **Nothing in hand at the start** (2026-10-31): the game used to open with the House tool picked up, so a stray click on the town planned a house; now the player picks a tool first.

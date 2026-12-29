@@ -3100,6 +3100,9 @@ func draw_site_hint() -> void:
 		return
 	var marked: int = region_map_view.highlighted_site
 	var place: Dictionary = first_sites.found[marked] if marked >= 0 and marked < first_sites.found.size() else {}
+	# Beside the marker the ground speaks for itself where a click would be refused.
+	if region_map_view.get_flag_at(get_pointer()) < 0 and not is_valid_founding_tile(hovered_tile):
+		place = {}
 	var reason: String = get_founding_tile_invalid_reason(hovered_tile) if place.is_empty() else FoundingSiteHelper.VALID_FOUNDING_SITE
 	site_hint.draw(self, reason, place, RegionTileDisplayHelper.describe_offer(get_land_tile(hovered_tile)), get_pointer(), get_region_map_screen_rect())
 
