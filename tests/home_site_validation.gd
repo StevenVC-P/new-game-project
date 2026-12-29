@@ -332,18 +332,15 @@ func test_stale_obstacle_is_not_a_present_reason() -> void:
 	give_work(city, family)
 	FamilyDevelopment.advance(city)
 	_check(family.home_site_obstacle == "no land is set aside for homes" and FamilyDevelopment.is_home_site_blocked(city, family), "with no land, the family is blocked and records why")
-	var card: Dictionary = SidebarFamiliesPage.get_card(city, family, false)
-	_check((card["lines"] as Array).any(func(line: String) -> bool: return line == "Cannot build a home: no land is set aside for homes"), "its card says so while it holds")
+	_check(SidebarFamiliesPage.get_row(city, family)["line"] == "Cannot build a home: no land is set aside for homes", "its line in the list says so while it holds")
 	city.influence.enabled = true
 	var asking: Array = SidebarOverviewPage.get_attention(city).filter(func(c: Dictionary) -> bool: return (c["buttons"] as Array).any(func(button: Dictionary) -> bool: return button["action"].get("tool") == HomeSites.TOOL_LAND))
 	_check(asking.size() == 1 and (asking[0]["lines"] as Array).any(func(line: String) -> bool: return line.contains("found nowhere to build last month: no land is set aside for homes")), "the Overview asks for land and names why: %s" % [SidebarOverviewPage.get_attention(city).map(func(c: Dictionary) -> String: return str(c["title"]) + str(c["lines"]))])
 	house(city, family, Vector2i(40, 30))
 	_check(not FamilyDevelopment.is_home_site_blocked(city, family) and not FamilyDevelopment.is_note_current(city, family, family.initiative_note), "once housed, the obstacle is history")
-	card = SidebarFamiliesPage.get_card(city, family, false)
-	var shown: Array = (card["lines"] as Array) + (card["muted"] as Array)
-	_check(not shown.any(func(line: String) -> bool: return line.contains("cannot build") or line.contains("Cannot build")), "and the card no longer gives it as the family's reason: %s" % [shown])
-	var focused: Array = SidebarFamiliesPage.get_card(city, family, true)["muted"]
-	_check(not focused.any(func(line: String) -> bool: return line.contains("cannot build")), "nor do its details")
+	var shown: String = str(SidebarFamiliesPage.get_row(city, family))
+	_check(not shown.to_lower().contains("cannot build"), "and the list no longer gives it as the family's reason: %s" % shown)
+	_check(not str(SidebarFamiliesPage.get_household_blocks(city, family)).to_lower().contains("cannot build"), "nor does its own page")
 	_check(not SidebarOverviewPage.get_recent_decisions(city, 100).any(func(entry: Dictionary) -> bool: return (entry["ids"] as Array).has(family.id) and str(entry["text"]).contains("cannot build")), "nor the Overview's recent decisions (other families, still without a home, still say it)")
 	# A save from before obstacles were recorded apart reads it from the note.
 	var data: Dictionary = GameState.capture_city(city)

@@ -170,6 +170,9 @@ func draw(canvas: CanvasItem, font: Font, font_size: int, city: City):
 		return
 
 	var building: Building = buildings[inspected_building_index]
+	if city.influence.enabled:
+		draw_plain_card(canvas, font, font_size, city, building)
+		return
 	var overlay_size: Vector2 = get_building_overlay_size(city, building, font, font_size)
 	place_card(get_building_screen_rect(building), overlay_size)
 	var text_x: float = overlay_rect.position.x + 10.0
@@ -233,6 +236,28 @@ func draw(canvas: CanvasItem, font: Font, font_size: int, city: City):
 		y = draw_upgrade_option(canvas, font, font_size, text_x, y, overlay_size.x, city, building)
 	else:
 		draw_overlay_action_option(canvas, font, font_size, "Toggle maintenance", text_x, y, overlay_size.x, {"action": "toggle_maintenance"}, VisualStyle.COLOR_UI_BUTTON_DISABLED)
+
+# The card of a town its families lead (MapCard says what it holds): as wide as its longest line, within reason.
+func draw_plain_card(canvas: CanvasItem, font: Font, font_size: int, city: City, building: Building) -> void:
+	var card: Dictionary = MapCard.get_card(city, building)
+	var width: float = 250.0
+	for text: String in (card["lines"] as Array) + (card["options"] as Array).map(func(option: Dictionary) -> String: return option["text"]):
+		width = clampf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x + 24.0, width, WORK_CARD_MOST)
+	width = maxf(width, minf(UiKit.width_of(UiKit.title_font(), card["title"], font_size + 2) + 24.0, WORK_CARD_MOST))
+	var rows: Array[String] = []
+	for line: String in card["lines"]:
+		rows.append_array(wrap_text(line, font, font_size, width - 20.0))
+	place_card(get_building_screen_rect(building), Vector2(width, 32.0 + rows.size() * 18.0 + (card["options"] as Array).size() * 22.0 + 8.0))
+	UiKit.draw_panel(canvas, overlay_rect)
+	var x: float = overlay_rect.position.x + 10.0
+	var y: float = overlay_rect.position.y + 20.0
+	canvas.draw_string(UiKit.title_font(), Vector2(x, y), card["title"], HORIZONTAL_ALIGNMENT_LEFT, width - 20.0, UiKit.fit_size(UiKit.title_font(), card["title"], width - 20.0, font_size + 2), UiKit.INK)
+	y += 21.0
+	for row: String in rows:
+		y = draw_overlay_line(canvas, font, font_size, row, x, y, width)
+	y += 4.0
+	for option: Dictionary in card["options"]:
+		y = draw_overlay_action_option(canvas, font, font_size, option["text"], x, y, width, option, VisualStyle.COLOR_UI_BUTTON_CONFIRM if option["ready"] else VisualStyle.COLOR_UI_BUTTON_DISABLED)
 
 # Upgrading plans a construction project; the building keeps working until it is done.
 func draw_upgrade_option(canvas: CanvasItem, font: Font, font_size: int, x: float, y: float, overlay_width: float, city: City, building: Building) -> float:

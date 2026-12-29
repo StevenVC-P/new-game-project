@@ -873,7 +873,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 				{"text": "Carry on as we are", "action": {"action": "council_done"}},
 			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else [])
 			# Commissioned commons (C2, TownCommissions): the council is where one is decided.
-			+ ([{"text": "Commission a common work", "action": {"action": "show_tab", "tab": "planning"}}] if TownCommissions.is_on(city) else []),
+			+ ([{"text": "Commission a common work", "action": {"action": "show_tab", "tab": "planning", "to": "Commission a common work"}}] if TownCommissions.is_on(city) else []),
 		})
 	for record: Dictionary in city.petitions:
 		var household: Household = city.get_household_by_id(int(record["household"]))

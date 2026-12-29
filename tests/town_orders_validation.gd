@@ -192,7 +192,7 @@ func test_the_lines() -> bool:
 
 func test_cards() -> bool:
 	var city: City = town()
-	_check(str(TownOrders.get_blocks(city)[1]["title"]).begins_with("Order "), "an order to draw up")
+	_check(str(TownOrders.get_blocks(city)[1]["title"]).begins_with("Ask for something to be made"), "an order to draw up")
 	order(city, "stone_blocks")
 	var card: Dictionary = TownOrders.get_blocks(city)[1]
 	_check(str(card["title"]).begins_with("The town buys") and (card["buttons"] as Array).size() == 1, "and one standing")

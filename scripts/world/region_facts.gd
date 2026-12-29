@@ -123,7 +123,7 @@ static func describe(world: WorldMapData, region: WorldMapData.Region) -> Dictio
 	var near: int = count_towns_near(world, region)
 	var frozen: bool = world.is_frozen_region(region)
 	var dry: bool = region.climate.ends_with("arid") or region.climate.ends_with("dry")
-	var wooded: bool = region.landscape.ends_with("woodland") or region.landscape.ends_with("forest")
+	var wooded: bool = region.landscape.ends_with("woodland") or region.landscape.ends_with("forest") or region.landscape.ends_with("jungle")
 	var steep: bool = region.landscape.begins_with("Mountains")
 	if frozen:
 		bad.append("Frozen ground: no town can be founded here.")

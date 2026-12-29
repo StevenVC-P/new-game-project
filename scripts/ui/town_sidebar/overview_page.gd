@@ -239,6 +239,8 @@ static func get_summary(city: City) -> Array:
 	var days: int = int(floor(float(food["values"]["days_stored"])))
 	var trend: float = float(food["values"]["trend"])
 	var food_value: String = "%d day%s in store, %s" % [days, "" if days == 1 else "s", "growing" if trend > 0.25 else "shrinking" if trend < -0.25 else "steady"]
+	if days <= 0 and trend <= 0.25:
+		food_value = "Less than a day in store"
 	blocks.append({"kind": "status", "label": "Food", "value": "None in store" if int(resources["food"]) <= 0 else food_value, "tone": severity_tone(food["severity"]), "detail": "Families are going hungry" if food["severity"] == "danger" else "the common store's and the families' together"})
 	if city.influence.enabled:
 		blocks.append_array(get_forecast(city))
@@ -954,7 +956,7 @@ static func get_food_holders_card(city: City) -> Dictionary:
 		buttons.append({"text": "More food to the community", "action": {"action": "change_compact_rate", "category": TownCompact.FOOD, "steps": 1}})
 	if TownRelease.is_on(city) and TownRelease.get_release(city) < 1.0:
 		lines.append("The community opens %d%% of what it holds to families, and keeps %d food back for families in danger; releasing more opens it to all." % [roundi(100.0 * TownRelease.get_release(city)), TownRelease.get_held_back(city, "food")])
-		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
+		buttons.append({"text": "Let families take more", "action": {"action": "change_release", "steps": 1}})
 	if hungry > 0 and city.influence.enabled:
 		lines.append_array(get_food_causes(city))
 		buttons.append_array(get_food_responses(city, lines))
@@ -1007,7 +1009,7 @@ static func get_tool_responses(city: City, lines: Array, outlook_lines: bool = f
 		var use: int = roundi(FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_TOOLS, FamilyInitiative.SHORTAGE_HORIZON_DAYS))
 		if use > 0:
 			lines.append("The town's workplaces will use about %d in the coming season." % use)
-		lines.append("No one makes tools." if makers == 0 else "%d famil%s make tools." % [makers, "y" if makers == 1 else "ies"])
+		lines.append("No one makes tools." if makers == 0 else "%d famil%s tools." % [makers, "y makes" if makers == 1 else "ies make"])
 	var buttons: Array = []
 	if makers == 0 or outlook_lines:
 		add_appeal_response(city, TownInfluence.ACTIVITY_TOOLS, "Ask someone to take up toolmaking", lines, buttons)

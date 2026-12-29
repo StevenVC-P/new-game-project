@@ -8,7 +8,7 @@ extends RefCounted
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 
 static func build(context: Dictionary) -> Array:
-	return get_blocks(context["city"])
+	return [SidebarPurpose.get_block(context["city"], "trade")] + get_blocks(context["city"])
 
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
@@ -188,9 +188,7 @@ static func get_raise_card(city: City) -> Dictionary:
 	var muted: Array = ["Families gladly sell. A levy pays nothing and costs their trust; once a season." if wait == 0 else "Another levy may be called in %d days." % wait]
 	if str(city.nation.get("lever_news", "")) != "":
 		muted.append(str(city.nation["lever_news"]))
-	return {"kind": "card", "title": "Buy or levy", "lines": ["Families can spare %s." % NationTrade.name_amount(city, good, CommunityLevers.count(CommunityLevers.get_spare(city, good))), "Buying %d would cost %s." % [int(purchase["units"]), NationCoin.name_amount(city, int(purchase["coins"]))]], "muted": muted, "columns": 2, "buttons": [
-		{"text": "Last good", "action": {"action": "community_lever", "do": "good", "steps": -1}},
-		{"text": "Next good", "action": {"action": "community_lever", "do": "good", "steps": 1}},
+	return {"kind": "card", "title": "Buy or levy", "lines": ["Families can spare %s." % NationTrade.name_amount(city, good, CommunityLevers.count(CommunityLevers.get_spare(city, good))), "Buying %d would cost %s." % [int(purchase["units"]), NationCoin.name_amount(city, int(purchase["coins"]))]], "muted": muted, "columns": 2, "steppers": [{"label": "Good", "value": GoodsNeedBucketHelper.get_good_display_name(good), "choice": true, "less": {"action": "community_lever", "do": "good", "steps": -1}, "more": {"action": "community_lever", "do": "good", "steps": 1}}], "buttons": [
 		{"text": "Buy %d" % int(purchase["units"]), "enabled": int(purchase["units"]) > 0, "action": {"action": "community_lever", "do": "buy"}},
 		{"text": "Levy %d" % levied, "enabled": levied > 0 and wait == 0, "action": {"action": "community_lever", "do": "levy"}},
 	]}

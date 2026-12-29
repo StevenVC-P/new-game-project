@@ -26,6 +26,9 @@ func _ready() -> void:
 	menu.load_requested.connect(load_game)
 	menu.new_world_requested.connect(func() -> void: start_game({}))
 	menu.replay_requested.connect(replay_start)
+	menu.evening_requested.connect(func() -> void:
+		resume()
+		game.open_evening())
 	menu.save_requested.connect(save_game)
 	menu.resume_requested.connect(resume)
 	menu.quit_to_start_requested.connect(quit_to_start)
@@ -90,6 +93,8 @@ func start_game(state: Dictionary, replay: Dictionary = {}) -> void:
 		game.use_authored_world = bool(replay["authored_world"])
 		game.world_seed = int(replay["world_seed"])
 		game.pending_replay = replay
+	game.teaches = not bool(GameSettings.load_value("evening_seen", false))
+	game.evening_over.connect(GameSettings.save_value.bind("evening_seen", true))
 	game.menu_requested.connect(open_menu)
 	game.telling_requested.connect(open_telling)
 	game.autosave_due.connect(autosave_later)
@@ -155,6 +160,7 @@ func open_telling() -> void:
 func refresh_town_rules() -> void:
 	var town: City = game.get_town_in_hand()
 	menu.town_rules = {} if town == null else {"name": town.name, "auto_pause": game.auto_pause_decisions}
+	menu.has_evening = game.current_view == game.VIEW_CITY and FirstEvening.is_ready(town)
 
 func rename_town(new_name: String) -> void:
 	var town: City = game.get_town_in_hand() if game != null else null

@@ -15,8 +15,15 @@ extends RefCounted
 #   chart     {title, values, days, decimals}             one measure over the town's days; the pointer reads it
 #   concerns  {items: [{id, icon, title, when, line, tone, more, buttons}]}  a short list, each opening on a click
 #   stores    {items: [{icon, label, amount, change, lasts}]}  what is held, what goes in a day, how long it lasts
+#   purpose   {text, yours, theirs}                     what a page is for, what the player decides here, what the families do
+#   search    {text, typing, hint}                      a box to type a name in
+#   family    {face, title, tag, work, line, tone, action}  one family in the list, three lines tall
+#   pager     {back, at, previous?, next?}              back to a list, and the one before and after in it
+#   portrait  {face, title, lines, spoken?}             whose page this is
+#   facts     {items: [{icon, label, value, detail?, action?, hint?}]}  aligned rows; one with an action is a way to the map
 #   gap       {size}
-# A card may also have a "face" (FamilyFaces) beside its words and "progress" ({done, of, text}); a button may be
+# A card may also have a "face" (FamilyFaces) beside its words, "progress" ({done, of, text}) and "checks"
+# ([{text, done, answer?}]: what is had, and what would answer what isn't); a button may be
 # "primary": the one the card is for.
 #
 # A tone is never shown by colour alone: each has its own glyph shape, and the words say it too.
@@ -34,6 +41,10 @@ const SMALL_SIZE: int = 12
 const HEADING_SIZE: int = 13
 const TITLE_SIZE: int = 16
 const FACE: Vector2 = Vector2(58.0, 72.0)
+const FACE_LARGE: Vector2 = Vector2(92.0, 114.0)
+const FACE_SMALL: Vector2 = Vector2(42.0, 52.0)
+const NAME_SIZE: int = 22
+const FACT_LABEL_WIDTH: float = 78.0
 # Whose letters a line is in: the body's, a title's, or somebody speaking.
 const PLAIN: String = ""
 const TITLED: String = "title"
@@ -121,9 +132,122 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_concerns(prims, block["items"], x, y, width, expanded)
 		"stores":
 			return layout_stores(prims, block["items"], x, y, width)
+		"purpose":
+			return layout_purpose(prims, block, x, y, width)
+		"search":
+			return layout_search(prims, block, x, y, width)
+		"family":
+			return layout_family(prims, block, x, y, width)
+		"pager":
+			return layout_pager(prims, block, x, y, width)
+		"portrait":
+			return layout_portrait(prims, block, x, y, width)
+		"facts":
+			return layout_facts(prims, block["items"], x, y, width)
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
+
+# What a page is for, then who decides what on it: the game's one rule, said again wherever it matters.
+func layout_purpose(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	y = add_wrapped(prims, str(block["text"]), x, y + 2.0, width, BODY_SIZE + 1, COLOR_TITLE, SPOKEN) + 4.0
+	for side: Array in [["You", "yours"], ["Families", "theirs"]]:
+		if str(block.get(side[1], "")) == "":
+			continue
+		prims.append({"p": "text", "pos": Vector2(x, y + 14.0), "text": side[0], "size": BODY_SIZE - 1, "font": TITLED, "color": COLOR_HEADING, "width": 62.0})
+		y = add_wrapped(prims, str(block[side[1]]), x + 64.0, y, width - 64.0, BODY_SIZE - 1, COLOR_TEXT) + 2.0
+	prims.append({"p": "rect", "rect": Rect2(x, y + 3.0, width, 1.0), "color": COLOR_HEADING_RULE})
+	return y + 6.0
+
+func layout_search(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var typing: bool = block.get("typing", false)
+	var typed: String = str(block["text"])
+	var rect: Rect2 = Rect2(x, y, width, BUTTON_HEIGHT)
+	prims.append({"p": "rect", "rect": rect, "color": Color.WHITE if typing else COLOR_CARD})
+	prims.append({"p": "frame", "rect": rect, "color": UiKit.GREEN if typing else COLOR_BUTTON_BORDER})
+	prims.append({"p": "hit", "rect": rect, "action": {"action": "roster", "do": "type"}, "style": "row"})
+	var shown: String = typed + ("|" if typing else "") if typed != "" or typing else str(block["hint"])
+	prims.append({"p": "text", "pos": Vector2(x + 8.0, y + 18.0), "text": shown, "size": BODY_SIZE - 1, "color": COLOR_TEXT if typed != "" or typing else COLOR_MUTED, "width": width - 16.0})
+	return y + BUTTON_HEIGHT + BUTTON_GAP
+
+# One family in the list, always as tall as the next, so they can be read down.
+func layout_family(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var tone: String = str(block.get("tone", TONE_NEUTRAL))
+	var rect: Rect2 = Rect2(x, y, width, FACE_SMALL.y + 10.0)
+	prims.append({"p": "rect", "rect": rect, "color": COLOR_CARD})
+	prims.append({"p": "frame", "rect": rect, "color": COLOR_CARD_BORDER})
+	if tone in [TONE_ALERT, TONE_CAUTION]:
+		prims.append({"p": "rect", "rect": Rect2(x, y, CARD_ACCENT, rect.size.y), "color": tone_color(tone)})
+	prims.append({"p": "hit", "rect": rect, "action": block["action"], "style": "row"})
+	prims.append({"p": "face", "rect": Rect2(Vector2(x + 7.0, y + 5.0), FACE_SMALL), "face": str(block["face"])})
+	var text_x: float = x + FACE_SMALL.x + 16.0
+	var room: float = rect.end.x - text_x - 20.0
+	var tag: String = str(block.get("tag", ""))
+	var tag_width: float = text_width(tag, SMALL_SIZE)
+	prims.append({"p": "text", "pos": Vector2(text_x, y + 19.0), "text": shorten(str(block["title"]), room - tag_width - 8.0, TITLE_SIZE, TITLED), "size": TITLE_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": room})
+	prims.append({"p": "text", "pos": Vector2(text_x + room - tag_width, y + 18.0), "text": tag, "size": SMALL_SIZE, "color": COLOR_MUTED, "width": tag_width + 2.0})
+	prims.append({"p": "text", "pos": Vector2(text_x, y + 36.0), "text": shorten(str(block["work"]), room, BODY_SIZE - 1), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": room + 2.0})
+	prims.append({"p": "glyph", "center": Vector2(text_x + 5.0, y + 48.0), "tone": tone})
+	prims.append({"p": "text", "pos": Vector2(text_x + 15.0, y + 53.0), "text": shorten(str(block["line"]), room - 15.0, BODY_SIZE - 1), "size": BODY_SIZE - 1, "color": tone_color(tone) if tone in [TONE_ALERT, TONE_CAUTION] else COLOR_MUTED, "width": room - 13.0})
+	prims.append({"p": "chevron", "center": Vector2(rect.end.x - 11.0, rect.get_center().y), "open": false, "color": COLOR_MUTED})
+	return rect.end.y + 4.0
+
+func layout_pager(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var step: float = 30.0
+	var at_width: float = text_width(str(block["at"]), BODY_SIZE - 1) + 14.0
+	var sides: Array = [[Rect2(x, y, 116.0, BUTTON_HEIGHT), "All families", block["back"]],
+		[Rect2(x + width - step * 2.0 - at_width, y, step, BUTTON_HEIGHT), "<", block.get("previous", {})],
+		[Rect2(x + width - step, y, step, BUTTON_HEIGHT), ">", block.get("next", {})]]
+	for side: Array in sides:
+		var action: Dictionary = side[2]
+		prims.append({"p": "hit", "rect": side[0], "action": action, "style": "button", "text": side[1], "label": PackedStringArray([side[1]]), "detail": PackedStringArray(), "active": false, "toggle": false, "enabled": not action.is_empty()})
+	prims.append({"p": "text", "pos": Vector2(x + width - step - at_width, y + 18.0), "text": str(block["at"]), "size": BODY_SIZE - 1, "color": COLOR_MUTED, "width": at_width, "align": HORIZONTAL_ALIGNMENT_CENTER})
+	return y + BUTTON_HEIGHT + BLOCK_GAP
+
+func layout_portrait(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	prims.append({"p": "face", "rect": Rect2(Vector2(x, y), FACE_LARGE), "face": str(block["face"])})
+	var text_x: float = x + FACE_LARGE.x + 14.0
+	var room: float = width - FACE_LARGE.x - 14.0
+	var ty: float = y + 2.0
+	for line: String in wrap_text(str(block["title"]), room, NAME_SIZE, TITLED):
+		prims.append({"p": "text", "pos": Vector2(text_x, ty + 21.0), "text": line, "size": NAME_SIZE, "font": TITLED, "color": COLOR_HEADING, "width": room})
+		ty += 26.0
+	ty += 3.0
+	for line: String in block["lines"]:
+		ty = add_wrapped(prims, line, text_x, ty, room, BODY_SIZE, COLOR_TEXT)
+	if str(block.get("spoken", "")) != "":
+		ty = add_wrapped(prims, str(block["spoken"]), text_x, ty + 1.0, room, BODY_SIZE + 1, COLOR_MUTED, SPOKEN)
+	return maxf(ty, y + FACE_LARGE.y) + BLOCK_GAP
+
+func layout_facts(prims: Array, items: Array, x: float, y: float, width: float) -> float:
+	for item: Dictionary in items:
+		var linked: bool = not (item.get("action", {}) as Dictionary).is_empty()
+		var top: float = y
+		var place: int = prims.size()
+		var value_x: float = x + 38.0 + FACT_LABEL_WIDTH
+		var hint: String = str(item.get("hint", "")) if linked else ""
+		var hint_width: float = text_width(hint, SMALL_SIZE) + 16.0 if hint != "" else 0.0
+		prims.append({"p": "icon", "rect": Rect2(x, y + 2.0, 28.0, 28.0), "name": str(item["icon"]), "color": COLOR_TITLE})
+		prims.append({"p": "text", "pos": Vector2(x + 38.0, y + 20.0), "text": str(item["label"]), "size": BODY_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": FACT_LABEL_WIDTH - 4.0})
+		y = add_wrapped(prims, str(item["value"]), value_x, y + 6.0, x + width - value_x - hint_width, BODY_SIZE, COLOR_TEXT)
+		if str(item.get("detail", "")) != "":
+			y = add_wrapped(prims, str(item["detail"]), value_x, y - 1.0, x + width - value_x, SMALL_SIZE, COLOR_MUTED)
+		y = maxf(y + 5.0, top + 33.0)
+		if linked:
+			prims.insert(place, {"p": "hit", "rect": Rect2(x - 4.0, top, width + 8.0, y - top), "action": item["action"], "style": "row"})
+			prims.append({"p": "text", "pos": Vector2(x + width - hint_width, top + 20.0), "text": hint, "size": SMALL_SIZE, "color": COLOR_HEADING, "width": hint_width})
+			prims.append({"p": "chevron", "center": Vector2(x + width - 6.0, top + 16.0), "open": false, "color": COLOR_HEADING})
+		prims.append({"p": "rect", "rect": Rect2(x, y, width, 1.0), "color": COLOR_CARD_BORDER})
+		y += 1.0
+	return y + BLOCK_GAP
+
+# Text cut to its room, with a mark that it was.
+func shorten(text: String, room: float, size: int, letters: String = PLAIN) -> String:
+	if text_width(text, size, letters) <= room:
+		return text
+	while text.length() > 1 and text_width(text + "…", size, letters) > room:
+		text = text.left(text.length() - 1)
+	return text.strip_edges(false, true) + "…"
 
 func layout_heading(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
 	y += 8.0
@@ -197,6 +321,11 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 			cy = add_wrapped(content, line, inner_x, cy, inner_width, BODY_SIZE - 1, COLOR_TEXT)
 	if not (block.get("progress", {}) as Dictionary).is_empty():
 		cy = layout_progress(content, block["progress"], inner_x, cy + 3.0, inner_width)
+	for check: Dictionary in block.get("checks", []):
+		content.append({"p": "glyph", "center": Vector2(inner_x + 6.0, cy + 10.0), "tone": TONE_GOOD if check["done"] else TONE_CAUTION})
+		cy = add_wrapped(content, str(check["text"]), inner_x + INDENT, cy, inner_width - INDENT, BODY_SIZE - 1, COLOR_TEXT)
+		if str(check.get("answer", "")) != "":
+			cy = add_wrapped(content, str(check["answer"]), inner_x + INDENT, cy - 1.0, inner_width - INDENT, SMALL_SIZE, COLOR_MUTED) + 2.0
 	for line: String in block.get("muted", []):
 		if beside > 0.0 and cy >= y + CARD_PADDING + FACE.y:
 			inner_x -= beside
@@ -331,15 +460,19 @@ func layout_buttons(prims: Array, items: Array, columns: int, x: float, y: float
 		y += height + BUTTON_GAP
 	return y - BUTTON_GAP + 2.0 if not items.is_empty() else y
 
-# A figure to a row, with its own - and + beside it: {"label", "value", "less", "more"} (actions).
+# A figure to a row, with its own - and + beside it: {"label", "value", "less", "more"} (actions); "choice" for one of
+# several things, gone through with < and >.
 func layout_steppers(prims: Array, steppers: Array, x: float, y: float, width: float) -> float:
+	# As wide as the longest value needs, so the buttons stand in line and stay where they are.
+	var value_width: float = 48.0
 	for stepper: Dictionary in steppers:
-		var value_width: float = 48.0
+		value_width = clampf(text_width(str(stepper["value"]), BODY_SIZE - 1) + 12.0, value_width, width * 0.45)
+	for stepper: Dictionary in steppers:
 		var plus: Rect2 = Rect2(x + width - STEP_WIDTH, y, STEP_WIDTH, BUTTON_HEIGHT)
 		var minus: Rect2 = Rect2(plus.position.x - value_width - STEP_WIDTH, y, STEP_WIDTH, BUTTON_HEIGHT)
 		prims.append({"p": "text", "pos": Vector2(x, y + 17.0), "text": str(stepper["label"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": minus.position.x - x - 6.0})
 		prims.append({"p": "text", "pos": Vector2(minus.end.x, y + 17.0), "text": str(stepper["value"]), "size": BODY_SIZE - 1, "color": COLOR_TITLE, "width": value_width, "align": HORIZONTAL_ALIGNMENT_CENTER})
-		for side: Array in [[minus, "-", stepper["less"]], [plus, "+", stepper["more"]]]:
+		for side: Array in [[minus, "-", stepper["less"]], [plus, "+", stepper["more"]]] if not stepper.get("choice", false) else [[minus, "<", stepper["less"]], [plus, ">", stepper["more"]]]:
 			prims.append({"p": "hit", "rect": side[0], "action": side[2], "style": "button", "text": side[1], "label": PackedStringArray([side[1]]), "detail": PackedStringArray(), "active": false, "toggle": false, "enabled": true})
 		y += BUTTON_HEIGHT + BUTTON_GAP
 	return y

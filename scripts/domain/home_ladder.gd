@@ -47,12 +47,12 @@ const NEED_NAMES: Dictionary = {
 	GOODS: "household goods",
 }
 const ANSWERS: Dictionary = {
-	HOUSED: "Mark home plots (P); families build their own homes there.",
-	FED: "Build food work: a farm, a fisher's hut or a hunter's lodge.",
-	WARM: "Firewood: a woodcutter, and wood kept in store for the cold.",
-	TOOLS: "Proper workplaces in place of hand work, and a toolmaker to keep them up.",
-	CLOTHING: "Wool: a herder's fold.",
-	GOODS: "Household goods: a carver. It uses a tool and a wood for every item, so add a toolmaker first.",
+	HOUSED: "Open land for homes. The family builds there itself, once it has timber.",
+	FED: "More families raising food. Ask for it, and open land that can be farmed.",
+	WARM: "Firewood. Ask for more wood, or give some from the common store.",
+	TOOLS: "A proper workshop in place of hand work. The family builds it when it has timber, and tools keep it up.",
+	CLOTHING: "Wool, from a family that keeps sheep.",
+	GOODS: "Household goods, from a carver. Each takes a tool and a wood, so somebody has to make tools first.",
 }
 # Where wool must be worked before it is worn (Industries, meta "ind1_cloth").
 const CLOTH_ANSWER: String = "Cloth: a hand loom or weaver's shed, with wool from a fold or a trader."
@@ -230,6 +230,18 @@ static func get_missing(household: Household) -> Array[String]:
 		return get_missing_from(household, get_had(household))
 	return household.ladder_wants.duplicate()
 
+# Whether there is anything yet to say a home has or lacks: a family that came today has had no day counted.
+static func is_judged(household: Household) -> bool:
+	return household.ladder_days > 0 or household.ladder_ready_months > 0 or household.ladder_rung > SETTLERS or not household.ladder_wants.is_empty()
+
+# What to tell the player a home lacks. In a family's first days last month's list is empty because there was no last
+# month, which read as "has all it needs" to a family in a tent; the days so far are told instead. Decisions go by
+# get_missing, as they always have.
+static func get_shown_missing(household: Household) -> Array[String]:
+	if household.ladder_days > 0 and household.ladder_days < LIVE_AFTER_DAYS and household.ladder_wants.is_empty() and household.ladder_ready_months == 0 and household.ladder_rung == SETTLERS:
+		return get_missing_from(household, get_had(household))
+	return get_missing(household)
+
 # --- Effects --------------------------------------------------------------------------------------
 
 # A family that lives better works better (City.apply_building_output_modifiers).
@@ -294,8 +306,10 @@ static func get_needs(city: City) -> Array[Dictionary]:
 
 # One line for a family's card: its rung, and what it lacks for the next or to keep this one.
 static func describe(household: Household) -> String:
-	var missing: Array[String] = get_missing(household)
+	var missing: Array[String] = get_shown_missing(household)
 	var line: String = get_rung_name(household)
+	if not is_judged(household):
+		return line + ": only just arrived"
 	if missing.is_empty():
 		if household.ladder_rung >= PROSPEROUS:
 			return line + ": has all it needs"

@@ -9,6 +9,8 @@ signal continue_requested(path: String)
 signal new_world_requested
 # A new game at a founded town's start: same world, site, founding day and founding families.
 signal replay_requested
+# How this game differs from others of its kind, played again (EveningWindow).
+signal evening_requested
 signal load_requested(path: String)
 signal save_requested(slot_name: String)
 signal resume_requested
@@ -30,6 +32,8 @@ const TELLING_SIZE: Vector2 = Vector2(760.0, 620.0)
 var store: SaveStore
 # Offered as the name of a new save.
 var suggested_save_name: String = ""
+# Whether a town is on the screen to play the evening before over.
+var has_evening: bool = false
 # The town in hand, for the Your town page: {"name", "auto_pause"}; empty before founding.
 var town_rules: Dictionary = {}
 # RealmTelling.tell, as the menu was opened.
@@ -111,6 +115,9 @@ func show_pause() -> void:
 	add_button("Load game", show_load).disabled = store.list().is_empty()
 	add_button("Your town", show_town_rules).disabled = town_rules.is_empty()
 	add_button("Your story so far", show_telling.bind(show_pause)).disabled = telling.is_empty()
+	var how_played: Button = add_button("How this game is played", evening_requested.emit)
+	how_played.disabled = not has_evening
+	how_played.tooltip_text = "" if has_evening else "Open one of your towns first: its families show you."
 	add_button("Settings", show_settings.bind(show_pause))
 	add_button("Play this start again", replay_requested.emit).disabled = town_rules.is_empty()
 	add_button("Quit to start menu", quit_to_start_requested.emit)

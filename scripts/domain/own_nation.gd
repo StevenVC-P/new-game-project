@@ -156,14 +156,14 @@ static func take_office(city: City, laws: Dictionary) -> void:
 # --- Its laws ------------------------------------------------------------------------------------------------
 
 # The next value of a law, announced now and in force in a month with whatever else was changed.
-static func change_law(city: City, part: String) -> bool:
+static func change_law(city: City, part: String, steps: int = 1) -> bool:
 	if not is_seat(city) or not LAWS.has(part):
 		return false
 	var now: Dictionary = NationPolicy.get_policy(city)
 	var coming: Dictionary = city.nation.get("coming", {})
 	var policy: Dictionary = (coming["policy"] if not coming.is_empty() else now).duplicate()
 	var values: Array = LAWS[part]
-	policy[part] = values[(values.find(policy[part]) + 1) % values.size()]
+	policy[part] = values[posmod(values.find(policy[part]) + steps, values.size())]
 	city.nation["coming"] = {} if policy == now else {"policy": policy, "day": city.construction.day + EconomyBalance.NATION_NOTICE_DAYS}
 	return true
 
@@ -275,7 +275,7 @@ static func answer(city: City, change: Dictionary) -> void:
 	if change.has("declare"):
 		declare(city, str(change["declare"]))
 	if change.has("law"):
-		change_law(city, str(change["law"]))
+		change_law(city, str(change["law"]), int(change.get("steps", 1)))
 	if change.has("plan"):
 		plan(city, str(change["plan"]))
 	if change.has("recall"):
@@ -327,5 +327,5 @@ static func get_card(city: City) -> Dictionary:
 static func get_law_card(city: City) -> Dictionary:
 	var coming: Dictionary = city.nation.get("coming", {})
 	var policy: Dictionary = coming["policy"] if not coming.is_empty() else NationPolicy.get_policy(city)
-	var buttons: Array = LAWS.keys().map(func(part: String) -> Dictionary: return {"text": "%s: %s" % [LAW_NAMES[part], "%d%%" % roundi(float(policy[part]) * 100.0) if part == "duty" else str(policy[part]).replace("_", " ")], "action": {"action": "train", "law": part}})
-	return {"kind": "card", "title": "Your nation's laws", "tag": "yours to set", "lines": NationPolicy.get_lines(NationPolicy.get_policy(city)), "buttons": buttons, "columns": 1, "muted": ["Changes are announced, and hold from %d days after the last one." % EconomyBalance.NATION_NOTICE_DAYS, "Families welcome or resent each change by their values."]}
+	var steppers: Array = LAWS.keys().map(func(part: String) -> Dictionary: return {"label": LAW_NAMES[part], "value": "%d%%" % roundi(float(policy[part]) * 100.0) if part == "duty" else str(policy[part]).replace("_", " "), "choice": true, "less": {"action": "train", "law": part, "steps": -1}, "more": {"action": "train", "law": part, "steps": 1}})
+	return {"kind": "card", "title": "Your nation's laws", "tag": "yours to set", "lines": NationPolicy.get_lines(NationPolicy.get_policy(city)), "steppers": steppers, "muted": ["Changes are announced, and hold from %d days after the last one." % EconomyBalance.NATION_NOTICE_DAYS, "Families welcome or resent each change by their values."]}

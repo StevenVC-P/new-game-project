@@ -5,7 +5,7 @@ extends RefCounted
 # wool", saw the button go, and never knew whether anyone had been asked. Read after the town has changed, so it tells
 # what is true now. Views and tools answer for themselves and get "".
 
-const SILENT: Array[String] = ["", "select_household", "focus_household", "select_tool", "stop_placing", "open_build_menu", "show_policies", "show_winter_stores", "hear_telling", "show_tab", "toggle_expand"]
+const SILENT: Array[String] = ["", "select_household", "focus_household", "select_tool", "stop_placing", "open_build_menu", "show_policies", "show_winter_stores", "hear_telling", "show_tab", "toggle_expand", "look_at_family"]
 
 static func describe(city: City, action: Dictionary, pressed: String) -> String:
 	var name: String = str(action.get("action", ""))
@@ -30,6 +30,12 @@ static func describe(city: City, action: Dictionary, pressed: String) -> String:
 		"choose_wisdom":
 			var wisdom: String = str(action["wisdom"])
 			return "The town now holds to this: %s." % GuidingWisdom.NAMES[wisdom] if city.social.wisdoms.has(wisdom) else "That wisdom can't be chosen now."
+		"set_kept_at_work":
+			var kept: Household = city.get_household_by_id(int(action["household"]))
+			return "" if kept == null else ("%s is kept at its work: when food runs short, it eats first." if kept.kept_at_work else "%s eats with everyone else again.") % city.get_household_label(kept.id)
+		"give_wood":
+			var warmed: Household = city.get_household_by_id(int(action["household"]))
+			return "" if warmed == null else "Given: %s now has %d wood of its own, and the community's store %d." % [city.get_household_label(warmed.id), TownLedger.get_share(warmed, "wood"), TownLedger.get_community(city, "wood")]
 		"council_done":
 			return "The council goes home. The town keeps the course it was on until the next one."
 	return "" if pressed == "" else "You chose: \"%s\"" % pressed
