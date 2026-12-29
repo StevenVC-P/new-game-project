@@ -508,6 +508,8 @@ func test_c3b_off_plays_as_before() -> void:
 		household.erase("military_proficiency")
 		# The days it was helped (TownSocial.count_grant), read only under fair_relief.
 		household.erase("grant_days")
+		_check(household["came_from"] == "", "nor is anyone written down as from elsewhere")
+		household.erase("came_from")
 	# A field of the market's, empty here (C1f).
 	_check((saved["fields"]["market_priced_days"] as Dictionary).is_empty(), "a town without market_review keeps no price days")
 	(saved["fields"] as Dictionary).erase("market_priced_days")
