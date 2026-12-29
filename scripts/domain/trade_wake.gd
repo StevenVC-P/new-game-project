@@ -151,9 +151,10 @@ static func give_up(world: WorldMapData, state: Dictionary, year: int, id: int, 
 	(state["town_log"][-1] as Dictionary).merge({"trade": trade, "fate": fate, "families": families})
 	(state["undone"] as Array).append({"year": year, "town": id, "trade": trade, "fate": fate, "families": families})
 
-# What a family must earn in a year to eat, in grain.
+# One maker's part of what a usual town gets through of a good in a year, in grain. Measured by the far town's own market and
+# not by what a family eats: all such a town holds of a good is worth less than one family's bread for a year.
 static func get_living() -> float:
-	return EconomyBalance.TAKEN_FAMILY * float(Calendar.DAYS_PER_YEAR) / float(EconomyBalance.PEOPLE_FED_PER_FOOD)
+	return EconomyBalance.TRADE_TOWN_WORTH * EconomyBalance.TRADE_STOCK_DRIFT * 12.0 * EconomyBalance.WAKE_PEOPLE_A_MAKER / EconomyBalance.TRADE_USUAL_PEOPLE
 
 # How many livings a place's makers can lose between them before one gives up: half of one where there are few, more where
 # many share the loss. So a camp's carts are felt in a village, and a city hardly knows of them.
@@ -301,14 +302,14 @@ static func get_lines(city: City, town: Dictionary) -> Array[String]:
 		var left: int = int(makers.get("all", count_makers(float(town["people"])))) - gone
 		lines.append("%s there%s." % [name_makers(trade, left) if left > 0 else "No %s" % TRADES[trade]["many"], "" if gone == 0 else ", %d fewer since your %s came" % [gone, TRADES[trade]["goods"]]])
 		if worth > 0:
-			lines.append("Your %s took %s of their custom this year." % [TRADES[trade]["goods"], describe_livings(worth)])
+			lines.append("Your %s took %s from them this year." % [TRADES[trade]["goods"], describe_livings(worth)])
 	lines.append(describe_ways(town["ways"]) if not lines.is_empty() else "Your goods have undersold no one there.")
 	return lines
 
-# A year's sales as what one maker's family lives on.
+# A year's sales as a part of one maker's year.
 static func describe_livings(worth: int) -> String:
 	var months: int = maxi(1, roundi(float(worth) / get_living() * 12.0))
-	return "a month's living" if months == 1 else "%d months' living" % months
+	return "a month's custom" if months == 1 else "%d months' custom" % months
 
 # For the first page: the makers ask.
 static func get_cards(city: City) -> Array[Dictionary]:

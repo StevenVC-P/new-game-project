@@ -35,18 +35,25 @@ func run() -> void:
 	for one: Dictionary in NationTrade.get_towns(city):
 		if town.is_empty() or (int(one["people"]) < int(town["people"]) and one.get("ways", "") == TradeWake.LEFT):
 			town = one
-	NationTrade.change_stock(city, town, "tools", 45)
+	sell(city, town, 0.7)
 	live_to_new_year()
 	await shot("overview", "plea", 0.0)
-	NationTrade.change_stock(city, town, "tools", 110)
+	sell(city, town, 2.0)
 	await shot("trade", "town", 900.0)
 	live_to_new_year()
 	print("[WAKE] coming %s" % [city.defense.front.get(TradeWake.COMING, [])])
-	main.current_view = main.VIEW_WORLD
-	main.queue_redraw()
-	await wait(30)
+	main.open_world_map()
+	await wait(40)
 	root.get_texture().get_image().save_png("%s/world.png" % folder)
 	quit()
+
+# So many livings' worth of the first good that place has makers of.
+func sell(city: City, town: Dictionary, livings: float) -> void:
+	for good: String in ["planks", "charcoal", "stone_blocks", "tools"]:
+		if NationTrade.get_lean(town, good) != NationTrade.SCARCE:
+			print("[WAKE] %s sold to %s" % [good, town["name"]])
+			NationTrade.change_stock(city, town, good, roundi(livings * TradeWake.get_living() / TownMarket.get_base_price(good)))
+			return
 
 func live_to_new_year() -> void:
 	var year: int = main.world_calendar.get_elapsed_years()
