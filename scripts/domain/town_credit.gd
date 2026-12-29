@@ -19,7 +19,7 @@ const MERCHANTS: String = "merchants"
 const GOODS: Array[String] = ["food", "wood", "tools"]
 
 static func is_on(city: City) -> bool:
-	return NationCoin.is_on(city)
+	return NationCoin.has_crown(city)
 
 static func get_loans(city: City) -> Array:
 	return city.nation.get("loans", [])

@@ -150,7 +150,7 @@ static func meet(place: Dictionary, towns: Array[Dictionary], all_lacks: Diction
 	city.trade.sisters["towns"] = known
 
 static func can_sell(city: City, sister: City) -> bool:
-	return NationCoin.is_on(city) and NationCoin.is_on(sister) and int(city.nation["id"]) == int(sister.nation["id"])
+	return NationCoin.is_on(city) and NationCoin.is_on(sister) and NationCoin.get_coin_id(city) >= 0 and NationCoin.get_coin_id(city) == NationCoin.get_coin_id(sister)
 
 # One cart, loaded with what the other lacks most. `short` holds what towns were last found to lack ({city: list_lacks}).
 static func send(city: City, sister: City, days: int, short: Dictionary = {}, wants: Dictionary = {}) -> Dictionary:

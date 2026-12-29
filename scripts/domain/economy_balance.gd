@@ -2297,6 +2297,12 @@ const WAR_UNREST_RISES: float = 30.0
 # eight families in one town, and 16 of 24 sensible rulers had a kingdom before their third year (docs/M1_BALANCE.md, 13); what a land held beyond the first
 # pays the chest a month, and duty for each person in town, in food's worth; what settlers take with them; how
 # much more its own fighters weigh in its wars; and the people it counts for beside a great crown's.
+# Money in a town of no nation (FreeCoin): how far ahead, by worth, another coin must be in families' purses to become
+# the usual one; the part of a purse each other coin is wanted for, no crown naming one; and what a smith keeps of what
+# it strikes.
+const FREE_COIN_LEAD: float = 1.5
+const FREE_COIN_OTHERS: float = 0.25
+const FREE_COIN_SMITH_PART: float = 0.1
 const OWN_NATION_PEOPLE: int = 150
 const OWN_LAND_INCOME: float = 60.0
 const OWN_DUTY_INCOME: float = 8.0

@@ -314,13 +314,10 @@ static func carry_goods(parent: City, from: Household, town: City, settler: Hous
 		if amount <= 0:
 			continue
 		parent.remove_resource(good, amount, "settlers")
-		var now: String = good
-		if ForeignCoin.is_foreign(good) and ForeignCoin.get_nation(town, good).is_empty():
-			now = NationCoin.COIN
-			amount = int(float(amount) * ForeignCoin.get_metal_worth(ForeignCoin.get_nation(parent, good)) / NationCoin.get_metal_worth(town)) if NationCoin.is_on(town) and not ForeignCoin.get_nation(parent, good).is_empty() else 0
-		if amount > 0:
-			town.add_resource(now, amount, "brought")
-			TownLedger.set_share(settler, now, TownLedger.get_share(settler, now) + amount)
+		var brought: Dictionary = NationCoin.carry(parent, town, good, amount)
+		if int(brought["amount"]) > 0:
+			town.add_resource(brought["good"], int(brought["amount"]), "brought")
+			TownLedger.set_share(settler, brought["good"], TownLedger.get_share(settler, brought["good"]) + int(brought["amount"]))
 
 static func carry_ways(parent: City, from: Household, town: City, settler: Household, ids: Dictionary) -> void:
 	for craft: String in CraftWays.get_held(parent, from):

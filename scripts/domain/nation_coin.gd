@@ -3,11 +3,11 @@ extends RefCounted
 
 # Each nation's coin, and what belonging to a nation means for a town (owner, 2026-12-23;
 # docs/COINS_AND_NATIONS.md). Every kingdom strikes one coin, of one metal. A town on a kingdom's land
-# belongs to it and uses its coin; a town on land no kingdom holds has no coin and only barters.
+# belongs to it and uses its coin; a town on land no kingdom holds uses what coins it can get (FreeCoin).
 # The player decides for the town, never for the nation, which sets its own policies (NationPolicy).
 #
-# City.nation is empty for a town of no nation (every town before this, so those play and save as they
-# did), else plain values: "id", "name", "metal", "one" and "many" (the coin's name), "value" (a coin's
+# City.nation is empty for a town that uses no money (those from before this play and save as they did), else
+# plain values: "id", "name", "metal", "one" and "many" (the coin's name), "value" (a coin's
 # worth in food at the last market day), "wanted" and "held" (coins), and "month" (how deals were paid).
 #
 # Coin is a good like any other: City.resources["coin"] is all of it in town, each family's purse is its
@@ -21,8 +21,13 @@ const NAMES: Dictionary = {
 	"iron": ["groat", "groats"], "steel": ["crown", "crowns"],
 }
 
+# Whether the town uses money.
 static func is_on(city: City) -> bool:
 	return not city.nation.is_empty()
+
+# Whether it answers to a nation, the player's own among them.
+static func has_crown(city: City) -> bool:
+	return is_on(city) and not FreeCoin.is_on(city)
 
 # The metal a kingdom strikes: its own by the world and its place in it, so neighbours differ and the
 # same world always gives the same coins.
@@ -37,7 +42,7 @@ static func describe(world_seed: int, kingdom: WorldMapData.Kingdom) -> Dictiona
 # What founding on a site means for coin, for the founding window.
 static func describe_site(world_seed: int, kingdom: WorldMapData.Kingdom) -> Array[String]:
 	if kingdom == null:
-		return ["No nation: barter, no coin"]
+		return ["No nation: any coin that comes, or its own"]
 	var nation: Dictionary = describe(world_seed, kingdom)
 	return ["%s land: uses %s" % [kingdom.name, nation["many"]], NationPolicy.describe_nation(nation)]
 
@@ -69,19 +74,7 @@ static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData
 	for journey: Dictionary in city.nation.get("journeys", []):
 		city.add_resource(journey["get"], int(journey["get_amount"]), "traded")
 	var serving: Array = city.nation.get("serving", [])
-	# {the coin's good: {"id" of its nation, "worth", "held", "shares"}}, from before.
-	var money: Dictionary = {COIN: {"id": int(city.nation["id"]), "worth": get_metal_worth(city)}}
-	for nation: Dictionary in ForeignCoin.get_nations(city):
-		money[nation["good"]] = {"id": int(nation["id"]), "worth": ForeignCoin.get_metal_worth(nation)}
-	for good: String in money:
-		var shares: Dictionary = {}
-		for household: Household in city.households:
-			shares[household.id] = TownLedger.get_share(household, good)
-			TownLedger.set_share(household, good, 0)
-		money[good]["shares"] = shares
-		money[good]["held"] = int(city.resources.get(good, 0))
-		city.resources[good] = 0
-		city.market_prices.erase(good)
+	var money: Dictionary = take_money(city)
 	var debts: Dictionary = TownCredit.get_kept(city.nation)
 	city.nation = describe(world.world_seed, kingdom)
 	city.nation.merge(debts)
@@ -93,12 +86,43 @@ static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData
 	NationTrade.meet_towns(city, world, position)
 	if not serving.is_empty():
 		city.nation["serving"] = serving
+	# A new nation strikes its old crown's coin again.
+	give_money(city, money, old if OwnNation.is_own(kingdom) else UNKNOWN)
+	CoinMarket.read_coin(city, {})
+
+# --- When the town's usual coin changes ---------------------------------------------------------------
+
+const UNKNOWN: int = -2
+
+# Whose coin the town's usual one is: its nation's, or in a town of no nation the one it uses (FreeCoin).
+static func get_coin_id(city: City) -> int:
+	return int(city.nation.get("coin_of", city.nation["id"]))
+
+# All the money in town, taken up to be given back once the usual coin is another:
+# {the coin's good: {"id" of its nation, "worth", "held", "shares"}}.
+static func take_money(city: City) -> Dictionary:
+	var money: Dictionary = {COIN: {"id": get_coin_id(city), "worth": get_metal_worth(city)}}
+	for nation: Dictionary in ForeignCoin.get_nations(city):
+		money[nation["good"]] = {"id": int(nation["id"]), "worth": ForeignCoin.get_metal_worth(nation)}
+	for good: String in money:
+		var shares: Dictionary = {}
+		for household: Household in city.households:
+			shares[household.id] = TownLedger.get_share(household, good)
+			TownLedger.set_share(household, good, 0)
+		money[good]["shares"] = shares
+		money[good]["held"] = int(city.resources.get(good, 0))
+		city.resources[good] = 0
+		city.market_prices.erase(good)
+	return money
+
+# Each coin back to whoever held it, under the name it goes by here now. Money no one here knows is changed for its
+# metal, and so is that of the nation `restruck`.
+static func give_money(city: City, money: Dictionary, restruck: int = UNKNOWN) -> void:
 	for good: String in money:
 		var purse: Dictionary = money[good]
-		var now: String = COIN if int(purse["id"]) == kingdom.id else ForeignCoin.PREFIX + str(purse["id"])
+		var now: String = get_name_here(city, int(purse["id"]))
 		var rate: float = 1.0
-		# Money no one here knows is changed for its metal, and a new nation strikes its old crown's coin again.
-		if now != COIN and (ForeignCoin.get_nation(city, now).is_empty() or (OwnNation.is_own(kingdom) and int(purse["id"]) == old)):
+		if now == "" or (now != COIN and int(purse["id"]) == restruck):
 			now = COIN
 			rate = float(purse["worth"]) / get_metal_worth(city)
 		var given: int = 0
@@ -107,12 +131,37 @@ static func change_nation(city: City, world: WorldMapData, kingdom: WorldMapData
 			TownLedger.set_share(household, now, TownLedger.get_share(household, now) + coins)
 			given += coins
 		city.resources[now] = int(city.resources.get(now, 0)) + maxi(given, int(float(purse["held"]) * rate))
-	CoinMarket.read_coin(city, {})
+	for nation: Dictionary in ForeignCoin.get_nations(city):
+		city.market_prices[nation["good"]] = nation["value"]
+
+# The good a nation's coin is in this town, "" where no one knows it.
+static func get_name_here(city: City, id: int) -> String:
+	if id < 0:
+		return ""
+	if id == get_coin_id(city):
+		return COIN
+	var good: String = ForeignCoin.PREFIX + str(id)
+	return "" if ForeignCoin.get_nation(city, good).is_empty() else good
+
+# What someone's goods are once carried from one of the player's towns to another: {"good", "amount"}. A coin keeps its
+# maker's name, and one no one knows there goes for its metal. A town that uses no money has no use for any.
+static func carry(from: City, to: City, good: String, amount: int) -> Dictionary:
+	if not ForeignCoin.is_coin(good):
+		return {"good": good, "amount": amount}
+	if not is_on(from) or not is_on(to):
+		return {"good": COIN, "amount": 0}
+	var issuer: Dictionary = ForeignCoin.get_nation(from, good)
+	if good != COIN and issuer.is_empty():
+		return {"good": COIN, "amount": 0}
+	var now: String = get_name_here(to, get_coin_id(from) if good == COIN else int(issuer["id"]))
+	if now != "":
+		return {"good": now, "amount": amount}
+	return {"good": COIN, "amount": int(float(amount) * (get_metal_worth(from) if good == COIN else ForeignCoin.get_metal_worth(issuer)) / get_metal_worth(to))}
 
 # What a coin's metal is worth, in food: where its value starts before supply and demand.
 static func get_metal_worth(city: City) -> float:
 	# The player's own coin passes at home for more than its metal while it is trusted (NationMint).
-	return get_worth_of(str(city.nation["metal"]), NationMint.get_passing_weight(city) if OwnNation.is_ruled(city) else NationPolicy.get_weight(city))
+	return get_worth_of(str(city.nation["metal"]), NationMint.get_passing_weight(city) if NationMint.is_ours(city) else NationPolicy.get_weight(city))
 
 static func get_worth_of(metal: String, weight: float) -> float:
 	return TownCompact.get_value(metal) / TownCompact.get_value("food") / float(EconomyBalance.COINS_PER_METAL) * weight
@@ -143,8 +192,9 @@ static func get_taste(household: Household) -> float:
 static func get_purse_worth(household: Household) -> float:
 	return float(household.total_population) * EconomyBalance.COIN_PURSE_PER_PERSON * get_taste(household)
 
+# In a town of no nation nobody brings one: coin comes with those who trade (FreeCoin).
 static func give_purse(city: City, household: Household) -> void:
-	if is_on(city):
+	if has_crown(city):
 		TownLedger.credit(city, household, COIN, to_coins(city, get_purse_worth(household)), "brought")
 
 # A family that moves away takes its purse; one that dies out leaves it to the community, as its goods.

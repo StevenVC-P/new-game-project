@@ -55,8 +55,12 @@ static func redraw_towns(city: City, world: WorldMapData) -> void:
 		var settlement: WorldMapData.Settlement = world.get_settlement(int(town["id"]))
 		if settlement == null:
 			continue
+		town.erase("crown")
 		if settlement.kingdom_id == int(city.nation["id"]):
 			town.erase("coin")
+		elif settlement.kingdom_id == NationCoin.get_coin_id(city):
+			town.erase("coin")
+			town["crown"] = settlement.kingdom_id
 		elif not ForeignCoin.get_nation(city, ForeignCoin.PREFIX + str(settlement.kingdom_id)).is_empty():
 			town["coin"] = ForeignCoin.PREFIX + str(settlement.kingdom_id)
 
@@ -67,8 +71,15 @@ static func describe_town(settlement: WorldMapData.Settlement, distance: float) 
 static func is_abroad(town: Dictionary) -> bool:
 	return town.has("coin")
 
+# Whether it lives by laws other than this town's: abroad, or, seen from a town of no nation, under the crown whose coin
+# that town uses (FreeCoin).
+static func has_own_law(town: Dictionary) -> bool:
+	return is_abroad(town) or FreeCoin.is_issuers(town)
+
 # The policies a town lives under: its own nation's.
 static func get_policy(city: City, town: Dictionary) -> Dictionary:
+	if FreeCoin.is_issuers(town):
+		return FreeCoin.get_issuer(city)["policy"]
 	return ForeignCoin.get_nation(city, town["coin"])["policy"] if is_abroad(town) else NationPolicy.get_policy(city)
 
 # Why either nation's law forbids a deal, "" when neither does. "Give" goes to the town, "wanted" comes here.
@@ -82,8 +93,8 @@ static func get_ban(city: City, town: Dictionary, give: String, wanted: String) 
 		return "The nation's law: no foreign coin may come in."
 	var policy: Dictionary = get_policy(city, town)
 	if ForeignCoin.is_coin(give) and give != str(town.get("coin", COIN)) and policy["foreign"] == ForeignCoin.BARRED:
-		return "Their law: no foreign coin may come in." if is_abroad(town) else "The nation's law: foreign coin can only go abroad."
-	if is_abroad(town) and not ForeignAffairs.is_open_to(city, town):
+		return "Their law: no foreign coin may come in." if has_own_law(town) else "The nation's law: foreign coin can only go abroad."
+	if has_own_law(town) and not ForeignAffairs.is_open_to(city, town):
 		for good: String in [give, wanted]:
 			if good == str(policy["crown_good"]):
 				return "There, only the crown may trade %s." % NationPolicy.name_good(good)
@@ -97,14 +108,14 @@ static func get_after_crowns(city: City, town: Dictionary, give: String, wanted:
 	var kept: float = 1.0 if ForeignCoin.is_coin(give) and ForeignCoin.is_coin(wanted) else 1.0 - get_duty(city, town)
 	if ForeignCoin.is_foreign(wanted) or (ForeignCoin.is_foreign(give) and not is_abroad(town)):
 		kept *= ForeignCoin.get_after_fee(ForeignCoin.get_law(city))
-	if is_abroad(town) and ForeignCoin.is_coin(give) and give != str(town["coin"]):
+	if has_own_law(town) and ForeignCoin.is_coin(give) and give != str(town.get("coin", COIN)):
 		kept *= ForeignCoin.get_after_fee(get_policy(city, town)["foreign"])
 	return kept
 
 # The duty on trade with a town: the nation's, and abroad the other nation's on top.
 static func get_duty(city: City, town: Dictionary) -> float:
 	var duty: float = NationPolicy.get_duty(city)
-	if not is_abroad(town):
+	if not has_own_law(town):
 		return duty
 	# Under a trading treaty each side takes half (ForeignAffairs).
 	var left: float = EconomyBalance.TREATY_DUTY if ForeignAffairs.is_open_to(city, town) else 1.0
@@ -152,6 +163,9 @@ static func get_wanted(city: City, town: Dictionary, good: String) -> float:
 	return maxf(1.0, EconomyBalance.TRADE_TOWN_WORTH * size / get_worth(city, good) * (ForeignCoin.get_town_want(city, town, good) if ForeignCoin.is_coin(good) else 1.0))
 
 static func get_settled(city: City, town: Dictionary, good: String) -> float:
+	# None of a free town's own coin is anywhere else, but for what its trade took there.
+	if good == COIN and FreeCoin.is_struck_here(city):
+		return 0.0
 	return get_wanted(city, town, good) * (ForeignCoin.get_town_fill(city, town, good) if ForeignCoin.is_coin(good) else float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]))
 
 static func get_stock(city: City, town: Dictionary, good: String) -> float:
@@ -162,6 +176,9 @@ static func change_stock(city: City, town: Dictionary, good: String, amount: int
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:
+	# A free town's own coin is only metal to anyone else.
+	if good == COIN and FreeCoin.is_struck_here(city):
+		return NationCoin.get_worth_of(str(city.nation["metal"]), NationMint.get_weight(city))
 	return get_price_unstocked(city, town, good) * sqrt(get_wanted(city, town, good) / maxf(1.0, get_stock(city, town, good) + change))
 
 # Before how much of it the town has.
@@ -348,6 +365,8 @@ static func receive_offer(city: City) -> void:
 	var coin: String = str(town["coin"]) if is_abroad(town) and give != str(town["coin"]) and get_ban(city, town, give, town["coin"]) == "" else COIN
 	if give != coin and (pays.is_empty() or rng.randf() < EconomyBalance.TRADE_OFFER_COIN_CHANCE):
 		pays = [coin]
+	if coin == COIN and FreeCoin.is_struck_here(city):
+		pays.erase(COIN)
 	if pays.is_empty():
 		return
 	var wanted: String = pays[rng.randi_range(0, pays.size() - 1)]
@@ -424,6 +443,12 @@ static func fill_purse(trade: TownTrade, town: Dictionary) -> void:
 				local *= ForeignCoin.get_after_fee(ForeignCoin.CHANGED)
 			_:
 				local *= EconomyBalance.FOREIGN_TRADER_LOCAL_PART
+	if FreeCoin.is_struck_here(city):
+		# Its own coin is only ever in a trader's purse once it has been paid there.
+		var out: int = int(get_stock(city, town, COIN) * EconomyBalance.TRADE_STOCK_PART)
+		if out > 0:
+			trade.offers[COIN] = out
+		return
 	trade.offers[COIN] = maxi(1, int(local / get_worth(city, COIN)))
 
 # What of a good (or of its purse) the trader still has for the families.

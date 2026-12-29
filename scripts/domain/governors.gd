@@ -241,16 +241,18 @@ static func weigh(city: City, towns: Array) -> void:
 	state["bond"] = bond
 
 # From a cart of dues on its way to the seat (Realm.pay): the governor's part, to its family's own store.
-static func take_cut(governor: City, goods: Dictionary) -> void:
+# Coin is the paying town's, and is what it is worth where the family lives.
+static func take_cut(governor: City, goods: Dictionary, payer: City) -> void:
 	var family: Household = get_family(governor)
 	if family == null:
 		return
 	var cut: float = get_cut(governor)
 	for good: String in goods.keys():
 		var units: int = floori(float(goods[good]) * cut)
-		if units > 0:
+		var kept: Dictionary = NationCoin.carry(payer, governor, good, units)
+		if int(kept["amount"]) > 0:
 			goods[good] = int(goods[good]) - units
-			TownLedger.credit(governor, family, good, units, "governor")
+			TownLedger.credit(governor, family, kept["good"], int(kept["amount"]), "governor")
 
 # --- Ambition --------------------------------------------------------------------------------------------------------
 

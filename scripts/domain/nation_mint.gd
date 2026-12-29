@@ -13,11 +13,24 @@ extends RefCounted
 # - Each family takes it by its beliefs. Where trust is low, hard-money and old-ways families go back to goods for goods.
 # - Light coin can be called in and struck again whole, for the metal it lacks.
 #
+# A town of no nation that strikes its own coin (FreeCoin) has all of this for itself alone, and a smith to strike it.
+#
 # Kept in City.nation["coinage"]: "trust" (0 to 1), "light" (the part of the coin about that is light), "struck" and
 # "metal" (last month's coins and the metal they took), "elsewhere" (coin in the nation's other towns), "low" (whether
 # people have been told to have lost faith), "famed". One for the whole nation: the seat's, copied to the others with its laws.
 
 const KEY: String = "coinage"
+
+# Whether the usual coin is the player's own to strike: their nation's, or a free town's.
+static func is_ours(city: City) -> bool:
+	return OwnNation.is_ruled(city) or FreeCoin.is_struck_here(city)
+
+# Whether it is struck in this town.
+static func is_here(city: City) -> bool:
+	return OwnNation.is_seat(city) or FreeCoin.is_struck_here(city)
+
+static func name_us(city: City) -> String:
+	return "town" if FreeCoin.is_on(city) else "nation"
 
 static func get_state(city: City) -> Dictionary:
 	if city.nation.has(KEY):
@@ -29,7 +42,7 @@ static func begin(policy: Dictionary) -> Dictionary:
 	return {"trust": EconomyBalance.MINT_TRUST_AT_FIRST, "light": 1.0 if str(policy["weight"]) == "light" else 0.0, "struck": 0, "metal": 0, "elsewhere": 0}
 
 static func get_trust(city: City) -> float:
-	return float(get_state(city)["trust"]) if OwnNation.is_ruled(city) else 1.0
+	return float(get_state(city)["trust"]) if is_ours(city) else 1.0
 
 # The metal in the nation's coin as it is found in purses, against a whole one: old coins and new together.
 static func get_weight(city: City) -> float:
@@ -42,7 +55,7 @@ static func get_passing_weight(city: City) -> float:
 
 # How readily a family takes and keeps the coin: 1 where nothing is in doubt.
 static func get_faith(city: City, household: Household) -> float:
-	if not OwnNation.is_ruled(city):
+	if not is_ours(city):
 		return 1.0
 	var doubt: float = 1.0 - get_trust(city)
 	var leaning: int = 0
@@ -55,7 +68,7 @@ static func get_faith(city: City, household: Household) -> float:
 static func advance_month(city: City) -> void:
 	if not city.nation.has(KEY):
 		city.nation[KEY] = begin(NationPolicy.get_policy(city))
-	if not OwnNation.is_seat(city):
+	if not is_here(city):
 		return
 	strike(city)
 	move_trust(city)
@@ -73,6 +86,8 @@ static func get_coins_per_metal(city: City) -> float:
 # The metal a month's striking takes: what the law allows against the coin families want, and never more than its
 # part of what the community holds.
 static func get_metal_to_strike(city: City) -> int:
+	if FreeCoin.is_on(city) and FreeCoin.get_smith(city) == null:
+		return 0
 	var coins: float = float(city.nation.get("wanted", 0)) * float(EconomyBalance.MINT_STRUCK[NationPolicy.get_policy(city)["mint"]])
 	var spare: int = int(float(TownLedger.get_community(city, get_metal(city))) * EconomyBalance.MINT_METAL_SHARE)
 	return clampi(ceili(coins / get_coins_per_metal(city)), 0, spare)
@@ -90,7 +105,9 @@ static func strike(city: City) -> void:
 	state["light"] = (float(state["light"]) * before + light) / (before + float(coins))
 	city.remove_resource(get_metal(city), metal, "minted")
 	city.add_resource(NationCoin.COIN, coins, "minted")
-	city.settlement.record("coin_first", "The nation struck its first coin: %s from its own mint." % NationCoin.name_amount(city, coins))
+	if FreeCoin.is_on(city):
+		FreeCoin.pay_smith(city, coins)
+	city.settlement.record("coin_first", "The %s struck its first coin: %s from its own mint." % [name_us(city), NationCoin.name_amount(city, coins)])
 
 # Where trust is heading, and why: {"goal", "reasons"}.
 static func read_trust(city: City) -> Dictionary:
@@ -134,10 +151,10 @@ static func tell(city: City, state: Dictionary) -> void:
 	var day: int = city.construction.day
 	if trust < EconomyBalance.MINT_TRUST_POOR and not bool(state.get("low", false)):
 		state["low"] = true
-		city.settlement.record("coin_doubted_%d" % day, "Families began to weigh the nation's coin before they took it.")
+		city.settlement.record("coin_doubted_%d" % day, "Families began to weigh the %s's coin before they took it." % name_us(city))
 	elif trust >= EconomyBalance.MINT_TRUST_AT_FIRST and bool(state.get("low", false)):
 		state["low"] = false
-		city.settlement.record("coin_trusted_%d" % day, "The nation's coin was taken without a second look again.")
+		city.settlement.record("coin_trusted_%d" % day, "The %s's coin was taken without a second look again." % name_us(city))
 	if trust >= EconomyBalance.MINT_TRUST_FAMED and not bool(state.get("famed", false)):
 		state["famed"] = true
 		city.settlement.record("coin_famed", "The %s became a coin people asked for by name." % city.nation["one"])
@@ -161,7 +178,7 @@ static func is_light(city: City) -> bool:
 	return float(get_state(city)["light"]) > 0.005
 
 static func recall(city: City) -> bool:
-	if not OwnNation.is_seat(city) or not is_light(city) or get_recall_bar(city) != "":
+	if not is_here(city) or not is_light(city) or get_recall_bar(city) != "":
 		return false
 	if not city.nation.has(KEY):
 		city.nation[KEY] = begin(NationPolicy.get_policy(city))
@@ -210,6 +227,8 @@ static func get_card(city: City) -> Dictionary:
 		lines.append("Last month it struck %s from %d %s." % [NationCoin.name_amount(city, int(state["struck"])), int(state["metal"]), name_metal(city)])
 	if next > 0:
 		lines.append("The community holds %d %s. The next striking takes %d and makes %d coins." % [held, name_metal(city), next, int(float(next) * get_coins_per_metal(city))])
+	elif FreeCoin.is_on(city) and FreeCoin.get_smith(city) == null:
+		lines.append("The mint stands idle: no family has a toolmaker's shop at work.")
 	else:
 		lines.append("The mint stands idle: the community holds %s." % ("no %s" % name_metal(city) if held == 0 else "too little %s to spare" % name_metal(city)))
 	var read: Dictionary = read_trust(city)
@@ -222,10 +241,10 @@ static func get_card(city: City) -> Dictionary:
 	if is_light(city):
 		lines.append("%d in every 100 coins about are light. At home they pass for whole ones as far as people trust them; abroad they go by their metal." % maxi(1, roundi(float(state["light"]) * 100.0)))
 		var bar: String = get_recall_bar(city)
-		if OwnNation.is_seat(city):
+		if is_here(city):
 			if bar == "":
 				buttons.append({"text": "Call the light coin in (%d %s)" % [get_recall_metal(city), name_metal(city)], "action": {"action": "train", "recall": true}})
 			else:
 				lines.append(bar)
 	return {"kind": "card", "title": "The mint", "tag": describe_trust(trust), "tone": "caution" if trust < EconomyBalance.MINT_TRUST_POOR else "", "lines": lines, "buttons": buttons, "columns": 1,
-		"muted": ["Coin struck goes to the community's chest, to spend. Light coin makes a third more from the same metal, until people find out." if OwnNation.is_seat(city) else "Coin is struck in the town that is the nation's seat."]}
+		"muted": ["Coin struck goes to the community's chest, to spend. Light coin makes a third more from the same metal, until people find out." if is_here(city) else "Coin is struck in the town that is the nation's seat."]}

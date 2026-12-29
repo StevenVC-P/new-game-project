@@ -37,6 +37,8 @@ static func get_month_parts(world: WorldMapData, places: Array[Dictionary], year
 	var on: Array[Dictionary] = []
 	for place: Dictionary in places:
 		var city: City = place["city"]
+		# A town from before towns of no nation had money.
+		FreeCoin.begin(city, world, place["position"])
 		if world == null or int(place["region"]) < 0 or not TownBattle.is_on(city):
 			continue
 		var front: Dictionary = city.defense.front
@@ -256,7 +258,7 @@ static func besiege(city: City, by: int, by_name: String, character: String, ris
 		relief = EconomyBalance.WAR_RISING_FRIENDS
 	elif OwnNation.is_ruled(city):
 		relief = mini(int(defense.front.get("lands", 0)) + ForeignAffairs.count_allies(city) * EconomyBalance.ALLY_MEN, EconomyBalance.WAR_RELIEF_MOST)
-	elif NationCoin.is_on(city):
+	elif NationCoin.has_crown(city):
 		relief = clampi(1 + ceili(float(families) / 8.0) + NationArms.get_standing(city), 0, EconomyBalance.WAR_RELIEF_MOST)
 	defense.front["siege"] = {"by": by, "name": by_name, "relief": relief, "rising": rising, "conduct": NationArms.BY_CHARACTER[character]["conduct"]}
 	defense.end_raid()
@@ -324,7 +326,7 @@ static func end_siege(city: City, held: bool, fought: bool) -> void:
 			city.settlement.record("rising_crushed_%d" % city.construction.day, "The town rose against %s, and was beaten down" % siege["name"])
 	elif held:
 		if fought:
-			if NationCoin.is_on(city):
+			if NationCoin.has_crown(city):
 				NationArms.change_standing(city, 2)
 			for household: Household in city.households:
 				household.contentment = mini(EconomyBalance.MAX_CONTENTMENT, household.contentment + 1)
@@ -376,7 +378,7 @@ static func change_crown(city: City, world: WorldMapData, kingdom: WorldMapData.
 	front.erase("fell")
 	var willing: bool = bool(front.get("gates_opened", false))
 	front.erase("gates_opened")
-	var before: Dictionary = {} if not NationCoin.is_on(city) else {"id": int(city.nation["id"]), "name": str(city.nation["name"])}
+	var before: Dictionary = {} if not NationCoin.has_crown(city) else {"id": int(city.nation["id"]), "name": str(city.nation["name"])}
 	if before.get("id", -1) == kingdom.id:
 		return
 	LostWar.leave(city)
@@ -433,7 +435,7 @@ static func get_siege_lines(city: City) -> Array[String]:
 		lines.append("If the town falls, or opens its gates, it will belong to %s. %s" % [siege["name"], "Its soldiers keep what they take." if siege["conduct"] == "plunder" else "Its soldiers leave stores alone."])
 	if int(siege["relief"]) > 0:
 		lines.append("%d soldiers have come to help." % int(siege["relief"]))
-	elif NationCoin.is_on(city):
+	elif NationCoin.has_crown(city):
 		lines.append("The crown has sent no one.")
 	return lines
 

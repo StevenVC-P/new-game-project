@@ -13,7 +13,7 @@ Owner, 2026-12-23. Built in two steps: coins inside a nation's town, then trade 
 ## How it works
 
 - **Which coin.** Copper pennies, bronze marks, tin bits, iron groats or steel crowns, by the world and the kingdom, so neighbours differ. (The game has no gold or silver.) Twenty coins are struck from one unit of metal.
-- **A town no nation holds has no coin** and barters exactly as before.
+- **A town no nation holds** uses what coins it can get, or strikes its own (see A town of no nation). Until 2026-12-29 it had none and only bartered.
 - **Where coins are.** `coin` is a good in the one store: each family's purse is its share, the rest is the community's. Founders and newcomers bring purses, new families take a quarter of their parents', families that leave take theirs away, and the community starts with a small chest. No coin is made in the town.
 - **What a coin is worth.** Its metal's worth × √(coins families want ÷ coins families hold), with no cap or floor, against food's own price (two months of the town's eating ÷ the food there is). So coin grows dear as a town outgrows its coins, and buys little in a hungry one. The community's chest doesn't count until it is spent.
 - **How many coins a family wants.** A usual purse by its size and values (Coin-Minded and Hard Money more, Old Ways less), and half of what it means to buy this month.
@@ -26,6 +26,34 @@ Families trade only under a compact, as before: in a pooled town they own nothin
 ## Where the player sees it
 
 The world map and the founding window name the nation and its coin. A nation's town has a **Trade** page: what a coin is worth, how many families hold and want, the community's chest, and everything under Trade below. The Community page's market card says how deals were paid.
+
+## A town of no nation
+
+Owner, 2026-12-29: a town without a nation has to forge its own coin as part of its industry, or choose the coins it wants to use; families choose the coins they trade in, if they can get them; and coin most likely comes in with traders when there is no other way.
+
+- **It starts with no coin.** Founders and newcomers bring none. Traders pay for what families can spare, in their own coin or the town's usual one, and so it begins to pass. Barter goes on beside it, as everywhere. Such a town now sees traders from the six nearest free or like-coined towns and the nearest town of each of three nations, with offers and carts, as a nation's town does.
+- **One coin is the usual one:** prices are told in it, and the community takes and pays it. The others pass beside it at their own rates, and families want each more than a crown's families would (a quarter of a purse, not a tenth).
+- **Who chooses.** Left alone, families do: once a month the coin they hold most of, by worth, becomes the usual one if it is half as much again as the old. On the Trade page the player may settle on a coin instead. A change waits until no trader is in town.
+- **What a nation's coin brings.** Its fortunes, not its laws: when that crown strikes light or strikes much, so it is here. Its own towns still ask its duty and keep its bans.
+- **Striking its own.** It needs a family with a toolmaker's shop at work, and copper, bronze, tin, iron or steel in the community's store. The smith keeps a tenth, the rest goes to the chest. Weight and amount are the player's to set. It starts with the little trust any new coin has (Your own mint), and elsewhere it goes for its metal and no more. Striking takes none of the smith's working days yet.
+- **Changing coins takes no one's money.** The old coin goes on beside the new. Only the town's own, once given up, is changed for its metal.
+- **Between the player's towns** a coin keeps its maker's name: settlers and a governor's part of the dues are carried as that coin, or for its metal where no one knows it. Before this, a governor's coin arrived in a free town with no name, and the game failed on it.
+- **Not theirs:** no summons, no crown's loans, no crown's harvests. No merchants' loans either yet.
+
+Older saves: such a town takes up money at the next month's turn, and any nameless coin in it is taken for the nearest nation's.
+
+Code: `scripts/domain/free_coin.gd` (`FreeCoin`, a part of the whole world: `free_coin`), numbers under Money in a town of no nation in `economy_balance.gd`, saved in `City.nation` with `"free"`. `NationCoin.is_on` says a town uses money, `NationCoin.has_crown` that it answers to a nation. Test: `tests/free_coin_validation.gd`.
+
+**The measure's marks, set before any result (2026-12-29):** the same games with and without it (`campaign.gd --no=free_coin`), on worlds where the first town is founded on free land, ten years. It stays on if (1) people in the middle pair are not more than 5% fewer, and no more towns die; (2) hungry family-days in the middle pair are not more than one point in a hundred higher; (3) in at least three games of four, families of the first town hold coin at the end and paid with it at the last market day; (4) no script errors.
+
+- **First set (39e3494; worlds 285 to 288, trade and conquest, 8 pairs): failed on (4).** One game had 135 errors: a change of usual coin left the coins other towns hold under their old names, so one coin was counted as another. Fixed in 3d8468b, with a test that changes coins for three years of trade.
+- **Second set (3d8468b; the same eight games again, and worlds 290 to 293, 16 pairs): all four marks, so it stays on.** People in the middle pair +14.8% (12 more, 4 fewer; from -12% to +89%, leaving out world 292 on the conquest road, where the town died without it and had 9 people with it). Hungry family-days in the middle pair -0.56 points; the worst was +3.65 (world 293, trade). Coin was in use at the end in 15 games of 16. No errors.
+- **What this doesn't show.** The gain is larger than coin alone should bring: such towns now also get their neighbours' offers, carts and traders on foot, and the two weren't measured apart. The scripted player never settled on a coin or struck the town's own, so those have only been tested in short plays.
+- **Seen, not changed:** coin gathers in the community's chest (world 276, year six: 2,958 there, 484 with families), as carts are paid to the community and it spends little. It is out of use until the player buys with it.
+
+![The Trade page of a town of no nation: a neighbour's coin](media/coins/free_town_neighbours_coin.jpg)
+
+![The same town striking its own](media/coins/free_town_own_coin.jpg)
 
 ## Trade between a nation's towns
 

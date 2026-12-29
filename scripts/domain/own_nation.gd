@@ -87,7 +87,7 @@ static func declare(city: City, metal: String) -> bool:
 	if get_bar(city) != "" or not NationCoin.METALS.has(metal):
 		return false
 	city.defense.front["founding"] = metal
-	if NationCoin.is_on(city):
+	if NationCoin.has_crown(city):
 		TownFront.besiege(city, int(city.nation["id"]), str(city.nation["name"]), str(city.nation["character"]), true)
 		city.defense.front["siege"]["founding"] = true
 	else:
@@ -288,10 +288,10 @@ static func get_card(city: City) -> Dictionary:
 		return {}
 	if not is_ruled(city):
 		var bar: String = get_bar(city)
-		var lines: Array = ["A strong people may found a nation of their own, strike their own coin, set their own laws, and answer for their own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.is_on(city) else "This land has no crown. No one can forbid it."]
+		var lines: Array = ["A strong people may found a nation of their own, strike their own coin, set their own laws, and answer for their own wars.", "Under a crown, that means holding off its garrison first. Whatever comes of it, the crown will not forget." if NationCoin.has_crown(city) else "This land has no crown. No one can forbid it."]
 		if bar != "":
 			return {"kind": "card", "title": "A nation of your own", "lines": lines + [bar]}
-		if NationCoin.is_on(city):
+		if NationCoin.has_crown(city):
 			lines.append(TownFront.describe_rising(city))
 		return {"kind": "card", "title": "A nation of your own", "lines": lines + ["Which metal will its coin be?"], "buttons": NationCoin.METALS.map(func(metal: String) -> Dictionary: return {"text": metal.capitalize(), "action": {"action": "train", "declare": metal}}), "columns": 3}
 	var now: Variant = get_plan(city)

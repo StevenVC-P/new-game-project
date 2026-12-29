@@ -13,10 +13,18 @@ static func build(context: Dictionary) -> Array:
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
 		return SisterTowns.get_blocks(city) + WagonTrain.get_blocks(city) + TownOrders.get_blocks(city) + TownMasters.get_blocks(city)
-	var blocks: Array = SisterTowns.get_blocks(city) + [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)] + ([NationMint.get_card(city)] if OwnNation.is_ruled(city) else [])
+	var free: bool = FreeCoin.is_on(city)
+	var blocks: Array = SisterTowns.get_blocks(city)
+	if free:
+		blocks.append(FreeCoin.get_card(city))
+		if FreeCoin.is_struck_here(city):
+			blocks.append_array([FreeCoin.get_striking_card(city), NationMint.get_card(city)])
+	else:
+		blocks += [SidebarCommunityPage.get_nation_card(city), get_policy_card(city)] + ([NationMint.get_card(city)] if OwnNation.is_ruled(city) else [])
 	if not (city.nation.get("coming", {}) as Dictionary).is_empty():
 		blocks.append(get_coming_card(city))
-	blocks.append(TownCredit.get_card(city))
+	if TownCredit.is_on(city):
+		blocks.append(TownCredit.get_card(city))
 	if city.trade.is_trader_here():
 		blocks.append(SidebarOverviewPage.get_trader_card(city))
 	blocks.append_array(WagonTrain.get_blocks(city))
@@ -43,7 +51,7 @@ static func get_town_blocks(city: City) -> Array:
 	var abroad: Array = []
 	for town: Dictionary in NationTrade.get_towns(city):
 		(abroad if NationTrade.is_abroad(town) else towns).append(get_town_card(city, town))
-	blocks.append({"kind": "expander", "id": "nation_towns", "title": "Towns of the nation (%d)" % towns.size(), "blocks": towns})
+	blocks.append({"kind": "expander", "id": "nation_towns", "title": ("Towns that use the same coin (%d)" if FreeCoin.is_on(city) else "Towns of the nation (%d)") % towns.size(), "blocks": towns})
 	if not abroad.is_empty():
 		blocks.append({"kind": "expander", "id": "towns_abroad", "title": "Towns abroad (%d)" % abroad.size(), "blocks": abroad})
 	return blocks
@@ -53,7 +61,7 @@ static func get_town_blocks(city: City) -> Array:
 # Each neighbour's coin: its rate here, who wants and holds it, and where it is dear and cheap; and the
 # community's changing table (ForeignCoin).
 static func get_money_blocks(city: City) -> Array:
-	var blocks: Array = [{"kind": "heading", "text": "Foreign money"}, {"kind": "text", "text": NationPolicy.describe_part("foreign", NationPolicy.get_policy(city)), "muted": true}]
+	var blocks: Array = [{"kind": "heading", "text": "Other coins" if FreeCoin.is_on(city) else "Foreign money"}, {"kind": "text", "text": NationPolicy.describe_part("foreign", NationPolicy.get_policy(city)), "muted": true}]
 	if str(city.nation.get("money_news", "")) != "":
 		blocks.append({"kind": "text", "text": str(city.nation["money_news"]), "tone": SP.TONE_INFO})
 	for nation: Dictionary in ForeignCoin.get_nations(city):
@@ -161,6 +169,8 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 		if by_lean.has(lean):
 			(by_lean[lean] as Array).append(NationTrade.name_good(city, good))
 	var lines: Array = [TradeLands.describe(town).capitalize() + "."] if town.has("land") and not (town["land"] as Array).is_empty() else []
+	if FreeCoin.is_issuers(town):
+		lines.append("Of %s, whose coin you use. Its duty: %d%%." % [FreeCoin.get_issuer(city)["name"], roundi(NationTrade.get_duty(city, town) * 100.0)])
 	if NationTrade.is_abroad(town):
 		var nation: Dictionary = ForeignCoin.get_nation(city, town["coin"])
 		lines.append("Of %s. Its duty and ours: %d%%." % [nation["name"], roundi(NationTrade.get_duty(city, town) * 100.0)])

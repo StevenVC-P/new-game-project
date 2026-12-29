@@ -141,7 +141,8 @@ static func get_keep(city: City, household: Household, good: String) -> int:
 	elif good == "wood":
 		keep += TownFuel.get_household_need(city, household, 3) * float(EconomyBalance.GIVE_KEEPS_FUEL_DAYS)
 	elif good == NationCoin.COIN:
-		keep += float(CoinMarket.get_wanted_coins(city, household))
+		# Coin in a town that uses none (saves from before it was kept out) stays where it is.
+		keep += float(CoinMarket.get_wanted_coins(city, household) if NationCoin.is_on(city) else TownLedger.get_share(household, good))
 	elif ForeignCoin.is_foreign(good):
 		keep += float(ForeignCoin.get_wanted(city, household, good))
 	for project: ConstructionProject in city.construction.projects:

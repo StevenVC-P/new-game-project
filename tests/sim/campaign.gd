@@ -199,7 +199,7 @@ func settle_in(world_seed: int) -> bool:
 		leave_out(town)
 		if style_name != "":
 			Playstyles.found(town, get_style(town))
-		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation.get("name", "")), "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
+		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation["name"]) if NationCoin.has_crown(town) else "", "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
 		return true
 	return false
 
@@ -317,7 +317,18 @@ func live(world_seed: int) -> void:
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
 	if not get_towns().is_empty():
 		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "town": TownPortrait.read(get_towns())}))
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "no": ",".join(left_out), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "houses": {} if get_towns().is_empty() else read_houses(get_towns()[0]), "towns": get_towns().size(), "trust_from": {} if get_towns().is_empty() else get_towns()[0].social.trust_by_source, "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "no": ",".join(left_out), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "houses": {} if get_towns().is_empty() else read_houses(get_towns()[0]), "money": {} if get_towns().is_empty() else read_money(get_towns()[0]), "towns": get_towns().size(), "trust_from": {} if get_towns().is_empty() else get_towns()[0].social.trust_by_source, "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+
+# The first town's money: whose land it is on, its usual coin, what families hold of every coin by its worth in food
+# a head, how many families hold any, and how the last market day was paid.
+func read_money(town: City) -> Dictionary:
+	if not NationCoin.is_on(town):
+		return {}
+	var worth: float = FreeCoin.get_held_worth(town, NationCoin.COIN)
+	for good: String in ForeignCoin.get_goods(town):
+		worth += FreeCoin.get_held_worth(town, good)
+	var holders: int = town.households.filter(func(household: Household) -> bool: return ([NationCoin.COIN] + ForeignCoin.get_goods(town)).any(func(good: String) -> bool: return TownLedger.get_share(household, good) > 0)).size()
+	return {"crown": NationCoin.has_crown(town), "coin": town.nation["many"], "a_head": snappedf(worth / maxf(1.0, float(town.get_total_population())), 0.1), "holders": snappedf(float(holders) / maxf(1.0, float(town.households.size())), 0.01), "deals": town.nation["month"]}
 
 # The first town's great houses (HouseInfluence): how many, who leads what and how strongly, and how often a lead was won.
 func read_houses(town: City) -> Dictionary:
@@ -353,6 +364,9 @@ func leave_out(town: City) -> void:
 	for rule: String in left_out:
 		if WholeWorld.PARTS.has(rule):
 			town.set_meta("no_" + rule, true)
+			# The one part a town begins with rather than reads each time.
+			if rule == FreeCoin.PART and FreeCoin.is_on(town):
+				town.nation = {}
 		else:
 			town.set(rule, false)
 
