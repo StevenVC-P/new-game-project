@@ -11,16 +11,34 @@ The direction and its reasons: `docs/FAMILY_TO_WORLD.md`. This is the order of a
 | FW3 | **Places keep their scars.** A sacked, starved or enriched place looks it and mends over years; towns the player doesn't rule can be visited | From pictures alone, a fresh reader can tell a sacked town from the same town left in peace, one year on and five |
 | FW4 | **A town known for what its families make** (owner's note, 2026-12-28). The land sets what is possible; talents and wants decide which of it the town sells. A family's page keeps its last eight decisions (`docs/MENU_REVIEW.md`) | One site settled by different families usually ends with different exports, and the page says why. First, measure how far they differ today |
 | FW5 | **Worth depends on who is asking.** Peoples value goods by what they believe and how they live | The same load is a good trade in one town and a poor one in another for a reason the player can read, and no single good is the best to sell everywhere |
-| FW6 | **Strangers play.** Five people who have never seen it | After an hour, most can name three families and say what they did to them. What confuses or bores them is mended before FW7 |
-| FW7 | **Prove it and release.** The long measures, then the rest of `docs/DEFINITION_OF_DONE.md` | All its lines hold |
+| FW6 | **Strangers play.** Five people who have never seen it | After an hour, most can name three families and say what they did to them. What confuses or bores them is mended before FW8 |
+| FW7 | **The great city.** The end game: a city of a million, which is still a city of families (below) | A strong scripted player brings one city to a million in a full campaign, within 20 to 40 hours by its clock; the city opens and moves smoothly (line 9); and in it a player can still name its great families, say what life is like in its quarters, and trace a change on the map to one of them |
+| FW8 | **Prove it and release.** The long measures, then the rest of `docs/DEFINITION_OF_DONE.md` | All its lines hold |
 
 Rules for each of them:
 - **Something to decide, something to see.** Each brings at least one choice between people the player knows, where neither answer is free, and shows its result on the map as well as in the panel.
 - **Small first.** One case followed the whole way and played, then widened.
-- **Long measures wait for FW7.** The rules will change until then, so earlier results wouldn't stand. Each milestone gets its tests, one smoke run, and a small matched check of its own "done when".
+- **Long measures wait for FW8.** The rules will change until then, so earlier results wouldn't stand. Each milestone gets its tests, one smoke run, and a small matched check of its own "done when".
 - **A strange result is traced to its cause** before anything is tuned.
 
-Carried along, done when a milestone touches them and otherwise in FW7: quarters that send people to the militia, and a realm of 45 towns keeping up at ten times speed (line 9).
+### The great city (FW7)
+
+The owner's goal for the end game (2026-12-29: "million person per city is still the goal"). It comes after FW1 to FW6 because a great city lives off the roads they build: its bread, its newcomers and its rivals all come from places that feel what it does.
+
+Where it stands, from `docs/DEFINITION_OF_DONE.md`, Evidence:
+- **In a real campaign,** the biggest city so far had 159,000 people, in a realm of 407,000 at year 60, on rules since replaced.
+- **Quarters grown alone** passed a million before fire and fever were in, and peaked at 759,000 with them, needing a river, the laws people want and great works. One deal each.
+- **Drawn in the town's own view,** a million people is 375,000 buildings: 26 ms a frame at street zoom, and 18.6 s to open.
+
+What has to be built or found out, in order:
+1. What stops a city in a full campaign: bread, the people the roads hold, fever, or room. One long run, traced.
+2. Bread and people from other places by FW1's roads, so that a city of a million rests on a whole country, and can starve with it.
+3. The city's own families: houses that rise out of the quarters, speak for thousands, and are known by name.
+4. Opening and street zoom fast enough for line 9.
+
+Until then **no milestone may close the way to it:** what FW1 to FW5 add is worked out per town or per quarter, never per family of a city.
+
+Carried along, done when a milestone touches them and otherwise in FW8: quarters that send people to the militia, and a realm of 45 towns keeping up at ten times speed (line 9).
 
 ## How the game got here: the phases of 2026-11-07
 
