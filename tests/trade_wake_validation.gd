@@ -181,4 +181,5 @@ func check_out_and_back(world: WorldMapData) -> void:
 	plain.set_meta("no_trade_wake", true)
 	plain.defense.front["year"] = 1
 	NationTrade.change_stock(plain, NationTrade.get_towns(plain)[0], "tools", 21)
+	check(TakenTown.get_held(city) == [], "and what the town holds by war is another record")
 	check(not plain.defense.front.has(TradeWake.DEALT), "turned off, no sale is noted")

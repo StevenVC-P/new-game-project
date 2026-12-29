@@ -15,18 +15,19 @@ extends RefCounted
 # beliefs (take_next, settle_in). Before it comes to that, the smiths ask the player to hold the tools back (get_cards).
 #
 # The far towns' years are worked out again from what the player's towns did (WorldWars.replay), so a deal enters as a
-# fact, kept in the town's front: "dealt" {"year:town": {"food": units, trade: worth in grain}}, what was sent less what was
+# fact, kept in the town's front: "wake_dealt" {"year:town": {"food": units, trade: worth in grain}}, what was sent less what was
 # taken. A fact, so whether a place has makers of a good is settled as it is sold (note), not looked up later. Beside it, on the
-# front too: "plea" (what is being asked), "asked" {"town:trade": year}, "held" {"town:trade": the year it holds in} and
-# "coming" [{town, name, trade, counts, until}]. In the replay, on a town: "makers" {trade: {all, gone, pressed}};
+# front too: "wake_plea" (what is being asked), "wake_asked" {"town:trade": year}, "wake_held" {"town:trade": the year it holds in} and
+# "wake_coming" [{town, name, trade, counts, until}]. In the replay, on a town: "makers" {trade: {all, gone, pressed}};
 # on the state: "undone", last year's, [{year, town, trade, fate, families}].
 
 const PART: String = "trade_wake"
-const DEALT: String = "dealt"
-const PLEA: String = "plea"
-const ASKED: String = "asked"
-const HELD: String = "held"
-const COMING: String = "coming"
+# Named for this, since the front is shared: TakenTown keeps the towns taken in war there as "held".
+const DEALT: String = "wake_dealt"
+const PLEA: String = "wake_plea"
+const ASKED: String = "wake_asked"
+const HELD: String = "wake_held"
+const COMING: String = "wake_coming"
 
 const FOOD: String = "food"
 # The trades a place may live by: who works at one, what they make in a word, and the workplaces whose goods are theirs, the
@@ -323,7 +324,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var maker: Household = get_maker(city, trade)
 	if maker != null:
 		lines.append("%s's family makes the most of yours, and would lose the custom." % FamilyNames.get_full(city, maker))
-	return [{"priority": 57, "title": "The %s of %s ask you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"]], "lines": lines, "buttons": [
+	return [{"priority": 73, "title": "The %s of %s ask you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"]], "lines": lines, "buttons": [
 		{"text": "Send no %s there this year" % goods, "action": {"action": PART, "hold": true}}, {"text": "Let the carts go", "action": {"action": PART, "hold": false}}]}]
 
 # {"action": "trade_wake", "hold"}: the answer.

@@ -35,11 +35,14 @@ func run() -> void:
 	for one: Dictionary in NationTrade.get_towns(city):
 		if town.is_empty() or (int(one["people"]) < int(town["people"]) and one.get("ways", "") == TradeWake.LEFT):
 			town = one
-	sell(city, town, 0.7)
+	sell(city, town, 0.35)
 	live_to_new_year()
-	await shot("overview", "plea", 0.0)
+	print("[WAKE] pleas %s" % [TradeWake.get_cards(city)])
+	for part: int in 4:
+		await shot("overview", "plea_%d" % part, 850.0 * part)
 	sell(city, town, 2.0)
-	await shot("trade", "town", 900.0)
+	for part: int in 3:
+		await shot("trade", "town_%d" % part, 1700.0 + 850.0 * part)
 	live_to_new_year()
 	print("[WAKE] coming %s" % [city.defense.front.get(TradeWake.COMING, [])])
 	main.open_world_map()
