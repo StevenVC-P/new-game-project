@@ -47,6 +47,8 @@ Owner, 2026-12-29: "some named families in larger towns/cities, that influence c
 - **What the player moves.** Naming a Speaker lifts that family's house in beliefs, giving a right lifts one in trade, and who keeps the watch and is drilled decides who counts in arms. In a town without quarters no house usually leads in beliefs until there is a Speaker.
 - **Every number** is in `EconomyBalance` (`HOUSE_…`). The effects are the part `house_influence` of `WholeWorld`: `--no=house_influence` in `campaign.gd` plays without them.
 - **The measure, its marks set before any run (2026-12-29):** worlds 275 to 280 (used), the trade and conquest roads, ten years, with and without: 24 games. The effects may stay on if (1) the middle pair has no worse than 10% fewer people, (2) no more towns die with them than without, (3) no more than half a point more family-days are hungry in the middle pair, and (4) some lead changes hands in at least half the games that have houses. Otherwise they ship off, and the page's reading of the houses stays.
+- **First result (fe9cd0f): three marks of four.** People in the middle pair the same (+0.0%; 4 pairs fewer, 3 more, from -6% to +15%), no town dead in either, hunger the same (worst pair +0.2 points). A lead changed hands in 5 of 11 games with houses, one short of the mark. Most of these towns had only just passed 24 families at year ten, so the houses had a year or two.
+- **Second measure, set before it was run:** the same four marks at twenty years, on worlds 281 to 284 (used), both roads, with and without: 16 games. No number of the rule was changed between the two.
 
 ## Who lives here
 
