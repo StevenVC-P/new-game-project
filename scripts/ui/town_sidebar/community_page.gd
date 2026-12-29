@@ -35,7 +35,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append({"kind": "heading", "text": "Community"})
 		blocks.append({"kind": "card", "title": "Classic rules", "lines": ["You assign work directly, and families make no choices of their own here."], "muted": ["Esc > Your town (or I) lets families lead: they choose their work, and this page holds the appeals, store rules, and leadership that guide them."]})
 		return blocks
-	blocks.append({"kind": "text", "text": "Families weigh what the community asks alongside their own reasons. Receptive families answer more readily; none is bound to.", "muted": true})
+	blocks.append(SidebarPurpose.get_block(city, "community"))
 	blocks.append_array(get_course(city))
 	blocks.append_array(TownCharter.get_blocks(city))
 	blocks.append_array(CitySay.get_blocks(city))
@@ -343,10 +343,10 @@ static func get_priorities(city: City) -> Array:
 	var blocks: Array = []
 	var buttons: Array = []
 	for priority: String in [CommunityPriority.NONE] + CommunityPriority.ALL:
-		buttons.append({"text": SHORT_NAMES[priority], "toggle": true, "active": priority == current, "action": {"action": "set_priority", "priority": priority}})
+		buttons.append({"text": SHORT_NAMES[priority], "toggle": true, "active": priority == current, "action": {"action": "set_priority", "priority": priority}, "detail": PRIORITY_ASKS[priority]})
 	var muted: Array = []
 	var changes: int = city.social.get_recent_policy_changes() if city.social.enabled else 0
-	if city.social.enabled:
+	if changes > 0:
 		muted.append("Changed %d time%s in the last %d days; families lose trust in a gathering that changes its mind %d times." % [changes, "" if changes == 1 else "s", TownSocial.POLICY_WINDOW_DAYS, TownSocial.MANY_CHANGES])
 	var asks_text: Array = [PRIORITY_ASKS[current]]
 	if FocusedAppeal.is_gathering_view(city) and current in [CommunityPriority.FOOD, CommunityPriority.INVESTMENT]:
@@ -535,9 +535,8 @@ static func get_commons_card(city: City) -> Dictionary:
 # families draw by their values.
 static func get_release_card(city: City) -> Dictionary:
 	var percent: int = roundi(TownRelease.get_release(city) * 100.0)
-	var lines: Array = ["Made available to families: %d%% of what the community holds." % percent]
-	if percent < 100:
-		lines.append("The rest feeds, warms and builds only for families in danger.")
+	var lines: Array = ["Families may take from the common store: %s." % ("all of it" if percent >= 100 else "%d%% of it" % percent)]
+	lines.append("Allow less, and more is kept for families in danger." if percent >= 100 else "The rest feeds, warms and builds only for families in danger.")
 	var counts: Dictionary = {TownRelease.HOARDS: 0, TownRelease.ORDINARY: 0, TownRelease.PROUD: 0}
 	var humbled: int = 0
 	for household: Household in city.households:
@@ -545,15 +544,16 @@ static func get_release_card(city: City) -> Dictionary:
 		counts[stance] = int(counts[stance]) + 1
 		humbled += 1 if household.humbled_months > 0 else 0
 	var muted: Array = [
-		"%d take from the stores before their own, %d use their own first, %d are too proud to take." % [counts[TownRelease.HOARDS], counts[TownRelease.ORDINARY], counts[TownRelease.PROUD]],
-		"Proud families take only rather than go without, and it shames them: %d humbled now." % humbled,
+		"%d famil%s from the store before using their own, %d use their own first, and %d are too proud to take unless they must." % [counts[TownRelease.HOARDS], "y takes" if counts[TownRelease.HOARDS] == 1 else "ies take", counts[TownRelease.ORDINARY], counts[TownRelease.PROUD]],
 	]
+	if humbled > 0:
+		muted.append("Having to take shames the proud: %d humbled now." % humbled)
 	var buttons: Array = [
-		{"text": "Release less", "action": {"action": "change_release", "steps": -1}},
+		{"text": "Allow less", "action": {"action": "change_release", "steps": -1}},
 	]
 	if percent < 100:
-		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
-	return {"kind": "card", "title": "Giving back", "tag": "%d%%" % percent, "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
+		buttons.append({"text": "Allow more", "action": {"action": "change_release", "steps": 1}})
+	return {"kind": "card", "title": "What families may take", "tag": "%d%%" % percent, "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
 
 # The founding compact (TownCompact): what share of each kind of work families give the community.
 # The player may change it; families keep the rest as their own.
@@ -561,7 +561,7 @@ static func get_compact_card(city: City) -> Dictionary:
 	var lines: Array = []
 	if not TownCompact.is_set(city):
 		lines.append("This town pools everything: all work goes to the common store (a town from before the compact). Setting a rate starts a compact.")
-	lines.append("Of what each family makes, this much goes to the community:")
+	lines.append("Of what each family makes, this much goes to the common store:")
 	var steppers: Array = []
 	for category: String in TownCompact.CATEGORIES:
 		var change: Dictionary = {"action": "change_compact_rate", "category": category}
@@ -571,7 +571,7 @@ static func get_compact_card(city: City) -> Dictionary:
 	for preset_name: String in EconomyBalance.COMPACT_PRESETS.keys():
 		buttons.append({"text": "%s: %d%% of everything" % [TownCompact.PRESET_NAMES[preset_name], roundi(float(EconomyBalance.COMPACT_PRESETS[preset_name]) * 100.0)], "toggle": true, "active": preset == preset_name, "action": {"action": "set_compact_preset", "preset": preset_name}})
 	var muted: Array = ["An agreement among the families: what they keep is theirs to eat, warm, build and work from, and some give more than it asks."]
-	return {"kind": "card", "title": "Share of production", "tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "steppers": steppers, "muted": muted, "buttons": buttons}
+	return {"kind": "card", "title": "What families give", "tag": TownCompact.PRESET_NAMES.get(preset, "mixed").to_lower() if TownCompact.is_set(city) else "pooled", "lines": lines, "steppers": steppers, "muted": muted, "buttons": buttons}
 
 # The town's guiding wisdom (GuidingWisdom): the leader's title and slots, each wisdom held with
 # what families have done about it and the qualities appearing, and the wisdoms that may still be

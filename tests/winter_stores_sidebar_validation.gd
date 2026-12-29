@@ -185,7 +185,7 @@ func test_page_changes_nothing() -> void:
 		SidebarCommunityPage.build({"city": city})
 		SidebarOverviewPage.get_fuel_card(city)
 		for household: Household in city.households:
-			SidebarFamiliesPage.get_card(city, household, true)
+			SidebarFamiliesPage.get_household_blocks(city, household)
 	var after: String = JSON.stringify([city.resources, city.winter_unlocked, city.winter_bank_wood, city.fuel_short_days, city.households.map(func(h: Household) -> Array: return [h.cold_days_this_month, h.warmth_own_month])])
 	_check(before == after, "building the pages changes nothing in the town")
 
@@ -210,7 +210,7 @@ func test_pages_leave_saved_state() -> void:
 			func() -> void: WinterOptions.get_pointer(city),
 			func() -> void:
 				for household: Household in city.households:
-					SidebarFamiliesPage.get_card(city, household, true),
+					SidebarFamiliesPage.get_household_blocks(city, household),
 		]
 		# The town's logistics layout is made on first use by any reader (the stockpile marks map tiles
 		# occupied: the fuel card's existing readers do it), so one pass runs first. The tally is

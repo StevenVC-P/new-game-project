@@ -2,6 +2,8 @@ extends Node2D
 
 # The game menu (save, load, quit) is the app's (scripts/app.gd); this asks for it.
 signal menu_requested
+# The evening before has been sat through, or left.
+signal evening_over
 # The story of the realm (RealmTelling), asked for in the game.
 signal telling_requested
 # The player asked something of a town ("" where the panel answered for itself); the sound listens.
@@ -117,6 +119,9 @@ var realm_list: RealmList = RealmList.new()
 var founding_dialog: FoundingDialog = FoundingDialog.new()
 var site_hint: SiteHint = SiteHint.new()
 var charter_window: CharterWindow = CharterWindow.new()
+var evening_window: EveningWindow = EveningWindow.new()
+# A player's first town starts with the evening before (App: until they have seen it once).
+var teaches: bool = false
 var selected_building_type: String = BUILDING_HOUSE
 # Nothing in hand until the player picks a tool: a stray click on the town must not plan a building.
 var is_placing_building: bool = false
@@ -354,6 +359,19 @@ func select_household(household: Household, focus_camera: bool = false) -> void:
 	if focus_camera and town_map_view != null:
 		var building: Building = city.buildings[home]
 		town_map_view.focus_on((Vector2(building.tile) + Vector2(building.size) * 0.5) * TownMapStyle.TILE, maxf(town_map_view.zoom, 3.0))
+
+# Turns the map to where a family lives or works, its tent in the camp included; the zoom stays unless it is far out.
+func look_at_family(household: Household, what: String) -> void:
+	var city: City = cities[selected_city_index]
+	var place: Vector2
+	if what == "work":
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding == null:
+			return
+		place = TownMapStyle.tile_rect(holding.tile, holding.size).get_center()
+	else:
+		place = town_map_view.overlay_layer.household_home(city, household.id, household.residence_building_id)
+	town_map_view.focus_on(place, maxf(town_map_view.zoom, 3.0))
 
 func get_town_map_screen_rect() -> Rect2:
 	var viewport_size: Vector2 = get_viewport_rect().size
@@ -1021,8 +1039,18 @@ func _input(event: InputEvent):
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
+		if is_evening_open() and evening_window.handle_key(event):
+			note_evening()
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
 		if is_charter_open() and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			charter_window.close()
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
+		# A family's name being typed: its letters are not the game's shortcuts.
+		if current_view == VIEW_CITY and town_sidebar != null and town_sidebar.handle_key(event):
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
@@ -1061,6 +1089,14 @@ func _input(event: InputEvent):
 		# The landscape takes wheel zoom, drag panning, and clicks on the map itself; a click
 		# comes back through on_region_map_clicked when the button is released without a drag.
 		if current_view == VIEW_REGION and is_region_map_input(local_mouse_pos) and region_map_view.handle_mouse_event(mouse_event):
+			queue_redraw()
+			return
+		# The evening before has the whole screen to itself, the bar with it: nothing behind it should start.
+		if is_evening_open():
+			if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+				evening_window.act(evening_window.get_action_at(local_mouse_pos))
+				note_evening()
+			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
 		# The charter's sheet has the town to itself while it is open; the bar over it still works.
@@ -1633,6 +1669,8 @@ func found_player_city_at_pending_site() -> bool:
 	hovered_city_index = -1
 	# A new town starts paused so the player can plan the first buildings before time runs.
 	simulation_clock.pause()
+	if teaches and FirstYearGuide.is_on(founded_city):
+		open_evening()
 	queue_redraw()
 	return true
 
@@ -1770,6 +1808,23 @@ func apply_region_action(option_data: Dictionary):
 	else:
 		apply_time_control_action(action)
 
+# The evening before (EveningWindow): it changes nothing, and the days wait for it.
+func open_evening() -> void:
+	if current_view != VIEW_CITY or selected_city_index < 0 or not FirstEvening.is_ready(cities[selected_city_index]):
+		return
+	charter_window.close()
+	evening_window.open()
+	simulation_clock.pause()
+	queue_redraw()
+
+func is_evening_open() -> bool:
+	return evening_window.is_open() and current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size()
+
+func note_evening() -> void:
+	if not evening_window.is_open():
+		teaches = false
+		evening_over.emit()
+
 func is_charter_open() -> bool:
 	return charter_window.is_open() and current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size()
 
@@ -1782,7 +1837,7 @@ func answer_town(action: Dictionary, pressed_text: String, heard: bool = true) -
 	apply_city_action(action)
 	ChoiceEchoes.note(chosen_in, foreseen)
 	town_sidebar.dirty = true
-	if not str(action.get("action", "")) in ["", "open_charter", "close_charter"] and selected_city_index >= 0:
+	if not str(action.get("action", "")) in ["", "open_charter", "close_charter", "open_evening"] and selected_city_index >= 0:
 		town_sidebar.say(SidebarAnswerNote.describe(cities[selected_city_index], action, pressed_text))
 
 # What a click in the sidebar asks of the town (TownSidebar returns it; its own page and section
@@ -1853,6 +1908,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		charter_window.open()
 	elif action == "close_charter":
 		charter_window.close()
+	elif action == "open_evening":
+		open_evening()
 	elif action == "tenure":
 		TownTenure.act(city, option_data)
 	elif action == "weather":
@@ -1895,6 +1952,10 @@ func apply_city_action(option_data: Dictionary) -> void:
 		FocusedAppeal.withdraw(city, str(option_data["good"]))
 	elif action == "set_commons_relief":
 		TownCommons.set_relief(city, bool(option_data["on"]))
+	elif action == "look_at_family":
+		var looked_at: Household = city.get_household_by_id(int(option_data["household"]))
+		if looked_at != null and town_map_view != null:
+			look_at_family(looked_at, str(option_data["what"]))
 	elif action == "set_kept_at_work":
 		var kept: Household = city.get_household_by_id(int(option_data["household"]))
 		if kept != null:
@@ -2100,6 +2161,7 @@ func handle_clear_selection_key(key_event: InputEventKey) -> bool:
 	road_start_tile = Vector2i(-1, -1)
 	town_lens = ""
 	clear_selected_household()
+	town_sidebar.close_household()
 	queue_redraw()
 	return true
 
@@ -2755,6 +2817,8 @@ func draw_city_view():
 	if is_charter_open():
 		charter_window.draw(self, Rect2(0.0, TOP_BAR_HEIGHT, get_viewport_rect().size.x, get_viewport_rect().size.y - TOP_BAR_HEIGHT), cities[selected_city_index], get_pointer())
 	draw_top_bar()
+	if is_evening_open():
+		evening_window.draw(self, get_viewport_rect(), cities[selected_city_index], get_pointer())
 
 func get_placement_status_message() -> String:
 	if not is_placing_building:

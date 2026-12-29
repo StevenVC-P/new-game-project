@@ -37,7 +37,6 @@ const PUPIL: String = "pupil"
 const OPEN: String = "open"
 const TEACHING: Array[String] = [PUPIL, OPEN, OWN]
 const TEACHING_NAMES: Dictionary = {PUPIL: "One family learns", OPEN: "Anyone may learn", OWN: "It keeps its secrets"}
-const TEACHING_BUTTONS: Dictionary = {PUPIL: "Teach one family", OPEN: "Teach anyone", OWN: "Teach no one"}
 const TEACHING_NOTES: Dictionary = {
 	PUPIL: "It teaches one family, and you choose which. Families passed over will remember it.",
 	OPEN: "It teaches every family at the craft, and up to %d more who want to learn. Slower to learn, and fewer masters will come on such terms, but no one house owns it after." % EconomyBalance.MASTER_CLASS,
@@ -653,6 +652,9 @@ static func get_blocks(city: City) -> Array:
 		blocks.append(get_draft_card(city))
 	return blocks + CraftWays.get_cards(city)
 
+static func stepper(label: String, value: String, part: String) -> Dictionary:
+	return {"label": label, "value": value, "choice": true, "less": {"action": "town_master", "do": "draft", "part": part, "steps": -1}, "more": {"action": "town_master", "do": "draft", "part": part, "steps": 1}}
+
 static func get_draft_card(city: City) -> Dictionary:
 	var draft: Dictionary = get_draft(city)
 	var craft: String = str(draft["craft"])
@@ -675,13 +677,12 @@ static func get_draft_card(city: City) -> Dictionary:
 		lines.append(describe_chance(city, draft))
 	if ProductLines.is_line_trade(craft) and not ProductLines.has_work(city, craft):
 		lines.append("As things stand there would be nothing here for it to work, or no one wanting it.")
-	var buttons: Array = [
-		button("Last craft", {"do": "draft", "part": "craft", "steps": -1}), button("Next craft", {"do": "draft", "part": "craft", "steps": 1}),
-		button(TEACHING_BUTTONS[TEACHING[(TEACHING.find(str(draft["teach"])) + 1) % TEACHING.size()]], {"do": "draft", "part": "teach", "steps": 1}), button("Plain keep" if str(draft["keep"]) == GENEROUS else "Generous keep", {"do": "draft", "part": "keep", "steps": 1}),
-	]
-	if blocker == "":
-		buttons.append(button("Send for a master", {"do": "send"}))
-	return {"kind": "card", "title": "Send for a master: the %s's trade" % CraftWays.name_craft(craft), "lines": lines, "buttons": buttons, "columns": 2, "muted": ["Where the community can't pay its keep, a family learning from it will if it has food to spare. Two months unpaid, it teaches no one, and leaves if it can't feed itself; half a year without a home, it leaves. Other masters hear of it. Hungry families will see it fed."]}
+	var steppers: Array = [stepper("Craft", CraftWays.name_craft(craft), "craft"), stepper("It teaches", {PUPIL: "one family", OPEN: "anyone", OWN: "no one"}[str(draft["teach"])], "teach"), stepper("Its keep", str(draft["keep"]), "keep")]
+	var buttons: Array = [button("Send for a master", {"do": "send"}).merged({"enabled": blocker == ""})]
+	# What it is and what stands in the way; the terms wait behind a click.
+	var terms: Array = lines.slice(1)
+	terms.erase(blocker)
+	return {"kind": "card", "title": "Send for a master", "lines": ["A master from another town teaches a craft better than families can teach themselves.", lines[0]] + ([blocker] if blocker != "" else [describe_chance(city, draft)]), "steppers": steppers, "buttons": buttons, "more": {"id": "masters_terms", "title": "What it costs, and the terms", "lines": terms}, "muted": ["Where the community can't pay its keep, a family learning from it will if it has food to spare. Two months unpaid, it teaches no one, and leaves if it can't feed itself; half a year without a home, it leaves. Other masters hear of it. Hungry families will see it fed."]}
 
 static func describe_chance(city: City, offer: Dictionary) -> String:
 	var chance: Dictionary = get_chance(city, offer)

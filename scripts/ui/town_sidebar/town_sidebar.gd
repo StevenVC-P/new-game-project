@@ -44,6 +44,10 @@ var expanded: Dictionary = {}
 # {expander: the folded part of the page it is in} (SidebarPainter.fold).
 var part_of: Dictionary = {}
 var focused_household_id: int = -1
+# How the player has the families listed (SidebarFamiliesPage): kept while they read one, and while they are on another page.
+var roster: Dictionary = SidebarFamiliesPage.DEFAULT_ROSTER.duplicate()
+# The keys go into the search box, not to the game.
+var typing: bool = false
 var context: Dictionary = {}
 var footer_blocks: Array = []
 
@@ -86,7 +90,7 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 	var map_household: int = int(new_context.get("map_household_id", -1))
 	if map_household != last_map_household_id:
 		if map_household >= 0:
-			focused_household_id = map_household
+			focus_household(map_household)
 		elif focused_household_id == last_map_household_id:
 			focused_household_id = -1
 		last_map_household_id = map_household
@@ -122,8 +126,10 @@ func show_tab(id: String) -> void:
 	if get_tab_index(id) < 0 or id == tab:
 		return
 	tab = id
-	# A page opens at its top.
-	scroll_by_tab[tab] = 0.0
+	typing = false
+	# A page opens at its top, but for the families: the player comes back to the one they were reading, or their place in the list.
+	if tab != TAB_FAMILIES:
+		scroll_by_tab[tab] = 0.0
 	dirty = true
 	dragging_thumb = false
 
@@ -132,8 +138,42 @@ func cycle_tab(step: int) -> void:
 	show_tab(get_tabs()[posmod(get_tab_index(tab) + step, get_tabs().size())]["id"])
 
 func focus_household(household_id: int) -> void:
+	if household_id != focused_household_id:
+		scroll_by_tab[HOUSEHOLD_SCROLL] = 0.0
 	focused_household_id = household_id
+	typing = false
 	dirty = true
+
+# Back to the list (Esc), whether or not the family has a house to be selected by on the map.
+func close_household() -> void:
+	focused_household_id = -1
+	typing = false
+	dirty = true
+
+# A key while the player types a family's name: true when the box took it.
+func handle_key(event: InputEventKey) -> bool:
+	if not typing or not visible or tab != TAB_FAMILIES or focused_household_id >= 0:
+		return false
+	if not event.pressed:
+		return true
+	match event.keycode:
+		KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB:
+			typing = false
+		KEY_BACKSPACE:
+			roster["search"] = str(roster["search"]).left(-1)
+		_:
+			if event.unicode >= 32 and str(roster["search"]).length() < LONGEST_SEARCH:
+				roster["search"] = str(roster["search"]) + char(event.unicode)
+	scroll_by_tab[TAB_FAMILIES] = 0.0
+	dirty = true
+	return true
+
+const LONGEST_SEARCH: int = 24
+# One family's page keeps its own place, apart from the list's.
+const HOUSEHOLD_SCROLL: String = "families_household"
+
+func get_scroll_key() -> String:
+	return HOUSEHOLD_SCROLL if tab == TAB_FAMILIES and focused_household_id >= 0 else tab
 
 # What the last press did (SidebarAnswerNote), at the foot of the panel until the next press or some days pass.
 const SAID_DAYS: int = 10
@@ -154,7 +194,7 @@ func expand_all(open: bool) -> void:
 	dirty = true
 
 func scroll_to(y: float) -> void:
-	scroll_by_tab[tab] = y
+	scroll_by_tab[get_scroll_key()] = y
 	clamp_scroll()
 
 # Opens the folded part of the page an expander is in, and goes to it.
@@ -177,7 +217,7 @@ func scroll_to_heading(heading: String) -> void:
 			return
 
 func get_scroll() -> float:
-	return float(scroll_by_tab.get(tab, 0.0))
+	return float(scroll_by_tab.get(get_scroll_key(), 0.0))
 
 # A mouse button over the panel (position in main.gd's coordinates): {} when the panel does not
 # take it; {"action": ""} when the panel handled it itself; otherwise the action for main.gd.
@@ -240,6 +280,8 @@ func get_parts() -> Array:
 		tab = TAB_OVERVIEW
 	var page_context: Dictionary = context.duplicate()
 	page_context["focused_household_id"] = focused_household_id
+	page_context["roster"] = roster
+	page_context["typing"] = typing
 	# Worked out once: the Overview shows it, and every tab counts it.
 	var attention: Array[Dictionary] = []
 	page_context["attention"] = attention
@@ -320,7 +362,7 @@ func get_max_scroll() -> float:
 	return maxf(0.0, content_height + HEADER_HEIGHT - get_view_bottom())
 
 func clamp_scroll() -> void:
-	scroll_by_tab[tab] = clampf(get_scroll(), 0.0, get_max_scroll())
+	scroll_by_tab[get_scroll_key()] = clampf(get_scroll(), 0.0, get_max_scroll())
 
 func get_tab_index(id: String) -> int:
 	for index in range(get_tabs().size()):
@@ -373,6 +415,7 @@ func click(point: Vector2) -> Dictionary:
 func apply_own_action(action: Dictionary) -> Dictionary:
 	var name: String = str(action.get("action", ""))
 	dirty = true
+	typing = name == "roster" and str(action["do"]) == "type"
 	match name:
 		"":
 			return {"action": ""}
@@ -386,12 +429,23 @@ func apply_own_action(action: Dictionary) -> Dictionary:
 			var id: String = str(action["id"])
 			expanded[id] = not expanded.get(id, false)
 			return {"action": ""}
+		"roster":
+			match str(action["do"]):
+				"filter":
+					roster["filter"] = str(action["to"])
+				"sort":
+					roster["sort"] = str(action["to"])
+				"clear":
+					roster = SidebarFamiliesPage.DEFAULT_ROSTER.duplicate()
+			if str(action["do"]) != "type":
+				scroll_by_tab[TAB_FAMILIES] = 0.0
+			return {"action": ""}
 		"focus_household":
 			var household_id: int = int(action["household"])
 			if focused_household_id == household_id:
-				focused_household_id = -1
+				close_household()
 				return {"action": "select_household", "household": -1}
-			focused_household_id = household_id
+			focus_household(household_id)
 			return {"action": "select_household", "household": household_id, "focus_camera": false}
 	return action
 

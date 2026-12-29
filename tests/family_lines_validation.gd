@@ -67,7 +67,7 @@ func test_a_line() -> bool:
 func test_the_card() -> bool:
 	var city: City = make_town()
 	var line: Array[Household] = make_line(city)
-	var page: String = str(SidebarFamiliesPage.get_detail_lines(city, line.back()))
+	var page: String = str(SidebarFamiliesPage.get_household_blocks(city, line.back()))
 	_check(page.contains("back through 1 more to %s, who came with the founders" % FamilyLines.name_home(city, line[0].id)), "the card tells it")
 	_check(not page.contains("Lineage: "), "once")
 	var child: Household = add_child(city, line.back())

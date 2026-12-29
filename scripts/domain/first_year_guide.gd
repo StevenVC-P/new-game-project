@@ -19,7 +19,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "time", "tab": ""},
 	{"id": "families", "tab": "families", "ask": "Meet the families"},
 	{"id": "food", "ask": "I'll keep an eye on it"},
-	{"id": "planning", "tab": "planning", "to": "Designate", "ask": "See what can be opened"},
+	{"id": "planning", "tab": "planning", "to": "Open land", "ask": "See what can be opened"},
 	{"id": "council", "tab": "community", "ask": "Open the Community page"},
 	{"id": "market", "tab": "trade", "ask": "See what sells"},
 	{"id": "wood", "ask": "Understood"},
@@ -164,6 +164,8 @@ static func get_card(city: City) -> Dictionary:
 		buttons.append({"text": "Read the charter", "action": {"action": "open_charter"}})
 	if not buttons.is_empty():
 		buttons[0]["primary"] = true
+	if id == "arrive":
+		buttons.append({"text": "How is this played?", "action": {"action": "open_evening"}})
 	buttons.append({"text": "I know my way, thank you", "action": {"action": "guide", "do": "leave"}})
 	return {"kind": "card", "household": get_speaker(city, id).id, "title": told["title"], "tag": "the first year", "lines": told["lines"], "buttons": buttons}
 

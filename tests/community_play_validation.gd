@@ -140,12 +140,9 @@ func test_reading_a_familys_reasons(main: Node2D, city: City) -> void:
 	await _settle()
 	_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "focus_household" and int(a.get("household", -1)) == family.id), "the Families page lists the family")
 	_check(main.town_sidebar.focused_household_id == family.id, "clicking its card opens it")
-	var card: Dictionary = SidebarFamiliesPage.get_card(city, family, true)
-	var muted: Array = card["muted"]
-	# Its own line, or the "Decided" line when choosing the site was its latest decision (the card
-	# shows a note once).
-	_check(muted.any(func(line: String) -> bool: return (line.begins_with("Home site (") or line.begins_with("Decided (")) and line.contains(family.home_site_note)), "its details say why it chose its home site")
-	_check(muted.any(func(line: String) -> bool: return line.begins_with("On homes first: ")), "and how it takes housing being put first")
+	var page: String = str(SidebarFamiliesPage.get_household_blocks(city, family))
+	_check(page.contains(str(SidebarFamiliesPage.read_note(family.home_site_note)["did"])), "its page says why it chose its home site")
+	_check(page.contains("On homes first: "), "and how it takes housing being put first")
 
 # A warning, and the player's answer to it: housing first with the stores kept for priorities
 # funds no family's improvement; opening the stores again ends the warning.

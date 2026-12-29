@@ -24,6 +24,10 @@ const DESIGNATIONS: Array[String] = [TownConstruction.PLOT, TownInfluence.WORK_G
 # Communal infrastructure: what families leading their own work still look to the community for.
 const SHARED_WORKS: Array[String] = [TownConstruction.ROAD, Building.BUILDING_STOREHOUSE, Building.BUILDING_WATCH_POST]
 const PROJECTS_SHOWN: int = 6
+# Where other pages send the player for land.
+const OPEN_LAND: String = "Open land"
+# Marks a town can go years without.
+const SELDOM: Array[String] = [TownConstruction.PLOT, TownInfluence.WORK_GROUND, TownWoodland.PROTECT]
 # Catalog categories under the names this page gives them.
 const CATEGORY_NAMES: Dictionary = {"Town Planning": "Roads and stores", "Hand Work (Tier 0)": "Hand work"}
 
@@ -33,23 +37,29 @@ static func build(context: Dictionary) -> Array:
 	var placing: bool = bool(context.get("placing", false))
 	var blocks: Array = []
 	if city.influence.enabled:
-		blocks.append({"kind": "text", "text": "You plan what the community holds in common. Families build their own homes and choose their own work.", "muted": true})
+		blocks.append(SidebarPurpose.get_block(city, "planning"))
 	else:
 		blocks.append({"kind": "text", "text": "Classic rules: you plan every building, and families build them.", "muted": true})
-	# Commissioned commons (C2a, TownCommissions): first, so the council's button lands on it.
-	if TownCommissions.is_on(city):
-		blocks.append_array(get_commission_blocks(city))
-
-	blocks.append_array(CommonWoods.get_blocks(city))
-	blocks.append({"kind": "heading", "text": "Designate", "note": "where things may go"})
+	# The land first: it is what families wait for, and the one thing here nobody else can do.
+	blocks.append({"kind": "heading", "text": OPEN_LAND, "note": "yours to decide"})
 	if city.influence.enabled:
 		blocks.append(get_residential_card(city, tool if placing else ""))
+	var seldom: Array = []
 	for designation: String in DESIGNATIONS:
 		if designation == TownInfluence.WORK_GROUND and not city.influence.enabled:
 			continue
-		blocks.append(get_designation_card(city, designation, placing and tool == designation))
-
-	blocks.append(get_material_card(city))
+		var in_hand: bool = placing and tool == designation
+		var is_folded: bool = city.influence.enabled and SELDOM.has(designation) and not in_hand
+		(seldom if is_folded else blocks).append(get_designation_card(city, designation, in_hand))
+	if not seldom.is_empty():
+		blocks.append({"kind": "expander", "id": "planning_more_land", "title": "More ways to mark land (%d)" % seldom.size(), "blocks": seldom})
+	blocks.append_array(CommonWoods.get_blocks(city))
+	if TownCommissions.is_on(city):
+		blocks.append_array(get_commission_blocks(city))
+	if city.influence.enabled:
+		blocks.append({"kind": "expander", "id": "planning_material", "title": "Common works are built of: %s" % str(MATERIAL_NAMES.get(city.influence.build_material, "timber")).to_lower(), "blocks": [get_material_card(city)]})
+	else:
+		blocks.append(get_material_card(city))
 
 	if TownCommissions.retires_placement(city):
 		# Commissioned commons (C2b): the storehouse, watch post, well and hall are commissioned above,
@@ -78,11 +88,6 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(get_well_blocks(city, tool, placing))
 	blocks.append({"kind": "text", "text": "A dot: the stores can supply it now. A triangle: it waits for materials.", "muted": true})
 
-	if city.influence.enabled:
-		blocks.append({"kind": "heading", "text": "Encourage", "note": "families' own choices"})
-		blocks.append({"kind": "text", "text": "What families should put first, and how they may draw on the stores, is set under Community.", "muted": true})
-		blocks.append({"kind": "buttons", "items": [{"text": "Community priorities", "action": {"action": "show_tab", "tab": "community"}}]})
-
 	blocks.append({"kind": "heading", "text": "Underway", "note": "%d" % city.construction.projects.size() if not city.construction.projects.is_empty() else ""})
 	blocks.append_array(get_project_blocks(city))
 
@@ -104,10 +109,18 @@ const COMMISSION_PURPOSE: Dictionary = {
 	Building.BUILDING_MEETING_HALL: "Where the village keeps its by-laws; without one they pause. A family sites it central to the homes.",
 }
 
+# The same in the few words a folded line has room for.
+const COMMISSION_SHORT: Dictionary = {
+	Building.BUILDING_STOREHOUSE: "keeps food from spoiling",
+	Building.BUILDING_WELL: "a shorter walk for water",
+	Building.BUILDING_WATCH_POST: "a guard on the road",
+	Building.BUILDING_MEETING_HALL: "where by-laws are kept",
+}
+
 static func get_commission_blocks(city: City) -> Array:
 	var blocks: Array = []
 	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "families site it"})
-	blocks.append({"kind": "text", "text": "Name the work and roughly where. A family chooses the spot within the area, and builders raise it from the stores as for any site. Point at an area to see it on the map.", "muted": true})
+	blocks.append({"kind": "text", "text": "Say what the town should have and roughly where. A family picks the exact spot, and families with time to spare build it from the common store.", "muted": true})
 	var open: int = TownCommissions.count_open(city)
 	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
 	for work: String in TownCommissions.get_works(city):
@@ -127,9 +140,11 @@ static func get_commission_blocks(city: City) -> Array:
 			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
 			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
-		blocks.append({"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
+		muted.append("Point at a place to see it on the map.")
+		var card: Dictionary = {"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
 			str(COMMISSION_PURPOSE.get(work, "")),
-			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2})
+			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2}
+		blocks.append({"kind": "expander", "id": "planning_work_" + work, "title": "%s: %s" % [card["title"], COMMISSION_SHORT.get(work, "a common work")], "blocks": [card]})
 	for record: Dictionary in TownCommissions.get_open(city):
 		if str(record["state"]) != TownCommissions.WAITING:
 			continue
@@ -170,7 +185,7 @@ static func get_residential_card(city: City, tool: String) -> Dictionary:
 	var buttons: Array = []
 	for id: String in [HomeSites.TOOL_LAND, HomeSites.TOOL_PREFERRED, HomeSites.TOOL_CLEAR]:
 		buttons.append({"text": ["Mark", "Prefer", "Clear"][buttons.size()], "toggle": true, "active": tool == id, "action": {"action": "select_tool", "tool": id}})
-	return {"kind": "card", "title": "Residential land", "tag": "key N", "lines": ["Families choose their own home sites here, by what they value. Preferred land is where the community would rather they build; receptive families heed it more, none is bound to. Storehouses and roads may go among the homes, taking their room; no private workplace may.", "Mark sets land aside, Prefer marks the community's preferred land, Clear takes it back: two corners each; the same block again unmarks it."], "muted": muted, "buttons": buttons, "columns": 3, "selected": HomeSites.TOOL_LEVELS.has(tool)}
+	return {"kind": "card", "title": "Land for homes", "tag": "key N", "lines": ["Families build only where you allow it. Each picks its own spot, by what it values."], "muted": muted, "more": {"id": "planning_homes_how", "title": "How to mark it", "lines": ["Press Mark, then click two corners on the map. The same block again unmarks it.", "Prefer: where you would rather they built. Some families heed it, and none has to.", "Clear takes land back. Roads and storehouses may stand among the homes; workshops may not."]}, "buttons": buttons, "columns": 3, "selected": HomeSites.TOOL_LEVELS.has(tool)}
 
 # The catalog's buildings that `include` accepts (designations aside), with cost, readiness and
 # shortcut; under their category names when `headed`.

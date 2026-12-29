@@ -239,6 +239,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/hired_hands_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_charter_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_year_guide_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_evening_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
+# Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd
+# (-Windowed; size=1366x768, days=5, grown=720, only=evening)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_sound_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_record_validation.gd
 # What the opening's screens say against what the game does: tests/opening_validation.gd; its screenshots:

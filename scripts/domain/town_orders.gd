@@ -304,6 +304,9 @@ static func get_blocks(city: City) -> Array:
 static func button(text: String, part: String, steps: int) -> Dictionary:
 	return {"text": text, "action": {"action": "town_order", "do": "draft", "part": part, "steps": steps}}
 
+static func stepper(label: String, value: String, part: String, choice: bool = false) -> Dictionary:
+	return {"label": label, "value": value, "choice": choice, "less": button("", part, -1)["action"], "more": button("", part, 1)["action"]}
+
 static func get_draft_card(city: City) -> Dictionary:
 	var draft: Dictionary = get_draft(city)
 	var good: String = str(draft["good"])
@@ -321,11 +324,10 @@ static func get_draft_card(city: City) -> Dictionary:
 	var muted: Array = ["Families choose for themselves whether to work to it. Hands that go to it leave other work. Calling it off early costs trust."]
 	if str(city.town_orders.get("news", "")) != "":
 		muted.append(str(city.town_orders["news"]))
-	var buttons: Array = [button("Last good", "good", -1), button("Next good", "good", 1), button("Less", "amount", -1), button("More", "amount", 1), button("One year" if int(draft["term"]) != TERMS[0] else "Two years", "term", 1)]
+	var steppers: Array = [stepper("Good", name_good(good), "good", true), stepper("A month", str(int(draft["amount"])), "amount"), stepper("For", "1 year" if int(draft["term"]) == TERMS[0] else "2 years", "term", true)]
 	if can_pay_in_coin(city):
-		buttons.append(button("Pay in coin" if pays == FOOD else "Pay in food", "pays", 1))
-	buttons.append({"text": "Place the order", "action": {"action": "town_order", "do": "place"}})
-	return {"kind": "card", "title": "Order %s made" % name_good(good), "lines": lines, "muted": muted, "columns": 2, "buttons": buttons}
+		steppers.append(stepper("Paid in", "food" if pays == FOOD else "coin", "pays", true))
+	return {"kind": "card", "title": "Ask for something to be made", "lines": ["The town promises to buy a good every month, so that a family can risk making it."] + lines, "muted": muted, "steppers": steppers, "buttons": [{"text": "Place the order", "action": {"action": "town_order", "do": "place"}}]}
 
 static func get_order_card(city: City) -> Dictionary:
 	var order: Dictionary = get_order(city)

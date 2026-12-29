@@ -101,7 +101,7 @@ func test_kept_pull() -> void:
 	_check(not has_reason(FamilyInitiative.get_work_desire(city, household, "farm", holding)["terms"], "the town keeps it"), "but not for other work")
 	city.resources["food"] = 0
 	_check(has_reason(FamilyInitiative.get_work_desire(city, household, "toolmaker", holding)["terms"], "the store is empty"), "with the store empty, the support is only a promise")
-	_check(SidebarFamiliesPage.get_detail_buttons(city, household).any(func(b: Dictionary) -> bool: return str(b["text"]).begins_with("Kept at its work")), "the family's card offers the choice")
+	_check(SidebarFamiliesPage.get_detail_buttons(city, household).any(func(b: Dictionary) -> bool: return str(b["text"]).begins_with("Keep at its work")), "the family's card offers the choice")
 
 func test_saves() -> void:
 	var city: City = town()

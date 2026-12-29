@@ -39,7 +39,7 @@ static func get_card(city: City) -> Dictionary:
 		buttons.append(get_reserve_button(0))
 	if TownRelease.get_release(city) < 1.0:
 		lines.append("The community opens %d%% of what it holds to families." % roundi(100.0 * TownRelease.get_release(city)))
-		buttons.append({"text": "Release more", "action": {"action": "change_release", "steps": 1}})
+		buttons.append({"text": "Let families take more", "action": {"action": "change_release", "steps": 1}})
 	if days > 0 and TownRelease.get_release(city) < 1.0:
 		lines.append("Whichever of the two keeps back more is the one that holds.")
 	return SidebarOverviewPage.make_card(100, SP.TONE_ALERT, "Hungry beside a full store", lines, buttons)
