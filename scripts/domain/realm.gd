@@ -173,7 +173,7 @@ static func pay(city: City, seat: City, days: int, governor: City = null) -> flo
 	if goods.is_empty():
 		return 0.0
 	if governor != null:
-		Governors.take_cut(governor, goods)
+		Governors.take_cut(governor, goods, city)
 	if not seat.trade.sisters.has("carts"):
 		seat.trade.sisters["carts"] = []
 	seat.trade.sisters["carts"].append({"from": city.name, "goods": goods, "arrives": seat.construction.day + days})

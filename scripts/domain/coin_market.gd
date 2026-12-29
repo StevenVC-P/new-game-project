@@ -120,8 +120,10 @@ static func read_coin(city: City, spending: Dictionary) -> float:
 	for household: Household in city.households:
 		wanted += get_wanted_coins(city, household, float(spending.get(household.id, 0.0)))
 		held += NationCoin.get_purse(household)
+	# Where no one strikes for the town, coins a trader could bring count for a little, as foreign ones do.
+	var in_reach: float = EconomyBalance.FOREIGN_WITHIN_REACH * float(wanted) if FreeCoin.is_on(city) else 0.0
 	var food_price: float = get_food_price(city)
-	var price: float = get_price(NationCoin.get_metal_worth(city), float(wanted), float(held), NationCoin.get_value(city) * food_price)
+	var price: float = get_price(NationCoin.get_metal_worth(city), float(wanted), float(held) + in_reach, NationCoin.get_value(city) * food_price)
 	city.nation["wanted"] = wanted
 	city.nation["held"] = held
 	city.nation["value"] = snappedf(price / food_price, 0.001)

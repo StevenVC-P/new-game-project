@@ -96,20 +96,23 @@ static func meet(city: City, world: WorldMapData, position: Vector2) -> Array[Di
 # Each neighbour looks at its own policies once a year, as the town's nation does. The town hears of it
 # when it touches money.
 static func advance_month(city: City) -> void:
-	var month: int = int(city.resources.get("migration_month_index", 0))
 	for nation: Dictionary in get_nations(city):
-		if month % 12 != NationPolicy.roll(nation, "month", 12):
-			continue
-		var before: Dictionary = nation["policy"]
-		nation["event"] = NationPolicy.get_event(nation, month / 12)
-		nation["policy"] = NationPolicy.decide(nation["character"], nation["event"])
-		var changes: Array[String] = []
-		for part: String in ["weight", "mint", "foreign"]:
-			if before[part] != nation["policy"][part]:
-				changes.append(describe_change(part, nation["policy"][part]))
-		if not changes.is_empty():
-			city.nation["money_news"] = "%s: %s." % [nation["name"], ", ".join(changes)]
-			NationPolicy.clear_unlawful(city)
+		advance_nation(city, nation)
+
+static func advance_nation(city: City, nation: Dictionary) -> void:
+	var month: int = int(city.resources.get("migration_month_index", 0))
+	if month % 12 != NationPolicy.roll(nation, "month", 12):
+		return
+	var before: Dictionary = nation["policy"]
+	nation["event"] = NationPolicy.get_event(nation, month / 12)
+	nation["policy"] = NationPolicy.decide(nation["character"], nation["event"])
+	var changes: Array[String] = []
+	for part: String in ["weight", "mint", "foreign"]:
+		if before[part] != nation["policy"][part]:
+			changes.append(describe_change(part, nation["policy"][part]))
+	if not changes.is_empty():
+		city.nation["money_news"] = "%s: %s." % [nation["name"], ", ".join(changes)]
+		NationPolicy.clear_unlawful(city)
 
 static func describe_change(part: String, value: String) -> String:
 	return {"light": "its coin is now light", "full": "its coin is full-weight again", "scarce": "it strikes little coin", "steady": "it strikes coin steadily", "plentiful": "it strikes much coin", FREE: "it takes any coin", CHANGED: "it takes a part of all coin changed", BARRED: "it bars other coins"}[value]
@@ -170,7 +173,7 @@ static func get_wanted(city: City, household: Household, good: String) -> int:
 	var nation: Dictionary = get_nation(city, good)
 	if nation.is_empty() or get_law(city) == BARRED:
 		return 0
-	var worth: float = NationCoin.get_purse_worth(household) * EconomyBalance.FOREIGN_PURSE_SHARE * get_standing(nation["policy"], nation["event"])
+	var worth: float = NationCoin.get_purse_worth(household) * (EconomyBalance.FREE_COIN_OTHERS if FreeCoin.is_on(city) else EconomyBalance.FOREIGN_PURSE_SHARE) * get_standing(nation["policy"], nation["event"])
 	if int(nation["dealt"]) >= 0 and city.construction.day - int(nation["dealt"]) < EconomyBalance.FOREIGN_TRADE_DAYS:
 		worth *= EconomyBalance.FOREIGN_TRADE_PULL
 	var heavier: float = get_weight(nation) / NationPolicy.get_weight(city)
@@ -219,6 +222,8 @@ static func get_rate_in(city: City, town: Dictionary, good: String) -> float:
 # Whose coin it is, seen from a town: {"policy", "event", "own"} (own: the town's nation strikes it).
 static func get_issuer(city: City, town: Dictionary, coin: String) -> Dictionary:
 	var own: bool = coin == str(town.get("coin", COIN))
+	if coin == COIN and not FreeCoin.get_issuer(city).is_empty():
+		return {"policy": FreeCoin.get_issuer(city)["policy"], "event": FreeCoin.get_issuer(city)["event"], "own": own}
 	if coin == COIN:
 		return {"policy": NationPolicy.get_policy(city), "event": city.nation.get("event", NationPolicy.PEACE), "own": own}
 	var nation: Dictionary = get_nation(city, coin)

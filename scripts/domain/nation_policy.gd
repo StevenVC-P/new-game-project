@@ -66,7 +66,7 @@ static func get_duty(city: City) -> float:
 
 # The metal in a coin against a full one.
 static func get_weight(city: City) -> float:
-	return NationMint.get_weight(city) if OwnNation.is_ruled(city) else get_weight_of(get_policy(city))
+	return NationMint.get_weight(city) if NationMint.is_ours(city) else get_weight_of(get_policy(city))
 
 static func get_weight_of(policy: Dictionary) -> float:
 	return EconomyBalance.NATION_LIGHT_COIN if str(policy["weight"]) == "light" else 1.0
@@ -148,6 +148,9 @@ static func adopt(city: City) -> void:
 static func advance_month(city: City) -> void:
 	if not NationCoin.is_on(city):
 		return
+	if FreeCoin.is_on(city):
+		FreeCoin.advance_month(city)
+		return
 	if not city.nation.has("policy"):
 		adopt(city)
 		clear_unlawful(city)
@@ -166,6 +169,9 @@ static func advance_month(city: City) -> void:
 	city.nation["coming"] = {} if policy == get_policy(city) else {"policy": policy, "day": city.construction.day + EconomyBalance.NATION_NOTICE_DAYS}
 
 static func advance_day(city: City) -> void:
+	if FreeCoin.is_on(city):
+		FreeCoin.advance_day(city)
+		return
 	if not NationCoin.is_on(city) or (city.nation.get("coming", {}) as Dictionary).is_empty():
 		return
 	if city.construction.day >= int(city.nation["coming"]["day"]):

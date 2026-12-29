@@ -132,7 +132,7 @@ static func roll_season(city: City, count: int) -> String:
 	var country: Vector2i = site / EconomyBalance.WEATHER_COUNTRY_TILES
 	var place: Variant = [country.x, country.y]
 	var odds: Dictionary = EconomyBalance.WEATHER_ODDS[season]
-	if season == SUMMER and NationCoin.is_on(city):
+	if season == SUMMER and NationCoin.has_crown(city):
 		match get_nation_harvest(city):
 			NationPolicy.POOR_HARVEST:
 				place = str(city.nation["name"])

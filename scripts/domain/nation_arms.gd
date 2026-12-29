@@ -34,7 +34,7 @@ const GLAD: Array[String] = ["martial", "shield", "conquerors", "deferential", "
 const LOATH: Array[String] = ["peaceable", "self_governing", "free_spirited", "defenders", "close_knit"]
 
 static func is_on(city: City) -> bool:
-	return NationCoin.is_on(city) and TownBattle.is_on(city) and city.defense.has_map()
+	return NationCoin.has_crown(city) and TownBattle.is_on(city) and city.defense.has_map()
 
 # --- The laws -----------------------------------------------------------------------------------------------
 

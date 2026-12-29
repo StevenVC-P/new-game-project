@@ -1524,6 +1524,8 @@ func found_daughter_town() -> bool:
 	var kingdom: WorldMapData.Kingdom = get_kingdom_holding_tile(pending_founding_tile)
 	if NationCoin.is_on(home) and kingdom != null:
 		NationCoin.change_nation(town, world_map_data, kingdom, regional_terrain.tile_center_to_world(town.global_site))
+	elif kingdom == null:
+		FreeCoin.begin(town, world_map_data, regional_terrain.tile_center_to_world(town.global_site))
 	if not DaughterTown.settle(home, leader, town, DaughterTown.get_days_out(get_settlers_way(pending_founding_tile))):
 		return false
 	cities.append(town)
@@ -1654,6 +1656,9 @@ func found_player_city_at_pending_site() -> bool:
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
 		NationTrade.meet_towns(founded_city, world_map_data, regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(founded_city.tile))))
+		# On land no kingdom holds it uses what coins it can get, or its own.
+		if not NationCoin.is_on(founded_city):
+			FreeCoin.begin(founded_city, world_map_data, regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(founded_city.tile))))
 	clear_pending_founding_tile()
 	founded_city.trade.partner_name = get_nearest_neutral_town_name(founded_city)
 	generate_roads()

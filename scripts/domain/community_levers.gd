@@ -158,6 +158,8 @@ static func act(city: City, option: Dictionary) -> void:
 			set_toll(city, float(option["rate"]))
 		"table":
 			ForeignCoin.set_margin(city, float(option["margin"]))
+		"money":
+			FreeCoin.act(city, option)
 		"good":
 			choose_good(city, int(option["steps"]))
 		"buy":

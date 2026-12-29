@@ -34,6 +34,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/nation_policy_validation.gd
 # Foreign money: neighbours, rates, what makes a coin wanted, the laws, carts and traders from abroad, the changing table, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/foreign_coin_validation.gd
+# Money in a town of no nation: how coin comes, who chooses it, its own coin, coin between towns, joining a nation, older saves
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/free_coin_validation.gd
 # With the product lines on: homes' separate needs (own, common, bought), and arms, armour and engines in the guard and in war trade
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/home_needs_and_arms_validation.gd
 # Raids fought by cohort (TownBattle, WarWounds; off by default): roles, soft counters, odds, arms, wounded and killed, lessons, the report, saves
