@@ -126,7 +126,7 @@ static func add_goods(cohort: Dictionary, good: String, amount: float) -> void:
 
 static func make_cohort() -> Dictionary:
 	return {"stages": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "lost": 0, "goods": {}, "purse": 0.0,
-		"skill": 0.0, "trust": 0.0, "hardship": 0.0, "rung": 0.0, "hungry": 0, "cold": 0, "income": 0.0, "callings": {}, "values": {}}
+		"skill": 0.0, "trust": 0.0, "hardship": 0.0, "rung": 0.0, "hungry": 0, "cold": 0, "income": 0.0, "callings": {}, "values": {}, "origins": {}}
 
 static func get_cohort(quarter: Dictionary, livelihood: String) -> Dictionary:
 	var cohorts: Dictionary = quarter["cohorts"]
@@ -137,6 +137,8 @@ static func get_cohort(quarter: Dictionary, livelihood: String) -> Dictionary:
 static func merge(into: Dictionary, part: Dictionary) -> void:
 	var before: int = count_families(into)
 	var added: int = count_families(part)
+	TownOrigins.own(into, before)
+	TownOrigins.own(part, added)
 	if before + added > 0:
 		into["income"] = (float(into["income"]) * before + float(part["income"]) * added) / float(before + added)
 	if added > before:
@@ -151,7 +153,7 @@ static func merge(into: Dictionary, part: Dictionary) -> void:
 		into[sum] = float(into[sum]) + float(part[sum])
 	for good: String in part["goods"]:
 		add_goods(into, good, get_goods(part, good))
-	for table: String in ["callings", "values"]:
+	for table: String in ["callings", "values", "origins"]:
 		for key: String in part[table]:
 			into[table][key] = int(into[table].get(key, 0)) + int(part[table][key])
 
@@ -165,6 +167,8 @@ static func split(cohort: Dictionary, count: int, rng: RandomNumberGenerator, st
 	if count == 0:
 		return part
 	var share: float = float(count) / float(held)
+	TownOrigins.own(cohort, held)
+	deal_each(cohort, part, "origins", count, held, TownOrigins.get_dice(rng))
 	var left: int = count
 	var remaining: int = pool
 	for index: int in STAGES.size():
@@ -194,7 +198,7 @@ static func split(cohort: Dictionary, count: int, rng: RandomNumberGenerator, st
 	for good: String in cohort["goods"]:
 		part["goods"][good] = get_goods(cohort, good) if count == held else get_goods(cohort, good) * share
 		cohort["goods"][good] = get_goods(cohort, good) - float(part["goods"][good])
-	take_callings(cohort, part, count, held, rng)
+	deal_each(cohort, part, "callings", count, held, rng)
 	for value: String in cohort["values"].keys():
 		var holders: int = int(cohort["values"][value])
 		# No more can hold it than there are families, on either side.
@@ -202,16 +206,16 @@ static func split(cohort: Dictionary, count: int, rng: RandomNumberGenerator, st
 		move_count(cohort["values"], part["values"], value, taken)
 	return part
 
-# Every family has one calling, so these are dealt until all who go have theirs.
-static func take_callings(cohort: Dictionary, part: Dictionary, count: int, held: int, rng: RandomNumberGenerator) -> void:
+# Every family has one calling and comes from one place, so these are dealt until all who go have theirs.
+static func deal_each(cohort: Dictionary, part: Dictionary, table: String, count: int, held: int, rng: RandomNumberGenerator) -> void:
 	var left: int = count
 	var remaining: int = held
-	for calling: String in cohort["callings"].keys():
-		var here: int = int(cohort["callings"][calling])
+	for key: String in cohort[table].keys():
+		var here: int = int(cohort[table][key])
 		var taken: int = left if remaining <= here else clampi(draw(rng, left, float(here) / float(remaining)), maxi(0, left - (remaining - here)), mini(here, left))
 		remaining -= here
 		left -= taken
-		move_count(cohort["callings"], part["callings"], calling, taken)
+		move_count(cohort[table], part[table], key, taken)
 
 static func move_count(from: Dictionary, to: Dictionary, key: String, count: int) -> void:
 	if count <= 0:
@@ -273,6 +277,7 @@ static func read_household(city: City, household: Household) -> Dictionary:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	var calling: String = BuildingTiers.get_base_type(holding.type) if holding != null else ""
 	cohort["callings"][calling] = 1
+	cohort["origins"][TownOrigins.get_origin(city, household)] = 1
 	cohort["skill"] = float(household.proficiency.get(calling, 0.0))
 	cohort["trust"] = float(household.trust)
 	cohort["hardship"] = float(household.hardship_points)
@@ -309,6 +314,7 @@ static func unfold(city: City, quarter: Dictionary, livelihood: String, rng: Ran
 	household.total_population = count_people(part)
 	household.working_adults = clampi(2 - int(part["lost"]), 0, 2)
 	household.origin_household_id = household.id
+	household.came_from = str(part["origins"].keys()[0])
 	household.set_values(take_profile(cohort, held, rng))
 	household.family_trade = HouseholdMigration.get_family_trade_for_calling(household.values)
 	household.trust = roundi(part["trust"])

@@ -40,6 +40,9 @@ static func get_institutions(city: City) -> Array:
 		found.append({"name": "\"%s\"" % CityBread.WAYS[CityBread.get_way(city)]["name"], "felt": CityBread.WAYS[CityBread.get_way(city)]["felt"], "weight": 1.0})
 	if TownStalls.get_way(city) != TownStalls.OWN:
 		found.append({"name": "\"%s\"" % TownStalls.WAYS[TownStalls.get_way(city)]["name"], "felt": TownStalls.WAYS[TownStalls.get_way(city)]["felt"], "weight": 1.0})
+	var house: Dictionary = HouseInfluence.get_institution(city)
+	if not house.is_empty():
+		found.append(house)
 	return found
 
 # What it all teaches, the strongest first: [{"value", "lean" (below 0: it teaches against), "by" (the name of what teaches it most)}]

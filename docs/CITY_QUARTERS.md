@@ -32,7 +32,39 @@ Owner's suggestion, 2026-12-26: powerful or wealthy families should still show i
 - **What it means for the player.** A quarter's feeling follows its voice's, a twentieth of the way each month. Petition, family and quarter cards say whom a family speaks for. So answering one family can turn a thousand.
 - **No protection.** One that comes down in the world speaks for nobody, and may have to leave the old town.
 
-**Who lives here** (`TownDemographics.get_card`, top of the Families page) counts everyone by work, age, home and belief from founding day, in the same words at eight families and at a hundred thousand people. Past a hundred families it gives shares.
+## Houses of influence
+
+Owner, 2026-12-29: "some named families in larger towns/cities, that influence culture, military, economy. But those families can rise and fall in influence." `HouseInfluence`, test `house_influence_validation.gd`. From 24 families, the lines a town already knows (great families, and those who speak for a quarter) each stand somewhere in three spheres:
+
+| Sphere | A house counts for | The house that leads |
+|---|---|---|
+| **Beliefs** | how many neighbours think well of it, a quarter that looks to it, the Speaker's place | teaches what most of its homes hold, as a law does, while homes do well; in hungry years people turn from it (`LivedBy`) |
+| **Trade** | what it holds of all that families own, a quarter it speaks for, a right to a trade | draws families looking for work to its trade, and everyone at that trade learns it faster, in the quarters too |
+| **Arms** | skill at arms, watch posts kept, fights won and lost with its people in the line | steadies the town's line when its people stand in it, and quickens the drill |
+
+- **Rise and fall.** Each measure is a share of what the town's named families have, so one house rises as another falls. Standing goes an eighth of the way each month to what a house has, so a lost year shows and a lucky month doesn't. The page says which way each has gone in a year, and what did it. A change of lead is told in the town's story.
+- **No help for the house itself.** Leading moves other people. Those it draws into its trade share its market, and a fight lost with it in front counts for more than one won.
+- **What the player moves.** Naming a Speaker lifts that family's house in beliefs, giving a right lifts one in trade, and who keeps the watch and is drilled decides who counts in arms. In a town without quarters no house usually leads in beliefs until there is a Speaker.
+- **Every number** is in `EconomyBalance` (`HOUSE_…`). The effects are the part `house_influence` of `WholeWorld`: `--no=house_influence` in `campaign.gd` plays without them.
+- **The measure, its marks set before any run (2026-12-29):** worlds 275 to 280 (used), the trade and conquest roads, ten years, with and without: 24 games. The effects may stay on if (1) the middle pair has no worse than 10% fewer people, (2) no more towns die with them than without, (3) no more than half a point more family-days are hungry in the middle pair, and (4) some lead changes hands in at least half the games that have houses. Otherwise they ship off, and the page's reading of the houses stays.
+- **First result (fe9cd0f): three marks of four.** People in the middle pair the same (+0.0%; 4 pairs fewer, 3 more, from -6% to +15%), no town dead in either, hunger the same (worst pair +0.2 points). A lead changed hands in 5 of 11 games with houses, one short of the mark. Most of these towns had only just passed 24 families at year ten, so the houses had a year or two.
+- **Second measure, set before it was run:** the same four marks at twenty years, on worlds 281 to 284 (used), both roads, with and without: 16 games. No number of the rule was changed between the two.
+- **Second result (a977998): all four marks, so the effects stay on.** People in the middle pair +3.1% (4 pairs more, 3 fewer, from -22% to +24%; how much of that spread is luck wasn't measured), no town dead in either, hunger the same in the middle pair (worst pair +0.7 points of family-days, the same pair that lost 22%). A lead changed hands in 7 of 7 games with houses, each sphere's being won 1 to 6 times. Eight pairs can't rule out a cost of a few in a hundred.
+
+## Who lives here
+
+![The page in a city of 2,842 families, its two halves side by side](media/families/city_2842_families.jpg)
+
+The same page in a town of 50: `media/families/town_50_families.jpg`. The city was built up from an old save for the picture; it wasn't played.
+
+A small town's Families page has one card (`TownDemographics.get_card`). From 13 families, or once there is a quarter, the page is by groups, not a list: who needs the player, the houses of influence, everyone in tables, the old town's families folded by their work, and each quarter. The tables (`TownDemographics.get_tables`) count the named families and the quarters together:
+
+- **Born or raised here,** and where each home came from: raised here, with the founders, or from a town in the world by its name (`TownOrigins`). A cohort keeps `origins` ({place: homes}) and deals them out as its families split, marry, die out and arrive. Counting takes no lot from the town's own dice, so a town plays as it would uncounted. In older saves, homes in quarters from before are said to be from "before anyone counted".
+- **Work and skill,** by trade, with how well a family at it usually knows it. A cohort knows only its families' skill together.
+- **Ages** of people, and families by where they are in life.
+- **How they live:** settlers, established or prosperous, and who went hungry or cold.
+- **Beliefs,** and what families make of the player. A cohort has one mood, so all its families are counted by it.
+- **Who would fight:** those called to the shield, who hold with arms or would rather have peace, and how many are drilled, keep the watch or are wounded. The militia and the watch still come only from the old town.
 
 ## What limits a city
 

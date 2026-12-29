@@ -212,6 +212,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # What great families fall out over (GreatQuarrels), and what a town's ways teach its families (LivedBy)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/lived_by_validation.gd
+# Houses of influence (HouseInfluence), where homes come from (TownOrigins) and the Families page of a large town
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/house_influence_validation.gd
 # How a saved realm's families stand with each other, and each pair of great families' strain
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/sim/quarrel_probe.gd -- --from=<save> --years=1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/second_craft_validation.gd
@@ -525,4 +527,5 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/realm_ties_validation.gd`: what holds a realm together: when it is asked, what kin, offices and a meeting each do, and what the meeting asks for.
 - `tests/city_say_validation.gd`: who has a say in a city, a quarter that rises over it, and where a great city's bread comes from. `tests/sim/city_growth.gd --laws=best --say=<way> --bread=<way>` lives a century of each.
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
+- `tests/visual/families_capture.gd`: the Families page of the largest town in an old save, and of the same town with quarters settled round it.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.

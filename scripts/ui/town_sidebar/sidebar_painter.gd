@@ -21,8 +21,9 @@ extends RefCounted
 #   pager     {back, at, previous?, next?}              back to a list, and the one before and after in it
 #   portrait  {face, title, lines, spoken?}             whose page this is
 #   facts     {items: [{icon, label, value, detail?, action?, hint?}]}  aligned rows; one with an action is a way to the map
+#   shares    {items: [{label, part, value, trend?}]}   a table of bars: each a part (0-1) of the whole, and in words
 #   gap       {size}
-# A card may also have a "face" (FamilyFaces) beside its words, "progress" ({done, of, text}) and "checks"
+# A card may also have "shares" (as the block), a "face" (FamilyFaces) beside its words, "progress" ({done, of, text}) and "checks"
 # ([{text, done, answer?}]: what is had, and what would answer what isn't); a button may be
 # "primary": the one the card is for.
 #
@@ -94,7 +95,7 @@ static func tone_color(tone: String) -> Color:
 
 # Primitives for `blocks` laid out from y down in a column x..x+width: {"prims": Array, "height"}.
 # Primitives: rect {rect, color}, frame {rect, color}, text {pos, text, size, color, width},
-# glyph {center, tone}, chevron {center, open, color}, and hit {rect, action, style, ...} for
+# glyph {center, tone}, chevron {center, open, color}, arrow {center, up, color}, and hit {rect, action, style, ...} for
 # what a click answers (buttons draw themselves; rows and cards only light up on hover).
 func layout(blocks: Array, x: float, y: float, width: float, expanded: Dictionary) -> Dictionary:
 	var prims: Array = []
@@ -144,6 +145,8 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_portrait(prims, block, x, y, width)
 		"facts":
 			return layout_facts(prims, block["items"], x, y, width)
+		"shares":
+			return layout_shares(prims, block["items"], x, y, width) + BLOCK_GAP * 0.5
 		"gap":
 			return y + float(block.get("size", BLOCK_GAP))
 	return y
@@ -308,6 +311,8 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		cy += BODY_LINE + 1.0
 	if tag != "":
 		content.append({"p": "text", "pos": Vector2(inner_x + inner_width - tag_width, y + CARD_PADDING + 12.0), "text": tag, "size": SMALL_SIZE, "color": tone_color(tone) if tone != "" else COLOR_MUTED, "width": tag_width + 2.0})
+	if block.has("shares"):
+		cy = layout_shares(content, block["shares"], inner_x, cy + 2.0, inner_width) + 2.0
 	# Words stand beside a face while it lasts, and have the whole card under it.
 	var beside: float = FACE.x + 10.0 if face != "" else 0.0
 	for line: String in block.get("lines", []):
@@ -362,6 +367,33 @@ func layout_card(prims: Array, block: Dictionary, x: float, y: float, width: flo
 		prims.append({"p": "hit", "rect": rect, "action": block["action"], "style": "row"})
 	prims.append_array(content)
 	return rect.end.y + BLOCK_GAP
+
+# Rows of bars to read down: what it is, how much of the whole, and the same in words. One that is moving says so by an
+# arrow and in its words.
+func layout_shares(prims: Array, items: Array, x: float, y: float, width: float) -> float:
+	var label_width: float = 0.0
+	var value_width: float = 0.0
+	for item: Dictionary in items:
+		label_width = maxf(label_width, text_width(str(item["label"]), BODY_SIZE - 1))
+		value_width = maxf(value_width, text_width(str(item["value"]), SMALL_SIZE) + (14.0 if item.has("trend") else 0.0))
+	label_width = minf(label_width, width * 0.46)
+	value_width = minf(value_width, width * 0.36)
+	var bar_x: float = x + label_width + 8.0
+	var bar_width: float = maxf(20.0, width - label_width - value_width - 16.0)
+	for item: Dictionary in items:
+		prims.append({"p": "text", "pos": Vector2(x, y + 14.0), "text": shorten(str(item["label"]), label_width + 1.0, BODY_SIZE - 1), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": label_width + 2.0})
+		var bar: Rect2 = Rect2(bar_x, y + 5.0, bar_width, 8.0)
+		prims.append({"p": "rect", "rect": bar, "color": COLOR_BUTTON_HOVER})
+		prims.append({"p": "rect", "rect": Rect2(bar.position, Vector2(bar_width * clampf(float(item["part"]), 0.0, 1.0), bar.size.y)), "color": COLOR_CHART})
+		var value_x: float = bar_x + bar_width + 8.0
+		var trend: int = int(item.get("trend", 0))
+		if trend != 0:
+			prims.append({"p": "arrow", "center": Vector2(value_x + 4.0, y + 9.0), "up": trend > 0, "color": tone_color(TONE_GOOD if trend > 0 else TONE_CAUTION)})
+		if item.has("trend"):
+			value_x += 14.0
+		prims.append({"p": "text", "pos": Vector2(value_x, y + 13.0), "text": str(item["value"]), "size": SMALL_SIZE, "color": COLOR_TEXT, "width": x + width - value_x + 2.0})
+		y += BODY_LINE + 1.0
+	return y + 2.0
 
 # How far along something is: a bar and its words.
 func layout_progress(prims: Array, progress: Dictionary, x: float, y: float, width: float) -> float:
@@ -430,6 +462,7 @@ func layout_row(prims: Array, block: Dictionary, x: float, y: float, width: floa
 		right -= 26.0
 	var value: String = str(block.get("value", ""))
 	if value != "":
+		value = shorten(value, width * 0.5, SMALL_SIZE)
 		var value_width: float = minf(text_width(value, SMALL_SIZE), width * 0.5)
 		prims.append({"p": "text", "pos": Vector2(right - value_width, y + 17.0), "text": value, "size": SMALL_SIZE, "color": COLOR_MUTED, "width": value_width + 1.0})
 		right -= value_width + 8.0
@@ -581,6 +614,11 @@ func draw(canvas: CanvasItem, prims: Array, scroll: float, visible_top: float, v
 				var center: Vector2 = prim["center"] + offset
 				if center.y >= visible_top - 8.0 and center.y <= visible_bottom + 8.0:
 					draw_chevron(canvas, center, prim["open"], prim["color"])
+			"arrow":
+				var at: Vector2 = prim["center"] + offset
+				if at.y >= visible_top - 8.0 and at.y <= visible_bottom + 8.0:
+					var turn: float = -1.0 if prim["up"] else 1.0
+					canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-4.5, -3.0 * turn), at + Vector2(4.5, -3.0 * turn), at + Vector2(0.0, 4.0 * turn)]), prim["color"])
 			"picture":
 				var rect: Rect2 = Rect2(prim["rect"].position + offset, prim["rect"].size)
 				var picture: Texture2D = ScenePictures.get_picture(prim["name"])

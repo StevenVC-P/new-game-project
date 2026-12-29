@@ -78,7 +78,8 @@ static func get_trade(city: City, line: int, for_right: bool = false) -> String:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		if holding != null:
 			var trade: String = BuildingTiers.get_base_type(holding.type)
-			if for_right and is_staple(trade):
+			# Nor is keeping the watch a trade to be shut out of.
+			if for_right and (is_staple(trade) or trade == TownDefense.WATCH_POST):
 				continue
 			counts[trade] = int(counts.get(trade, 0)) + 1
 	var best: String = ""

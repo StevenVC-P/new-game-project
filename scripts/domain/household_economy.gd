@@ -161,7 +161,7 @@ static func learn(household: Household, practice: Dictionary, city: City = null)
 			gained[related] = float(gained.get(related, 0.0)) + share * TRANSFER_SHARE
 	for trade: String in gained.keys():
 		var level: float = float(household.proficiency.get(trade, 0.0))
-		household.proficiency[trade] = minf(1.0, level + float(gained[trade]) * pace * (1.0 - level) / LEARN_DAYS)
+		household.proficiency[trade] = minf(1.0, level + float(gained[trade]) * pace * (HouseInfluence.get_learning(city, trade) if city != null else 1.0) * (1.0 - level) / LEARN_DAYS)
 	for trade: String in household.proficiency.keys():
 		if gained.has(trade):
 			continue

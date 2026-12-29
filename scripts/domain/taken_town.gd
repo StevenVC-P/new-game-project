@@ -189,6 +189,7 @@ static func fill(cohort: Dictionary, families: int, livelihood: String, place: D
 	var count: float = float(families)
 	var fed: float = clampf(place["food"], 0.6, 1.3)
 	cohort["callings"] = {CALLING_OF[livelihood]: families}
+	cohort["origins"] = {TownOrigins.HERE: families}
 	cohort["skill"] = count * (EconomyBalance.TAKEN_SKILL * (0.7 + float(place["craft"])))
 	cohort["rung"] = count * clampf(0.5 + float(place["craft"]), 0.0, 2.0)
 	cohort["trust"] = count * (-EconomyBalance.TAKEN_DISTRUST if place["how"] == WON else 0.0)

@@ -107,6 +107,7 @@ static func turn_town(city: City) -> Array:
 		WayOfLife.advance_month.bind(city),
 		TownHalls.advance_month.bind(city),
 		GreatFamilies.advance_month.bind(city),
+		HouseInfluence.advance_month.bind(city),
 		FamilyLines.advance_month.bind(city),
 		TownMood.advance_month.bind(city),
 		TownTenure.advance_month.bind(city),

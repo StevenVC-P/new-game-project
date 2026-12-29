@@ -2613,6 +2613,36 @@ const QUARREL_REST_DAYS: int = 360
 const RIGHTS_LIKED: Array[String] = ["hierarchical", "traditionalist", "keepers_of_craft"]
 const RIGHTS_DISLIKED: Array[String] = ["egalitarian", "self_governing", "free_spirited"]
 const RIGHTS_DUES: float = 8.0
+# Houses of influence (HouseInfluence): the families from which a town reckons with its houses; the most points a house can have
+# for each thing it might hold all of (goods, followers, skill at arms, the watch, a whole town's families looking to it)
+# and for a right or the Speaker's place; what the shield's calling is worth beside learned skill; how much of the way its standing
+# goes in a month to what it has; the points to lead from, to be before another by, to lead with full strength, and to be said to
+# move in a year; renown for a fight won and lost, its most, and what a month leaves of it.
+const HOUSES_FROM: int = 24
+const HOUSE_GOODS: float = 60.0
+const HOUSE_FOLLOWING: float = 60.0
+const HOUSE_SKILL: float = 50.0
+const HOUSE_WATCH: float = 25.0
+const HOUSE_QUARTER: float = 40.0
+const HOUSE_RIGHT: float = 8.0
+const HOUSE_OFFICE: float = 8.0
+const HOUSE_SHIELD: float = 0.2
+const HOUSE_SETTLES: float = 0.12
+const HOUSE_LEADS_FROM: float = 8.0
+const HOUSE_OUSTS: float = 2.0
+const HOUSE_FULL: float = 30.0
+const HOUSE_MOVES: float = 1.5
+const HOUSE_WON: float = 6.0
+const HOUSE_LOST: float = 9.0
+const HOUSE_RENOWN_MOST: float = 20.0
+const HOUSE_FORGETS: float = 0.97
+# What leading does, at full strength: how firmly its beliefs are taught (a law is 1), how it draws families to its trade (beside
+# FamilyInitiative's terms) and quickens learning it, and how it steadies a line of fighters (MILITARY_STEADY) and their drill.
+const HOUSE_TEACHES: float = 0.6
+const HOUSE_DRAWS: float = 0.5
+const HOUSE_LEARNS: float = 0.25
+const HOUSE_STEADIES: float = 0.1
+const HOUSE_DRILLS: float = 0.25
 # Goods homes use: household goods, or clothing.
 const LINE_HOME_GOODS: Array[String] = ["baskets", "candles", "ale", "soap", "glazed_ware", "furniture", "metalware", "glass", "cider", "honey", "wine", "lamp_oil", "buckets", "lacquerware", "treenware", "mats", "fine_ware", "cutlery", "jewellery", "blankets", "books", "honey_cakes"]
 const LINE_CLOTHING: Array[String] = ["leather", "linen", "furs", "fine_cloth", "felt", "fur_coats", "tailored_clothes", "shoes"]

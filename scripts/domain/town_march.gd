@@ -168,6 +168,7 @@ static func attack(city: City, march: Dictionary) -> void:
 		(report["band"] as Array).append({"name": TownBattle.name_cohort(cohort), "sent": int(cohort["count"]), "fallen": lost})
 	report["broken"] = TownArms.lose_in_fight(city, company["carried"], int(company["arrows_spent"]), EconomyBalance.ARMS_LOST_A_FIGHT * TownBattle.get_temper(company, "gear"))
 	FightingTradition.review(city, company["shown"], false)
+	HouseInfluence.after_fight(city, ids, won)
 	if won:
 		take_camp(city, report)
 	else:

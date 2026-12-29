@@ -2,7 +2,9 @@ class_name SidebarFamiliesPage
 extends RefCounted
 
 # The town's families (docs/TOWN_UI.md): a list to read down, one family three lines tall, and one family's own page in
-# its place when it is opened. That page says who they are, what they do and why, what stands between them and a settled
+# its place when it is opened. Past GROUPED_FROM families nobody reads a list: who needs the player comes first, then the
+# houses that count for something (HouseInfluence), everyone in tables (TownDemographics.get_tables), the families folded by
+# their work, and each quarter. A family's page says who they are, what they do and why, what stands between them and a settled
 # home, and what the player can do for them; the rest is folded under names.
 # Reasons come only from what the simulation recorded (FamilyInitiative's notes and reasons, TownSocial's notes,
 # memories, ties); where it records none, the page says nothing. Reads the town and changes nothing.
@@ -24,6 +26,11 @@ const SORTS: Array[Dictionary] = [
 ]
 # A list this short is read at a glance and needs no tools.
 const TOOLS_FROM: int = 5
+# From this many the page is by groups (owner, 2026-12-29: "when towns are significantly bigger").
+const GROUPED_FROM: int = 13
+# As many as are shown of those in need before the rest are folded.
+const NEEDS_SHOWN: int = 5
+const NO_WORK: String = "~"
 
 # What a family at each work does, in words that don't need the building's name explained.
 const DOES: Dictionary = {
@@ -31,13 +38,6 @@ const DOES: Dictionary = {
 	"woodcutter": "cuts wood", "toolmaker": "makes tools from wood", "quarry": "cuts stone", "stonecutter": "dresses stone",
 	"brickworks": "makes bricks", "carver": "carves household goods", "weaver": "weaves cloth", "potter": "makes pots",
 	"collier": "burns charcoal", "mine": "digs ore", "bloomery": "smelts iron",
-}
-# What a family knows, as a trade and not as the building it is worked in.
-const TRADE_WORDS: Dictionary = {
-	"farm": "farming", "fisher": "fishing", "hunter": "hunting", "herder": "herding", "woodcutter": "woodcutting",
-	"toolmaker": "toolmaking", "quarry": "quarrying", "stonecutter": "stonecutting", "brickworks": "brickmaking",
-	"carver": "carving", "weaver": "weaving", "potter": "pottery", "collier": "charcoal burning", "mine": "mining",
-	"bloomery": "smelting", "joiner": "joinery", "tannery": "tanning", "miller": "milling",
 }
 
 static func build(context: Dictionary) -> Array:
@@ -51,23 +51,33 @@ static func build(context: Dictionary) -> Array:
 # --- The list -------------------------------------------------------------------------------------
 
 static func get_roster_blocks(city: City, roster: Dictionary, typing: bool = false) -> Array:
-	var is_city: bool = TownQuarters.get_families(city) > 0
+	if is_grouped(city):
+		return get_grouped_blocks(city, roster, typing)
 	var blocks: Array = [SidebarPurpose.get_block(city, "families")]
 	var everyone: Dictionary = TownDemographics.get_card(city)
 	if not everyone.is_empty():
 		blocks.append(everyone)
 	var listed: Array[Household] = get_listed(city, roster)
 	var note: String = "%d families" % city.households.size() if listed.size() == city.households.size() else "%d of %d" % [listed.size(), city.households.size()]
-	blocks.append({"kind": "heading", "text": "Families of the old town" if is_city else "Families", "note": note})
-	if is_city:
-		blocks.append({"kind": "text", "text": "Those in the quarters are counted by what they do and believe (Community page). The families of note among them take a house here.", "muted": true})
+	blocks.append({"kind": "heading", "text": "Families", "note": note})
 	if city.households.is_empty():
 		blocks.append({"kind": "text", "text": "No families live here."})
 		return blocks
 	if city.households.size() >= TOOLS_FROM:
-		blocks.append({"kind": "search", "text": roster["search"], "typing": typing, "hint": "Find a family by name"})
-		blocks.append({"kind": "buttons", "columns": 4, "items": FILTERS.map(func(filter: Dictionary) -> Dictionary: return {"text": filter["text"], "active": roster["filter"] == filter["id"], "action": {"action": "roster", "do": "filter", "to": filter["id"]}})})
-		blocks.append({"kind": "expander", "id": "families_sort", "title": "In order of: %s" % str(SORTS.filter(func(sort: Dictionary) -> bool: return sort["id"] == roster["sort"])[0]["text"]).to_lower(), "blocks": [{"kind": "buttons", "columns": 2, "items": SORTS.map(func(sort: Dictionary) -> Dictionary: return {"text": sort["text"], "active": roster["sort"] == sort["id"], "action": {"action": "roster", "do": "sort", "to": sort["id"]}})}]})
+		blocks.append_array(get_tools(roster, typing))
+	blocks.append_array(get_flat_list(city, roster, listed))
+	return blocks
+
+static func get_tools(roster: Dictionary, typing: bool, first_order: String = "Most pressing") -> Array:
+	var sorts: Array = SORTS.map(func(sort: Dictionary) -> Dictionary: return sort if sort["id"] != "need" else {"id": "need", "text": first_order})
+	return [
+		{"kind": "search", "text": roster["search"], "typing": typing, "hint": "Find a family by name"},
+		{"kind": "buttons", "columns": 4, "items": FILTERS.map(func(filter: Dictionary) -> Dictionary: return {"text": filter["text"], "active": roster["filter"] == filter["id"], "action": {"action": "roster", "do": "filter", "to": filter["id"]}})},
+		{"kind": "expander", "id": "families_sort", "title": "In order of: %s" % str(sorts.filter(func(sort: Dictionary) -> bool: return sort["id"] == roster["sort"])[0]["text"]).to_lower(), "blocks": [{"kind": "buttons", "columns": 2, "items": sorts.map(func(sort: Dictionary) -> Dictionary: return {"text": sort["text"], "active": roster["sort"] == sort["id"], "action": {"action": "roster", "do": "sort", "to": sort["id"]}})}]},
+	]
+
+static func get_flat_list(city: City, roster: Dictionary, listed: Array[Household]) -> Array:
+	var blocks: Array = []
 	if listed.is_empty():
 		blocks.append({"kind": "text", "text": describe_none(roster)})
 	if str(roster["search"]) != "" or str(roster["filter"]) != "all":
@@ -75,6 +85,112 @@ static func get_roster_blocks(city: City, roster: Dictionary, typing: bool = fal
 	for household: Household in listed:
 		blocks.append(get_row(city, household))
 	return blocks
+
+# --- A town too large for a list ------------------------------------------------------------------
+
+static func is_grouped(city: City) -> bool:
+	return city.households.size() >= GROUPED_FROM or TownQuarters.get_families(city) > 0
+
+static func get_grouped_blocks(city: City, roster: Dictionary, typing: bool) -> Array:
+	var blocks: Array = [SidebarPurpose.get_block(city, "families")]
+	var needs: Array[Household] = city.households.filter(func(household: Household) -> bool: return get_need(city, household) > 0)
+	needs.sort_custom(func(a: Household, b: Household) -> bool: return get_need(city, a) > get_need(city, b) or (get_need(city, a) == get_need(city, b) and a.id < b.id))
+	blocks.append({"kind": "heading", "text": "Needs you", "note": str(needs.size()) if not needs.is_empty() else ""})
+	if city.resources["food_shortage"] == true:
+		blocks.append({"kind": "text", "text": "The common store is out of food.", "tone": SP.TONE_ALERT})
+	elif needs.is_empty():
+		blocks.append({"kind": "text", "text": "No family is in trouble, and none is waiting for an answer."})
+	for household: Household in needs.slice(0, NEEDS_SHOWN):
+		blocks.append(get_need_row(city, household))
+	if needs.size() > NEEDS_SHOWN:
+		blocks.append({"kind": "expander", "id": "families_needs", "title": "%d more" % (needs.size() - NEEDS_SHOWN), "blocks": needs.slice(NEEDS_SHOWN).map(func(household: Household) -> Dictionary: return get_need_row(city, household))})
+	blocks.append_array(HouseInfluence.get_blocks(city))
+	blocks.append({"kind": "heading", "text": "Who lives here", "note": "%s families, %s people" % [TownLenses.thousands(TownQuarters.get_town_families(city)), TownLenses.thousands(TownQuarters.get_town_people(city))]})
+	for table: Dictionary in TownDemographics.get_tables(city):
+		blocks.append({"kind": "expander", "id": table["id"], "title": table["title"], "blocks": table["blocks"]})
+	var is_city: bool = TownQuarters.get_families(city) > 0
+	var listed: Array[Household] = get_listed(city, roster)
+	blocks.append({"kind": "heading", "text": "Families of the old town" if is_city else "Families", "note": "%d by name" % listed.size() if listed.size() == city.households.size() else "%d of %d" % [listed.size(), city.households.size()]})
+	blocks.append_array(get_tools(roster, typing, "Their work, in groups"))
+	if str(roster["search"]) != "" or str(roster["filter"]) != "all" or str(roster["sort"]) != "need":
+		blocks.append_array(get_flat_list(city, roster, listed))
+	else:
+		var groups: Dictionary = get_groups(city)
+		for group: String in groups:
+			var members: Array = groups[group]
+			var in_need: int = members.filter(func(household: Household) -> bool: return get_need(city, household) > 0).size()
+			blocks.append({"kind": "expander", "id": "families_at_" + group, "title": "%s: %s%s" % ["No work of their own" if group == NO_WORK else sentence(TownQuarters.NAMES[group]), count_families(members.size()), ", %d in need" % in_need if in_need > 0 else ""], "blocks": members.map(func(household: Household) -> Dictionary: return get_short_row(city, household))})
+	if is_city:
+		blocks.append({"kind": "heading", "text": "The quarters", "note": count_families(TownQuarters.get_families(city))})
+		blocks.append({"kind": "text", "text": "Too many to know by name: each is counted by what its people do and believe. A family that comes to stand for one takes a house in the old town.", "muted": true})
+		for quarter: Dictionary in TownQuarters.get_list(city):
+			blocks.append(get_quarter_block(city, quarter))
+	return blocks
+
+static func count_families(count: int) -> String:
+	return "1 family" if count == 1 else "%s families" % TownLenses.thousands(count)
+
+# What a family itself needs of the player: 3 it thinks of leaving, 2 it has no shelter or went hungry today, 1 it waits for an
+# answer, 0 nothing. An empty common store is everyone's trouble, and is said once for all of them.
+static func get_need(city: City, household: Household) -> int:
+	if HouseholdMigration.is_considering_departure(household):
+		return 3
+	if household.housing_status == Household.RESIDENCE_UNSHELTERED or household.short_today:
+		return 2
+	return 1 if city.petitions.any(func(petition: Dictionary) -> bool: return int(petition.get("household", -1)) == household.id) else 0
+
+static func get_need_row(city: City, household: Household) -> Dictionary:
+	var row: Dictionary = get_row(city, household)
+	if get_need(city, household) == 1:
+		row["line"] = "Has asked something of you (Overview)"
+		row["tone"] = SP.TONE_INFO
+	return row
+
+# {livelihood: its families, those in need first}, the largest first and those without work last.
+static func get_groups(city: City) -> Dictionary:
+	var found: Dictionary = {}
+	for household: Household in city.households:
+		(found.get_or_add(NO_WORK if FamilyInitiative.get_holding(city, household) == null else TownQuarters.get_livelihood(city, household), []) as Array).append(household)
+	var names: Array = found.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return b == NO_WORK and a != NO_WORK or (a == NO_WORK) == (b == NO_WORK) and (found[a].size() > found[b].size() or found[a].size() == found[b].size() and a < b))
+	var groups: Dictionary = {}
+	for name: String in names:
+		(found[name] as Array).sort_custom(func(a: Household, b: Household) -> bool: return get_need(city, a) > get_need(city, b) or (get_need(city, a) == get_need(city, b) and a.id < b.id))
+		groups[name] = found[name]
+	return groups
+
+# One line for one family: who, and the one thing to know.
+static func get_short_row(city: City, household: Household) -> Dictionary:
+	var pressing: Dictionary = get_pressing(city, household)
+	var says: String = HomeLadder.NAMES[clampi(household.ladder_rung, 0, 2)] if str(pressing["tone"]) == SP.TONE_NEUTRAL and HomeLadder.is_on(city) else str(pressing["text"])
+	return {"kind": "row", "label": city.get_household_label(household.id), "value": says, "tone": pressing["tone"], "action": {"action": "focus_household", "household": household.id}}
+
+static func get_quarter_block(city: City, quarter: Dictionary) -> Dictionary:
+	var families: int = int(TownQuarters.count_quarter(quarter)["families"])
+	var card: Dictionary = TownQuarters.get_card(city, quarter)
+	var blocks: Array = []
+	for line: String in card["lines"]:
+		blocks.append({"kind": "text", "text": line})
+	var voice: Household = QuarterHouses.get_voice(city, quarter)
+	if voice != null:
+		blocks.append({"kind": "row", "label": city.get_household_label(voice.id), "value": "speaks for them", "action": {"action": "focus_household", "household": voice.id}})
+	var work: Array = []
+	var origins: Dictionary = {}
+	for livelihood: String in quarter["cohorts"]:
+		var cohort: Dictionary = quarter["cohorts"][livelihood]
+		var here: int = TownQuarters.count_families(cohort)
+		if here == 0:
+			continue
+		work.append([here, "%s, %s" % [TownDemographics.tell(here, families), HouseholdEconomy.describe_level(float(cohort["skill"]) / float(here))], sentence(TownQuarters.NAMES[livelihood])])
+		var places: Dictionary = TownOrigins.read(cohort, here)
+		for place: String in places:
+			TownDemographics.add(origins, place, places[place])
+	work.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or a[0] == b[0] and a[2] < b[2])
+	if families > 0:
+		blocks.append({"kind": "shares", "items": work.map(func(row: Array) -> Dictionary: return TownDemographics.make_share(row[2], row[0], families, row[1]))})
+		blocks.append({"kind": "text", "text": "Where their homes come from:"})
+		blocks.append({"kind": "shares", "items": TownDemographics.rank(origins).slice(0, 4).map(func(row: Array) -> Dictionary: return TownDemographics.make_share(TownOrigins.name_place(row[0]), row[1], families))})
+	return {"kind": "expander", "id": "families_quarter_%d" % int(quarter["id"]), "title": "%s: %s%s" % [quarter["name"], count_families(families), ", in trouble" if str(card["tone"]) != "" else ""], "blocks": blocks}
 
 static func describe_none(roster: Dictionary) -> String:
 	if str(roster["search"]) != "":
@@ -101,6 +217,11 @@ static func get_listed(city: City, roster: Dictionary) -> Array[Household]:
 		listed.append(household)
 	# Worked out once a family, not once a comparison.
 	var keys: Dictionary = {}
+	var order: Array[Household] = []
+	if str(roster["sort"]) == "need" and is_grouped(city):
+		# As the page has them: those in need, then group by group.
+		for members: Array in get_groups(city).values():
+			order.append_array(members)
 	for household: Household in listed:
 		match str(roster["sort"]):
 			"name":
@@ -110,7 +231,7 @@ static func get_listed(city: City, roster: Dictionary) -> Array[Household]:
 			"size":
 				keys[household.id] = -household.total_population
 			_:
-				keys[household.id] = -get_trouble(city, household)
+				keys[household.id] = -get_trouble(city, household) if order.is_empty() else order.find(household) - get_need(city, household) * city.households.size()
 	listed.sort_custom(func(a: Household, b: Household) -> bool: return keys[a.id] < keys[b.id] or (keys[a.id] == keys[b.id] and a.id < b.id))
 	return listed
 
@@ -219,6 +340,9 @@ static func get_household_blocks(city: City, household: Household) -> Array:
 	who.append(str(LIFE_STAGES.get(household.lifecycle_stage, "")))
 	var calling: String = get_calling(household)
 	var blocks: Array = [{"kind": "portrait", "face": FamilyFaces.get_town_face(city, household), "title": city.get_household_label(household.id), "lines": who.filter(func(line: String) -> bool: return line != ""), "spoken": calling}]
+	var house: String = HouseInfluence.describe_family(city, household)
+	if house != "":
+		blocks.append({"kind": "text", "text": house})
 	var speaks: String = QuarterHouses.describe(city, household)
 	if speaks != "":
 		blocks.append({"kind": "text", "text": speaks})
@@ -374,7 +498,7 @@ static func get_skill_lines(city: City, household: Household) -> Array:
 		var trades: Array = household.proficiency.keys()
 		trades.sort_custom(func(a: String, b: String) -> bool: return float(household.proficiency[a]) > float(household.proficiency[b]))
 		for trade: String in trades.slice(0, 3):
-			known.append("%s (%s)" % [TRADE_WORDS.get(trade, FamilyInitiative.describe_type(trade, false)), HouseholdEconomy.describe_level(float(household.proficiency[trade]))])
+			known.append("%s (%s)" % [TownDemographics.name_trade(trade), HouseholdEconomy.describe_level(float(household.proficiency[trade]))])
 		if not known.is_empty():
 			lines.append("Knows: " + ", ".join(known) + ". A learner does part of a full day's work, and gets better by doing it.")
 	var holding: Building = FamilyInitiative.get_holding(city, household)

@@ -33,7 +33,9 @@ const CITY: Array[String] = [
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]
-const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds", "military_proficiency", "grant_days"]
+const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds", "military_proficiency", "grant_days",
+	# Where a family came from (TownOrigins).
+	"came_from"]
 # The battles trial (TownBattle), on the town's defense.
 const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids", "pays", "raid_kind", "tribute_day", "tradition", "camp", "march", "quiet_until", "front"]
 
