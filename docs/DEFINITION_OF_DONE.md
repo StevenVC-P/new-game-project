@@ -1,6 +1,6 @@
 # Definition of done for 1.0
 
-Set 2026-12-26, before any run. The owner gave Claude complete control of building the game and chose the finish line: the full vision, for a public release, not counting on the owner's own play. A changed mark is recorded here with the reason. On 2026-12-29 the owner's direction changed line 6 and added to line 4 (`docs/FAMILY_TO_WORLD.md`); the order of work is in `docs/MASTER_ROADMAP.md`.
+Set 2026-12-26, before any run. The owner gave Claude complete control of building the game and chose the finish line: the full vision, for a public release, not counting on the owner's own play. A changed mark is recorded here with the reason. On 2026-12-29 the owner's direction changed line 6, added to line 4 and set the great city apart as line 14 (`docs/FAMILY_TO_WORLD.md`); the order of work is in `docs/MASTER_ROADMAP.md`.
 
 | # | Done means | How it is checked | State, 2026-12-29 |
 |---|---|---|---|
@@ -17,8 +17,9 @@ Set 2026-12-26, before any run. The owner gave Claude complete control of buildi
 | 11 | **Safe to ship.** Windows build, settings (volume, text size, keys, colour-blind palette), saves that keep working, crash logs, credits and licences | Clean-folder install; saves from every milestone load; ten full campaigns with no script errors; a save plays on identically at every stage | Settings, crash record, credits and save checks built; clean-folder install and ten full campaigns to do |
 | 12 | **Ready to publish.** Store text, screenshots, icon, requirements, content disclosure | A `release/` folder to upload from | Text and art drafted; screenshots and measured requirements to do |
 | 13 | **No two games alike.** Changing only the founding company, only the land or only the player's beliefs each makes a recognisably different town, and what the player chooses moves a town at least as far as the land does | Year-10 towns on unused sites. A script given only a town's record names the view that led it at least 5 times in 10 (guessing gets 1). The histories of ten games share no more than a third of their main events | See line 4 |
+| 14 | **The great city.** One city of a million, as the end of the long climb, within 20 to 40 hours by the scripted player's clock; strong play gets there and weak play doesn't; its great families are still known by name | Full scripted campaigns (`docs/MASTER_ROADMAP.md`, FW7) | Biggest in a campaign: 159,000, on old rules |
 
-When all thirteen hold it is a **release candidate**. None of them proves it is fun: scripts and agents don't get bored. A handful of strangers should play it before anyone is charged.
+When all fourteen hold it is a **release candidate**. None of them proves it is fun: scripts and agents don't get bored. A handful of strangers should play it before anyone is charged.
 
 **Not in 1.0:** multiplayer, Mac, Linux, mobile, other languages, modding, voice, 3D towns.
 
@@ -36,7 +37,7 @@ Kept as right: families choose their work and build their own homes and workshop
 | No credit or debt | A hungry family may borrow food from a neighbour, on terms the lender's beliefs set; an unpaid lender may claim a workshop, and the player judges | The owner wanted the poor to have work or debt (2026-12-25). It puts belief and economy in one quarrel, between two named families | M4, in the game on `feature/v1` |
 | A workplace with no tools stops | It makes do by hand at 0.6 of its pace | Towns died from it: a farm without tools fell to a third of its food within a month, so one late smith ended a town the player had led well | M1, in the game on `feature/v1`; stays only if its measure passes (`M1_BALANCE.md`, 7) |
 | Eight families in one town can found a nation | 150 people can, in all the player's towns together | Two thirds of sensible rulers had a kingdom before their third year, which is neither gradual nor plausible, and that one battle decided the game | 2026-12-27 (`M1_BALANCE.md`, 13) |
-| 1.0 needs a realm of a million and a city of 500,000 (line 6) | Neither is needed. A realm may still grow that large, and what is built for it stays | The owner's direction: scale matters for what families can change in the world and what comes back, not for the count. Past a few dozen families most are known only by number, and the largest realms brought the worst of the speed trouble | 2026-12-29 |
+| A realm of a million with one city of 500,000 (line 6), by each of three roads | One city of a million (line 14), as the end game; line 6 asks instead what a family can change in the world and what comes back | The owner's goal for the end game is a million in one city. The three roads are judged by what they change, not by size | 2026-12-29 |
 | The builder mode's code stays, behind a flag (2026-12-12) | The flag and its switches are removed; the design stays archived and the code is in the history | 1.0 holds no dead switches (line 1) | 2026-12-27 |
 
 ## No two games alike
@@ -70,7 +71,7 @@ Owner's suggestion, 2026-12-26 (not an order): bring every system in early and s
 
 ## Milestones
 
-Each ends with a full gate and a playable Windows build. M0 to M6 are built, bar what `docs/HANDOFF.md` lists. **What comes next is FW1 to FW7 in `docs/MASTER_ROADMAP.md`;** M7's release work is FW7.
+Each ends with a full gate and a playable Windows build. M0 to M6 are built, bar what `docs/HANDOFF.md` lists. **What comes next is FW1 to FW8 in `docs/MASTER_ROADMAP.md`;** M7's release work is FW8.
 
 - **M0. One game, and the risky questions answered.** Whole world for every town; title and save folder; first build; the campaign player; two checks before relying on scale: the grouping "snap" test (`GROUPED_FAMILIES_BRIEF.md`, Risks) and the million-person city drawn in the real town view.
 - **M1. A town worth leading.** Founding companies, weather and the wider test players come first, since balance measured without them would have to be redone. Balance the full game by cause (food, wood, tools); towns live off their land and trade for the rest; workshop owners and merchants' advances; stores put by for settlers; resentful families work worse, then grow restless.

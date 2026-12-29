@@ -18,7 +18,8 @@ The other half is culture: "not all cultures are equal. Different beliefs lead t
 2. **Places keep what was done to them.** A town that was sacked, starved or made rich looks and lives differently when the player goes there, and for years.
 3. **Ways of life aren't equal, and the game doesn't rank them.** Beliefs shape the rules, the rules shape how people live, and those lives shape what their children believe. Some ways lead to worse lives. The game shows the lives and their causes; the player judges.
 4. **Worth isn't one number.** What a thing is worth depends on who is asking: their needs, and what they believe.
-5. **Several ways of playing do well.** No choice at the founding dictates the best way to play.
+5. **It holds at a million.** A city of a million is the end game (owner, 2026-12-29), and it is still made of families: some known by name, the rest by how they live. `docs/MASTER_ROADMAP.md`, FW7.
+6. **Several ways of playing do well.** No choice at the founding dictates the best way to play.
 
 ## Where the game stands
 
