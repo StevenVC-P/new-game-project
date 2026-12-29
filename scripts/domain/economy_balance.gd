@@ -2962,9 +2962,7 @@ const WORLD_SENDS_FROM: float = 1500.0
 const WORLD_FOUNDS_PART: float = 0.08
 const WORLD_FOUNDS_MOST: float = 900.0
 const WORLD_NEW_LAND: Array[float] = [1200.0, 9000.0]
-# What the player's trade does to a far town (TradeWake). A maker there mends and carries as much as it makes, so a year's
-# living is a third of what a toolmaker's family turns out at full work (TOOLMAKER_TOOLS_PER_DAY); one lives on 300 people.
-const WAKE_MAKERS_YEAR: float = 120.0
+# What the player's trade does to a far town (TradeWake): how many people it takes to give one family of a trade its living.
 const WAKE_PEOPLE_A_MAKER: float = 300.0
 # The part of one living, lost, at which a maker gives up; the part of all the makers' livings it takes where they are many;
 # and how near to that they ask the player to stop. Then what is left of a loss a year on, and what is left of the gap, a

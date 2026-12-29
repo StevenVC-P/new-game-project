@@ -22,6 +22,7 @@ func run() -> void:
 	var world: WorldMapData = WorldGenerator.build(61)
 	check_far_years(world)
 	check_ways(world)
+	check_goods()
 	check_out_and_back(world)
 	print("trade_wake_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)
@@ -46,10 +47,10 @@ func check_far_years(world: WorldMapData) -> void:
 	check(id >= 0, "some people here hand their trades down")
 	var dealt: Dictionary = {}
 	for year: int in 4:
-		dealt["%d:%d" % [year, id]] = {"tools": 130}
+		dealt["%d:%d" % [year, id]] = {"smith": 700}
 	var sold: Dictionary = live(world, dealt)
 	var name: String = still["towns"][id]["name"]
-	var makers: Dictionary = sold["towns"][id]["makers"]["tools"]
+	var makers: Dictionary = sold["towns"][id]["makers"]["smith"]
 	print("  %s: %d people without the sales, %d with; craft %.3f and %.3f; makers %s" % [name, still["towns"][id]["people"], sold["towns"][id]["people"], still["towns"][id]["craft"], sold["towns"][id]["craft"], makers])
 	check(sold["town_log"].any(func(entry: Dictionary) -> bool: return entry["kind"] == WorldTowns.UNDONE and int(entry["town"]) == id), "makers in %s give up, and it is told" % name)
 	check(float(sold["towns"][id]["people"]) < float(still["towns"][id]["people"]) and float(sold["towns"][id]["craft"]) < float(still["towns"][id]["craft"]), "eight years after the last sale %s is still smaller and lives less by its trades" % name)
@@ -57,17 +58,27 @@ func check_far_years(world: WorldMapData) -> void:
 	check(var_to_str(live(world, dealt)["towns"]) == var_to_str(sold["towns"]), "the same sales make the same world")
 	WorldWars.replay(world, 0, 3, {"living": true, "guarded": {}, TradeWake.DEALT: dealt})
 	check(var_to_str(live(world, {})["towns"]) == var_to_str(still["towns"]), "and a world without them isn't mistaken for it")
-	var few: Dictionary = live(world, {"0:%d" % id: {"tools": 20}})
-	check(not few["town_log"].any(func(entry: Dictionary) -> bool: return entry["kind"] == WorldTowns.UNDONE), "twenty tools end no one's trade")
+	var few: Dictionary = live(world, {"0:%d" % id: {"smith": 110}})
+	check(not few["town_log"].any(func(entry: Dictionary) -> bool: return entry["kind"] == WorldTowns.UNDONE), "eleven tools end no one's trade")
 	# A city's makers are many, and share the loss.
 	var city: int = -1
 	for other: int in still["towns"]:
 		if float(still["towns"][other]["people"]) > 12000.0 and (city < 0 or other < city):
 			city = other
-	var great: Dictionary = live(world, {"0:%d" % city: {"tools": 130}}, 1)
+	var great: Dictionary = live(world, {"0:%d" % city: {"smith": 700}}, 1)
 	check(not great["town_log"].any(func(entry: Dictionary) -> bool: return entry["kind"] == WorldTowns.UNDONE), "what ends a trade in a village is nothing to %s" % still["towns"][city]["name"])
 	var fed: Dictionary = live(world, {"0:%d" % id: {"food": 20000}}, 1)
 	check(float(fed["towns"][id]["food"]) > float(live(world, {}, 1)["towns"][id]["food"]), "food sent there is eaten there")
+
+# Every good with a price is some trade's or is known not to be.
+func check_goods() -> void:
+	var loose: Array[String] = []
+	for values: Dictionary in [EconomyBalance.VALUE_IN_GRAIN, EconomyBalance.LINE_VALUE_IN_GRAIN]:
+		for good: String in values:
+			if TradeWake.get_trade(good) == "":
+				loose.append(good)
+	print("  of no trade: %s" % ", ".join(loose))
+	check(TradeWake.get_trade("planks") == "joiner" and TradeWake.get_trade("bark") == "wood" and TradeWake.get_trade("tools") == "smith" and TradeWake.get_trade("stone_blocks") == "stone" and TradeWake.get_trade("food") == "", "goods are known by the trade that makes them")
 
 func check_ways(world: WorldMapData) -> void:
 	for fate: String in [TradeWake.LEFT, TradeWake.KEPT, TradeWake.TURNED]:
@@ -75,7 +86,7 @@ func check_ways(world: WorldMapData) -> void:
 		if id < 0:
 			print("  no one in this world whose ways say: %s" % fate)
 			continue
-		var state: Dictionary = live(world, {"0:%d" % id: {"tools": 130}}, 1)
+		var state: Dictionary = live(world, {"0:%d" % id: {"smith": 700}}, 1)
 		var undone: Array = (state["undone"] as Array).filter(func(one: Dictionary) -> bool: return int(one["town"]) == id)
 		check(undone.size() == 1 and undone[0]["fate"] == fate, "%s: %s" % [fate, WorldTowns.describe(world, (state["town_log"] as Array).filter(func(entry: Dictionary) -> bool: return entry["kind"] == WorldTowns.UNDONE)[0])])
 
@@ -116,15 +127,23 @@ func check_out_and_back(world: WorldMapData) -> void:
 	if town.is_empty():
 		return
 	print("  " + " / ".join(TradeWake.get_lines(city, town)))
+	# What a place goes short of has no makers there to undo.
+	var short: String = ""
+	for good: String in NationTrade.get_goods(city):
+		if short == "" and TradeWake.get_trade(good) != "" and NationTrade.get_lean(town, good) == NationTrade.SCARCE:
+			short = good
+	NationTrade.change_stock(city, town, short, 500)
+	check(short != "" and not city.defense.front.has(TradeWake.DEALT), "%s is short of %s, so selling it there undoes no one" % [town["name"], short])
+	town["land"] = (town.get("land", []) as Array).filter(func(part: String) -> bool: return part != "village")
 	var before: float = NationTrade.get_settled(city, town, "tools")
 	# A first year of sales: they ask.
-	NationTrade.change_stock(city, town, "tools", 40)
+	NationTrade.change_stock(city, town, "tools", 20)
 	TownFront.advance_month(world, places, 2, 1)
 	var cards: Array[Dictionary] = TradeWake.get_cards(city)
-	check(cards.size() == 1, "after a year of 40 tools its toolmakers ask the player to hold back")
+	check(cards.size() == 1, "after a year of 20 tools its smiths ask the player to hold back")
 	if cards.size() == 1:
 		print("  %s | %s" % [cards[0]["title"], " ".join(cards[0]["lines"])])
-	var maker: Household = TradeWake.get_maker(city, "tools")
+	var maker: Household = TradeWake.get_maker(city, "smith")
 	var other: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	check(var_to_str(other.defense.front) == var_to_str(city.defense.front), "the asking is saved")
 	TradeWake.act(other, {"hold": true})
@@ -135,10 +154,10 @@ func check_out_and_back(world: WorldMapData) -> void:
 	TradeWake.act(city, {"hold": false})
 	check(TradeWake.get_cards(city).is_empty() and float(city.social.trust_by_source.get("far makers", 0.0)) > 0.0, "let the carts go, and that family is glad of it")
 	# A second: one gives up, and comes.
-	NationTrade.change_stock(city, town, "tools", 90)
+	NationTrade.change_stock(city, town, "tools", 50)
 	turn(world, places, 2)
 	turn(world, places, 3)
-	check(TradeWake.is_anyone_coming(city), "after 90 more one gives up and is on its way")
+	check(TradeWake.is_anyone_coming(city), "after 50 more one gives up and is on its way")
 	check(NationTrade.get_settled(city, town, "tools") < before, "the town keeps fewer tools of its own making (%.0f, it kept %.0f)" % [NationTrade.get_settled(city, town, "tools"), before])
 	WorldTowns.draw(world, TownFront.get_owners(world, places, 4))
 	check(TradeWake.get_marked(world).has(int(town["id"])), "the world map marks it: %s" % " ".join(WorldTowns.get_map_lines(world, world.get_settlement(int(town["id"])))))
@@ -161,5 +180,5 @@ func check_out_and_back(world: WorldMapData) -> void:
 	var plain: City = make_town(world, [] as Array[Dictionary], near)
 	plain.set_meta("no_trade_wake", true)
 	plain.defense.front["year"] = 1
-	NationTrade.change_stock(plain, NationTrade.get_towns(plain)[0], "tools", 90)
+	NationTrade.change_stock(plain, NationTrade.get_towns(plain)[0], "tools", 50)
 	check(not plain.defense.front.has(TradeWake.DEALT), "turned off, no sale is noted")

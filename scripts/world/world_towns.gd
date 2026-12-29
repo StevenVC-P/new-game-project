@@ -623,6 +623,6 @@ static func describe(world: WorldMapData, entry: Dictionary) -> String:
 		SACK: return "Soldiers sacked %s. %s people died." % [name, people]
 		EMPTIED: return "The last families left %s. It stands empty." % name
 		SETTLED: return "%s people from %s settled the empty houses of %s." % [people, entry["to_name"], name]
-		UNDONE: return TradeWake.describe_undone(name, entry["good"], entry["fate"], int(entry["families"])) + "."
+		UNDONE: return TradeWake.describe_undone(name, entry["trade"], entry["fate"], int(entry["families"])) + "."
 		FOUNDED: return "%s people from %s founded %s." % [people, entry["to_name"], name]
 	return "%s has grown to %s people." % [name, people]

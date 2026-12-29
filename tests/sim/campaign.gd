@@ -410,7 +410,7 @@ func report(year: int, world_seed: int) -> void:
 		var front: Dictionary = first.defense.front
 		var sold: Dictionary = {}
 		for key: String in front.get(TradeWake.DEALT, {}):
-			if int(key.get_slice(":", 0)) == int(front.get("year", -1)):
+			if int(key.get_slice(":", 0)) == int(front.get("year", 0)) - 1:
 				sold[key.get_slice(":", 1)] = front[TradeWake.DEALT][key]
 		print("[CAMP] WAKE %s" % JSON.stringify({"seed": world_seed, "year": year, "dealt": sold, "asked": front.get(TradeWake.ASKED, {}), "coming": (front.get(TradeWake.COMING, []) as Array).size(), "near": NationTrade.get_towns(first).map(func(place: Dictionary) -> String: return "%d %s %d %s" % [int(place["id"]), place["name"], int(place["people"]), place.get("ways", "")]), "told": first.settlement.recorded.keys().filter(func(told: String) -> bool: return told.begins_with("undone_"))}))
 	if DayRunner.noting:

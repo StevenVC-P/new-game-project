@@ -86,7 +86,7 @@ static func get_policy(city: City, town: Dictionary) -> Dictionary:
 static func get_ban(city: City, town: Dictionary, give: String, wanted: String) -> String:
 	if bool(town.get("market", false)) and not ForeignAffairs.is_open_to(city, town):
 		return "Their great market is open to you only under a trading treaty."
-	var ban: String = TradeWake.get_promise(city, town, give) if TradeWake.MAKERS.has(give) else ""
+	var ban: String = TradeWake.get_promise(city, town, give)
 	if ban == "":
 		ban = NationPolicy.get_ban(city, give, wanted)
 	if ban != "":
@@ -173,7 +173,7 @@ static func get_settled(city: City, town: Dictionary, good: String) -> float:
 # Where makers of a good have given up (TradeWake) the town goes shorter of it, down to a place that never made any.
 static func get_usual_fill(town: Dictionary, good: String) -> float:
 	var fill: float = EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]
-	var makers: Dictionary = (town.get("makers", {}) as Dictionary).get(good, {})
+	var makers: Dictionary = (town.get("makers", {}) as Dictionary).get(TradeWake.get_trade(good), {})
 	return fill if makers.is_empty() else lerpf(fill, minf(fill, EconomyBalance.TRADE_STOCK_BY_LEAN[SCARCE]), clampf(float(makers["gone"]) / float(makers["all"]), 0.0, 1.0))
 
 static func get_stock(city: City, town: Dictionary, good: String) -> float:
