@@ -100,7 +100,7 @@ func test_rise_and_fall() -> bool:
 	_check(HouseInfluence.get_trend(city, line, HouseInfluence.TRADE) == -1 and HouseInfluence.get_trend(city, line_of(city, 2), HouseInfluence.TRADE) == 1, "in a year one has fallen and another risen")
 	_check(HouseInfluence.get_change(city, line, HouseInfluence.TRADE)["why"] == HouseInfluence.FALLS["goods"], "and it is said why")
 	_check(lead(city, HouseInfluence.TRADE) == line_of(city, 2), "the lead has passed")
-	_check(city.settlement.chronicle.any(func(entry: Dictionary) -> bool: return str(entry["text"]).contains("came to lead the town in trade, before")), "and the town's story tells it")
+	_check(city.settlement.chronicle.any(func(entry: Dictionary) -> bool: return str(entry["text"]).contains("came to lead the town in trade, in place of")), "and the town's story tells it")
 	# Down to nobody.
 	for household: Household in homes(city, 2):
 		household.origin_household_id = line_of(city, 3)

@@ -49,8 +49,13 @@ Owner, 2026-12-29: "some named families in larger towns/cities, that influence c
 - **The measure, its marks set before any run (2026-12-29):** worlds 275 to 280 (used), the trade and conquest roads, ten years, with and without: 24 games. The effects may stay on if (1) the middle pair has no worse than 10% fewer people, (2) no more towns die with them than without, (3) no more than half a point more family-days are hungry in the middle pair, and (4) some lead changes hands in at least half the games that have houses. Otherwise they ship off, and the page's reading of the houses stays.
 - **First result (fe9cd0f): three marks of four.** People in the middle pair the same (+0.0%; 4 pairs fewer, 3 more, from -6% to +15%), no town dead in either, hunger the same (worst pair +0.2 points). A lead changed hands in 5 of 11 games with houses, one short of the mark. Most of these towns had only just passed 24 families at year ten, so the houses had a year or two.
 - **Second measure, set before it was run:** the same four marks at twenty years, on worlds 281 to 284 (used), both roads, with and without: 16 games. No number of the rule was changed between the two.
+- **Second result (a977998): all four marks, so the effects stay on.** People in the middle pair +3.1% (4 pairs more, 3 fewer, from -22% to +24%; how much of that spread is luck wasn't measured), no town dead in either, hunger the same in the middle pair (worst pair +0.7 points of family-days, the same pair that lost 22%). A lead changed hands in 7 of 7 games with houses, each sphere's being won 1 to 6 times. Eight pairs can't rule out a cost of a few in a hundred.
 
 ## Who lives here
+
+![The page in a city of 2,842 families, its two halves side by side](media/families/city_2842_families.jpg)
+
+The same page in a town of 50: `media/families/town_50_families.jpg`. The city was built up from an old save for the picture; it wasn't played.
 
 A small town's Families page has one card (`TownDemographics.get_card`). From 13 families, or once there is a quarter, the page is by groups, not a list: who needs the player, the houses of influence, everyone in tables, the old town's families folded by their work, and each quarter. The tables (`TownDemographics.get_tables`) count the named families and the quarters together:
 

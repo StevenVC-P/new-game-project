@@ -170,7 +170,7 @@ static func choose_leads(city: City) -> void:
 			continue
 		if best != held:
 			leads[sphere] = {"line": best, "since": city.construction.day}
-			tell(city, sphere, "%s came to lead the town in %s%s" % [TownHalls.capitalize(GreatFamilies.name_line(city, best)), NAMES[sphere].to_lower(), ", before %s" % GreatFamilies.name_line(city, held) if held >= 0 else ""])
+			tell(city, sphere, "%s came to lead the town in %s%s" % [TownHalls.capitalize(GreatFamilies.name_line(city, best)), NAMES[sphere].to_lower(), ", in place of %s" % GreatFamilies.name_line(city, held) if held >= 0 else ""])
 		leads[sphere]["strength"] = clampf(get_points(city, best, sphere) / EconomyBalance.HOUSE_FULL, 0.0, 1.0)
 		leads[sphere]["what"] = GreatFamilies.get_trade(city, best) if sphere == TRADE else (GreatFamilies.get_character(city, best)["holds"] as Array).filter(LivedBy.is_taught).slice(0, 2) if sphere == BELIEFS else ""
 

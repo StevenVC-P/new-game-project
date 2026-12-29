@@ -63,11 +63,24 @@ func settle(city: City) -> void:
 		TakenTown.fill(TownQuarters.get_cohort(quarter, row[1]), row[2], row[1], place, {"thrifty": 0.4, "sharing": 0.5, "peaceable": 0.2, "martial": 0.1, "devout": 0.3})
 		quarter["homes"] = int(TownQuarters.count_quarter(quarter)["families"])
 
+# What the page and the houses' month cost, in milliseconds, a middle one of nine.
+func time_it(label: String, city: City) -> void:
+	var copy: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	for each: Array in [["page", SidebarFamiliesPage.get_roster_blocks.bind(city, SidebarFamiliesPage.DEFAULT_ROSTER)], ["houses' month", HouseInfluence.advance_month.bind(copy)], ["whole panel", main.town_sidebar.rebuild]]:
+		var times: Array = []
+		for _time: int in 9:
+			var began: int = Time.get_ticks_usec()
+			(each[1] as Callable).call()
+			times.append(float(Time.get_ticks_usec() - began) / 1000.0)
+		times.sort()
+		print("[FAMILIES] %s, %s: %.1f ms" % [label, each[0], times[4]])
+
 func shots(label: String) -> void:
 	var sidebar: TownSidebar = main.town_sidebar
 	main.show_sidebar_tab(TownSidebar.TAB_FAMILIES)
 	sidebar.expanded.clear()
 	sidebar.rebuild()
+	time_it(label, main.cities[main.selected_city_index])
 	await page(label)
 	for id: String in ["people_origins", "people_work", "people_ages", "people_homes", "people_beliefs", "people_arms"]:
 		sidebar.expanded[id] = true
