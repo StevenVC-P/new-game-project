@@ -137,6 +137,8 @@ func check_out_and_back(world: WorldMapData) -> void:
 	town["land"] = (town.get("land", []) as Array).filter(func(part: String) -> bool: return part != "village")
 	var before: float = NationTrade.get_settled(city, town, "tools")
 	# A first year of sales: they ask.
+	print("  %s | %s" % [TradeWake.foretell(city, town, "tools", 8), TradeWake.foretell(city, town, "tools", 30)])
+	check(not TradeWake.foretell(city, town, "tools", 8).contains("give up") and TradeWake.foretell(city, town, "tools", 30).contains("give up") and TradeWake.foretell(city, town, short, 30).contains("undersells no one"), "a deal says beforehand whom it undersells")
 	NationTrade.change_stock(city, town, "tools", 8)
 	TownFront.advance_month(world, places, 2, 1)
 	var cards: Array[Dictionary] = TradeWake.get_cards(city)

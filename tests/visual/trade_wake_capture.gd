@@ -41,8 +41,8 @@ func run() -> void:
 	for part: int in 4:
 		await shot("overview", "plea_%d" % part, 850.0 * part)
 	sell(city, town, 2.0)
-	for part: int in 3:
-		await shot("trade", "town_%d" % part, 1700.0 + 850.0 * part)
+	NationTrade.get_draft(city).merge({"town": NationTrade.get_towns(city).find(town), "give": "planks", "give_amount": 20}, true)
+	await shot("trade", "town", 1350.0)
 	live_to_new_year()
 	print("[WAKE] coming %s" % [city.defense.front.get(TradeWake.COMING, [])])
 	main.open_world_map()

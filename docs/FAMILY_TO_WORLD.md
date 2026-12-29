@@ -28,7 +28,7 @@ Read from the code on 2026-12-29, at c9c3d2f.
 | | Has | Lacks |
 |---|---|---|
 | Knowing the people | Every family's reasons, beliefs and history in the player's towns | Most become a count once a town has quarters |
-| Moving the world | Other towns eat, trade, sicken, fight and move by real causes (`WorldTowns.live_year`). Wars, marriages and newcomers cross to the player's towns | **The player's trade isn't one of the causes.** A deal moves that town's stock (`NationTrade.change_stock`), a quarter of the gap closes each month (`TRADE_STOCK_DRIFT`), and the town's year never reads it |
+| Moving the world | Other towns eat, trade, sicken, fight and move by real causes (`WorldTowns.live_year`). Wars, marriages and newcomers cross to the player's towns | The player's trade is one of the causes since FW1 (`TradeWake`): goods sold there can end a maker's trade. |
 | Places that change | A sack takes people, drives some out and sets back the town's trades; the story tells of it | Nothing found that shows the damage when the town is opened (`TakenTown`). Only a town on the land of the player's own nation can be opened at all |
 | Worth | Families bargain from their own needs over their own horizon; rival coins stand on trust | Every price starts from one table of worth in grain (`VALUE_IN_GRAIN`), the same for every people |
 | Lives | Beliefs in twelve areas, laws that grow from troubles, and living under them teaches (`LivedBy`) | Nothing says what life in a town is like. The tests call a view thriving if its town is alive, fed and larger than one left alone, which a harsh town can pass. Seven of ten views thrived on all ten sites |
@@ -61,7 +61,19 @@ The player has a choice at each end: sell or hold back, and let them in or not. 
 
 It is played by the owner before it is widened.
 
-**Where it goes in the code.** Other towns' years are worked out again from the world's seed and a record of what the player's towns did (`WorldWars.replay`, `TownFront`'s facts), and never saved. So trade has to enter as a fact: what each of the player's towns sold to and bought from a place in a year. The town's year then reads it as food come or gone, or as a trade undercut. A save from before has no such facts and keeps its past.
+### As built (FW1, 2026-12-29, `feature/road-both-ways`)
+
+- **What is sold is counted by trade and worth:** timber, ironwork, stone, woodwork, cloth, hides, clay. It is measured against the far town's own market, so a village feels a camp's carts and a city hardly does. What a place goes short of undersells no one there, so *where* to sell is a choice. Food sent is eaten there.
+- **A deal says beforehand** whom it takes custom from, and when it will end someone's trade.
+- **The makers ask first,** once in some years: hold back for a year, which costs the family here that makes the goods, or let the carts go.
+- **When one gives up, that people's ways decide.** Trades handed down: the family takes to the road. People who look after their own: the neighbours feed it. Otherwise it finds other work. The town is smaller and makes less for years, and the world map marks it with a line back to the player's town.
+- **The one on the road comes to the gate** as a petitioner with its people's beliefs, its trade, and the name of the family whose goods ended it.
+
+In three trading towns of six years (worlds 201, 242, 286, used before) every one had a plea by year 4. In two, a pair of woodcutters gave up and both came. That shows it happens in ordinary play, not that it is balanced: measures wait for FW8.
+
+**Left for after the owner has played it:** buying from a place doesn't yet make its makers thrive, no one else's trade undercuts the player's families, and food sent is too little to change a town.
+
+**Where it is in the code.** `TradeWake`. Other towns' years are worked out again from the world's seed and a record of what the player's towns did (`WorldWars.replay`, `TownFront`'s facts), and never saved, so trade enters as a fact. A save from before has none and keeps its past.
 
 ## Risks
 

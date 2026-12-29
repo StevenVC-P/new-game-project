@@ -126,6 +126,9 @@ static func get_offer_card(city: City, offer: Dictionary) -> Dictionary:
 		"They ask for %s (the community holds %d)." % [NationTrade.name_amount(city, offer["give"], int(offer["give_amount"])), held],
 		"They give %s." % NationTrade.name_amount(city, offer["get"], int(offer["get_amount"])),
 	]
+	var wake: String = TradeWake.foretell(city, town, offer["give"], int(offer["give_amount"]))
+	if wake != "":
+		lines.append(wake)
 	var muted: Array = [get_worth_line(city, offer), "%d days there and back. The offer stands %d more days." % [2 * NationTrade.get_days(city, town), maxi(0, int(offer["until"]) - city.construction.day)]]
 	return {"kind": "card", "tone": SP.TONE_INFO, "title": "%s offers a trade" % town["name"], "lines": lines, "muted": muted, "columns": 2, "buttons": [
 		{"text": "Accept", "enabled": held >= int(offer["give_amount"]), "action": {"action": "nation_trade", "do": "accept", "offer": int(offer["id"])}},
@@ -149,6 +152,9 @@ static func get_draft_card(city: City) -> Dictionary:
 		"Ask %s." % NationTrade.name_amount(city, draft["get"], int(draft["get_amount"])),
 		"They would take it." if refusal == "" else refusal,
 	]
+	var wake: String = TradeWake.foretell(city, town, draft["give"], int(draft["give_amount"]))
+	if wake != "":
+		lines.append(wake)
 	return {"kind": "card", "title": "Propose a trade", "tone": SP.TONE_GOOD if refusal == "" else SP.TONE_CAUTION, "lines": lines, "muted": [get_worth_line(city, draft)] + (["No road or river out: every journey takes twice as long."] if city.trade.get_link() == TownTrade.LINK_NONE else []), "columns": 2, "buttons": [
 		step("Last town", "town", -1), step("Next town", "town", 1),
 		step("Give: last good", "give", -1), step("Give: next good", "give", 1),

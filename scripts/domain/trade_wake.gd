@@ -307,6 +307,22 @@ static func get_lines(city: City, town: Dictionary) -> Array[String]:
 	lines.append(describe_ways(town["ways"]) if not lines.is_empty() else "Your goods have undersold no one there.")
 	return lines
 
+# On a deal before it is struck: whom it would undersell. "" where there is nothing to say.
+static func foretell(city: City, town: Dictionary, good: String, units: int) -> String:
+	var trade: String = get_trade(good)
+	if trade == "" or units <= 0 or not is_on(city):
+		return ""
+	if NationTrade.get_lean(town, good) == NationTrade.SCARCE:
+		return "No one there makes it, so it undersells no one."
+	var makers: Dictionary = (town.get("makers", {}) as Dictionary).get(trade, {"all": count_makers(float(town["people"])), "gone": 0.0, "pressed": 0.0})
+	var left: int = int(makers["all"]) - roundi(makers["gone"])
+	if left <= 0:
+		return "There are no %s left there to undersell." % TRADES[trade]["many"]
+	var worth: int = roundi(float(units) * TownMarket.get_base_price(good))
+	var year: int = maxi(0, get_sent(city.defense.front.get(DEALT, {}), int(city.defense.front.get("year", 0)), int(town["id"]), trade)) + worth
+	var ends: bool = float(makers["pressed"]) * EconomyBalance.WAKE_FADES + float(year) / get_living() >= get_bearable(makers)
+	return "Takes %s from %s there%s." % [describe_livings(worth), name_makers(trade, left), ". With what they have lost already, someone will give up the trade" if ends and year > worth else ". Someone will give up the trade" if ends else ""]
+
 # A year's sales as a part of one maker's year.
 static func describe_livings(worth: int) -> String:
 	var months: int = maxi(1, roundi(float(worth) / get_living() * 12.0))
@@ -324,7 +340,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var maker: Household = get_maker(city, trade)
 	if maker != null:
 		lines.append("%s's family makes the most of yours, and would lose the custom." % FamilyNames.get_full(city, maker))
-	return [{"priority": 73, "title": "The %s of %s ask you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"]], "lines": lines, "buttons": [
+	return [{"priority": 91, "title": "The %s of %s ask you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"]], "lines": lines, "buttons": [
 		{"text": "Send no %s there this year" % goods, "action": {"action": PART, "hold": true}}, {"text": "Let the carts go", "action": {"action": PART, "hold": false}}]}]
 
 # {"action": "trade_wake", "hold"}: the answer.
