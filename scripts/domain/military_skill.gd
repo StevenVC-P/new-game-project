@@ -151,7 +151,7 @@ static func drill(city: City, household_ids: Array[int]) -> void:
 			(keepers if city.defense.get_keepers().has(household_id) else militia).append(household_id)
 	var fighters: Array[Dictionary] = TownBattle.assign(city, keepers, militia)
 	var taught: bool = fighters.any(func(fighter: Dictionary) -> bool: return HouseholdCharacter.get_strength(city.get_household_by_id(fighter["household_id"]), "teachers") > 0)
-	var gain: float = EconomyBalance.MILITARY_DRILL_GAIN * (EconomyBalance.MILITARY_TAUGHT if taught else 1.0) * TownHalls.get_drill(city)
+	var gain: float = EconomyBalance.MILITARY_DRILL_GAIN * (EconomyBalance.MILITARY_TAUGHT if taught else 1.0) * TownHalls.get_drill(city) * (1.0 + EconomyBalance.HOUSE_DRILLS * HouseInfluence.get_front(city, household_ids))
 	var archers: int = 0
 	for fighter: Dictionary in fighters:
 		var household: Household = city.get_household_by_id(fighter["household_id"])

@@ -51,6 +51,8 @@ var parent_household_id: int = -1
 var second_parent_household_id: int = -1
 var spouse_from_outside: bool = false
 var origin_household_id: int = -1
+# Where it came from (TownOrigins): a place, a key of TownOrigins.NAMES, or "" where nothing was written down.
+var came_from: String = ""
 var generation: int = 0
 var succession_pressure: int = 0
 var age_in_stage: int = 0

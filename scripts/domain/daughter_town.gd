@@ -281,6 +281,7 @@ static func make_settler(parent: City, from: Household, ids: Dictionary, kin: Di
 		var value: Variant = from.get(field)
 		settler.set(field, value.duplicate(true) if value is Array or value is Dictionary else value)
 	settler.origin_household_id = kin[parent.get_lineage_origin_id(from)]
+	settler.came_from = parent.name
 	settler.parent_household_id = ids.get(from.parent_household_id, -1)
 	settler.second_parent_household_id = ids.get(from.second_parent_household_id, -1)
 	# It takes up again the work it knows, as a family prepared for a trade does.

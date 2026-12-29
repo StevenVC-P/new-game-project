@@ -566,6 +566,7 @@ static func remember_origin(city: City, household: Household, source: Dictionary
 	var origins: Dictionary = city.defense.front.get("origins", {})
 	# An id can be a gone family's.
 	origins.erase(household.id)
+	household.came_from = str(source.get("name", TownOrigins.AWAY))
 	if source.is_empty():
 		return
 	for id: int in origins.keys():

@@ -181,6 +181,7 @@ static func arrive(city: City) -> Household:
 	household.lifecycle_stage = Household.LIFECYCLE_YOUNG_FAMILY
 	household.origin_household_id = household.id
 	household.generation = 0
+	household.came_from = TownOrigins.AWAY
 	# Its own people's values, not the town's; nobody is a master at work it hates.
 	for attempt: int in EconomyBalance.MASTER_VALUE_TRIES:
 		household.set_values(CultureValues.inherit_profile([], rng, HouseholdMigration.get_regional_value_counts(city)))

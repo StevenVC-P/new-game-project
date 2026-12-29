@@ -487,6 +487,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	TownMasters.add_term(city, household, occupation, terms)
 	TownTenure.add_term(city, household, occupation, own, terms)
 	CraftWays.add_term(city, household, occupation, 1.0 - level, terms)
+	HouseInfluence.add_term(city, occupation, 1.0 - level, terms)
 	# The danger of hunger draws a family to food work, as far as that work would really feed people
 	# here: on this land, with its skill, through the coming seasons.
 	if activity == TownInfluence.ACTIVITY_FOOD and hunger > 0.0:

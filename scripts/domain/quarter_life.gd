@@ -186,7 +186,7 @@ static func work(city: City, quarter: Dictionary, livelihood: String, hauls: Dic
 		dues = minf(made, dues * CitySay.get_dues_factor(city, quarter, livelihood, float(laws["heard"])) * (CityBread.get_factor(city, "dues") if good == "food" else 1.0))
 	TownQuarters.add_goods(cohort, good, made - dues)
 	city.quarters["chest"][good] = float((city.quarters["chest"] as Dictionary).get(good, 0.0)) + dues
-	cohort["skill"] = float(cohort["skill"]) + (1.0 - skill) * 0.02 * float(laws.get("learning", 1.0)) * float(families)
+	cohort["skill"] = float(cohort["skill"]) + (1.0 - skill) * 0.02 * float(laws.get("learning", 1.0)) * HouseInfluence.get_quarter_learning(city, livelihood) * float(families)
 	cohort["income"] = lerpf(float(cohort["income"]), made * get_price(city, good) / float(families), 0.25)
 
 # --- Dealing ----------------------------------------------------------------------------------------
@@ -565,6 +565,8 @@ static func wed(cohort: Dictionary, rng: RandomNumberGenerator, tale: Dictionary
 static func take_after(cohort: Dictionary, before: int, fresh: int, rng: RandomNumberGenerator) -> void:
 	if before <= 0:
 		return
+	var origins: Dictionary = TownOrigins.own(cohort, before)
+	origins[TownOrigins.HERE] = int(origins.get(TownOrigins.HERE, 0)) + fresh
 	for sum: String in ["trust", "rung"]:
 		cohort[sum] = float(cohort[sum]) * float(before + fresh) / float(before)
 	cohort["skill"] = float(cohort["skill"]) * (1.0 + 0.5 * float(fresh) / float(before))
@@ -786,6 +788,7 @@ static func arrive(city: City, hauls: Dictionary, outlook: Dictionary, rng: Rand
 		part["stages"][1][TownQuarters.FAMILIES] = count - newlywed
 		part["stages"][1][TownQuarters.YOUNG] = count - newlywed + TownQuarters.draw(rng, count - newlywed, 0.5)
 		part["callings"][""] = count
+		part["origins"] = TownOrigins.deal_arrivals(city, count, rng)
 		for value: String in held:
 			var holders: int = TownQuarters.draw(rng, count, float(held[value]))
 			if holders > 0:

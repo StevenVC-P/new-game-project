@@ -125,7 +125,7 @@ static func make_guard(city: City, called: Array[int], paid: bool, away: bool = 
 	var steady: float = 0.0
 	for fighter: Dictionary in fighters:
 		steady += MilitarySkill.get_level(city, city.get_household_by_id(fighter["household_id"]), MilitarySkill.FORMATION) / float(fighters.size())
-	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, (EconomyBalance.MARCH_BREAKS if away else EconomyBalance.BATTLE_HOME_BREAKS) + EconomyBalance.MILITARY_STEADY * steady + float(culture["steady"]), arrows)
+	var side: Dictionary = make_side(fighters, EconomyBalance.BATTLE_HOME_DEFENCE, (EconomyBalance.MARCH_BREAKS if away else EconomyBalance.BATTLE_HOME_BREAKS) + EconomyBalance.MILITARY_STEADY * steady + EconomyBalance.HOUSE_STEADIES * HouseInfluence.get_front(city, keepers + militia) + float(culture["steady"]), arrows)
 	side["told"] = culture["told"]
 	side["shown"] = FightingTradition.find(city, fighters)
 	side["carried"] = get_gear(fighters)
@@ -421,6 +421,7 @@ static func resolve_raid(city: City, strength: int, kind: String = "outlaws") ->
 		report["arrows"] = int(town["arrows_spent"])
 		report["broken"] = TownArms.lose_in_fight(city, town["carried"], int(town["arrows_spent"]), EconomyBalance.ARMS_LOST_A_FIGHT * get_temper(town, "gear"))
 		FightingTradition.review(city, town["shown"], false)
+		HouseInfluence.after_fight(city, city.defense.get_keepers() + city.defense.called_household_ids, bool(report["won"]))
 	if not bool(report["won"]):
 		# No more than the raiders still on their feet can bear, or want for their number.
 		report["loot"] = city.defense.take_loot((TownFront.get_plunder(city) if kind == TownFront.ARMY else EconomyBalance.RAID_TAKE_SHARE) * float(raiders) / float(maxi(1, strength)), int(float(raiders) * get_mean(band, "carry")))

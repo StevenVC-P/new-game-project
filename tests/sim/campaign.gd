@@ -312,7 +312,16 @@ func live(world_seed: int) -> void:
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
 	if not get_towns().is_empty():
 		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "town": TownPortrait.read(get_towns())}))
-	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "no": ",".join(left_out), "people": count_people(), "towns": get_towns().size(), "trust_from": {} if get_towns().is_empty() else get_towns()[0].social.trust_by_source, "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "no": ",".join(left_out), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "houses": {} if get_towns().is_empty() else read_houses(get_towns()[0]), "towns": get_towns().size(), "trust_from": {} if get_towns().is_empty() else get_towns()[0].social.trust_by_source, "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
+
+# The first town's great houses (HouseInfluence): how many, who leads what and how strongly, and how often a lead was won.
+func read_houses(town: City) -> Dictionary:
+	var leads: Dictionary = {}
+	var won: Dictionary = {}
+	for sphere: String in HouseInfluence.SPHERES:
+		leads[sphere] = snappedf(float(HouseInfluence.get_lead(town, sphere).get("strength", 0.0)), 0.01)
+		won[sphere] = town.settlement.chronicle.filter(func(entry: Dictionary) -> bool: return str(entry["text"]).contains("came to lead the town in %s" % str(HouseInfluence.NAMES[sphere]).to_lower())).size()
+	return {"known": GreatFamilies.get_known(town).size(), "families": TownQuarters.get_town_families(town), "leads": leads, "won": won}
 
 # One line a month: each family's work (h for hand work), what food work brings in a day at today's pace, and what is eaten.
 func report_work(town: City, day: int) -> void:
