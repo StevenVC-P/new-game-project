@@ -340,6 +340,9 @@ static func get_household_blocks(city: City, household: Household) -> Array:
 	who.append(str(LIFE_STAGES.get(household.lifecycle_stage, "")))
 	var calling: String = get_calling(household)
 	var blocks: Array = [{"kind": "portrait", "face": FamilyFaces.get_town_face(city, household), "title": city.get_household_label(household.id), "lines": who.filter(func(line: String) -> bool: return line != ""), "spoken": calling}]
+	var house: String = HouseInfluence.describe_family(city, household)
+	if house != "":
+		blocks.append({"kind": "text", "text": house})
 	var speaks: String = QuarterHouses.describe(city, household)
 	if speaks != "":
 		blocks.append({"kind": "text", "text": speaks})

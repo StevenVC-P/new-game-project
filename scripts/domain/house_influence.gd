@@ -298,6 +298,14 @@ static func get_blocks(city: City) -> Array:
 			others.append({"kind": "expander", "id": "house_%d" % line, "title": "%s: %s" % [TownHalls.capitalize(GreatFamilies.name_line(city, line)), sum_up(city, line)], "blocks": [get_card(city, line)]})
 	return blocks + others
 
+# For a family's own page: "Of the Hales, who lead the town in arms." "" for one of no great house.
+static func describe_family(city: City, household: Household) -> String:
+	var line: int = city.get_lineage_origin_id(household)
+	if not is_shown(city) or not GreatFamilies.get_known(city).has(line):
+		return ""
+	var led: Array = SPHERES.filter(func(sphere: String) -> bool: return int(get_lead(city, sphere).get("line", -1)) == line).map(func(sphere: String) -> String: return str(NAMES[sphere]).to_lower())
+	return "Of %s, %s." % [GreatFamilies.name_line(city, line), "who lead the town in %s" % " and ".join(led) if not led.is_empty() else "one of the town's houses, %s" % sum_up(city, line)]
+
 # "rising in trade", "falling in arms", "holding its place".
 static func sum_up(city: City, line: int) -> String:
 	var up: Array = SPHERES.filter(func(sphere: String) -> bool: return get_trend(city, line, sphere) > 0).map(func(sphere: String) -> String: return str(NAMES[sphere]).to_lower())

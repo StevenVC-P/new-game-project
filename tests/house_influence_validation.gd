@@ -336,6 +336,7 @@ func test_the_page() -> bool:
 	_check(listed.size() == city.households.size() and listed[0] == leaving, "and the pages turn in the same order")
 	var found: Array = SidebarFamiliesPage.get_roster_blocks(city, {"search": city.get_household_label(leaving.id), "filter": "all", "sort": "need"})
 	_check(found.any(func(block: Dictionary) -> bool: return block["kind"] == "family" and block["action"]["household"] == leaving.id), "search still finds one by name")
+	_check(str(SidebarFamiliesPage.get_household_blocks(city, homes(city, 1)[0])).contains("who lead the town in trade") and str(SidebarFamiliesPage.get_household_blocks(city, homes(city, 3)[0])).contains("houses, holding its place"), "a family's own page says of which house it is")
 	var painter: SidebarPainter = SidebarPainter.new()
 	var open: Dictionary = {}
 	for block: Dictionary in blocks:
