@@ -12,7 +12,7 @@ const SIDEBAR_WIDTH: float = 372.0
 const TAB: Vector2 = Vector2(20.0, 72.0)
 const MARGIN: float = 14.0
 const PADDING: float = 20.0
-const LEGEND_SIZE: Vector2 = Vector2(214.0, 176.0)
+const LEGEND_SIZE: Vector2 = Vector2(214.0, 195.0)
 
 var view: WorldMapView = null
 var buttons: Array[Dictionary] = []
@@ -360,6 +360,9 @@ func draw_legend() -> void:
 	if not view.data.kingdoms.is_empty():
 		Heraldry.draw(self, Heraldry.get_arms(view.data.world_seed, view.data.kingdoms[0]), Vector2(x + 13.0, y - 5.0), 7.0)
 	name_mark("A crown's arms", x, y)
+	y += 19.0
+	WorldRealmLayer.draw_cold_forge(self, Vector2(x + 13.0, y - 5.0), 6.5)
+	name_mark("A trade yours undid", x, y)
 	y += 19.0
 	if view.data.world_seed >= 0:
 		# The seed replays this planet: --world-seed=N on the command line.

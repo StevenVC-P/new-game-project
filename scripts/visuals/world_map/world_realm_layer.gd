@@ -58,7 +58,32 @@ static func describe(entry: Dictionary) -> String:
 	var town: WorldMapData.Settlement = entry["town"]
 	return town.name if more == 0 else "%s and %d more" % [town.name, more]
 
+# A smith's hammer struck through, on parchment: a trade the player's own put an end to (TradeWake).
+static func draw_cold_forge(canvas: CanvasItem, at: Vector2, radius: float) -> void:
+	canvas.draw_circle(at, radius, Color(0.96, 0.91, 0.78))
+	canvas.draw_arc(at, radius, 0.0, TAU, 24, UiKit.INK, radius * 0.16, true)
+	canvas.draw_line(at + Vector2(0.0, -radius * 0.1), at + Vector2(0.0, radius * 0.65), UiKit.INK, radius * 0.22)
+	canvas.draw_rect(Rect2(at + Vector2(-radius * 0.45, -radius * 0.55), Vector2(radius * 0.9, radius * 0.45)), UiKit.INK)
+	canvas.draw_line(at + Vector2(-radius * 0.7, radius * 0.7), at + Vector2(radius * 0.7, -radius * 0.7), Color(0.68, 0.18, 0.12), radius * 0.24)
+
+# Over each such place, with a line back to the player's seat.
+func draw_wake() -> void:
+	if towns.is_empty():
+		return
+	for id: int in TradeWake.get_marked(data):
+		var place: WorldMapData.Settlement = data.get_settlement(id)
+		if place == null or not is_in_view(Rect2(place.position, Vector2.ZERO).expand(towns[0].position)):
+			continue
+		var radius: float = 8.0 / zoom
+		var line: Vector2 = place.position - towns[0].position
+		# The short way round the world is the long way on the sheet: no line across the whole map.
+		if absf(line.x) < data.world_size.x * 0.5:
+			draw_dashed_line(towns[0].position, place.position, Color(0.68, 0.18, 0.12, 0.75), 1.6 / zoom, 6.0 / zoom)
+		draw_cold_forge(self, place.position + Vector2(radius, -radius) * 1.3, radius)
+
 func draw_world() -> void:
+	draw_set_transform(draw_offset)
+	draw_wake()
 	var shown: Array[Dictionary] = get_shown(zoom)
 	shown.reverse()
 	for entry: Dictionary in shown:

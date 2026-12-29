@@ -178,7 +178,7 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 	return {"kind": "card", "title": str(town["name"]), "tag": "%d days" % NationTrade.get_days(city, town), "lines": lines + [
 		"Plenty of: " + (", ".join(by_lean[NationTrade.PLENTY]) if not (by_lean[NationTrade.PLENTY] as Array).is_empty() else "nothing much"),
 		"Short of: " + (", ".join(by_lean[NationTrade.SCARCE]) if not (by_lean[NationTrade.SCARCE] as Array).is_empty() else "nothing much"),
-	]}
+	] + TradeWake.get_lines(city, town)}
 
 # --- Raising goods ------------------------------------------------------------------------------------
 

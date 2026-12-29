@@ -2962,6 +2962,26 @@ const WORLD_SENDS_FROM: float = 1500.0
 const WORLD_FOUNDS_PART: float = 0.08
 const WORLD_FOUNDS_MOST: float = 900.0
 const WORLD_NEW_LAND: Array[float] = [1200.0, 9000.0]
+# What the player's trade does to a far town (TradeWake). A maker there mends and carries as much as it makes, so a year's
+# living is a third of what a toolmaker's family turns out at full work (TOOLMAKER_TOOLS_PER_DAY); one lives on 300 people.
+const WAKE_MAKERS_YEAR: float = 120.0
+const WAKE_PEOPLE_A_MAKER: float = 300.0
+# The part of one living, lost, at which a maker gives up; the part of all the makers' livings it takes where they are many;
+# and how near to that they ask the player to stop. Then what is left of a loss a year on, and what is left of the gap, a
+# year without such sales, as others take the trade up.
+const WAKE_GIVES_UP: float = 0.5
+const WAKE_SHARED: float = 0.05
+const WAKE_ASKS_AT: float = 0.5
+const WAKE_FADES: float = 0.5
+const WAKE_COMES_BACK: float = 0.85
+# How many families' worth of a town's trades goes with each maker, itself counted.
+const WAKE_LIVE_BY_ONE: float = 2.0
+const WAKE_ASKS_AGAIN_YEARS: int = 3
+const WAKE_COMES_WITHIN_YEARS: int = 2
+const WAKE_COME_AT_MOST: int = 2
+const WAKE_COMER_SKILL: float = 0.8
+const WAKE_HOLD_TRUST: float = -1.0
+const WAKE_SELL_TRUST: float = 0.5
 # A town taken under the player's hand (TakenTown): how many the player can live in at once, people to a family, how the
 # conquered feel, what its families hold each, its own store, what stands in its old town, and how many families' beliefs
 # are drawn to learn its people's.

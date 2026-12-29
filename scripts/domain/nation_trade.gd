@@ -86,7 +86,9 @@ static func get_policy(city: City, town: Dictionary) -> Dictionary:
 static func get_ban(city: City, town: Dictionary, give: String, wanted: String) -> String:
 	if bool(town.get("market", false)) and not ForeignAffairs.is_open_to(city, town):
 		return "Their great market is open to you only under a trading treaty."
-	var ban: String = NationPolicy.get_ban(city, give, wanted)
+	var ban: String = TradeWake.get_promise(city, town, give) if TradeWake.MAKERS.has(give) else ""
+	if ban == "":
+		ban = NationPolicy.get_ban(city, give, wanted)
 	if ban != "":
 		return ban
 	if ForeignCoin.is_foreign(wanted) and ForeignCoin.get_law(city) == ForeignCoin.BARRED:
@@ -166,13 +168,20 @@ static func get_settled(city: City, town: Dictionary, good: String) -> float:
 	# None of a free town's own coin is anywhere else, but for what its trade took there.
 	if good == COIN and FreeCoin.is_struck_here(city):
 		return 0.0
-	return get_wanted(city, town, good) * (ForeignCoin.get_town_fill(city, town, good) if ForeignCoin.is_coin(good) else float(EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]))
+	return get_wanted(city, town, good) * (ForeignCoin.get_town_fill(city, town, good) if ForeignCoin.is_coin(good) else get_usual_fill(town, good))
+
+# Where makers of a good have given up (TradeWake) the town goes shorter of it, down to a place that never made any.
+static func get_usual_fill(town: Dictionary, good: String) -> float:
+	var fill: float = EconomyBalance.TRADE_STOCK_BY_LEAN[get_lean(town, good)]
+	var makers: Dictionary = (town.get("makers", {}) as Dictionary).get(good, {})
+	return fill if makers.is_empty() else lerpf(fill, minf(fill, EconomyBalance.TRADE_STOCK_BY_LEAN[SCARCE]), clampf(float(makers["gone"]) / float(makers["all"]), 0.0, 1.0))
 
 static func get_stock(city: City, town: Dictionary, good: String) -> float:
 	return float((town["stocks"] as Dictionary).get(good, get_settled(city, town, good)))
 
 static func change_stock(city: City, town: Dictionary, good: String, amount: int) -> void:
 	town["stocks"][good] = snappedf(maxf(0.0, get_stock(city, town, good) + float(amount)), 0.01)
+	TradeWake.note(city, town, good, amount)
 
 # A unit's price there, by the same rule as at home, with `change` units more or fewer in stock.
 static func get_price(city: City, town: Dictionary, good: String, change: float = 0.0) -> float:

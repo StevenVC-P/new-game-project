@@ -404,6 +404,15 @@ func report(year: int, world_seed: int) -> void:
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
 		return {"name": town.name, "families": town.households.size(), "people": town.get_total_population(), "beyond": TownQuarters.get_people(town), "waiting": int(town.quarters.get("waiting", 0)), "said": snappedf(GoodName.get_said(town), 0.1), "why_said": town.record.get(GoodName.KEY, {}).get("why", []), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
+	# What the first town sold far off this year, and what came of it (TradeWake).
+	if not get_towns().is_empty() and TradeWake.is_on(get_towns()[0]):
+		var first: City = get_towns()[0]
+		var front: Dictionary = first.defense.front
+		var sold: Dictionary = {}
+		for key: String in front.get(TradeWake.DEALT, {}):
+			if int(key.get_slice(":", 0)) == int(front.get("year", -1)):
+				sold[key.get_slice(":", 1)] = front[TradeWake.DEALT][key]
+		print("[CAMP] WAKE %s" % JSON.stringify({"seed": world_seed, "year": year, "dealt": sold, "asked": front.get(TradeWake.ASKED, {}), "coming": (front.get(TradeWake.COMING, []) as Array).size(), "near": NationTrade.get_towns(first).map(func(place: Dictionary) -> String: return "%d %s %d %s" % [int(place["id"]), place["name"], int(place["people"]), place.get("ways", "")]), "told": first.settlement.recorded.keys().filter(func(told: String) -> bool: return told.begins_with("undone_"))}))
 	if DayRunner.noting:
 		var names: Array = DayRunner.total.keys()
 		names.sort_custom(func(a: String, b: String) -> bool: return DayRunner.total[a] > DayRunner.total[b])
