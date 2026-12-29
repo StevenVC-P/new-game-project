@@ -224,7 +224,7 @@ static func get_card(city: City) -> Dictionary:
 	var held: int = int(city.resources.get(NationCoin.COIN, 0))
 	var lines: Array = ["No crown holds this land, so the town may use any coin it can get, or strike its own."]
 	if held > 0:
-		lines.append("%s: worth %s food each." % [str(city.nation["many"]).capitalize(), String.num(NationCoin.get_value(city), 2)])
+		lines.append("%s are worth %s food each." % [city.nation["many"], String.num(NationCoin.get_value(city), 2)])
 		lines.append("Families hold %d and want %d; the community holds %d." % [int(city.nation["held"]), int(city.nation["wanted"]), TownLedger.get_community(city, NationCoin.COIN)])
 	elif is_struck_here(city):
 		lines.append("None of the town's own coin is about yet.")
@@ -241,7 +241,7 @@ static func get_card(city: City) -> Dictionary:
 	for metal: String in NationCoin.METALS:
 		if TownLedger.get_community(city, metal) > 0 or current == OWN + metal or chosen == OWN + metal:
 			buttons.append(make_button("Strike our own, in %s" % metal, "coin", OWN + metal, chosen == OWN + metal))
-	var muted: Array = ["Other coins still pass beside it, each at its own rate. A nation's coin brings none of its laws, but if that crown strikes light coin, yours is light too."]
+	var muted: Array = ["Other coins still pass beside it, each at its own rate." + ("" if is_struck_here(city) else " A nation's coin brings none of its laws, but if that crown strikes light coin, yours is light too.")]
 	muted.append("A coin of your own takes a toolmaker, metal from the community, and years to be trusted. Elsewhere it goes for its metal." if get_smith(city) != null else "To strike your own, the town needs a family with a toolmaker's shop.")
 	return {"kind": "card", "title": "The town's coin", "tag": str(city.nation["many"]), "lines": lines, "buttons": buttons, "columns": 1, "muted": muted}
 

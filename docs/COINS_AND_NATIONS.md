@@ -46,6 +46,15 @@ Code: `scripts/domain/free_coin.gd` (`FreeCoin`, a part of the whole world: `fre
 
 **The measure's marks, set before any result (2026-12-29):** the same games with and without it (`campaign.gd --no=free_coin`), on worlds where the first town is founded on free land, ten years. It stays on if (1) people in the middle pair are not more than 5% fewer, and no more towns die; (2) hungry family-days in the middle pair are not more than one point in a hundred higher; (3) in at least three games of four, families of the first town hold coin at the end and paid with it at the last market day; (4) no script errors.
 
+- **First set (39e3494; worlds 285 to 288, trade and conquest, 8 pairs): failed on (4).** One game had 135 errors: a change of usual coin left the coins other towns hold under their old names, so one coin was counted as another. Fixed in 3d8468b, with a test that changes coins for three years of trade.
+- **Second set (3d8468b; the same eight games again, and worlds 290 to 293, 16 pairs): all four marks, so it stays on.** People in the middle pair +14.8% (13 more, 3 fewer; from -12% to +89%, leaving out world 292 on the conquest road, where the town died without it and had 9 people with it). Hungry family-days in the middle pair -0.56 points; the worst was +3.65 (world 293, trade). Coin was in use at the end in 15 games of 16. No errors.
+- **What this doesn't show.** The gain is larger than coin alone should bring: such towns now also get their neighbours' offers, carts and traders on foot, and the two weren't measured apart. The scripted player never settled on a coin or struck the town's own, so those have only been tested in short plays.
+- **Seen, not changed:** coin gathers in the community's chest (world 276, year six: 2,958 there, 484 with families), as carts are paid to the community and it spends little. It is out of use until the player buys with it.
+
+![The Trade page of a town of no nation: a neighbour's coin](media/coins/free_town_neighbours_coin.jpg)
+
+![The same town striking its own](media/coins/free_town_own_coin.jpg)
+
 ## Trade between a nation's towns
 
 The owner's rules: only within one nation; by independent traders and by offers the player makes or receives; the player trades only what the community holds; and the player can tax or levy families' goods into the community's hands.
