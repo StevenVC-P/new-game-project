@@ -345,6 +345,7 @@ static func resettle(world: WorldMapData, state: Dictionary, links: Dictionary, 
 		town["craft"] = 0.1
 		town["peak"] = sent
 		town["folk"] = {}
+		town.erase("makers")
 		welcome(town, sent, towns[from]["folk"])
 		tell(state, year, id, SETTLED, sent, from)
 
@@ -522,11 +523,11 @@ static func get_able(city: City) -> float:
 
 # What a year in the world brings one of the player's towns (TownFront.turn): how many live in the towns it trades with, who
 # may come to it and what they hold to, and what was heard from near by. Kept in the town's front, so it is saved.
-static func reach(city: City, world: WorldMapData, state: Dictionary, position: Vector2, year: int) -> Array[String]:
+static func reach(city: City, world: WorldMapData, state: Dictionary, position: Vector2, year: int, on: Array[Dictionary] = []) -> Array[String]:
 	for town: Dictionary in NationTrade.get_towns(city):
 		if (state["towns"] as Dictionary).has(int(town["id"])):
 			town["people"] = maxi(1, roundi(state["towns"][int(town["id"])]["people"]))
-	TradeWake.hear(city, world, state, year)
+	TradeWake.hear(city, world, state, year, on)
 	var sources: Array[Dictionary] = get_sources(world, state, position, year)
 	var whole: Dictionary = {}
 	for source: Dictionary in sources:

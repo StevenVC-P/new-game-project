@@ -209,7 +209,7 @@ static func hear_of_the_year(world: WorldMapData, on: Array[Dictionary], place: 
 			else:
 				news.append(WorldWars.describe(world, entry))
 	if state.has("towns"):
-		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year)
+		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year, on)
 	front["news"] = news.slice(0, 5)
 	if own >= 0:
 		var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))

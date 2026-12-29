@@ -145,6 +145,10 @@ func check_out_and_back(world: WorldMapData) -> void:
 	check(cards.size() == 1, "after a year of 8 tools its smiths ask the player to hold back")
 	if cards.size() == 1:
 		print("  %s | %s" % [cards[0]["title"], " ".join(cards[0]["lines"])])
+	# Another of the player's towns is founded in the spring, and the year is opened again.
+	city.defense.front.erase("met")
+	TownFront.advance_month(world, places, 2, 3)
+	check(TradeWake.get_cards(city).size() == 1, "a town founded that year doesn't take back the asking")
 	var maker: Household = TradeWake.get_maker(city, "smith")
 	var other: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	check(var_to_str(other.defense.front) == var_to_str(city.defense.front), "the asking is saved")
@@ -156,9 +160,24 @@ func check_out_and_back(world: WorldMapData) -> void:
 	TradeWake.act(city, {"hold": false})
 	check(TradeWake.get_cards(city).is_empty() and float(city.social.trust_by_source.get("far makers", 0.0)) > 0.0, "let the carts go, and that family is glad of it")
 	# A second: one gives up, and comes.
+	var twin: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	NationTrade.change_stock(city, town, "tools", 21)
 	turn(world, places, 2)
 	turn(world, places, 3)
+	# The same game, saved and loaded before the sale and played on.
+	var twins: Array[Dictionary] = [places[0].duplicate()]
+	twins[0]["city"] = twin
+	WorldWars.forget()
+	NationTrade.change_stock(twin, NationTrade.get_towns(twin).filter(func(one: Dictionary) -> bool: return int(one["id"]) == near)[0], "tools", 21)
+	turn(world, twins, 2)
+	turn(world, twins, 3)
+	check(var_to_str(twin.defense.front) == var_to_str(city.defense.front) and var_to_str(twin.nation["towns"]) == var_to_str(city.nation["towns"]), "a game loaded and played on is the same game")
+	var undone: Dictionary = {"year": 2, "town": near, "trade": "smith"}
+	check(TradeWake.is_most(city, places + twins, undone) and not TradeWake.is_most(twin, places + twins, undone), "of two towns that sold alike one hears of it")
+	var coming: int = (city.defense.front[TradeWake.COMING] as Array).size()
+	city.defense.front.erase("met")
+	TownFront.advance_month(world, places, 3, 3)
+	check((city.defense.front[TradeWake.COMING] as Array).size() == coming, "and a year opened again sends no one twice (%d)" % coming)
 	check(TradeWake.is_anyone_coming(city), "after 21 more one gives up and is on its way")
 	check(NationTrade.get_settled(city, town, "tools") < before, "the town keeps fewer tools of its own making (%.0f, it kept %.0f)" % [NationTrade.get_settled(city, town, "tools"), before])
 	WorldTowns.draw(world, TownFront.get_owners(world, places, 4))

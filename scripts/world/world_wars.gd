@@ -118,28 +118,28 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 
 # What the player's towns had done before a year, as one number: a history is gone on from only while its past is the same.
 static func hash_facts(facts: Dictionary, year: int) -> int:
-	var past: Array = []
+	var past: Array[String] = []
 	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT]:
 		var known: Dictionary = facts.get(part, {})
 		for key: String in known:
 			if int(key.get_slice(":", 0)) < year:
-				past.append([part, key, known[key]])
+				past.append(str([part, key, known[key]]))
 	for key: String in facts.get("kin", {}):
 		if int(facts["kin"][key]) < year:
-			past.append(["kin", key, facts["kin"][key]])
+			past.append(str(["kin", key, facts["kin"][key]]))
 	for region: int in facts.get("guarded", {}):
 		for span: Array in facts["guarded"][region]:
 			if int(span[0]) < year:
-				past.append(["guarded", region, span[0], mini(int(span[1]), year)])
+				past.append(str(["guarded", region, span[0], mini(int(span[1]), year)]))
 	for id: int in facts.get("let_go", {}):
 		for gone: int in facts["let_go"][id]:
 			if gone < year:
-				past.append(["let_go", id, gone])
+				past.append(str(["let_go", id, gone]))
 	for id: int in facts.get("lived", {}):
 		for lived: int in facts["lived"][id]:
 			if lived < year:
-				past.append(["lived", id, lived, facts["lived"][id][lived]])
-	past.sort_custom(func(a: Array, b: Array) -> bool: return str(a) < str(b))
+				past.append(str(["lived", id, lived, facts["lived"][id][lived]]))
+	past.sort()
 	return hash([past, (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
 
 # The year the player's town that stood in a region that year came to it; -1 where none did.

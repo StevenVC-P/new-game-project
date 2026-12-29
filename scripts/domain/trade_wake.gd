@@ -28,6 +28,8 @@ const PLEA: String = "wake_plea"
 const ASKED: String = "wake_asked"
 const HELD: String = "wake_held"
 const COMING: String = "wake_coming"
+# The last year whose news was told.
+const HEARD: String = "wake_heard"
 
 const FOOD: String = "food"
 # The trades a place may live by: who works at one, what they make in a word, and the workplaces whose goods are theirs, the
@@ -123,6 +125,8 @@ static func undo(world: WorldMapData, state: Dictionary, year: int) -> void:
 					continue
 				makers = {"all": count_makers(float(town["people"])), "gone": 0.0, "pressed": 0.0}
 				(town.get_or_add("makers", {}) as Dictionary)[trade] = makers
+			# A town that grows gets more of them.
+			makers["all"] = maxi(int(makers["all"]), count_makers(float(town["people"])))
 			makers["pressed"] = maxf(0.0, float(makers["pressed"]) * EconomyBalance.WAKE_FADES + livings)
 			if livings <= 0.0:
 				# Someone takes the empty workshop in time.
@@ -178,23 +182,29 @@ static func get_fate(world: WorldMapData, folk: Dictionary) -> String:
 
 # --- Back to the player's town (WorldTowns.reach, as each year opens) ------------------------------------------------
 
-static func hear(city: City, world: WorldMapData, state: Dictionary, year: int) -> void:
+static func hear(city: City, world: WorldMapData, state: Dictionary, year: int, on: Array[Dictionary] = []) -> void:
 	if not is_on(city):
 		return
 	var front: Dictionary = city.defense.front
+	for town: Dictionary in NationTrade.get_towns(city):
+		var there: Dictionary = (state["towns"] as Dictionary).get(int(town["id"]), {})
+		if there.is_empty() or not is_lived_there(there):
+			# No one is left there to sell less, or to ask.
+			town.erase("makers")
+			town.erase("ways")
+		else:
+			town["makers"] = (there.get("makers", {}) as Dictionary).duplicate(true)
+			town["ways"] = get_fate(world, there["folk"])
+	# The year is opened again when a town is founded or falls (TownFront.get_month_parts), and what is told is told once.
+	if int(front.get(HEARD, -1)) == year:
+		return
+	front[HEARD] = year
 	front.erase(PLEA)
 	front[COMING] = (front.get(COMING, []) as Array).filter(func(one: Dictionary) -> bool: return int(one["until"]) > year)
 	front[HELD] = keep_from(front.get(HELD, {}), year)
 	front[ASKED] = keep_from(front.get(ASKED, {}), year - EconomyBalance.WAKE_ASKS_AGAIN_YEARS)
-	for town: Dictionary in NationTrade.get_towns(city):
-		var there: Dictionary = (state["towns"] as Dictionary).get(int(town["id"]), {})
-		if not there.is_empty():
-			town["makers"] = (there.get("makers", {}) as Dictionary).duplicate(true)
-			town["ways"] = get_fate(world, there["folk"])
 	for undone: Dictionary in state.get("undone", []):
-		var sold: int = get_sent(front.get(DEALT, {}), int(undone["year"]), int(undone["town"]), undone["trade"])
-		# Of the player's towns, the one that sold the most of it there.
-		if int(undone["year"]) != year - 1 or sold * 2 <= get_sent(state["facts"].get(DEALT, {}), int(undone["year"]), int(undone["town"]), undone["trade"]):
+		if int(undone["year"]) != year - 1 or not is_most(city, on, undone):
 			continue
 		var there: Dictionary = state["towns"][int(undone["town"])]
 		city.settlement.record("undone_%d_%d_%s" % [year, int(undone["town"]), undone["trade"]], describe_undone(there["name"], undone["trade"], undone["fate"], int(undone["families"])))
@@ -202,6 +212,17 @@ static func hear(city: City, world: WorldMapData, state: Dictionary, year: int) 
 			for _family: int in mini(int(undone["families"]), EconomyBalance.WAKE_COME_AT_MOST):
 				(front[COMING] as Array).append({"town": int(undone["town"]), "name": there["name"], "trade": undone["trade"], "counts": WorldPeoples.mix(world, there["folk"]), "until": year + EconomyBalance.WAKE_COMES_WITHIN_YEARS})
 	ask(city, state, year)
+
+# Whether a town sold the most of it there, of the player's towns: the first of them where two sold alike.
+static func is_most(city: City, on: Array[Dictionary], undone: Dictionary) -> bool:
+	var count: Callable = func(one: City) -> int: return get_sent(one.defense.front.get(DEALT, {}), int(undone["year"]), int(undone["town"]), undone["trade"])
+	var sold: int = count.call(city)
+	for place: Dictionary in on:
+		if place["city"] == city:
+			break
+		if int(count.call(place["city"])) >= sold:
+			return false
+	return sold > 0 and not on.any(func(place: Dictionary) -> bool: return int(count.call(place["city"])) > sold)
 
 static func keep_from(years: Dictionary, first: int) -> Dictionary:
 	var kept: Dictionary = {}
