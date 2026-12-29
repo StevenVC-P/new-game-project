@@ -2,6 +2,8 @@
 
 **Owner direction, 2026-12-12.** It replaces the builder direction (2026-11-16, now `docs/archive/BUILDER_DIRECTION.md`) and extends families-lead play (`docs/FAMILIES_LEAD_PLAY.md`, 2026-11-21). The milestone roadmap below is approved (owner, 2026-12-12: "love it, go for all of it"): C0–C7 are authorized, built in order, each measured on and off before it becomes the default. C0 is built.
 
+**2026-12-29:** what this direction says about who builds and who decides still holds. What comes next, and why, is `docs/FAMILY_TO_WORLD.md`; the order is in `docs/MASTER_ROADMAP.md`.
+
 ## The direction in the owner's words
 
 "We don't build buildings, the people do. We want to make decisions on culture, markets, and military. We want to expand the economy and give it a sense of real production lines, growing these towns into cities, and expanding the town map as cities develop."
