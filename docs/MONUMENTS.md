@@ -45,7 +45,7 @@ The game already names years by what weighed most in them (`YearNames`: "the yea
 
 World 286, the culture road, from its 12th year to its 42nd, by the first version: 51 towns raised 110. On thirteen of them later families had the words cut otherwise, as in Garrickham, where a post to a feud said "Remember which houses these were" and, from year 30, "There is room at the table". The realm had 48,405 people with monuments and 49,141 without. One world shows only that nothing broke.
 
-It also showed three faults, since mended: a trade's death was given the words for a trade's making, and feuds the words for weddings; nearly every village raised a post in its second year to something mild; and one town had three stones about feuds.
+It also showed three faults, since mended: a trade's death was given the words for a trade's making, and feuds the words for weddings; nearly every village raised a post in its second year to something mild; and one town had three stones about feuds. Played again from the 12th year to the 28th with the mended rules: 30 towns raised 59, in words that fit their years. No town had more than four, and none had two in a row to the same kind of thing. The words are less varied than the rules allow: "Say their names" stood on 12 of the 59, and "There was a better way than ours" on nine of the ten to a trade that died.
 
 Pictures: `docs/media/town/monuments_in_town.png`, `monuments_sheet.png`.
 
