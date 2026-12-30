@@ -138,7 +138,7 @@ static func get_goods(city: City) -> Array[String]:
 		if not [IronLine.IRON, IronLine.ORE, IronLine.CHARCOAL].has(good) or ProductLines.is_on(city):
 			goods.append(good)
 	if ProductLines.is_on(city):
-		for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
+		for good: String in KeptCatch.get_line_goods(city):
 			goods.append(good)
 	return goods.filter(func(good: String) -> bool: return not NationPolicy.is_crown_good(city, good))
 
@@ -430,6 +430,7 @@ static func trader_arrives(trade: TownTrade) -> Array:
 		if trade.wants.size() < EconomyBalance.TRADE_TRADER_KINDS and float(gains[good]) * EconomyBalance.TRADE_TRADER_MARGIN <= 1.0 and int(city.resources.get(good, 0)) > 0:
 			trade.wants[good] = maxi(1, int(EconomyBalance.TRADER_GRAIN_PER_GOOD / get_worth(city, good)))
 	fill_purse(trade, town)
+	KeptCatch.bring_buyers(trade, gains)
 	ForeignCoin.note_dealt(city, town)
 	# Half of what it would buy and sell, and half its purse, waits for the community.
 	var kept: Dictionary = {}

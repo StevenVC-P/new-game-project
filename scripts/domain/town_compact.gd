@@ -80,7 +80,7 @@ static func get_preset(city: City) -> String:
 	return ""
 
 static func get_value(good: String) -> float:
-	return float(EconomyBalance.WORKED_VALUE_IN_GRAIN.get(good, EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0))))
+	return float(EconomyBalance.WORKED_VALUE_IN_GRAIN.get(good, EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, EconomyBalance.KEPT_VALUE_IN_GRAIN.get(good, 1.0)))))
 
 # --- Production ---------------------------------------------------------------------------------
 

@@ -2,12 +2,14 @@ extends SceneTree
 
 # Pictures of land bought and sold (LandCompanies, FarLand): a company's offer, its camp and stumps on the town map, a family
 # asking to go abroad, and the world map's signs and its places left bare. Needs a saved game, as campaign.gd --keep makes.
-#   scripts/dev/godot_run.ps1 tests/visual/land_companies_capture.gd -Windowed -ScriptArgs "<output_dir> save=<file> [world]"
+#   scripts/dev/godot_run.ps1 tests/visual/land_companies_capture.gd -Windowed -ScriptArgs "<output_dir> save=<file> [world|racks]"
+# "racks" takes only the drying racks by the huts (KeptCatch).
 
 var main: Node2D
 var folder: String = "user://land_companies"
 var path: String = ""
 var only_world: bool = false
+var only_racks: bool = false
 
 func _init() -> void:
 	call_deferred("run")
@@ -18,6 +20,8 @@ func run() -> void:
 			path = argument.trim_prefix("save=")
 		elif argument == "world":
 			only_world = true
+		elif argument == "racks":
+			only_racks = true
 		else:
 			folder = argument
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -33,6 +37,16 @@ func run() -> void:
 	main.current_view = main.VIEW_CITY
 	main.selected_city_index = main.cities.find(main.get_player_city())
 	var city: City = main.get_player_city()
+	if only_racks:
+		var racks: Array[Dictionary] = KeptCatch.get_racks(city)
+		print("[LAND] racks %s" % [racks])
+		for index: int in mini(racks.size(), 12):
+			if index % 4 == 0:
+				main.find_children("*", "TownMapView", true, false).front().focus_on(Vector2(racks[index]["at"]) * TownMapStyle.TILE, 5.0)
+				await wait(20)
+				picture("racks_%d" % index)
+		quit()
+		return
 	var state: Dictionary = LandCompanies.get_state(city)
 	for key: String in ["here", "offer", "ask"]:
 		state.erase(key)

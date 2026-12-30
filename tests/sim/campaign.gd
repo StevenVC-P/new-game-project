@@ -8,7 +8,8 @@ extends SceneTree
 #   --road=culture      how it means to rise: culture, trade or conquest (ROADS); "alone" founds and does nothing more
 #   --years=10
 #   --view=commune      another world view than the road's own
-#   --site=best|any     the best of the sites it looks at (as a careful player would), or the first
+#   --site=best|any|wild  the best of the sites it looks at (as a careful player would), the first, or the one with the
+#                       most fish and the fewest fields, where fishers can feed forty
 #   --temper=bold       cautious, bold, careless or grasping (Playstyles.TEMPERS)
 #   --then=commune-5    the view it turns to, and the year
 #   --without=levy,carts  the same player without some of its levers (Playstyles.WITHOUT)
@@ -190,6 +191,8 @@ func settle_in(world_seed: int) -> bool:
 			main.open_world_map()
 			continue
 		main.set_pending_founding_tile(site)
+		var land: Dictionary = main.last_surveyed_site
+		print("[CAMP] LAND fish feed %d, game %d, fields %d" % [land["fish_people"], land["game_people"], land["field_people"]])
 		main.apply_region_action({"action": "open_founding_dialog"})
 		main.apply_region_action({"action": "choose_company", "company": company if company >= 0 else picker.randi() % FoundingCompany.OFFERS})
 		main.apply_region_action({"action": "found_player_city"})
@@ -218,7 +221,7 @@ func choose_site(picker: RandomNumberGenerator, near: Vector2 = Vector2.INF) -> 
 		sites = sites.slice(0, maxi(SITES_LOOKED_AT, sites.size() / 4))
 	var best: Vector2i = Vector2i(-1, -1)
 	var most: float = -INF
-	for look in range(SITES_LOOKED_AT if site_rule == "best" else 1):
+	for look in range({"best": SITES_LOOKED_AT, "wild": SITES_LOOKED_AT * 6}.get(site_rule, 1)):
 		var site: Vector2i = sites[picker.randi() % sites.size()]
 		if not main.set_pending_founding_tile(site):
 			continue
@@ -226,6 +229,8 @@ func choose_site(picker: RandomNumberGenerator, near: Vector2 = Vector2.INF) -> 
 		if SiteSurvey.is_deadly(read):
 			continue
 		var worth: float = minf(float(read["people_fed_near"]) / maxf(1.0, float(read["people"])), 10.0) + minf(float(read["fuel_years"]) if float(read["fuel_years"]) >= 0.0 else 30.0, 30.0) / 3.0
+		if site_rule == "wild":
+			worth = float(read["fish_people"]) - float(read["field_people"]) if float(read["fish_people"]) >= 40.0 else -INF
 		if worth > most:
 			most = worth
 			best = site
@@ -402,7 +407,7 @@ func count_people() -> int:
 func report(year: int, world_seed: int) -> void:
 	var line: Dictionary = {"seed": world_seed, "road": road, "year": year, "hours": snappedf(seconds_played / 3600.0, 0.1), "people": count_people(), "hungry": snappedf(100.0 * hungry_days / maxf(1.0, family_days), 0.01), "day_ms": roundi(day_ms / Calendar.DAYS_PER_YEAR), "worst_ms": roundi(slowest_ms)}
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
-		return {"name": town.name, "land": {"ways": LandWays.count_ways(town), "left": LandWays.get_state(town).get("left", {}), "places": LandWays.get_places(town).map(func(place: Dictionary) -> String: return "%s %s %s" % [place["why"], place["kind"], "stands" if int(place["lost"]) < 0 else "lost"]), "signs": LandWays.get_signs(town), "dealings": LandCompanies.get_blocks(town).map(func(block: Dictionary) -> Array: return block["lines"])}, "families": town.households.size(), "people": town.get_total_population(), "beyond": TownQuarters.get_people(town), "waiting": int(town.quarters.get("waiting", 0)), "said": snappedf(GoodName.get_said(town), 0.1), "why_said": town.record.get(GoodName.KEY, {}).get("why", []), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
+		return {"name": town.name, "land": {"ways": LandWays.count_ways(town), "left": LandWays.get_state(town).get("left", {}), "places": LandWays.get_places(town).map(func(place: Dictionary) -> String: return "%s %s %s" % [place["why"], place["kind"], "stands" if int(place["lost"]) < 0 else "lost"]), "signs": LandWays.get_signs(town), "caught": {"dried": int(town.resources.get(KeptCatch.FISH, 0)), "smoked": int(town.resources.get(KeptCatch.MEAT, 0)), "made": ProductLines.get_table(town, ProductLines.MADE).duplicate() if ProductLines.is_on(town) else {}, "mix": town.food_mix.duplicate()}, "dealings": LandCompanies.get_blocks(town).map(func(block: Dictionary) -> Array: return block["lines"])}, "families": town.households.size(), "people": town.get_total_population(), "beyond": TownQuarters.get_people(town), "waiting": int(town.quarters.get("waiting", 0)), "said": snappedf(GoodName.get_said(town), 0.1), "why_said": town.record.get(GoodName.KEY, {}).get("why", []), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	# What the first town sold far off this year, and what came of it (TradeWake).
 	if not get_towns().is_empty() and TradeWake.is_on(get_towns()[0]):

@@ -1910,7 +1910,7 @@ const LINE_KEEPERS: Dictionary = {"casks": {"holds": 40.0, "rate": 0.4, "wear": 
 # A good beyond this many in store a home (at least LINE_STOCK_MIN) is made no more.
 const LINE_STOCK_PER_HOME: float = 1.5
 const LINE_STOCK_MIN: int = 12
-const LINE_STOCK_FACTOR: Dictionary = {"flour": 6.0, "milk": 2.0, "logs": 2.0, "coal": 2.0}
+const LINE_STOCK_FACTOR: Dictionary = {"dried_fish": 6.0, "smoked_meat": 6.0, "flour": 6.0, "milk": 2.0, "logs": 2.0, "coal": 2.0}
 # Families take the lines up only while the town's food isn't this insecure, and at most this share
 # of them; a mill or brewery leaves this many days of food in store.
 const LINE_FOOD_INSECURITY_MAX: float = 0.3
@@ -2685,6 +2685,17 @@ const VENTURES_AT_ONCE: int = 3
 const VENTURE_SENDS: Dictionary = {"last": 15, "take": 45}
 const VENTURE_TOWN_PART: float = 0.34
 const VENTURE_TRUST: float = 1.0
+# Dried fish and smoked meat (KeptCatch), goods of their own: what each is worth, what is left of a fresh catch once it is kept,
+# and the days of eating a town leaves before any is, and how few it is down to when it opens the casks (how much it keeps
+# ready to sell is in LINE_STOCK_FACTOR). Then the racks on the town map: what each holds, and the most drawn.
+const KEPT_VALUE_IN_GRAIN: Dictionary = {"dried_fish": 2.5, "smoked_meat": 3.0}
+const KEPT_LEFT: float = 0.75
+const KEPT_FOOD_LEFT_DAYS: float = 45.0
+const KEPT_OPEN_DAYS: float = 10.0
+# What a trader who deals in them comes for at most, in grain, with the coin to pay for it: they travel by the wagonload.
+const KEPT_TRADER_GRAIN: float = 600.0
+const KEPT_RACK_HOLDS: float = 20.0
+const KEPT_RACKS_MOST: int = 8
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
 # a home thinks of another after one, and how long the matter then rests.

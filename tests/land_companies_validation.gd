@@ -7,7 +7,6 @@ extends SceneTree
 const WaysTest = preload("res://tests/land_ways_validation.gd")
 
 var failures: int = 0
-var ways: SceneTree = null
 
 func _init() -> void:
 	call_deferred("run")
@@ -70,8 +69,8 @@ func check_signs(world: WorldMapData) -> void:
 	check(seen.size() >= 5, "towns of different lands carve different things")
 
 func town() -> City:
-	ways = WaysTest.new() if ways == null else ways
-	var city: City = ways.town()
+
+	var city: City = WaysTest.town()
 	city.set_meta(LandCompanies.PART, true)
 	city.set_meta(LandWays.PART, true)
 	for y: int in range(4, 24):
@@ -190,6 +189,6 @@ func check_abroad(world: WorldMapData) -> void:
 	var trees: int = bare.woodland.get_standing_timber()
 	FarLand.thin(bare, 0.5)
 	check(absf(float(bare.woodland.get_standing_timber()) / float(trees) - 0.5) < 0.05, "a taken town is found with the woods it has left")
-	var without: City = ways.town()
+	var without: City = WaysTest.town()
 	month(without, 40)
 	check(LandCompanies.get_state(without).is_empty() and LandCompanies.get_cards(without).is_empty(), "without the part nothing happens")

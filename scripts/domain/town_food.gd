@@ -46,6 +46,7 @@ static func get_mix_total(city: City) -> float:
 
 # Daily, after the day's work: the make-up follows what the store holds, then each kind spoils.
 static func advance_day(city: City) -> void:
+	KeptCatch.advance_day(city)
 	reconcile(city)
 	var spoiling: float = 0.0
 	var kept: float = get_kept_factor(city)

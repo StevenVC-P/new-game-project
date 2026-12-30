@@ -38,7 +38,7 @@ static func is_ordered(city: City, good: String) -> bool:
 # --- What can be ordered ---------------------------------------------------------------------------
 
 static func makes(trade: String, good: String) -> bool:
-	return good != "" and (str((EconomyBalance.PRODUCTION.get(trade, {}) as Dictionary).get("output", "")) == good or ProductLines.get_recipes(trade).any(func(r: Dictionary) -> bool: return r["good"] == good))
+	return good != "" and (str((EconomyBalance.PRODUCTION.get(trade, {}) as Dictionary).get("output", "")) == good or KeptCatch.KEPT_OF.get(trade, "") == good or ProductLines.get_recipes(trade).any(func(r: Dictionary) -> bool: return r["good"] == good))
 
 # Whether a family of this trade could work to an order here: with the product lines off, only its own good.
 static func is_maker(city: City, trade: String, good: String) -> bool:
@@ -50,6 +50,7 @@ static func get_goods(city: City) -> Array[String]:
 	for trade: String in FamilyInitiative.get_occupations(city):
 		found[FamilyInitiative.get_activity(trade)] = true
 		if ProductLines.is_on(city):
+			found[KeptCatch.get_good(city, trade)] = true
 			for recipe: Dictionary in ProductLines.get_recipes(trade):
 				if not bool(recipe.get("food", false)) and ProductLines.has_land(city, recipe):
 					found[str(recipe["good"])] = true

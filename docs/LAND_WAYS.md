@@ -35,10 +35,35 @@ World 286, one town, twelve years, the culture road: all four ways live side by 
 - A kept shore costs every fisher 5% and speeds the fish's breeding by 15%, so it can pay back over years.
 - Off in older comparisons with `--no=land_ways`. An older save starts its record on the day it is first lived on, and says so.
 
-## What waits (LW2)
+## The land beyond the town (LW2)
 
-- **The city's far-off care.** A city keeps its own regions' woods and buys timber from elsewhere, so a neighbour's woods fall (joins `TradeWake`).
-- **Companies.** One offers to buy felling or fishing rights: one kind means it to last, another takes and moves on.
-- **Other towns.** Signs and views in the world's other towns, so a traveller sees them.
-- **Fish and game as goods of their own.** Salted fish is only "food" today, so a fishing town's money is in salt, furs and lamp oil.
+Systems: `LandCompanies` (`scripts/domain/land_companies.gd`) and `FarLand` (`scripts/world/far_land.gd`). Test: `tests/land_companies_validation.gd`. Numbers: `COMPANY_*`, `VENTURE_*` and `FAR_*`. Off with `--no=land_companies`.
+
+- **Companies at the gate.** From the second year, one comes now and then to buy the right to the town's woods or fish. One kind pays once, takes about half the timber in two years and goes, leaving stumps on the map. The other pays each year for ten and cuts so that it grows again. Kept places are never sold. Families who hold the land holy or keep it trust the ruler less for selling; takers like it.
+- **A no goes somewhere.** Turned away, the company goes to the nearest place that would have it. Peoples who hold their land holy let no one in.
+- **The town's own do it too.** A family of means that takes, or uses to last, asks to buy rights at another town. Timber or food comes home each month, a third of it to the town. The player gives leave, holds it to leaving enough, or refuses.
+- **The world's towns have woods and fish of their own**, and a people's beliefs make its way with them. A city spares its own and draws on every place its roads reach. With no player in it, up to one wooded place in four is bare after 120 years.
+- **It comes back.** A place stripped by someone's felling loses people and feeds fewer. Families from it come to the player's gate knowing whose carts took it, and a stripped town the player takes in is found with its woods gone.
+- **It shows.** On the world map every town has its sign, felled country is bare ground and stumps, and a place the player's own stripped carries a struck-out tree or fish.
+
+The world's towns are worked out again from facts, not saved. The only new fact is what the player's side felled or sent elsewhere (`front["land_felled"]`), so a world where none of this happened is as it was.
+
+## Fish and game as goods (LW3)
+
+System: `KeptCatch`. Test: `tests/kept_catch_validation.gd`. Numbers: `KEPT_*`. Off with `--no=kept_catch`.
+
+Once the town has 45 days of food, fishers and hunters dry or smoke the day's catch as they land it. Dried fish is worth 2.5 times its weight in grain and smoked meat 3 times, more where the land lacks it (steppe, mountains, plains, cities) and less by the sea. Buyers come for a wagonload. It never spoils, and a town down to ten days of food opens its casks. Racks of it stand by the huts.
+
+The first version dried what was left in the store the next day, and made almost nothing: fresh food is eaten first.
+
+## A fishing town, played by script
+
+World 286, a river bank where fish can feed 46 people and fields 112, seven years, a merchant's rule: 207 people, 470 dried fish sold in the last year (127 before buyers came for it by the wagonload), 1,600 coin from trade that year, no one dead of want. The town carved a fish over its doors in year 4. In an earlier ten-year game a hard eighth winter emptied the casks, 295 fish eaten. The water was still 98% whole. It is one world, and it had some farmland: a town with none has not been tried.
+
+Pictures in `docs/media/town/`: `felled_by_a_company.png`, `felled_country.png`, `fishing_town.png`.
+
+## What waits
+
 - **Quarter families** count toward the town's signs, but do not hold ways yet.
+- **Matched runs** of all three parts, over many worlds.
+- **A town with no fields at all**, living on what it sells.
