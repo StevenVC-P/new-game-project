@@ -2645,6 +2645,36 @@ const LAND_SIGN_LEAST: float = 2.0
 const LAND_SIGN_YEARS: int = 8
 const LAND_GENERATION: int = 25
 const LAND_YEARS_KEPT: int = 50
+# What a town sets in stone (TownMonuments; docs/MONUMENTS.md). How heavy a year must be to be asked about (YearNames' weights),
+# how much less where everyone loves monuments, how much more for a kind of year that has a stone already, how many years after, how many families it takes, and the days between askings.
+const MONUMENT_LEAST: float = 9.5
+const MONUMENT_LOVED: float = 1.5
+const MONUMENT_AGAIN: float = 3.0
+const MONUMENT_SOON: int = 2
+const MONUMENT_ASKERS: int = 2
+const MONUMENT_ASKS_EVERY: int = 1800
+# One a town can read, and one more for each so many families, up to a most; how many no one can read; how many tiles apart, how
+# far from the heart, how many years rubble lies, and how many lost ones are told of.
+const MONUMENTS_PER: int = 30
+const MONUMENTS_MOST: int = 5
+const MONUMENTS_OLD: int = 3
+const MONUMENTS_APART: int = 6
+const MONUMENT_REACH: int = 14
+const MONUMENT_RUBBLE_YEARS: int = 20
+const MONUMENTS_TOLD: int = 4
+# Each kind: the stage it takes (SettlementStage), what it costs the common store, and the years its words are clear. They are
+# faint for as long again, and then no one can read them.
+const MONUMENT_FROM: Dictionary = {"cairn": 0, "post": 0, "stone": 2, "pillar": 3, "figure": 4}
+const MONUMENT_COST: Dictionary = {"cairn": {}, "post": {"wood": 12}, "stone": {"stone_blocks": 12}, "pillar": {"stone_blocks": 40}, "figure": {"stone_blocks": 150, "tools": 10}}
+const MONUMENT_LASTS: Dictionary = {"cairn": 30, "post": 15, "stone": 40, "pillar": 60, "figure": 90}
+# How much less each is looked at for every other one, what faint words weigh, how far a town must have turned from what one says
+# and how long it must have stood before that is raised, and what an answer does to trust.
+const MONUMENT_CROWDS: float = 0.5
+const MONUMENT_FAINT: float = 0.6
+const MONUMENT_TURNED: float = -0.06
+const MONUMENT_TURNS_AFTER: int = 12
+const MONUMENT_TRUST: float = 1.0
+const MONUMENT_REFUSED: float = 0.3
 # The land round the world's other towns (FarLand): the pull of beliefs that makes a people's way, and the years between looking
 # again; what each way adds to the woods and fish in a year, what a city's own country gains and what it draws from each town its
 # roads reach, and what empty land gains. Then the least that is ever left; under what share a place is bare, who leaves it

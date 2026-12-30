@@ -219,6 +219,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/land_companies_validation.gd
 # Dried fish and smoked meat as goods (KeptCatch)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/kept_catch_validation.gd
+
+# What a town sets in stone (TownMonuments); pictures: tests/visual/monuments_capture.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/monuments_validation.gd
 # What great families fall out over (GreatQuarrels), and what a town's ways teach its families (LivedBy)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/lived_by_validation.gd

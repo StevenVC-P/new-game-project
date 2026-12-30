@@ -213,6 +213,7 @@ func compute_development_signature() -> int:
 	parts.append(camped_households(city))
 	parts.append(construction_signature())
 	parts.append(LandWays.get_look(city))
+	parts.append(TownMonuments.get_look(city))
 	return hash(parts)
 
 # Sites change look as materials arrive (thirds) and as the frame rises (tenths).

@@ -542,6 +542,8 @@ static func describe_ground(city: City, tile: Vector2i) -> String:
 				parts.append("trail")
 			TownLogistics.PATH_WORN:
 				parts.append("worn path")
+	if TownMonuments.describe_at(city, tile) != "":
+		parts.append(TownMonuments.describe_at(city, tile))
 	if city.woodland.marked.has(tile):
 		parts.append("marked for clearing")
 	if city.woodland.protected.has(tile):

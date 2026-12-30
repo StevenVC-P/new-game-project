@@ -184,7 +184,7 @@ static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Cal
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return []
 	var style: Dictionary = keep_word(city, own_style)
-	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, meet_the_weather, hear_the_families, settle_feuds, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, raise_stones, meet_the_weather, hear_the_families, settle_feuds, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
 	if day % 28 == 0:
 		parts.append(trade)
 	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
@@ -436,6 +436,13 @@ static func count_kept(city: City, trade: String) -> int:
 	return city.households.filter(func(household: Household) -> bool:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade).size()
+
+# What a year is remembered to have meant: what the town would say of it, and what this leader would.
+static func raise_stones(city: City, style: Dictionary, note: Callable) -> void:
+	if TownMonuments.is_loud(city):
+		var says: String = TownMonuments.choose(city, style.get("beliefs", {}))
+		TownMonuments.act(city, {"do": says})
+		note.call("stone_" + says)
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
 	# A place to be left alone, or opened again: it goes with the more families.
