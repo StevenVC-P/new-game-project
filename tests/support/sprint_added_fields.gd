@@ -42,6 +42,9 @@ const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed"
 # Dealings with the player's other towns (SisterTowns), on the town's trade.
 const TRADE: Array[String] = ["sisters"]
 
+# How yesterday's hours were spent (HouseholdEconomy.plan_day), saved since 2026-12-30.
+const INFLUENCE: Array[String] = ["secondary_today", "craft_today"]
+
 # A deep copy of a GameState.capture_city dictionary without the added fields.
 static func strip(data: Dictionary) -> Dictionary:
 	var stripped: Dictionary = data.duplicate(true)
@@ -51,6 +54,8 @@ static func strip(data: Dictionary) -> Dictionary:
 		(stripped.get("defense", {}) as Dictionary).erase(key)
 	for key: String in TRADE:
 		(stripped.get("trade", {}) as Dictionary).erase(key)
+	for key: String in INFLUENCE:
+		(stripped.get("influence", {}) as Dictionary).erase(key)
 	for household: Dictionary in stripped.get("households", []):
 		for key: String in HOUSEHOLD:
 			household.erase(key)
