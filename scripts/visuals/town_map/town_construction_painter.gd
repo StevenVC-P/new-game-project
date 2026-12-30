@@ -3,8 +3,8 @@ extends RefCounted
 
 # What is being built, and what the town keeps its goods in, as miniatures in the town map's
 # style (TownBuildingPainter): staked plots, building sites that fill with stacked materials and
-# then rise as timber frames, scaffolding around an upgrade, fences round fields, the founders'
-# stockpile, and the storehouse.
+# then rise as timber frames, scaffolding around an upgrade, fences round fields, and the founders'
+# stockpile.
 
 const STAKE: Color = Color(0.78, 0.66, 0.44)
 const STRING_LINE: Color = Color(0.94, 0.90, 0.78, 0.8)
@@ -131,12 +131,3 @@ static func stockpile(c: CanvasItem, r: Rect2, lod: int) -> void:
 		var lid: Rect2 = Rect2(TownBuildingPainter.at(r, 0.62, 0.22), r.size * Vector2(0.24, 0.22))
 		c.draw_line(lid.position, lid.end, CRATE.darkened(0.3), 0.3)
 		c.draw_line(Vector2(lid.end.x, lid.position.y), Vector2(lid.position.x, lid.end.y), CRATE.darkened(0.3), 0.3)
-
-# A storehouse: a long barn on posts with wide doors, crates and sacks waiting by the door.
-static func draw_storehouse(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:
-	TownBuildingPainter.yard(c, r, state)
-	TownBuildingPainter.gabled(c, TownBuildingPainter.at(r, 0.5, 0.34), r.size * Vector2(0.78, 0.4), roof, wall, state, false)
-	var door: Rect2 = Rect2(TownBuildingPainter.at(r, 0.4, 0.58), r.size * Vector2(0.2, 0.1))
-	c.draw_rect(door, TownMapStyle.COLOR_DOOR)
-	TownBuildingPainter.box(c, Rect2(TownBuildingPainter.at(r, 0.12, 0.74), r.size * Vector2(0.16, 0.13)), CRATE, 0.6)
-	TownBuildingPainter.blob(c, TownBuildingPainter.at(r, 0.78, 0.8), Vector2(1.5, 1.2), SACK, 8)

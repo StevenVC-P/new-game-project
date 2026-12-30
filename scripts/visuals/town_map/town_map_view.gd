@@ -194,8 +194,20 @@ static func camped_households(town: City) -> Array[String]:
 			camped.append(household.housing_status)
 	return camped
 
+# {a house's building id: the family living in it}.
+static func get_homes(town: City) -> Dictionary:
+	var homes: Dictionary = {}
+	for household: Household in town.households:
+		var index: int = household.residence_building_id
+		if index >= 0 and index < town.buildings.size():
+			homes[town.buildings[index].id] = household
+	return homes
+
 func compute_development_signature() -> int:
-	var parts: Array = [city.buildings.size()]
+	# Fields and gardens turn with the season, and a home with its family's fortunes.
+	var parts: Array = [city.buildings.size(), city.get_season_index()]
+	for household: Household in city.households:
+		parts.append([household.residence_building_id, household.ladder_rung])
 	for building: Building in city.buildings:
 		parts.append([building.type, building.tile, upkeep_band(building) if building.needs_maintenance() else 10, building.assigned_workers > 0, building.fenced, ProductLines.get_specialty(city, building)])
 	parts.append(camped_households(city))

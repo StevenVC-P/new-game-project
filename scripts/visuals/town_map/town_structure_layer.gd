@@ -50,6 +50,7 @@ func _draw() -> void:
 	if strip > STRIPS:
 		draw_camp(city)
 		return
+	homes = TownMapView.get_homes(city)
 	var order: Array[int] = []
 	for index in range(city.buildings.size()):
 		order.append(index)
@@ -89,15 +90,24 @@ func draw_planning(city: City) -> void:
 func building_bottom(building: Building) -> float:
 	return building.tile.y + building.size.y + building.tile.x * 0.001
 
+# The family in each house, by the building's id (TownMapView.get_homes), while a strip is drawn.
+var homes: Dictionary = {}
+
 func building_state(building: Building) -> Dictionary:
 	var h: Vector2i = view.hash_tile(building.tile.x, building.tile.y)
-	return {
+	var state: Dictionary = {
+		"season": view.city.get_season_index(),
 		"variant": LandscapePainter.hash01(h.x, h.y, 300),
 		"lod": lod,
 		"weathered": 1.0 - float(TownMapView.upkeep_band(building)) / 10.0 if building.needs_maintenance() else 0.0,
 		"idle": building.is_production_building() and building.assigned_workers <= 0,
 		"material": building.material,
 	}
+	if building.is_house():
+		var family: Household = homes.get(building.id, null)
+		state["lit"] = family != null
+		state["rung"] = HomeLadder.SETTLERS if family == null else family.ladder_rung
+	return state
 
 func draw_camp(city: City) -> void:
 	var camped: Array[String] = TownMapView.camped_households(city)
