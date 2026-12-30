@@ -342,6 +342,9 @@ func test_goods_by_land() -> bool:
 	print("[FOREIGN] goods by land, over %d towns: plenty %d%%, short %d%%" % [world.settlements.size(), 100 * plenty / all, 100 * scarce / all])
 	_check(wrong.is_empty(), "no mountain town is short of ore: %s" % str(wrong))
 	_check(plenty * 100 / all in range(10, 45) and scarce * 100 / all in range(10, 45), "a fair part of goods is plentiful somewhere and short elsewhere")
+	# Dried fish and smoked meat are goods only where a town knows how to keep its catch.
+	_check(not NationTrade.get_goods(city).has(KeptCatch.FISH), "without the part no one deals in dried fish")
+	city.set_meta(KeptCatch.PART, true)
 	for table: Dictionary in TradeLands.LANDS.values():
 		for good: String in table["has"] + table["lacks"]:
 			_check(TownMarket.get_base_price(good) > 0.0 and NationTrade.get_goods(city).has(good) or good == str(NationPolicy.get_policy(city)["crown_good"]), "%s is a good towns deal in" % good)
