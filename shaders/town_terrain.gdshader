@@ -168,9 +168,9 @@ void fragment() {
 	if (trodden > 0.02) {
 		float flattened = smoothstep(0.15, 0.24, trodden);
 		float bare = smoothstep(0.3, 0.42, trodden + (fbm(p + vec2(57.0, 29.0), 0.5, 2) - 0.5) * 0.1);
-		vec3 trampled = land * vec3(1.06, 1.03, 0.84) + vec3(0.04, 0.03, 0.0);
+		vec3 trampled = mix(land, vec3(0.50, 0.46, 0.31), 0.35);
 		land = mix(land, trampled, flattened * 0.55);
-		vec3 earth = vec3(0.57, 0.48, 0.34) * (0.9 + 0.16 * fine);
+		vec3 earth = vec3(0.54, 0.44, 0.31) * (0.9 + 0.16 * fine);
 		land = mix(land, earth, bare * 0.85);
 	}
 

@@ -41,6 +41,10 @@ var ground_material: ShaderMaterial = null
 var shown_plan: QuarterPlan = null
 
 var atlas: Texture2D = null
+# The season now, the one the pictures show, and the one being painted.
+var season: int = TownBuildingPainter.SUMMER
+var atlas_season: int = -1
+var baking_season: int = -1
 var atlas_viewport: SubViewport = null
 var atlas_age: int = 0
 var atlas_style: int = 0
@@ -120,6 +124,7 @@ func advance() -> void:
 	var day: int = view.city.construction.day
 	if day != checked_day:
 		checked_day = day
+		season = view.city.get_season_index()
 		read_town()
 	if task >= 0:
 		if WorkerThreadPool.is_task_completed(task):
@@ -130,7 +135,11 @@ func advance() -> void:
 				shown_signature = plan_signature
 			plan = null
 		return
-	if wanted_signature == shown_signature or not bake_atlas():
+	# The fields and thatch turn with the season, under a plan that stays as it is.
+	if (wanted_signature == shown_signature and (shown_plan == null or season == atlas_season)) or not bake_atlas():
+		return
+	sprites.texture = atlas
+	if wanted_signature == shown_signature:
 		return
 	var until: int = Time.get_ticks_msec() + FRAME_MSEC
 	while not missing.is_empty():
@@ -374,17 +383,24 @@ func quarter_at(map_position: Vector2) -> int:
 
 # --- The pictures ---------------------------------------------------------------------------------------------
 
-class Baker:
-	extends Node2D
-	var cells: Array[Dictionary] = []
+# One picture of the atlas. It is clipped to its own square: smoke and sails reach past the plot, and would show in the next.
+class Cell:
+	extends Control
+	var span: float = 1.0
+	var paint: Callable
 
 	func _draw() -> void:
-		for index: int in cells.size():
-			var span: float = float(cells[index]["span"]) * TownMapStyle.TILE
-			var factor: float = CELL_PX / span
-			draw_set_transform(Vector2(index % ATLAS_SIDE, index / ATLAS_SIDE) * CELL_PX, 0.0, Vector2(factor, factor))
-			(cells[index]["paint"] as Callable).call(self, span)
-		draw_set_transform(Vector2.ZERO)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * CELL_PX / span)
+		paint.call(self, span)
+
+static func make_cell(index: int, given: Dictionary) -> Cell:
+	var cell: Cell = Cell.new()
+	cell.span = float(given["span"]) * TownMapStyle.TILE
+	cell.paint = given["paint"]
+	cell.position = Vector2(index % ATLAS_SIDE, index / ATLAS_SIDE) * CELL_PX
+	cell.size = Vector2.ONE * CELL_PX
+	cell.clip_contents = true
+	return cell
 
 func get_tree_style() -> Dictionary:
 	return RegionMapStyle.tree_style_for(float(view.climate.get("tree_temperature", 0.55)), str(view.climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
@@ -392,10 +408,11 @@ func get_tree_style() -> Dictionary:
 # Every building and tree painted once with the game's own painters, in this climate's colours.
 # Takes two frames, and is kept until a town in another climate is opened. True when it is ready.
 func bake_atlas() -> bool:
-	var style: int = hash(get_tree_style())
+	var style: int = hash([get_tree_style(), season])
 	if atlas != null and style == atlas_style:
 		return true
 	if DisplayServer.get_name() == "headless":
+		atlas_season = season
 		return true
 	if atlas_viewport == null:
 		atlas_viewport = SubViewport.new()
@@ -403,9 +420,10 @@ func bake_atlas() -> bool:
 		atlas_viewport.transparent_bg = true
 		atlas_viewport.disable_3d = true
 		atlas_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		var baker: Baker = Baker.new()
-		baker.cells = list_cells()
-		atlas_viewport.add_child(baker)
+		baking_season = season
+		var cells: Array[Dictionary] = list_cells()
+		for index: int in cells.size():
+			atlas_viewport.add_child(make_cell(index, cells[index]))
 		view.add_child(atlas_viewport)
 		atlas_age = 0
 		return false
@@ -418,7 +436,8 @@ func bake_atlas() -> bool:
 	atlas = ImageTexture.create_from_image(image)
 	atlas_viewport.queue_free()
 	atlas_viewport = null
-	atlas_style = style
+	atlas_season = baking_season
+	atlas_style = hash([get_tree_style(), baking_season])
 	return true
 
 func list_cells() -> Array[Dictionary]:
@@ -429,6 +448,7 @@ func list_cells() -> Array[Dictionary]:
 			var profile: Dictionary = BuildingVisuals.get_profile(kind).duplicate()
 			if roof != null:
 				profile["roof"] = roof
+			state["season"] = baking_season
 			TownBuildingPainter.draw(canvas, Rect2((Vector2.ONE * span - foot) * 0.5, foot), profile, state)
 	for roof: Color in [RegionMapStyle.COLOR_ROOF_THATCH, RegionMapStyle.COLOR_ROOF_TIMBER, RegionMapStyle.COLOR_ROOF_TILE, RegionMapStyle.COLOR_ROOF_SLATE]:
 		for variant: int in QuarterPlan.HOUSE_VARIANTS:

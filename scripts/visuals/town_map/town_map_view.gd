@@ -194,8 +194,20 @@ static func camped_households(town: City) -> Array[String]:
 			camped.append(household.housing_status)
 	return camped
 
+# {a house's building id: the family living in it}.
+static func get_homes(town: City) -> Dictionary:
+	var homes: Dictionary = {}
+	for household: Household in town.households:
+		var index: int = household.residence_building_id
+		if index >= 0 and index < town.buildings.size():
+			homes[town.buildings[index].id] = household
+	return homes
+
 func compute_development_signature() -> int:
-	var parts: Array = [city.buildings.size()]
+	# Fields and gardens turn with the season, and a home with its family's fortunes.
+	var parts: Array = [city.buildings.size(), city.get_season_index()]
+	for household: Household in city.households:
+		parts.append([household.residence_building_id, household.ladder_rung])
 	for building: Building in city.buildings:
 		parts.append([building.type, building.tile, upkeep_band(building) if building.needs_maintenance() else 10, building.assigned_workers > 0, building.fenced, ProductLines.get_specialty(city, building)])
 	parts.append(camped_households(city))
@@ -231,8 +243,7 @@ func refresh_development() -> void:
 			redraw_details_soon()
 		return
 	development_signature = signature
-	for strip: TownStructureLayer in structure_layer.strips:
-		redraw_soon(strip.queue_redraw)
+	redraw_soon(structure_layer.refresh)
 	var standing: int = compute_standing_signature()
 	if ground_changed or standing != standing_signature:
 		redraw_details_soon()
@@ -392,6 +403,8 @@ func _process(delta: float) -> void:
 	if not redraws.is_empty():
 		if not is_frame_spent:
 			redraw_next()
+	elif not is_frame_spent and structure_layer.advance():
+		pass
 	elif is_town_at_rest:
 		refresh_development()
 		quarters_layer.advance()

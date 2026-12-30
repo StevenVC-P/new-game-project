@@ -9,97 +9,171 @@ extends TownMapLayer
 # What is being built shows too: the founders' stockpile, staked residential plots, building
 # sites (TownConstructionPainter), planned roads, scaffolding around upgrades, and fences.
 #
-# Recorded again only when the development signature changes (TownMapView), never per frame:
-# a building's type and place, its upkeep in steps of ten, whether a family works it, how many
-# families are camped, and how far each site has come.
+# Each building is a sheet of its own (Stand), recorded again only when its own look changes: its line of work, its upkeep in
+# steps of ten, whether a family works it or lives in it, the season, how far a scaffold or fence has come. Drawing a building
+# takes most of a millisecond, so when many change at once, as when the season turns or the player comes nearer, they are
+# drawn again a few to a frame.
 
-func on_lod_changed() -> void:
-	queue_redraw()
+const STANDS_A_FRAME: int = 4
 
-# The town in strips, lowest first: the plots and sites, the buildings from the back of the town to the front, then the
-# camp. Each is drawn again in a frame of its own (TownMapView.redraw_soon): all together took a frame and a half.
-const STRIPS: int = 6
-var strip: int = -1
-var strips: Array[TownStructureLayer] = []
+class Stand extends Node2D:
+	var layer: TownStructureLayer
+	var building: Building
+	var look: int = 0
+	var is_drawn: bool = false
+
+	func _draw() -> void:
+		is_drawn = true
+		layer.draw_building(self, building)
+
+var planning: TownFeatureLayer.Canvas = null
+var row: Node2D = null
+var camp: TownFeatureLayer.Canvas = null
+# {a building's id: its stand}, and those to be drawn again.
+var stands: Dictionary = {}
+var due: Array[Stand] = []
 
 func setup(map_view: TownMapView) -> void:
 	super.setup(map_view)
-	for index in range(STRIPS + 2):
-		var made: TownStructureLayer = TownStructureLayer.new()
-		made.view = map_view
-		made.strip = index
-		add_child(made)
-		strips.append(made)
+	planning = TownFeatureLayer.Canvas.new()
+	planning.painter = draw_planning
+	add_child(planning)
+	row = Node2D.new()
+	add_child(row)
+	camp = TownFeatureLayer.Canvas.new()
+	camp.painter = draw_camp
+	add_child(camp)
 
+# Another town: every building at once.
 func rebuild() -> void:
-	for made: TownStructureLayer in strips:
-		made.queue_redraw()
+	for stand: Stand in stands.values():
+		stand.free()
+	stands.clear()
+	due.clear()
+	refresh()
 
-func set_view_zoom(new_zoom: float) -> void:
-	super.set_view_zoom(new_zoom)
-	for made: TownStructureLayer in strips:
-		made.set_view_zoom(new_zoom)
-
-func _draw() -> void:
-	if view == null or view.city == null or strip < 0:
-		return
+# The town has changed somewhere: find the buildings that look different.
+func refresh() -> void:
+	planning.queue_redraw()
+	camp.queue_redraw()
 	var city: City = view.city
-	if strip == 0:
-		draw_planning(city)
+	var here: Dictionary = {}
+	if city != null:
+		homes = TownMapView.get_homes(city)
+		var order: Array[Building] = city.buildings.duplicate()
+		order.sort_custom(func(a: Building, b: Building) -> bool: return building_bottom(a) < building_bottom(b))
+		for place: int in order.size():
+			var building: Building = order[place]
+			here[building.id] = true
+			var stand: Stand = stands.get(building.id, null)
+			if stand == null:
+				stand = Stand.new()
+				stand.layer = self
+				stands[building.id] = stand
+				row.add_child(stand)
+			stand.building = building
+			if stand.get_index() != place:
+				row.move_child(stand, place)
+			var look: int = get_look(city, building)
+			if look != stand.look:
+				stand.look = look
+				if stand.is_drawn and not due.has(stand):
+					due.append(stand)
+	for id: Variant in stands.keys():
+		if not here.has(id):
+			due.erase(stands[id])
+			(stands[id] as Stand).free()
+			stands.erase(id)
+
+func on_lod_changed() -> void:
+	if planning == null:
 		return
-	if strip > STRIPS:
-		draw_camp(city)
-		return
-	var order: Array[int] = []
-	for index in range(city.buildings.size()):
-		order.append(index)
-	order.sort_custom(func(a: int, b: int) -> bool: return building_bottom(city.buildings[a]) < building_bottom(city.buildings[b]))
-	for index: int in order.slice(order.size() * (strip - 1) / STRIPS, order.size() * strip / STRIPS):
-		var building: Building = city.buildings[index]
-		var rect: Rect2 = TownMapStyle.tile_rect(building.tile, building.size)
-		TownBuildingPainter.draw(self, rect, LineSpecialties.get_profile(city, building), building_state(building))
-		var upgrade: ConstructionProject = city.construction.get_upgrade_project(building.id)
-		if upgrade != null:
-			TownConstructionPainter.scaffold(self, rect, upgrade.get_progress())
-		if building.fenced:
-			TownConstructionPainter.fence(self, rect, 1.0)
-		else:
-			var fencing: ConstructionProject = city.construction.get_fence_project(building.id)
-			if fencing != null:
-				TownConstructionPainter.fence(self, rect, maxf(0.1, fencing.get_progress()))
+	planning.queue_redraw()
+	due.clear()
+	for stand: Stand in stands.values():
+		if stand.is_drawn:
+			due.append(stand)
+	# Those the player is looking at first.
+	var middle: Vector2 = view.camera_center / TownMapStyle.TILE
+	due.sort_custom(func(a: Stand, b: Stand) -> bool: return Vector2(a.building.tile).distance_squared_to(middle) < Vector2(b.building.tile).distance_squared_to(middle))
+
+# Draws the next few again. True when there were any.
+func advance() -> bool:
+	if due.is_empty():
+		return false
+	for stand: Stand in due.slice(0, STANDS_A_FRAME):
+		stand.queue_redraw()
+	due = due.slice(STANDS_A_FRAME)
+	return true
+
+func get_look(city: City, building: Building) -> int:
+	var upgrade: ConstructionProject = city.construction.get_upgrade_project(building.id)
+	var fencing: ConstructionProject = null if building.fenced else city.construction.get_fence_project(building.id)
+	var state: Dictionary = building_state(building)
+	state.erase("lod")
+	return hash([building.type, building.tile, building.size, building.fenced, ProductLines.get_specialty(city, building), state, -1 if upgrade == null else int(upgrade.get_progress() * 10.0), -1 if fencing == null else int(fencing.get_progress() * 10.0)])
+
+func draw_building(canvas: Node2D, building: Building) -> void:
+	var city: City = view.city
+	var rect: Rect2 = TownMapStyle.tile_rect(building.tile, building.size)
+	TownBuildingPainter.draw(canvas, rect, LineSpecialties.get_profile(city, building), building_state(building))
+	var upgrade: ConstructionProject = city.construction.get_upgrade_project(building.id)
+	if upgrade != null:
+		TownConstructionPainter.scaffold(canvas, rect, upgrade.get_progress())
+	if building.fenced:
+		TownConstructionPainter.fence(canvas, rect, 1.0)
+	else:
+		var fencing: ConstructionProject = city.construction.get_fence_project(building.id)
+		if fencing != null:
+			TownConstructionPainter.fence(canvas, rect, maxf(0.1, fencing.get_progress()))
 
 # Flat things first: the stockpile, plots, sites, and planned roads lie under the buildings.
-func draw_planning(city: City) -> void:
+func draw_planning(canvas: CanvasItem) -> void:
+	var city: City = view.city
+	if city == null:
+		return
 	var stockpile: Vector2i = city.logistics.stockpile_tile
 	if stockpile.x >= 0:
-		TownConstructionPainter.stockpile(self, TownMapStyle.tile_rect(stockpile, TownLogistics.STOCKPILE_SIZE), lod)
+		TownConstructionPainter.stockpile(canvas, TownMapStyle.tile_rect(stockpile, TownLogistics.STOCKPILE_SIZE), lod)
 	for plot: Dictionary in city.construction.plots:
 		if int(plot["project_id"]) < 0:
-			TownConstructionPainter.plot(self, TownMapStyle.tile_rect(plot["tile"], plot["size"]), false)
+			TownConstructionPainter.plot(canvas, TownMapStyle.tile_rect(plot["tile"], plot["size"]), false)
 	for project: ConstructionProject in city.construction.projects:
 		match project.kind:
 			ConstructionProject.KIND_ROAD:
 				for tile: Vector2i in project.road_tiles:
 					var center: Vector2 = TownMapStyle.tile_rect(tile).get_center()
-					RegionMapLayer.draw_blob(self, center, Vector2(TownMapStyle.TILE * 0.42, TownMapStyle.TILE * 0.36), TownConstructionPainter.CLEARED, 8)
-					TownConstructionPainter.stake(self, center + Vector2(-TownMapStyle.TILE * 0.3, -TownMapStyle.TILE * 0.3), 0.7)
+					RegionMapLayer.draw_blob(canvas, center, Vector2(TownMapStyle.TILE * 0.42, TownMapStyle.TILE * 0.36), TownConstructionPainter.CLEARED, 8)
+					TownConstructionPainter.stake(canvas, center + Vector2(-TownMapStyle.TILE * 0.3, -TownMapStyle.TILE * 0.3), 0.7)
 			ConstructionProject.KIND_BUILDING:
-				TownConstructionPainter.site(self, TownMapStyle.tile_rect(project.tile, project.size), project.get_supply_fraction(), project.get_progress(), lod)
+				TownConstructionPainter.site(canvas, TownMapStyle.tile_rect(project.tile, project.size), project.get_supply_fraction(), project.get_progress(), lod)
 
 func building_bottom(building: Building) -> float:
 	return building.tile.y + building.size.y + building.tile.x * 0.001
 
+# The family in each house, by the building's id (TownMapView.get_homes).
+var homes: Dictionary = {}
+
 func building_state(building: Building) -> Dictionary:
 	var h: Vector2i = view.hash_tile(building.tile.x, building.tile.y)
-	return {
+	var state: Dictionary = {
+		"season": view.city.get_season_index(),
 		"variant": LandscapePainter.hash01(h.x, h.y, 300),
 		"lod": lod,
 		"weathered": 1.0 - float(TownMapView.upkeep_band(building)) / 10.0 if building.needs_maintenance() else 0.0,
 		"idle": building.is_production_building() and building.assigned_workers <= 0,
 		"material": building.material,
 	}
+	if building.is_house():
+		var family: Household = homes.get(building.id, null)
+		state["lit"] = family != null
+		state["rung"] = HomeLadder.SETTLERS if family == null else family.ladder_rung
+	return state
 
-func draw_camp(city: City) -> void:
+func draw_camp(canvas: CanvasItem) -> void:
+	var city: City = view.city
+	if city == null:
+		return
 	var camped: Array[String] = TownMapView.camped_households(city)
 	if camped.is_empty():
 		return
@@ -107,7 +181,7 @@ func draw_camp(city: City) -> void:
 	for i in range(mini(spots.size(), camped.size())):
 		var center: Vector2 = (Vector2(spots[i]) + Vector2(0.5, 0.55)) * TownMapStyle.TILE
 		if camped[i] == Household.RESIDENCE_UNSHELTERED:
-			TownBuildingPainter.bedroll(self, center, TownMapStyle.TILE * 0.8)
-			TownBuildingPainter.fire_ring(self, center + Vector2(TownMapStyle.TILE * 0.55, TownMapStyle.TILE * 0.1), TownMapStyle.TILE * 0.16, true)
+			TownBuildingPainter.bedroll(canvas, center, TownMapStyle.TILE * 0.8)
+			TownBuildingPainter.fire_ring(canvas, center + Vector2(TownMapStyle.TILE * 0.55, TownMapStyle.TILE * 0.1), TownMapStyle.TILE * 0.16, true)
 		else:
-			TownBuildingPainter.tent(self, center, TownMapStyle.TILE * 0.85)
+			TownBuildingPainter.tent(canvas, center, TownMapStyle.TILE * 0.95, spots[i].x * 7 + spots[i].y * 3)

@@ -5,9 +5,8 @@ extends RefCounted
 # which drawing it uses and its materials. TownBuildingPainter draws the profiles today; a
 # later sprite or texture renderer can take the same keys.
 #
-# Tier 0 hand work (hut, forager's garden, gatherer's camp, tool mender) has drawings of its
-# own, rougher than its tier 1 counterpart, and its materials are washed toward bare earth. Hand work
-# without a drawing yet (fish weir, snare line, grazing pen) uses its tier 1 drawing, washed the same.
+# Tier 0 hand work has drawings of its own, rougher than its tier 1 counterpart (TownHandWorkPainter), its materials washed
+# toward bare earth. A specialised workshop takes its look from LineSpecialties ("shop": TownTradePainter).
 
 const ROOF_THATCH: Color = RegionMapStyle.COLOR_ROOF_THATCH
 const ROOF_TIMBER: Color = RegionMapStyle.COLOR_ROOF_TIMBER
@@ -40,28 +39,27 @@ const PROFILES: Dictionary = {
 	"hunter": {"drawing": "lodge", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	"watch_post": {"drawing": "watch_post", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	"herder": {"drawing": "fold", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
-	# IND1a: a timber workshop under thatch; the carver's drawing until the shed has one of its own.
-	"weaver": {"drawing": "carver", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
-	# IND1b: a kiln on the clay; the brick clamp's drawing until the kiln has one of its own.
-	"potter": {"drawing": "brick_clamp", "roof": ROOF_TILE, "wall": WALL_TIMBER},
-	# C3a: a shaft furnace on the ore; the lime kiln's drawing until the bloomery has one of its own.
-	"bloomery": {"drawing": "lime_kiln", "roof": ROOF_TIMBER, "wall": WALL_STONE},
-	# C3b: a shaft on the ore (the quarry's drawing) and a collier's hearth in the woods (the brick
-	# clamp's), until each has one of its own.
-	"mine": {"drawing": "quarry", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
-	"collier": {"drawing": "brick_clamp", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
-	# The product lines (ProductLines): the nearest existing drawing until each has one of its own.
-	"joiner": {"drawing": "carver", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
-	"tannery": {"drawing": "fold", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
-	"miller": {"drawing": "storehouse", "roof": ROOF_TIMBER, "wall": WALL_STONE},
-	"coal_mine": {"drawing": "quarry", "roof": ROOF_TIMBER, "wall": WALL_STONE},
+	# IND1a: a timber workshop under thatch.
+	"weaver": {"drawing": "weaver", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
+	# IND1b: a kiln on the clay.
+	"potter": {"drawing": "potter", "roof": ROOF_TILE, "wall": WALL_TIMBER},
+	# C3a: a shaft furnace on the ore.
+	"bloomery": {"drawing": "bloomery", "roof": ROOF_TIMBER, "wall": WALL_STONE},
+	# C3b: a shaft on the ore, and a collier's hearth in the woods.
+	"mine": {"drawing": "mine", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
+	"collier": {"drawing": "charcoal", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
+	# The product lines (ProductLines): each its own drawing, or the nearest one.
+	"joiner": {"drawing": "joiner", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
+	"tannery": {"drawing": "tannery", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
+	"miller": {"drawing": "post_mill", "roof": ROOF_TIMBER, "wall": WALL_STONE},
+	"coal_mine": {"drawing": "coal_mine", "roof": ROOF_TIMBER, "wall": WALL_STONE},
 	"bronze_foundry": {"drawing": "forge", "roof": ROOF_TILE, "wall": WALL_STONE},
 	"stoneworks": {"drawing": "stone_shed", "roof": ROOF_SLATE, "wall": WALL_STONE},
 	"limeworks": {"drawing": "lime_kiln", "roof": ROOF_TIMBER, "wall": WALL_STONE},
 	# URB1a: a timber-lined well with its windlass roof (stone-lined walls under stone).
 	"well": {"drawing": "well", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
-	# POL1b: a long timber hall; the storehouse's drawing until the hall has one of its own.
-	"meeting_hall": {"drawing": "storehouse", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
+	# POL1b: a long timber hall.
+	"meeting_hall": {"drawing": "hall", "roof": ROOF_THATCH, "wall": WALL_TIMBER},
 }
 
 const TIER0_DRAWINGS: Dictionary = {
@@ -77,7 +75,7 @@ static func get_profile(building_type: String) -> Dictionary:
 	profile["type"] = building_type
 	profile["rough"] = BuildingTiers.is_tier0(building_type)
 	if profile["rough"]:
-		profile["drawing"] = TIER0_DRAWINGS.get(building_type, profile["drawing"])
+		profile["drawing"] = TIER0_DRAWINGS.get(building_type, building_type if TownHandWorkPainter.DRAWN.has(building_type) else profile["drawing"])
 		profile["roof"] = (profile["roof"] as Color).lerp(TIER0_EARTH_COLOR, TIER0_WASH)
 		profile["wall"] = (profile["wall"] as Color).lerp(TIER0_EARTH_COLOR, TIER0_WASH)
 	return profile
