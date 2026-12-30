@@ -146,6 +146,7 @@ func set_city(town: City) -> void:
 	ground_paths_version = town.logistics.paths_version if town != null else -1
 	land_version = town.woodland.land_version if town != null else -1
 	tilled_version = town.farmland.land_version if town != null else -1
+	land_season = get_land_season()
 	camp_spot_signature = -1
 	for layer: TownMapLayer in layers:
 		layer.rebuild()
@@ -203,6 +204,10 @@ static func get_homes(town: City) -> Dictionary:
 			homes[town.buildings[index].id] = household
 	return homes
 
+# The season the wild land shows, which in a warm country is always summer.
+func get_land_season() -> int:
+	return TownNaturePainter.season_of(city.get_season_index(), climate) if city != null else TownNaturePainter.SUMMER
+
 func compute_development_signature() -> int:
 	# Fields and gardens turn with the season, and a home with its family's fortunes.
 	var parts: Array = [city.buildings.size(), city.get_season_index()]
@@ -228,7 +233,9 @@ func construction_signature() -> Array:
 func refresh_development() -> void:
 	if city == null or map_size == Vector2i.ZERO:
 		return
-	var trees_changed: bool = city.woodland.land_version != land_version
+	var turned: bool = get_land_season() != land_season
+	land_season = get_land_season()
+	var trees_changed: bool = turned or city.woodland.land_version != land_version
 	var ground_changed: bool = trees_changed or city.construction.roads_version != ground_roads_version or city.logistics.paths_version != ground_paths_version or city.farmland.land_version != tilled_version
 	if ground_changed:
 		ground_roads_version = city.construction.roads_version
@@ -237,7 +244,7 @@ func refresh_development() -> void:
 		tilled_version = city.farmland.land_version
 		redraw_soon(ground_layer.rebuild)
 	if trees_changed:
-		redraw_soon(feature_layer.queue_redraw)
+		redraw_soon(feature_layer.refresh_woods)
 	var signature: int = compute_development_signature()
 	if signature == development_signature:
 		if ground_changed:
@@ -253,6 +260,7 @@ func refresh_development() -> void:
 
 # What stands where, which is all the grass and stones care about; the rest of the signature changes with every plank.
 var standing_signature: int = 0
+var land_season: int = TownNaturePainter.SUMMER
 
 func compute_standing_signature() -> int:
 	var parts: Array = [camped_households(city).size(), city.logistics.stockpile_tile]

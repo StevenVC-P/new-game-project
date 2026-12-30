@@ -572,7 +572,7 @@ func stand_trees() -> void:
 			if value & ROUGH != 0:
 				if is_taken_near(point):
 					flags[i] = value & ~ROUGH
-				else:
+				elif TownNaturePainter.blocks_at(Vector2i(hx, hy)) > 0:
 					stand(CELL_BOULDER + int(LandscapePainter.hash01(hx, hy, 91) * (BOULDER_VARIANTS - 0.01)), Vector2(origin.x + x + 0.2 + LandscapePainter.hash01(hx, hy, 61) * 0.6, origin.y + y + 0.25 + LandscapePainter.hash01(hx, hy, 71) * 0.55), SPAN_BOULDER * lerpf(0.7, 1.2, LandscapePainter.hash01(hx, hy, 81)))
 				continue
 			if is_felled(point, i):
@@ -635,7 +635,7 @@ func make_masks() -> void:
 	for i: int in count:
 		c[i * 4 + 1] = int(clampf(depth[i] / TownGroundLayer.DEPTH_TILES, 0.0, 1.0) * 255.0)
 		c[i * 4 + 2] = int(clampf(height[i], 0.0, 1.0) * 255.0)
-		c[i * 4 + 3] = 255
+		c[i * 4 + 3] = 255 if flags[i] & ROUGH != 0 else 0
 	var path: PackedByteArray = PackedByteArray()
 	path.resize(trodden.size() * 4)
 	for i: int in trodden.size():

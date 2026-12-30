@@ -79,7 +79,7 @@ func run() -> void:
 		once["the frame after"] = maxf(float(once.get("the frame after", 0.0)), float(Time.get_ticks_usec() - from) / 1000.0)
 		# And each sheet of the map drawn again alone.
 		var map: TownMapView = main.town_map_view
-		for sheet: Array in [["ground", map.ground_layer.rebuild], ["trees", map.feature_layer.queue_redraw], ["shrubs", map.feature_layer.shrub_canvas.queue_redraw], ["flowers", map.feature_layer.flower_canvas.queue_redraw], ["buildings", map.structure_layer.rebuild], ["marks", map.overlay_layer.rebuild]]:
+		for sheet: Array in [["ground", map.ground_layer.rebuild], ["trees", map.feature_layer.rebuild], ["shrubs", map.feature_layer.shrub_canvas.queue_redraw], ["flowers", map.feature_layer.flower_canvas.queue_redraw], ["buildings", map.structure_layer.rebuild], ["marks", map.overlay_layer.rebuild]]:
 			for _frame in range(12):
 				await process_frame
 			(sheet[1] as Callable).call()
