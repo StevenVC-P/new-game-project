@@ -169,6 +169,7 @@ Spears, swords, shields and arrows can be made at a baseline workshop. The watch
 ## How it behaves
 
 - **The level is the limit.** Hand work is free. A workshop is the upgrade the game already had. Specialising costs 16 wood and 3 tools, and needs a town of six homes and a family that knows its trade.
+- **Each step can be seen on the map.** Hand work, workshop and each of the 76 specialised buildings have drawings of their own (`docs/media/town/trade_steps.png`; `docs/TOWN_MAP.md`).
 - **Specialising gives something up.** A specialised building makes its own goods half as fast again as a workshop, and some goods come from nowhere else. It keeps only its trade's hand-work goods and what it works its own from: a cooperage still saws planks, but makes no furniture. It doesn't change again.
 - **The family chooses what to become,** by what the town lacks, what it already makes well, its values, and how many others here do the same.
 - **Tools matter.** A workshop out of tools works by hand, and makes only hand work's goods.

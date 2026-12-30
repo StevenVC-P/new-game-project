@@ -5,9 +5,8 @@ extends RefCounted
 # which drawing it uses and its materials. TownBuildingPainter draws the profiles today; a
 # later sprite or texture renderer can take the same keys.
 #
-# Tier 0 hand work (hut, forager's garden, gatherer's camp, tool mender) has drawings of its
-# own, rougher than its tier 1 counterpart, and its materials are washed toward bare earth. Hand work
-# without a drawing yet (fish weir, snare line, grazing pen) uses its tier 1 drawing, washed the same.
+# Tier 0 hand work has drawings of its own, rougher than its tier 1 counterpart (TownHandWorkPainter), its materials washed
+# toward bare earth. A specialised workshop takes its look from LineSpecialties ("shop": TownTradePainter).
 
 const ROOF_THATCH: Color = RegionMapStyle.COLOR_ROOF_THATCH
 const ROOF_TIMBER: Color = RegionMapStyle.COLOR_ROOF_TIMBER
@@ -52,7 +51,7 @@ const PROFILES: Dictionary = {
 	# The product lines (ProductLines): each its own drawing, or the nearest one.
 	"joiner": {"drawing": "joiner", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
 	"tannery": {"drawing": "tannery", "roof": ROOF_TIMBER, "wall": WALL_TIMBER},
-	"miller": {"drawing": "mill", "roof": ROOF_TIMBER, "wall": WALL_STONE},
+	"miller": {"drawing": "post_mill", "roof": ROOF_TIMBER, "wall": WALL_STONE},
 	"coal_mine": {"drawing": "coal_mine", "roof": ROOF_TIMBER, "wall": WALL_STONE},
 	"bronze_foundry": {"drawing": "forge", "roof": ROOF_TILE, "wall": WALL_STONE},
 	"stoneworks": {"drawing": "stone_shed", "roof": ROOF_SLATE, "wall": WALL_STONE},
@@ -76,7 +75,7 @@ static func get_profile(building_type: String) -> Dictionary:
 	profile["type"] = building_type
 	profile["rough"] = BuildingTiers.is_tier0(building_type)
 	if profile["rough"]:
-		profile["drawing"] = TIER0_DRAWINGS.get(building_type, profile["drawing"])
+		profile["drawing"] = TIER0_DRAWINGS.get(building_type, building_type if TownHandWorkPainter.DRAWN.has(building_type) else profile["drawing"])
 		profile["roof"] = (profile["roof"] as Color).lerp(TIER0_EARTH_COLOR, TIER0_WASH)
 		profile["wall"] = (profile["wall"] as Color).lerp(TIER0_EARTH_COLOR, TIER0_WASH)
 	return profile

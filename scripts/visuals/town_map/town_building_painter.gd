@@ -118,8 +118,14 @@ static func draw(c: CanvasItem, rect: Rect2, profile: Dictionary, given: Diction
 			draw_fold(c, rect, state, roof, wall)
 		"well":
 			draw_well(c, rect, state, roof, wall)
-		_:
+		"post_mill":
+			draw_post_mill(c, rect, state, roof, wall)
+		"shop":
+			TownTradePainter.draw(c, rect, state, roof, wall, str(profile["specialty"]))
+		"house":
 			draw_house(c, rect, state, roof, wall)
+		var hand_work:
+			TownHandWorkPainter.draw(c, rect, state, hand_work)
 
 # A point of a drawing, and a building's ground plan, on a plot of 24 by 24.
 static func spot(r: Rect2, x: float, y: float) -> Vector2:
@@ -410,6 +416,8 @@ static func get_crop(state: Dictionary, chance: float) -> Color:
 	if not is_working(state):
 		# Weeds come up where no one ploughs.
 		return RegionMapStyle.COLOR_FIELD_FALLOW.lerp(Color(0.48, 0.50, 0.28), 0.25 + chance * 0.4)
+	if state.has("crop") and get_season(state) == SUMMER:
+		return (state["crop"] as Color).darkened(chance * 0.08)
 	match get_season(state):
 		SPRING:
 			return EARTH.lightened(0.08).lerp(LEAF[SPRING], 0.12 + chance * 0.4)
@@ -682,22 +690,37 @@ static func draw_mill(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, w
 	TownInk.shape(c, TownInk.quad(plan(r, 9.6, 16.8, 2.8, 4.2)), TownMapStyle.COLOR_DOOR, w * 0.7)
 	TownInk.shape(c, TownInk.quad(plan(r, 10.2, 10.6, 1.6, 1.8)), TownMapStyle.COLOR_WINDOW, w * 0.6)
 	cone(c, spot(r, 11.0, 5.2), Vector2(4.6, 1.7) * u, 4.4 * u, roof, state)
-	var hub: Vector2 = spot(r, 11.0, 5.6)
+	sails(c, spot(r, 11.0, 5.6), u, 9.4, state)
+	sacks(c, spot(r, 18.4, 21.0), u, w)
+
+static func sails(c: CanvasItem, hub: Vector2, u: float, reach: float, state: Dictionary) -> void:
+	var w: float = TownInk.get_width(state)
 	var turn: float = 0.35 + float(state.get("variant", 0.5))
 	for sail: int in 4:
 		var out: Vector2 = Vector2.from_angle(turn + PI * 0.5 * sail)
 		var side: Vector2 = Vector2(-out.y, out.x)
-		var cloth: PackedVector2Array = PackedVector2Array([hub + out * 2.0 * u, hub + out * 9.4 * u, hub + (out * 9.4 + side * 2.2) * u, hub + (out * 2.0 + side * 2.2) * u])
+		var cloth: PackedVector2Array = PackedVector2Array([hub + out * 2.0 * u, hub + out * reach * u, hub + (out * reach + side * 2.2) * u, hub + (out * 2.0 + side * 2.2) * u])
 		if is_working(state):
 			RegionMapLayer.draw_convex(c, cloth, Color(0.93, 0.89, 0.78, 0.92))
 		var laths: PackedVector2Array = PackedVector2Array()
 		for lath: int in 5:
-			laths.append_array([hub + out * (2.0 + lath * 1.85) * u, hub + (out * (2.0 + lath * 1.85) + side * 2.2) * u])
+			laths.append_array([hub + out * (2.0 + lath * (reach - 2.0) / 4.0) * u, hub + (out * (2.0 + lath * (reach - 2.0) / 4.0) + side * 2.2) * u])
 		TownInk.strokes(c, laths, Color(TownMapStyle.COLOR_TIMBER_DARK, 0.8), 0.24)
 		TownInk.outline(c, cloth, w * 0.7)
-		c.draw_line(hub, hub + out * 9.6 * u, TownMapStyle.COLOR_TIMBER_DARK, 0.6)
+		c.draw_line(hub, hub + out * reach * 1.02 * u, TownMapStyle.COLOR_TIMBER_DARK, 0.6)
 	TownInk.disc(c, hub, Vector2(0.9, 0.9) * u, TownMapStyle.COLOR_TIMBER, w)
-	sacks(c, spot(r, 18.4, 21.0), u, w)
+
+# A post mill: a small timber mill turned to the wind on its trestle, what a town builds before it can raise a stone tower.
+static func draw_post_mill(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:
+	var u: float = unit(r)
+	var w: float = TownInk.get_width(state)
+	yard(c, r, state)
+	RegionMapLayer.draw_convex(c, PackedVector2Array([spot(r, 6.0, 20.0), spot(r, 15.0, 17.6), spot(r, 21.0, 19.0), spot(r, 20.6, 21.4), spot(r, 11.0, 22.0)]), SHADOW)
+	TownInk.strokes(c, PackedVector2Array([spot(r, 5.6, 20.6), spot(r, 10.6, 14.0), spot(r, 16.4, 20.6), spot(r, 11.4, 14.0), spot(r, 11.0, 20.0), spot(r, 11.0, 13.0), spot(r, 5.2, 20.2), spot(r, 16.8, 20.2)]), TownMapStyle.COLOR_TIMBER_DARK, 0.9)
+	TownInk.raise(c, plan(r, 7.4, 11.0, 7.2, 5.0), roof, TownMapStyle.COLOR_LOG_END.darkened(0.1), state.merged({"material": "timber"}, true), {"height": 7.0 * u, "rise": 2.8 * u, "over": 0.6 * u, "front": true, "windows": [0.5]})
+	TownInk.strokes(c, PackedVector2Array([spot(r, 14.4, 15.6), spot(r, 19.6, 20.8)]), TownMapStyle.COLOR_TIMBER, 0.6)
+	sails(c, spot(r, 11.0, 8.4), u, 7.4, state)
+	sacks(c, spot(r, 18.6, 21.4), u, w)
 
 static func sacks(c: CanvasItem, foot: Vector2, u: float, w: float) -> void:
 	for index: int in 3:

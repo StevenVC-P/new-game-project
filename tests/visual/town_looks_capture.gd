@@ -47,6 +47,39 @@ class Young extends Node2D:
 		TownConstructionPainter.stockpile(self, Rect2(Vector2(110.0, 120.0), Vector2.ONE * tile * 2.0), 2)
 		spent_usec = Time.get_ticks_usec() - began
 
+# A trade at each step: hand work, the workshop, and everything it can become.
+class Steps extends Node2D:
+	var trades: Array = []
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, 2000, 2000), Color(0.36, 0.52, 0.26))
+		var state: Dictionary = {"variant": 0.3, "lod": 2, "weathered": 0.0, "idle": false, "season": 1}
+		var y: float = 8.0
+		for trade: String in trades:
+			var size: Vector2 = Vector2.ONE * TownMapStyle.TILE * 2.0
+			var x: float = 6.0
+			for hand: String in BuildingTiers.TIER0_TO_TIER1:
+				if BuildingTiers.TIER0_TO_TIER1[hand] == trade:
+					show_one(Vector2(x, y), size, BuildingVisuals.get_profile(hand), hand, state)
+			x += 31.0
+			show_one(Vector2(x, y), size, BuildingVisuals.get_profile(trade), trade, state)
+			x += 34.0
+			for specialty: String in LineSpecialties.get_all(trade):
+				if x > 400.0:
+					x = 71.0
+					y += 38.0
+				var profile: Dictionary = BuildingVisuals.get_profile(trade)
+				profile.merge(LineSpecialties.get_entry(trade, specialty)["look"], true)
+				profile["specialty"] = specialty
+				show_one(Vector2(x, y), size, profile, specialty, state)
+				x += 30.0
+			y += 38.0
+
+	func show_one(at: Vector2, size: Vector2, profile: Dictionary, label: String, state: Dictionary) -> void:
+		TownBuildingPainter.draw(self, Rect2(at, size), profile, state)
+		draw_set_transform(at + Vector2(0.0, size.y + 5.0), 0.0, Vector2.ONE * 0.25)
+		draw_string(ThemeDB.fallback_font, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		draw_set_transform(Vector2.ZERO)
+
 func _init() -> void:
 	call_deferred("run")
 
@@ -98,6 +131,15 @@ func run() -> void:
 	young.scale = Vector2(5.0, 5.0)
 	above.add_child(young)
 	await shot("young")
+	young.queue_free()
+	var trades: Array = LineSpecialties.BY_TRADE.keys()
+	for page: int in ceili(trades.size() / 4.0):
+		var steps: Steps = Steps.new()
+		steps.trades = trades.slice(page * 4, page * 4 + 4)
+		steps.scale = Vector2(4.6, 4.6)
+		above.add_child(steps)
+		await shot("steps_%d" % page)
+		steps.queue_free()
 	quit()
 
 # What the look costs: the work of drawing every building again, and what the card then has to draw each frame.
