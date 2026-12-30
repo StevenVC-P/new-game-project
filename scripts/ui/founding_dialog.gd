@@ -197,22 +197,20 @@ func draw_site(canvas: CanvasItem, x: float, y: float, width: float, bottom: flo
 			y = UiKit.draw_fact(canvas, fact["icon"], fact["label"], fact["value"], x, y, width, 124.0, UiKit.INK if fact["good"] else VisualStyle.COLOR_WARNING)
 	fold(canvas, "Full land survey", SURVEY, x, bottom - 28.0)
 
-# What the land gives, a line each: {"icon", "label", "value", "good"}.
+# What the land gives, a line each: {"icon", "label", "value", "good"}. Food is told in people fed, the same for fields and
+# for the wild, so it can be set against the founders and the town to come. Families at work read as families fed (owner,
+# 2026-12-30).
 static func get_site_facts(assessment: Dictionary, lines: Array) -> Array[Dictionary]:
 	var facts: Array[Dictionary] = []
 	var room: int = int(assessment["fields_room"])
 	var needed: int = int(assessment["farms_needed"])
-	facts.append({"icon": "field", "label": "Farmland", "value": "The founders need %d fields; there is room for %s" % [needed, "none" if room == 0 else "about %d" % room], "good": room >= needed})
+	facts.append({"icon": "field", "label": "Farmland", "value": "No room for a field; the founders need %d" % needed if room == 0 else "Enough for about %d people (%d field%s; you need %d)" % [roundi(float(assessment["field_people"])), room, "" if room == 1 else "s", needed], "good": room >= needed})
 	var years: float = float(assessment["fuel_years"])
-	facts.append({"icon": "logs", "label": "Firewood", "value": "Mild winters: hearths need none" if years < 0.0 else "%s in the woods by the heart" % UiKit.capital(SiteSurvey._years(years)), "good": years < 0.0 or years >= SiteSurvey.FUEL_SHORT_YEARS})
+	facts.append({"icon": "logs", "label": "Firewood", "value": "Mild winters: hearths need none" if years < 0.0 else "%s at your size, in the woods nearby" % UiKit.capital(SiteSurvey._years(years)), "good": years < 0.0 or years >= SiteSurvey.FUEL_SHORT_YEARS})
 	var far: bool = SiteSurvey.is_water_far(assessment)
 	facts.append({"icon": "well", "label": "Drinking water", "value": "A long walk, until a well is dug" if far else "By the heart of the town", "good": not far})
-	var wild: Array[String] = []
-	if int(assessment["fishers"]) > 0:
-		wild.append("fishing for %d" % int(assessment["fishers"]))
-	if int(assessment["hunters"]) > 0:
-		wild.append("hunting for %d" % int(assessment["hunters"]))
-	facts.append({"icon": "fish", "label": "Fish and game", "value": "%s %s" % [UiKit.capital(" and ".join(wild)), "families" if wild.size() > 1 or not wild[0].ends_with(" 1") else "family"] if not wild.is_empty() else "None near the heart", "good": true})
+	var wild: int = roundi(float(assessment["fish_people"]) + float(assessment["game_people"]))
+	facts.append({"icon": "fish", "label": wild_name(assessment), "value": "Enough for about %d people, year after year" % wild if wild > 0 else "Too little near the heart to live on", "good": true})
 	var stuff: Array[String] = []
 	for kind: String in ["stone", "limestone", "clay"]:
 		if int(assessment[kind + "_tiles"]) > 0:
@@ -225,15 +223,20 @@ static func get_site_facts(assessment: Dictionary, lines: Array) -> Array[Dictio
 			break
 	return facts
 
+static func wild_name(assessment: Dictionary) -> String:
+	if int(assessment["fishers"]) > 0 and int(assessment["hunters"]) == 0:
+		return "Fish"
+	return "Game" if int(assessment["hunters"]) > 0 and int(assessment["fishers"]) == 0 else "Fish and game"
+
 # What the wagons carry, and the whole store of the first morning: what every founding brings, the wagons and what
 # this company brings more or less of.
 func draw_load(canvas: CanvasItem, x: float, y: float, width: float, founders: Array) -> void:
 	UiKit.draw_rule(canvas, x, y, width)
-	y = heading(canvas, "What the wagons carry", x, y + 8.0)
+	y = heading(canvas, "What the wagons add", x, y + 8.0)
 	var wide: float = (width - 10.0 * (FoundingLoad.ORDER.size() - 1)) / FoundingLoad.ORDER.size()
 	for i: int in range(FoundingLoad.ORDER.size()):
 		var load_id: String = FoundingLoad.ORDER[i]
-		button(canvas, str(FoundingLoad.NAMES[load_id]), Rect2(x + i * (wide + 10.0), y, wide, 52.0), {"action": "choose_wagon_load", "load": load_id}, UiKit.CHOICE, {"icon": LOAD_ICONS[load_id], "chosen": load_id == wagon_load, "note": describe_goods(FoundingLoad.get_goods(load_id)), "size": 16})
+		button(canvas, str(FoundingLoad.NAMES[load_id]), Rect2(x + i * (wide + 10.0), y, wide, 52.0), {"action": "choose_wagon_load", "load": load_id}, UiKit.CHOICE, {"icon": LOAD_ICONS[load_id], "chosen": load_id == wagon_load, "note": describe_goods(FoundingLoad.get_goods(load_id), "+"), "size": 16})
 	y += 59.0
 	var store: Dictionary = FoundingLoad.get_first_store(wagon_load, company)
 	var people: int = 0
@@ -246,7 +249,7 @@ func draw_load(canvas: CanvasItem, x: float, y: float, width: float, founders: A
 	var at: float = x + UiKit.width_of(font, "In store on the first morning:", 15) + 10.0
 	canvas.draw_string(font, Vector2(at, y + 15.0), parts, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, UiKit.INK)
 	at += UiKit.width_of(font, parts, 17) + 14.0
-	canvas.draw_string(UiKit.body_font(), Vector2(at, y + 15.0), "everything counted. The food lasts %d people about %d days." % [people, days], HORIZONTAL_ALIGNMENT_LEFT, x + width - at, 13, UiKit.INK_SOFT)
+	canvas.draw_string(UiKit.body_font(), Vector2(at, y + 15.0), "their own and the wagons'. The food lasts %d people about %d days." % [people, days], HORIZONTAL_ALIGNMENT_LEFT, x + width - at, 13, UiKit.INK_SOFT)
 
 # --- The second page ------------------------------------------------------------------------------------------
 
@@ -412,17 +415,14 @@ static func describe_skills(founders: Array) -> String:
 		parts.append("%s (%d)" % [name, counts[name]])
 	return UiKit.capital(", ".join(parts))
 
+# All the families bring themselves, so that with the wagons it adds up to the first morning's store (owner, 2026-12-30).
 func describe_carries() -> String:
-	var parts: Array[String] = []
-	var carries: Dictionary = FoundingCompany.get_carries(company)
-	for good: String in carries:
-		parts.append("%s%d %s" % ["+" if int(carries[good]) > 0 else "−", absi(int(carries[good])), good])
-	return "%s against other companies" % ", ".join(parts) if not parts.is_empty() else "No more or less than other companies"
+	return describe_goods(FoundingLoad.get_first_store(FoundingLoad.NONE, company))
 
-static func describe_goods(goods: Dictionary) -> String:
+static func describe_goods(goods: Dictionary, sign: String = "") -> String:
 	var parts: Array[String] = []
 	for good: String in goods:
-		parts.append("%d %s" % [int(goods[good]), good])
+		parts.append("%s%d %s" % [sign, int(goods[good]), good])
 	return ", ".join(parts)
 
 static func count_prepared(trades: Dictionary) -> int:

@@ -208,6 +208,10 @@ static func get_assessment(local_map: Array, profile: SettlementSiteProfile, cli
 	var hunters: int = woods_near / EconomyBalance.HUNTER_FULL_WOODS_TILES
 	var people_fed_near: float = fed * (fields_room * EconomyBalance.FARM_FOOD_PER_DAY + fishers * EconomyBalance.FISHER_FOOD_PER_DAY + hunters * EconomyBalance.HUNTER_FOOD_PER_DAY)
 
+	# What the wild feeds for good. The first years give nearly twice this, while the stocks are still full.
+	var fish_people: float = fed * fishers * EconomyBalance.FISHER_FOOD_PER_DAY * TownLand.get_lasting_stock(EconomyBalance.FISH_GROWTH_PER_YEAR)
+	var game_people: float = fed * hunters * EconomyBalance.HUNTER_FOOD_PER_DAY * TownLand.get_lasting_stock(EconomyBalance.GAME_GROWTH_PER_YEAR)
+
 	var assessment: Dictionary = {
 		"people": people,
 		"family_size": family_size,
@@ -224,10 +228,11 @@ static func get_assessment(local_map: Array, profile: SettlementSiteProfile, cli
 		"water_near": water_near,
 		"drinking_near": drinking_near,
 		"fishers": fishers,
-		"fisher_families": EconomyBalance.FISHER_FOOD_PER_DAY * fed / family_size,
+		"fish_people": fish_people,
 		"woods_near": woods_near,
 		"hunters": hunters,
-		"hunter_families": EconomyBalance.HUNTER_FOOD_PER_DAY * fed / family_size,
+		"game_people": game_people,
+		"field_people": fed * fields_room * EconomyBalance.FARM_FOOD_PER_DAY,
 		"people_fed_near": people_fed_near,
 		"pasture_near": pasture_near,
 		"folds": pasture_near / EconomyBalance.HERDER_FULL_PASTURE_TILES,
@@ -362,13 +367,13 @@ static func _wild_food_text(assessment: Dictionary) -> String:
 	var fishers: int = int(assessment["fishers"])
 	var hunters: int = int(assessment["hunters"])
 	if fishers > 0:
-		parts.append("fishing water by the heart for up to %d fisher%s, each feeding %s" % [fishers, "" if fishers == 1 else "s", _families(float(assessment["fisher_families"]))])
+		parts.append("fishing water by the heart for up to %d fisher%s, enough for about %d people year after year" % [fishers, "" if fishers == 1 else "s", roundi(float(assessment["fish_people"]))])
 	elif int(assessment["water_near"]) > 0:
 		parts.append("a little water by the heart, short of a fisher's full catch")
 	elif int(assessment["water_tiles"]) > 0:
 		parts.append("fishing water only farther than %d tiles from the heart" % int(NEAR_HEART_TILES))
 	if hunters > 0:
-		parts.append("game near the heart for up to %d hunter%s, each feeding %s" % [hunters, "" if hunters == 1 else "s", _families(float(assessment["hunter_families"]))])
+		parts.append("game near the heart for up to %d hunter%s, enough for about %d people year after year" % [hunters, "" if hunters == 1 else "s", roundi(float(assessment["game_people"]))])
 	elif int(assessment["woods_tiles"]) >= EconomyBalance.HUNTER_FULL_WOODS_TILES:
 		parts.append("game only farther out")
 	if parts.is_empty():

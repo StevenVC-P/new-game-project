@@ -24,6 +24,7 @@ func run_all() -> void:
 	test_the_coldness_is_the_fuel_rule()
 	test_a_cold_wooded_site()
 	test_a_warm_open_site()
+	test_the_wild_feeds_what_it_says()
 	test_the_comparison_signs()
 	test_the_survey_reads_only()
 	test_a_generated_site()
@@ -132,7 +133,7 @@ func test_a_warm_open_site() -> void:
 	var text: String = "\n".join(SiteSurvey.get_meaning_lines(b))
 	print(text)
 	_check(text.contains("Mild winters: hearths need no firewood, and no woods stand near the heart."), "the fuel line says no hearth wood")
-	_check(text.contains("Fishing water by the heart for up to 2 fishers, each feeding about two families"), "fishing water: a fisher feeds two families")
+	_check(text.contains("Fishing water by the heart for up to 2 fishers, enough for about 8 people year after year"), "fishing water: people fed for good")
 	_check(text.contains("quarries and stone homes") and text.contains("lime from the limestone") and text.contains("bricks from the clay"), "stone, lime and clay invite their work")
 	_check(not text.contains("No stone") and not text.contains("No clay"), "nothing it holds is called lacking")
 	_check(text.contains("No early hardship stands out"), "the hardship line says none stands out")
@@ -147,6 +148,20 @@ func test_a_warm_open_site() -> void:
 	var far: Dictionary = SiteSurvey.get_assessment(far_water, null, climate(0.8), PEOPLE)
 	_check(int(far["water_near"]) == 0 and int(far["water_tiles"]) == 36, "corner water is on the land but not near the heart")
 	_check("\n".join(SiteSurvey.get_meaning_lines(far)).contains("Fishing water only farther than 12 tiles from the heart."), "far water is named as farther out")
+
+# The people the survey says fish and game feed for good, against forty years of the rules themselves: a fisher and a hunter
+# with a full reach each, every catch out of the stock and the stock growing back by the day.
+func test_the_wild_feeds_what_it_says() -> void:
+	for kind: Array in [[EconomyBalance.FISH_GROWTH_PER_YEAR, EconomyBalance.FISHER_FOOD_PER_DAY, EconomyBalance.FISH_STOCK_PER_WATER_TILE * EconomyBalance.FISHER_FULL_WATER_TILES], [EconomyBalance.GAME_GROWTH_PER_YEAR, EconomyBalance.HUNTER_FOOD_PER_DAY, EconomyBalance.GAME_STOCK_PER_WOODS_TILE * EconomyBalance.HUNTER_FULL_WOODS_TILES]]:
+		var stock: float = 1.0
+		for day: int in range(40 * 360):
+			stock = TownLand.regrow(stock - float(kind[1]) * stock / float(kind[2]), kind[0])
+		_check(absf(stock - TownLand.get_lasting_stock(kind[0])) < 0.01, "the stock settles where the survey reckons (%.3f, reckoned %.3f)" % [stock, TownLand.get_lasting_stock(kind[0])])
+	# The site of the owner's question: water for one fisher and woods for six hunters.
+	var site: Dictionary = {"fields_room": 15, "field_people": 120.0, "farms_needed": 3, "fuel_years": 321.0, "timber_near": 100000, "water_near": 12, "water_tiles": 12, "drinking_near": 3, "people": 18, "fishers": 1, "hunters": 6, "fish_people": 4.2, "game_people": 23.0, "stone_tiles": 0, "limestone_tiles": 0, "clay_tiles": 0}
+	var rows: String = "\n".join(FoundingDialog.get_site_facts(site, []).map(func(fact: Dictionary) -> String: return str(fact["label"]) + ": " + str(fact["value"])))
+	_check(rows.contains("Fish and game: Enough for about 27 people, year after year"), "the window tells wild food in people fed, not families at work: %s" % rows)
+	_check(rows.contains("Farmland: Enough for about 120 people (15 fields; you need 3)"), "and fields in the same words")
 
 func test_the_comparison_signs() -> void:
 	var a: Dictionary = cold()
