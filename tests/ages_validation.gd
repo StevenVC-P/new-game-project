@@ -80,7 +80,7 @@ func check_older_games() -> void:
 	var plain: Dictionary = tell(world, 90, {})
 	var later: Dictionary = tell(world, 90, {WorldAges.SINCE: 90})
 	check(not plain.has("ages") and later.has("ages"), "ages are there from the year they began")
-	check(get_people(plain) == get_people(later) and var_to_str(plain["owners"]) == var_to_str(later["owners"]), "and the years before are the same")
+	check(get_people(plain) == get_people(later) and var_to_str(plain["owners"]) == var_to_str(later["owners"]) and var_to_str(plain["log"]) == var_to_str(later["log"]), "and the years before are the same")
 	check(get_people(tell(world, 90, {WorldAges.SINCE: 0})) != get_people(plain), "afterwards they move the world")
 
 static func get_people(state: Dictionary) -> Array:
@@ -198,5 +198,49 @@ func check_a_town_in_it() -> void:
 	check(front.has(WorldAges.SINCE) and (front[WorldAges.TAUGHT] as Dictionary).size() >= 10, "what it knows is written down each year (%d)" % (front.get(WorldAges.TAUGHT, {}) as Dictionary).size())
 	var crown: Dictionary = TownAges.get_state(city)["crown"]
 	check(not crown.is_empty() and bool(crown["own"]) and crown["name"] == world.get_kingdom(home.kingdom_id).name, "it hears how its crown stands: %s" % " / ".join(TownAges.get_card(city)["lines"]))
+	check_later_start(city)
+	check_namesakes(city)
 	var restored: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
-	check(var_to_str(TownAges.get_state(restored)) == var_to_str(TownAges.get_state(city)) and var_to_str(restored.defense.front) == var_to_str(front), "it saves whole")
+	check(var_to_str(TownAges.get_state(restored)) == var_to_str(TownAges.get_state(city)) and var_to_str(restored.defense.front) == var_to_str(city.defense.front), "it saves whole")
+	# Played on from the save, with nothing kept of the world's told years.
+	restored.set_meta(TownAges.PART, true)
+	WorldTowns.turn_on(restored)
+	restored.defense.battles = true
+	var ends: Array[String] = []
+	for one: City in [city, restored]:
+		WorldWars.forget()
+		var place: Array[Dictionary] = [{"city": one, "position": home.position, "region": home.region_id}]
+		for month: int in range(1, 25):
+			TownFront.advance_month(world, place, 12 + (month - 1) / 12, (month - 1) % 12 + 1)
+			TownAges.advance_month(one)
+			one.defense.front["siege"] = {}
+			one.defense.front["envoy"] = {}
+		ends.append(var_to_str([TownAges.get_state(one), one.defense.front[WorldAges.TAUGHT], TownFront.get_owners(world, place, 14)["ages"]]))
+	check(ends[0] == ends[1], "and goes on the same from the save")
+
+# A game that first meets ages in the middle of a year has already fought some of its wars without them.
+func check_later_start(city: City) -> void:
+	var front: Dictionary = city.defense.front.duplicate(true)
+	for month: int in [1, 8]:
+		city.defense.front.erase(WorldAges.SINCE)
+		TownAges.note(city, 40, month)
+		check(int(city.defense.front[WorldAges.SINCE]) == (40 if month == 1 else 41), "met in month %d, ages count from year %d" % [month, city.defense.front[WorldAges.SINCE]])
+	city.defense.front = front
+
+# Two towns the player has given one name both count.
+func check_namesakes(city: City) -> void:
+	var other: City = town()
+	other.name = city.name
+	other.nation = city.nation
+	other.global_site = city.global_site + Vector2i(5, 0)
+	years_on(other, 1)
+	other.defense.front = {"year": 60, "region": 1, "from": 0}
+	var front: Dictionary = city.defense.front.duplicate(true)
+	var facts: Dictionary = {}
+	for one: City in [city, other]:
+		TownAges.note(one, 60, 1)
+		TownAges.add_taught(facts, one.defense.front)
+	check((facts[WorldAges.TAUGHT] as Dictionary).keys().filter(func(key: String) -> bool: return key.begins_with("60:")).size() == 2, "two towns of one name both count")
+	other.remove_meta(TownAges.PART)
+	check(not TownFront.get_part(other).has(WorldAges.TAUGHT), "and a town with the part left out tells nothing")
+	city.defense.front = front

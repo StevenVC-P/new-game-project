@@ -46,3 +46,16 @@ Shown in Community ("How far the town has come"), on the world map for each crow
 - **Small effects.** A crown at the very top fights about a third harder and feeds about 5% more. A town's crafts gain at most 13%. Ages should say who a people are, and not decide every war.
 - **Ages and chapters are two things.** A kingdom's age says how far it has come. What a town remembers ("in the time of the herds") is its own, and isn't built.
 - **Older games keep their history.** Ages begin to move the world in the year a game first meets them.
+
+## Seen in play by script
+
+The world alone, three worlds over 300 years (`tests/sim/world_ages_watch.gd`), before the player's towns could teach:
+- 7 to 13 turns of an age in each world, among six to eight crowns, and two ages lost. Every way led somewhere. In world 61 Alderland reached the age of castles in its 211th year, and Tamorne the age of merchants in its 123rd.
+- People at the end, with ages and without: 946,552 and 928,061 (world 61), 1,025,756 and 1,007,219 (286). Land changed hands 103 times and 104 (61), and never in 286.
+- 300 years take about 2.2 seconds to work out, against 1.2 without. A year is gone on from the last one, so this is met only on loading.
+
+A player's towns, by the campaign script:
+- **A trading realm under a crown** (world 61, 31 years; the last six at today's pace). Its two busiest towns, of 1,285 and 922 people, came into the age of fairs around the 26th and 29th years, each with a named family before the rest. Its other towns and its crown had come to no age.
+- **A lone hamlet of about 100, of no crown** (world 50, 40 years). Its best craft family took it to seven tenths of the way to the age of workshops, and eight small towns learned from it. It had come less than halfway in trading, and hardly at all in arms or learning.
+
+Three worlds and two games show that it works, not that the numbers are right.

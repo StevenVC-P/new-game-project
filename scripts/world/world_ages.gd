@@ -18,7 +18,7 @@ extends RefCounted
 #
 # Not saved, as WorldTowns isn't: worked out by WorldWars.replay from the world and the facts the player's towns keep in
 # their front: "ages" (the year they began: before it nothing here moves the world, so an older game keeps its history) and
-# "taught" ({"year:kingdom (-1: none):town": {"people", "knows" {way: how far}, "houses" {way: name}, "met" [towns it dealt with]}}).
+# "taught" ({"year:kingdom (-1: none):town:place": {"people", "knows" {way: how far}, "houses" {way: name}, "met" [towns it dealt with]}}).
 # In the replay, on a town: "knows" {way: 0 to about 3.2}, "roots" (the same, over generations), "house" {"name", "way", "until", "strength"} "drums" (how lately it
 # knew war) and "shown" {way: {"town", "house", "until"}}, what it had from a town of the player's. On the state: "ages" {kingdom: {"knows", "rungs" {way: 0-3}, "way" ("" before its first age), "since", "by" {way: {"town", "house"}}}}.
 
@@ -219,7 +219,9 @@ static func reckon(world: WorldMapData, state: Dictionary, crowns: Dictionary, y
 		if int(town["empty"]) < 0 and not town.has("lived") and town.has("knows"):
 			add.call(int(crowns[id]), float(town["people"]), town["knows"], get_makers(town, year))
 	var taught: Dictionary = state["facts"].get(TAUGHT, {})
-	for key: String in taught:
+	var told: Array = taught.keys()
+	told.sort()
+	for key: String in told:
 		if int(key.get_slice(":", 0)) == year:
 			var makers: Dictionary = {}
 			for way: String in taught[key]["houses"]:
@@ -234,7 +236,8 @@ static func reckon(world: WorldMapData, state: Dictionary, crowns: Dictionary, y
 			age["knows"][way] = snappedf(float(sums[crown]["knows"][way]) / float(sums[crown]["people"]), 0.001)
 			var held: int = int(age["rungs"].get(way, 0))
 			age["rungs"][way] = get_rung(age["knows"][way], held)
-		turn_age(state, crown, age, year, starting or is_new)
+		# Nothing is told of the years before ages counted: an older game has already had their news.
+		turn_age(state, crown, age, year, starting or is_new or not is_felt(state, year))
 
 # The age is named for the way it is furthest in, and keeps its name until another way has gone a rung, or
 # AGE_APART, further.

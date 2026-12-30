@@ -141,13 +141,14 @@ static func get_dealt(city: City) -> float:
 # --- Between the town and the world (TownFront) --------------------------------------------------------------------------
 
 # As a year opens: from when ages count, and what the town brings its crown in this one. Written once a year, for the
-# world's history must come out the same each time it is told.
-static func note(city: City, year: int) -> void:
+# world's history must come out the same each time it is told: ages first count from a year none of whose wars are told yet,
+# and a town is known by its place too, for the player may give two the same name.
+static func note(city: City, year: int, month: int) -> void:
 	if not is_on(city):
 		return
 	var front: Dictionary = city.defense.front
 	if not front.has(WorldAges.SINCE):
-		front[WorldAges.SINCE] = year
+		front[WorldAges.SINCE] = year if month == 1 else year + 1
 	var crown: int = int(city.nation.get("id", -1))
 	var state: Dictionary = get_state(city)
 	var taught: Dictionary = front.get_or_add(WorldAges.TAUGHT, {})
@@ -159,7 +160,11 @@ static func note(city: City, year: int) -> void:
 		var by: Dictionary = (state["by"] as Dictionary).get(way, {})
 		if not by.is_empty():
 			part["houses"][way] = FamilyNames.pick(FamilyNames.LINEAGES, city, int(by["line"]), "lineage")
-	taught["%d:%d:%s" % [year, crown, city.name.replace(":", " ")]] = part
+	taught["%d:%d:%s:%d,%d" % [year, crown, get_told_name(city), city.global_site.x, city.global_site.y]] = part
+
+# Its name as the facts carry it, whose parts a colon keeps apart.
+static func get_told_name(city: City) -> String:
+	return city.name.replace(":", " ")
 
 # The world's towns it bought from or sold to, this year or last.
 static func get_met(city: City) -> Array:
@@ -197,7 +202,7 @@ static func hear(city: City, world: WorldMapData, state: Dictionary, position: V
 	own["learn"] = {}
 	for there: Dictionary in state["towns"].values():
 		for way: String in there.get("shown", {}):
-			if there["shown"][way]["town"] == city.name and int(there["shown"][way]["until"]) > int(city.defense.front["year"]):
+			if there["shown"][way]["town"] == get_told_name(city) and int(there["shown"][way]["until"]) > int(city.defense.front["year"]):
 				(own["learn"].get_or_add(way, []) as Array).append(there["name"])
 	var met_ids: Array = get_met(city)
 	for town: Dictionary in NationTrade.get_towns(city):
