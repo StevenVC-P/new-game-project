@@ -161,10 +161,10 @@ func test_secondary_work_comes_out_of_the_holding() -> void:
 	_check(is_equal_approx(whole - less, 0.2), "a fifth of its day to a garden is a fifth less at the toolmaker (%.2f -> %.2f)" % [whole, less])
 	family.secondary_share = 0.3
 	city.construction.spare_time_today[family.id] = 0.2
-	city.influence._secondary_today.clear()
+	city.influence.secondary_today.clear()
 	HouseholdEconomy.plan_day(city)
 	city.construction.spare_time_today[family.id] = 0.2
-	var share: float = float(city.influence._secondary_today.get(family.id, 0.0))
+	var share: float = float(city.influence.secondary_today.get(family.id, 0.0))
 	_check(share <= 1.0 - city.logistics.get_travel_share(shop) - 0.2 + 0.0001 and city.get_work_time_factor(shop) >= 0.0, "building and secondary work never take more than the day (%.2f)" % share)
 	# The garden: a hand-work day's food, for its share, by the season and the ground.
 	family.secondary_share = 0.2

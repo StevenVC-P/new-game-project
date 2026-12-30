@@ -1926,7 +1926,7 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 # to secondary work (HouseholdEconomy).
 func get_work_time_factor(building: Building) -> float:
 	var spare: float = float(construction.spare_time_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
-	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
+	var secondary: float = float(influence.secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
 	# The half day a family works for another's food (HiredHands).

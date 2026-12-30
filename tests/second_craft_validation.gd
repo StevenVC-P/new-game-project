@@ -137,10 +137,10 @@ func test_a_day() -> bool:
 	household.secondary_activity = "craft:candles"
 	household.secondary_share = 0.3
 	HouseholdEconomy.plan_day(city)
-	_check(is_equal_approx(city.get_work_time_factor(farm), before) and float(city.influence._craft_today.get(household.id, 0.0)) > 0.0, "a craft done in a family's ease takes nothing from its field")
+	_check(is_equal_approx(city.get_work_time_factor(farm), before) and float(city.influence.craft_today.get(household.id, 0.0)) > 0.0, "a craft done in a family's ease takes nothing from its field")
 	household.effort_stage = HouseholdEffort.DEDICATED
 	HouseholdEconomy.plan_day(city)
-	_check(float(city.influence._craft_today.get(household.id, 0.0)) == 0.0, "none on a day with no time to spare")
+	_check(float(city.influence.craft_today.get(household.id, 0.0)) == 0.0, "none on a day with no time to spare")
 	HouseholdEconomy.work_day(city)
 	_check(household.proficiency.has("farm"), "and it still learns its own work")
 	return true

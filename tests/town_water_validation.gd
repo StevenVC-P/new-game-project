@@ -209,14 +209,14 @@ func test_water_comes_first_and_stops_at_the_cap() -> void:
 	var before: float = city.get_work_time_factor(farm)
 	HouseholdEconomy.plan_day(city)
 	_check(is_equal_approx(family.water_share, EconomyBalance.WATER_TIME_CAP) and family.water_short_days == 1, "forty tiles from water a family of ten pays the cap, no more, and is short")
-	var secondary: float = float(city.influence._secondary_today.get(family.id, 0.0))
+	var secondary: float = float(city.influence.secondary_today.get(family.id, 0.0))
 	var free: float = 1.0 - city.logistics.get_travel_share(farm) - float(city.construction.spare_time_today.get(family.id, 0.0)) - family.water_share
 	_check(secondary <= free + 0.0001, "side work takes only what water leaves (%.3f of %.3f)" % [secondary, free])
 	_check(is_equal_approx(before - secondary - city.get_work_time_factor(farm), family.water_share) or city.get_work_time_factor(farm) == 0.0, "the holding loses the water time")
 	family.secondary_share = 0.9
 	family.secondary_activity = HouseholdEconomy.SECONDARY_WORK.keys()[0]
 	HouseholdEconomy.plan_day(city)
-	var squeezed: float = float(city.influence._secondary_today.get(family.id, 0.0))
+	var squeezed: float = float(city.influence.secondary_today.get(family.id, 0.0))
 	_check(squeezed <= free + 0.0001, "a family wanting most of its day for side work still pays water first (%.3f, %.3f left)" % [squeezed, free])
 
 # A family with no holding pays water from its own time: no workplace loses output for it.
