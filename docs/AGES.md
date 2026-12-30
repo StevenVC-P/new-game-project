@@ -55,7 +55,7 @@ The world alone, three worlds over 300 years (`tests/sim/world_ages_watch.gd`), 
 - 300 years take about 2.2 seconds to work out, against 1.2 without. A year is gone on from the last one, so this is met only on loading.
 
 A player's towns, by the campaign script:
-- **A trading realm under a crown** (world 61, 31 years; the last six at today's pace). Its two busiest towns, of 1,285 and 922 people, came into the age of fairs around the 26th and 29th years, each with a named family before the rest. Its other towns and its crown had come to no age.
+- **A trading realm under a crown** (world 61, 37 years; the last twelve at today's pace). At the end ten of its towns had come to a first age, none to a second, and their crown to none. They went different ways: Sedgestead first by its fighters, Tannerton by its learning, Hurstford by its trade and then its workshops. Towns of one realm do draw level with time: nine of the ten had come to the age of fairs. Picture: `docs/media/town/ages_card.png`.
 - **A lone hamlet of about 100, of no crown** (world 50, 40 years). Its best craft family took it to seven tenths of the way to the age of workshops, and eight small towns learned from it. It had come less than halfway in trading, and hardly at all in arms or learning.
 
 Three worlds and two games show that it works, not that the numbers are right.

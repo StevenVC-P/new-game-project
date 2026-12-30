@@ -259,7 +259,7 @@ static func get_card(city: City) -> Dictionary:
 	for way: String in WorldAges.WAYS:
 		var far: float = float(state["knows"].get(way, 0.0))
 		var rung: int = int(state["rungs"].get(way, 0))
-		shares.append({"label": WorldAges.WAY_NAMES[way], "part": clampf(far / float(EconomyBalance.AGE_RUNGS[mini(rung, 2)]), 0.0, 1.0), "value": ("%s" if rung > 0 else "toward %s") % WorldAges.name_age(way, maxi(1, rung)).trim_prefix("the age of "), "trend": 0})
+		shares.append({"label": WorldAges.WAY_NAMES[way], "part": clampf(far / float(EconomyBalance.AGE_RUNGS[mini(rung, 2)]), 0.0, 1.0), "value": ("%s" if rung > 0 else "to %s") % WorldAges.name_age(way, maxi(1, rung)).trim_prefix("the age of "), "trend": 0})
 		lines.append(describe_way(city, way))
 	return {"kind": "card", "title": "Ages", "lines": lines, "shares": shares, "muted": ["Each line fills toward its next age.", "A way comes on with the families who live by it and the size of the town, and slips when they are gone."]}
 
