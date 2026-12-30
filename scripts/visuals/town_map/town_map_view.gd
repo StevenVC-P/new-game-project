@@ -243,8 +243,7 @@ func refresh_development() -> void:
 			redraw_details_soon()
 		return
 	development_signature = signature
-	for strip: TownStructureLayer in structure_layer.strips:
-		redraw_soon(strip.queue_redraw)
+	redraw_soon(structure_layer.refresh)
 	var standing: int = compute_standing_signature()
 	if ground_changed or standing != standing_signature:
 		redraw_details_soon()
@@ -404,6 +403,8 @@ func _process(delta: float) -> void:
 	if not redraws.is_empty():
 		if not is_frame_spent:
 			redraw_next()
+	elif not is_frame_spent and structure_layer.advance():
+		pass
 	elif is_town_at_rest:
 		refresh_development()
 		quarters_layer.advance()

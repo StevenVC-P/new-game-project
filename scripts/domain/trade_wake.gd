@@ -361,7 +361,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var maker: Household = get_maker(city, trade)
 	if maker != null:
 		lines.append("%s's family makes the most of yours, and would lose the custom." % FamilyNames.get_full(city, maker))
-	return [{"priority": 91, "title": "The %s of %s ask you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"]], "lines": lines, "buttons": [
+	return [{"priority": 91, "title": "The %s of %s %s you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"], "asks" if left == 1 else "ask"], "lines": lines, "buttons": [
 		{"text": "Send no %s there this year" % goods, "action": {"action": PART, "hold": true}}, {"text": "Let the carts go", "action": {"action": PART, "hold": false}}]}]
 
 # {"action": "trade_wake", "hold"}: the answer.

@@ -119,7 +119,6 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 	var tall: float = (a.distance_to(d) + b.distance_to(e)) * 0.5
 	if tall < 0.6:
 		return
-	var on: Callable = func(u: float, v: float) -> Vector2: return a.lerp(b, u).lerp(d.lerp(e, u), v)
 	var dark: PackedVector2Array = PackedVector2Array()
 	var light: PackedVector2Array = PackedVector2Array()
 	if roofing == THATCH:
@@ -128,16 +127,17 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 			var u: float = luck(index, 1, seed_value)
 			var v: float = luck(index, 2, seed_value) * 0.86
 			var straw: PackedVector2Array = light if index % 3 == 0 else dark
-			straw.append(on.call(u, v))
-			straw.append(on.call(clampf(u + (luck(index, 3, seed_value) - 0.5) * 0.04, 0.0, 1.0), v + 0.14 + 0.16 * luck(index, 4, seed_value)))
+			straw.append(a.lerp(b, u).lerp(d.lerp(e, u), v))
+			u = clampf(u + (luck(index, 3, seed_value) - 0.5) * 0.04, 0.0, 1.0)
+			straw.append(a.lerp(b, u).lerp(d.lerp(e, u), v + 0.14 + 0.16 * luck(index, 4, seed_value)))
 		strokes(c, dark, Color(color.darkened(0.38), 0.6), 0.26)
 		strokes(c, light, Color(color.lightened(0.35), 0.7), 0.26)
 		return
 	var course: float = {SHINGLE: 1.05, TILE: 0.85, SLATE: 0.95}[roofing] * [1.7, 1.15, 1.0][lod]
 	var rows: int = maxi(2, roundi(tall / course))
 	for row: int in range(1, rows):
-		dark.append(on.call(0.0, float(row) / rows))
-		dark.append(on.call(1.0, float(row) / rows))
+		dark.append(a.lerp(d, float(row) / rows))
+		dark.append(b.lerp(e, float(row) / rows))
 	strokes(c, dark, Color(color.darkened(0.42), 0.55), 0.26)
 	if lod < 1:
 		return
@@ -146,18 +146,25 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 	var joints: PackedVector2Array = PackedVector2Array()
 	var worn: PackedVector2Array = PackedVector2Array()
 	for row: int in rows:
+		# The course's upper edge, lower edge and middle, each from end to end.
+		var from: Vector2 = a.lerp(d, float(row) / rows)
+		var to: Vector2 = b.lerp(e, float(row) / rows)
+		var under: Vector2 = a.lerp(d, float(row + 1) / rows)
+		var under_to: Vector2 = b.lerp(e, float(row + 1) / rows)
 		for index: int in across:
 			var u: float = (float(index) + 0.5 * float(row % 2) + 0.25 * luck(index + row * 40, 5, seed_value)) / across
 			if u <= 0.02 or u >= 0.98:
 				continue
-			joints.append(on.call(u, float(row) / rows))
-			joints.append(on.call(u, float(row + 1) / rows))
+			if lod >= 2:
+				joints.append(from.lerp(to, u))
+				joints.append(under.lerp(under_to, u))
 			# Now and then one is paler, or newer.
 			var odd: float = luck(index + row * 40, 6, seed_value)
 			if odd > 0.8:
 				var piece: PackedVector2Array = light if odd > 0.9 else worn
-				piece.append(on.call(u, (row + 0.5) / rows))
-				piece.append(on.call(minf(1.0, u + 0.9 / across), (row + 0.5) / rows))
+				var end: float = minf(1.0, u + 0.9 / across)
+				piece.append((from.lerp(to, u) + under.lerp(under_to, u)) * 0.5)
+				piece.append((from.lerp(to, end) + under.lerp(under_to, end)) * 0.5)
 	strokes(c, light, Color(color.lightened(0.28), 0.6), tall / rows * 0.8)
 	strokes(c, worn, Color(color.darkened(0.25), 0.5), tall / rows * 0.8)
 	if lod >= 2:
@@ -278,6 +285,23 @@ static func chimney(c: CanvasItem, foot: Vector2, s: float, tall: float, brick: 
 
 # A small round tree or bush in a yard.
 static func bush(c: CanvasItem, at: Vector2, radius: float, color: Color, state: Dictionary) -> void:
+	if int(state.get("season", 1)) == 3:
+		bare_tree(c, at, radius, state)
+		return
 	RegionMapLayer.draw_blob(c, at + Vector2(radius * 0.5, radius * 0.5), Vector2(radius, radius * 0.8), RegionMapStyle.COLOR_SHADOW, 10)
 	shape(c, ring(at, Vector2(radius, radius * 0.92), 9), color, get_width(state) * 0.8)
 	RegionMapLayer.draw_blob(c, at + Vector2(-radius * 0.28, -radius * 0.3), Vector2(radius * 0.5, radius * 0.42), color.lightened(0.18), 8)
+
+# The same tree in winter: a trunk and its bare branches.
+static func bare_tree(c: CanvasItem, at: Vector2, radius: float, state: Dictionary) -> void:
+	var foot: Vector2 = at + Vector2(0.0, radius * 0.9)
+	var fork: Vector2 = at + Vector2(0.0, radius * 0.25)
+	c.draw_line(foot, foot + Vector2(radius * 1.1, radius * 0.25), RegionMapStyle.COLOR_SHADOW, radius * 0.35)
+	c.draw_line(foot, fork, INK, maxf(0.3, radius * 0.28))
+	var twigs: PackedVector2Array = PackedVector2Array()
+	for branch: int in 5:
+		var angle: float = lerpf(-PI * 0.95, -PI * 0.05, branch / 4.0) + (luck(branch, int(at.x * 3.0), get_seed(state)) - 0.5) * 0.4
+		var tip: Vector2 = fork + Vector2.from_angle(angle) * radius * 1.05
+		var knee: Vector2 = fork.lerp(tip, 0.55)
+		twigs.append_array([fork, tip, knee, knee + Vector2.from_angle(angle - 0.6) * radius * 0.45, knee, knee + Vector2.from_angle(angle + 0.6) * radius * 0.45])
+	strokes(c, twigs, Color(0.34, 0.27, 0.21), maxf(0.22, radius * 0.11))

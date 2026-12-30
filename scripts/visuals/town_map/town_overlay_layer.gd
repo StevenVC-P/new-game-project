@@ -132,6 +132,7 @@ func _draw() -> void:
 			draw_walkers(city)
 			draw_errand_walkers(city)
 			draw_builders(city)
+			show_crowd()
 		MARKS:
 			# A grown town's work is in its quarters, and many an old workshop stands empty for good: no cause for alarm.
 			var has_quarters: bool = TownQuarters.get_people(city) > 0
@@ -152,21 +153,24 @@ func _draw() -> void:
 
 # --- Families --------------------------------------------------------------------------------
 
+const RIDGE_ENDS: Array[Vector2] = [Vector2(0.14, 0.28), Vector2(0.08, 0.23), Vector2(0.07, 0.15)]
+
 func draw_pennant(city: City, house: Building, household: Household) -> void:
 	var rect: Rect2 = TownMapStyle.tile_rect(house.tile, house.size)
-	var base: Vector2 = rect.position + rect.size * Vector2(0.14, 0.5)
-	var top: Vector2 = base + Vector2(0.0, -TownMapStyle.TILE * 0.75)
-	draw_line(base + Vector2(0.8, 0.6), top + Vector2(3.0, 3.0), RegionMapStyle.COLOR_SHADOW, 0.6)
-	draw_line(base, top, TownMapStyle.COLOR_TIMBER_DARK, 0.6, true)
-	var color: Color = TownMapStyle.preference_color(household.preference)
-	draw_colored_polygon(PackedVector2Array([top, top + Vector2(4.6, 1.3), top + Vector2(0.0, 2.8)]), color)
+	# On the west end of the ridge, which stands higher on a better home (TownBuildingPainter.draw_house).
+	var base: Vector2 = rect.position + rect.size * RIDGE_ENDS[clampi(household.ladder_rung, 0, 2)]
+	var top: Vector2 = base - Vector2(0.0, TownMapStyle.TILE * 0.3)
+	draw_line(base, top, TownInk.INK, 0.45, true)
+	var cloth: PackedVector2Array = PackedVector2Array([top, top + Vector2(2.5, 0.75), top + Vector2(0.0, 1.6)])
+	RegionMapLayer.draw_convex(self, cloth, TownMapStyle.preference_color(household.preference))
+	TownInk.outline(self, cloth, 0.25)
 	if HomeLadder.is_on(city):
 		draw_home_rung(household, rect)
 
 # How the home lives (HomeLadder): a gold pip for each rung above settlers, amber while it slips.
 const COLOR_RUNG: Color = Color(0.98, 0.84, 0.34)
 const COLOR_RUNG_SLIPPING: Color = Color(0.95, 0.52, 0.22)
-const RUNG_PIP_PX: float = 3.2
+const RUNG_PIP_PX: float = 2.5
 
 func draw_home_rung(household: Household, rect: Rect2) -> void:
 	if household == null or household.ladder_rung <= HomeLadder.SETTLERS:
@@ -195,9 +199,7 @@ func draw_walkers(city: City) -> void:
 		if TownLogistics.get_daily_units(city, workplace) > 0.0:
 			var haul: Dictionary = walker_path(city, "haul", workplace)
 			var phase: float = out_and_back(0.5)
-			draw_walker(position_on(haul, phase, 0, key + 5), color)
-			if phase_outbound(0.5):
-				draw_load(position_on(haul, phase, 0, key + 5))
+			draw_walker(position_on(haul, phase, 0, key + 5), color, TownConstructionPainter.SACK if phase_outbound(0.5) else NO_LOAD)
 
 # Where along its route a walker is: out for the first half of the cycle, back for the second.
 func out_and_back(offset: float) -> float:
@@ -261,13 +263,21 @@ static func segment_side(from: Vector2, to: Vector2) -> Vector2:
 		return Vector2.ZERO
 	return Vector2(-direction.normalized().y, direction.normalized().x)
 
-# A point a share of the way along a path, walkers side by side across it.
+# How near the end of a walk its walker has gone in at the door.
+const INDOORS: float = TownMapStyle.TILE * 0.6
+const WALKER_SIZE: float = 0.72
+
+# A point a share of the way along a path, walkers side by side across it; INF while they are indoors.
 func position_on(path: Dictionary, share: float, walker_index: int, key: int) -> Vector2:
 	var points: PackedVector2Array = path["points"]
 	if points.is_empty():
 		return Vector2.ZERO
 	var lengths: PackedFloat32Array = path["lengths"]
-	var distance: float = clampf(share, 0.0, 1.0) * float(path["total"])
+	var total: float = path["total"]
+	var distance: float = clampf(share, 0.0, 1.0) * total
+	# At either end of the walk they are indoors.
+	if minf(distance, total - distance) < minf(INDOORS, total * 0.2):
+		return Vector2.INF
 	var i: int = 1
 	while i < points.size() - 1 and lengths[i] < distance:
 		i += 1
@@ -292,15 +302,49 @@ func household_home(city: City, household_id: int, house_index: int) -> Vector2:
 		return Vector2(view.map_size) * TownMapStyle.TILE * 0.5
 	return (Vector2(spots[posmod(household_id, spots.size())]) + Vector2(0.5, 0.5)) * TownMapStyle.TILE
 
-# A small figure seen from above: shadow, tunic in the family's color, head.
-func draw_walker(position: Vector2, tunic: Color) -> void:
-	RegionMapLayer.draw_blob(self, position + Vector2(0.9, 1.1), Vector2(1.5, 1.0), RegionMapStyle.COLOR_SHADOW, 8)
-	RegionMapLayer.draw_blob(self, position, Vector2(1.3, 1.5), tunic, 8)
-	draw_circle(position + Vector2(0.0, -1.3), 0.85, TownMapStyle.COLOR_SKIN)
+# A small figure seen from above: shadow, an inked edge, tunic in the family's color, head, and a sack of goods on its back
+# when it carries one. They are drawn again every frame, so all of them go to the card as one shape: each is the same
+# outline moved to its place.
+const NO_LOAD: Color = Color(0.0, 0.0, 0.0, 0.0)
+# The figure's rounds: where, how large, and their colour (the tunic's and the load's are given).
+const FIGURE_SIDES: int = 8
+const FIGURE: Array = [[Vector2(0.9, 1.1), Vector2(1.5, 1.0)], [Vector2.ZERO, Vector2(1.6, 1.8)], [Vector2.ZERO, Vector2(1.3, 1.5)], [Vector2(0.0, -1.3), Vector2(0.85, 0.85)], [Vector2(1.1, 0.2), Vector2(0.9, 1.0)]]
+static var figure: PackedVector2Array = PackedVector2Array()
+static var figure_corners: PackedInt32Array = PackedInt32Array()
+# {[tunic, load]: the figure's colours}.
+static var figure_colors: Dictionary = {}
+var crowd: PackedVector2Array = PackedVector2Array()
+var crowd_colors: PackedColorArray = PackedColorArray()
 
-# A load on a carrier's back: a sack of goods by default.
-func draw_load(position: Vector2, color: Color = TownConstructionPainter.SACK) -> void:
-	RegionMapLayer.draw_blob(self, position + Vector2(1.1, 0.2), Vector2(0.9, 1.0), color, 8)
+func draw_walker(position: Vector2, tunic: Color, load_color: Color = NO_LOAD) -> void:
+	if not position.is_finite():
+		return
+	if figure.is_empty():
+		for part: Array in FIGURE:
+			for side: int in FIGURE_SIDES:
+				figure.append((part[0] + Vector2.from_angle(TAU * side / FIGURE_SIDES) * part[1]) * WALKER_SIZE)
+	var key: Array = [tunic, load_color]
+	if not figure_colors.has(key):
+		var colors: PackedColorArray = PackedColorArray()
+		for color: Color in [RegionMapStyle.COLOR_SHADOW, TownInk.INK, tunic, TownMapStyle.COLOR_SKIN, load_color]:
+			for _side: int in FIGURE_SIDES:
+				colors.append(color)
+		figure_colors[key] = colors
+	crowd.append_array(Transform2D(0.0, position) * figure)
+	crowd_colors.append_array(figure_colors[key])
+
+func show_crowd() -> void:
+	if crowd.is_empty():
+		return
+	var rounds: int = crowd.size() / FIGURE_SIDES
+	var wanted: int = rounds * (FIGURE_SIDES - 2) * 3
+	while figure_corners.size() < wanted:
+		var base: int = figure_corners.size() / ((FIGURE_SIDES - 2) * 3) * FIGURE_SIDES
+		for side: int in range(1, FIGURE_SIDES - 1):
+			figure_corners.append_array([base, base + side, base + side + 1])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), figure_corners.slice(0, wanted), crowd, crowd_colors)
+	crowd.clear()
+	crowd_colors.clear()
 
 # One of each family out on an errand (TownErrands), a different one each walk: water from the
 # bank, firewood from the woods, goods from the store, or a visit to kin, bringing back what the
@@ -320,9 +364,7 @@ func draw_errand_walkers(city: City) -> void:
 		if not walker_paths.has(key):
 			walker_paths[key] = make_path(errand["route"])
 		var position: Vector2 = position_on(walker_paths[key], out_and_back(offset), 0, household.id * 13)
-		draw_walker(position, TownMapStyle.preference_color(household.preference))
-		if not phase_outbound(offset) and ERRAND_LOADS.has(kind):
-			draw_load(position, ERRAND_LOADS[kind])
+		draw_walker(position, TownMapStyle.preference_color(household.preference), NO_LOAD if phase_outbound(offset) else ERRAND_LOADS.get(kind, NO_LOAD))
 
 # Builders carry materials from the store along the site's delivery route while a site waits
 # for them, then work on the site.
@@ -346,9 +388,7 @@ func draw_builders(city: City) -> void:
 				# Routes run from the site to the store: loaded on the way back.
 				var offset: float = float(i) * 0.3
 				var position: Vector2 = position_on(delivery, out_and_back(offset), i, project.id * 7 + household.id)
-				draw_walker(position, color)
-				if not phase_outbound(offset):
-					draw_load(position)
+				draw_walker(position, color, NO_LOAD if phase_outbound(offset) else TownConstructionPainter.SACK)
 			else:
 				var jitter: Vector2 = Vector2(sin(view.walker_time * 2.0 + float(i) * 2.1), cos(view.walker_time * 1.7 + float(i))) * TownMapStyle.TILE * 0.3
 				draw_walker(site + jitter + Vector2((float(i) - 1.0) * TownMapStyle.TILE * 0.4, 0.0), color)
@@ -399,8 +439,8 @@ func draw_residential(city: City) -> void:
 					continue
 				var from: Vector2 = rect.get_center() + (Vector2(side) + Vector2(side.y, side.x)) * rect.size * 0.5
 				var to: Vector2 = rect.get_center() + (Vector2(side) - Vector2(side.y, side.x)) * rect.size * 0.5
-				var string: Color = RegionMapLayer.faded(color.lerp(TownConstructionPainter.STRING_LINE, 0.5), 0.4)
-				draw_line(from, to, string, maxf(0.6, px(1.0)))
+				var string: Color = RegionMapLayer.faded(color.lerp(TownConstructionPainter.STRING_LINE, 0.5), 0.28)
+				draw_line(from, to, string, maxf(0.35, px(0.8)))
 				var along: String = "v" if side.x != 0 else "h"
 				for point: Vector2 in [from, to]:
 					var key: Vector2 = point.snapped(Vector2(0.01, 0.01))
@@ -422,10 +462,10 @@ func draw_residential(city: City) -> void:
 		var seen: Dictionary = ends[point]
 		var corner: bool = seen.has("h") and seen.has("v")
 		if corner or seen.has("every"):
-			TownConstructionPainter.stake(self, point, 2.0)
+			TownConstructionPainter.stake(self, point, 1.0)
 		# A strip of cloth tied to each corner stake, in the land's colour.
 		if corner:
-			draw_line(point + Vector2(0.4, -0.6), point + Vector2(2.6, -1.4), (seen["color"] as Color).darkened(0.1), 1.1)
+			draw_line(point + Vector2(0.2, -0.3), point + Vector2(1.4, -0.8), (seen["color"] as Color).darkened(0.1), 0.6)
 
 # Woods marked for clearing and land marked for tilling (a tint that fills as the work goes on).
 func draw_clearing(city: City) -> void:

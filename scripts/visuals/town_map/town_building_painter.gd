@@ -213,27 +213,31 @@ static func fire_ring(c: CanvasItem, center: Vector2, r: float, lit: bool) -> vo
 
 # A family's bell tent in temporary shelter, seen from above: the canvas lit on the northwest
 # and shaded on the southeast, seams running to the center pole, the doorway open to the south.
-static func tent(c: CanvasItem, center: Vector2, s: float) -> void:
-	var r: float = s * 0.42
-	blob(c, center + Vector2(r * 0.35, r * 0.45), Vector2(r * 1.05, r * 0.9), SHADOW, 14)
-	blob(c, center, Vector2(r, r * 0.92), TownMapStyle.COLOR_TENT, 14)
-	var shade: PackedVector2Array = PackedVector2Array([center])
-	for i in range(8):
-		var angle: float = -PI * 0.25 + PI * i / 7.0
-		shade.append(center + Vector2(cos(angle) * r, sin(angle) * r * 0.92))
-	c.draw_colored_polygon(shade, TownMapStyle.COLOR_TENT_SHADE)
-	c.draw_colored_polygon(PackedVector2Array([center + Vector2(0.0, r * 0.3), center + Vector2(-r * 0.3, r * 0.88), center + Vector2(r * 0.3, r * 0.88)]), TownMapStyle.COLOR_DOOR)
-	for i in range(6):
-		var angle: float = TAU * i / 6.0 + 0.3
-		c.draw_line(center, center + Vector2(cos(angle) * r, sin(angle) * r * 0.92), TownMapStyle.COLOR_TENT_SHADE.darkened(0.15), s * 0.025)
-	c.draw_circle(center, s * 0.05, TownMapStyle.COLOR_TIMBER_DARK)
+static func tent(c: CanvasItem, center: Vector2, s: float, which: int = 0) -> void:
+	var w: float = 0.34
+	var canvas: Color = [TownMapStyle.COLOR_TENT, TownMapStyle.COLOR_TENT.darkened(0.08), Color(0.78, 0.68, 0.52)][posmod(which, 3)]
+	var half: float = s * 0.38
+	var foot: Vector2 = center + Vector2(0.0, s * 0.4)
+	var peak: Vector2 = foot - Vector2(0.0, s * 0.5)
+	var back: Vector2 = Vector2(0.0, -s * 0.36)
+	var west: Vector2 = foot - Vector2(half, 0.0)
+	var east: Vector2 = foot + Vector2(half, 0.0)
+	RegionMapLayer.draw_convex(c, PackedVector2Array([west + back * 0.6, east + back, east + back * 0.6 + Vector2(s * 0.22, 0.0), east + Vector2(s * 0.24, s * 0.07), west + Vector2(s * 0.12, s * 0.07)]), SHADOW)
+	# Guy ropes and their pegs, then the two sides, then the open end.
+	TownInk.strokes(c, PackedVector2Array([peak + back, peak + back - Vector2(0.0, s * 0.16), west + back * 0.5, west + back * 0.4 - Vector2(s * 0.13, 0.0), east + back * 0.5, east + back * 0.4 + Vector2(s * 0.13, 0.0)]), TownInk.INK, w * 0.6)
+	TownInk.shape(c, PackedVector2Array([peak + back, peak, west, west + back]), canvas.lightened(0.12), w)
+	TownInk.shape(c, PackedVector2Array([peak + back, peak, east, east + back]), canvas.darkened(0.18), w)
+	TownInk.strokes(c, PackedVector2Array([peak + back * 0.5, west + back * 0.5, peak + back * 0.5, east + back * 0.5]), TownInk.INK.lightened(0.35), w * 0.5)
+	TownInk.shape(c, PackedVector2Array([peak, west, east]), canvas.darkened(0.06), w)
+	RegionMapLayer.draw_convex(c, PackedVector2Array([peak + Vector2(0.0, s * 0.1), foot - Vector2(half * 0.42, 0.0), foot + Vector2(half * 0.42, 0.0)]), TownMapStyle.COLOR_DOOR)
+	TownInk.shape(c, PackedVector2Array([peak + Vector2(0.0, s * 0.1), foot + Vector2(half * 0.42, 0.0), foot + Vector2(half * 0.75, -s * 0.05)]), canvas.lightened(0.05), w * 0.8)
+	c.draw_line(peak, peak - Vector2(0.0, s * 0.07), TownMapStyle.COLOR_TIMBER_DARK, w * 1.4)
 
 # An unsheltered family: a bedroll on the bare ground.
 static func bedroll(c: CanvasItem, center: Vector2, s: float) -> void:
 	c.draw_colored_polygon(RegionMapLayer.rotated_rect(center + Vector2(s * 0.08, s * 0.1), Vector2(s * 0.45, s * 0.16), 0.3), SHADOW)
-	c.draw_colored_polygon(RegionMapLayer.rotated_rect(center, Vector2(s * 0.45, s * 0.16), 0.3), Color(0.56, 0.36, 0.28))
-
-# --- Homes ---------------------------------------------------------------------------------------
+	TownInk.shape(c, RegionMapLayer.rotated_rect(center, Vector2(s * 0.45, s * 0.16), 0.3), Color(0.56, 0.36, 0.28), 0.34)
+	TownInk.shape(c, RegionMapLayer.rotated_rect(center - Vector2(s * 0.33, s * 0.1), Vector2(s * 0.09, s * 0.13), 0.3), TownConstructionPainter.SACK, 0.3)
 
 # A home grows with the family's fortunes (HomeLadder): a low cabin; a longer house with a chimney and beds of its own; then
 # a tall one with a cross wing, a painted door and a tree.
@@ -362,14 +366,22 @@ static func draw_field(c: CanvasItem, r: Rect2, state: Dictionary) -> void:
 		var rows: int = maxi(2, roundi(across / [2.6, 1.7, 1.25][clampi(lod, 0, 2)]))
 		for row: int in range(1, rows):
 			var over: float = strip * across + 0.25 + (across - 0.5) * row / rows
-			for step: int in 6:
-				dark.append_array([place.call(step / 6.0, over), place.call((step + 1) / 6.0, over)])
+			var furrow: PackedVector2Array = PackedVector2Array()
+			for step: int in 7:
+				furrow.append(place.call(step / 6.0, over))
+				if step > 0:
+					dark.append(furrow[step - 1])
+					dark.append(furrow[step])
 			if lod >= 1 and is_working(state) and season != WINTER:
 				# Tufts and ears standing along the rows.
-				for tuft: int in int(length / (2.2 if lod == 1 else 1.3)):
-					var from: Vector2 = place.call((tuft + TownInk.luck(tuft + row * 50, 32, seed_value + strip)) * 1.0 / int(length / (2.2 if lod == 1 else 1.3)), over)
-					light.append_array([from, from + Vector2(0.15, -0.75)])
-		TownInk.strokes(c, dark, Color(color.darkened(0.3), 0.75), 0.34)
+				var tufts: int = int(length / (2.8 if lod == 1 else 1.7))
+				for tuft: int in tufts:
+					var share: float = (tuft + TownInk.luck(tuft + row * 50, 32, seed_value + strip)) * 6.0 / tufts
+					var step: int = mini(int(share), 5)
+					var from: Vector2 = furrow[step].lerp(furrow[step + 1], share - step)
+					light.append(from)
+					light.append(from + Vector2(0.15, -0.75))
+		TownInk.strokes(c, dark, Color(color.darkened(0.3), 0.75 if lod >= 1 else 0.4), 0.34 if lod >= 1 else 0.7)
 		TownInk.strokes(c, light, Color(color.lightened(0.3) if season != SPRING else LEAF[SPRING], 0.85), 0.3)
 		var edge: PackedVector2Array = top.duplicate()
 		bottom.reverse()
@@ -382,7 +394,11 @@ static func draw_field(c: CanvasItem, r: Rect2, state: Dictionary) -> void:
 			sheaf(c, area.position + area.size * Vector2(0.12 + 0.76 * TownInk.luck(index, 33, seed_value), 0.12 + 0.76 * TownInk.luck(index, 34, seed_value)), 1.0 * maxf(u, 1.0), state)
 	# A hedge along the back, and the rick from last year's straw.
 	for index: int in int(r.size.x / 3.2):
-		if TownInk.luck(index, 35, seed_value) > 0.35:
+		if TownInk.luck(index, 35, seed_value) <= 0.35:
+			continue
+		if season == WINTER:
+			TownInk.bare_tree(c, Vector2(r.position.x + 1.5 + index * 3.2, r.position.y - 0.2), 1.1, state)
+		else:
 			blob(c, Vector2(r.position.x + 1.6 + index * 3.2, r.position.y + 0.4), Vector2(1.7, 1.1), LEAF[season].darkened(0.22), 8)
 			blob(c, Vector2(r.position.x + 1.3 + index * 3.2, r.position.y), Vector2(1.0, 0.65), LEAF[season], 7)
 	if season != SUMMER:
@@ -962,11 +978,22 @@ static func draw_storehouse(c: CanvasItem, r: Rect2, state: Dictionary, roof: Co
 	var u: float = unit(r)
 	var w: float = TownInk.get_width(state)
 	yard(c, r, state)
-	workshop(c, r, state, roof, wall, 2.0, 7.4, 20.0, 7.6, {"height": 4.6 * u, "rise": 3.4 * u, "door": -1.0, "windows": [0.14, 0.86]})
-	TownInk.raise(c, plan(r, 8.6, 10.4, 6.8, 6.4), roof.darkened(0.05), wall, state, {"height": 4.8 * u, "rise": 3.2 * u, "over": 0.7 * u, "front": true, "door": 0.5, "door_width": 4.2 * u})
-	TownInk.crate(c, plan(r, 2.6, 18.4, 3.6, 2.6), 1.9 * u, TownConstructionPainter.CRATE, w)
-	TownInk.crate(c, plan(r, 5.0, 19.8, 2.8, 2.2), 1.5 * u, TownConstructionPainter.CRATE.lightened(0.08), w)
-	sacks(c, spot(r, 17.6, 20.6), u, w)
+	# No two towns build them alike: a long store with a loading porch at one end or in the middle, or a great barn with a
+	# lean-to on its side.
+	var way: int = clampi(int(float(state.get("variant", 0.5)) * 4.0), 0, 3)
+	if way == 3:
+		workshop(c, r, state, roof.darkened(0.08), wall.darkened(0.06), 14.4, 9.4, 7.4, 7.4, {"height": 3.4 * u, "rise": 1.8 * u, "door": -1.0, "windows": [0.5]})
+		TownInk.raise(c, plan(r, 2.6, 8.8, 12.6, 9.4), roof, wall, state, {"height": 4.8 * u, "rise": 5.4 * u, "over": 0.9 * u, "front": true, "door": 0.5, "door_width": 4.8 * u})
+		TownInk.crate(c, plan(r, 15.6, 18.6, 3.6, 2.6), 1.9 * u, TownConstructionPainter.CRATE, w)
+		sacks(c, spot(r, 4.6, 21.6), u, w)
+		return
+	var porch: float = [3.2, 8.6, 14.0][way]
+	workshop(c, r, state, roof, wall, 2.0, 7.4, 20.0, 7.6, {"height": 4.6 * u, "rise": 3.4 * u, "door": -1.0, "windows": [[0.62, 0.88], [0.14, 0.86], [0.12, 0.38]][way]})
+	TownInk.raise(c, plan(r, porch, 10.4, 6.8, 6.4), roof.darkened(0.05), wall, state, {"height": 4.8 * u, "rise": 3.2 * u, "over": 0.7 * u, "front": true, "door": 0.5, "door_width": 4.2 * u})
+	var goods: float = 13.0 if way == 0 else 2.6
+	TownInk.crate(c, plan(r, goods, 18.4, 3.6, 2.6), 1.9 * u, TownConstructionPainter.CRATE, w)
+	TownInk.crate(c, plan(r, goods + 2.4, 19.8, 2.8, 2.2), 1.5 * u, TownConstructionPainter.CRATE.lightened(0.08), w)
+	sacks(c, spot(r, 9.6 if way == 2 else 18.4, 20.6), u, w)
 
 # A meeting hall: the longest roof in the town, steep and low-eaved, with its posts carved and its banner out.
 static func draw_hall(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:
