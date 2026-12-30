@@ -61,6 +61,11 @@ Monuments are the first thing in the game that means more the longer a world run
 - Buildings keep the look of the age they were raised in, so an old quarter shows that it is old.
 - The world's own record gains ages from what touched many towns at once: a great war, a sickness, the fall of a crown.
 
-**Recommendation:** each town has its own ages, and the world has a few. One set for everyone would say that a fishing village and a capital lived through the same history, which is the opposite of what this game is about.
+**The owner's first thoughts (2026-12-30):** *"ages should probably be done by kingdom. and in that, the age of a region and the towns there of, are reflective from how that kingdom has advanced. player towns where they have no loyalty to a crown begin at the bottom."* This replaces the recommendation that each town has its own ages. Still being talked over; nothing is built.
 
-**What waits:** the owner's word on that. Then, for monuments: settlers taking their old town's words with them, the stones of other towns on the world map, and matched runs.
+**Designer's answer, not yet agreed:** two things were under one word. A kingdom's **age** says how far it has come. A town's **chapters** ("in the time of the herds"), as described above, say what it remembers, and stay the town's own.
+- A kingdom earns its age from what its towns practise and whom they deal with, never from a research tree (`GAME_VISION.md`, Knowledge And Technology), and can lose it.
+- The age reaches a town by road, trade and years under the crown, so a far border town lags behind the capital.
+- A town of no crown starts at the bottom in what a crown gives (roads, law, coin, schools of a craft), not in what its families already know. It can climb by its own practice, trade and masters. Swearing to a crown is quicker and costs dues, soldiers and its own law. A nation the player founds has an age of its own.
+
+**What waits:** the owner's word on how far a free town can climb alone. Then, for monuments: settlers taking their old town's words with them, the stones of other towns on the world map, and matched runs.
