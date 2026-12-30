@@ -79,6 +79,7 @@ The lens reads only: it fills none of the simulation's caches (the woods lens ju
 - **Decoration never shows what the town map does not hold.** Trees only on tree tiles, boulders only on rock, details never under buildings, tents only for families without a house.
 - **A quarry stands on stone (sprint S1b, `TownDeposits`).** It must take in stone-deposit tiles and may stand on them (rough ground nothing else is built on); its cut follows the stone's grade and the tiles underfoot, and each tile holds a finite amount, kept on the tile as `deposit_left`. A tile cut out becomes plain rock (`resource` back to `none`), so decoration follows. Ore is still drawn only.
 - **Small noise offsets in the shader.** Each town shifts its ground texture by under 100 tiles. Larger offsets lost float precision in the finest noise octaves and drew one-pixel lines across the ground.
+- **Marks fit the ground they stand on** (owner, 2026-12-30). Every post, stone, pile, rack or board on the map has a cause the player can find, a limit on how many a town can have, a shadow and a side in shade like the buildings, and a size that suits what stands beside it. Shared pieces (`TownBuildingPainter.log_pile`, `TownTradePainter.put`) are drawn once and used everywhere.
 
 ## Performance
 

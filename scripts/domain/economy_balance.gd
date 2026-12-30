@@ -2622,12 +2622,14 @@ const LAND_PLENTY: float = 0.9
 const LAND_SPENT: float = 0.35
 const LAND_MOVES_FROM: int = 10
 # Places left alone: the first day one may be asked for, the days between askings, how many families it takes, one place and
-# one more for each so many homes, how far from home, the least trees or water in a block of 25, what a kept shore costs
+# one more for each so many homes up to a most, how far apart, how far from home, the least trees or water in a block of 25, what a kept shore costs
 # each fisher and adds to how fish breed, and what an answer does to trust and teaches.
 const LAND_ASKS_FROM: int = 360
 const LAND_ASKS_EVERY: int = 720
 const LAND_ASKERS: int = 2
-const LAND_PLACES_PER: int = 15
+const LAND_PLACES_PER: int = 25
+const LAND_PLACES_MOST: int = 4
+const LAND_PLACES_APART: int = 12
 const LAND_PLACE_REACH: int = 16
 const LAND_GROVE_TILES: int = 14
 const LAND_SHORE_TILES: int = 10
@@ -2694,8 +2696,8 @@ const KEPT_FOOD_LEFT_DAYS: float = 45.0
 const KEPT_OPEN_DAYS: float = 10.0
 # What a trader who deals in them comes for at most, in grain, with the coin to pay for it: they travel by the wagonload.
 const KEPT_TRADER_GRAIN: float = 600.0
-const KEPT_RACK_HOLDS: float = 20.0
-const KEPT_RACKS_MOST: int = 8
+const KEPT_RACK_HOLDS: float = 40.0
+const KEPT_RACKS_MOST: int = 5
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
 # a home thinks of another after one, and how long the matter then rests.

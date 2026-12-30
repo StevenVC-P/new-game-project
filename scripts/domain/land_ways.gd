@@ -318,7 +318,7 @@ static func bring(city: City, state: Dictionary) -> void:
 
 static func find_place(city: City) -> Dictionary:
 	var askers: Array[Household] = get_holders(city, [HOLY, KEEP])
-	if askers.size() < EconomyBalance.LAND_ASKERS or get_standing(city).size() >= 1 + city.households.size() / EconomyBalance.LAND_PLACES_PER:
+	if askers.size() < EconomyBalance.LAND_ASKERS or get_standing(city).size() >= mini(EconomyBalance.LAND_PLACES_MOST, 1 + city.households.size() / EconomyBalance.LAND_PLACES_PER):
 		return {}
 	# The holy ask first, then whoever has been here longest.
 	askers.sort_custom(func(a: Household, b: Household) -> bool:
@@ -361,7 +361,7 @@ static func find_block(city: City, kind: String, from: Vector2i) -> Vector2i:
 		for x: int in range(from.x - EconomyBalance.LAND_PLACE_REACH, from.x + EconomyBalance.LAND_PLACE_REACH + 1):
 			var at: Vector2i = Vector2i(x, y)
 			var far: int = (at - from).length_squared()
-			if far >= nearest or not is_in_block(city, at, kind) or get_places(city).any(func(place: Dictionary) -> bool: return ((place["at"] as Vector2i) - at).length_squared() < 36):
+			if far >= nearest or not is_in_block(city, at, kind) or get_places(city).any(func(place: Dictionary) -> bool: return ((place["at"] as Vector2i) - at).length_squared() < EconomyBalance.LAND_PLACES_APART * EconomyBalance.LAND_PLACES_APART):
 				continue
 			if gather(city, at, kind).size() >= (EconomyBalance.LAND_GROVE_TILES if kind == GROVE else EconomyBalance.LAND_SHORE_TILES):
 				nearest = far

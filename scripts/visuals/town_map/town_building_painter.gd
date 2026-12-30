@@ -193,15 +193,29 @@ static func smoke(c: CanvasItem, top: Vector2, s: float, lod: int) -> void:
 		var k: float = float(i)
 		blob(c, top + Vector2(s * (0.4 + k * 0.9), -s * (0.6 + k * 0.7)), Vector2(s * (0.6 + k * 0.25), s * (0.5 + k * 0.2)), RegionMapLayer.faded(TownMapStyle.COLOR_SMOKE, 1.0 - k / (puffs + 1)), 8)
 
-# Logs stacked with their cut ends facing south.
+# Felled trunks stacked with their cut ends to the viewer: their length runs back to the north-east, in bark, over a shadow
+# that lies on the ground beside them. Each row lies in the hollows of the one under it, so it is one log shorter.
 static func log_pile(c: CanvasItem, origin: Vector2, columns: int, rows: int, r: float, w: float = 0.3) -> void:
-	c.draw_rect(Rect2(origin + Vector2(r * 0.9, r * 0.8), Vector2(columns * r * 2.0, rows * r * 1.7)), SHADOW)
-	for row in range(rows):
-		var shift: float = r if row % 2 == 1 else 0.0
-		for column in range(columns - (row % 2)):
-			var center: Vector2 = origin + Vector2(r + column * r * 2.0 + shift, r + (rows - 1 - row) * r * 1.6)
-			TownInk.shape(c, TownInk.ring(center, Vector2(r, r), 9), TownMapStyle.COLOR_LOG_END.darkened(0.12 * float((column * 3 + row) % 3)), w)
-			c.draw_circle(center, r * 0.3, Color(TownMapStyle.COLOR_TIMBER, 0.6))
+	var back: Vector2 = Vector2(r * 2.1, -r * 1.5)
+	var floor_y: float = origin.y + r * 2.0 + (rows - 1) * r * 1.73
+	var east: float = origin.x + columns * r * 2.0
+	RegionMapLayer.draw_convex(c, PackedVector2Array([Vector2(origin.x + r * 0.3, floor_y + r * 0.35), Vector2(east, floor_y + r * 0.35), Vector2(east + r * 1.3 * rows, floor_y - r * 0.2), Vector2(east + back.x + r * 1.1 * rows, floor_y + back.y), Vector2(origin.x + back.x, floor_y + back.y)]), SHADOW)
+	var ends: Array[Vector2] = []
+	for row: int in rows:
+		for column: int in columns - row:
+			ends.append(origin + Vector2(r + column * r * 2.0 + row * r, r + (rows - 1 - row) * r * 1.73))
+	var along: Vector2 = back.normalized().orthogonal() * r
+	for index: int in ends.size():
+		var at: Vector2 = ends[index]
+		var bark: Color = TownMapStyle.COLOR_TIMBER_DARK.lerp(TownMapStyle.COLOR_TIMBER, 0.25 + 0.2 * float(index * 7 % 3))
+		TownInk.shape(c, PackedVector2Array([at + along, at + along + back, at + back + back.normalized() * r * 0.5, at - along + back, at - along]), bark, w)
+		c.draw_line(at + along * -0.45 + back * 0.12, at + along * -0.45 + back * 0.95, bark.lightened(0.22), r * 0.22)
+	for index: int in ends.size():
+		var at: Vector2 = ends[index]
+		var wide: float = r * (0.9 + 0.1 * float(index * 5 % 3) * 0.5)
+		TownInk.shape(c, TownInk.ring(at, Vector2(wide, wide), 10), TownMapStyle.COLOR_LOG_END.darkened(0.07 * float(index * 4 % 3)), w)
+		c.draw_arc(at, wide * 0.55, 0.0, TAU, 9, Color(TownMapStyle.COLOR_TIMBER, 0.55), w * 0.8)
+		c.draw_circle(at, wide * 0.16, Color(TownMapStyle.COLOR_TIMBER, 0.8))
 
 static func blocks(c: CanvasItem, origin: Vector2, columns: int, rows: int, size: Vector2, gap: float, color: Color, w: float = 0.3) -> void:
 	for row in range(rows):
