@@ -53,7 +53,7 @@ func has_map() -> bool:
 func advance_day() -> void:
 	if not has_map():
 		return
-	fish_stock = regrow(fish_stock, EconomyBalance.FISH_GROWTH_PER_YEAR)
+	fish_stock = regrow(fish_stock, EconomyBalance.FISH_GROWTH_PER_YEAR * LandWays.get_fish_growth(city))
 	game_stock = regrow(game_stock, EconomyBalance.GAME_GROWTH_PER_YEAR)
 	if (city.get_day_of_year() - 1) % Calendar.DAYS_PER_MONTH == 0:
 		advance_soil_month()
@@ -208,7 +208,7 @@ func note_catch(building: Building, food: int) -> void:
 	if kind == "" or not has_map() or food <= 0:
 		return
 	var capacity: float = get_capacity(kind)
-	var taken: float = float(food) / capacity if capacity > 0.0 else 1.0
+	var taken: float = float(food) * LandWays.get_waste(city, building) / capacity if capacity > 0.0 else 1.0
 	if kind == "fish":
 		fish_stock = maxf(0.0, fish_stock - taken)
 	else:
@@ -260,7 +260,7 @@ func get_output_factor(building: Building) -> float:
 		factor *= TownDeposits.get_factor(city, building)
 	if season == SEASON_WINTER and is_wolf_exposed(building):
 		factor *= EconomyBalance.WOLF_WINTER_YIELD
-	return factor * TownWeather.get_output_factor(city, building)
+	return factor * LandWays.get_pace(city, building) * TownWeather.get_output_factor(city, building)
 
 # A field beside a river or lake in a high-water spring.
 func is_waterlogged(building: Building) -> bool:

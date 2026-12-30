@@ -52,7 +52,7 @@ static func is_coppiced(city: City) -> bool:
 # How far a family leans toward keeping the rule: its ways, its trust in the leaders, and what it has seen
 # others get away with.
 static func get_heed(city: City, household: Household) -> float:
-	return EconomyBalance.WOODS_HEED + TownCompact.get_giving_lean(household) - float(city.common_woods.get("slack", 0.0))
+	return EconomyBalance.WOODS_HEED + TownCompact.get_giving_lean(household) + LandWays.get_heed(city, household) - float(city.common_woods.get("slack", 0.0))
 
 static func heeds(city: City, household: Household) -> bool:
 	if household == null or city.construction.day < int((city.common_woods.get("heeds", {}) as Dictionary).get(household.id, -1)):
@@ -68,9 +68,10 @@ static func get_breakers(city: City) -> Array[Household]:
 	breakers.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id)
 	return breakers
 
-# Whether the wood this workplace cuts is coppiced.
+# Whether the wood this workplace cuts is coppiced: by the town's rule, or by a family's own way with the land (LandWays).
 static func spares(city: City, building: Building) -> bool:
-	return is_coppiced(city) and heeds(city, city.get_household_by_id(building.assigned_household_id))
+	var household: Household = city.get_household_by_id(building.assigned_household_id)
+	return heeds(city, household) if is_coppiced(city) else LandWays.spares(city, household)
 
 # Cutting above the root is slower work.
 static func get_pace(city: City, building: Building) -> float:
@@ -150,7 +151,8 @@ static func plant(city: City) -> int:
 
 # Returns whether the woods changed (TownWoodland.advance_day).
 static func advance_day(city: City) -> bool:
-	if city.common_woods.is_empty() or not is_on(city):
+	# Without a rule there may still be families who cut to let it grow again.
+	if not is_on(city) or city.common_woods.is_empty() and not LandWays.is_on(city):
 		return false
 	var changed: bool = false
 	if city.get_day_of_year() == 1:
@@ -189,6 +191,7 @@ static func set_rule(city: City, rule: String) -> void:
 	city.common_woods.erase("caught")
 	# Cutters look again at what they may cut.
 	city.woodland.land_version += 1
+	LandWays.on_woods_rule(city, rule != FREE)
 	if rule != FREE:
 		city.settlement.record("common_woods", "The town took up a rule for its woods")
 

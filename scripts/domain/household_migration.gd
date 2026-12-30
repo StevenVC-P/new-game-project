@@ -113,6 +113,7 @@ static func turn_town(city: City) -> Array:
 		TownTenure.advance_month.bind(city),
 		# What the month was lived by, before its hungry days are cleared.
 		LivedBy.advance_month.bind(city),
+		LandWays.advance_month.bind(city),
 		SettlersChest.review_month.bind(city),
 		clear_month_counts.bind(city),
 	]
@@ -219,6 +220,9 @@ static func resolve_departure(city, city_index: int) -> void:
 		if margin >= 0 and margin > worst_margin:
 			leaving = household
 			worst_margin = margin
+	# Or one that has taken what the land had and goes to look for more (LandWays).
+	if leaving == null:
+		leaving = LandWays.get_mover(city)
 	if leaving == null:
 		return
 

@@ -212,6 +212,7 @@ func compute_development_signature() -> int:
 		parts.append([building.type, building.tile, upkeep_band(building) if building.needs_maintenance() else 10, building.assigned_workers > 0, building.fenced, ProductLines.get_specialty(city, building)])
 	parts.append(camped_households(city))
 	parts.append(construction_signature())
+	parts.append(LandWays.get_look(city))
 	return hash(parts)
 
 # Sites change look as materials arrive (thirds) and as the frame rises (tenths).

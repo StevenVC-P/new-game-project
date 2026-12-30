@@ -690,6 +690,7 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 	new_household.succession_pressure = 0
 	new_household.move_to_house(house_id)
 	new_household.update_labor_capacity()
+	LandWays.inherit(self, new_household, [lineage_parent] if other_parent == null else [lineage_parent, other_parent])
 	households.append(new_household)
 	NationCoin.give_dowry(lineage_parent, new_household)
 	log_household_lifecycle_event(city_index, new_household.id, "NewFamilyFormed", "lineage_parent=" + str(lineage_parent.id) + " other_parent=" + str(new_household.second_parent_household_id) + " outside_spouse=" + str(new_household.spouse_from_outside) + " house=" + str(house_id))

@@ -438,6 +438,10 @@ static func count_kept(city: City, trade: String) -> int:
 		return household.kept_at_work and holding != null and BuildingTiers.get_base_type(holding.type) == trade).size()
 
 static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> void:
+	# A place to be left alone, or opened again: it goes with the more families.
+	if LandWays.is_loud(city):
+		LandWays.act(city, {"yes": LandWays.is_wanted(city)})
+		note.call("land_answer")
 	if style["woods"] == "":
 		return
 	if city.common_woods.has("caught"):

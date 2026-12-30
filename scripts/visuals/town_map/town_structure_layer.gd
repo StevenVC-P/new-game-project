@@ -60,6 +60,7 @@ func refresh() -> void:
 	var here: Dictionary = {}
 	if city != null:
 		homes = TownMapView.get_homes(city)
+		works = LandWays.get_works(city)
 		var order: Array[Building] = city.buildings.duplicate()
 		order.sort_custom(func(a: Building, b: Building) -> bool: return building_bottom(a) < building_bottom(b))
 		for place: int in order.size():
@@ -135,6 +136,11 @@ func draw_planning(canvas: CanvasItem) -> void:
 	var stockpile: Vector2i = city.logistics.stockpile_tile
 	if stockpile.x >= 0:
 		TownConstructionPainter.stockpile(canvas, TownMapStyle.tile_rect(stockpile, TownLogistics.STOCKPILE_SIZE), lod)
+	for place: Dictionary in LandWays.get_places(city):
+		TownSignPainter.place(canvas, place, LandWays.get_signs(city), lod)
+	if LandWays.is_loud(city):
+		var ask: Dictionary = LandWays.get_state(city)["ask"]
+		TownSignPainter.asked(canvas, LandWays.gather(city, ask["at"], ask["place"]) if ask["kind"] == LandWays.ASK_KEEP else LandWays.get_standing(city).filter(func(place: Dictionary) -> bool: return place["at"] == ask["at"])[0]["tiles"])
 	for plot: Dictionary in city.construction.plots:
 		if int(plot["project_id"]) < 0:
 			TownConstructionPainter.plot(canvas, TownMapStyle.tile_rect(plot["tile"], plot["size"]), false)
@@ -153,6 +159,8 @@ func building_bottom(building: Building) -> float:
 
 # The family in each house, by the building's id (TownMapView.get_homes).
 var homes: Dictionary = {}
+# What each family works at (LandWays.get_works).
+var works: Dictionary = {}
 
 func building_state(building: Building) -> Dictionary:
 	var h: Vector2i = view.hash_tile(building.tile.x, building.tile.y)
@@ -168,6 +176,9 @@ func building_state(building: Building) -> Dictionary:
 		var family: Household = homes.get(building.id, null)
 		state["lit"] = family != null
 		state["rung"] = HomeLadder.SETTLERS if family == null else family.ladder_rung
+		state["sign"] = LandWays.get_door_sign(view.city, family, str(works.get(family.id, "")) if family != null else "")
+	elif not building.is_production_building():
+		state["signs"] = LandWays.get_signs(view.city)
 	return state
 
 func draw_camp(canvas: CanvasItem) -> void:

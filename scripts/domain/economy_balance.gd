@@ -2599,6 +2599,50 @@ const LIVED_TOLD_FROM: int = 8
 const LIVED_QUARTER_RATE: float = 0.03
 const LIVED_QUARTER_WELL: float = 1.0
 const LIVED_TOLD_AFTER_DAYS: int = 720
+# How families see the land (LandWays; docs/LAND_WAYS.md). The pull a way needs to be held and what holding it adds; what a
+# month's lesson weighs, how a lesson fades, the most life can teach, and what a child takes from its parents and from the
+# way they kept. Set before any run: one steady lesson moves a family that was already near a way in two to three years, and
+# one with no leaning in five or six.
+const LAND_WAY_LEAST: float = 1.4
+const LAND_WAY_HOLDS: float = 0.4
+const LAND_EVIDENCE: float = 0.03
+const LAND_FADES: float = 0.997
+const LAND_LEAN_MOST: float = 3.0
+const LAND_INHERITED: float = 0.8
+const LAND_TAUGHT: float = 0.5
+# What each way brings home of a full day on fish, game or wood, what each unit costs the stock, and how it weighs on
+# keeping the town's rule for its woods.
+const LAND_PACE: Dictionary = {"holy": 0.88, "keep": 0.95, "last": 1.0, "take": 1.15}
+const LAND_WASTE: Dictionary = {"holy": 0.8, "keep": 0.85, "last": 0.95, "take": 1.3}
+const LAND_HEED: Dictionary = {"holy": 0.8, "keep": 1.0, "last": 0.3, "take": -0.6}
+# The share of what there was under which it is seen to be going, over which there seems no end to it, and under which
+# those who take move on; and the smallest town they leave.
+const LAND_THIN: float = 0.6
+const LAND_PLENTY: float = 0.9
+const LAND_SPENT: float = 0.35
+const LAND_MOVES_FROM: int = 10
+# Places left alone: the first day one may be asked for, the days between askings, how many families it takes, one place and
+# one more for each so many homes, how far from home, the least trees or water in a block of 25, what a kept shore costs
+# each fisher and adds to how fish breed, and what an answer does to trust and teaches.
+const LAND_ASKS_FROM: int = 360
+const LAND_ASKS_EVERY: int = 720
+const LAND_ASKERS: int = 2
+const LAND_PLACES_PER: int = 15
+const LAND_PLACE_REACH: int = 16
+const LAND_GROVE_TILES: int = 14
+const LAND_SHORE_TILES: int = 10
+const LAND_SHORE_ROW: float = 0.95
+const LAND_SHORE_BREEDS: float = 0.15
+const LAND_ANSWER_TRUST: float = 0.5
+const LAND_ANSWER_TEACHES: float = 0.25
+# The town's signs: what the wild counts for beside other work, what the sign it has counts for against a new one, and the
+# least that makes one, and the years one stands before another may take its place. Then how many years of the record are kept whole, and when it is thinned.
+const LAND_SIGN_WILD: float = 1.6
+const LAND_SIGN_KEPT: float = 1.3
+const LAND_SIGN_LEAST: float = 2.0
+const LAND_SIGN_YEARS: int = 8
+const LAND_GENERATION: int = 25
+const LAND_YEARS_KEPT: int = 50
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
 # a home thinks of another after one, and how long the matter then rests.
