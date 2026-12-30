@@ -177,8 +177,8 @@ static func learn(household: Household, practice: Dictionary, city: City = null)
 # Before the day's work (City.tick): how much of each family's day goes to secondary work. It gets
 # at most what is left after travel and building; the holding gets the rest.
 static func plan_day(city: City) -> void:
-	city.influence._secondary_today.clear()
-	city.influence._craft_today.clear()
+	city.influence.secondary_today.clear()
+	city.influence.craft_today.clear()
 	# Water first (URB1a, meta "urb1_water"): its time comes out of the day before side work.
 	TownWater.plan_day(city)
 	HiredHands.plan_day(city)
@@ -199,10 +199,10 @@ static func plan_day(city: City) -> void:
 		# A second craft takes only time to spare, and the family's ease costs its holding nothing.
 		if SecondCraft.is_craft(household.secondary_activity):
 			share = minf(share, SecondCraft.get_free_share(city, household, holding)) if SecondCraft.is_on(city) else 0.0
-			city.influence._craft_today[household.id] = share
+			city.influence.craft_today[household.id] = share
 			share = maxf(0.0, share - SecondCraft.get_ease(city, household))
 		if share > 0.0:
-			city.influence._secondary_today[household.id] = share
+			city.influence.secondary_today[household.id] = share
 
 # The first day the system runs in a town. A town that was already going (an older save, or the
 # system switched on mid-game) has families that know the work they have been doing.
@@ -233,7 +233,7 @@ static func work_day(city: City) -> void:
 		var hired_at: String = HiredHands.get_trade(city, household)
 		if hired_at != "":
 			practice[hired_at] = float(practice.get(hired_at, 0.0)) + EconomyBalance.HIRED_SHARE
-		var craft_share: float = float(influence._craft_today.get(household.id, 0.0))
+		var craft_share: float = float(influence.craft_today.get(household.id, 0.0))
 		if craft_share > 0.0:
 			var craft: String = household.secondary_activity
 			practice[SecondCraft.get_trade(craft)] = craft_share
@@ -241,7 +241,7 @@ static func work_day(city: City) -> void:
 			influence.secondary_output[craft] = float(influence.secondary_output.get(craft, 0.0)) + SecondCraft.work(city, household, craft_share)
 			learn(household, practice, city)
 			continue
-		var share: float = float(influence._secondary_today.get(household.id, 0.0))
+		var share: float = float(influence.secondary_today.get(household.id, 0.0))
 		if share > 0.0:
 			var activity: String = household.secondary_activity
 			var trade: String = str(SECONDARY_WORK[activity])

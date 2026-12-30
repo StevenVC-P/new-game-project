@@ -213,6 +213,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_names_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_halls_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_families_validation.gd
+# How families see the land, places left alone, the town's signs (LandWays); pictures: tests/visual/land_ways_capture.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/land_ways_validation.gd
 # What great families fall out over (GreatQuarrels), and what a town's ways teach its families (LivedBy)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/lived_by_validation.gd

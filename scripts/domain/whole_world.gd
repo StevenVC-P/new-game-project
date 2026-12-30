@@ -10,7 +10,7 @@ static func is_on(city: City) -> bool:
 	return city != null and ProductLines.is_on(city) and city.defense.battles and city.commissions_enabled and city.policies_enabled
 
 # The parts read through has_part.
-const PARTS: Array[String] = ["urb1_water", "hearths_warm_in_part", "tools_outlook", "tools_deficit_work", "pol1f_cohesion", "realm_ties", "word_home", "great_quarrels", "lived_by", "house_influence", "free_coin", "trade_wake"]
+const PARTS: Array[String] = ["urb1_water", "hearths_warm_in_part", "tools_outlook", "tools_deficit_work", "pol1f_cohesion", "realm_ties", "word_home", "great_quarrels", "lived_by", "house_influence", "free_coin", "trade_wake", "land_ways"]
 
 # A part with no switch of its own to save: on in every whole world, unless a comparison run turns it off with the
 # meta "no_<part>", and on in a bare city that has the part's own meta.

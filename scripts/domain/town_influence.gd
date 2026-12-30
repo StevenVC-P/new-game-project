@@ -113,10 +113,11 @@ var gathering_food_danger: float = 0.0
 var appeals_made: int = 0
 var appeals_answered: int = 0
 var appeals_tipped: int = 0
-# Today's share of each family's day given to secondary work (recomputed every day; not saved).
-var _secondary_today: Dictionary = {}
+# Today's share of each family's day given to secondary work. Worked out each morning, and saved: the month's turn, before
+# that, still reads yesterday's, and a loaded town without it thought it had more hands than it had.
+var secondary_today: Dictionary = {}
 # The share of today each family gives a second craft (SecondCraft), its ease included.
-var _craft_today: Dictionary = {}
+var craft_today: Dictionary = {}
 
 func _init(owner: City) -> void:
 	_city_ref = weakref(owner)

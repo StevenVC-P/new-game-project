@@ -690,6 +690,7 @@ func form_family_by_marriage(household: Household, partner: Household, house_id:
 	new_household.succession_pressure = 0
 	new_household.move_to_house(house_id)
 	new_household.update_labor_capacity()
+	LandWays.inherit(self, new_household, [lineage_parent] if other_parent == null else [lineage_parent, other_parent])
 	households.append(new_household)
 	NationCoin.give_dowry(lineage_parent, new_household)
 	log_household_lifecycle_event(city_index, new_household.id, "NewFamilyFormed", "lineage_parent=" + str(lineage_parent.id) + " other_parent=" + str(new_household.second_parent_household_id) + " outside_spouse=" + str(new_household.spouse_from_outside) + " house=" + str(house_id))
@@ -1925,7 +1926,7 @@ func apply_building_output_modifiers(base_output: float, tick_count: int, buildi
 # to secondary work (HouseholdEconomy).
 func get_work_time_factor(building: Building) -> float:
 	var spare: float = float(construction.spare_time_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
-	var secondary: float = float(influence._secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
+	var secondary: float = float(influence.secondary_today.get(building.assigned_household_id, 0.0)) if building.assigned_household_id >= 0 else 0.0
 	# Water (URB1a, meta "urb1_water"; TownWater): 0 with the meta off.
 	var water: float = TownWater.get_share_of(self, building.assigned_household_id)
 	# The half day a family works for another's food (HiredHands).

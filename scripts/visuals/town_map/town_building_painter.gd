@@ -278,6 +278,8 @@ static func draw_house(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, 
 			TownInk.chimney(c, spot(r, 17.5 if west else 6.5, 4.8), 2.4 * u, 4.6 * u, true, lit, state)
 			TownInk.raise(c, plan(r, 2.0 if west else 13.5, 11.0, 8.5, 9.5), roof.darkened(0.04), wall.lightened(0.05), state, {"height": 6.6 * u, "rise": 4.4 * u, "over": 1.0 * u, "front": true, "windows": [0.5], "light": pane})
 			TownInk.bush(c, spot(r, 21.5 if west else 2.5, 19.5), 2.2 * u, LEAF[get_season(state)], state)
+	if str(state.get("sign", "")) != "" and int(state.get("lod", 2)) >= 1:
+		TownSignPainter.board(c, state["sign"], spot(r, [7.5 if west else 15.5, 12.0, 17.0 if west else 7.0][clampi(rung, 0, 2)], [8.6, 8.2, 6.6][clampi(rung, 0, 2)]), 2.5 * u, w)
 
 static func garden_beds(c: CanvasItem, r: Rect2, state: Dictionary) -> void:
 	RegionMapLayer.draw_convex(c, TownInk.quad(r), Color(0.38, 0.29, 0.19))
@@ -1013,6 +1015,8 @@ static func draw_storehouse(c: CanvasItem, r: Rect2, state: Dictionary, roof: Co
 	var porch: float = [3.2, 8.6, 14.0][way]
 	workshop(c, r, state, roof, wall, 2.0, 7.4, 20.0, 7.6, {"height": 4.6 * u, "rise": 3.4 * u, "door": -1.0, "windows": [[0.62, 0.88], [0.14, 0.86], [0.12, 0.38]][way]})
 	TownInk.raise(c, plan(r, porch, 10.4, 6.8, 6.4), roof.darkened(0.05), wall, state, {"height": 4.8 * u, "rise": 3.2 * u, "over": 0.7 * u, "front": true, "door": 0.5, "door_width": 4.2 * u})
+	if not (state.get("signs", []) as Array).is_empty():
+		TownSignPainter.board(c, state["signs"][0], spot(r, porch + 3.4, 9.4), 1.7 * u, w)
 	var goods: float = 13.0 if way == 0 else 2.6
 	TownInk.crate(c, plan(r, goods, 18.4, 3.6, 2.6), 1.9 * u, TownConstructionPainter.CRATE, w)
 	TownInk.crate(c, plan(r, goods + 2.4, 19.8, 2.8, 2.2), 1.5 * u, TownConstructionPainter.CRATE.lightened(0.08), w)
@@ -1031,6 +1035,12 @@ static func draw_hall(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, w
 	for side: float in [5.4, 18.6]:
 		c.draw_line(spot(r, side, 21.6), spot(r, side, 14.0), TownMapStyle.COLOR_TIMBER_DARK, 0.55)
 		TownInk.shape(c, PackedVector2Array([spot(r, side, 14.2), spot(r, side + 2.6, 14.2), spot(r, side + 2.6, 18.6), spot(r, side + 1.3, 17.6), spot(r, side, 18.6)]), Color(0.62, 0.20, 0.16), w * 0.7)
+	# The town's signs: the first over the door, and one on each banner.
+	var signs: Array = state.get("signs", [])
+	if not signs.is_empty():
+		TownSignPainter.board(c, signs[0], spot(r, 12.0, 8.6), 2.0 * u, w)
+		TownSignPainter.mark(c, signs[0], spot(r, 6.7, 16.0), 2.5 * u, TownSignPainter.CARVED)
+		TownSignPainter.mark(c, signs.back(), spot(r, 19.9, 16.0), 2.5 * u, TownSignPainter.CARVED)
 	fire_ring(c, spot(r, 12.0, 22.0), 1.4 * u, true)
 
 static func draw_mender(c: CanvasItem, r: Rect2, state: Dictionary) -> void:

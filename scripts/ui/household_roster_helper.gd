@@ -61,6 +61,8 @@ static func get_card_lines(city: City, household: Household) -> Array[String]:
 	lines.append("Convictions: " + HouseholdCharacter.describe_convictions(household))
 	if WayOfLife.is_on(city):
 		lines.append(WayOfLife.describe_home(city, household))
+	if LandWays.get_way(city, household) != "":
+		lines.append(LandWays.describe_home(city, household))
 	lines.append("Among neighbours: %s; %s; %s" % [describe_standing(household), describe_trust(household), TownSocial.describe_security(household)])
 	var ties: Array = household.ties.duplicate()
 	ties.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absi(int(a["disposition"])) > absi(int(b["disposition"])))
