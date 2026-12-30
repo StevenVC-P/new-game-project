@@ -517,6 +517,9 @@ func test_c3b_off_plays_as_before() -> void:
 	_check((saved["fields"]["founding_company"] as Dictionary).is_empty() and (saved["fields"]["weather"] as Dictionary).is_empty() and (saved["fields"]["mood"] as Dictionary).is_empty() and (saved["fields"]["tenure"] as Dictionary).is_empty() and (saved["fields"]["hired"] as Dictionary).is_empty() and (saved["fields"]["charter"] as Dictionary).is_empty() and (saved["fields"]["guide"] as Dictionary).is_empty() and (saved["fields"]["record"] as Dictionary).is_empty() and (saved["fields"]["settlers_chest"] as Dictionary).is_empty() and (saved["fields"]["quarters"] as Dictionary).is_empty() and (saved["fields"]["laws"] as Dictionary).is_empty() and not bool(saved["fields"]["makes_do"]) and (saved["fields"]["works"] as Dictionary).is_empty() and not bool(saved["fields"]["live_market"]), "a bare town has no company, weather or living market")
 	for key: String in ["founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "record", "settlers_chest", "quarters", "laws", "makes_do", "works", "live_market"]:
 		(saved["fields"] as Dictionary).erase(key)
+	# How yesterday's hours were spent, which every town now saves.
+	for key: String in Reference.SprintAddedFields.INFLUENCE:
+		(saved["influence"] as Dictionary).erase(key)
 	# Families had numbers then, not names.
 	Reference.SprintAddedFields.unname(saved, Reference.SprintAddedFields.get_numbers(saved))
 	var md5: String = var_to_str(saved).md5_text()
