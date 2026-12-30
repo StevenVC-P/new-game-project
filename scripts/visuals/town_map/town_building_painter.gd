@@ -193,18 +193,17 @@ static func smoke(c: CanvasItem, top: Vector2, s: float, lod: int) -> void:
 		var k: float = float(i)
 		blob(c, top + Vector2(s * (0.4 + k * 0.9), -s * (0.6 + k * 0.7)), Vector2(s * (0.6 + k * 0.25), s * (0.5 + k * 0.2)), RegionMapLayer.faded(TownMapStyle.COLOR_SMOKE, 1.0 - k / (puffs + 1)), 8)
 
-# Logs stacked with their cut ends facing south.
 # Felled trunks stacked with their cut ends to the viewer: their length runs back to the north-east, in bark, over a shadow
-# that lies on the ground beside them.
+# that lies on the ground beside them. Each row lies in the hollows of the one under it, so it is one log shorter.
 static func log_pile(c: CanvasItem, origin: Vector2, columns: int, rows: int, r: float, w: float = 0.3) -> void:
 	var back: Vector2 = Vector2(r * 2.1, -r * 1.5)
-	var floor_y: float = origin.y + r * 2.0 + (rows - 1) * r * 1.6
+	var floor_y: float = origin.y + r * 2.0 + (rows - 1) * r * 1.73
 	var east: float = origin.x + columns * r * 2.0
 	RegionMapLayer.draw_convex(c, PackedVector2Array([Vector2(origin.x + r * 0.3, floor_y + r * 0.35), Vector2(east, floor_y + r * 0.35), Vector2(east + r * 1.3 * rows, floor_y - r * 0.2), Vector2(east + back.x + r * 1.1 * rows, floor_y + back.y), Vector2(origin.x + back.x, floor_y + back.y)]), SHADOW)
 	var ends: Array[Vector2] = []
 	for row: int in rows:
-		for column: int in columns - (row % 2):
-			ends.append(origin + Vector2(r + column * r * 2.0 + (r if row % 2 == 1 else 0.0), r + (rows - 1 - row) * r * 1.6))
+		for column: int in columns - row:
+			ends.append(origin + Vector2(r + column * r * 2.0 + row * r, r + (rows - 1 - row) * r * 1.73))
 	var along: Vector2 = back.normalized().orthogonal() * r
 	for index: int in ends.size():
 		var at: Vector2 = ends[index]
