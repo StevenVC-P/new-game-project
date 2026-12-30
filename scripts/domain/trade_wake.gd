@@ -258,13 +258,18 @@ static func take_next(city: City) -> Dictionary:
 
 # As WorldTowns.choose_source tells of anyone else.
 static func get_source(comer: Dictionary) -> Dictionary:
+	if comer.has("land"):
+		return {"town": comer["town"], "name": comer["name"], "counts": comer["counts"], "why": "after %s took the last of its %s" % [comer["by"], comer["land"]]}
 	return {"town": comer["town"], "name": comer["name"], "counts": comer["counts"], "why": "after this town's %s ended its trade" % TRADES[comer["trade"]]["goods"]}
 
 # It knows its trade, and whose work ended it.
 static func settle_in(city: City, household: Household, comer: Dictionary) -> void:
-	var work: String = TRADES[comer["trade"]]["works"][0]
+	var work: String = TRADES[comer["trade"]]["works"][0] if str(comer.get("land", "")) != FarLand.FISH else Building.BUILDING_FISHER
 	household.proficiency_seeded = true
 	household.proficiency[work] = EconomyBalance.WAKE_COMER_SKILL
+	if comer.has("land"):
+		LandCompanies.settle_in(city, household, comer)
+		return
 	var maker: Household = get_maker(city, comer["trade"], household)
 	if maker == null:
 		return

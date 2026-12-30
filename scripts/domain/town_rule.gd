@@ -442,6 +442,10 @@ static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> voi
 	if LandWays.is_loud(city):
 		LandWays.act(city, {"yes": LandWays.is_wanted(city)})
 		note.call("land_answer")
+	var land: Dictionary = LandCompanies.choose(city)
+	if not land.is_empty():
+		LandCompanies.act(city, land)
+		note.call("land_%s_%s" % [land["part"], land["say"]])
 	if style["woods"] == "":
 		return
 	if city.common_woods.has("caught"):

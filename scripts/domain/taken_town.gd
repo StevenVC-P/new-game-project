@@ -36,7 +36,7 @@ static func note_held(city: City, world: WorldMapData, state: Dictionary, lived:
 		var town: Dictionary = state["towns"][id]
 		if state["owners"][int(town["region"])] != own or int(town["empty"]) >= 0 or lived.has(id):
 			continue
-		held.append({"id": id, "name": town["name"], "people": maxi(1, roundi(town["people"])), "food": town["food"], "craft": town["craft"], "folk": (town["folk"] as Dictionary).duplicate(), "counts": WorldPeoples.mix(world, town["folk"]), "port": town["port"], "how": get_how(state, int(town["region"]), own)})
+		held.append({"id": id, "name": town["name"], "people": maxi(1, roundi(town["people"])), "food": town["food"], "craft": town["craft"], "folk": (town["folk"] as Dictionary).duplicate(), "counts": WorldPeoples.mix(world, town["folk"]), "port": town["port"], "woods": float(town.get(FarLand.WOODS, -1.0)), "how": get_how(state, int(town["region"]), own)})
 	held.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["people"]) > int(b["people"]))
 	city.defense.front[HELD] = held
 	offer_one(city)
@@ -99,6 +99,7 @@ static func make(seat: City, place: Dictionary, tile: Vector2, seed_value: int, 
 		town.local_map = site["map"]
 		town.site_profile = site["profile"]
 		town.global_site = site["global"]
+		FarLand.thin(town, float(place.get(FarLand.WOODS, -1.0)))
 	town.regional_value_counts = (place["counts"] as Dictionary).duplicate()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, place["id"], "taken"])

@@ -162,3 +162,54 @@ static func asked(c: CanvasItem, tiles: Array) -> void:
 		c.draw_line(Vector2(run[0]) * tile, Vector2(run[1]) * tile, CARVED, tile * 0.08)
 		TownConstructionPainter.stake(c, Vector2(run[0]) * tile, 1.2)
 		TownConstructionPainter.stake(c, Vector2(run[1]) * tile, 1.2)
+
+# --- Companies on the land (LandCompanies) -------------------------------------------------------------------------------
+
+const STUMP: Color = Color(0.71, 0.56, 0.36)
+const BARE: Color = Color(0.50, 0.40, 0.26, 0.55)
+
+# Where a company works, or did: stumps on trodden ground until something grows or is built there, and its camp while it stays.
+static func scar(c: CanvasItem, kept: Dictionary, city: City, lod: int) -> void:
+	var tile: float = TownMapStyle.TILE
+	var w: float = TownInk.INK_WIDTH[clampi(lod, 0, 2)]
+	for at: Vector2i in kept["stumps"]:
+		var data: Dictionary = city.woodland.tile_data(at)
+		if data.get("has_trees", false) == true or data.get("occupied", false) == true or data.get("has_road", false) == true or data["type"] != "ground":
+			continue
+		TownQuartersLayer.blot(c, (Vector2(at) + Vector2(0.5, 0.5)) * tile, tile * 1.25, BARE)
+	if lod >= 1:
+		for at: Vector2i in kept["stumps"]:
+			var data: Dictionary = city.woodland.tile_data(at)
+			if data.get("has_trees", false) == true or data.get("occupied", false) == true or data.get("has_road", false) == true or data["type"] != "ground":
+				continue
+			var lot: int = posmod(hash([at, "stump"]), 1000)
+			for index: int in 2:
+				var foot: Vector2 = (Vector2(at) + Vector2(0.24 + 0.5 * index + 0.0002 * (lot % 500), 0.3 + 0.0005 * ((lot * (index + 3)) % 1000))) * tile
+				c.draw_circle(foot + Vector2(tile * 0.03, tile * 0.05), tile * 0.13, STUMP.darkened(0.55))
+				c.draw_circle(foot, tile * 0.105, STUMP)
+				c.draw_circle(foot, tile * 0.045, STUMP.darkened(0.25))
+	if int(kept["until"]) >= 0:
+		return
+	var at: Vector2 = Vector2(kept["at"]) * tile
+	TownQuartersLayer.blot(c, at + Vector2(tile * 0.8, tile * 0.8), tile * 2.6, Color(BARE, 0.9))
+	for index: int in 3:
+		TownBuildingPainter.tent(c, at + Vector2(tile * (index * 1.15 - 0.5), tile * (0.1 + 0.35 * (index % 2))), tile * 0.95, index + 1)
+	if kept["what"] == "woods":
+		for row: int in 3:
+			for index: int in 4 - row:
+				var log: Vector2 = at + Vector2(tile * (0.1 + index * 0.34 + row * 0.17), tile * (1.95 - row * 0.28))
+				c.draw_circle(log, tile * 0.18, Color(0.25, 0.17, 0.11))
+				c.draw_circle(log, tile * 0.14, STUMP)
+	else:
+		for index: int in 3:
+			mark(c, "fish", at + Vector2(tile * (0.2 + index * 0.6), tile * 1.6), tile * 0.6, Color(0.62, 0.72, 0.76))
+			c.draw_line(at + Vector2(tile * (-0.1 + index * 0.6), tile * 1.3), at + Vector2(tile * (0.5 + index * 0.6), tile * 1.3), POST, w * 1.5)
+	c.draw_line(at + Vector2(tile * 2.3, tile * 1.8), at + Vector2(tile * 2.3, tile * 0.6), POST, tile * 0.1)
+	board(c, "tree" if kept["what"] == "woods" else "fish", at + Vector2(tile * 2.3, tile * 0.5), tile * 0.42, w)
+
+# On the world map: a stump, struck through, where the player's town had the last of a place's woods or fish.
+static func draw_bare(c: CanvasItem, at: Vector2, radius: float, what: String) -> void:
+	c.draw_circle(at, radius, Color(0.96, 0.91, 0.78))
+	c.draw_arc(at, radius, 0.0, TAU, 24, UiKit.INK, radius * 0.16, true)
+	mark(c, what, at, radius * 1.3, UiKit.INK)
+	c.draw_line(at + Vector2(-radius * 0.7, radius * 0.7), at + Vector2(radius * 0.7, -radius * 0.7), Color(0.68, 0.18, 0.12), radius * 0.24)

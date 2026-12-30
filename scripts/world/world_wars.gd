@@ -119,7 +119,7 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 # What the player's towns had done before a year, as one number: a history is gone on from only while its past is the same.
 static func hash_facts(facts: Dictionary, year: int) -> int:
 	var past: Array[String] = []
-	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT]:
+	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT, FarLand.FELLED]:
 		var known: Dictionary = facts.get(part, {})
 		for key: String in known:
 			if int(key.get_slice(":", 0)) < year:

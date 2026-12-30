@@ -294,7 +294,7 @@ static func get_standing(city: City, kind: String = "") -> Array:
 
 # What the map shows of all this, to know when to draw it again.
 static func get_look(city: City) -> Array:
-	return [get_signs(city), get_places(city).map(func(place: Dictionary) -> Array: return [place["at"], place["lost"]]), get_state(city).get("ask", {}).get("at", null)]
+	return [get_signs(city), get_places(city).map(func(place: Dictionary) -> Array: return [place["at"], place["lost"]]), get_state(city).get("ask", {}).get("at", null), LandCompanies.get_scars(city).map(func(scar: Dictionary) -> Array: return [scar["until"], (scar["stumps"] as Array).size()])]
 
 static func is_loud(city: City) -> bool:
 	return not (get_state(city).get("ask", {}) as Dictionary).is_empty()

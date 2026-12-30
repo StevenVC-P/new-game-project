@@ -44,6 +44,7 @@ var terrain_layer: WorldTerrainLayer = null
 var river_layer: WorldRiverLayer = null
 # Engraved peaks, trees and sea marks: ornament that follows the terrain.
 var art_layer: WorldArtLayer = null
+var felled_layer: WorldFelledLayer = null
 var footprint_layer: WorldSettlementLayer = null
 var road_layer: WorldRoadLayer = null
 var icon_layer: WorldSettlementLayer = null
@@ -88,6 +89,7 @@ func setup(world_data: WorldMapData) -> void:
 	terrain_layer = WorldTerrainLayer.new()
 	river_layer = WorldRiverLayer.new()
 	art_layer = WorldArtLayer.new()
+	felled_layer = WorldFelledLayer.new()
 	footprint_layer = WorldSettlementLayer.new()
 	footprint_layer.pass_kind = WorldSettlementLayer.Pass.FOOTPRINTS
 	road_layer = WorldRoadLayer.new()
@@ -100,6 +102,7 @@ func setup(world_data: WorldMapData) -> void:
 	add_layer(terrain_layer, "Terrain")
 	add_layer(art_layer, "Art")
 	add_layer(river_layer, "Rivers")
+	add_layer(felled_layer, "Felled")
 	add_layer(footprint_layer, "Footprints")
 	add_layer(road_layer, "Roads")
 	add_layer(icon_layer, "Settlements")
@@ -168,6 +171,7 @@ func set_home_region(region_id: int, lock_other_regions: bool) -> void:
 # The player's towns as they stand now; see WorldRealmLayer.set_towns.
 func set_own_towns(entries: Array[Dictionary]) -> void:
 	realm_layer.set_towns(entries)
+	felled_layer.queue_redraw()
 	label_layer.forget()
 
 # The suggested places, pinned to the map until the player has a home.

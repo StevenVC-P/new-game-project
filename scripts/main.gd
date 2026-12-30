@@ -1901,6 +1901,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		CommonWoods.act(city, option_data)
 	elif action == "land_ways":
 		LandWays.act(city, option_data)
+	elif action == LandCompanies.PART:
+		LandCompanies.act(city, option_data)
 	elif action == "parting":
 		Partings.act(city, option_data)
 	elif action == "mood":

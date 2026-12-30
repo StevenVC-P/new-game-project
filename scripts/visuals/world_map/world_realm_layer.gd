@@ -81,9 +81,31 @@ func draw_wake() -> void:
 			draw_dashed_line(towns[0].position, place.position, Color(0.68, 0.18, 0.12, 0.75), 1.6 / zoom, 6.0 / zoom)
 		draw_cold_forge(self, place.position + Vector2(radius, -radius) * 1.3, radius)
 
+# Nearer than this, each town shows what is carved over its doors.
+const SIGN_ZOOM: float = 1.4
+
+func draw_land() -> void:
+	var towns_now: Dictionary = (data.get_meta(WorldTowns.SHOWN, {}) as Dictionary).get("towns", {})
+	if zoom >= SIGN_ZOOM and data.has_meta(WorldTowns.SHOWN):
+		for place: WorldMapData.Settlement in data.settlements:
+			var side: float = maxf(WorldMapStyle.settlement_icon_radius(place, zoom), 9.0) / zoom
+			if is_in_view(Rect2(place.position, Vector2.ZERO).grow(side * 3.0)):
+				TownSignPainter.board(self, FarLand.get_sign(data, place), place.position + Vector2(-side - 13.0 / zoom, -side * 0.2), 11.0 / zoom, 1.0 / zoom)
+	if towns.is_empty():
+		return
+	for id: int in FarLand.get_marked(data):
+		var place: WorldMapData.Settlement = data.get_settlement(id)
+		if place == null or not is_in_view(Rect2(place.position, Vector2.ZERO).expand(towns[0].position)):
+			continue
+		var radius: float = 12.0 / zoom
+		if absf(place.position.x - towns[0].position.x) < data.world_size.x * 0.5:
+			draw_dashed_line(towns[0].position, place.position, Color(0.36, 0.28, 0.12, 0.8), 1.6 / zoom, 6.0 / zoom)
+		TownSignPainter.draw_bare(self, place.position + Vector2(radius * 1.9, -radius * 1.2), radius, "tree" if towns_now[id]["bare"].has(FarLand.WOODS) else "fish")
+
 func draw_world() -> void:
 	draw_set_transform(draw_offset)
 	draw_wake()
+	draw_land()
 	var shown: Array[Dictionary] = get_shown(zoom)
 	shown.reverse()
 	for entry: Dictionary in shown:
