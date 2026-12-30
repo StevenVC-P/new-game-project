@@ -288,6 +288,8 @@ func test_the_map_draws_it() -> void:
 	answer(city, true)
 	check(LandWays.get_places(city).all(func(place: Dictionary) -> bool: return place.has_all(["kind", "why", "at", "tiles", "lost"])), "a place has what the map needs")
 	var bent: Array = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]
+	var marks: Array[Vector2i] = TownSignPainter.get_marks(bent)
+	check(not marks.is_empty() and marks.all(func(at: Vector2i) -> bool: return marks.all(func(other: Vector2i) -> bool: return at == other or (at - other).length_squared() >= 9)), "its stakes don't crowd each other")
 	var runs: Array = TownSignPainter.get_runs(bent)
 	var length: int = runs.reduce(func(sum: int, run: Array) -> int: return sum + absi(run[1].x - run[0].x) + absi(run[1].y - run[0].y), 0)
 	check(runs.size() == 6 and length == 8, "its cloth follows the trees: %s" % str(runs))

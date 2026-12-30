@@ -82,7 +82,7 @@ func run() -> void:
 	# Racks on the map.
 	city.resources[KeptCatch.FISH] = 100
 	var racks: Array[Dictionary] = KeptCatch.get_racks(city)
-	check(racks.size() == 5 and racks.all(func(rack: Dictionary) -> bool: return rack["what"] == "fish" and KeptCatch.is_open(city, rack["at"])), "a rack for each twenty, on open ground: %d" % racks.size())
+	check(racks.size() == 3 and racks.all(func(rack: Dictionary) -> bool: return rack["what"] == "fish" and KeptCatch.is_open(city, rack["at"])), "a rack for each forty, on open ground: %d" % racks.size())
 	# Left to choose its own day.
 	city = town()
 	huts = hut(city, Building.BUILDING_FISHER, 0)

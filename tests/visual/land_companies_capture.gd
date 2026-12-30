@@ -2,7 +2,8 @@ extends SceneTree
 
 # Pictures of land bought and sold (LandCompanies, FarLand): a company's offer, its camp and stumps on the town map, a family
 # asking to go abroad, and the world map's signs and its places left bare. Needs a saved game, as campaign.gd --keep makes.
-#   scripts/dev/godot_run.ps1 tests/visual/land_companies_capture.gd -Windowed -ScriptArgs "<output_dir> save=<file> [world|racks]"
+#   scripts/dev/godot_run.ps1 tests/visual/land_companies_capture.gd -Windowed -ScriptArgs "<output_dir> save=<file> [world|racks|camp]"
+# "camp" stops once a company has worked here a while.
 # "racks" takes only the drying racks by the huts (KeptCatch).
 
 var main: Node2D
@@ -22,7 +23,7 @@ func run() -> void:
 			only_world = true
 		elif argument == "racks":
 			only_racks = true
-		else:
+		elif argument != "camp":
 			folder = argument
 	DirAccess.make_dir_recursive_absolute(folder)
 	DisplayServer.window_set_size(Vector2i(1600, 1000))
@@ -40,8 +41,8 @@ func run() -> void:
 	if only_racks:
 		var racks: Array[Dictionary] = KeptCatch.get_racks(city)
 		print("[LAND] racks %s" % [racks])
-		for index: int in mini(racks.size(), 12):
-			if index % 4 == 0:
+		for index: int in racks.size():
+			if index % 2 == 0:
 				main.find_children("*", "TownMapView", true, false).front().focus_on(Vector2(racks[index]["at"]) * TownMapStyle.TILE, 5.0)
 				await wait(20)
 				picture("racks_%d" % index)
@@ -68,9 +69,12 @@ func run() -> void:
 		await shot("overview", "cards_%d" % part, 800.0 * part)
 	LandCompanies.act(city, {"part": "ask", "say": "yes"})
 	LandCompanies.act(city, {"part": "offer", "say": "yes"})
-	live(0 if only_world else 240)
+	live(0 if only_world else 330)
 	await shot("community", "community", 1500.0)
 	await on_the_ground(city, "camp")
+	if not only_world and OS.get_cmdline_user_args().has("camp"):
+		quit()
+		return
 	live(0 if only_world else 500)
 	await on_the_ground(city, "stumps")
 	# As if the place its families are at had been felled for years: the world is worked out again from what was done to it.

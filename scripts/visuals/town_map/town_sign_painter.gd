@@ -10,6 +10,7 @@ const BOARD: Color = Color(0.35, 0.24, 0.16)
 const POST: Color = Color(0.42, 0.30, 0.20)
 const RIBBONS: Array[Color] = [Color(0.72, 0.24, 0.20), Color(0.90, 0.86, 0.74), Color(0.26, 0.42, 0.58)]
 const STONE: Color = Color(0.66, 0.65, 0.61)
+const MOSS: Color = Color(0.34, 0.45, 0.22)
 
 # A board with the town's sign on it.
 static func board(c: CanvasItem, what: String, middle: Vector2, s: float, w: float) -> void:
@@ -85,31 +86,92 @@ static func head(c: CanvasItem, m: Vector2, s: float, color: Color, wide: float)
 
 # --- Places left alone -------------------------------------------------------------------------------------------
 
-# Carved posts and cloth round the trees or water that are kept, and in the south a stone for a holy place or a board for one
-# kept for the children. One that was opened keeps a fallen post and its stone, with nothing tied to it.
-static func place(c: CanvasItem, kept: Dictionary, signs: Array, lod: int) -> void:
+# One way in, on open ground before it: two carved posts with cloth between them, and by them a low stone for a holy place or a
+# small board for one kept for the children. Round the rest only a painted stake here and there (in
+# the water for a fishing ground, never along its bank), so the trees and the shore are what is seen. One that was opened keeps its stone, sunk and bare, and a fallen post.
+static func place(c: CanvasItem, kept: Dictionary, signs: Array, city: City, lod: int) -> void:
 	var tile: float = TownMapStyle.TILE
 	var w: float = TownInk.INK_WIDTH[clampi(lod, 0, 2)]
 	var lost: bool = int(kept["lost"]) >= 0
-	var tiles: Array = kept["tiles"]
+	var gate: Vector2i = find_gate(city, kept["tiles"])
+	var foot: Vector2 = (Vector2(gate) + Vector2(0.5, 0.75)) * tile
 	if not lost:
-		ring(c, tiles, tile, w)
-	# Before the middle of its southern edge.
-	var front: Vector2i = tiles[0]
-	for spot: Vector2i in tiles:
-		if spot.y > front.y or spot.y == front.y and absi(spot.x - (kept["at"] as Vector2i).x) < absi(front.x - (kept["at"] as Vector2i).x):
-			front = spot
-	var foot: Vector2 = (Vector2(front) + Vector2(0.5, 1.1)) * tile
+		var is_water: bool = kept["kind"] != "grove"
+		for corner: Vector2i in get_marks(kept["tiles"]):
+			if gate.x < 0 or Vector2(corner).distance_to(Vector2(gate) + Vector2(0.5, 0.5)) > 2.0:
+				if is_water:
+					if not is_all_water(city, corner):
+						continue
+					c.draw_arc(Vector2(corner) * tile, tile * 0.16, 0.0, PI, 8, Color(1.0, 1.0, 1.0, 0.4), w)
+				stake(c, Vector2(corner) * tile, tile, w)
+	if gate.x < 0:
+		return
 	if lost:
-		c.draw_line(foot + Vector2(-tile * 1.5, 0), foot + Vector2(-tile * 0.75, tile * 0.16), POST.darkened(0.25), tile * 0.16)
+		c.draw_line(foot + Vector2(-tile * 1.0, 0), foot + Vector2(-tile * 0.45, tile * 0.1), POST.darkened(0.25), tile * 0.1)
+	else:
+		# A post keeps to the gate's own ground where the next tile is water, trees or somebody's yard.
+		var west: Vector2 = foot + Vector2(-tile * (0.75 if KeptCatch.is_open(city, gate + Vector2i.LEFT) else 0.36), 0)
+		var east: Vector2 = foot + Vector2(tile * (0.75 if KeptCatch.is_open(city, gate + Vector2i.RIGHT) else 0.36), 0)
+		post(c, west, tile, w)
+		post(c, east, tile, w)
+		cloths(c, west, east, tile, w)
 	if str(kept["why"]) == "holy":
-		var tall: float = tile * (0.75 if lost else 1.5)
-		TownInk.shape(c, PackedVector2Array([foot + Vector2(-tile * 0.4, 0), foot + Vector2(-tile * 0.32, -tall * 0.8), foot + Vector2(-tile * 0.05, -tall), foot + Vector2(tile * 0.3, -tall * 0.78), foot + Vector2(tile * 0.38, 0)]), STONE.darkened(0.15) if lost else STONE, w)
-		if not lost and not signs.is_empty():
-			mark(c, signs[0], foot + Vector2(0, -tall * 0.45), tile * 0.55, STONE.darkened(0.45))
+		stone(c, foot + Vector2(0, tile * 0.16), tile * (0.45 if lost else 0.5), "" if lost or signs.is_empty() else str(signs[0]), w)
 	elif not lost:
-		c.draw_line(foot, foot + Vector2(0, -tile), POST, tile * 0.1)
-		board(c, "tree" if kept["kind"] == "grove" else "fish", foot + Vector2(0, -tile * 1.05), tile * 0.42, w)
+		c.draw_line(foot + Vector2(0, tile * 0.1), foot + Vector2(0, -tile * 0.3), POST, tile * 0.07)
+		board(c, "tree" if kept["kind"] == "grove" else "fish", foot + Vector2(0, -tile * 0.3), tile * 0.25, w)
+
+# Where one goes in: open ground beside these tiles, to the south of them if there is any, else (-1, -1).
+static func find_gate(city: City, tiles: Array) -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var most: float = -INF
+	var middle: Vector2 = Vector2.ZERO
+	for spot: Vector2i in tiles:
+		middle += Vector2(spot) / float(tiles.size())
+	for spot: Vector2i in tiles:
+		for side: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var at: Vector2i = spot + side
+			if tiles.has(at) or not KeptCatch.is_open(city, at):
+				continue
+			var worth: float = float(at.y) - 0.6 * absf(float(at.x) - middle.x)
+			for beside: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+				worth += 2.0 if KeptCatch.is_open(city, at + beside) else 0.0
+			if worth > most:
+				most = worth
+				best = at
+	return best
+
+static func is_all_water(city: City, corner: Vector2i) -> bool:
+	for back: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]:
+		if str(city.woodland.tile_data(corner + back).get("type", "")) != "water":
+			return false
+	return true
+
+# Points on the edge of these tiles, far enough apart that no two crowd each other.
+static func get_marks(tiles: Array) -> Array[Vector2i]:
+	var marks: Array[Vector2i] = []
+	for run: Array in get_runs(tiles):
+		for at: Vector2i in run:
+			if marks.all(func(other: Vector2i) -> bool: return (other - at).length_squared() >= 9):
+				marks.append(at)
+	return marks
+
+# A standing stone: a face to the viewer with its carving, a side in shade, and grass grown up round its foot.
+static func stone(c: CanvasItem, foot: Vector2, s: float, sign: String, w: float) -> void:
+	RegionMapLayer.draw_convex(c, PackedVector2Array([foot + Vector2(-s * 0.4, s * 0.06), foot + Vector2(s * 0.5, s * 0.08), foot + Vector2(s * 1.35, -s * 0.3), foot + Vector2(s * 1.1, -s * 0.5), foot + Vector2(s * 0.3, -s * 0.3)]), TownBuildingPainter.SHADOW)
+	TownInk.shape(c, PackedVector2Array([foot + Vector2(s * 0.36, 0), foot + Vector2(s * 0.28, -s * 0.98), foot + Vector2(s * 0.46, -s * 0.94), foot + Vector2(s * 0.62, -s * 0.12)]), STONE.darkened(0.32), w)
+	TownInk.shape(c, PackedVector2Array([foot + Vector2(-s * 0.42, 0), foot + Vector2(-s * 0.36, -s * 0.8), foot + Vector2(-s * 0.1, -s * 1.1), foot + Vector2(s * 0.28, -s * 0.98), foot + Vector2(s * 0.36, 0)]), STONE, w)
+	c.draw_line(foot + Vector2(-s * 0.3, -s * 0.78), foot + Vector2(-s * 0.08, -s * 1.02), STONE.lightened(0.25), w * 1.4)
+	if sign != "":
+		mark(c, sign, foot + Vector2(-s * 0.03, -s * 0.52), s * 0.58, STONE.darkened(0.5))
+	for index: int in 7:
+		var at: Vector2 = foot + Vector2(s * (-0.5 + index * 0.18), s * 0.06)
+		c.draw_line(at, at + Vector2(s * 0.05 * float(index % 3 - 1), -s * (0.14 + 0.05 * float(index * 2 % 3))), MOSS, w * 1.3)
+
+static func stake(c: CanvasItem, foot: Vector2, tile: float, w: float) -> void:
+	c.draw_line(foot + Vector2(0, tile * 0.02), foot + Vector2(tile * 0.24, tile * 0.02), TownBuildingPainter.SHADOW, tile * 0.07)
+	TownInk.shape(c, TownInk.quad(Rect2(foot + Vector2(-tile * 0.05, -tile * 0.36), Vector2(tile * 0.1, tile * 0.38))), POST, w * 0.8)
+	c.draw_line(foot + Vector2(-tile * 0.05, -tile * 0.27), foot + Vector2(tile * 0.05, -tile * 0.27), RIBBONS[posmod(hash(Vector2i(foot)), 3)], tile * 0.09)
 
 # The edge of these tiles as straight runs, [from, to] in tiles, north to south.
 static func get_runs(tiles: Array) -> Array:
@@ -125,22 +187,10 @@ static func get_runs(tiles: Array) -> Array:
 	runs.sort_custom(func(a: Array, b: Array) -> bool: return a[1].y < b[1].y or a[1].y == b[1].y and a[1].x < b[1].x)
 	return runs
 
-static func ring(c: CanvasItem, tiles: Array, tile: float, w: float) -> void:
-	var runs: Array = get_runs(tiles)
-	var feet: Dictionary = {}
-	for run: Array in runs:
-		cloths(c, Vector2(run[0]) * tile, Vector2(run[1]) * tile, tile, w)
-		feet[run[0]] = true
-		feet[run[1]] = true
-	var order: Array = feet.keys()
-	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)
-	for foot: Vector2i in order:
-		post(c, Vector2(foot) * tile, tile, w)
-
 static func post(c: CanvasItem, foot: Vector2, tile: float, w: float) -> void:
-	c.draw_line(foot + Vector2(tile * 0.05, tile * 0.03), foot + Vector2(tile * 0.5, tile * 0.03), TownBuildingPainter.SHADOW, tile * 0.12)
-	TownInk.shape(c, TownInk.quad(Rect2(foot + Vector2(-tile * 0.08, -tile * 0.8), Vector2(tile * 0.16, tile * 0.83))), POST, w)
-	c.draw_circle(foot + Vector2(0, -tile * 0.84), tile * 0.12, CARVED.darkened(0.12))
+	c.draw_line(foot + Vector2(tile * 0.03, tile * 0.02), foot + Vector2(tile * 0.4, tile * 0.02), TownBuildingPainter.SHADOW, tile * 0.09)
+	TownInk.shape(c, TownInk.quad(Rect2(foot + Vector2(-tile * 0.06, -tile * 0.78), Vector2(tile * 0.12, tile * 0.8))), POST, w)
+	TownInk.shape(c, PackedVector2Array([foot + Vector2(-tile * 0.09, -tile * 0.78), foot + Vector2(0, -tile * 0.92), foot + Vector2(tile * 0.09, -tile * 0.78)]), CARVED.darkened(0.12), w)
 
 # A line of cloth strips between two posts.
 static func cloths(c: CanvasItem, from: Vector2, to: Vector2, tile: float, w: float) -> void:
@@ -167,45 +217,64 @@ static func asked(c: CanvasItem, tiles: Array) -> void:
 
 const STUMP: Color = Color(0.71, 0.56, 0.36)
 const BARE: Color = Color(0.50, 0.40, 0.26, 0.55)
+const CAMP: Vector2 = Vector2(1.4, 1.2)
+const CAMP_REACH: float = 2.7
 
 # Where a company works, or did: stumps on trodden ground until something grows or is built there, and its camp while it stays.
 static func scar(c: CanvasItem, kept: Dictionary, city: City, lod: int) -> void:
 	var tile: float = TownMapStyle.TILE
 	var w: float = TownInk.INK_WIDTH[clampi(lod, 0, 2)]
-	for at: Vector2i in kept["stumps"]:
-		var data: Dictionary = city.woodland.tile_data(at)
-		if data.get("has_trees", false) == true or data.get("occupied", false) == true or data.get("has_road", false) == true or data["type"] != "ground":
-			continue
+	var stays: bool = int(kept["until"]) < 0
+	var camp: Vector2 = Vector2(kept["at"]) + CAMP
+	var bare: Array = (kept["stumps"] as Array).filter(func(at: Vector2i) -> bool: return KeptCatch.is_open(city, at))
+	for at: Vector2i in bare:
 		TownQuartersLayer.blot(c, (Vector2(at) + Vector2(0.5, 0.5)) * tile, tile * 1.25, BARE)
+	if stays:
+		TownQuartersLayer.blot(c, camp * tile, tile * 3.2, Color(BARE, 0.9))
 	if lod >= 1:
-		for at: Vector2i in kept["stumps"]:
-			var data: Dictionary = city.woodland.tile_data(at)
-			if data.get("has_trees", false) == true or data.get("occupied", false) == true or data.get("has_road", false) == true or data["type"] != "ground":
-				continue
-			var lot: int = posmod(hash([at, "stump"]), 1000)
-			for index: int in 2:
-				var foot: Vector2 = (Vector2(at) + Vector2(0.24 + 0.5 * index + 0.0002 * (lot % 500), 0.3 + 0.0005 * ((lot * (index + 3)) % 1000))) * tile
-				c.draw_circle(foot + Vector2(tile * 0.03, tile * 0.05), tile * 0.13, STUMP.darkened(0.55))
-				c.draw_circle(foot, tile * 0.105, STUMP)
-				c.draw_circle(foot, tile * 0.045, STUMP.darkened(0.25))
-	if int(kept["until"]) >= 0:
-		return
-	var at: Vector2 = Vector2(kept["at"]) * tile
-	TownQuartersLayer.blot(c, at + Vector2(tile * 0.8, tile * 0.8), tile * 2.6, Color(BARE, 0.9))
-	for index: int in 3:
-		TownBuildingPainter.tent(c, at + Vector2(tile * (index * 1.15 - 0.5), tile * (0.1 + 0.35 * (index % 2))), tile * 0.95, index + 1)
-	if kept["what"] == "woods":
-		for row: int in 3:
-			for index: int in 4 - row:
-				var log: Vector2 = at + Vector2(tile * (0.1 + index * 0.34 + row * 0.17), tile * (1.95 - row * 0.28))
-				c.draw_circle(log, tile * 0.18, Color(0.25, 0.17, 0.11))
-				c.draw_circle(log, tile * 0.14, STUMP)
+		var stumps: Array[Array] = []
+		for at: Vector2i in bare:
+			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			rng.seed = hash([at, "stump"])
+			for _stump: int in [1, 1, 2, 2, 3][rng.randi() % 5]:
+				var spot: Vector2 = Vector2(at) + Vector2(rng.randf_range(0.05, 0.95), rng.randf_range(0.05, 0.95))
+				if not stays or spot.distance_to(camp) > CAMP_REACH:
+					stumps.append([spot * tile, tile * rng.randf_range(0.075, 0.13), rng.randf()])
+		stumps.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+		for one: Array in stumps:
+			stump(c, one[0], one[1], one[2], w)
+	if stays:
+		camp_at(c, camp * tile, str(kept["what"]), tile, w, lod)
+
+# A stump: its bark, the cut on top with a ring in it, and now and then the brushwood left beside it.
+static func stump(c: CanvasItem, at: Vector2, r: float, lot: float, w: float) -> void:
+	c.draw_line(at + Vector2(r * 0.4, r * 0.5), at + Vector2(r * 1.9, r * 0.5), TownBuildingPainter.SHADOW, r * 0.9)
+	var bark: Color = TownMapStyle.COLOR_TIMBER_DARK.lerp(STUMP, 0.15)
+	TownInk.shape(c, PackedVector2Array([at + Vector2(-r, -r * 0.2), at + Vector2(r, -r * 0.2), at + Vector2(r * 1.15, r * 0.6), at + Vector2(r * 0.4, r * 0.85), at + Vector2(-r * 0.5, r * 0.85), at + Vector2(-r * 1.15, r * 0.55)]), bark, w * 0.7)
+	TownInk.shape(c, TownInk.ring(at + Vector2(0, -r * 0.2), Vector2(r, r * 0.68), 9), STUMP.darkened(0.25 * lot), w * 0.7)
+	c.draw_circle(at + Vector2(0, -r * 0.2), r * 0.25, STUMP.darkened(0.35))
+	if lot > 0.72:
+		for index: int in 4:
+			var from: Vector2 = at + Vector2(r * (1.6 + 0.35 * index), r * (0.9 - 0.3 * (index % 2)))
+			c.draw_line(from, from + Vector2(r * (1.3 - 0.5 * index), -r * (0.7 + 0.2 * index)), [bark, MOSS.darkened(0.2)][index % 2], w)
+
+# Its tents round a fire, what it has taken stacked before them, and a small board with its trade.
+static func camp_at(c: CanvasItem, middle: Vector2, what: String, tile: float, w: float, lod: int) -> void:
+	TownBuildingPainter.tent(c, middle + Vector2(-tile * 1.35, -tile * 0.75), tile * 0.95, 1)
+	TownBuildingPainter.tent(c, middle + Vector2(-tile * 0.2, -tile * 1.15), tile * 0.95, 2)
+	TownBuildingPainter.tent(c, middle + Vector2(tile * 1.0, -tile * 0.8), tile * 0.95, 0)
+	TownBuildingPainter.fire_ring(c, middle + Vector2(-tile * 0.1, -tile * 0.2), tile * 0.2, true)
+	var state: Dictionary = {"lod": lod}
+	if what == "woods":
+		TownBuildingPainter.log_pile(c, middle + Vector2(-tile * 1.45, tile * 0.45), 5, 3, tile * 0.13, w)
+		TownBuildingPainter.log_pile(c, middle + Vector2(tile * 0.35, tile * 0.75), 4, 2, tile * 0.13, w)
 	else:
 		for index: int in 3:
-			mark(c, "fish", at + Vector2(tile * (0.2 + index * 0.6), tile * 1.6), tile * 0.6, Color(0.62, 0.72, 0.76))
-			c.draw_line(at + Vector2(tile * (-0.1 + index * 0.6), tile * 1.3), at + Vector2(tile * (0.5 + index * 0.6), tile * 1.3), POST, w * 1.5)
-	c.draw_line(at + Vector2(tile * 2.3, tile * 1.8), at + Vector2(tile * 2.3, tile * 0.6), POST, tile * 0.1)
-	board(c, "tree" if kept["what"] == "woods" else "fish", at + Vector2(tile * 2.3, tile * 0.5), tile * 0.42, w)
+			TownTradePainter.put(c, "fish", middle + Vector2(tile * (-1.1 + index * 0.95), tile * (0.95 + 0.12 * (index % 2))), tile / 8.0, state)
+	var foot: Vector2 = middle + Vector2(tile * 1.75, tile * 0.35)
+	c.draw_line(foot, foot + Vector2(tile * 0.35, 0), TownBuildingPainter.SHADOW, tile * 0.07)
+	c.draw_line(foot, foot + Vector2(0, -tile * 0.5), POST, tile * 0.07)
+	board(c, "tree" if what == "woods" else "fish", foot + Vector2(0, -tile * 0.55), tile * 0.25, w)
 
 # On the world map: a stump, struck through, where the player's town had the last of a place's woods or fish.
 static func draw_bare(c: CanvasItem, at: Vector2, radius: float, what: String) -> void:

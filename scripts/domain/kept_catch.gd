@@ -85,7 +85,7 @@ static func bring_buyers(trade: TownTrade, gains: Dictionary) -> void:
 		return
 	for good: String in EconomyBalance.KEPT_VALUE_IN_GRAIN:
 		var held: int = ProductLines.get_stock(trade.city, good)
-		if held < int(EconomyBalance.KEPT_RACK_HOLDS) or float(gains.get(good, INF)) * EconomyBalance.TRADE_TRADER_MARGIN > 1.0:
+		if held < EconomyBalance.LINE_STOCK_MIN or float(gains.get(good, INF)) * EconomyBalance.TRADE_TRADER_MARGIN > 1.0:
 			continue
 		var load: int = mini(held, int(EconomyBalance.KEPT_TRADER_GRAIN / NationTrade.get_worth(trade.city, good)))
 		trade.wants[good] = maxi(int(trade.wants.get(good, 0)), load)

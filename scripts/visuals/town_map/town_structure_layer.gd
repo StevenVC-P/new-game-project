@@ -142,7 +142,7 @@ func draw_planning(canvas: CanvasItem) -> void:
 	for scar: Dictionary in LandCompanies.get_scars(city):
 		TownSignPainter.scar(canvas, scar, city, lod)
 	for place: Dictionary in LandWays.get_places(city):
-		TownSignPainter.place(canvas, place, LandWays.get_signs(city), lod)
+		TownSignPainter.place(canvas, place, LandWays.get_signs(city), city, lod)
 	if LandWays.is_loud(city):
 		var ask: Dictionary = LandWays.get_state(city)["ask"]
 		TownSignPainter.asked(canvas, LandWays.gather(city, ask["at"], ask["place"]) if ask["kind"] == LandWays.ASK_KEEP else LandWays.get_standing(city).filter(func(place: Dictionary) -> bool: return place["at"] == ask["at"])[0]["tiles"])
