@@ -80,6 +80,8 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_wars_validation.gd
 # The other towns (docs/LIVING_WORLD.md): peoples, a century of harvests and trade, newcomers from real places, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_towns_validation.gd
+# The player's trade undoing a far town's makers, their plea, and the one who comes
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/trade_wake_validation.gd
 # Marrying into a ruling house (CrownMarriage): the match, the peace, the ruler's death, an inheritance, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crown_marriage_validation.gd
 # Taking a town of the world in hand (TakenTown): everyone counted, homes and work, the world's record; then in the real game: near and far, let go, broken away, saves

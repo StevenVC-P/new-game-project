@@ -1883,6 +1883,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 			city.defense.front.erase(TakenTown.OFFER)
 		else:
 			take_town(int(option_data["id"]))
+	elif action == TradeWake.PART:
+		TradeWake.act(city, option_data)
 	elif action == "settlers_chest":
 		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":

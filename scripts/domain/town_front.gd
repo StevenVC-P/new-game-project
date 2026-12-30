@@ -125,7 +125,7 @@ static func get_own_nations(places: Array[Dictionary]) -> Array[Dictionary]:
 static func get_part(city: City) -> Dictionary:
 	var front: Dictionary = city.defense.front
 	var part: Dictionary = {"region": int(front["region"]), "from": int(front["from"]), "until": FOREVER}
-	for given: String in GIVEN + ["help", "own"]:
+	for given: String in GIVEN + ["help", "own", TradeWake.DEALT]:
 		if front.has(given):
 			part[given] = front[given]
 	if TakenTown.is_lived(city):
@@ -140,6 +140,7 @@ static func add_part(facts: Dictionary, part: Dictionary) -> void:
 	# Two towns may each have married into one house, years apart: the claim runs from the first.
 	for pair: String in part.get(CrownMarriage.KIN, {}):
 		facts[CrownMarriage.KIN][pair] = mini(int(facts[CrownMarriage.KIN][pair]), int(part[CrownMarriage.KIN][pair]))
+	TradeWake.add_dealt(facts, part)
 	for key: String in part.get("help", {}):
 		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
 	if part.has("id"):
@@ -208,7 +209,7 @@ static func hear_of_the_year(world: WorldMapData, on: Array[Dictionary], place: 
 			else:
 				news.append(WorldWars.describe(world, entry))
 	if state.has("towns"):
-		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year)
+		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year, on)
 	front["news"] = news.slice(0, 5)
 	if own >= 0:
 		var foe: WorldMapData.Kingdom = world.get_kingdom(int(foes.get(own, -1)))

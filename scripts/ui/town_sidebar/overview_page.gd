@@ -434,7 +434,7 @@ static func add_dangers(city: City, cards: Array[Dictionary]) -> void:
 		cards.append(make_card(95, SP.TONE_ALERT, "An army marches on the town" if besieged else "Bandits on the road", lines, buttons))
 
 static func add_warnings(city: City, cards: Array[Dictionary]) -> void:
-	for word: Dictionary in TownFront.get_cards(city) + LostWar.get_cards(city) + TownFood.get_cards(city) + TakenTown.get_cards(city) + RealmTelling.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city) + Realm.get_warnings(city) + RealmGuard.get_warnings(city) + ForeignAffairs.get_warnings(city) + TownSteward.get_warnings(city) + GoodName.get_warnings(city):
+	for word: Dictionary in TownFront.get_cards(city) + LostWar.get_cards(city) + TownFood.get_cards(city) + TakenTown.get_cards(city) + TradeWake.get_cards(city) + RealmTelling.get_cards(city) + TownCredit.get_warnings(city) + TownMasters.get_warnings(city) + Realm.get_warnings(city) + RealmGuard.get_warnings(city) + ForeignAffairs.get_warnings(city) + TownSteward.get_warnings(city) + GoodName.get_warnings(city):
 		cards.append(make_card(int(word["priority"]), SP.TONE_ALERT if int(word["priority"]) > 90 else SP.TONE_CAUTION, word["title"], word["lines"], word["buttons"]))
 	var summons: Dictionary = NationArms.get_summons(city)
 	if not summons.is_empty():

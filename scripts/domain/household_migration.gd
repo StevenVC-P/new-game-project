@@ -387,7 +387,7 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 		if blocker == BLOCKER_NO_HOUSE and TownPetitions.is_on(city) and rng.randi_range(0, 99) < get_attractiveness(city):
 			TownPetitions.on_settler_blocked(city)
 		return
-	if rng.randi_range(0, 99) >= get_attractiveness(city):
+	if rng.randi_range(0, 99) >= get_attractiveness(city) and not TradeWake.is_anyone_coming(city):
 		return
 
 	var house_id: int = int(city.get_empty_house_building_ids()[0])
@@ -397,8 +397,10 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 	household.lifecycle_stage = Household.LIFECYCLE_NEWLYWED if newlywed else Household.LIFECYCLE_YOUNG_FAMILY
 	household.origin_household_id = household.id
 	household.generation = 0
-	var source: Dictionary = WorldTowns.choose_source(city, month_index + more * 1000)
-	var caller: Household = WordHome.choose_caller(city, month_index, more)
+	# One whose trade ours ended comes before anyone else (TradeWake), and on no one's word.
+	var undone: Dictionary = TradeWake.take_next(city)
+	var source: Dictionary = WorldTowns.choose_source(city, month_index + more * 1000) if undone.is_empty() else TradeWake.get_source(undone)
+	var caller: Household = WordHome.choose_caller(city, month_index, more) if undone.is_empty() else null
 	household.set_values(CultureValuesScript.inherit_profile([] if caller == null else [caller.values], rng, LivedBy.lean(city, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city)))))))
 	WorldTowns.remember_origin(city, household, source)
 	household.family_trade = get_family_trade_for_calling(household.values)
@@ -406,6 +408,8 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 	household.update_labor_capacity()
 	city.households.append(household)
 	WordHome.greet(city, household, caller)
+	if not undone.is_empty():
+		TradeWake.settle_in(city, household, undone)
 	NationCoin.give_purse(city, household)
 
 	city.resources["regional_migrant_families"] = int(city.resources["regional_migrant_families"]) - 1

@@ -28,7 +28,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Next, unless the owner says otherwise
 
-1. **FW1, the road runs both ways** (`docs/FAMILY_TO_WORLD.md`, "The first piece"). Start from `WorldTowns.live_year`, `NationTrade.change_stock` and `TownFront`'s facts. The owner plays it before it is widened.
+1. **FW1, the road runs both ways,** is built (`TradeWake`; `docs/FAMILY_TO_WORLD.md`, As built). **Waiting for the owner:** play a trading town for four or five years, and say whether the makers' plea is a real choice and whether the one who comes matters. It isn't widened before that.
 2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
 3. **FW6 and FW7:** strangers play, then the great city.
 4. **Kept for FW8,** because the rules will change before then:

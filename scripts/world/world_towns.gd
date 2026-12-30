@@ -21,6 +21,8 @@ const EMPTIED: String = "emptied"
 const SETTLED: String = "settled_again"
 const GREW: String = "grew"
 const FOUNDED: String = "founded"
+# A trade there undone by the player's (TradeWake).
+const UNDONE: String = "undone"
 
 const FOUNDING_PEOPLE: String = "founding_people"
 const LINKS: String = "town_links"
@@ -121,6 +123,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 		town["made"] = made
 		spare[id] = made - float(town["people"])
 	trade(towns, links, crowns, state["foes"], spare)
+	TradeWake.feed(state, year)
 	for id: int in towns:
 		var town: Dictionary = towns[id]
 		if int(town["empty"]) >= 0 or town.has("lived"):
@@ -128,6 +131,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = hash([world.world_seed, id, year, "town year"])
 		live_town(state, id, year, float(fought.get(int(town["region"]), 0.0)), rng)
+	TradeWake.undo(world, state, year)
 	wander(state, links, crowns, year)
 	resettle(world, state, links, crowns, year)
 	for region: int in state["people"].keys():
@@ -341,6 +345,7 @@ static func resettle(world: WorldMapData, state: Dictionary, links: Dictionary, 
 		town["craft"] = 0.1
 		town["peak"] = sent
 		town["folk"] = {}
+		town.erase("makers")
 		welcome(town, sent, towns[from]["folk"])
 		tell(state, year, id, SETTLED, sent, from)
 
@@ -518,10 +523,11 @@ static func get_able(city: City) -> float:
 
 # What a year in the world brings one of the player's towns (TownFront.turn): how many live in the towns it trades with, who
 # may come to it and what they hold to, and what was heard from near by. Kept in the town's front, so it is saved.
-static func reach(city: City, world: WorldMapData, state: Dictionary, position: Vector2, year: int) -> Array[String]:
+static func reach(city: City, world: WorldMapData, state: Dictionary, position: Vector2, year: int, on: Array[Dictionary] = []) -> Array[String]:
 	for town: Dictionary in NationTrade.get_towns(city):
 		if (state["towns"] as Dictionary).has(int(town["id"])):
 			town["people"] = maxi(1, roundi(state["towns"][int(town["id"])]["people"]))
+	TradeWake.hear(city, world, state, year, on)
 	var sources: Array[Dictionary] = get_sources(world, state, position, year)
 	var whole: Dictionary = {}
 	for source: Dictionary in sources:
@@ -618,5 +624,6 @@ static func describe(world: WorldMapData, entry: Dictionary) -> String:
 		SACK: return "Soldiers sacked %s. %s people died." % [name, people]
 		EMPTIED: return "The last families left %s. It stands empty." % name
 		SETTLED: return "%s people from %s settled the empty houses of %s." % [people, entry["to_name"], name]
+		UNDONE: return TradeWake.describe_undone(name, entry["trade"], entry["fate"], int(entry["families"])) + "."
 		FOUNDED: return "%s people from %s founded %s." % [people, entry["to_name"], name]
 	return "%s has grown to %s people." % [name, people]
