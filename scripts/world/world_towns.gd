@@ -132,6 +132,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 		rng.seed = hash([world.world_seed, id, year, "town year"])
 		live_town(state, id, year, float(fought.get(int(town["region"]), 0.0)), rng)
 	TradeWake.undo(world, state, year)
+	FarLand.turn(world, state, links, year)
 	wander(state, links, crowns, year)
 	resettle(world, state, links, crowns, year)
 	for region: int in state["people"].keys():
@@ -528,6 +529,7 @@ static func reach(city: City, world: WorldMapData, state: Dictionary, position: 
 		if (state["towns"] as Dictionary).has(int(town["id"])):
 			town["people"] = maxi(1, roundi(state["towns"][int(town["id"])]["people"]))
 	TradeWake.hear(city, world, state, year, on)
+	FarLand.hear(city, world, state, year)
 	var sources: Array[Dictionary] = get_sources(world, state, position, year)
 	var whole: Dictionary = {}
 	for source: Dictionary in sources:
@@ -597,11 +599,13 @@ static func get_map_lines(world: WorldMapData, settlement: WorldMapData.Settleme
 		lines.append(WorldPeoples.describe(first))
 		if ids.size() > 1 and float(folk[ids[1]]) >= 0.1:
 			lines.append("One in %d is of the %s people." % [roundi(1.0 / float(folk[ids[1]])), WorldPeoples.get_people(world, ids[1])["name"]])
+	lines.append_array(FarLand.get_map_lines(world, settlement, town))
 	var log: Array = state.get("town_log", [])
+	var before: int = lines.size()
 	for index: int in range(log.size() - 1, -1, -1):
 		if int(log[index]["town"]) == settlement.id:
 			lines.append("Year %d: %s" % [int(log[index]["year"]) + 1, describe(world, log[index])])
-			if lines.size() >= 4:
+			if lines.size() >= before + 3:
 				break
 	return lines
 
@@ -625,5 +629,6 @@ static func describe(world: WorldMapData, entry: Dictionary) -> String:
 		EMPTIED: return "The last families left %s. It stands empty." % name
 		SETTLED: return "%s people from %s settled the empty houses of %s." % [people, entry["to_name"], name]
 		UNDONE: return TradeWake.describe_undone(name, entry["trade"], entry["fate"], int(entry["families"])) + "."
+		FarLand.STRIPPED: return FarLand.describe_stripped(name, entry)
 		FOUNDED: return "%s people from %s founded %s." % [people, entry["to_name"], name]
 	return "%s has grown to %s people." % [name, people]

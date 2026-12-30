@@ -1910,7 +1910,7 @@ const LINE_KEEPERS: Dictionary = {"casks": {"holds": 40.0, "rate": 0.4, "wear": 
 # A good beyond this many in store a home (at least LINE_STOCK_MIN) is made no more.
 const LINE_STOCK_PER_HOME: float = 1.5
 const LINE_STOCK_MIN: int = 12
-const LINE_STOCK_FACTOR: Dictionary = {"flour": 6.0, "milk": 2.0, "logs": 2.0, "coal": 2.0}
+const LINE_STOCK_FACTOR: Dictionary = {"dried_fish": 6.0, "smoked_meat": 6.0, "flour": 6.0, "milk": 2.0, "logs": 2.0, "coal": 2.0}
 # Families take the lines up only while the town's food isn't this insecure, and at most this share
 # of them; a mill or brewery leaves this many days of food in store.
 const LINE_FOOD_INSECURITY_MAX: float = 0.3
@@ -2643,6 +2643,59 @@ const LAND_SIGN_LEAST: float = 2.0
 const LAND_SIGN_YEARS: int = 8
 const LAND_GENERATION: int = 25
 const LAND_YEARS_KEPT: int = 50
+# The land round the world's other towns (FarLand): the pull of beliefs that makes a people's way, and the years between looking
+# again; what each way adds to the woods and fish in a year, what a city's own country gains and what it draws from each town its
+# roads reach, and what empty land gains. Then the least that is ever left; under what share a place is bare, who leaves it
+# then and how many it feeds from then on; how many families come here for it; and the most of a taken town's trees found gone.
+const FAR_WAY_LEAST: float = 0.035
+const FAR_WAY_YEARS: int = 10
+const FAR_WAY_GROWS: Dictionary = {"holy": 0.01, "keep": 0.012, "last": 0.004, "take": -0.008}
+const FAR_CITY_KEEPS: float = 0.006
+const FAR_CITY_DRAWS: float = 0.008
+const FAR_GROWS: Dictionary = {"woods": 0.02, "fish": 0.05}
+const FAR_LEAST: float = 0.03
+const FAR_BARE: float = 0.2
+const FAR_BARE_LEAVE: float = 0.08
+const FAR_BARE_FEEDS: float = 0.94
+const FAR_COME: int = 2
+const FAR_THIN_MOST: float = 0.6
+# What a company or a venture takes from a place abroad in a year, in thousandths of all there was.
+const FAR_TAKES: Dictionary = {"last": 12, "take": 220}
+# Companies at the gate and the town's own families abroad (LandCompanies): the first day, the days between; the least timber worth
+# their coming, the share one that strips takes and one that lasts cuts in a year; what each pays a head, in food's worth, at once or a year, and
+# the fewest heads it reckons by; how long each stays; what each takes of the fish in a month; how far from the heart it works
+# and how many stumps the map keeps. Then how each way of seeing the land feels about selling it.
+const COMPANY_FROM_DAY: int = 540
+const COMPANY_EVERY_DAYS: int = 540
+const COMPANY_LEAST_TIMBER: int = 4000
+const COMPANY_TAKES: float = 0.5
+const COMPANY_CUTS: float = 0.04
+const COMPANY_PAYS: Dictionary = {"last": 10.0, "take": 60.0}
+const COMPANY_PAY_LEAST: float = 25.0
+const COMPANY_YEARS: Dictionary = {"last": 10, "take": 2}
+const COMPANY_FISHES: Dictionary = {"last": 0.012, "take": 0.09}
+const COMPANY_CLEAR_OF_HEART: int = 9
+const COMPANY_STUMPS_KEPT: int = 400
+const COMPANY_FELT: Dictionary = {"holy": -1.5, "keep": -1.0, "last": 0.2, "take": 0.6}
+# From how many families one may go, what it must have of its own, how many may be abroad at once, what each sends home in a
+# month, the town's part of it, and what leave or a no does to its trust.
+const VENTURE_FROM_FAMILIES: int = 8
+const VENTURE_LEAST_WORTH: float = 80.0
+const VENTURES_AT_ONCE: int = 3
+const VENTURE_SENDS: Dictionary = {"last": 15, "take": 45}
+const VENTURE_TOWN_PART: float = 0.34
+const VENTURE_TRUST: float = 1.0
+# Dried fish and smoked meat (KeptCatch), goods of their own: what each is worth, what is left of a fresh catch once it is kept,
+# and the days of eating a town leaves before any is, and how few it is down to when it opens the casks (how much it keeps
+# ready to sell is in LINE_STOCK_FACTOR). Then the racks on the town map: what each holds, and the most drawn.
+const KEPT_VALUE_IN_GRAIN: Dictionary = {"dried_fish": 2.5, "smoked_meat": 3.0}
+const KEPT_LEFT: float = 0.75
+const KEPT_FOOD_LEFT_DAYS: float = 45.0
+const KEPT_OPEN_DAYS: float = 10.0
+# What a trader who deals in them comes for at most, in grain, with the coin to pay for it: they travel by the wagonload.
+const KEPT_TRADER_GRAIN: float = 600.0
+const KEPT_RACK_HOLDS: float = 20.0
+const KEPT_RACKS_MOST: int = 8
 # What great families quarrel over (GreatQuarrels): the weight of each cause and of each bond, how far the causes must
 # outweigh the bonds before two are at odds, the chance a month of a quarrel for each point of strain, how much worse
 # a home thinks of another after one, and how long the matter then rests.

@@ -1755,7 +1755,7 @@ func apply_building_production(building: Building):
 		# A catch comes out of the town's fish or game (TownLand, sprint S13).
 		land.note_catch(building, made)
 		if str(chain["output"]) == "food":
-			TownFood.note_made(self, building, made)
+			TownFood.note_made(self, building, made - KeptCatch.put_by(self, building, made))
 		elif str(chain["output"]) == "clothing" and made > 0:
 			cloth_made[building.type] = int(cloth_made.get(building.type, 0)) + made
 		elif str(chain["output"]) == Industries.POTTERY and made > 0:

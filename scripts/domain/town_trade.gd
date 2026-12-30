@@ -128,7 +128,7 @@ func get_visit_interval(link: String) -> int:
 	return int(float(EconomyBalance.TRADER_INTERVAL_DAYS.get(link, EconomyBalance.TRADE_PEDLAR_INTERVAL_DAYS if NationTrade.is_on(city) else 0)) * NationPolicy.get_trader_wait(city))
 
 static func get_value(good: String) -> float:
-	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, 1.0)))
+	return float(EconomyBalance.VALUE_IN_GRAIN.get(good, EconomyBalance.LINE_VALUE_IN_GRAIN.get(good, EconomyBalance.KEPT_VALUE_IN_GRAIN.get(good, 1.0))))
 
 # What a good is worth where the trader comes from.
 func get_home_value(good: String) -> float:

@@ -210,7 +210,7 @@ static func get_site_facts(assessment: Dictionary, lines: Array) -> Array[Dictio
 	var far: bool = SiteSurvey.is_water_far(assessment)
 	facts.append({"icon": "well", "label": "Drinking water", "value": "A long walk, until a well is dug" if far else "By the heart of the town", "good": not far})
 	var wild: int = roundi(float(assessment["fish_people"]) + float(assessment["game_people"]))
-	facts.append({"icon": "fish", "label": wild_name(assessment), "value": "Enough for about %d people, year after year" % wild if wild > 0 else "Too little near the heart to live on", "good": true})
+	facts.append({"icon": "fish", "label": wild_name(assessment), "value": "Enough for about %d people, year after year. Dried or smoked, it sells for %s its weight in grain" % [wild, "two to three times"] if wild > 0 else "Too little near the heart to live on", "good": true})
 	var stuff: Array[String] = []
 	for kind: String in ["stone", "limestone", "clay"]:
 		if int(assessment[kind + "_tiles"]) > 0:

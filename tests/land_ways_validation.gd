@@ -42,7 +42,7 @@ func check(ok: bool, what: String) -> void:
 		failure_count += 1
 		push_error("Failed: " + what)
 
-func town(with_part: bool = true) -> City:
+static func town(with_part: bool = true) -> City:
 	var city: City = ConstructionTest.make_city()
 	var woods: Array[Rect2i] = [WOODS]
 	city.local_map = HuntingTest.open_map(woods)
@@ -60,7 +60,7 @@ func town(with_part: bool = true) -> City:
 		believe(household, [])
 	return city
 
-func believe(household: Household, values: Array) -> void:
+static func believe(household: Household, values: Array) -> void:
 	household.values.clear()
 	household.value_strengths.clear()
 	household.trust = 0
@@ -68,7 +68,7 @@ func believe(household: Household, values: Array) -> void:
 	for value: String in values:
 		household.value_strengths[value] = 2
 
-func give(city: City, household: Household, type: String, at: Vector2i) -> Building:
+static func give(city: City, household: Household, type: String, at: Vector2i) -> Building:
 	var building: Building = Building.new(-1, type, at, city.construction.get_size(type))
 	city.add_building(building, household)
 	building.assigned_household_id = household.id

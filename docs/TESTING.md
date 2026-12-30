@@ -215,6 +215,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_families_validation.gd
 # How families see the land, places left alone, the town's signs (LandWays); pictures: tests/visual/land_ways_capture.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/land_ways_validation.gd
+# Land bought and sold, here and abroad, and the world's own woods (LandCompanies, FarLand); pictures: tests/visual/land_companies_capture.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/land_companies_validation.gd
+# Dried fish and smoked meat as goods (KeptCatch)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/kept_catch_validation.gd
 # What great families fall out over (GreatQuarrels), and what a town's ways teach its families (LivedBy)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/great_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/lived_by_validation.gd

@@ -136,6 +136,11 @@ func draw_planning(canvas: CanvasItem) -> void:
 	var stockpile: Vector2i = city.logistics.stockpile_tile
 	if stockpile.x >= 0:
 		TownConstructionPainter.stockpile(canvas, TownMapStyle.tile_rect(stockpile, TownLogistics.STOCKPILE_SIZE), lod)
+	for rack: Dictionary in KeptCatch.get_racks(city):
+		var tile: Rect2 = TownMapStyle.tile_rect(rack["at"], Vector2i.ONE)
+		TownTradePainter.put(canvas, rack["what"], TownBuildingPainter.spot(tile, 12.0, 20.0), tile.size.x / 8.0, {"lod": lod})
+	for scar: Dictionary in LandCompanies.get_scars(city):
+		TownSignPainter.scar(canvas, scar, city, lod)
 	for place: Dictionary in LandWays.get_places(city):
 		TownSignPainter.place(canvas, place, LandWays.get_signs(city), lod)
 	if LandWays.is_loud(city):

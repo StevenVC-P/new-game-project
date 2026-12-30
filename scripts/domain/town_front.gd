@@ -125,7 +125,7 @@ static func get_own_nations(places: Array[Dictionary]) -> Array[Dictionary]:
 static func get_part(city: City) -> Dictionary:
 	var front: Dictionary = city.defense.front
 	var part: Dictionary = {"region": int(front["region"]), "from": int(front["from"]), "until": FOREVER}
-	for given: String in GIVEN + ["help", "own", TradeWake.DEALT]:
+	for given: String in GIVEN + ["help", "own", TradeWake.DEALT, FarLand.FELLED]:
 		if front.has(given):
 			part[given] = front[given]
 	if TakenTown.is_lived(city):
@@ -141,6 +141,7 @@ static func add_part(facts: Dictionary, part: Dictionary) -> void:
 	for pair: String in part.get(CrownMarriage.KIN, {}):
 		facts[CrownMarriage.KIN][pair] = mini(int(facts[CrownMarriage.KIN][pair]), int(part[CrownMarriage.KIN][pair]))
 	TradeWake.add_dealt(facts, part)
+	FarLand.add_felled(facts, part)
 	for key: String in part.get("help", {}):
 		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
 	if part.has("id"):

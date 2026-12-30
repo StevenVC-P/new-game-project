@@ -339,7 +339,7 @@ static func is_made_here(city: City, good: String) -> bool:
 		if building.assigned_household_id < 0:
 			continue
 		var base: String = BuildingTiers.get_base_type(building.type)
-		if get_own_good(base) == good or (EconomyBalance.LINE_BY_PRODUCTS.get(base, {}) as Dictionary).has(good):
+		if get_own_good(base) == good or KeptCatch.get_good(city, base) == good or (EconomyBalance.LINE_BY_PRODUCTS.get(base, {}) as Dictionary).has(good):
 			return true
 		if good == "logs" and building.type == Building.BUILDING_WOODCUTTER:
 			return true
@@ -710,7 +710,7 @@ static func get_use(city: City, good: String, days: int) -> float:
 static func get_held_goods(city: City) -> Array[String]:
 	var goods: Array[String] = []
 	if is_on(city):
-		for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
+		for good: String in KeptCatch.get_line_goods(city):
 			if get_stock(city, good) > 0:
 				goods.append(good)
 	return goods
@@ -728,7 +728,7 @@ static func add_trader_goods(trade: TownTrade, wants: Dictionary, offers: Dictio
 		if not bool(land.get(good, false)) and not (good == "salt" and bool(land.get("sea", false))) and not offers.has(good):
 			lacked.append(good)
 	var made_elsewhere: Array[String] = []
-	for good: String in EconomyBalance.LINE_VALUE_IN_GRAIN:
+	for good: String in KeptCatch.get_line_goods(city):
 		if not held.has(good) and not RAW_LAND.has(good) and not offers.has(good):
 			made_elsewhere.append(good)
 	var none: Dictionary = {}
@@ -747,6 +747,8 @@ static func get_building_lines(city: City, building: Building) -> Array[String]:
 	var now: Array[String] = []
 	if get_own_good(base) != "":
 		now.append(name_good(get_own_good(base)))
+	if KeptCatch.get_good(city, base) != "":
+		now.append(name_good(KeptCatch.get_good(city, base)))
 	var workshop: Array[String] = []
 	for recipe: Dictionary in get_recipes(base):
 		var name: String = name_good(str(recipe["good"]))

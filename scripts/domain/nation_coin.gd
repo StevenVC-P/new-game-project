@@ -178,7 +178,7 @@ static func get_purse(household: Household) -> int:
 	return TownLedger.get_share(household, COIN)
 
 static func name_amount(city: City, coins: int) -> String:
-	return "%d %s" % [coins, str(city.nation["one"] if coins == 1 else city.nation["many"])]
+	return "%s %s" % [TownLenses.thousands(coins), str(city.nation["one"] if coins == 1 else city.nation["many"])]
 
 # --- Purses come and go with families --------------------------------------------------------------
 
