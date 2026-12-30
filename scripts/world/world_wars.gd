@@ -17,6 +17,8 @@ extends RefCounted
 # player has taken in hand, and stopped (TakenTown). A town that leaves the player leaves all of its part behind
 # (TownFront.hand_over), or the years it was theirs would be worked out again without it.
 #
+# "ages" and "taught" are how far its towns have come and since when that counts (WorldAges).
+#
 # Years are the world's own, from 0. A kingdom is at war in the years NationPolicy says it is.
 
 const FOUNDING_OWNERS: String = "founding_owners"
@@ -119,7 +121,7 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 # What the player's towns had done before a year, as one number: a history is gone on from only while its past is the same.
 static func hash_facts(facts: Dictionary, year: int) -> int:
 	var past: Array[String] = []
-	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT, FarLand.FELLED]:
+	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT, FarLand.FELLED, WorldAges.TAUGHT]:
 		var known: Dictionary = facts.get(part, {})
 		for key: String in known:
 			if int(key.get_slice(":", 0)) < year:
@@ -140,6 +142,7 @@ static func hash_facts(facts: Dictionary, year: int) -> int:
 			if lived < year:
 				past.append(str(["lived", id, lived, facts["lived"][id][lived]]))
 	past.sort()
+	past.append(str(facts.get(WorldAges.SINCE, "")))
 	return hash([past, (facts.get("founded", []) as Array).map(func(own: Dictionary) -> Array: return [own["id"], own["year"], own["region"]])])
 
 # The year the player's town that stood in a region that year came to it; -1 where none did.
@@ -260,7 +263,7 @@ static func get_strength(state: Dictionary, kingdom_id: int, year: int) -> float
 	if own:
 		people += EconomyBalance.OWN_PEOPLE
 	var help: int = int((state["facts"].get("help", {}) as Dictionary).get("%d:%d" % [year, kingdom_id], 0))
-	return pow(maxf(1.0, people), EconomyBalance.WAR_PEOPLE_WEIGHT) * maxf(EconomyBalance.WAR_STRETCHED_LEAST, 1.0 + EconomyBalance.WAR_REVENGE * float(lost) - EconomyBalance.WAR_STRETCH * float(taken)) * float(EconomyBalance.WAR_CHARACTER[NationPolicy.get_character(state["nations"][kingdom_id])]) * (1.0 + (EconomyBalance.OWN_HELP if own else EconomyBalance.WAR_HELP) * float(help))
+	return pow(maxf(1.0, people), EconomyBalance.WAR_PEOPLE_WEIGHT) * maxf(EconomyBalance.WAR_STRETCHED_LEAST, 1.0 + EconomyBalance.WAR_REVENGE * float(lost) - EconomyBalance.WAR_STRETCH * float(taken)) * float(EconomyBalance.WAR_CHARACTER[NationPolicy.get_character(state["nations"][kingdom_id])]) * (1.0 + (EconomyBalance.OWN_HELP if own else EconomyBalance.WAR_HELP) * float(help)) * WorldAges.get_might(state, kingdom_id, year)
 
 # Land no one holds beside the kingdom, that people could live on.
 static func get_open_land(world: WorldMapData, owners: PackedInt32Array, kingdom_id: int) -> Array[int]:
@@ -319,6 +322,8 @@ static func draw(world: WorldMapData, owners: PackedInt32Array) -> bool:
 static func describe(world: WorldMapData, entry: Dictionary) -> String:
 	if entry["kind"] in [WorldCrowns.REIGN, WorldCrowns.WEDDING, WorldCrowns.INHERITED]:
 		return WorldCrowns.describe(world, entry)
+	if entry["kind"] in [WorldAges.ENTERED, WorldAges.LEFT]:
+		return WorldAges.describe(world, entry)
 	var by: String = world.get_kingdom(int(entry["by"])).name
 	var place: String = world.get_region(int(entry["region"])).name if int(entry["region"]) >= 0 else ""
 	if entry["kind"] == "settled":

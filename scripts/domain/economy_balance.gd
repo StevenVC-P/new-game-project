@@ -3275,3 +3275,66 @@ const NAME_FACTOR_MOST: float = 1.6
 # --- Those who follow (WordHome) ---------------------------------------------------------------------------------
 # Of the families who come to a town where everyone is glad to be, the part who come after someone they know.
 const WORD_FOLLOWED: float = 0.6
+
+# --- Ages (WorldAges, TownAges; docs/AGES.md) --------------------------------------------------------------------
+# How far a way can come runs from 0 to AGE_MOST; an age begins at each of AGE_RUNGS, and is over AGE_HOLDS below it. Set by
+# judgment, so that a crown changes its age once or twice in a lifetime and a free village stays at the bottom for a long time.
+const AGE_MOST: float = 3.2
+const AGE_RUNGS: Array[float] = [0.9, 1.6, 2.3]
+const AGE_HOLDS: float = 0.25
+# A place's size: nothing at AGE_LEAST_PEOPLE, and AGE_BY_SIZE more for each ten times as many.
+const AGE_LEAST_PEOPLE: float = 50.0
+const AGE_BY_SIZE: float = 0.6
+# What a way comes to with no one practising it, what everyone practising it adds, and what a strong house does, as parts of
+# what the size allows. A house counts for the most.
+const AGE_UNPRACTISED: float = 0.15
+const AGE_PRACTISED: float = 0.4
+const AGE_HOUSE: float = 0.6
+# What the generations before left: how much of it the living start from, and how fast it gathers in a year.
+const AGE_ROOTS: float = 0.4
+const AGE_ROOTS_GROW: float = 0.008
+# Parts of the way to where it settles, gone in a year. A generation learns; two or three forget.
+const AGE_LEARNS: float = 0.05
+const AGE_FORGETS: float = 0.025
+const AGE_SACKED: float = 0.9
+const AGE_LEARNING_HELPS: float = 0.12
+# How much of the difference reaches a town by a perfect road, from its own crown's towns and from others'.
+const AGE_FROM_OWN: float = 0.75
+const AGE_FROM_OTHERS: float = 0.45
+# In the world: a town's weight in its crown is its people to this power, and a house lasts so many years.
+const AGE_WEIGHT: float = 0.8
+const AGE_HOUSE_YEARS: Array[int] = [35, 90]
+const AGE_HOUSE_FALLS: float = 0.2
+const AGE_LEAN: float = 0.35
+const AGE_SAME_WAY: float = 1.5
+# What it moves in the world, for each step of one: a crown's might by its arms, a town's bread by its making.
+const AGE_MIGHT: float = 0.1
+const AGE_YIELD: float = 0.015
+# How far a town must stand from its crown to be told of as ahead or behind.
+const AGE_APART: float = 0.35
+# How much of what a town of the player's knows better it shows a town it deals with, and how long its family is named for it.
+const AGE_SHOWS: float = 0.5
+const AGE_SHOWN_YEARS: int = 30
+# How far a family the player's town can name takes it past its size, where it is the best there is and the whole town does it.
+const AGE_OWN_HANDS: float = 0.8
+# How much sooner than a place of the world a town of the player's learns and forgets: a first age is a generation's work for
+# its best town, and a way can be lost with the family who had it.
+const AGE_OWN_PACE: float = 2.0
+# The player's towns. How much of its crown's knowledge reaches a town at the capital's gate, and how much of that is left
+# AGE_FAR_AWAY from it; how much a place it trades with shows it.
+const AGE_FROM_CROWN: float = 0.8
+const AGE_FAR: float = 0.4
+const AGE_FAR_AWAY: float = 1500.0
+const AGE_FROM_TRADE: float = 0.35
+# Full practice: the part of families who are masters of a craft or an arm between them, and trade in food's worth for each
+# family in a year.
+const AGE_CRAFT_PART: float = 0.25
+const AGE_ARMS_PART: float = 0.3
+const AGE_TRADE_FULL: float = 60.0
+# A family this good at a thing is known for it.
+const AGE_CARRIES_FROM: float = 0.15
+# What each step does in the town.
+const AGE_OUTPUT: float = 0.04
+const AGE_TEACHES: float = 0.08
+const AGE_TRADERS: float = 0.07
+const AGE_STEADIES: float = 0.04

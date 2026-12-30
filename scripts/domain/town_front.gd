@@ -125,7 +125,7 @@ static func get_own_nations(places: Array[Dictionary]) -> Array[Dictionary]:
 static func get_part(city: City) -> Dictionary:
 	var front: Dictionary = city.defense.front
 	var part: Dictionary = {"region": int(front["region"]), "from": int(front["from"]), "until": FOREVER}
-	for given: String in GIVEN + ["help", "own", TradeWake.DEALT, FarLand.FELLED]:
+	for given: String in GIVEN + ["help", "own", TradeWake.DEALT, FarLand.FELLED, WorldAges.SINCE, WorldAges.TAUGHT]:
 		if front.has(given):
 			part[given] = front[given]
 	if TakenTown.is_lived(city):
@@ -142,6 +142,7 @@ static func add_part(facts: Dictionary, part: Dictionary) -> void:
 		facts[CrownMarriage.KIN][pair] = mini(int(facts[CrownMarriage.KIN][pair]), int(part[CrownMarriage.KIN][pair]))
 	TradeWake.add_dealt(facts, part)
 	FarLand.add_felled(facts, part)
+	TownAges.add_taught(facts, part)
 	for key: String in part.get("help", {}):
 		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
 	if part.has("id"):
@@ -186,6 +187,7 @@ static func get_turn_parts(world: WorldMapData, on: Array[Dictionary], fallen: A
 		func() -> void:
 			for place: Dictionary in on:
 				TakenTown.note_people(place["city"], year)
+				TownAges.note(place["city"], year)
 			known["state"] = get_owners(world, on, year),
 		func() -> void: WorldWars.draw(world, known["state"]["owners"]),
 		func() -> void: WorldTowns.draw(world, known["state"]),
@@ -210,6 +212,7 @@ static func hear_of_the_year(world: WorldMapData, on: Array[Dictionary], place: 
 			else:
 				news.append(WorldWars.describe(world, entry))
 	if state.has("towns"):
+		TownAges.hear(city, world, state, place["position"])
 		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year, on)
 	front["news"] = news.slice(0, 5)
 	if own >= 0:

@@ -233,7 +233,7 @@ func lay_region(x: float, y: float, width: float) -> float:
 			y = put(UiKit.body_font(), told, x, y, width, 13, UiKit.INK_SOFT, 17.0)
 		y = rule(x, y + 6.0, width) + 6.0
 		y = put(UiKit.title_font(), region.name, x, y, width, 16, UiKit.INK, 22.0, center)
-	for told: String in WorldCrowns.get_lines(view.data, view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id):
+	for told: String in WorldCrowns.get_lines(view.data, view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id) + WorldAges.get_lines(view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id):
 		y = put(UiKit.body_font(), told, x, y, width, 13, UiKit.INK_SOFT, 17.0)
 	if inking or described_region != region.id:
 		described = RegionFacts.describe(view.data, region)
