@@ -65,7 +65,7 @@ func rebuild() -> void:
 	for i in range(count):
 		masks_c[i * 4 + 1] = int(clampf(depth[i] / DEPTH_TILES, 0.0, 1.0) * 255.0)
 		masks_c[i * 4 + 2] = int(clampf(height[i], 0.0, 1.0) * 255.0)
-		masks_c[i * 4 + 3] = 255
+		masks_c[i * 4 + 3] = 255 if tiles[i / size.x][i % size.x]["type"] == "rough" else 0
 
 	set_mask("masks_a", masks_a, size)
 	set_mask("masks_b", masks_b, size)
@@ -85,13 +85,22 @@ func rebuild() -> void:
 		trodden[j + 3] = 255
 	set_mask("path_mask", trodden, cells)
 	shader_material.set_shader_parameter("path_cells", Vector2(cells))
-	var climate: Dictionary = view.climate
-	shader_material.set_shader_parameter("site_temperature", float(climate.get("temperature", 0.55)))
-	shader_material.set_shader_parameter("site_moisture", float(climate.get("moisture", 0.6)))
-	var floor_color: Color = RegionMapStyle.forest_floor_color(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
-	shader_material.set_shader_parameter("forest_floor", Vector3(floor_color.r, floor_color.g, floor_color.b))
+	set_land(shader_material, view)
 	shader_material.set_shader_parameter("noise_offset", view.noise_offset)
 	queue_redraw()
+
+# The colours of the site's climate and season, for the town's own ground and its quarters'.
+static func set_land(to: ShaderMaterial, map_view: TownMapView) -> void:
+	var climate: Dictionary = map_view.climate
+	to.set_shader_parameter("site_temperature", float(climate.get("temperature", 0.55)))
+	to.set_shader_parameter("site_moisture", float(climate.get("moisture", 0.6)))
+	var floor_color: Color = RegionMapStyle.forest_floor_color(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
+	to.set_shader_parameter("forest_floor", Vector3(floor_color.r, floor_color.g, floor_color.b))
+	var season: int = map_view.get_land_season()
+	to.set_shader_parameter("autumn", 1.0 if season == TownBuildingPainter.AUTUMN else 0.0)
+	var is_winter: bool = season == TownBuildingPainter.WINTER
+	to.set_shader_parameter("winter", 1.0 if is_winter else 0.0)
+	to.set_shader_parameter("snow_cover", clampf(remap(float(climate.get("temperature", 0.55)), TownNaturePainter.EVERGREEN_FROM, 0.25, 0.25, 1.0), 0.0, 1.0) if is_winter else 0.0)
 
 # Cells beside a road never wear (the road is the quick ground there), so a path that runs into
 # a road would stop half a tile short of it, with grass between. For drawing only, a worn path is

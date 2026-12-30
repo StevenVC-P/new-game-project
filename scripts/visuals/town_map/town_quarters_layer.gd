@@ -44,6 +44,7 @@ var atlas: Texture2D = null
 # The season now, the one the pictures show, and the one being painted.
 var season: int = TownBuildingPainter.SUMMER
 var atlas_season: int = -1
+var land_season: int = -1
 var baking_season: int = -1
 var atlas_viewport: SubViewport = null
 var atlas_age: int = 0
@@ -125,6 +126,9 @@ func advance() -> void:
 	if day != checked_day:
 		checked_day = day
 		season = view.city.get_season_index()
+		if land_season != view.get_land_season():
+			land_season = view.get_land_season()
+			TownGroundLayer.set_land(ground_material, view)
 		read_town()
 	if task >= 0:
 		if WorkerThreadPool.is_task_completed(task):
@@ -239,11 +243,7 @@ func show_plan(next: QuarterPlan) -> void:
 	next.masks = {}
 	ground_material.set_shader_parameter("map_tiles", Vector2(next.size))
 	ground_material.set_shader_parameter("path_cells", Vector2(next.size * 2 + Vector2i.ONE))
-	var climate: Dictionary = view.climate
-	ground_material.set_shader_parameter("site_temperature", float(climate.get("temperature", 0.55)))
-	ground_material.set_shader_parameter("site_moisture", float(climate.get("moisture", 0.6)))
-	var floor_color: Color = RegionMapStyle.forest_floor_color(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
-	ground_material.set_shader_parameter("forest_floor", Vector3(floor_color.r, floor_color.g, floor_color.b))
+	TownGroundLayer.set_land(ground_material, view)
 	# The same noise as the core's ground, carried on past its edge.
 	ground_material.set_shader_parameter("noise_offset", view.noise_offset + Vector2(next.origin))
 	position = Vector2(next.origin) * unit
@@ -464,18 +464,20 @@ func list_cells() -> Array[Dictionary]:
 			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
 			var part: float = float(variant % 3) / 2.0
 			var size: float = lerpf(radius.x, radius.y, 0.4 + part * 0.3)
-			var at: Vector2 = Vector2.ONE * span * 0.5
+			# The foot, low in the cell: the tree stands up from it.
+			var at: Vector2 = Vector2(0.45, 0.8) * span
+			var leaves: int = TownNaturePainter.season_of(baking_season, view.climate)
 			if style["kind"] == "scrub":
-				LandscapePainter.add_scrub(batch, style, at, size, part)
+				TownNaturePainter.add_scrub(batch, style, at, size, part, leaves)
 			elif variant < 3:
-				LandscapePainter.add_broadleaf(batch, style, at, size, part)
+				TownNaturePainter.add_broadleaf(batch, style, at, size, part, leaves)
 			else:
-				LandscapePainter.add_conifer(batch, style, at, size, part)
+				TownNaturePainter.add_conifer(batch, style, at, size, part, leaves)
 			batch.flush(canvas)})
 	for variant: int in QuarterPlan.BOULDER_VARIANTS:
 		cells.append({"span": QuarterPlan.SPAN_BOULDER, "paint": func(canvas: CanvasItem, span: float) -> void:
 			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
-			LandscapePainter.add_boulder(batch, Vector2.ONE * span * 0.5, 2.6, 0.25 + variant * 0.5, false)
+			TownNaturePainter.add_boulder(batch, Vector2(0.5, 0.62) * span, 2.6, 0.25 + variant * 0.5)
 			batch.flush(canvas)})
 	return cells
 

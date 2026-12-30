@@ -525,6 +525,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 
 # Town map screenshots: showcase sites, a grown town, every building type, the real game ([PERF] lines; needs a window)
 & (Get-Content .godot-exe).Trim() --path . --script res://tests/visual/town_map_capture.gd -- <output_dir>
+# The land alone, by kind of site, season and saved town, with render times
+.\scripts\dev\godot_run.ps1 tests/visual/landscape_capture.gd -Windowed -ScriptArgs "<output_dir> [only=river,woods] [season=0..3] [save=<file> ...]"
 ```
 
 `scenes/region_map_demo.tscn` opens the continuous regional map on the showcase regions (keys 1-6, G for a grown town).
