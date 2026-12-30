@@ -43,6 +43,7 @@ static func get_institutions(city: City) -> Array:
 	var house: Dictionary = HouseInfluence.get_institution(city)
 	if not house.is_empty():
 		found.append(house)
+	found.append_array(TownMonuments.get_institutions(city))
 	return found
 
 # What it all teaches, the strongest first: [{"value", "lean" (below 0: it teaches against), "by" (the name of what teaches it most)}]

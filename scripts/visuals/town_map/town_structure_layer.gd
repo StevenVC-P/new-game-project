@@ -143,6 +143,11 @@ func draw_planning(canvas: CanvasItem) -> void:
 		TownSignPainter.scar(canvas, scar, city, lod)
 	for place: Dictionary in LandWays.get_places(city):
 		TownSignPainter.place(canvas, place, LandWays.get_signs(city), city, lod)
+	for one: Dictionary in TownMonuments.get_list(city):
+		if int(one["lost"]) < 0 and (one["at"] as Vector2i).x >= 0:
+			TownMonumentPainter.draw(canvas, one, TownMonuments.get_wear(city, one), lod)
+		elif one["form"] != "post" and city.construction.day - int(one["lost"]) < EconomyBalance.MONUMENT_RUBBLE_YEARS * Calendar.DAYS_PER_YEAR and KeptCatch.is_open(city, one["at"]):
+			TownMonumentPainter.broken(canvas, one["at"], lod)
 	if LandWays.is_loud(city):
 		var ask: Dictionary = LandWays.get_state(city)["ask"]
 		TownSignPainter.asked(canvas, LandWays.gather(city, ask["at"], ask["place"]) if ask["kind"] == LandWays.ASK_KEEP else LandWays.get_standing(city).filter(func(place: Dictionary) -> bool: return place["at"] == ask["at"])[0]["tiles"])

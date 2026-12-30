@@ -322,6 +322,9 @@ func live(world_seed: int) -> void:
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
 	if not get_towns().is_empty():
 		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "town": TownPortrait.read(get_towns())}))
+	for town: City in get_towns():
+		for one: Dictionary in TownMonuments.get_list(town):
+			print("[CAMP] STONE %s: %s" % [town.name, TownMonuments.describe(town, one)])
 	print("[CAMP] END %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "temper": temper, "then": turn, "without": ",".join(without), "no": ",".join(left_out), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "houses": {} if get_towns().is_empty() else read_houses(get_towns()[0]), "money": {} if get_towns().is_empty() else read_money(get_towns()[0]), "towns": get_towns().size(), "trust_from": {} if get_towns().is_empty() else get_towns()[0].social.trust_by_source, "hours": snappedf(seconds_played / 3600.0, 0.1), "founded": founded, "decisions_a_season": sorted[sorted.size() / 2] if not sorted.is_empty() else 0, "most_in_a_season": sorted[-1] if not sorted.is_empty() else 0, "cards_a_season": cards[cards.size() / 2] if not cards.is_empty() else 0, "most_cards": cards[-1] if not cards.is_empty() else 0, "seasons_with_none": pauses.count(0), "seasons": pauses.size(), "acts": acts}))
 
 # The first town's money: whose land it is on, its usual coin, what families hold of every coin by its worth in food
