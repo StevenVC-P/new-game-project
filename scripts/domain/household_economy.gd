@@ -100,7 +100,7 @@ static func get_level(household: Household, building_type: String) -> float:
 static func get_output_factor(city: City, household: Household, building_type: String) -> float:
 	if household == null or not is_on(city) or city.has_meta("economy_no_proficiency_effects"):
 		return 1.0
-	return (NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)) * CraftWays.get_output_factor(city, household, building_type) * TownMasters.get_output_factor(city, household)
+	return (NOVICE_OUTPUT + (1.0 - NOVICE_OUTPUT) * minf(1.0, get_level(household, building_type) / ESTABLISHED)) * CraftWays.get_output_factor(city, household, building_type) * TownAges.get_output_factor(city, building_type) * TownMasters.get_output_factor(city, household)
 
 static func describe_level(level: float) -> String:
 	if level >= 0.9:
@@ -161,7 +161,7 @@ static func learn(household: Household, practice: Dictionary, city: City = null)
 			gained[related] = float(gained.get(related, 0.0)) + share * TRANSFER_SHARE
 	for trade: String in gained.keys():
 		var level: float = float(household.proficiency.get(trade, 0.0))
-		household.proficiency[trade] = minf(1.0, level + float(gained[trade]) * pace * (HouseInfluence.get_learning(city, trade) if city != null else 1.0) * (1.0 - level) / LEARN_DAYS)
+		household.proficiency[trade] = minf(1.0, level + float(gained[trade]) * pace * (HouseInfluence.get_learning(city, trade) * TownAges.get_learning(city) if city != null else 1.0) * (1.0 - level) / LEARN_DAYS)
 	for trade: String in household.proficiency.keys():
 		if gained.has(trade):
 			continue

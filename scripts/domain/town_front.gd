@@ -75,7 +75,7 @@ static func get_month_parts(world: WorldMapData, places: Array[Dictionary], year
 			ForeignAffairs.open_year(place["city"], year)
 	var parts: Array = []
 	if month == 1 or opening or not fallen.is_empty():
-		parts.append_array(get_turn_parts(world, on, fallen, year))
+		parts.append_array(get_turn_parts(world, on, fallen, year, month))
 	parts.append(OwnNation.share_laws.bind(on))
 	parts.append_array(DayRunner.each(on, deal_with_crowns.bind(world)))
 	if month == EconomyBalance.WAR_CAMPAIGN_MONTH:
@@ -125,7 +125,7 @@ static func get_own_nations(places: Array[Dictionary]) -> Array[Dictionary]:
 static func get_part(city: City) -> Dictionary:
 	var front: Dictionary = city.defense.front
 	var part: Dictionary = {"region": int(front["region"]), "from": int(front["from"]), "until": FOREVER}
-	for given: String in GIVEN + ["help", "own", TradeWake.DEALT, FarLand.FELLED]:
+	for given: String in GIVEN + ["help", "own", TradeWake.DEALT, FarLand.FELLED] + ([WorldAges.SINCE, WorldAges.TAUGHT] if TownAges.is_on(city) else []):
 		if front.has(given):
 			part[given] = front[given]
 	if TakenTown.is_lived(city):
@@ -142,6 +142,7 @@ static func add_part(facts: Dictionary, part: Dictionary) -> void:
 		facts[CrownMarriage.KIN][pair] = mini(int(facts[CrownMarriage.KIN][pair]), int(part[CrownMarriage.KIN][pair]))
 	TradeWake.add_dealt(facts, part)
 	FarLand.add_felled(facts, part)
+	TownAges.add_taught(facts, part)
 	for key: String in part.get("help", {}):
 		facts["help"][key] = int(facts["help"].get(key, 0)) + int(part["help"][key])
 	if part.has("id"):
@@ -179,13 +180,14 @@ static func redraw(world: WorldMapData, places: Array[Dictionary], year: int) ->
 	WorldTowns.draw(world, state)
 
 # The year turns, or a town has fallen: the map, the news, and whom each nation fights this year. A part each.
-static func get_turn_parts(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int) -> Array:
+static func get_turn_parts(world: WorldMapData, on: Array[Dictionary], fallen: Array[Dictionary], year: int, month: int) -> Array:
 	# What the parts hand on: "state", the world as the year opens, and "foes", whom each nation fights in it.
 	var known: Dictionary = {}
 	var parts: Array = [
 		func() -> void:
 			for place: Dictionary in on:
 				TakenTown.note_people(place["city"], year)
+				TownAges.note(place["city"], year, month)
 			known["state"] = get_owners(world, on, year),
 		func() -> void: WorldWars.draw(world, known["state"]["owners"]),
 		func() -> void: WorldTowns.draw(world, known["state"]),
@@ -210,6 +212,7 @@ static func hear_of_the_year(world: WorldMapData, on: Array[Dictionary], place: 
 			else:
 				news.append(WorldWars.describe(world, entry))
 	if state.has("towns"):
+		TownAges.hear(city, world, state, place["position"])
 		news = news.slice(0, 2) + WorldTowns.reach(city, world, state, place["position"], year, on)
 	front["news"] = news.slice(0, 5)
 	if own >= 0:

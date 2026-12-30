@@ -119,7 +119,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 		if int(town["empty"]) >= 0 or town.has("lived"):
 			continue
 		var region: int = town["region"]
-		var made: float = float(town["land"]) * get_harvest(world, state, crowns[id], region, year) * (1.0 + EconomyBalance.WORLD_CRAFT_FEEDS * float(town["craft"]))
+		var made: float = float(town["land"]) * get_harvest(world, state, crowns[id], region, year) * (1.0 + EconomyBalance.WORLD_CRAFT_FEEDS * float(town["craft"])) * WorldAges.get_yield(state, town, year)
 		town["made"] = made
 		spare[id] = made - float(town["people"])
 	trade(towns, links, crowns, state["foes"], spare)
@@ -134,6 +134,7 @@ static func live_year(world: WorldMapData, state: Dictionary, year: int) -> void
 	TradeWake.undo(world, state, year)
 	FarLand.turn(world, state, links, year)
 	wander(state, links, crowns, year)
+	WorldAges.live_year(world, state, links, crowns, fought, year)
 	resettle(world, state, links, crowns, year)
 	for region: int in state["people"].keys():
 		state["people"][region] = 0
@@ -464,7 +465,7 @@ static func tell(state: Dictionary, year: int, id: int, kind: String, people: fl
 static func draw(world: WorldMapData, state: Dictionary) -> bool:
 	var founding: Dictionary = get_founding_people(world)
 	var changed: bool = false
-	world.set_meta(SHOWN, {"towns": state.get("towns", {}), "town_log": state.get("town_log", []), "crowns": state.get("crowns", {})})
+	world.set_meta(SHOWN, {"towns": state.get("towns", {}), "town_log": state.get("town_log", []), "crowns": state.get("crowns", {}), "ages": state.get("ages", {})})
 	changed = show_new(world, state)
 	for settlement: WorldMapData.Settlement in world.settlements:
 		var people: int = roundi((state["towns"] as Dictionary)[settlement.id]["people"]) if state.has("towns") and (state["towns"] as Dictionary).has(settlement.id) else int(founding.get(settlement.id, 0))
@@ -599,6 +600,7 @@ static func get_map_lines(world: WorldMapData, settlement: WorldMapData.Settleme
 		lines.append(WorldPeoples.describe(first))
 		if ids.size() > 1 and float(folk[ids[1]]) >= 0.1:
 			lines.append("One in %d is of the %s people." % [roundi(1.0 / float(folk[ids[1]])), WorldPeoples.get_people(world, ids[1])["name"]])
+	lines.append_array(WorldAges.get_town_lines(state, town, settlement.kingdom_id))
 	lines.append_array(FarLand.get_map_lines(world, settlement, town))
 	var log: Array = state.get("town_log", [])
 	var before: int = lines.size()

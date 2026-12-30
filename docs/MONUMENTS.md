@@ -1,4 +1,4 @@
-# Monuments, and Ages
+# Monuments
 
 Owner, 2026-12-30, on the stones that mark a town's kept places:
 
@@ -49,18 +49,12 @@ It also showed three faults, since mended: a trade's death was given the words f
 
 Pictures: `docs/media/town/monuments_in_town.png`, `monuments_sheet.png`.
 
-## Ages (proposed, not built)
+## Ages, and a town's chapters
 
-Monuments are the first thing in the game that means more the longer a world runs, and they need something to belong to. An age would be a stretch of years people look back on under one name.
+Ages are built, by kingdom, as the owner wanted them: `docs/AGES.md`. What a town itself remembers is another thing, and isn't built:
 
-**Named from what happened, not climbed.** In most games an age is a rung: enough research, and everyone is in the next one. Here a town would enter one when what defined the last no longer holds: what it lived by, what most of its families believe, or who rules it. Nobody is told at the time. Some years later people begin to say *"in the time of the herds"* or *"under the crown"*, and the record is told in those chapters.
-
-**What it would do:**
-- An age ends living memory. Stones of an earlier age wear faster in people's minds than in the rain, and are the ones argued over.
-- Families whose name was made in an earlier age are looked up to, or resented, for it.
+- **Chapters.** Families divide the town's past by what it lived by, what most of them believed, or who ruled it: "in the time of the herds", "under the crown". Nobody is told at the time. People begin to say it some years later.
+- Stones of an earlier chapter are the ones argued over, and families whose name was made in it are looked up to for it, or resented.
 - Buildings keep the look of the age they were raised in, so an old quarter shows that it is old.
-- The world's own record gains ages from what touched many towns at once: a great war, a sickness, the fall of a crown.
 
-**Recommendation:** each town has its own ages, and the world has a few. One set for everyone would say that a fishing village and a capital lived through the same history, which is the opposite of what this game is about.
-
-**What waits:** the owner's word on that. Then, for monuments: settlers taking their old town's words with them, the stones of other towns on the world map, and matched runs.
+**What waits:** settlers taking their old town's words with them, the stones of other towns on the world map, chapters, and matched runs.

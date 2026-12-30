@@ -65,6 +65,8 @@ const KINDS: Dictionary = {
 	"way_": [5.5, "craft", CRAFT, "the year strangers began to speak of them", ""],
 	"way_lost_": [0.0, "", CRAFT, "", ""],
 	"way_gone_": [6.0, "craft", CRAFT, "the year the old way of working died", "the year another old way died"],
+	"age_": [7.0, "craft", CRAFT, "the year the new ways took hold", "the year newer ways took hold"],
+	"age_over_": [5.0, "craft", FAITH, "the year the old skill was gone", ""],
 	"feast_": [3.5, "feast", JOY, "the year of the feast", ""],
 	"first_winter": [5.0, "snow", LAND, "the first winter", ""],
 	"stage_2": [6.0, "stage_2", LAND, "the year it became a village", ""],

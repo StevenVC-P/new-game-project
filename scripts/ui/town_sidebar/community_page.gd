@@ -63,6 +63,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append_array(TownMonuments.get_blocks(city))
 		blocks.append_array(LandWays.get_blocks(city))
 		blocks.append_array(LandCompanies.get_blocks(city))
+		blocks.append_array(TownAges.get_blocks(city))
 	if not is_kept:
 		blocks.append_array(TownSteward.get_blocks(city))
 	blocks.append_array(TownQuarters.get_blocks(city))

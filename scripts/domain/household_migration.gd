@@ -116,6 +116,7 @@ static func turn_town(city: City) -> Array:
 		LandWays.advance_month.bind(city),
 		LandCompanies.advance_month.bind(city),
 		TownMonuments.advance_month.bind(city),
+		TownAges.advance_month.bind(city),
 		SettlersChest.review_month.bind(city),
 		clear_month_counts.bind(city),
 	]
