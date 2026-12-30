@@ -245,8 +245,8 @@ static func describe_wagons(offer: Dictionary) -> String:
 	for good: String in carries:
 		(more if int(carries[good]) > 0 else less).append("%d %s %s" % [absi(int(carries[good])), "more" if int(carries[good]) > 0 else "less" if good != "tools" else "fewer", good])
 	if more.is_empty():
-		return "Their wagons carry the ordinary stores."
-	return "Their wagons carry %s and %s than most." % [" and ".join(more), " and ".join(less)]
+		return "They bring the ordinary stores."
+	return "They bring %s, and %s, than most." % [" and ".join(more), " and ".join(less)]
 
 static func get_skill_name(skill: String) -> String:
 	return str(MilitarySkill.NAMES.get(skill, FoundingPreparation.TRADE_NAMES.get(skill, skill)))

@@ -20,6 +20,15 @@ func _init() -> void:
 	_check(dialog.wagon_load == FoundingLoad.NONE, "a founding without the window carries nothing more")
 	dialog.open()
 	_check(dialog.wagon_load == FoundingLoad.DEFAULT, "the window starts on some of each")
+	# What the families bring and what the wagons add come to the first morning's store, for every company.
+	for kind: String in FoundingCompany.KINDS:
+		dialog.company = {"kind": kind}
+		var own: Dictionary = FoundingLoad.get_first_store(FoundingLoad.NONE, dialog.company)
+		_check(dialog.describe_carries() == "%d food, %d wood, %d tools" % [own["food"], own["wood"], own["tools"]], "%s: all they bring is told outright" % kind)
+		for load_id: String in FoundingLoad.ORDER:
+			var store: Dictionary = FoundingLoad.get_first_store(load_id, dialog.company)
+			for good: String in store:
+				_check(int(store[good]) == int(own[good]) + int(FoundingLoad.get_goods(load_id).get(good, 0)), "%s with %s: the %s adds up" % [kind, load_id, good])
 	dialog.wagon_load = FoundingLoad.TIMBER
 	dialog.close()
 	dialog.open()

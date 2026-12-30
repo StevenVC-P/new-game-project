@@ -167,6 +167,13 @@ static func regrow(stock: float, growth_per_year: float) -> float:
 	grown += EconomyBalance.STOCK_INFLOW_PER_YEAR / 360.0 * (1.0 - grown)
 	return clampf(grown, 0.0, 1.0)
 
+# Where a stock settles, as a share of full, with as many at work as the land has room for: one fisher or hunter to a full
+# reach, who takes growth / 2 of a full stock a year at full catch (FISH_STOCK_PER_WATER_TILE). A little over half.
+static func get_lasting_stock(growth_per_year: float) -> float:
+	var inflow: float = EconomyBalance.STOCK_INFLOW_PER_YEAR
+	var slope: float = growth_per_year * 0.5 - inflow
+	return (slope + sqrt(slope * slope + 4.0 * growth_per_year * inflow)) / (2.0 * growth_per_year)
+
 static func get_stock_kind(building_type: String) -> String:
 	match BuildingTiers.get_base_type(building_type):
 		Building.BUILDING_FISHER:
