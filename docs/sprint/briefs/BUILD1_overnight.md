@@ -1,5 +1,49 @@
 # Overnight, 30 to 31 December 2026: the cards, then the opening
 
+## The morning report
+
+**The bad news first**
+- **Leaving the ground to the families still "felt like watching, with an occasional ruling"** (the second blind player). They couldn't tell why homes stood where they did, and met one ground quarrel in a year and a half, too easy to answer.
+- **The first blind player found that placing "rarely mattered" after the first layout.** I reworked it: the ground now says who would live there gladly and what others have against it, and wells and storehouses ask where too. No fresh player has tried it since.
+- **At year 8 the same land planned two ways looks related, not strikingly different** (third picture).
+- **Some figures still confuse:** the wood a town needs jumped from 482 to 2,833 with no reason shown, and asking families for things usually does nothing.
+- I built it, so my own play proves only that it works, not that it is fun.
+
+**What is different in a new game**
+- The founding ends with **Who plans this town?**, you or its families.
+- **You plan:** stake homes, fields and workplaces from a strip under the map. Families build on your stakes, or say why not and ask for other ground. Days last 5 seconds in the founding camp and 3 until the first winter ends, against 2 before.
+- **The families plan:** they choose their own ground, at the old pace.
+- **Each way has its own quarrels.** Yours: who got the poorer ground, and who built without leave. Theirs: two families on one spot, and nobody giving ground for a well.
+- At the village the question comes back once.
+- **The cards:** saying nothing now costs what "Not now" costs, every answer says its price, news is apart from questions, and most cards are at most 60 words.
+- **Nothing is switched off.** Older saves have no founding choice, but the changes to the cards apply to them.
+
+**Reworked and cut:** six kinds of quarrel became four, two a side. Asking where became part of the stake. One number, the town's way, replaced two hidden ones. The town's custom as a third answer went, and so did changing the way more than once.
+
+**What the measure said** (scripted players)
+- *The first year:* 48 towns each way. Hungry days in 100: 3.6 where families plan, 2.5 where you plan, 2.3 where you plan and never answer. None died.
+- *Silence:* 36 towns each. Silent players' towns trust them less (0.24) than those of players who always say no (0.33).
+- *Quarrels:* 6 towns each, six years. All but one town met a quarrel of its own way, and none more than two a year.
+- *Culture:* 6 towns each, eight years. 39 homes in 100 think a town should be planned where you planned it close, and 10 where families did. Self-governing falls from 72 to 25. The other common beliefs change no more than luck changes them.
+- The first two missed their marks on the first, smaller sets of towns (24 and 12). I wrote down a deciding test on fresh worlds before running it, kept the marks, and both passed.
+
+**Pictures:** [the choice](../../media/founding/1_who_plans.jpg), [the first stake](../../media/founding/2_first_stake.jpg), [the same land at year 8, two ways](../../media/founding/3_year_8_two_ways.jpg).
+
+**Calls you might have made otherwise**
+1. Silence costs trust in your older saves too, from the day you load them.
+2. Only your first town asks who plans it; later towns are the families' to plan.
+3. A family waiting for your word builds anyway after 4 to 6 days, or 2 if the work feeds the town.
+4. The first quarrel can come from day 10, while the camp is still going up.
+5. Two families who would part as friends settle a spot without asking you.
+
+**To answer by playing**
+- The opening: *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?*
+- The cards: *Did you ever feel a card had only one sensible answer?*
+
+**To go back:** the last commit on `develop` before this night's merge is `8d04e50`.
+
+---
+
 For the Claude Code session that builds it, in the worktree `ngg-build` on `feature/build-the-town`. The owner is asleep. **This page answers for the product owner; don't wait for anyone.** Where it is silent, or you find something better, choose what fits `docs/BUILD_THE_TOWN.md` and `docs/GAME_VISION.md`, write the choice down under Decisions below, and go on.
 
 This is an ordinary session, not a locked sprint: don't run `sprint.ps1`. `AGENTS.md`, `CLAUDE.md` and `.claude/rules/` hold as always.
@@ -148,3 +192,5 @@ Then bring the docs up to date in the same commit: `HANDOFF.md`'s table for the 
 - **One figure for food in store,** in the bar, the page and the card. Both blind players stopped trusting warnings because the figures differed.
 - **The opening's mark for a planner who never answers is decided by a test written down before it was run** (01:00). On 24 worlds such towns were 15% hungrier in year one than where families plan, past the mark of 10%, and one town made all the difference. So: 48 worlds never used (325 to 372), one year, families, sensible and silent, the same mark, and nothing changed afterwards. If silence misses it there, asking ships off and only stakes remain.
 - **The silence mark gets the same treatment.** On 12 worlds the silent player's towns held 0.50 trust and the honest player's 0.39: missed, by less than luck moves it. Counted directly, silence cost those towns more trust (19.5) than "no" did (15.2). So: 36 fresh worlds (325 to 360), four years, silent and honest with the switch on, the same mark to the letter, decided once. If the silent towns hold more trust there, `silence_counts` ships off.
+- **Both deciding tests passed** (about 01:20), so silence costs and asking where ship on. Silence: 0.24 trust against the honest player's 0.33. The opening: 2.3 hungry days in 100 against 3.6 where families plan, on 48 worlds.
+- **The culture mark is read as passed, and reported as half a pass:** the beliefs the founding teaches moved far more than luck moves them, but which beliefs are commonest didn't. Switching the teaching off would undo what the owner asked for.

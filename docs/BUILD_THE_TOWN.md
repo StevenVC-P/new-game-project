@@ -127,3 +127,31 @@ From the night's orders, with how each is read. They aren't moved afterwards.
 | Can the opening hurt? | Families plan; the player plans sensibly; the player plans and never answers | Hungry family-days in year one no more than 10% above where families plan, and no more towns dead |
 | Do the two ways bring different trouble? | The same towns, each way, to year 6 | Most towns meet at least one quarrel of their own way; none meets more than three in a year; the ten world views don't all take the same answer to any one quarrel |
 | Does the founding reach the culture? | The same founders and land: planned close, planned each by its work, planned by the families; to year 8 | Homes that think a town should be planned are clearly more common where it was planned (at least 10 in 100 more), and the commonest beliefs differ between arms by more than the same town does with its luck dealt again |
+
+## What the measure said (night of 30 December)
+
+Scripted players, no person among them. Worlds 211 to 213 were used for tuning; none of those below were. Everything passed, so everything is on.
+
+| Question | Towns | Result |
+|---|---|---|
+| Does silence cost too much? | 36 an arm, 4 years | **Passes.** Silent towns held 0.24 trust, honest ones 0.33; people 2,948 and 2,985. None was lost to silence. On 12 other towns the switch changed nothing at all for a sensible or an honest player. |
+| Can the opening hurt? | 48 an arm, year one | **Passes.** Hungry days in 100: families plan 3.6, a sensible planner 2.5, one who never answers 2.3. No town died. |
+| Do the two ways bring different trouble? | 6 an arm, 6 years | **Passes.** Families' towns 6 of 6 met a quarrel of their own way, planned close 6 of 6, planned by work 5 of 6; never more than two a year. The ten world views split on every quarrel. |
+| Does the founding reach the culture? | 6 an arm, 8 years | **Passes on how people think a town should be made, weakly on the rest.** See below. |
+
+**The first two were missed at first.** On 12 towns the silent ones held slightly more trust than the honest (0.50 to 0.39), and on 24 the silent planner's year one was 15% hungrier. Before that, two real faults in planned towns had been mended: every family chose the same trade, and food work waited too long for a word. The two deciding tests above were written into the night's orders before they ran, on fresh worlds, with the marks unchanged.
+
+**Culture.** Homes in 100 that hold it at year 8, a mean of six towns. "Luck" is the families' towns with their luck dealt again.
+
+| | Families plan | Luck | Planned close | Planned by work |
+|---|---|---|---|---|
+| Think a town should be planned | 10 | 12 | 39 | 23 |
+| Self-governing | 72 | 59 | 25 | 35 |
+| Deferential | 1 | 5 | 26 | 6 |
+| Lawful | 13 | 13 | 26 | 29 |
+| Self-reliant | 18 | 32 | 9 | 21 |
+| Communal labour | 83 | 81 | 83 | 81 |
+
+Taken over all beliefs, families' towns and towns planned close differ by 11.1 where luck alone makes 9.2, and more than luck in each of the six. But which eight beliefs are commonest changes no more than luck changes it. So the founding decides how people stand toward being led, and little else yet.
+
+**Not shown by any of this:** that it is fun, or that a person plays as the scripts do. Two towns of these runs nearly died out for want of tools, one under each way of planning; it is an older weakness.
