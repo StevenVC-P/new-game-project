@@ -23,6 +23,16 @@ Owner, 2026-12-31: "Go ahead with 1 and 2", from what the blind plays of `BUILD_
 - Near or by its work, because that is what the first homes teach the town for good (`BUILD_THE_TOWN.md`, What the measure said). Asking it to move leans the town toward a plan.
 - Silence is leave, and costs nothing: these are chances, not questions.
 
+## Marks, written before any run (2026-12-31)
+
+24 fresh worlds (373 to 396), year one, families plan; the same worlds with both parts off, with both on and the player silent, and with a player who strikes bargains and lends a hand (`--planner=deals`).
+
+- **Waiting on marks costs little:** hungry days in 100 no more than 15% above the town without them, and no more towns dead.
+- **Dealing doesn't hurt the town:** the same for the player who deals.
+- **Asking does something:** a bargain struck in at least half the towns where the player asked for work.
+
+A part that misses is switched off, or reworked once and measured on other worlds.
+
 ## Not built
 
 Families bringing bargains of their own; a promise of your side in a later quarrel (nothing makes it come due).
