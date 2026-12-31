@@ -20,6 +20,7 @@ const WINTER: int = 3
 # In order. "tab": where the step sends the player, and what doing it means; "ask": closed by its own button.
 const STEPS: Array[Dictionary] = [
 	{"id": "arrive", "ask": "Let each family decide"},
+	{"id": "stake", "ask": "I'll see to it"},
 	{"id": "time", "tab": ""},
 	{"id": "families", "tab": "families", "ask": "Meet the families"},
 	{"id": "planning", "tab": "planning", "to": "Open land", "ask": "See what can be opened"},
@@ -53,8 +54,10 @@ static func is_due(city: City, id: String) -> bool:
 			return TownCharter.is_on(city) and not TownCharter.is_sworn(city) and GrowingMenus.is_open(city, GrowingMenus.CHARTER)
 		"food":
 			return day >= 20
+		"stake":
+			return WhoPlans.is_planned(city)
 		"planning":
-			return day >= 12 and GrowingMenus.is_open(city, GrowingMenus.LAND)
+			return not WhoPlans.is_planned(city) and day >= 12 and GrowingMenus.is_open(city, GrowingMenus.LAND)
 		"council":
 			return TownPetitions.is_council_open(city) or (GrowingMenus.is_on(city) and GrowingMenus.is_open(city, GrowingMenus.LEADING))
 		"market":
@@ -78,6 +81,8 @@ static func is_past(city: City, id: String) -> bool:
 			return day > Calendar.DAYS_PER_YEAR or city.influence.priority != CommunityPriority.NONE
 		"families", "food", "planning", "market":
 			return day > Calendar.DAYS_PER_YEAR
+		"stake":
+			return day > Calendar.DAYS_PER_MONTH or not WhoPlans.is_planned(city) or FoundingStakes.has_begun(city)
 		"charter":
 			return not TownCharter.is_on(city) or TownCharter.is_sworn(city)
 		"time":
@@ -189,13 +194,17 @@ static func tell(city: City, id: String) -> Dictionary:
 			return {"title": "%s would like a word" % get_voice(city), "lines": [
 				"\"We are %d families. We choose our own work and build our own homes; what we lack is someone to speak for all of us.\"" % city.households.size(),
 				"\"There is food for %d days, and we sleep in tents. We can't put both first. Which is it?\"" % food]}
+		"stake":
+			return {"title": "Then where do we build?", "lines": [
+				"\"Mark the ground for our homes and our work: the marks are under the map. We build on them when we are ready, if the ground suits us.\"",
+				"\"Mark nothing, and each of us will come and ask you.\""]}
 		"charter":
 			return {"title": "Now, what are we here for?", "lines": [
 				"\"We have written down what each of us would have you promise, who is for it and who is not. Choose two or three before summer.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
 				"\"Space starts and stops the days. 1x, 3x, 10x and 30x, at the top, are how fast they go.\"",
-				"\"They stop by themselves when one of us needs an answer. Nothing else is wanted of you yet.\""]}
+				"\"They stop by themselves when one of us needs an answer. Nothing else is wanted of you yet.\"" if not WhoPlans.is_planned(city) else "\"Whoever is ready to build and has no mark to suit them asks you under the map. The days go on meanwhile.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [
 				"\"No two of us believe the same things, and what we believe decides what we work at, what we share and whether we stay.\"",

@@ -1,0 +1,161 @@
+class_name BuildStrip
+extends RefCounted
+
+# The strip under the town map where the player plans the town (docs/BUILD_THE_TOWN.md): what can be staked, and over it
+# one line at a time: what the tool in hand would do where the pointer is, who means to take the stake under it, or the
+# family that asks where to build. main.gd draws it and hands on its clicks; the rules are FoundingStakes'.
+
+const WIDTH: float = 900.0
+const HEIGHT: float = 104.0
+const HEAD: float = 52.0
+const PAD: float = 10.0
+const GAP: float = 6.0
+const ICONS: Dictionary = {"house": "house", "farm": "wheat", "woodcutter": "logs", "fisher": "fish", "hunter": "deer", "herder": "sheep", "toolmaker": "hammer", "storehouse": "sack", "well": "well", "meeting_hall": "meeting", "watch_post": "bell"}
+const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood", "fisher": "Fishing", "hunter": "Hunting", "herder": "Herd", "toolmaker": "Tools"}
+
+# What the player holds, a kind of FoundingStakes.get_kinds; "" for nothing.
+var kind: String = ""
+var rect: Rect2 = Rect2()
+var options: Array[Dictionary] = []
+# What a family said to the stake just put for it, shown for a moment: {"title", "text", "until"}.
+var note: Dictionary = {}
+const NOTE_MSEC: int = 4000
+# The words for a stake pointed at, worked out once while nothing changes.
+var told: Dictionary = {}
+
+func is_shown(city: City) -> bool:
+	return city != null and city.is_player_city() and WhoPlans.is_planned(city) and not TownSteward.is_kept(city)
+
+func put_down() -> void:
+	kind = ""
+
+func has_point(point: Vector2) -> bool:
+	return rect.has_point(point)
+
+# What the map lights while a kind is held (TownLenses): where the ground is good for it.
+const LENSES: Dictionary = {"farm": TownLenses.SOIL, "woodcutter": TownLenses.WOODS, "hunter": TownLenses.WOODS, "fisher": TownLenses.WATER, "herder": TownLenses.PASTURE, "well": TownLenses.WATER}
+
+func get_lens() -> String:
+	return str(LENSES.get(kind, ""))
+
+# The type the map shows under the pointer while something is held.
+func get_preview_type() -> String:
+	return "" if kind == "" else TownConstruction.PLOT if kind == FoundingStakes.HOME else FoundingStakes.get_built_type(kind)
+
+# A click on the strip. True when it was the strip's.
+func click(city: City, point: Vector2) -> bool:
+	if not rect.has_point(point):
+		return false
+	for option: Dictionary in options:
+		if (option["rect"] as Rect2).has_point(point):
+			if option.has("kind"):
+				kind = "" if kind == option["kind"] else str(option["kind"])
+			else:
+				FoundingStakes.act(city, option)
+			break
+	return true
+
+# A click on the map. True when it staked or pulled something up.
+func click_map(city: City, tile: Vector2i) -> bool:
+	if FoundingStakes.pull_up(city, tile):
+		note = {}
+		return true
+	if kind == "":
+		return false
+	var asked: Dictionary = get_ask(city)
+	if not FoundingStakes.put(city, kind, tile):
+		return false
+	# The one it was put for says at once whether it will do, and the mark leaves the player's hand.
+	if not asked.is_empty() and get_ask_kind(asked) == kind:
+		var label: String = city.get_household_label(int(asked["household"]))
+		var takes: bool = FoundingStakes.get_ask(city, int(asked["household"]), asked["home"]).is_empty()
+		note = {"title": "%s takes it" % label if takes else "%s won't build there" % label, "text": "They begin as soon as they can." if takes else "It is %s. The stake stands for whoever will have it." % (str(asked["refused"]) if str(asked["refused"]) != "" else "no good to them"), "until": Time.get_ticks_msec() + NOTE_MSEC}
+		if takes:
+			kind = ""
+	return true
+
+func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Vector2) -> void:
+	options.clear()
+	rect = Rect2()
+	if not is_shown(city):
+		kind = ""
+		return
+	var wide: float = minf(WIDTH, area.size.x - 24.0)
+	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - HEIGHT - 10.0, wide, HEIGHT)
+	UiKit.draw_panel(canvas, rect)
+	var said: Dictionary = speak(city, tile)
+	draw_said(canvas, said, mouse)
+	var kinds: Array[String] = FoundingStakes.get_kinds(city)
+	var each: float = minf(128.0, (wide - PAD * 2.0 - GAP * (kinds.size() - 1)) / kinds.size())
+	for i: int in range(kinds.size()):
+		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.position.y + HEAD + 4.0, each, 38.0)
+		options.append({"rect": box, "kind": kinds[i]})
+		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], ""), "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse})
+
+# {"title", "text", "face" (a household), "buttons" [{"text", "do", ...}]}
+func speak(city: City, tile: Vector2i) -> Dictionary:
+	if Time.get_ticks_msec() < int(note.get("until", 0)):
+		return note
+	var stake: Dictionary = FoundingStakes.get_at(city, tile) if tile.x >= 0 else {}
+	if not stake.is_empty():
+		return {"title": "Staked for %s" % FoundingStakes.name_kind(stake["kind"]), "text": tell(city, stake) + " Click to pull it up."}
+	if kind != "" and tile.x >= 0:
+		var checked: Dictionary = FoundingStakes.check(city, kind, tile)
+		var asked: Dictionary = get_ask(city)
+		var whose: String = " %s is waiting for this." % city.get_household_label(int(asked["household"])) if not asked.is_empty() and get_ask_kind(asked) == kind else ""
+		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": (("Click to stake it here. A family decides whether to build." if whose == "" else "Click to stake it here.") + whose) if checked["is_valid"] == true else str(checked["message"]) + ".", "bad": checked["is_valid"] != true}
+	var ask: Dictionary = get_ask(city)
+	if not ask.is_empty():
+		return speak_for(city, ask)
+	if kind != "":
+		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": "Point at the ground. Esc puts it down."}
+	return {"title": "You plan this town", "text": "Pick what to stake, then click the ground. Families build on your stakes; one with none to suit it will ask you where."}
+
+# The first to ask speaks first.
+static func get_ask(city: City) -> Dictionary:
+	var asks: Array = FoundingStakes.get_list(city, "asks")
+	return asks[0] if not asks.is_empty() else {}
+
+static func get_ask_kind(ask: Dictionary) -> String:
+	return FoundingStakes.HOME if ask["home"] else BuildingTiers.get_base_type(ask["type"])
+
+func speak_for(city: City, ask: Dictionary) -> Dictionary:
+	var label: String = city.get_household_label(int(ask["household"]))
+	var days: int = maxi(1, FoundingStakes.get_days_left(city, ask))
+	var waiting: int = FoundingStakes.get_list(city, "asks").size()
+	var text: String = ""
+	if str(ask["refused"]) != "":
+		text = "Your stake is %s. " % ask["refused"]
+	if (ask["tile"] as Vector2i).x < 0:
+		return {"title": "%s: where can we build %s?" % [label, FoundingStakes.name_type(ask)], "text": text + "They have found nowhere themselves. Stake a place for them.", "household": int(ask["household"]), "buttons": []}
+	text += "They like the lit spot%s. In %d day%s they build there anyway." % [": " + str(ask["why"]) if str(ask["why"]) != "" else "", days, "" if days == 1 else "s"]
+	var buttons: Array = [{"text": "Here is fine", "do": "agree", "household": int(ask["household"]), "home": bool(ask["home"])}, {"text": "Elsewhere…", "kind": get_ask_kind(ask)}]
+	if waiting > 1:
+		buttons.append({"text": "Fine for all %d" % waiting, "do": "agree_all"})
+	return {"title": "%s: where shall we build %s?" % [label, FoundingStakes.name_type(ask)], "text": text, "household": int(ask["household"]), "buttons": buttons}
+
+func tell(city: City, stake: Dictionary) -> String:
+	var key: Array = [city.get_instance_id(), city.construction.day, stake["kind"], stake["tile"], FoundingStakes.get_list(city, "stakes").size(), city.construction.plots.size(), city.construction.projects.size()]
+	if told.get("key", []) != key:
+		told = {"key": key, "text": FoundingStakes.describe(city, stake)}
+	return told["text"]
+
+func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2) -> void:
+	var x: float = rect.position.x + PAD + 2.0
+	var end: float = rect.end.x - PAD
+	var buttons: Array = said.get("buttons", [])
+	for i: int in range(buttons.size() - 1, -1, -1):
+		var wide: float = UiKit.width_of(UiKit.title_font(), str(buttons[i]["text"]), 14) + 24.0
+		var box: Rect2 = Rect2(end - wide, rect.position.y + 11.0, wide, 32.0)
+		var option: Dictionary = (buttons[i] as Dictionary).duplicate()
+		option["rect"] = box
+		options.append(option)
+		UiKit.draw_button(canvas, box, str(buttons[i]["text"]), UiKit.PRIMARY if i == 0 else UiKit.CHOICE, {"size": 14, "centred": true, "mouse": mouse})
+		end -= wide + GAP
+	var room: float = end - x - 8.0
+	var title: String = str(said["title"])
+	canvas.draw_string(UiKit.title_font(), Vector2(x, rect.position.y + 22.0), title, HORIZONTAL_ALIGNMENT_LEFT, room, UiKit.fit_size(UiKit.title_font(), title, room, 16), UiKit.INK)
+	var ink: Color = VisualStyle.COLOR_WARNING if said.get("bad", false) else UiKit.INK
+	var rows: PackedStringArray = UiKit.wrapped(UiKit.body_font(), str(said["text"]), room, 13)
+	for i: int in range(mini(2, rows.size())):
+		canvas.draw_string(UiKit.body_font(), Vector2(x, rect.position.y + 37.0 + i * 14.0), rows[i], HORIZONTAL_ALIGNMENT_LEFT, room, 13, ink)

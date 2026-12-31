@@ -166,7 +166,9 @@ static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
 
 # Returns more parts for a family that has a trade to choose: a thought for each trade, then the choice.
 static func look_at_work(city: City, household: Household, started: Array[ConstructionProject]) -> Variant:
-	if started.size() >= MAX_PROJECTS_PER_PASS or household.labor_capacity <= 0 or has_own_project(city, household):
+	if started.size() + FoundingStakes.count_asked_today(city) >= MAX_PROJECTS_PER_PASS or household.labor_capacity <= 0 or has_own_project(city, household):
+		return null
+	if FoundingStakes.is_asking(city, household, false):
 		return null
 	var project: ConstructionProject = null
 	var holding: Building = get_holding(city, household)
@@ -240,18 +242,28 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
 	if city.has_meta("trace_choices"):
 		record_choices(city, household, choices)
-	if city.social.enabled and not choices.is_empty() and contest_for_land(city, household, choices):
+	var is_planned: bool = WhoPlans.is_planned(city)
+	if city.social.enabled and not choices.is_empty() and not is_planned and contest_for_land(city, household, choices):
 		return null
 	# Every workplace starts as hand work; improving it is a decision of its own, later.
 	for choice: Dictionary in choices:
 		var building_type: String = BuildingTiers.get_hand_work_type(choice["occupation"])
 		var site: Vector2i = choice["site"] if choice.has("site") else choose_site(city, household, building_type)
-		if site.x < 0:
+		if site.x < 0 and (not is_planned or FoundingStakes.find_work_stake(city, household, building_type, site).is_empty()):
 			# Its first choice has no free land: something the player can see and answer.
 			if choice == choices[0]:
 				note_blocked(city, household, building_type)
 			continue
-		var project: ConstructionProject = city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
+		var project: ConstructionProject = null
+		if is_planned:
+			project = FoundingStakes.seek_work(city, household, building_type, site)
+			if project == null and FoundingStakes.is_asking(city, household, false):
+				note(city, household, "Means to take up %s, and asks where" % describe_type(building_type))
+				return null
+		else:
+			project = city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
+			if project != null:
+				WhoPlans.note_site(city, false)
 		if project == null:
 			continue
 		city.influence.workplaces_opened += 1
@@ -265,6 +277,25 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 		return project
 	note(city, household, "Found no work it could take up")
 	return null
+
+# The trade a family without work would take up now, for the player to be told; "" when none.
+static func get_first_choice(city: City, household: Household) -> String:
+	var own_memo: bool = not has_memo(city)
+	if own_memo:
+		open_memo(city)
+	var first: String = ""
+	var most: float = -INF
+	for occupation: String in get_occupations(city):
+		if is_vetoed(city, household, occupation):
+			continue
+		var desire: Dictionary = get_work_desire(city, household, occupation)
+		var score: float = float(desire["score"]) + get_noise(city, household, get_choice_key(occupation)) if bool(desire["available"]) else -INF
+		if score > most:
+			most = score
+			first = occupation
+	if own_memo:
+		close_memo(city)
+	return first
 
 # With the household social model on, land is contested where it is scarce (docs/HOUSEHOLD_SOCIAL_MODEL.md,
 # Contested land): when a family can open work nowhere, it may ask a neighbour for land it already
@@ -357,6 +388,7 @@ static func get_work_desire(city: City, household: Household, occupation: String
 	FoundingPreparation.add_prepared_term(household, occupation, prosperity, hard_times, terms)
 	KeptAtWork.add_kept_term(city, household, occupation, own, prosperity, terms)
 	TownPetitions.add_backed_term(city, household, occupation, terms)
+	FoundingStakes.add_staked_term(city, occupation, own, terms)
 	var cautious: bool = HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK) < 0
 	# Under the gathering's view (docs/PLAYER_AUTHORITY_INVESTIGATION.md) what the town needs reaches a
 	# family as the community's asks (FocusedAppeal), not from its own reading of the whole town; what
@@ -1243,6 +1275,20 @@ static func choose_site(city: City, household: Household, building_type: String)
 	if not found.has(anchor):
 		found[anchor] = search_site(city, building_type, anchor, pull)
 	return found[anchor]
+
+# One site as search_site scores it, in its parts, each in tiles of walk and less is better: {"home", "store", "heart", "land"}.
+static func weigh_site(city: City, household: Household, building_type: String, origin: Vector2i) -> Dictionary:
+	var size: Vector2i = city.construction.get_size(building_type)
+	var center: Vector2 = Vector2(TownLogistics.center_tile(origin, size))
+	var pull: float = HEART_PULL if has(household, "town_loving") else -HEART_PULL if has(household, "open_country") else 0.0
+	var stores: Array[Vector2i] = city.logistics.get_store_tiles()
+	var land: float = 0.0
+	if TownLand.get_reach_kind(building_type) != "":
+		land = -LAND_SITE_TILES * get_site_reach(city, building_type, origin, size)
+	elif BuildingTiers.get_base_type(building_type) == Building.BUILDING_FARM:
+		land = -LAND_SITE_TILES * (city.land.get_fertility_at(origin, size) - 1.0)
+	return {"home": center.distance_to(Vector2(get_anchor(city, household))), "store": 0.0 if stores.is_empty() else HomeSites.nearest(center, stores),
+		"heart": pull * center.distance_to(Vector2(city.logistics.map_size()) * 0.5), "land": land}
 
 static func search_site(city: City, building_type: String, anchor: Vector2i, pull: float) -> Vector2i:
 	var logistics: TownLogistics = city.logistics

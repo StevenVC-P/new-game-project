@@ -23,6 +23,7 @@ const COLOR_HAUL_ROUTE: Color = Color(0.96, 0.72, 0.30, 0.9)
 const COLOR_COMMUTE_ROUTE: Color = Color(0.70, 0.86, 0.98, 0.9)
 const COLOR_CLEARING: Color = Color(0.95, 0.56, 0.22)
 const COLOR_KEPT_WOODS: Color = Color(0.35, 0.8, 0.95)
+const COLOR_ASKED: Color = Color(1.0, 0.86, 0.36)
 const COLOR_TILLING: Color = Color(0.62, 0.42, 0.22)
 # Ground the player opened for families' workplaces (influence prototype).
 const COLOR_WORK_GROUND: Color = Color(0.48, 0.66, 0.92)
@@ -141,9 +142,11 @@ func _draw() -> void:
 					draw_workplace_marks(building)
 			draw_site_plates(city)
 			draw_clearing(city)
+			draw_stakes(city)
 		LAND:
 			draw_residential(city)
 		CHOSEN:
+			draw_asked_spots(city)
 			draw_routes(city)
 			draw_selection(city)
 			draw_site_selection(city)
@@ -581,6 +584,37 @@ func draw_selection(city: City) -> void:
 		draw_polyline(way, TownMapStyle.COLOR_LINK, px(2.0))
 		draw_circle(start, px(4.0), TownMapStyle.COLOR_LINK)
 		draw_circle(end, px(5.0), TownMapStyle.COLOR_LINK)
+
+# Where the player plans the town (FoundingStakes): ground staked for work, its trade's sign on it. A home's stake is a plot,
+# drawn with the land.
+func draw_stakes(city: City) -> void:
+	for stake: Dictionary in FoundingStakes.get_list(city, "stakes") if WhoPlans.is_planned(city) else []:
+		var rect: Rect2 = TownMapStyle.tile_rect(stake["tile"], stake["size"])
+		TownConstructionPainter.plot(self, rect, false)
+		draw_stake_sign(rect, BuildingTiers.get_base_type(stake["type"]))
+	for record: Dictionary in TownCommissions.get_open(city):
+		if record.has("spot") and str(record["state"]) == TownCommissions.WAITING:
+			var rect: Rect2 = TownMapStyle.tile_rect(record["spot"], city.construction.get_size(record["work"]))
+			TownConstructionPainter.plot(self, rect, false)
+			draw_stake_sign(rect, str(record["work"]))
+
+func draw_stake_sign(rect: Rect2, kind: String) -> void:
+	var side: float = minf(rect.size.x, rect.size.y) * 0.8
+	UiKit.draw_icon(self, str(BuildStrip.ICONS.get(kind, "")), Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)), Color(UiKit.INK, 0.8))
+
+# The ground a family likes and asks for: lit, the one the strip speaks for brightest.
+func draw_asked_spots(city: City) -> void:
+	if not WhoPlans.is_planned(city):
+		return
+	var asks: Array = FoundingStakes.get_list(city, "asks")
+	var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+	for i: int in range(asks.size()):
+		if (asks[i]["tile"] as Vector2i).x < 0:
+			continue
+		var rect: Rect2 = TownMapStyle.tile_rect(asks[i]["tile"], city.construction.get_size(asks[i]["type"]))
+		var strong: float = 1.0 if i == 0 else 0.45
+		draw_rect(rect.grow(px(3.0 + 3.0 * beat) * strong), RegionMapLayer.faded(COLOR_ASKED, (0.25 + 0.2 * beat) * strong))
+		draw_rect(rect.grow(px(2.0)), RegionMapLayer.faded(COLOR_ASKED, 0.95 * strong), false, px(2.5))
 
 # The selected building site or plot.
 func draw_site_selection(city: City) -> void:

@@ -117,6 +117,8 @@ var trade_menu: TradeMenu = TradeMenu.new()
 var realm_list: RealmList = RealmList.new()
 # The founding's required choices, in a window that opens when the player picks a site.
 var founding_dialog: FoundingDialog = FoundingDialog.new()
+# What can be staked, under the town map, where the player plans the town.
+var build_strip: BuildStrip = BuildStrip.new()
 var site_hint: SiteHint = SiteHint.new()
 var charter_window: CharterWindow = CharterWindow.new()
 var evening_window: EveningWindow = EveningWindow.new()
@@ -385,6 +387,8 @@ func is_over_city_panels(mouse_pos: Vector2) -> bool:
 		return true
 	if is_build_menu_open and get_build_menu_rect().has_point(mouse_pos):
 		return true
+	if build_strip.has_point(mouse_pos):
+		return true
 	return city_building_overlay.overlay_rect.has_point(mouse_pos)
 
 # Mouse events belong to the town map when they are over it, or when it is mid-drag.
@@ -396,7 +400,9 @@ func is_town_map_input(mouse_pos: Vector2) -> bool:
 # A click on the town map (released without dragging): select a building, or place one.
 func on_town_map_clicked(mouse_pos: Vector2, shift_pressed: bool) -> void:
 	update_city_hovered_tile(mouse_pos)
-	if is_placing_home_on_plot(city_hovered_tile):
+	if not is_placing_building and build_strip.is_shown(get_town_shown()) and build_strip.click_map(get_town_shown(), city_hovered_tile):
+		clear_selected_household()
+	elif is_placing_home_on_plot(city_hovered_tile):
 		try_place_selected_building()
 	elif city_hovered_tile.x < 0 and town_map_view.quarters_layer.quarter_at(town_map_view.screen_to_map(mouse_pos)) > 0:
 		show_sidebar_tab(TownSidebar.TAB_COMMUNITY)
@@ -406,6 +412,10 @@ func on_town_map_clicked(mouse_pos: Vector2, shift_pressed: bool) -> void:
 		elif is_placing_building and not shift_pressed:
 			try_place_selected_building()
 	queue_redraw()
+
+# The town on the town view, null when there is none.
+func get_town_shown() -> City:
+	return cities[selected_city_index] if current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size() else null
 
 # Keeps the town map's overlays in step with the town view's state.
 func sync_town_map_view() -> void:
@@ -417,6 +427,12 @@ func sync_town_map_view() -> void:
 	town_map_view.preview_type = selected_building_type if is_placing_building else ""
 	town_map_view.preview_size = get_building_size(selected_building_type)
 	town_map_view.preview_valid = is_placing_building and is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and is_valid_building_placement(selected_city_index, selected_building_type, city_hovered_tile)
+	if not is_placing_building and build_strip.kind != "" and build_strip.is_shown(city):
+		# Over a stake of the player's own the click pulls it up, so nothing is offered there.
+		town_map_view.preview_type = build_strip.get_preview_type() if FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
+		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
+		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, city_hovered_tile)["is_valid"] == true
+	town_map_view.legend_lift = BuildStrip.HEIGHT + 10.0 if build_strip.is_shown(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
 	town_map_view.road_preview = get_road_preview(city)
 	town_map_view.inspected_index = city_building_overlay.inspected_building_index
@@ -438,6 +454,8 @@ func get_shown_town_lens() -> String:
 		var hovered: Dictionary = town_sidebar.get_hovered_action()
 		if hovered.has("lens"):
 			return str(hovered["lens"])
+	if build_strip.get_lens() != "" and build_strip.is_shown(get_town_shown()):
+		return build_strip.get_lens()
 	return town_lens
 
 # Called after towns or roads change (founding, growth, building in the town view).
@@ -980,6 +998,8 @@ func _process(_delta: float):
 			city_walker_time = fmod(city_walker_time, CITY_WALKER_CYCLE_SECONDS)
 
 	# No day passes before there is a town to live it: a player reading the map lost the best of the first spring.
+	# The founding years go by more slowly where the player plans the town (WhoPlans).
+	simulation_clock.day_seconds_at_1x = WhoPlans.get_day_seconds(get_town_in_hand())
 	var days_passed: int = simulation_clock.advance_realtime(_delta)
 	if has_player_city():
 		days_owed = mini(days_owed + days_passed, clampi(roundi(simulation_clock.get_speed_multiplier()), 1, MOST_DAYS_OWED))
@@ -1131,6 +1151,7 @@ func _input(event: InputEvent):
 			return
 		if current_view == VIEW_CITY and mouse_event.button_index == MOUSE_BUTTON_RIGHT:
 			is_placing_building = false
+			build_strip.put_down()
 			is_build_menu_open = false
 			clear_selected_household()
 			queue_redraw()
@@ -1158,7 +1179,10 @@ func _input(event: InputEvent):
 			elif region_map_view == null:
 				on_region_map_clicked(local_mouse_pos)
 		elif current_view == VIEW_CITY:
-			if try_handle_build_menu_click(local_mouse_pos):
+			if build_strip.click(cities[selected_city_index], local_mouse_pos):
+				is_placing_building = false
+				queue_redraw()
+			elif try_handle_build_menu_click(local_mouse_pos):
 				queue_redraw()
 			elif try_handle_building_action_click(local_mouse_pos):
 				queue_redraw()
@@ -1811,7 +1835,8 @@ func apply_region_action(option_data: Dictionary):
 	elif action == "found_player_city":
 		if pending_founding_compact == "":
 			pending_founding_compact = EconomyBalance.DEFAULT_COMPACT_PRESET
-		found_player_city_at_pending_site()
+		if found_player_city_at_pending_site() and option_data.has("planner"):
+			WhoPlans.begin(cities[selected_city_index], str(option_data["planner"]))
 	else:
 		apply_time_control_action(action)
 
@@ -1887,6 +1912,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 			take_town(int(option_data["id"]))
 	elif action == TradeWake.PART:
 		TradeWake.act(city, option_data)
+	elif action == WhoPlans.ACTION:
+		WhoPlans.act(city, option_data)
 	elif action == "settlers_chest":
 		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":
@@ -2175,6 +2202,7 @@ func handle_clear_selection_key(key_event: InputEventKey) -> bool:
 		return false
 
 	is_placing_building = false
+	build_strip.put_down()
 	is_build_menu_open = false
 	block_start_tile = Vector2i(-1, -1)
 	road_start_tile = Vector2i(-1, -1)
@@ -2399,6 +2427,10 @@ func live_days(ms: float) -> void:
 		begin_day()
 	day_runner.run(Time.get_ticks_usec() + int(ms * 1000.0))
 	if day_runner.is_idle() and pause_for_new_decision():
+		days_owed = 0
+	# The first family to ask where to build slows the days to 1x, once.
+	if day_runner.is_idle() and FoundingStakes.take_first_ask(get_town_shown()) and simulation_clock.get_speed_multiplier() > 1.0:
+		simulation_clock.set_speed_by_multiplier(1.0)
 		days_owed = 0
 
 # The rest of the day under way, before anything is saved or the player acts.
@@ -2831,6 +2863,7 @@ func draw_city_view():
 		draw_top_bar()
 		return
 
+	build_strip.draw(self, get_town_map_screen_rect(), cities[selected_city_index], city_hovered_tile, get_pointer())
 	draw_building_overlay(font, font_size)
 	draw_build_menu(font, font_size)
 	if is_charter_open():

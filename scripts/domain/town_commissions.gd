@@ -219,7 +219,12 @@ static func site(city: City, record: Dictionary, today: int) -> void:
 		record["obstacle"] = "no family to site it"
 		return
 	var area_name: String = get_area_name(city, str(record["area"]), int(record["household"]))
-	var chosen: Dictionary = choose_site(city, str(record["work"]), area, str(record["area"]), area_name)
+	# Staked on an exact spot by the player (FoundingStakes), while it can still stand there.
+	var chosen: Dictionary = {}
+	if record.has("spot") and city.construction.validate(str(record["work"]), record["spot"])["is_valid"] == true:
+		chosen = {"tile": record["spot"], "note": "where you staked it", "obstacle": ""}
+	else:
+		chosen = choose_site(city, str(record["work"]), area, str(record["area"]), area_name)
 	if (chosen["tile"] as Vector2i).x < 0:
 		record["obstacle"] = chosen["obstacle"]
 		return

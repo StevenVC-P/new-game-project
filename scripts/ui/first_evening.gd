@@ -65,6 +65,16 @@ const YOURS: Array[Dictionary] = [
 	{"icon": "scales", "title": "What is bought and sold", "text": "Which traders' offers to take. A thing that sells well is a thing somebody may start making.", "page": "Trade"},
 	{"icon": "family", "title": "Who gets help", "text": "You can read every family's reasons. Give one firewood, and the others will have opinions.", "page": "Families"},
 ]
+# Where the player plans the town, the ground is theirs too.
+const YOURS_PLANNED: Dictionary = {"icon": "field", "title": "Where homes and work go", "text": "You mark the ground, under the map. A family with no mark to suit it asks you where.", "page": "The map"}
+
+static func get_yours(city: City) -> Array[Dictionary]:
+	if not WhoPlans.is_planned(city):
+		return YOURS
+	var lines: Array[Dictionary] = YOURS.duplicate()
+	lines[1] = YOURS_PLANNED
+	return lines
+
 const THEIRS: Array[String] = ["choose their work", "build their homes and workshops", "marry, and raise children", "help a neighbour, or fall out with one", "stay, or pack up and leave"]
 
 static func is_ready(city: City) -> bool:
@@ -98,6 +108,8 @@ static func answer_sending(household: Household, work: String) -> Dictionary:
 		return {"label": "Not cut out for it", "text": UNFIT[household.id % UNFIT.size()] % [CALLED[callings[0]], WORKS[work]["poor"]], "tone": POOR}
 	return {"label": "Will think about it", "text": UNSURE[household.id % UNSURE.size()], "tone": PLAIN}
 
+# Where the player plans the town there is ground to mark, and still no one to send.
+const AFTER_SENDING_PLANNED: String = "Nobody moved. There are no workers to place here. You mark the ground, as you said you would; each family still picks its own work and builds with its own hands, by what it believes, what it is good at and what the town is short of."
 const AFTER_SENDING: String = "Nobody moved. There are no workers to place here, and no buildings to put down. Each family picks its own work and builds its own home, by what it believes, what it is good at and what the town is short of."
 
 # --- Saying what comes first --------------------------------------------------------------------------

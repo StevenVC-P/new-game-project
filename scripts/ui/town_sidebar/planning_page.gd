@@ -40,6 +40,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(SidebarPurpose.get_block(city, "planning"))
 	else:
 		blocks.append({"kind": "text", "text": "Classic rules: you plan every building, and families build them.", "muted": true})
+	blocks.append_array(WhoPlans.get_blocks(city))
 	# The land first: it is what families wait for, and the one thing here nobody else can do.
 	blocks.append({"kind": "heading", "text": OPEN_LAND, "note": "yours to decide"})
 	if city.influence.enabled:

@@ -3345,3 +3345,28 @@ const AGE_OUTPUT: float = 0.04
 const AGE_TEACHES: float = 0.08
 const AGE_TRADERS: float = 0.07
 const AGE_STEADIES: float = 0.04
+
+# --- Who plans the town (WhoPlans, FoundingStakes; docs/BUILD_THE_TOWN.md) ---
+# The town's way, from independent (-1) to planned (1): where the founding sets it, and what moves it.
+const PLAN_WAY_FROM: float = 0.5
+const PLAN_WAY_SITE: float = 0.04
+const PLAN_HANDOVER: float = 0.4
+const PLAN_HANDOVER_TRUST: float = 0.3
+# What each way teaches (LivedBy), at its full strength about what one law does.
+const PLAN_LIVED: float = 1.5
+const PLAN_FELT: Dictionary = {
+	"player": {"deferential": 0.3, "lawful": 0.3, "communal_labor": 0.2, "self_governing": -0.3, "free_spirited": -0.25},
+	"families": {"self_governing": 0.3, "free_spirited": 0.25, "self_reliant": 0.3, "deferential": -0.3},
+}
+# Seconds a day at 1x where the player plans: in the founding camp, then to the end of the first winter.
+const PLAN_DAY_SECONDS_CAMP: float = 5.0
+const PLAN_DAY_SECONDS_FIRST_YEAR: float = 3.0
+# A stake: what a place marked for a trade adds to taking it up; how much worse than its own choice, in tiles of walk, a
+# family feels, and won't take; what its beliefs do to that; and how long it waits for an answer.
+const STAKE_PULL: float = 1.5
+const STAKE_POOR: float = 6.0
+const STAKE_REFUSED: float = 14.0
+const STAKE_PATIENCE: float = 0.2
+const STAKE_POOR_TRUST: float = 0.25
+const STAKE_ASK_DAYS: int = 6
+const STAKE_ASK_DAYS_HEADSTRONG: int = 4
