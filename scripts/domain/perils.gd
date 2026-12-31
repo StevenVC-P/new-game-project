@@ -17,7 +17,7 @@ extends RefCounted
 # On City.perils, {} when off, plain values: "seed", "land" (TroubledCountry.read), "season" (count since the start), "now" and
 # "next" ({"kind", "why"}), "want" (the country's hunger), "blame" [{"season", "kind"}] (what made it), "roads" (people on them),
 # "band" {} or {"men", "kind", "day", "hides", "made" [why], "strikes" (the day it comes, -1 while it hasn't chosen), "drawn" [why]},
-# "log" [{"day", "what", "kind", "why", ...}].
+# "log" [{"day", "what" ("season", "shock", "heard", "gathers", "chooses", "comes", "scatters"), "kind", "why", ...}].
 
 const NOT_BEGUN: int = -1
 const HUNGRY: String = "hungry"
@@ -26,6 +26,7 @@ const OUTLAWS: String = "outlaws"
 const NAMES: Dictionary = {HUNGRY: "hungry folk", DESERTERS: "deserters", OUTLAWS: "outlaws"}
 const SEASONS: Array[String] = ["spring", "summer", "autumn", "winter"]
 const BLAMED: int = 3
+const SHOCKS: Dictionary = {"tremor": "a tremor", "quake": "an earthquake", "wave": "a great wave", "eruption": "fire from the mountain", "ash": "a fall of ash"}
 
 static func is_on(city: City) -> bool:
 	return not city.perils.is_empty()
@@ -34,7 +35,9 @@ static func is_on(city: City) -> bool:
 static func turn_on(city: City, world_seed: int, land: Dictionary) -> void:
 	if not is_on(city):
 		city.perils = {"seed": world_seed, "land": land.duplicate(true), "season": NOT_BEGUN, "now": {"kind": TroubledCountry.FAIR, "why": []}, "next": {"kind": TroubledCountry.FAIR, "why": []},
-			"want": 0.0, "blame": [], "roads": 0.0, "band": {}, "log": []}
+			"want": 0.0, "blame": [],
+			# The country was there before the town: as many are on its roads as its want of law keeps there.
+			"roads": EconomyBalance.PERIL_ROADS["law"] * float(land["lawless"]) / EconomyBalance.PERIL_GO_HOME, "band": {}, "log": []}
 
 static func advance_day(city: City) -> void:
 	if not is_on(city):
@@ -76,6 +79,31 @@ static func begin_season(city: City) -> void:
 		note(city, "season", kind, now["why"], {"fire": burns})
 	elif float(city.perils["want"]) <= 0.0:
 		blame.clear()
+	feel_the_ground(city, count)
+	if count % 4 == TownWeather.WINTER:
+		hear(city, count / 4)
+
+# What the plates do here this season (RestlessGround). The first year is spared, as by the weather.
+static func feel_the_ground(city: City, count: int) -> void:
+	for shock: Dictionary in city.perils["land"].get("shocks", []):
+		if int(shock["year"]) * 4 + int(shock["season"]) != count:
+			continue
+		var kind: String = shock["kind"]
+		city.perils["want"] = clampf(float(city.perils["want"]) + float(EconomyBalance.PERIL_SHOCKS[kind]) * float(shock["felt"]), 0.0, EconomyBalance.PERIL_WANT_MOST)
+		if float(EconomyBalance.PERIL_SHOCKS[kind]) > 0.0:
+			(city.perils["blame"] as Array).append({"season": count, "kind": kind})
+		note(city, "shock", kind, [shock["why"]], {"felt": shock["felt"]})
+
+# What the year's travellers say of the weather elsewhere, and of the way the wind blows.
+static func hear(city: City, year: int) -> void:
+	var years: Dictionary = city.perils["land"].get("years", {})
+	var at: int = year - int(years.get("from", 0))
+	if years.is_empty() or at >= (years["heard"] as Array).size():
+		return
+	for word: Dictionary in years["heard"][at]:
+		var strong: float = float(word["strength"])
+		var says: String = {WorldWeather.RAIN: "it has rained without end round %s" if strong > 0.0 else "the rains are failing round %s", WorldWeather.COLD: "the cold is bitter round %s" if strong > 0.0 else "it is strangely warm round %s", WorldWeather.WIND: "great storms are over %s"}[word["of"]]
+		note(city, "heard", word["of"], [says % word["town"]], {"strength": strong})
 
 # --- The roads and the bands ----------------------------------------------------------------------------------------
 
@@ -111,13 +139,23 @@ static func get_drives(city: City) -> Dictionary:
 	for source: Dictionary in sources:
 		whole += float(source["part"])
 		troubled += float(source["part"]) if str(source["why"]) != "" else 0.0
+	var failed: Dictionary = get_failed_near(city)
+	# Where there is law, most who are hungry or tempted still don't rob.
+	var turns: float = lerpf(EconomyBalance.PERIL_LAW_HOLDS.x, EconomyBalance.PERIL_LAW_HOLDS.y, get_lawless(city))
 	return {
 		"law": EconomyBalance.PERIL_ROADS["law"] * get_lawless(city),
-		"want": EconomyBalance.PERIL_ROADS["want"] * float(city.perils["want"]),
-		"near": EconomyBalance.PERIL_ROADS["near"] * (troubled / whole if whole > 0.0 else 0.0),
+		"want": turns * EconomyBalance.PERIL_ROADS["want"] * float(city.perils["want"]),
+		"near": turns * EconomyBalance.PERIL_ROADS["near"] * (float((failed["failed"] as Array).size()) / maxf(1.0, float(failed["of"])) if not failed.is_empty() else troubled / whole if whole > 0.0 else 0.0),
 		"war": EconomyBalance.PERIL_ROADS["war"] if str(city.nation.get("event", "")) == NationPolicy.WAR else 0.0,
-		"riches": EconomyBalance.PERIL_ROADS["riches"] * minf(EconomyBalance.PERIL_RICHES_MOST, get_worth(city) / EconomyBalance.PERIL_STORE * get_way(city)),
+		"riches": turns * EconomyBalance.PERIL_ROADS["riches"] * minf(EconomyBalance.PERIL_RICHES_MOST, get_worth(city) / EconomyBalance.PERIL_STORE * get_way(city)),
 	}
+
+# The towns near by whose fields failed in the last harvest: {"of" (how many are near), "failed" [{"town", "why"}]}, {} without a world.
+static func get_failed_near(city: City) -> Dictionary:
+	var years: Dictionary = city.perils["land"].get("years", {})
+	var count: int = maxi(0, int(city.perils["season"]))
+	var at: int = (count / 4 if count % 4 >= TownWeather.AUTUMN else count / 4 - 1) - int(years.get("from", 0))
+	return years["near"][at] if not years.is_empty() and at >= 0 and at < (years["near"] as Array).size() else {}
 
 static func get_lawless(city: City) -> float:
 	return float(city.perils["land"]["lawless"]) * maxf(0.0, 1.0 - EconomyBalance.PERIL_WATCH * city.defense.get_watch_posts_kept())
@@ -146,6 +184,10 @@ static func explain_making(city: City, drives: Dictionary) -> Array[String]:
 				var named: Array = (city.perils["blame"] as Array).map(func(one: Dictionary) -> String: return "%s of year %d" % [name_season(one["kind"]) if one["kind"] == TownWeather.HARD_WINTER else "%s in the %s" % [name_season(one["kind"]), SEASONS[int(one["season"]) % 4]], int(one["season"]) / 4 + 1])
 				made.append("hunger in the country: %s" % ", ".join(named) if not named.is_empty() else "hunger in the country")
 			"near":
+				var failed: Dictionary = get_failed_near(city)
+				if not failed.is_empty():
+					made.append("people leaving %s, where %s" % [failed["failed"][0]["town"], failed["failed"][0]["why"]])
+					continue
 				var from: Array = (city.defense.front["sources"] as Array).filter(func(source: Dictionary) -> bool: return str(source["why"]) != "")
 				made.append("people leaving %s %s" % [from[0]["name"], from[0]["why"]])
 			"war": made.append("men who have left the nation's war")
@@ -201,15 +243,21 @@ static func note(city: City, what: String, kind: String, why: Array, more: Dicti
 	(city.perils["log"] as Array).append({"day": city.construction.day, "season": int(city.perils["season"]), "what": what, "kind": kind, "why": why.duplicate()}.merged(more))
 
 static func name_season(kind: String) -> String:
-	return "floods" if kind == TroubledCountry.FLOOD else str(TownWeather.NAMES.get(kind, kind)).to_lower()
+	return SHOCKS[kind] if SHOCKS.has(kind) else "floods" if kind == TroubledCountry.FLOOD else str(TownWeather.NAMES.get(kind, kind)).to_lower()
 
 # One line of the log in plain words.
 static func tell(entry: Dictionary) -> String:
 	var why: String = "; ".join(entry["why"])
 	match str(entry["what"]):
-		"season": return "%s%s: %s" % [name_season(entry["kind"]).capitalize(), ", and the woods burn" if bool(entry.get("fire", false)) else "", why]
+		"season": return "%s%s: %s" % [open_with(name_season(entry["kind"])), ", and the woods burn" if bool(entry.get("fire", false)) else "", why]
+		"shock": return "%s: %s" % [open_with(name_season(entry["kind"])), why]
+		"heard": return "Travellers say %s, and the wind may bring it here." % why
 		"gathers": return "A band gathers, %d %s: %s" % [int(entry["men"]), NAMES[entry["kind"]], why]
 		"chooses": return "They choose this town: %s" % why
 		"comes": return "%d %s come: %s" % [int(entry["men"]), NAMES[entry["kind"]], why]
 		"scatters": return "The band breaks up: %s" % why
 	return why
+
+# As a sentence begins: capitalize() would raise every word.
+static func open_with(words: String) -> String:
+	return words.left(1).to_upper() + words.substr(1)

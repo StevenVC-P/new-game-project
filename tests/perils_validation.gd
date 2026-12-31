@@ -118,6 +118,12 @@ func test_hunger_makes_bands() -> void:
 		watch(city, 1080, func() -> void: city.perils["want"] = want)
 		gathered[want] = get_all(city, "gathers").size()
 	_check(gathered[1.5] > 2 * gathered[0.0], "hunger puts bands on the roads: %s" % gathered)
+	var turned: Dictionary = {}
+	for lawless: float in [0.1, 0.9]:
+		var town: City = make_town(make_land({"lawless": lawless}))
+		town.perils["want"] = 1.0
+		turned[lawless] = Perils.get_drives(town)["want"]
+	_check(turned[0.9] > 1.5 * turned[0.1], "and the more so where there is no law: %s" % turned)
 	var hungry: City = make_town(make_land({"lawless": 0.1}))
 	watch(hungry, 1080, func() -> void: hungry.perils["want"] = 1.5)
 	_check(get_all(hungry, "gathers").all(func(entry: Dictionary) -> bool: return entry["kind"] == Perils.HUNGRY), "and they are hungry folk")

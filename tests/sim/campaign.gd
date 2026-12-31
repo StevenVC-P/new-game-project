@@ -222,7 +222,7 @@ func settle_in(world_seed: int) -> bool:
 		if planner != "":
 			StandInPlanner.begin(town, planner)
 		if watch_perils:
-			Perils.turn_on(town, main.world_map_data.world_seed, TroubledCountry.read(main.world_map_data, main.regional_terrain.tile_center_to_world(town.global_site), town.site_profile.climate, town.global_site))
+			Perils.turn_on(town, main.world_map_data.world_seed, TroubledCountry.read(main.world_map_data, main.regional_terrain.tile_center_to_world(town.global_site), town.site_profile.climate, town.global_site, EconomyBalance.PERIL_YEARS))
 		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation["name"]) if NationCoin.has_crown(town) else "", "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
 		return true
 	return false
@@ -448,7 +448,7 @@ func report(year: int, world_seed: int) -> void:
 	if watch_perils and not get_towns().is_empty():
 		var watched: City = get_towns()[0]
 		var past: Array = (watched.perils["log"] as Array).filter(func(entry: Dictionary) -> bool: return int(entry["season"]) / 4 == year - 1)
-		print("[CAMP] PERIL %s" % JSON.stringify({"seed": world_seed, "year": year, "planner": planner, "people": watched.get_total_population(), "worth": roundi(Perils.get_worth(watched)), "way": Perils.get_way(watched), "months": hungry_months, "want": snappedf(float(watched.perils["want"]), 0.01), "roads": snappedf(float(watched.perils["roads"]), 0.1), "land": watched.perils["land"], "raids_now": watched.defense.raids, "weather_now": watched.weather.get("bad", []), "log": past}))
+		print("[CAMP] PERIL %s" % JSON.stringify({"seed": world_seed, "year": year, "planner": planner, "people": watched.get_total_population(), "worth": roundi(Perils.get_worth(watched)), "way": Perils.get_way(watched), "months": hungry_months, "want": snappedf(float(watched.perils["want"]), 0.01), "roads": snappedf(float(watched.perils["roads"]), 0.1), "land": watched.perils["land"].merged({"years": {}, "shocks": []}, true), "raids_now": watched.defense.raids, "weather_now": watched.weather.get("bad", []), "log": past}))
 		for entry: Dictionary in past:
 			print("[PERIL] %s, year %d, %s, day %d. %s" % [watched.name, year, Perils.SEASONS[int(entry["season"]) % 4], int(entry["day"]), Perils.tell(entry)])
 	# What the first town sold far off this year, and what came of it (TradeWake).

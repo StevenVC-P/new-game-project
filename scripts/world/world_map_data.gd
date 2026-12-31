@@ -146,6 +146,8 @@ var rivers: Array[River] = []
 var lakes: Array[Lake] = []
 var geo_labels: Array[GeoLabel] = []
 var landmarks: Array[Landmark] = []
+# The stretches of plate edge that still move (RestlessGround.gather): {"at", "kind", "motion"}. None on worlds made without plates.
+var faults: Array[Dictionary] = []
 
 # Problems found while building from a definition (unroutable roads, settlements at sea).
 var build_warnings: PackedStringArray = PackedStringArray()

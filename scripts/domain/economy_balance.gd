@@ -3467,10 +3467,12 @@ const PERIL_WANT_MOST: float = 2.0
 # And the part who go home or move on.
 const PERIL_ROADS: Dictionary = {"law": 0.35, "want": 0.8, "near": 0.4, "war": 0.5, "riches": 0.45}
 const PERIL_RICHES_MOST: float = 2.0
+# How much of that hunger and greed turns to robbery, from a country well kept to one with no law at all.
+const PERIL_LAW_HOLDS: Vector2 = Vector2(0.6, 1.5)
 const PERIL_GO_HOME: float = 0.1
 # How many must be on the roads for a band to gather, what part of them it takes, and the fewest it holds together with.
-const PERIL_GATHERS: float = 5.0
-const PERIL_TAKES: float = 0.7
+const PERIL_GATHERS: float = 4.0
+const PERIL_TAKES: float = 0.8
 const PERIL_BAND_LEAST: int = 3
 # The part of those on the roads who join a band each month it holds together, and the most it grows to.
 const PERIL_JOINS: float = 0.5
@@ -3488,3 +3490,49 @@ const PERIL_ELSEWHERE: float = 0.8
 const PERIL_ELSEWHERE_TOWN: float = 0.1
 # The part of a band that drifts off each month it finds no prey in the player's town.
 const PERIL_BAND_FADES: float = 0.25
+
+# The world's moving weather (WorldWeather). Spells born each year, how far they reach and go in a year (world units: a market town
+# is within 260), what is left of one at each year of its age, and at each range it crosses (relief over SPELL_RANGE).
+const SPELLS_BORN: Dictionary = {"rain": 6, "cold": 4, "wind": 3}
+const SPELL_REACH: Vector2 = Vector2(550.0, 1250.0)
+const SPELL_PACE: Vector2 = Vector2(350.0, 800.0)
+const SPELL_AGES: Array[float] = [0.75, 1.0, 0.8, 0.5]
+const SPELL_RANGE: float = 0.4
+const SPELL_CROSSES: float = 0.75
+# A place's own luck beside the spells, and how far apart two places must be to have a luck of their own.
+const SPELL_OWN: float = 0.45
+const SPELL_OWN_SIDE: float = 300.0
+# How strong a spell must promise to be for word of it to go round.
+const SPELL_HEARD: float = 0.4
+# Years between turnings, and how hard one dries wet country and wets dry.
+const TURNING_YEARS: Vector2i = Vector2i(9, 15)
+const TURNING: float = 1.6
+
+# --- The plates (RestlessGround) ---
+# How long a stretch of edge is, the years it holds at a full pace, and how hard each kind lets go.
+const FAULT_LONG: float = 260.0
+const FAULT_YEARS: Vector2 = Vector2(40.0, 160.0)
+const FAULT_KINDS: Dictionary = {"collides": 1.0, "under_land": 1.3, "arc": 1.2, "slides": 0.9, "rift": 0.6, "ridge": 0.3}
+# How far a shock of strength 1 is felt, what is only a tremor and what does harm, and how long before the ground mutters.
+const QUAKE_REACH: float = 170.0
+const TREMOR_FELT: float = 0.15
+const QUAKE_FELT: float = 0.6
+const TREMOR_BEFORE: int = 3
+# How strong a shock under the sea must be to send a wave, and how far it goes.
+const WAVE_FROM: float = 1.8
+const WAVE_REACH: float = 800.0
+# The part of the stretches with a fire mountain, how far from the edge it stands, how many stand alone, and how near one another.
+const FIRE_MOUNTAINS: Dictionary = {"under_land": 0.4, "arc": 0.6, "rift": 0.25}
+const FIRE_FROM_EDGE: float = 260.0
+const FIRE_ALONE: int = 3
+const FIRE_APART: float = 200.0
+const FIRE_YEARS: Vector2 = Vector2(60.0, 400.0)
+const ERUPTION_NEAR: float = 140.0
+const ASH_REACH: float = 450.0
+const ASH_FELT: float = 0.3
+# How much a great eruption chills the next year everywhere.
+const VEIL: float = 0.45
+# What each adds to the country's hunger for each step it is felt.
+const PERIL_SHOCKS: Dictionary = {"tremor": 0.0, "quake": 0.25, "wave": 0.3, "eruption": 0.35, "ash": 0.3}
+# How many years of the world are read off for a town when it is founded.
+const PERIL_YEARS: int = 60
