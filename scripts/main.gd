@@ -1977,6 +1977,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		var kept: Household = city.get_household_by_id(int(option_data["household"]))
 		if kept != null:
 			KeptAtWork.set_kept(kept, bool(option_data["on"]))
+	elif action == "leave_felling":
+		SidebarOverviewPage.leave_felling(city, option_data["buildings"])
 	elif action == "keep_hunting_ground":
 		for building: Building in city.buildings:
 			if building.id == int(option_data["building"]):

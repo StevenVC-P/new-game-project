@@ -1401,6 +1401,13 @@ const EFFORT_PREPARED_PLENTY: float = 1.5
 const PETITION_MIN_GAP_DAYS: int = 40
 const PETITION_MAX_OPEN: int = 2
 const PETITION_EXPIRY_DAYS: int = 30
+# What a "no" costs in the asking family's trust, and a refusal of food in want. Silence costs the same
+# (TownPetitions.SILENCE), at most once in SILENCE_REST_DAYS from one family; its card says so louder in
+# the last SILENCE_LOUD_DAYS.
+const PETITION_NO_TRUST: float = 0.25
+const RELIEF_NO_TRUST: float = 0.5
+const SILENCE_REST_DAYS: int = 90
+const SILENCE_LOUD_DAYS: int = 5
 const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3

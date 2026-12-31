@@ -223,7 +223,11 @@ func test_warning_before_loss() -> void:
 	_check(lines.contains("If felling goes on") and lines.contains("If the woods are kept") and lines.contains("whatever the families want") and lines.contains("of the wood they do now"), "it gives both sides: what felling costs the hunting, and that keeping is binding and costs the woodcutters: %s" % lines)
 	_check(lines.contains("Neither is always right") and lines.contains("of the food the town") and lines.contains("the town holds"), "and what the town has of each, without recommending either: %s" % lines)
 	_check((shown.get("buttons", []) as Array).any(func(b: Dictionary) -> bool: return b["action"]["action"] == "keep_hunting_ground" and int(b["action"]["building"]) == lodge.id), "with a button to keep that lodge's woods")
-	_check((shown.get("buttons", []) as Array).any(func(b: Dictionary) -> bool: return b["action"].get("tool", "") == TownWoodland.PROTECT), "and the Keep woods tool")
+	_check((shown.get("buttons", []) as Array).any(func(b: Dictionary) -> bool: return b["action"]["action"] == "leave_felling" and (b["action"]["buildings"] as Array).has(lodge.id)), "and one to let the felling go on")
+	SidebarOverviewPage.leave_felling(city, [lodge.id])
+	_check(card(city).is_empty(), "which is an answer: the card goes")
+	city.petition_recent["felling:%d" % lodge.id] = city.construction.day - SidebarOverviewPage.FELLING_LEFT_DAYS
+	_check(not card(city).is_empty(), "and asks again after half a year")
 	# Left alone: how long until the old card (two thirds of the lodge's best) would have shown.
 	lodge.peak_land_yield = 1.0
 	var day: int = 0
@@ -400,9 +404,8 @@ func test_in_the_game() -> void:
 		main.show_sidebar_tab(TownSidebar.TAB_OVERVIEW)
 		await _settle()
 		_check(not card(city).is_empty(), "%s: the warning is on the Overview" % label)
-		# The card's Keep woods tool, then two clicks on the map over the second patch.
-		_check(await _click_action(main, func(a: Dictionary) -> bool: return a.get("action") == "select_tool" and a.get("tool") == TownWoodland.PROTECT), "%s: the card offers the Keep woods tool" % label)
-		_check(main.is_placing_building and main.selected_building_type == TownWoodland.PROTECT, "%s: clicking it picks up the tool" % label)
+		# The Keep woods tool (Planning's, or V), then two clicks on the map over the second patch.
+		main.select_building_type(TownWoodland.PROTECT)
 		var view: TownMapView = main.town_map_view
 		var patch: Vector2i = setup["patch"]
 		view.reset_camera()

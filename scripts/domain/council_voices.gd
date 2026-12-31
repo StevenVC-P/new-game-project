@@ -21,6 +21,13 @@ const MEANS: Dictionary = {
 	CommunityPriority.INVESTMENT: "Families working by hand lean toward proper workplaces. It takes wood and tools.",
 	CommunityPriority.COOPERATION: "Families give time to each other's sites, a fifth of their own working day.",
 }
+# What each costs, for its button; MEANS says the whole of it.
+const PRICES: Dictionary = {
+	CommunityPriority.FOOD: "Fewer take up tools.",
+	CommunityPriority.HOUSING: "Long days wear families out.",
+	CommunityPriority.INVESTMENT: "Takes wood and tools.",
+	CommunityPriority.COOPERATION: "A fifth of each helper's day.",
+}
 const TIPPED: Dictionary = {"help": "days of help", "long_days": "long days on homes", "improve": "better workplaces", "work": "changes of work", "secondary": "days of other work"}
 
 # Worked out once a day and kept in the town's notes: the card is redrawn far more often.
@@ -79,11 +86,13 @@ static func get_lines(city: City) -> Array[String]:
 		if not (voice["against"] as Array).is_empty():
 			line += " %s against%s." % [name_some(city, voice["against"]), ": " + str(voice["reason_against"]) if voice["reason_against"] != "" else ""]
 		lines.append(line)
+	for voice: Dictionary in get_voices(city):
+		lines.append("%s. %s" % [OPENINGS[voice["priority"]], MEANS[voice["priority"]]])
 	return lines
 
 static func get_buttons(city: City) -> Array:
 	return get_voices(city).map(func(voice: Dictionary) -> Dictionary:
-		return {"text": OPENINGS[voice["priority"]], "detail": "%s %d for it, %d against." % [MEANS[voice["priority"]], (voice["for"] as Array).size(), (voice["against"] as Array).size()], "action": {"action": "set_priority", "priority": voice["priority"], "council": true}})
+		return {"text": OPENINGS[voice["priority"]], "detail": "%s %d for, %d against." % [PRICES[voice["priority"]], (voice["for"] as Array).size(), (voice["against"] as Array).size()], "action": {"action": "set_priority", "priority": voice["priority"], "council": true}})
 
 # "Dorothy Wick is", "Dorothy Wick and 3 others are".
 static func name_some(city: City, families: Array) -> String:

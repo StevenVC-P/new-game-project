@@ -206,7 +206,13 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			lines.append("It was done by the town's own law. To judge against it would trouble those who keep to laws.")
 		lines.append("Shared, no one is left with nothing and no fortune lasts. Kept whole, one home grows strong and the others begin again.")
 		var day: Dictionary = {"action": "tenure", "do": "estate", "name": quarrel["name"], "day": quarrel["day"]}
+		# What settle() does to each, said beforehand.
+		var gainers: int = heirs.size() - 1 if whole else 1
+		var losers: int = heirs.size() - gainers
+		var turned: String = "%s you more, %s less." % [TownPetitions.plural(gainers, "home trusts", "homes trust"), TownPetitions.plural(losers, "home", "homes")]
+		var stood: String = "%s you less." % TownPetitions.plural(sore.size(), "home trusts", "homes trust") if not sore.is_empty() else "Nobody holds it against you."
+		lines.append("Unanswered in %s, it stands, and the sore trust you half as much less." % TownPetitions.plural(maxi(1, EconomyBalance.ESTATE_WAIT_DAYS - city.construction.day + int(quarrel["day"])), "day", "days"))
 		cards.append({"title": "The children of %s quarrel over what was left" % quarrel["name"], "lines": lines, "buttons": [
-			{"text": "Share it out" if whole else "Give it whole to %s" % taker, "action": day.merged({"to": "turn"})},
-			{"text": "Let it stand", "action": day.merged({"to": "stand"})}]})
+			{"text": "Share it out" if whole else "Give it whole to %s" % taker, "detail": turned, "action": day.merged({"to": "turn"})},
+			{"text": "Let it stand", "detail": stood, "action": day.merged({"to": "stand"})}]})
 	return cards

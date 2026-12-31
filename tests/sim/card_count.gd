@@ -8,6 +8,7 @@ extends RefCounted
 #   [CARDS] KIND lines are one JSON a kind, the commonest first; [CARDS] SUM is the game.
 
 const NAVIGATION: Array[String] = ["show_tab", "focus_household", "show_policies"]
+# "words" is what stands open on a card before it is answered (SidebarDecisions.shape); "all" is with everything behind "more".
 
 var kinds: Dictionary = {}
 # town -> the cards that stood there at the last look, so that one standing for a month counts once.
@@ -37,7 +38,7 @@ func look(towns: Array[City], day: int) -> void:
 
 func add(kind: String, card: Dictionary, asks: bool, day: int) -> void:
 	if not kinds.has(kind):
-		kinds[kind] = {"kind": kind, "asks": asks, "came": 0, "days": 0, "first_year": day / Calendar.DAYS_PER_YEAR + 1, "answers": 0, "words": 0, "title": card["title"]}
+		kinds[kind] = {"kind": kind, "asks": asks, "came": 0, "days": 0, "first_year": day / Calendar.DAYS_PER_YEAR + 1, "answers": 0, "words": 0, "all": 0, "title": card["title"]}
 	var one: Dictionary = kinds[kind]
 	one["came"] += 1
 	one["asks"] = bool(one["asks"]) or asks
@@ -47,7 +48,8 @@ func add(kind: String, card: Dictionary, asks: bool, day: int) -> void:
 		read.append(str(line))
 	for button: Dictionary in card["buttons"]:
 		read.append("%s %s" % [button["text"], button.get("detail", "")])
-	one["words"] = maxi(int(one["words"]), " ".join(read).split(" ", false).size())
+	one["all"] = maxi(int(one["all"]), " ".join(read).split(" ", false).size())
+	one["words"] = maxi(int(one["words"]), SidebarDecisions.count_words(SidebarDecisions.shape(card)))
 
 # The buttons that do something, and not only lead elsewhere.
 static func get_answers(card: Dictionary) -> Array:

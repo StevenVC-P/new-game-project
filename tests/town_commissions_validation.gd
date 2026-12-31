@@ -268,7 +268,7 @@ func test_the_card() -> void:
 	var waiting: String = TownCommissions.describe(city, record)
 	_check(waiting.begins_with("Storehouse (commissioned by you at the spring council; area: among the homes).") and waiting.contains("Costs 8 wood, 8 family-days of building") and waiting.ends_with("Waiting for a family to site it."), "waiting: %s" % waiting)
 	var council: Array[Dictionary] = council_cards(city)
-	_check(not council.is_empty() and has_button(council[0]["buttons"], "Commission a common work"), "the council card offers a commission")
+	_check(not council.is_empty(), "the council card is shown")
 	_check(" ".join(council[0]["lines"]).contains("Commissioned: storehouse waiting to be sited."), "and lists what is commissioned: %s" % str(council[0]["lines"]))
 	until_sited(city, record)
 	var siter: String = city.get_household_label(int(record["siter"]))

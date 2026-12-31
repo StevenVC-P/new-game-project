@@ -428,6 +428,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	cards.append({"title": "%s lets %d workshops to other families" % [label, int(great["lets"])], "lines": [
 		"Of the town's %d, and takes a part of what is made in each." % int(count(city)["all"]),
 		"Forbid it: families would have to sell the workshops they don't work. %s would be glad, and those who let them would hold it against you." % TownPetitions.plural(minding, "family", "families"),
-		"Let it be: a family with stores behind it keeps workshops going that hungry ones would lose."],
+		"Let it be: costs nothing now. %s goes on taking a part of what is made in %d workshops." % [label, int(great["lets"])],
+		"A family with stores behind it keeps workshops going that hungry ones would lose."],
 		"buttons": [{"text": "Forbid it", "action": {"action": "tenure", "do": "limit", "limit": true}}, {"text": "Let it be", "action": {"action": "tenure", "do": "leave"}}]})
 	return cards
