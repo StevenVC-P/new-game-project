@@ -88,6 +88,9 @@ static func forget(city: City, household: Household) -> void:
 		if city.founding.has(key):
 			city.founding[key] = (city.founding[key] as Array).filter(func(record: Dictionary) -> bool: return int(record["household"]) != household.id)
 	(city.founding.get("owed", {}) as Dictionary).erase(household.id)
+	for place: Dictionary in FounderBuilds.get_places(city):
+		if int(place["household"]) == household.id:
+			place.merge({"household": -1, "terms": "", "since": -1}, true)
 
 # --- Handing it over ---------------------------------------------------------------------------------------------
 
@@ -107,6 +110,8 @@ static func hand_over(city: City) -> bool:
 		FoundingStakes.clear(city)
 	city.founding["planner"] = to
 	city.founding["handed"] = city.construction.day
+	if to == BUILDER:
+		city.founding["built_day"] = city.construction.day
 	move(city, EconomyBalance.PLAN_HANDOVER * toward)
 	for household: Household in city.households:
 		var view: int = signi(get_view(household)) * int(toward)

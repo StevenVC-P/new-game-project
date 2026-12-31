@@ -300,9 +300,9 @@ static func get_ordered(city: City, good: String) -> int:
 # --- Hands -------------------------------------------------------------------------------------------------------
 
 # Once every family has work no one is free to build, and both blind players of 2026-12-31 watched their houses stand unbuilt
-# for months. The town can pay those with work for their spare hours, in food from the store.
+# for months. The town can pay those with work for their spare hours, in the town's own food, never what families have laid by.
 static func pays(city: City) -> bool:
-	return is_on(city) and bool(city.founding.get("paid", false)) and city.get_food_days_stored() >= EconomyBalance.BUILDER_PAY_KEEPS
+	return is_on(city) and bool(city.founding.get("paid", false)) and TownLedger.get_community(city, "food") >= EconomyBalance.BUILDER_PAY and city.get_food_days_stored() >= EconomyBalance.BUILDER_PAY_KEEPS
 
 static func set_paid(city: City, paid: bool) -> void:
 	city.founding["paid"] = paid
@@ -328,12 +328,12 @@ static func describe_hands(city: City) -> Dictionary:
 		if city.construction.projects.is_empty():
 			return {}
 		if not pays(city):
-			return {"title": "No food to pay for hands", "text": "The store pays again when it holds %d days of food." % roundi(EconomyBalance.BUILDER_PAY_KEEPS), "buttons": stop}
-		return {"title": "The town pays for hands", "text": "Families with work give your sites their spare hours, for %d food a day each, until you stop it. %d paid so far; the store holds food for %d days." % [EconomyBalance.BUILDER_PAY, int(city.founding.get("paid_out", 0)), floori(city.get_food_days_stored())], "buttons": stop}
+			return {"title": "No food to pay for hands", "text": "It pays from the town's own food, which stands at %d, and only while everyone together has %d days of it." % [maxi(0, TownLedger.get_community(city, "food")), roundi(EconomyBalance.BUILDER_PAY_KEEPS)], "buttons": stop}
+		return {"title": "The town pays for hands", "text": "Families with work give your sites their spare hours, for %d food a day each, until you stop it. %d paid so far; the town has %d food of its own left." % [EconomyBalance.BUILDER_PAY, int(city.founding.get("paid_out", 0)), TownLedger.get_community(city, "food")], "buttons": stop}
 	var still: int = get_still(city).size()
 	if still == 0:
 		return {}
-	return {"title": "%s for want of hands" % ("A site stands still" if still == 1 else "%d sites stand still" % still), "text": "Every family has work, so no one is free to build. For %d food a day each from the store, those at work will give their spare hours." % EconomyBalance.BUILDER_PAY, "buttons": [{"text": "Pay for hands", "do": "pay"}]}
+	return {"title": "%s for want of hands" % ("A site stands still" if still == 1 else "%d sites stand still" % still), "text": "Every family has work, so no one is free to build. For %d food a day each from the town's own, those at work will give their spare hours." % EconomyBalance.BUILDER_PAY, "buttons": [{"text": "Pay for hands", "do": "pay"}]}
 
 # Nothing has been placed for so long that families help themselves from the store (consider_improving), as where they plan the town.
 static func is_left_alone(city: City) -> bool:

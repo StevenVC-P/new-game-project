@@ -17,8 +17,6 @@ const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood
 # A kind's button: as wide as this where there is room, and without its picture where there is much less.
 const BUTTON: float = 104.0
 const BUTTON_WITH_ICON: float = 78.0
-# The site a first click asked about: a second calls it off (a blind player lost a house to one click).
-var calling_off: int = -1
 # Where the player builds (FounderBuilds): the button that says on what terms, and lays the others beside it.
 const TERMS_BUTTON: float = 188.0
 const HEIGHT_BUILDING: float = 118.0
@@ -29,7 +27,8 @@ var kind: String = ""
 var is_building: bool = false
 var rect: Rect2 = Rect2()
 var options: Array[Dictionary] = []
-# What a family said to the stake just put for it, shown for a moment: {"title", "text", "until"}.
+# What a family said to the stake just put for it, shown for a moment: {"title", "text", "until"}. With "calls_off" (the town and
+# the site), a second click there calls the site off: a blind player lost a house to one click.
 var note: Dictionary = {}
 const NOTE_MSEC: int = 4000
 # The words for a stake pointed at, worked out once while nothing changes.
@@ -113,9 +112,9 @@ func click_map(city: City, pointed: Vector2i) -> bool:
 	# With a building in hand a second click on what was just placed would call it off.
 	if FounderBuilds.is_on(city) and kind == "":
 		var site: ConstructionProject = FounderBuilds.get_unbegun(city, pointed)
-		if site != null and (calling_off != site.id or Time.get_ticks_msec() > int(note.get("until", 0))):
-			calling_off = site.id
-			note = {"title": "Call off %s?" % FoundingStakes.name_kind(BuildingTiers.get_base_type(site.building_type)), "text": "Click it again to call it off. Nothing has been used on it yet.", "until": Time.get_ticks_msec() + NOTE_MSEC}
+		var asked_of: Array = [city.get_instance_id(), site.id] if site != null else []
+		if site != null and (note.get("calls_off", []) != asked_of or Time.get_ticks_msec() > int(note.get("until", 0))):
+			note = {"title": "Call off %s?" % FoundingStakes.name_kind(BuildingTiers.get_base_type(site.building_type)), "text": "Click it again to call it off. Nothing has been used on it yet.", "calls_off": asked_of, "until": Time.get_ticks_msec() + NOTE_MSEC}
 			return true
 	if not (FounderBuilds.is_on(city) and kind != "") and FoundingStakes.pull_up(city, pointed):
 		note = {}

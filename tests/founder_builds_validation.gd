@@ -23,6 +23,7 @@ func run_all() -> void:
 	test_hands()
 	test_strip()
 	test_no_way_there()
+	test_audited()
 	test_houses()
 	test_called_off()
 	test_handed_over()
@@ -247,6 +248,35 @@ func test_no_way_there() -> void:
 	city.logistics.get_site_store_route(middle)
 	city.logistics.site_cache[middle] = {"tile": Vector2i(-1, -1), "effort": INF, "route": []}
 	_check(FounderBuilds.check(city, "farm", tile)["message"] == "No one can get there from the store" and FounderBuilds.put(city, "farm", tile) == null, "nothing is ordered where no one can carry timber")
+
+# What the independent read of 2026-12-31 found (docs/FOUNDER_BUILDS.md).
+func test_audited() -> void:
+	# Two sites weighed one after the other each look to their own trees.
+	var city: City = make_town()
+	var near: Building = Building.new(-1, "woodcutter", Vector2i(14, 10), Vector2i(3, 2))
+	var far: Building = Building.new(-1, "woodcutter", Vector2i(30, 26), Vector2i(3, 2))
+	city.woodland.nearest_trees(near)
+	var told: Vector2i = city.woodland.nearest_trees(far)
+	var fresh: City = make_town()
+	_check(told == fresh.woodland.nearest_trees(far), "a site is judged by its own trees: %s" % told)
+	# A family that leaves its work for a site keeps it over the month's turn.
+	var family: Household = city.households[0]
+	city.add_building(Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3)), family)
+	var site: ConstructionProject = put(city, "farm")
+	FounderBuilds.take(city, family, {"project": site, "type": "farm"}, FamilyInitiative.get_holding(city, family))
+	OccupationReview.take_stock(city, family, [] as Array[Household])
+	_check(family.work_change_from >= 0, "a move to a place being built outlasts the month")
+	# Whoever comes next doesn't come into another family's terms.
+	WhoPlans.forget(city, family)
+	_check(int(FounderBuilds.get_places(city)[0]["household"]) == -1 and FounderBuilds.get_places(city)[0]["terms"] == "", "terms go with the family")
+	# Hands are paid from the town's own food.
+	FounderBuilds.set_paid(city, true)
+	TownLedger.set_share(family, "food", TownLedger.get_share(family, "food") + TownLedger.get_community(city, "food"))
+	_check(not FounderBuilds.pays(city), "and never from what families have laid by")
+	city = StakesTest.make_town(WhoPlans.FAMILIES)
+	live(city, 60)
+	WhoPlans.hand_over(city)
+	_check(not FounderBuilds.is_left_alone(city), "a town just handed over hasn't been left alone")
 
 func test_houses() -> void:
 	var city: City = make_town()

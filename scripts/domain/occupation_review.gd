@@ -127,7 +127,7 @@ static func get_month_parts(city: City) -> Array:
 # The month's strain on a family's work, and whether it has cause to look again.
 static func take_stock(city: City, household: Household, candidates: Array[Household]) -> void:
 	# A plan to change that no longer has a site to build on is dropped.
-	if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
+	if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household) and not (FounderBuilds.is_on(city) and city.construction.is_promised_to_workplace(household.id)):
 		household.work_change_from = -1
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or FamilyInitiative.get_activity(holding.type) == "":
