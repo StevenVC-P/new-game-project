@@ -616,7 +616,7 @@ func draw_asked_spots(city: City) -> void:
 		# The neighbour's, who got what it wanted.
 		if quarrel.has("other"):
 			draw_rect(TownMapStyle.tile_rect(quarrel["other"].position, quarrel["other"].size).grow(px(2.0)), RegionMapLayer.faded(Color.WHITE, 0.85), false, px(2.0))
-	var asks: Array = FoundingStakes.get_asking(city)
+	var asks: Array = FoundingStakes.get_asking(city) if WhoPlans.is_planned(city) else []
 	if not WhoPlans.is_planned(city):
 		# The spot of the family speaking first, as below.
 		var spoken: Dictionary = GroundMarks.get_spoken(city)

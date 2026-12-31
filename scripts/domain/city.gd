@@ -810,6 +810,7 @@ func end_household(household: Household, reason: String, city_index: int = 0):
 	update_shelter_counts()
 
 func cleanup_removed_household_assignments(household: Household, city_index: int = 0):
+	WhoPlans.forget(self, household)
 	for building: Building in buildings:
 		if building.assigned_household_id != household.id:
 			continue
@@ -2229,8 +2230,8 @@ func find_auto_assignment_household(building: Building) -> Household:
 		var available_workers: int = household.get_available_workers()
 		if available_workers <= 0:
 			continue
-		# A family building a workplace of its own is not free for other vacancies.
-		if construction.is_promised_to_workplace(household.id):
+		# A family building a workplace of its own, or that has marked its place, is not free for other vacancies.
+		if construction.is_promised_to_workplace(household.id) or GroundMarks.is_waiting(self, household, false):
 			continue
 
 		var score: int = get_auto_assignment_score(household, building)

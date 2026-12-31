@@ -412,7 +412,7 @@ func find_family_for_workplace(project: ConstructionProject) -> int:
 	var best_score: int = -9999
 	var probe: Building = Building.new(-1, project.building_type, project.tile, project.size)
 	for household: Household in city.households:
-		if household.labor_capacity <= 0 or household.assigned_workers > 0 or is_promised_to_workplace(household.id):
+		if household.labor_capacity <= 0 or household.assigned_workers > 0 or is_promised_to_workplace(household.id) or GroundMarks.is_waiting(city, household, false):
 			continue
 		var score: int = city.get_auto_assignment_score(household, probe)
 		if best == null or score > best_score:

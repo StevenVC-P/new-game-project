@@ -39,6 +39,9 @@ static func get_table(city: City) -> Dictionary:
 static func can_be_asked(city: City, household: Household, good: String) -> bool:
 	if household.labor_capacity <= 0 or household.kept_at_work or household.work_change_from >= 0 or not get_bound(city, household).is_empty():
 		return false
+	# One in want sees to its food first, whatever it is offered.
+	if good != TownInfluence.ACTIVITY_FOOD and TownCommons.is_in_danger(household):
+		return false
 	if FamilyInitiative.has_own_project(city, household) or city.construction.is_promised_to_workplace(household.id) or FoundingStakes.is_asking(city, household, false) or GroundMarks.is_waiting(city, household, false):
 		return false
 	var holding: Building = FamilyInitiative.get_holding(city, household)
@@ -165,13 +168,28 @@ static func strike(city: City, household_id: int) -> bool:
 static func take_up(city: City, household: Household, occupation: String) -> bool:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null:
-		return FamilyInitiative.take_up_work(city, household) != null or FoundingStakes.is_asking(city, household, false) or GroundMarks.is_waiting(city, household, false)
+		# The ground may be gone since it answered: it would only take up something else.
+		if not bool(FamilyInitiative.get_work_desire(city, household, occupation)["available"]):
+			return false
+		FamilyInitiative.take_up_work(city, household)
+		return is_at(city, household, FamilyInitiative.get_activity(occupation))
 	var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, occupation)
 	var staying: Dictionary = OccupationReview.get_stay_desire(city, household, holding)
 	var decision: Dictionary = {"change": true, "activity": occupation, "margin": float(desire["score"]) - float(staying["score"]), "stay_terms": staying["terms"], "alternative_terms": desire["terms"], "appeal": 0.0, "stay_appeal": 0.0, "focused": 0.0}
 	if desire.has("site"):
 		decision["site"] = desire["site"]
 	return OccupationReview.change_work(city, household, holding, decision)
+
+# The family makes `good`, or is building, marking or asking for a place to. It may have been given a neighbour's.
+static func is_at(city: City, household: Household, good: String) -> bool:
+	var types: Array = city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.claimant_household_id == household.id and not project.is_home()).map(func(project: ConstructionProject) -> String: return project.building_type)
+	for waiting: Dictionary in [GroundMarks.get_mark(city, household.id, false), FoundingStakes.get_ask(city, household.id, false)]:
+		if not waiting.is_empty():
+			types.append(waiting["type"])
+	var holding: Building = FamilyInitiative.get_holding(city, household)
+	if holding != null:
+		types.append(holding.type)
+	return types.any(func(type: String) -> bool: return FamilyInitiative.get_activity(type) == good)
 
 static func pay(city: City, household: Household, bargain: Dictionary) -> void:
 	var good: String = bargain["says"]
@@ -196,7 +214,7 @@ static func add_term(city: City, household: Household, occupation: String, terms
 	if city.bargains.is_empty():
 		return
 	var bargain: Dictionary = get_bound(city, household)
-	if not bargain.is_empty() and FamilyInitiative.get_activity(occupation) == str(bargain["good"]) and not TownCommons.is_in_danger(household):
+	if not bargain.is_empty() and FamilyInitiative.get_activity(occupation) == str(bargain["good"]) and (str(bargain["good"]) == TownInfluence.ACTIVITY_FOOD or not TownCommons.is_in_danger(household)):
 		FamilyInitiative.add(terms, EconomyBalance.BARGAIN_WEIGHT, "it gave you its word")
 
 # TownCompact.deliver_output: the community's part of what this family makes.
@@ -204,6 +222,13 @@ static func get_rate_factor(city: City, household: Household) -> float:
 	if city.bargains.is_empty():
 		return 1.0
 	return 0.0 if str(get_bound(city, household).get("says", "")) == SHARE else 1.0
+
+# WhoPlans.forget: it is going, and takes its bargains with it.
+static func forget(city: City, household: Household) -> void:
+	if city.bargains.has("struck"):
+		city.bargains["struck"] = get_struck(city).filter(func(one: Dictionary) -> bool: return int(one["household"]) != household.id)
+	if city.bargains.has("table"):
+		city.bargains["table"]["offers"] = (city.bargains["table"]["offers"] as Array).filter(func(one: Dictionary) -> bool: return int(one["household"]) != household.id)
 
 # Once a day (City.get_day_parts).
 static func advance_day(city: City) -> void:
@@ -256,10 +281,8 @@ static func describe_goods(offer: Dictionary) -> String:
 static func name_work(occupation: String) -> String:
 	return FamilyInitiative.describe_type(BuildingTiers.get_hand_work_type(occupation))
 
-# What was promised and isn't paid yet.
+# What was promised and isn't paid yet, even in a town grown too large for new bargains: its word still binds it.
 static func get_cards(city: City) -> Array:
-	if not is_on(city):
-		return []
 	var cards: Array = []
 	for bargain: Dictionary in get_struck(city):
 		if int(bargain["due"]) >= 0 and city.get_household_by_id(int(bargain["household"])) != null:

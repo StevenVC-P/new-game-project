@@ -27,7 +27,13 @@ func run_all() -> void:
 	test_mark_moves()
 	test_marks_end()
 	test_marked_work_counts()
+	test_one_leaves()
+	test_in_want()
+	test_no_other_work()
+	test_settled_marks()
+	test_never_asked_stays_so()
 	test_saved()
+	test_saved_marks()
 	if failures > 0:
 		push_error("Bargains validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -277,3 +283,72 @@ func test_saved() -> void:
 	for each: City in [city, copy]:
 		live(each, EconomyBalance.BARGAIN_PROMISE_DAYS + 5)
 	_check(GameState.capture_city(copy) == GameState.capture_city(city), "and the town lives on the same")
+
+# --- What the save check found ------------------------------------------------------------------------------------
+
+# A family that leaves takes its bargain and mark along: the next to come may be given its number.
+func test_one_leaves() -> void:
+	var city: City = make_town()
+	var household: Household = strike_on_promise(city)
+	household.housing_status = Household.RESIDENCE_TEMPORARY
+	GroundMarks.put(city, household, "hut", Vector2i(20, 20), true, true, "")
+	HouseholdMigration.release_departing_household_work(city, household, 0)
+	_check(Bargains.get_struck(city).is_empty() and GroundMarks.get_marks(city).is_empty() and not city.local_map[20][20]["occupied"], "nothing is left for whoever comes next")
+
+func test_in_want() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	household.short_days_this_month = EconomyBalance.DANGER_SHORT_DAYS
+	_check(not Bargains.can_be_asked(city, household, "wood") and Bargains.can_be_asked(city, household, "food"), "a family in want is asked for nothing but food")
+
+func test_no_other_work() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	put_offer(city, household, "wood", Bargains.FOOD, 15)
+	Bargains.strike(city, household.id)
+	_check(Bargains.is_at(city, household, "wood") and not Bargains.is_at(city, household, "tools"), "it is paid for the work it was asked for")
+	_check(city.find_auto_assignment_household(Building.new(-1, "farm", Vector2i(26, 12), Vector2i(3, 3))) != household, "and isn't given another while its place is marked")
+	# Its promise outlives the smallness of the town.
+	city = make_town()
+	strike_on_promise(city)
+	city.set_meta("no_bargains", true)
+	_check(Bargains.get_cards(city).size() == 1, "a promise is shown for as long as it binds")
+
+func test_settled_marks() -> void:
+	var city: City = make_town()
+	var first: Household = city.households[0]
+	var second: Household = city.households[1]
+	first.housing_status = Household.RESIDENCE_TEMPORARY
+	second.housing_status = Household.RESIDENCE_TEMPORARY
+	first.total_population = 2
+	second.total_population = 6
+	HouseholdMemory.touch_tie(city, first, second, -3, "the road here")
+	HouseholdMemory.touch_tie(city, second, first, -3, "the road here")
+	GroundMarks.put(city, first, "hut", HomeSites.choose(city, second, "hut")["tile"], true, true, "near the stores")
+	GroundMarks.help(city, GroundMarks.get_mark(city, first.id, true))
+	_check(not GroundQuarrels.contest_mark(city, second, "hut"), "where you lent a hand, no one contests it")
+	GroundMarks.put(city, second, BuildingTiers.get_hand_work_type("woodcutter"), Vector2i(28, 20), false, true, "")
+	HomeSites.mark(city, Vector2i(27, 19), Vector2i(30, 22), HomeSites.LAND_NONE)
+	HomeSites.mark(city, Vector2i(27, 19), Vector2i(30, 22), HomeSites.LAND_PERMITTED)
+	_check(HomeSites.get_land(city, Vector2i(28, 20)) == HomeSites.LAND_NONE and HomeSites.get_land(city, Vector2i(27, 19)) == HomeSites.LAND_PERMITTED, "land for homes goes round ground marked for work")
+
+# Looking at a town must not count as asking it who plans.
+func test_never_asked_stays_so() -> void:
+	var city: City = make_town("")
+	FoundingStakes.get_asking(city)
+	FoundingStakes.get_list(city, "stakes")
+	GroundMarks.get_spoken(city)
+	_check(city.founding.is_empty() and not WhoPlans.is_on(city), "a town never asked stays so, however often it is looked at")
+
+func test_saved_marks() -> void:
+	var city: City = make_town()
+	mark_home(city, city.households[0])
+	GroundMarks.help(city, GroundMarks.get_mark(city, city.households[0].id, true))
+	put_offer(city, city.households[2], "wood", Bargains.SHARE)
+	Bargains.strike(city, city.households[2].id)
+	put_offer(city, city.households[3], "tools", Bargains.FREE)
+	var copy: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	for each: City in [city, copy]:
+		Bargains.strike(each, each.households[3].id)
+		live(each, 40)
+	_check(GameState.capture_city(copy) == GameState.capture_city(city), "a helped mark, a marked workplace, open answers and a year's keep live on the same")

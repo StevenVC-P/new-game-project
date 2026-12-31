@@ -60,6 +60,25 @@ static func note_site(city: City, planned: bool, agreed: bool = false) -> void:
 	if not agreed:
 		move(city, EconomyBalance.PLAN_WAY_SITE * (1.0 if planned else -1.0))
 
+# A family is going: what it asked, marked, owed or was promised goes with it. The next to come can be given its number.
+static func forget(city: City, household: Household) -> void:
+	Bargains.forget(city, household)
+	if not is_on(city):
+		return
+	for mark: Dictionary in GroundMarks.get_marks(city).duplicate():
+		if int(mark["household"]) == household.id:
+			GroundMarks.let_go(city, mark)
+	var quarrel: Dictionary = GroundQuarrels.get_open(city)
+	if not quarrel.is_empty() and [int(quarrel["a"]), int(quarrel["b"])].has(household.id):
+		GroundQuarrels.drop(city)
+	for key: String in ["promised", "told", "suited"]:
+		if city.founding.has(key):
+			(city.founding[key] as Array).erase(household.id)
+	for key: String in ["asks", "grounds", "unasked"]:
+		if city.founding.has(key):
+			city.founding[key] = (city.founding[key] as Array).filter(func(record: Dictionary) -> bool: return int(record["household"]) != household.id)
+	(city.founding.get("owed", {}) as Dictionary).erase(household.id)
+
 # --- Handing it over ---------------------------------------------------------------------------------------------
 
 static func can_hand_over(city: City) -> bool:

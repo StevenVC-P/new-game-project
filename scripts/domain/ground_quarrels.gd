@@ -196,7 +196,7 @@ static func contest_home(city: City, household: Household, home_type: String, ti
 	if contest_mark(city, household, home_type):
 		return true
 	for other: Household in city.households:
-		if other.id == household.id or other.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(other.id) != null or HouseholdMemory.is_kin(household, other) or other.total_population <= household.total_population:
+		if other.id == household.id or other.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(other.id) != null or GroundMarks.is_waiting(city, other, true) or HouseholdMemory.is_kin(household, other) or other.total_population <= household.total_population:
 			continue
 		if HomeSites.choose(city, other, FamilyDevelopment.choose_home_type(city, other))["tile"] != tile:
 			continue
@@ -210,11 +210,12 @@ static func contest_home(city: City, household: Household, home_type: String, ti
 		return true
 	return false
 
-# `household` would have chosen ground another has marked and not built on yet (GroundMarks), and needs it more.
+# `household` would have chosen ground another has marked and not built on yet (GroundMarks), and needs it more. Not once the
+# player has lent a hand there or sent the family there: that is settled.
 static func contest_mark(city: City, household: Household, home_type: String) -> bool:
 	for mark: Dictionary in GroundMarks.get_marks(city):
 		var first: Household = city.get_household_by_id(int(mark["household"]))
-		if not mark["home"] or not mark["itself"] or first == null or first == household or HouseholdMemory.is_kin(household, first) or household.total_population <= first.total_population:
+		if not mark["home"] or not mark["itself"] or mark["helped"] or mark["moved"] != "" or first == null or first == household or HouseholdMemory.is_kin(household, first) or household.total_population <= first.total_population:
 			continue
 		if get_peace(city, {"a": first.id, "b": household.id}) >= PEACEFUL:
 			continue

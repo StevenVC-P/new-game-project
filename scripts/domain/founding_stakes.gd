@@ -23,7 +23,8 @@ const NOWHERE: Vector2i = Vector2i(-1, -1)
 const KEPT: int = 12
 
 static func get_list(city: City, key: String) -> Array:
-	return city.founding.get_or_add(key, [])
+	# A town never asked who plans it keeps nothing here: founding must stay empty, or it would count as asked (WhoPlans.is_on).
+	return [] if city.founding.is_empty() else city.founding.get_or_add(key, [])
 
 # --- Stakes ------------------------------------------------------------------------------------------------------
 
@@ -103,8 +104,10 @@ static func get_at(city: City, tile: Vector2i) -> Dictionary:
 			return {"kind": BuildingTiers.get_base_type(stake["type"]), "tile": stake["tile"], "size": stake["size"], "id": int(stake["id"])}
 	return {}
 
-# Ground staked for work stays out of land marked for homes, or no one could build there.
+# Ground staked for work, or marked for it by a family, stays out of land marked for homes, or no one could build there.
 static func is_staked_for_work(city: City, tile: Vector2i) -> bool:
+	if GroundMarks.get_marks(city).any(func(mark: Dictionary) -> bool: return not mark["home"] and Rect2i(mark["tile"], mark["size"]).has_point(tile)):
+		return true
 	return city.founding.get("stakes", []).any(func(stake: Dictionary) -> bool: return Rect2i(stake["tile"], stake["size"]).has_point(tile))
 
 static func pull_up(city: City, tile: Vector2i) -> bool:
