@@ -402,6 +402,7 @@ func draw_builders(city: City) -> void:
 # A plate over each site: the brown part fills as materials arrive, the gold part as work is done.
 func draw_site_plates(city: City) -> void:
 	var builds: bool = FounderBuilds.is_on(city)
+	var still: Array = FounderBuilds.get_still(city) if builds else []
 	for project: ConstructionProject in city.construction.projects:
 		var rect: Rect2 = TownMapStyle.tile_rect(project.get_site_tile()) if project.kind == ConstructionProject.KIND_ROAD else TownMapStyle.tile_rect(project.tile, project.size)
 		var width: float = maxf(rect.size.x * 0.8, px(26.0))
@@ -413,8 +414,8 @@ func draw_site_plates(city: City) -> void:
 		if project.blocked_reason != "":
 			draw_circle(Vector2(plate.end.x + px(5.0), plate.get_center().y), px(3.0), TownMapStyle.COLOR_VACANT)
 			# Where the player builds, a site that stands still says why: the dot alone told two players nothing.
-			if builds:
-				var said: String = "No hands to build it" if project.blocked_reason == TownConstruction.NO_HANDS else project.blocked_reason.left(1).to_upper() + project.blocked_reason.substr(1)
+			if builds and (project.blocked_reason != TownConstruction.NO_HANDS or still.has(project)):
+				var said: String = "No hands to build it" if still.has(project) else project.blocked_reason.left(1).to_upper() + project.blocked_reason.substr(1)
 				draw_label(said, Vector2(rect.get_center().x, plate.position.y - px(5.0)))
 
 # A few words centred over a site, the same size on screen at any zoom.

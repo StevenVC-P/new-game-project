@@ -3450,14 +3450,15 @@ const BUILDER_ASK_DAYS_HEADSTRONG: int = 15
 const BUILDER_ASK_DAYS: int = 30
 # How long nothing is built before families draw on the store for their own places again, as where they plan the town; and the
 # families a year that set out for each empty house with a workplace standing ready (the most counted), by the terms offered,
-# where the town has a middling name.
+# where the town has a middling name. At 6 and 4 (2026-12-31, used worlds) a builder who kept houses ready went from 22 people
+# to 118 in two years, more than twice the families' own town: a boom, not a settlement growing.
 const BUILDER_LEFT_DAYS: int = 40
 # Pay for hands (FounderBuilds.pays): what the town gives a family for a day's spare hours on its sites, and the days of food
 # below which the store stops paying.
 const BUILDER_PAY: int = 1
 const BUILDER_PAY_KEEPS: float = 10.0
-const BUILDER_DRAWS: float = 6.0
-const BUILDER_DRAWS_MOST: int = 4
+const BUILDER_DRAWS: float = 3.0
+const BUILDER_DRAWS_MOST: int = 3
 const BUILDER_TERMS_DRAW: Dictionary = {"free": 1.6, "share": 1.0, "heavy": 0.5, "buy": 1.0}
 # Marks before building where families plan (GroundMarks): how long one stands, the most at once, the first day; the food
 # that has neighbours raise it and the part of the work left; how many tiles nearer a move must bring it to be worth asking,

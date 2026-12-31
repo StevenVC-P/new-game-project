@@ -308,9 +308,9 @@ static func pay(city: City, household: Household, project: ConstructionProject) 
 	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + EconomyBalance.BUILDER_PAY)
 	city.founding["paid_out"] = int(city.founding.get("paid_out", 0)) + EconomyBalance.BUILDER_PAY
 
-# The houses and ordered places that stand still for want of hands.
+# The houses and ordered places that stand still for want of hands. While someone is free to build, they only wait their turn.
 static func get_still(city: City) -> Array:
-	return city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.blocked_reason == TownConstruction.NO_HANDS and project.kind == ConstructionProject.KIND_BUILDING)
+	return [] if not city.construction.get_free_families().is_empty() else city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.blocked_reason == TownConstruction.NO_HANDS and project.kind == ConstructionProject.KIND_BUILDING)
 
 # {"title", "text", "buttons"} for the strip: sites standing still, or what the pay costs; {} for neither.
 static func describe_hands(city: City) -> Dictionary:

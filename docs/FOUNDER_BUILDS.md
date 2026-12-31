@@ -24,10 +24,11 @@ The *locator* of the medieval settling of eastern Europe: hired by a lord to lay
 4. **A family with no place to suit it asks you to build one.** *Build it*, *Let them make do* (their own hand work, their own ground, no part owed) or a place elsewhere. Unanswered, a family that must eat starts on its own in 12 days; for other work or a home it waits 30 (15 if it holds with governing itself), and lends a hand on your sites meanwhile.
 5. **Families improve their own places from their own goods only.** The store is yours to build from.
 6. **Houses.** A house you build goes to a family that would live there, or stands empty and draws newcomers, who come only where one does. A family without a home still asks where to build its own.
-7. **Settlers come for a house and a workplace standing ready.** Each such pair sets about six families a year on the road, in a town with a middling name; free years draw more, a heavy part fewer. A house alone only lets a newcomer in.
+7. **Settlers come for a house and a workplace standing ready.** Each such pair, up to three, sets about three families a year on the road, in a town with a middling name; free years draw more, a heavy part fewer. A house alone only lets a newcomer in.
 8. **What you order comes first.** Workshops leave it the wood and tools it waits for.
 9. **Left alone, the town helps itself.** When nothing has been built for 40 days and nothing you ordered is waiting, families draw on the store for places of their own, as where they plan the town.
-10. Roads from the same strip.
+10. **Hands.** Families without work build first. Once everyone has work no one is free, and a site stands still and says so. *Pay for hands* then buys the spare hours of those at work, for 1 food a day each from the store; it stops while the store holds under 10 days of food.
+11. Roads from the same strip.
 
 At Market Town single buildings are no longer placed one by one, as with stakes.
 
@@ -37,9 +38,11 @@ On 12 used worlds (373 to 384), before rules 7 and 8, one year: a town nobody bu
 
 Playing it by pictures then showed what no stand-in could: asks lapsed after 3 to 6 days, a few seconds of play, and on day 12 the families had built four of the town's nine places themselves. They now wait 12 to 30 days. And two toolmakers used every stick of wood while an ordered field waited ten weeks for four, with nothing said: what the player orders now comes before the workshops, and the strip says what waits.
 
+Two blind players then played a first year each (one a keen builder, one doing as little as possible), before rule 10. Both named the same thing as the worst: houses unbuilt for months because every family had work, a red dot the only sign, and no way to help it. One lost a house to a single click on it, so calling one off now takes two. With paid hands the smoke runs overshot: a bold builder's town went from 22 people to 118 in two years, against 50 where the families plan. The pull on settlers was halved.
+
 ## Marks, written before any run
 
-24 worlds not used before (431 to 454), year one, the same six founding families. The same town run by the families (as today), and built by a stand-in who acts weekly, monthly, once a season, only answers families' asks, or does nothing. Added after the smoke runs and before the fresh worlds: a *bold* builder, who also keeps up to three houses and fields standing ready for settlers, and the terms are compared among bold builders.
+24 worlds not used before (464 to 487; first set at 431 to 454, but a run there was stopped, its results unread, when the blind plays changed the rules), year one, the same six founding families. The same town run by the families (as today), and built by a stand-in who acts weekly, monthly, once a season, only answers families' asks, or does nothing. Added after the smoke runs and before the fresh worlds: a *bold* builder, who also keeps up to three houses and fields standing ready for settlers, and the terms are compared among bold builders.
 
 - **Building matters:** the weekly builder's towns end the year at least 15% larger than the silent builder's, or hold at least 15% more proper workplaces and no fewer people.
 - **It isn't a trap:** the weekly builder's hungry days in 100 are no more than 15% above the families' own towns, and no more towns die.
