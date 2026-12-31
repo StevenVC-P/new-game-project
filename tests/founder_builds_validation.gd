@@ -161,7 +161,7 @@ func test_asking() -> void:
 	var place: Dictionary = FounderBuilds.get_places(city).back()
 	_check(int(place["household"]) == household.id and FoundingStakes.get_ask(city, household.id, false).is_empty(), "built for, it is theirs to work")
 	var silent: City = make_town()
-	live(silent, 60)
+	live(silent, 36)
 	_check(silent.buildings.any(func(b: Building) -> bool: return b.type == "forager_garden" and b.assigned_household_id >= 0) and FounderBuilds.get_places(silent).is_empty(), "unanswered, those who must eat scratch a garden of their own")
 
 func test_left_alone() -> void:

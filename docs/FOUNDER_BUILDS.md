@@ -21,7 +21,7 @@ The *locator* of the medieval settling of eastern Europe: hired by a lord to lay
    - *The town's part:* 15 in 100 more than the compact asks. The usual.
    - *A heavy part:* 30 in 100 more. Families are slower to come, and it wears on those who don't hold with sharing.
    - *Theirs to buy:* the town's part until the family has the food to buy it. Then it is theirs.
-4. **A family with no place to suit it asks you to build one.** *Build it*, *Let them make do* (their own hand work, their own ground, no part owed) or a place elsewhere. Unanswered, a family that must eat starts on its own in 3 days; for other work it waits 20 (6 if it holds with governing itself), and lends a hand on your sites meanwhile.
+4. **A family with no place to suit it asks you to build one.** *Build it*, *Let them make do* (their own hand work, their own ground, no part owed) or a place elsewhere. Unanswered, a family that must eat starts on its own in 12 days; for other work or a home it waits 30 (15 if it holds with governing itself), and lends a hand on your sites meanwhile.
 5. **Families improve their own places from their own goods only.** The store is yours to build from.
 6. **Houses.** A house you build goes to a family that would live there, or stands empty and draws newcomers, who come only where one does. A family without a home still asks where to build its own.
 7. **Settlers come for a house and a workplace standing ready.** Each such pair sets about six families a year on the road, in a town with a middling name; free years draw more, a heavy part fewer. A house alone only lets a newcomer in.
@@ -33,6 +33,8 @@ At Market Town single buildings are no longer placed one by one, as with stakes.
 ## What the smoke runs changed
 
 On 12 used worlds (373 to 384), before rules 7 and 8, one year: a town nobody built for fell from about 34 people to 12, because a family living by hand never has the 4 wood and the tool a proper field costs. And a builder who planned ahead ended with hardly more than one who only answered families' asks (36 people against 34), because newcomers came at the same slow rate whatever stood ready.
+
+Playing it by pictures then showed what no stand-in could: asks lapsed after 3 to 6 days, a few seconds of play, and on day 12 the families had built four of the town's nine places themselves. They now wait 12 to 30 days.
 
 ## Marks, written before any run
 

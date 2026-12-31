@@ -54,11 +54,32 @@ static func get_cost(city: City, kind: String) -> Dictionary:
 
 static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
 	if kind == HOME:
-		return city.construction.validate(HOME, tile)
+		return put_plainly(city, city.construction.validate(HOME, tile), tile, HOME)
 	var needs: Array = LineNeeds.get_options(kind)
 	if LineNeeds.is_locked(city, needs):
 		return {"is_valid": false, "message": "It takes %s, which the town can't get yet" % LineNeeds.describe(needs)}
-	return city.construction.placement.validate(city, city.local_map, kind, tile, false)
+	return put_plainly(city, city.construction.placement.validate(city, city.local_map, kind, tile, false), tile, kind)
+
+# What is in the way, by name.
+static func put_plainly(city: City, checked: Dictionary, tile: Vector2i, kind: String) -> Dictionary:
+	if checked["is_valid"] == true:
+		return checked
+	match str(checked["message"]):
+		"Blocked terrain":
+			for each: Vector2i in TownLogistics.footprint(tile, city.construction.get_size(kind)):
+				if not city.construction.is_inside(each):
+					continue
+				var ground: Dictionary = city.local_map[each.y][each.x]
+				if ground["type"] == "water":
+					return {"is_valid": false, "message": "Not on water"}
+				if ground["has_trees"] == true:
+					return {"is_valid": false, "message": "There are trees in the way. It goes on open ground%s" % (", at the edge of the woods" if kind in ["woodcutter", "hunter"] else "")}
+			return {"is_valid": false, "message": "The ground is too rough here"}
+		"Occupied tiles":
+			return {"is_valid": false, "message": "Something stands in the way"}
+		"Road":
+			return {"is_valid": false, "message": "The road runs here"}
+	return checked
 
 # What is placed waits for its materials, so more can be ordered than the store holds today.
 static func put(city: City, kind: String, tile: Vector2i) -> ConstructionProject:
@@ -443,6 +464,8 @@ static func describe_site(city: City, tile: Vector2i) -> Dictionary:
 		var who: String = "%s will %s." % [city.get_household_label(household.id), "live here" if project.is_home() else "work it"] if household != null else "It waits for a newcomer." if project.is_home() else "No one has taken it up."
 		var status: String = city.construction.get_status_text(project)
 		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "%s %s.%s" % [who, status.left(1).to_upper() + status.substr(1), " Click to call it off." if get_unbegun(city, tile) != null else ""]}
+	if project != null and project.kind == ConstructionProject.KIND_BUILDING and city.get_household_by_id(project.claimant_household_id) != null:
+		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "The %s family builds this for itself, on ground of its own choosing." % city.get_household_label(project.claimant_household_id).get_slice(" ", 1)}
 	for open: Dictionary in get_open(city):
 		if open.has("building") and Rect2i(open["tile"], open["size"]).has_point(tile):
 			return {"title": "%s, standing empty" % BuildingTiers.get_display_name(open["type"]), "text": describe_takers(city, BuildingTiers.get_base_type(open["type"]))}

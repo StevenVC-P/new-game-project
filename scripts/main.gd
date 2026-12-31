@@ -429,9 +429,10 @@ func sync_town_map_view() -> void:
 	town_map_view.preview_valid = is_placing_building and is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and is_valid_building_placement(selected_city_index, selected_building_type, city_hovered_tile)
 	if not is_placing_building and build_strip.kind != "" and build_strip.is_shown(city):
 		# Over a stake of the player's own the click pulls it up, so nothing is offered there.
-		town_map_view.preview_type = build_strip.get_preview_type() if FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
+		town_map_view.preview_type = build_strip.get_preview_type() if FounderBuilds.is_on(city) or FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
 		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
-		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, city_hovered_tile)["is_valid"] == true
+		town_map_view.hovered_tile = build_strip.get_corner(city, city_hovered_tile)
+		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, town_map_view.hovered_tile)["is_valid"] == true
 	town_map_view.legend_lift = build_strip.get_height(city) + 10.0 if build_strip.is_shown(city) or build_strip.is_listening(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
 	town_map_view.road_preview = get_road_preview(city)

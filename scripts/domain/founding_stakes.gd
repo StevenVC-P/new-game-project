@@ -357,7 +357,7 @@ static func get_days_left(city: City, asked: Dictionary) -> int:
 	if is_pressing(asked):
 		return int(asked["day"]) + (EconomyBalance.BUILDER_ASK_DAYS_FOOD if FounderBuilds.is_on(city) else EconomyBalance.STAKE_ASK_DAYS_FOOD) - city.construction.day
 	var household: Household = city.get_household_by_id(int(asked["household"]))
-	if FounderBuilds.is_on(city) and not asked["home"]:
+	if FounderBuilds.is_on(city):
 		return int(asked["day"]) + (EconomyBalance.BUILDER_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) else EconomyBalance.BUILDER_ASK_DAYS) - city.construction.day
 	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) and not GroundQuarrels.was_told(city, household) else EconomyBalance.STAKE_ASK_DAYS
 	return int(asked["day"]) + maxi(2, wait - GroundQuarrels.get_haste(city)) - city.construction.day

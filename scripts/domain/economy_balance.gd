@@ -3428,7 +3428,8 @@ const BARGAIN_BROKEN_TRUST_OTHERS: float = 0.2
 # its first wish it gives up for one that stands ready; what a tile of walk weighs; how it takes each of the terms, and which
 # beliefs move that; the town's part and the heavy part over what the compact asks, and the most it may come to; how long a
 # first year is free; what a heavy part wears away in a month and buying one's place mends; and how long a family asks for a
-# place before it makes do: for work that feeds, for the self-governing, and for the rest.
+# place or a home before it makes do: for work that feeds, for the self-governing, and for the rest. Long enough to answer at
+# 10x: at three days (2026-12-31) the families had built half the town themselves before the player could speak.
 const BUILDER_PROPER: float = 1.5
 const BUILDER_SAME_TRADE: float = 2.5
 const BUILDER_GIVES: float = 3.0
@@ -3444,9 +3445,9 @@ const BUILDER_MOST: float = 0.95
 const BUILDER_FREE_DAYS: int = 360
 const BUILDER_HEAVY_WEARS: float = 0.1
 const BUILDER_BOUGHT_TRUST: float = 0.3
-const BUILDER_ASK_DAYS_FOOD: int = 3
-const BUILDER_ASK_DAYS_HEADSTRONG: int = 6
-const BUILDER_ASK_DAYS: int = 20
+const BUILDER_ASK_DAYS_FOOD: int = 12
+const BUILDER_ASK_DAYS_HEADSTRONG: int = 15
+const BUILDER_ASK_DAYS: int = 30
 # How long nothing is built before families draw on the store for their own places again, as where they plan the town; and the
 # families a year that set out for each empty house with a workplace standing ready (the most counted), by the terms offered,
 # where the town has a middling name.
