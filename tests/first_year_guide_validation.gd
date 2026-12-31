@@ -49,11 +49,7 @@ func test_the_order() -> void:
 	FirstYearGuide.turn_on(city)
 	_check(step(city) == "arrive", "a founder speaks first")
 	FirstYearGuide.act(city, {"do": "next", "step": "arrive"})
-	_check(step(city) == "charter", "then what the town is for")
-	for id: String in TownCharter.get_offers(city).slice(0, 2):
-		TownCharter.act(city, {"do": "choose", "aim": id})
-	TownCharter.act(city, {"do": "swear"})
-	_check(step(city) == "time", "sworn, the days may run")
+	_check(step(city) == "time", "then the days may run")
 	for day in range(FirstYearGuide.DAYS_TO_TRUST_THE_CLOCK + 1):
 		FirstYearGuide.advance_day(city)
 		city.construction.day += 1
@@ -61,7 +57,14 @@ func test_the_order() -> void:
 	FirstYearGuide.note_page(city, "planning")
 	_check(step(city) == "families", "another page doesn't count")
 	FirstYearGuide.note_page(city, "families")
+	_check(step(city) == "charter", "then what the town is for: %s" % step(city))
+	for id: String in TownCharter.get_offers(city).slice(0, 2):
+		TownCharter.act(city, {"do": "choose", "aim": id})
+	TownCharter.act(city, {"do": "swear"})
 	_check(step(city) == "", "nothing more until it matters")
+	city.construction.day = 13
+	_check(step(city) == "planning", "the land in the second week")
+	FirstYearGuide.note_page(city, "planning")
 	city.construction.day = 21
 	_check(step(city) == "food", "the count of the food in the third week")
 	for id: String in ["arrive", "families", "food", "planning", "market"]:

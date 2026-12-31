@@ -1633,6 +1633,8 @@ func found_player_city_at_pending_site() -> bool:
 	# A player's first town has a founder at their elbow through its first year.
 	if whole_world and not has_player_city():
 		FirstYearGuide.turn_on(founded_city)
+		# And a panel that opens as the town grows.
+		GrowingMenus.turn_on(founded_city)
 	cities.append(founded_city)
 	# Families lead (docs/FAMILIES_LEAD_PLAY.md), with petitions and councils.
 	founded_city.influence.enabled = true
@@ -1911,6 +1913,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownMood.act(city, option_data)
 	elif action == "guide":
 		FirstYearGuide.act(city, option_data)
+	elif action == "menus":
+		GrowingMenus.open_all(city)
 	elif action == "works":
 		GreatWorks.act(city, option_data)
 	elif action == "laws":

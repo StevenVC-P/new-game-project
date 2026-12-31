@@ -3,7 +3,12 @@ extends RefCounted
 
 # The first year, told by the families (docs/TOWN_UI.md, The guided first year). A new player's first town has one of its
 # founders at their elbow: one thing at a time, when it matters, in the family's own voice and with the town's own
-# figures, and gone once it is done. It never pauses the game, never changes the town, and can be sent away for good.
+# figures, and gone once it is done. It never pauses the game, never changes the town by itself, and can be sent away for good.
+#
+# Its first word is the one decision a first morning has (owner, 2026-12-30: "overwhelmed with what I'm supposed to be
+# doing"): food first, or homes first. Of what a player can do that day it is what changes a town most; asking for food,
+# which the guide nearly opened with, changed one town in six (docs/FIRST_YEAR.md, The first morning's choice). A step about
+# a page waits until that page has opened (GrowingMenus).
 #
 # City.guide: {"done": {step: day}, "seen": {place: day}, "told": {step: day first shown}, "off": bool}; empty where no guide was asked for.
 
@@ -14,12 +19,12 @@ const WINTER: int = 3
 
 # In order. "tab": where the step sends the player, and what doing it means; "ask": closed by its own button.
 const STEPS: Array[Dictionary] = [
-	{"id": "arrive", "ask": "What do you need?"},
-	{"id": "charter", "tab": ""},
+	{"id": "arrive", "ask": "Let each family decide"},
 	{"id": "time", "tab": ""},
 	{"id": "families", "tab": "families", "ask": "Meet the families"},
-	{"id": "food", "ask": "I'll keep an eye on it"},
 	{"id": "planning", "tab": "planning", "to": "Open land", "ask": "See what can be opened"},
+	{"id": "food", "ask": "I'll keep an eye on it"},
+	{"id": "charter", "tab": ""},
 	{"id": "council", "tab": "community", "ask": "Open the Community page"},
 	{"id": "market", "tab": "trade", "ask": "See what sells"},
 	{"id": "wood", "ask": "Understood"},
@@ -29,7 +34,7 @@ const STEPS: Array[Dictionary] = [
 const DAYS_TO_TRUST_THE_CLOCK: int = 3
 # A word left standing this long has been read, or never will be; it stood all year over what was urgent.
 const DAYS_TO_READ: int = 20
-const WAITS: Array[String] = ["arrive", "charter", "time"]
+const WAITS: Array[String] = ["charter", "time"]
 
 static func is_on(city: City) -> bool:
 	return not city.guide.is_empty() and not bool(city.guide.get("off", false))
@@ -45,15 +50,15 @@ static func is_due(city: City, id: String) -> bool:
 	var day: int = city.construction.day
 	match id:
 		"charter":
-			return TownCharter.is_on(city) and not TownCharter.is_sworn(city)
+			return TownCharter.is_on(city) and not TownCharter.is_sworn(city) and GrowingMenus.is_open(city, GrowingMenus.CHARTER)
 		"food":
 			return day >= 20
 		"planning":
-			return day >= 35
+			return day >= 12 and GrowingMenus.is_open(city, GrowingMenus.LAND)
 		"council":
-			return TownPetitions.is_council_open(city)
+			return TownPetitions.is_council_open(city) or (GrowingMenus.is_on(city) and GrowingMenus.is_open(city, GrowingMenus.LEADING))
 		"market":
-			return day >= 60 and not city.market_last.is_empty()
+			return day >= 60 and not city.market_last.is_empty() and GrowingMenus.is_open(city, GrowingMenus.TRADE)
 		"wood":
 			return TownFuel.is_on(city) and city.get_season_index() == AUTUMN
 		"winter":
@@ -68,7 +73,10 @@ static func is_past(city: City, id: String) -> bool:
 	if not WAITS.has(id) and day - int((city.guide.get("told", {}) as Dictionary).get(id, day)) > DAYS_TO_READ:
 		return true
 	match id:
-		"arrive", "families", "food", "planning", "market":
+		"arrive":
+			# Whatever page it was said on.
+			return day > Calendar.DAYS_PER_YEAR or city.influence.priority != CommunityPriority.NONE
+		"families", "food", "planning", "market":
 			return day > Calendar.DAYS_PER_YEAR
 		"charter":
 			return not TownCharter.is_on(city) or TownCharter.is_sworn(city)
@@ -160,9 +168,14 @@ static func get_card(city: City) -> Dictionary:
 	var buttons: Array = []
 	if step.has("ask"):
 		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"], "to": step.get("to", "")} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
+	if id == "arrive":
+		buttons = [
+			{"text": "Food first", "detail": "More of us take up fields and fishing. Fewer hungry weeks; roofs take longer.", "action": {"action": "set_priority", "priority": CommunityPriority.FOOD}},
+			{"text": "Homes first", "detail": "We build with every spare hour. A hamlet in half the time; food runs closer.", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}},
+		] + buttons
 	if id == "charter":
 		buttons.append({"text": "Read the charter", "action": {"action": "open_charter"}})
-	if not buttons.is_empty():
+	if not buttons.is_empty() and id != "arrive":
 		buttons[0]["primary"] = true
 	if id == "arrive":
 		buttons.append({"text": "How is this played?", "action": {"action": "open_evening"}})
@@ -174,16 +187,15 @@ static func tell(city: City, id: String) -> Dictionary:
 	match id:
 		"arrive":
 			return {"title": "%s would like a word" % get_voice(city), "lines": [
-				"\"We are %d families with food for %d days. We choose our own work and build our own homes, and nobody here is waiting for orders.\"" % [city.households.size(), food],
-				"\"What we lack is someone to speak for all of us.\"",
-				"\"What a first year turns on is set out below: what we promise each other, food, roofs, and the winter.\""]}
+				"\"We are %d families. We choose our own work and build our own homes; what we lack is someone to speak for all of us.\"" % city.households.size(),
+				"\"There is food for %d days, and we sleep in tents. We can't put both first. Which is it?\"" % food]}
 		"charter":
-			return {"title": "First, what are we here for?", "lines": [
+			return {"title": "Now, what are we here for?", "lines": [
 				"\"We have written down what each of us would have you promise, who is for it and who is not. Choose two or three before summer.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
 				"\"Space starts and stops the days. 1x, 3x, 10x and 30x, at the top, are how fast they go.\"",
-				"\"They stop by themselves when one of us needs an answer.\""]}
+				"\"They stop by themselves when one of us needs an answer. Nothing else is wanted of you yet.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [
 				"\"No two of us believe the same things, and what we believe decides what we work at, what we share and whether we stay.\"",
@@ -196,8 +208,8 @@ static func tell(city: City, id: String) -> Dictionary:
 			return {"title": "Where may we work?", "lines": [
 				"\"We build what is our own. You say which land is opened, and what we build together: a storehouse, a well, a road.\""]}
 		"council":
-			return {"title": "The council is sitting", "lines": [
-				"\"Each season we meet and set the town's course: what we would like more of, and what we ask of each other. It holds until the next.\""]}
+			return {"title": "The council is sitting" if TownPetitions.is_council_open(city) else "Are we still on the right course?", "lines": [
+				"\"We are a %s now. What came first for a few tents needn't come first any more. See who agrees, and ask for what we lack.\"" % SettlementStage.NAMES[city.settlement.stage].to_lower() if not TownPetitions.is_council_open(city) else "\"Each season we meet and set the town's course: what we would like more of, and what we ask of each other. It holds until the next.\""]}
 		"market":
 			return {"title": "Market day has a voice too", "lines": [
 				"\"Nobody sets our prices. What few have and many want grows dear, and then somebody takes up the work.\"",

@@ -301,7 +301,10 @@ static func describe_now(city: City, household: Household) -> String:
 		return "laid up: %s" % WarWounds.describe(household)
 	for project: ConstructionProject in city.construction.projects:
 		if project.crew_household_ids.has(household.id) and city.construction.builders_today.has(household.id):
-			var what: String = ConstructionDisplayHelper.get_project_title(city, project).to_lower()
+			# The work in small letters, but not the family it is for.
+			var titled: String = ConstructionDisplayHelper.get_project_title(city, project)
+			var plain: String = TownConstruction.get_display_name(project)
+			var what: String = plain.to_lower() + titled.trim_prefix(plain)
 			return ("helping build " if city.construction.spare_time_today.has(household.id) else "building ") + what
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null:

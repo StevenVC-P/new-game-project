@@ -114,14 +114,18 @@ func update(new_context: Dictionary, new_footer: Array) -> void:
 # The pages this town shows: trade is one of them once there is anyone to trade with by road.
 func get_tabs() -> Array[Dictionary]:
 	var city: City = context.get("city")
-	if city == null or not (NationCoin.is_on(city) or not SisterTowns.get_towns(city).is_empty() or WagonTrain.is_on(city)):
+	if city == null:
 		return TABS
-	var with_trade: Array[Dictionary] = TABS.duplicate()
-	with_trade.append(TRADE_ENTRY)
-	return with_trade
+	var tabs: Array[Dictionary] = TABS.duplicate()
+	if NationCoin.is_on(city) or not SisterTowns.get_towns(city).is_empty() or WagonTrain.is_on(city):
+		tabs.append(TRADE_ENTRY)
+	# A new player's town opens them as it grows.
+	return tabs.filter(func(entry: Dictionary) -> bool: return GrowingMenus.is_tab_open(city, entry["id"]))
 
 func show_tab(id: String) -> void:
 	if context.get("city") != null:
+		GrowingMenus.go_to(context["city"], id)
+		GrowingMenus.note_page(context["city"], id)
 		FirstYearGuide.note_page(context["city"], id)
 	if get_tab_index(id) < 0 or id == tab:
 		return
@@ -207,6 +211,9 @@ func reveal(id: String) -> void:
 	dirty = true
 
 func scroll_to_heading(heading: String) -> void:
+	if context.get("city") != null and not GrowingMenus.is_open(context["city"], str(GrowingMenus.HEADINGS.get(heading, ""))):
+		GrowingMenus.go_to(context["city"], tab, heading)
+		rebuild()
 	# It may be folded away.
 	if expander_ids.has("%s_%s" % [tab, heading]) and not expanded.get("%s_%s" % [tab, heading], false):
 		expanded["%s_%s" % [tab, heading]] = true
@@ -310,6 +317,7 @@ func lay_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var focused: Household = city.get_household_by_id(focused_household_id) if focused_household_id >= 0 else null
 	if focused != null and tab != TAB_FAMILIES:
 		blocks.push_front(get_focus_strip(city, focused))
+	blocks = GrowingMenus.keep_open(city, blocks)
 	if tab == TAB_COMMUNITY:
 		blocks = SP.fold(blocks, tab)
 	expander_ids.clear()
@@ -318,7 +326,7 @@ func lay_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
 	content_height = float(laid["height"]) + 24.0
-	attention_count = SidebarDecisions.count(page_context["attention"])
+	attention_count = SidebarDecisions.count(SidebarOverviewPage.keep_timely(city, page_context["attention"]))
 	dirty = false
 	built_day = city.construction.day
 	built_msec = Time.get_ticks_msec()
@@ -495,8 +503,8 @@ func draw_header() -> void:
 		var middle: float = rect.get_center().x
 		UiKit.draw_icon(self, str(TAB_ICONS.get(id, "")), Rect2(middle - 15.0, 8.0, 30.0, 30.0), ink)
 		draw_string(font, Vector2(rect.position.x, 51.0), get_tabs()[index]["title"], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, ink)
-		# Where the first year's guide would send the player next: a small pointer, not an outline, which reads as open.
-		if not active and context.get("city") != null and FirstYearGuide.get_tab(context["city"]) == id:
+		# Where the first year's guide would send the player next, or something has opened: a small pointer, not an outline, which reads as open.
+		if not active and context.get("city") != null and (FirstYearGuide.get_tab(context["city"]) == id or GrowingMenus.is_new_tab(context["city"], id)):
 			var tip: Vector2 = Vector2(middle, HEADER_HEIGHT - 6.0)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5.0, 6.0), tip + Vector2(5.0, 6.0)]), UiKit.BRASS_LIGHT)
 		if id == TAB_OVERVIEW and attention_count > 0:
