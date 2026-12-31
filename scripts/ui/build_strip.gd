@@ -11,7 +11,10 @@ const HEAD: float = 52.0
 const PAD: float = 10.0
 const GAP: float = 6.0
 const ICONS: Dictionary = {"house": "house", "farm": "wheat", "woodcutter": "logs", "fisher": "fish", "hunter": "deer", "herder": "sheep", "toolmaker": "hammer", "storehouse": "sack", "well": "well", "meeting_hall": "meeting", "watch_post": "bell"}
-const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood", "fisher": "Fishing", "hunter": "Hunting", "herder": "Herd", "toolmaker": "Tools"}
+const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd", "toolmaker": "Tools", "storehouse": "Store", "well": "Well", "meeting_hall": "Hall", "watch_post": "Watch"}
+# A kind's button: as wide as this where there is room, and without its picture where there is much less.
+const BUTTON: float = 104.0
+const BUTTON_WITH_ICON: float = 78.0
 
 # What the player holds, a kind of FoundingStakes.get_kinds; "" for nothing.
 var kind: String = ""
@@ -80,17 +83,17 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	if not is_shown(city):
 		kind = ""
 		return
-	var wide: float = minf(WIDTH, area.size.x - 24.0)
+	var kinds: Array[String] = FoundingStakes.get_kinds(city)
+	var wide: float = minf(maxf(WIDTH, kinds.size() * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
 	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - HEIGHT - 10.0, wide, HEIGHT)
 	UiKit.draw_panel(canvas, rect)
 	var said: Dictionary = speak(city, tile)
 	draw_said(canvas, said, mouse)
-	var kinds: Array[String] = FoundingStakes.get_kinds(city)
 	var each: float = minf(128.0, (wide - PAD * 2.0 - GAP * (kinds.size() - 1)) / kinds.size())
 	for i: int in range(kinds.size()):
 		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.position.y + HEAD + 4.0, each, 38.0)
 		options.append({"rect": box, "kind": kinds[i]})
-		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], ""), "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse})
+		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse})
 
 # {"title", "text", "face" (a household), "buttons" [{"text", "do", ...}]}
 func speak(city: City, tile: Vector2i) -> Dictionary:

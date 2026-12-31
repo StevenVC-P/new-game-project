@@ -185,7 +185,7 @@ static func find_work_stake(city: City, household: Household, type: String, favo
 			best = {"tile": stake["tile"], "loss": loss, "why": why, "id": int(stake["id"])}
 	return best
 
-const WORK_AGAINST: Dictionary = {"home": "far from where it lives", "store": "far from the stores", "land": "poor land for the work"}
+const WORK_AGAINST: Dictionary = {"home": "far from where they live", "store": "far from the stores", "land": "poor land for the work"}
 
 # A place is marked for this work: a reason to take it up, less than the town's own backing.
 static func add_staked_term(city: City, occupation: String, own: Building, terms: Array) -> void:
@@ -439,7 +439,7 @@ static func describe_site(city: City, household: Household, type: String, tile: 
 	var weighed: Dictionary = FamilyInitiative.weigh_site(city, household, type, tile)
 	if float(weighed["land"]) < -1.0:
 		return "good land for it"
-	return "close to where it lives" if float(weighed["home"]) <= float(weighed["store"]) else "close to the stores"
+	return "close to where they live" if float(weighed["home"]) <= float(weighed["store"]) else "close to the stores"
 
 # Who means to take a stake, or why no one will.
 static func describe(city: City, stake: Dictionary) -> String:

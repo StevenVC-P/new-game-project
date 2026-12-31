@@ -194,7 +194,7 @@ static func get_blocks(city: City) -> Array:
 		return []
 	var planner: String = str(city.founding["planner"])
 	var sites: Dictionary = city.founding["sites"]
-	var lines: Array = ["%d built where you staked, %d where a family chose. The town's way is %s." % [int(sites["planned"]), int(sites["own"]), describe_way(city)]]
+	var lines: Array = ["%d built where you staked, %d where a family asked to or chose. The town's way is %s." % [int(sites["planned"]), int(sites["own"]), describe_way(city)]]
 	if get_shape(city) != "":
 		lines.append("It grew up as %s, and couples still look for ground that way." % SHAPES[get_shape(city)]["name"])
 	var buttons: Array = []
