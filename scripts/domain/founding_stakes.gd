@@ -101,6 +101,10 @@ static func get_at(city: City, tile: Vector2i) -> Dictionary:
 			return {"kind": BuildingTiers.get_base_type(stake["type"]), "tile": stake["tile"], "size": stake["size"], "id": int(stake["id"])}
 	return {}
 
+# Ground staked for work stays out of land marked for homes, or no one could build there.
+static func is_staked_for_work(city: City, tile: Vector2i) -> bool:
+	return city.founding.get("stakes", []).any(func(stake: Dictionary) -> bool: return Rect2i(stake["tile"], stake["size"]).has_point(tile))
+
 static func pull_up(city: City, tile: Vector2i) -> bool:
 	var found: Dictionary = get_at(city, tile)
 	if found.is_empty():

@@ -25,6 +25,9 @@ var note: Dictionary = {}
 const NOTE_MSEC: int = 4000
 # The words for a stake pointed at, worked out once while nothing changes.
 var told: Dictionary = {}
+# What was last said, and in which town: repeated while a day is being lived, when nothing on screen may look into the town.
+var last_said: Dictionary = {}
+var last_city: int = 0
 
 func is_shown(city: City) -> bool:
 	return city != null and city.is_player_city() and WhoPlans.is_planned(city) and not TownSteward.is_kept(city)
@@ -77,7 +80,7 @@ func click_map(city: City, tile: Vector2i) -> bool:
 			kind = ""
 	return true
 
-func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Vector2) -> void:
+func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Vector2, is_at_rest: bool = true) -> void:
 	options.clear()
 	rect = Rect2()
 	if not is_shown(city):
@@ -87,7 +90,10 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	var wide: float = minf(maxf(WIDTH, kinds.size() * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
 	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - HEIGHT - 10.0, wide, HEIGHT)
 	UiKit.draw_panel(canvas, rect)
-	var said: Dictionary = speak(city, tile)
+	if is_at_rest or last_said.is_empty() or last_city != city.get_instance_id():
+		last_said = speak(city, tile if is_at_rest else FoundingStakes.NOWHERE)
+		last_city = city.get_instance_id()
+	var said: Dictionary = last_said
 	draw_said(canvas, said, mouse)
 	var each: float = minf(128.0, (wide - PAD * 2.0 - GAP * (kinds.size() - 1)) / kinds.size())
 	for i: int in range(kinds.size()):

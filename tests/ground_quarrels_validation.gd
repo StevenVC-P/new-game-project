@@ -23,6 +23,7 @@ func run_all() -> void:
 	test_world_views_differ()
 	test_generations()
 	test_saved()
+	test_one_leaves()
 	if failures > 0:
 		push_error("Ground quarrels validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -304,6 +305,22 @@ func test_generations() -> void:
 	GroundQuarrels.answer(city, "plan")
 	var lines: Array = [city.get_lineage_origin_id(sides[0]), city.get_lineage_origin_id(sides[1])]
 	_check(GreatQuarrels.weigh(city, lines[1], lines[0])["causes"].any(func(cause: Dictionary) -> bool: return cause["over"] == "who got the good ground"), "a quarrel badly settled is a cause between their lines")
+
+# Either family may leave while the player thinks it over: no card, no answer, and nothing of theirs for whoever gets their number.
+func test_one_leaves() -> void:
+	for gone: int in [0, 1]:
+		for kind: String in [GroundQuarrels.POORER, GroundQuarrels.SPOT]:
+			var city: City = make_town(WhoPlans.PLAYER if kind == GroundQuarrels.POORER else WhoPlans.FAMILIES)
+			var pair: Array[Household] = open_poorer(city) if kind == GroundQuarrels.POORER else open_spot(city)
+			_check(GroundQuarrels.get_open(city).get("kind", "") == kind and not GroundQuarrels.get_cards(city).is_empty(), "%s is asked" % kind)
+			city.founding["promised"] = [pair[gone].id]
+			city.founding["grounds"] = [{"household": pair[gone].id, "tile": Vector2i(20, 14), "loss": 9.0, "why": "", "day": city.construction.day, "home": true}]
+			city.households.erase(pair[gone])
+			_check(GroundQuarrels.get_cards(city).is_empty(), "%s: with one gone, nothing is asked" % kind)
+			GroundQuarrels.answer(city, GroundQuarrels.SILENCE[kind])
+			_check(GroundQuarrels.get_open(city).is_empty() and city.founding.get("settled", []).is_empty(), "%s: and it falls away unsettled" % kind)
+			GroundQuarrels.advance_day(city)
+			_check(city.founding["promised"].is_empty() and city.founding["grounds"].is_empty(), "%s: what was theirs isn't handed on" % kind)
 
 func test_saved() -> void:
 	var city: City = make_town(WhoPlans.FAMILIES)

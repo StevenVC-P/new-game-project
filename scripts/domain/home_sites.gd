@@ -72,7 +72,7 @@ static func mark(city: City, from: Vector2i, to: Vector2i, level: int) -> int:
 	for y in range(mini(from.y, to.y), maxi(from.y, to.y) + 1):
 		for x in range(mini(from.x, to.x), maxi(from.x, to.x) + 1):
 			var tile: Vector2i = Vector2i(x, y)
-			if not city.construction.is_inside(tile):
+			if not city.construction.is_inside(tile) or level != LAND_NONE and FoundingStakes.is_staked_for_work(city, tile):
 				continue
 			tiles.append(tile)
 			all_marked = all_marked and get_land(city, tile) == level

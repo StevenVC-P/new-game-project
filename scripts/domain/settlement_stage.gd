@@ -83,6 +83,9 @@ func reach(new_stage: int) -> void:
 	record("stage_%d" % new_stage, "Became a " + NAMES[new_stage].to_lower())
 	if new_stage == VILLAGE:
 		WhoPlans.on_village(city)
+	elif new_stage == TOWN and WhoPlans.is_on(city):
+		# Nobody stakes single plots any more: what still stands would hold its ground for good.
+		FoundingStakes.clear(city)
 
 func record_firsts() -> void:
 	if all_housed():

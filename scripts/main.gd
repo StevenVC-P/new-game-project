@@ -2865,7 +2865,7 @@ func draw_city_view():
 		draw_top_bar()
 		return
 
-	build_strip.draw(self, get_town_map_screen_rect(), cities[selected_city_index], city_hovered_tile, get_pointer())
+	build_strip.draw(self, get_town_map_screen_rect(), cities[selected_city_index], city_hovered_tile, get_pointer(), day_runner.is_idle())
 	draw_building_overlay(font, font_size)
 	draw_build_menu(font, font_size)
 	if is_charter_open():

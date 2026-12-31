@@ -25,6 +25,7 @@ func run_all() -> void:
 	test_shape_and_village()
 	test_clock()
 	test_saved()
+	test_ground_is_given_back()
 	if failures > 0:
 		push_error("Founding stakes validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -186,6 +187,22 @@ func test_asked_work_counts() -> void:
 	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) > output, "and what it will bring in is counted")
 	FoundingStakes.clear(city)
 	_check(FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD) == makers, "and no longer once nothing is asked")
+
+# Ground held for a stake is free again when the stake goes: after a load, on a hand-over, and at Market Town.
+func test_ground_is_given_back() -> void:
+	var spot: Vector2i = Vector2i(24, 14)
+	for how: String in ["pull", "hand", "town"]:
+		var before: City = make_town()
+		_check(FoundingStakes.put(before, "farm", spot), "a field is staked")
+		_check(FoundingStakes.check(before, "farm", spot)["is_valid"] != true, "and its ground is held")
+		HomeSites.mark(before, spot, spot, HomeSites.LAND_PERMITTED)
+		_check(HomeSites.get_land(before, spot) == HomeSites.LAND_NONE, "marking land for homes leaves a work stake out")
+		var city: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(before))))
+		match how:
+			"pull": FoundingStakes.pull_up(city, spot)
+			"hand": WhoPlans.hand_over(city)
+			"town": city.settlement.reach(SettlementStage.TOWN)
+		_check(FoundingStakes.get_list(city, "stakes").is_empty() and FoundingStakes.check(city, "farm", spot)["is_valid"] == true, "loaded, and then (%s), the ground is free" % how)
 
 func test_pace() -> void:
 	var city: City = make_town()

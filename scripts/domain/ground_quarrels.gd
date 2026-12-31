@@ -72,6 +72,7 @@ static func advance_day(city: City) -> void:
 	if not WhoPlans.is_on(city):
 		return
 	collect(city)
+	forget_gone(city)
 	var quarrel: Dictionary = get_open(city)
 	if not quarrel.is_empty():
 		if not is_live(city, quarrel):
@@ -88,6 +89,15 @@ static func advance_day(city: City) -> void:
 	found = find_poorer(city)
 	if not found.is_empty():
 		open(city, POORER, found)
+
+# A new family can be given the number of one that has left, and mustn't inherit what was promised to it or held against it.
+static func forget_gone(city: City) -> void:
+	for key: String in ["promised", "told", "suited"]:
+		if city.founding.has(key):
+			city.founding[key] = (city.founding[key] as Array).filter(func(id: int) -> bool: return city.get_household_by_id(id) != null)
+	for key: String in ["grounds", "unasked"]:
+		if city.founding.has(key):
+			city.founding[key] = (city.founding[key] as Array).filter(func(record: Dictionary) -> bool: return city.get_household_by_id(int(record["household"])) != null)
 
 # What families owe the common store for ground they took, paid as they have food to spare.
 static func collect(city: City) -> void:
@@ -107,6 +117,8 @@ static func is_live(city: City, quarrel: Dictionary) -> bool:
 	if not is_on(city) or PLANNED_KINDS.has(quarrel["kind"]) != WhoPlans.is_planned(city) or city.get_household_by_id(int(quarrel["a"])) == null:
 		return false
 	match quarrel["kind"]:
+		POORER:
+			return city.get_household_by_id(int(quarrel["b"])) != null
 		SPOT:
 			for side: String in ["a", "b"]:
 				var household: Household = city.get_household_by_id(int(quarrel[side]))
@@ -306,7 +318,13 @@ static func get_peace(city: City, quarrel: Dictionary) -> float:
 
 static func answer(city: City, how: String, by_silence: bool = false) -> void:
 	var quarrel: Dictionary = get_open(city)
-	if quarrel.is_empty() or not (ANSWERS[quarrel["kind"]] as Array).has(how) or not can_answer(city, quarrel, how):
+	if quarrel.is_empty():
+		return
+	# One of the two may have left since the day's look.
+	if not is_live(city, quarrel):
+		drop(city)
+		return
+	if not (ANSWERS[quarrel["kind"]] as Array).has(how) or not can_answer(city, quarrel, how):
 		return
 	for household: Household in city.households:
 		if not [int(quarrel["a"]), int(quarrel["b"])].has(household.id):
@@ -451,7 +469,7 @@ static func get_cards(city: City) -> Array:
 		return [{"title": "The quarrel over ground", "lines": [news["text"] + "."], "buttons": []}]
 	var a: Household = city.get_household_by_id(int(quarrel["a"]))
 	var b: Household = city.get_household_by_id(int(quarrel["b"]))
-	if a == null:
+	if not is_live(city, quarrel):
 		return []
 	var buttons: Array = get_answers(city).map(func(how: String) -> Dictionary:
 		var text: String = LABELS[how] if how != "take" or can_pay(city) else "Take it, unpaid"
