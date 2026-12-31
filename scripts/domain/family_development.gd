@@ -56,7 +56,7 @@ static func look_at_home(city: City, household: Household, started: Array[Constr
 			project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
 	elif household.housing_status != Household.RESIDENCE_HOUSED:
 		project = claim_plot(city, household)
-		if project == null and not WhoPlans.is_planned(city):
+		if project == null and not WhoPlans.is_planned(city) and not GroundQuarrels.is_waiting(city, household):
 			construction.families_without_plot += 1
 	if project != null:
 		started.append(project)

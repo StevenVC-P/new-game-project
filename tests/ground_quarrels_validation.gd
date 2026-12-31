@@ -199,12 +199,19 @@ func test_spot_left_to_them() -> void:
 
 # Two families that would choose the same ground, met in play and not put there by the test.
 func test_spot_comes_of_itself() -> void:
+	_check(meet_spots(-2) > 0, "two families come to want one spot of themselves")
+	_check(meet_spots(3) == 0, "friends settle it between them, and no one is asked")
+
+func meet_spots(tie: int) -> int:
 	var met: int = 0
 	for seed_offset in range(4):
 		var city: City = StakesTest.make_town(WhoPlans.FAMILIES)
 		city.founding_seed += seed_offset
 		for i in range(city.households.size()):
 			city.households[i].total_population = 2 + i
+			for other: Household in city.households:
+				if other != city.households[i]:
+					HouseholdMemory.touch_tie(city, city.households[i], other, tie, "the road here")
 		for day in range(40):
 			city.tick()
 			if GroundQuarrels.get_open(city).get("kind", "") == GroundQuarrels.SPOT:
@@ -213,7 +220,7 @@ func test_spot_comes_of_itself() -> void:
 				_check(city.get_household_by_id(int(quarrel["b"])).total_population > city.get_household_by_id(int(quarrel["a"])).total_population, "the one that needs it more came second")
 				break
 	print("Spots met in 4 towns: %d" % met)
-	_check(met > 0, "two families come to want one spot of themselves")
+	return met
 
 func open_giver(city: City) -> Dictionary:
 	var household: Household = city.households[0]

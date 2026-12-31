@@ -20,6 +20,8 @@ extends RefCounted
 # like), "owed" {family: food still owed to the common store}, "bad_ground" [{"a", "b" (lines), "over"}] and "news" {"day", "text"}.
 
 const PART: String = "ground_quarrels"
+# How much goodwill between two families (get_peace) settles a thing without a word from anyone.
+const PEACEFUL: float = 1.0
 const ACTION: String = "ground_quarrel"
 const UNASKED: String = "unasked"
 const POORER: String = "poorer"
@@ -195,6 +197,9 @@ static func contest_home(city: City, household: Household, home_type: String, ti
 		if other.id == household.id or other.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(other.id) != null or HouseholdMemory.is_kin(household, other) or other.total_population <= household.total_population:
 			continue
 		if HomeSites.choose(city, other, FamilyDevelopment.choose_home_type(city, other))["tile"] != tile:
+			continue
+		# Two who would part friends settle it between them, unseen: a question whose answer is plain isn't one.
+		if get_peace(city, {"a": household.id, "b": other.id}) >= PEACEFUL:
 			continue
 		var size: Vector2i = city.construction.get_size(home_type)
 		city.construction.set_occupied(TownLogistics.footprint(tile, size), true)
@@ -556,7 +561,7 @@ static func describe_price(city: City, quarrel: Dictionary, how: String, a: Hous
 			price = "%s trusts you less." % name
 		"leave":
 			var peace: float = get_peace(city, quarrel)
-			price = "They will likely share it out in peace." if peace >= 1.0 else "They will likely fall out for good." if peace <= -1.0 else "It could end either way."
+			price = "They will likely share it out in peace." if peace >= PEACEFUL else "They will likely fall out for good." if peace <= -PEACEFUL else "It could end either way."
 		"take":
 			price = "%s trusts you %s." % [name, "less" if can_pay(city) else "much less: the store has nothing to pay with"]
 		"ask":

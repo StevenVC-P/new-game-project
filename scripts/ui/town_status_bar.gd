@@ -32,7 +32,7 @@ static func get_chips(city: City) -> Array[Dictionary]:
 	chips.append({"icon": "people", "tab": "families", "text": "%s · %s" % [TakenTown.format_people(households), TakenTown.format_people(people)], "long": "%s families, %s people" % [TakenTown.format_people(households), TakenTown.format_people(people)], "color": COLOR_OK, "tooltip": ["%s households, %s people" % [TakenTown.format_people(households), TakenTown.format_people(people)]]})
 	# Food in days at today's rate, coloured by the town's own food pressure.
 	var food: Dictionary = city.get_pressure_summary()["food"]
-	var food_days: int = int(floor(float(food["values"]["days_stored"])))
+	var food_days: int = floori(city.get_food_days_stored())
 	var food_color: Color = COLOR_ALERT if food["severity"] == "danger" else (COLOR_CAUTION if food["severity"] == "warning" else COLOR_OK)
 	var food_lines: Array = ["Food: %d in the town, the common store's and the families' together; %d eaten a day" % [int(resources["food"]), int(resources["food_consumption_rate"])], "About %d days at today's rate (%s)" % [food_days, str(food["status"]).to_lower()]]
 	if TownQuarters.get_people(city) > 0:

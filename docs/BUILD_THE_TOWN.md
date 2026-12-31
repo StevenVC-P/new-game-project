@@ -79,7 +79,7 @@ They come from what really happened on the map, never from dice alone. The card 
 
 | Quarrel | Arises when | The answers |
 |---|---|---|
-| **One spot, two families** | Both want the same ground (`FamilyInitiative.contest_for_land` finds these, and they settled it unseen) | *First come.* *Greater need.* *Leave it to them*, which may end well between friends and in a feud between others |
+| **One spot, two families** | Both want the same ground (`GroundQuarrels.contest_home`). Two who would part as friends still settle it unseen: the card comes only when it could go wrong | *First come.* *Greater need.* *Leave it to them*, which may end well between friends and in a feud between others |
 | **No one gives ground** | The town has asked for a well or storehouse, and the good spot lies hard by someone's home or field | *Take the best spot* and pay for it, or take it unpaid and be trusted less. *Ask for a giver*: slower and a worse spot, and the giver is honoured. *Do without for now* |
 
 **Answers add up** through the town's way. A quarrel left badly settled is a cause between those two families from then on, so it can come back a generation later through `GreatQuarrels` as a feud over that piece of ground.

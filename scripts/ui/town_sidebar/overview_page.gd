@@ -571,7 +571,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
 		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
 		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
-	elif want_plot > 0:
+	elif want_plot > 0 and not families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))
 
 static func add_food_ahead(city: City, cards: Array[Dictionary], pressure: Dictionary) -> void:
@@ -908,7 +908,8 @@ static func get_food_outlook_card(city: City) -> Dictionary:
 		for project: ConstructionProject in city.construction.projects:
 			if project.claimant_household_id >= 0 and FamilyInitiative.get_activity(project.building_type) == TownInfluence.ACTIVITY_FOOD:
 				setting_up += 1
-		var stored: int = int(floor(held / maxf(0.1, eats)))
+		# The same days as the bar at the top: two figures for one store cost both blind players their trust in either.
+		var stored: int = floori(city.get_food_days_stored())
 		title = "Food supply not yet established"
 		lines.append("Families are still setting up their work, and no food work has brought anything in yet: this forecast is provisional.")
 		if setting_up > 0:
@@ -923,7 +924,7 @@ static func get_food_outlook_card(city: City) -> Dictionary:
 	elif coverage < 1.0:
 		var days: int = int(floor(held / maxf(0.1, eats - coming)))
 		title = "Food will run short"
-		lines.append("The town holds food for %d days. Counting what its work brings in, food runs out in about %d days, %s." % [floori(held / maxf(0.1, eats)), days, "before the next harvest" if city.get_season_index() < 2 else "before the winter is out"])
+		lines.append("The town holds food for %d days. Counting what its work brings in, food runs out in about %d days, %s." % [floori(city.get_food_days_stored()), days, "before the next harvest" if city.get_season_index() < 2 else "before the winter is out"])
 		priority = 78 if days < 30 else 70
 		tone = SP.TONE_ALERT if days < 30 else SP.TONE_CAUTION
 	else:
