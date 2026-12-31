@@ -281,10 +281,13 @@ static func get_food_days(city: City) -> float:
 
 static func answer_petitions(city: City, own_style: Dictionary, note: Callable) -> void:
 	var style: Dictionary = keep_word(city, own_style)
+	# A stand-in player who never answers, or only ever with no (tests/sim/playstyles.gd).
+	if style.get("answers", "") == "silent":
+		return
 	for record: Dictionary in city.petitions.duplicate():
 		var kind: String = str(record["kind"])
 		var answers: Array = TownPetitions.ANSWERS[kind]
-		var choice: String = answers[0] if says_yes(city, style, record) else answers[1]
+		var choice: String = answers[0] if style.get("answers", "") != "no" and says_yes(city, style, record) else answers[1]
 		if TownPetitions.answer(city, int(record["id"]), choice):
 			note.call("petition_%s_%s" % [kind, choice])
 
