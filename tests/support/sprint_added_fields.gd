@@ -30,6 +30,8 @@ const CITY: Array[String] = [
 	"market_priced_days", "live_market",
 	# Who founded it and the weather it has (FoundingCompany, TownWeather).
 	"founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "menus", "record", "settlers_chest", "quarters", "laws", "makes_do", "works",
+	# Who plans the town (WhoPlans): empty in a town that was never asked.
+	"founding",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]
