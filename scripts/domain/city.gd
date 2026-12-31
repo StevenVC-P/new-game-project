@@ -143,6 +143,8 @@ var guide: Dictionary = {}
 var menus: Dictionary = {}
 # Who plans the town, its stakes, and what has come of either (WhoPlans, FoundingStakes): empty where no one was asked.
 var founding: Dictionary = {}
+# What families want for taking up work the player asks for, and what was promised (Bargains): empty where none was struck.
+var bargains: Dictionary = {}
 # The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
 var record: Dictionary = {}
 # Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.
@@ -808,6 +810,7 @@ func end_household(household: Household, reason: String, city_index: int = 0):
 	update_shelter_counts()
 
 func cleanup_removed_household_assignments(household: Household, city_index: int = 0):
+	WhoPlans.forget(self, household)
 	for building: Building in buildings:
 		if building.assigned_household_id != household.id:
 			continue
@@ -1177,7 +1180,7 @@ func tick():
 # These touch nothing outside the town, so the player's towns live them side by side (DayRunner.add_abreast): a part may
 # not write to a static variable, another town or the world. What must goes in get_last_parts or the turn of the month.
 func get_day_parts() -> Array:
-	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), GroundQuarrels.advance_day.bind(self), WhoPlans.advance_day.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
+	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), GroundQuarrels.advance_day.bind(self), GroundMarks.advance_day.bind(self), Bargains.advance_day.bind(self), WhoPlans.advance_day.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
 		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
@@ -2227,8 +2230,8 @@ func find_auto_assignment_household(building: Building) -> Household:
 		var available_workers: int = household.get_available_workers()
 		if available_workers <= 0:
 			continue
-		# A family building a workplace of its own is not free for other vacancies.
-		if construction.is_promised_to_workplace(household.id):
+		# A family building a workplace of its own, or that has marked its place, is not free for other vacancies.
+		if construction.is_promised_to_workplace(household.id) or GroundMarks.is_waiting(self, household, false):
 			continue
 
 		var score: int = get_auto_assignment_score(household, building)

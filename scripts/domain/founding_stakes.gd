@@ -23,7 +23,8 @@ const NOWHERE: Vector2i = Vector2i(-1, -1)
 const KEPT: int = 12
 
 static func get_list(city: City, key: String) -> Array:
-	return city.founding.get_or_add(key, [])
+	# A town never asked who plans it keeps nothing here: founding must stay empty, or it would count as asked (WhoPlans.is_on).
+	return [] if city.founding.is_empty() else city.founding.get_or_add(key, [])
 
 # --- Stakes ------------------------------------------------------------------------------------------------------
 
@@ -103,8 +104,10 @@ static func get_at(city: City, tile: Vector2i) -> Dictionary:
 			return {"kind": BuildingTiers.get_base_type(stake["type"]), "tile": stake["tile"], "size": stake["size"], "id": int(stake["id"])}
 	return {}
 
-# Ground staked for work stays out of land marked for homes, or no one could build there.
+# Ground staked for work, or marked for it by a family, stays out of land marked for homes, or no one could build there.
 static func is_staked_for_work(city: City, tile: Vector2i) -> bool:
+	if GroundMarks.get_marks(city).any(func(mark: Dictionary) -> bool: return not mark["home"] and Rect2i(mark["tile"], mark["size"]).has_point(tile)):
+		return true
 	return city.founding.get("stakes", []).any(func(stake: Dictionary) -> bool: return Rect2i(stake["tile"], stake["size"]).has_point(tile))
 
 static func pull_up(city: City, tile: Vector2i) -> bool:
@@ -219,9 +222,9 @@ static func is_asking(city: City, household: Household, is_home: bool) -> bool:
 # Work families mean to take up and are asking a place for. The town counts it as taken, like work being built: left out,
 # every family of a new camp answered the same want at once, and planned towns starved with three woodcutters and one field.
 static func get_asked_work(city: City, activity: String) -> Array:
-	if not WhoPlans.is_planned(city):
-		return []
-	return get_list(city, "asks").filter(func(asked: Dictionary) -> bool: return not asked["home"] and FamilyInitiative.get_activity(asked["type"]) == activity and city.get_household_by_id(int(asked["household"])) != null)
+	# Where the families plan, what they have marked a place for (GroundMarks) counts the same.
+	var waiting: Array = get_list(city, "asks") if WhoPlans.is_planned(city) else GroundMarks.get_marks(city)
+	return waiting.filter(func(asked: Dictionary) -> bool: return not asked["home"] and FamilyInitiative.get_activity(asked["type"]) == activity and city.get_household_by_id(int(asked["household"])) != null)
 
 static func get_reach(city: City, asked: Dictionary) -> float:
 	return 1.0 if (asked["tile"] as Vector2i).x < 0 else city.land.get_reach_factor_at(asked["type"], asked["tile"], city.construction.get_size(asked["type"]))

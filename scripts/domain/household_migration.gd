@@ -245,6 +245,7 @@ static func resolve_departure(city, city_index: int) -> void:
 # leave its farm idle while neighbors have labor to spare.
 static func release_departing_household_work(city, household: Household, city_index: int) -> void:
 	NationCoin.take_purse_away(city, household)
+	WhoPlans.forget(city, household)
 	for building: Building in city.buildings:
 		if building.assigned_household_id != household.id:
 			continue

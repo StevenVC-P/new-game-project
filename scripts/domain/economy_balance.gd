@@ -3401,3 +3401,38 @@ const GROUND_TRUST_OTHERS: float = 0.2
 const GROUND_GIVER_TILES: int = 3
 const GROUND_GIVER_DAYS: int = 14
 const QUARREL_GROUND: float = 0.8
+# Bargains (Bargains, docs/BARGAINS.md): how many families answer an ask by name, of how many looked at; how long their
+# answers stand; the most struck in how many days; what a plain ask is worth to a family (times how it heeds you), how far
+# past that it will go for a price, and for double; the prices; how long you have to pay a promise, how long a bargain binds
+# and a broken word is remembered; the own food, in days, under which a larder is thin; and trust.
+const BARGAIN_ANSWERS: int = 3
+const BARGAIN_LOOKED_AT: int = 8
+const BARGAIN_TABLE_DAYS: int = 10
+const BARGAINS_A_SEASON: int = 3
+const BARGAIN_SEASON: int = 90
+const BARGAIN_HEEDS: float = 2.0
+const BARGAIN_PRICE_REACH: float = 4.0
+const BARGAIN_DOUBLE_REACH: float = 8.0
+const BARGAIN_FOOD: int = 15
+const BARGAIN_WOOD: int = 12
+const BARGAIN_PROMISE_DAYS: int = 60
+const BARGAIN_BOUND_DAYS: int = 360
+const BARGAIN_BROKEN_DAYS: int = 360
+const BARGAIN_THIN_DAYS: float = 20.0
+const BARGAIN_WEIGHT: float = 20.0
+const BARGAIN_KEPT_TRUST: float = 0.25
+const BARGAIN_BROKEN_TRUST: float = 1.5
+const BARGAIN_BROKEN_TRUST_OTHERS: float = 0.2
+# Marks before building where families plan (GroundMarks): how long one stands, the most at once, the first day; the food
+# that has neighbours raise it and the part of the work left; how many tiles nearer a move must bring it to be worth asking,
+# how much worse ground it moves to for nothing and for food; and trust.
+const MARK_DAYS: int = 6
+const MARKS_AT_ONCE: int = 3
+const MARKS_FROM: int = 5
+const MARK_HELP_FOOD: int = 10
+const MARK_HELP_WORK: float = 0.5
+const MARK_MOVE_TILES: float = 4.0
+const MARK_MOVE_FREE: float = 5.0
+const MARK_MOVE_PAID: float = 14.0
+const MARK_MOVE_FOOD: int = 10
+const MARK_TRUST: float = 0.3

@@ -39,7 +39,7 @@ static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
 		return []
 	var parts: Array = DayRunner.each(city.households, func(household: Household) -> void: look_at_home(city, household, started))
 	parts.append(func() -> void:
-		if started.size() < MAX_PROJECTS_PER_PASS:
+		if started.size() + GroundMarks.count_today(city, true) < MAX_PROJECTS_PER_PASS:
 			var for_children: ConstructionProject = build_for_new_family(city)
 			if for_children != null:
 				started.append(for_children))
@@ -47,7 +47,7 @@ static func get_parts(city: City, started: Array[ConstructionProject]) -> Array:
 
 static func look_at_home(city: City, household: Household, started: Array[ConstructionProject]) -> void:
 	var construction: TownConstruction = city.construction
-	if started.size() >= MAX_PROJECTS_PER_PASS or construction.get_home_project_for(household.id) != null:
+	if started.size() + GroundMarks.count_today(city, true) >= MAX_PROJECTS_PER_PASS or construction.get_home_project_for(household.id) != null or GroundMarks.is_waiting(city, household, true):
 		return
 	var project: ConstructionProject = null
 	var hut: Building = get_hut(city, household)
@@ -56,14 +56,14 @@ static func look_at_home(city: City, household: Household, started: Array[Constr
 			project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
 	elif household.housing_status != Household.RESIDENCE_HOUSED:
 		project = claim_plot(city, household)
-		if project == null and not WhoPlans.is_planned(city) and not GroundQuarrels.is_waiting(city, household):
+		if project == null and not WhoPlans.is_planned(city) and not GroundQuarrels.is_waiting(city, household) and not GroundMarks.is_waiting(city, household, true):
 			construction.families_without_plot += 1
 	if project != null:
 		started.append(project)
 
 # One home at a time for a family about to form, when no home stands empty for it.
 static func build_for_new_family(city: City) -> ConstructionProject:
-	if not city.get_empty_house_building_ids().is_empty():
+	if not city.get_empty_house_building_ids().is_empty() or GroundMarks.get_marks(city).any(func(mark: Dictionary) -> bool: return mark["home"] and not mark["itself"]):
 		return null
 	for project: ConstructionProject in city.construction.projects:
 		if project.is_home() and project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD and project.claimant_household_id < 0:
@@ -78,7 +78,7 @@ static func build_for_new_family(city: City) -> ConstructionProject:
 		return a_first and not b_first or (a_first == b_first and a.id < b.id))
 	for household: Household in parents:
 		var project: ConstructionProject = claim_plot(city, household, false)
-		if project != null:
+		if project != null or GroundMarks.is_waiting(city, household, true):
 			return project
 	return null
 
@@ -152,7 +152,7 @@ static func wants_better_home(household: Household) -> bool:
 # Chooses a site (HomeSites) and starts a home on it, for the family itself or (for_itself false)
 # for whichever family needs it when it stands; null when it can build nowhere. Either way the
 # family records why (home_site_note).
-static func claim_plot(city: City, household: Household, for_itself: bool = true) -> ConstructionProject:
+static func claim_plot(city: City, household: Household, for_itself: bool = true, may_mark: bool = true) -> ConstructionProject:
 	var home_type: String = choose_home_type(city, household)
 	# Where the player plans, it goes by the stakes, or asks.
 	if WhoPlans.is_planned(city):
@@ -164,6 +164,8 @@ static func claim_plot(city: City, household: Household, for_itself: bool = true
 	FamilyInitiative.note(city, household, choice["note"])
 	var tile: Vector2i = choice["tile"]
 	if tile.x < 0 or for_itself and GroundQuarrels.contest_home(city, household, home_type, tile):
+		return null
+	if may_mark and GroundMarks.put(city, household, home_type, tile, true, for_itself, FoundingStakes.shorten(city, household, choice)):
 		return null
 	WhoPlans.note_site(city, false)
 	return build_home(city, household, home_type, tile, for_itself)

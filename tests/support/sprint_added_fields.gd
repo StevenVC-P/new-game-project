@@ -32,6 +32,8 @@ const CITY: Array[String] = [
 	"founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "menus", "record", "settlers_chest", "quarters", "laws", "makes_do", "works",
 	# Who plans the town (WhoPlans): empty in a town that was never asked.
 	"founding",
+	# What families were promised for their work (Bargains): empty where the player asked for none.
+	"bargains",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

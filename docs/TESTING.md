@@ -264,6 +264,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # cards' length, and how ten world views answer each. The cards' prices and silence: tests/decision_cards_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_stakes_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd
 # (-Windowed; size=1366x768, days=5, grown=720, only=evening)

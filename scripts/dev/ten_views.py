@@ -1,6 +1,6 @@
 """The ten-view measure (docs/PLAYSTYLES.md; lines 4 and 13 of docs/DEFINITION_OF_DONE.md), in one command.
 
-    python scripts/dev/ten_views.py [--worlds=388-397] [--trial] [--dry]
+    python scripts/dev/ten_views.py [--worlds=421-430] [--trial] [--dry]
 
 Plays every view for ten years on each world, three of them with their luck dealt again, one with each founding company,
 and each world's town left alone, then prints scripts/dev/tell_towns_apart.py's verdicts. --trial then plays the same games
@@ -81,7 +81,7 @@ def compare(since: str, trial_since: str) -> None:
 
 
 def main() -> None:
-    worlds = [388, 397]
+    worlds = [421, 430]
     for argument in sys.argv[1:]:
         if argument.startswith("--worlds="):
             worlds = [int(end) for end in argument.split("=")[1].split("-")]

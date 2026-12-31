@@ -600,7 +600,8 @@ func draw_stakes(city: City) -> void:
 			draw_stake_sign(rect, str(record["work"]))
 
 func draw_stake_sign(rect: Rect2, kind: String) -> void:
-	var side: float = minf(rect.size.x, rect.size.y) * 0.8
+	# No larger than on a home's ground, however wide the work.
+	var side: float = minf(minf(rect.size.x, rect.size.y), TownMapStyle.tile_rect(Vector2i.ZERO, Vector2i.ONE).size.x) * 0.8
 	UiKit.draw_icon(self, str(BuildStrip.ICONS.get(kind, "")), Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)), Color(UiKit.INK, 0.8))
 
 # The ground a family likes and asks for: lit, the one the strip speaks for brightest.
@@ -615,9 +616,15 @@ func draw_asked_spots(city: City) -> void:
 		# The neighbour's, who got what it wanted.
 		if quarrel.has("other"):
 			draw_rect(TownMapStyle.tile_rect(quarrel["other"].position, quarrel["other"].size).grow(px(2.0)), RegionMapLayer.faded(Color.WHITE, 0.85), false, px(2.0))
+	var asks: Array = FoundingStakes.get_asking(city) if WhoPlans.is_planned(city) else []
 	if not WhoPlans.is_planned(city):
-		return
-	var asks: Array = FoundingStakes.get_asking(city)
+		# The spot of the family speaking first, as below.
+		var spoken: Dictionary = GroundMarks.get_spoken(city)
+		asks = [] if not GroundMarks.is_on(city) else GroundMarks.get_marks(city).filter(func(mark: Dictionary) -> bool: return mark != spoken)
+		if not spoken.is_empty():
+			asks.push_front(spoken)
+		for mark: Dictionary in asks:
+			draw_stake_sign(TownMapStyle.tile_rect(mark["tile"], mark["size"]), "house" if mark["home"] else BuildingTiers.get_base_type(mark["type"]))
 	for i: int in range(asks.size()):
 		if (asks[i]["tile"] as Vector2i).x < 0:
 			continue
