@@ -27,7 +27,7 @@ The *locator* of the medieval settling of eastern Europe: hired by a lord to lay
 7. **Settlers come for a house and a workplace standing ready.** Each such pair, up to three, sets about three families a year on the road, in a town with a middling name; free years draw more, a heavy part fewer. A house alone only lets a newcomer in.
 8. **What you order comes first.** Workshops leave it the wood and tools it waits for.
 9. **Left alone, the town helps itself.** When nothing has been built for 40 days and nothing you ordered is waiting, families draw on the store for places of their own, as where they plan the town.
-10. **Hands.** Families without work build first. Once everyone has work no one is free, and a site stands still and says so. *Pay for hands* then buys the spare hours of those at work, for 1 food a day each from the store; it stops while the store holds under 10 days of food.
+10. **Hands.** Families without work build first. Once everyone has work no one is free, and a site stands still and says so. *Pay for hands* then buys the spare hours of those at work, for 1 food a day each from the store; it comes only from the town's own food, never what families have laid by, and stops while everyone together has under 10 days of it.
 11. Roads from the same strip.
 12. **Nothing is ordered where no one can carry timber** from the store, such as across a river.
 
@@ -57,41 +57,41 @@ Blind players then found a town each and play the first year by pictures alone. 
 
 ## Results (2026-12-31)
 
-24 fresh worlds, 464 to 487, at commit 22675d0. Averages at the end of year one, with people at the end of year two beside them. "Acts" are things placed or answered in the year; "hungry" is hungry days in 100. No town died in any arm.
+24 fresh worlds, 464 to 487, judged at commit 22675d0, then all played again at 3ab40dc, after the save check's fixes. Every mark came out the same way both times; the tables are the second run, the code as it stands. A town starts with six families, about 20 people. Averages at the end of year one, with people at the end of year two beside them. "Acts" are things placed or answered in the year; "hungry" is hungry days in 100. No town died in any arm.
 
 | Who builds | Acts | People | Hungry | Proper workplaces | Food in store | People, year two |
 |---|---|---|---|---|---|---|
 | The families plan it (as today) | 0 | 35.5 | 1.9 | 9.0 | 806 | 49.7 |
 | Player builds, does nothing | 0 | 32.7 | 4.8 | 8.2 | 722 | 48.3 |
-| Acts once a season | 10 | 38.4 | 0.8 | 10.2 | 1102 | 62.1 |
-| Only answers families' asks | 24 | 40.6 | 1.0 | 11.1 | 1084 | 59.5 |
-| Acts monthly | 22 | 43.4 | 0.8 | 12.0 | 1247 | 70.1 |
+| Acts once a season | 10 | 38.4 | 0.8 | 10.2 | 1102 | 61.8 |
+| Only answers families' asks | 24 | 40.5 | 1.0 | 11.1 | 1091 | 59.6 |
+| Acts monthly | 22 | 43.2 | 0.9 | 11.7 | 1274 | 69.5 |
 | Acts weekly | 30 | 49.7 | 0.5 | 13.9 | 1472 | 79.3 |
-| Builds ahead for settlers (bold) | 38 | 57.9 | 0.5 | 16.1 | 1948 | 105.0 |
+| Builds ahead for settlers (bold) | 38 | 57.8 | 0.5 | 16.1 | 1956 | 105.0 |
 
 The bold builder on each of the terms:
 
 | Terms | People | Food in store | Trust | People, year two |
 |---|---|---|---|---|
-| The town's part | 57.9 | 1948 | 1.64 | 105.0 |
-| First year free | 56.8 | 378 | 1.70 | 113.4 |
-| Theirs to buy | 56.4 | 1886 | 1.67 | 101.9 |
-| A heavy part | 53.7 | 2029 | 1.43 | 89.2 |
+| The town's part | 57.8 | 1956 | 1.63 | 105.0 |
+| First year free | 54.2 | 361 | 1.76 | 112.8 |
+| Theirs to buy | 56.2 | 1906 | 1.67 | 101.9 |
+| A heavy part | 53.9 | 2021 | 1.45 | 89.6 |
 
 **Against the marks (year one):**
 
 - **Building matters: met.** Weekly against silent: 52% more people, in 24 worlds of 24.
 - **Building ahead pays: met.** Bold against answers only: 43% more people, 24 of 24, and less hunger.
 - **It isn't a trap: met.** Fewer hungry days than the families' own towns; none died.
-- **You are needed, not chained: met.** Silent towns are smaller and hungrier than weekly ones, none dies, and the monthly builder gets 63% of what the weekly one gains over silence.
-- **Terms matter: missed.** First year free is a real choice: a fifth of the food in store for as many people, and more of them in year two (20 worlds of 24). But the heavy part left no more in the store than the usual one (81 more food, give or take 211; in year two less), with 4 fewer people and lower trust. It was worse at everything, so it is no longer offered. *Theirs to buy* made no difference to size, food or trust; families bought about one place in the first year and between five and six by the second. It stays, for what it says about the town, but it isn't yet a choice about the town's fortunes.
+- **You are needed, not chained: met.** Silent towns are smaller and hungrier than weekly ones, none dies, and the monthly builder gets 62% of what the weekly one gains over silence.
+- **Terms matter: missed.** First year free is a real choice: a fifth of the food in store and perhaps slightly fewer people at first (3.6 fewer, give or take 3.6), then more of them in year two (20 worlds of 24; 8 more, give or take 9). But the heavy part left no more in the store than the usual one (64 more food, give or take 202; in year two less), with 4 fewer people and lower trust. It was worse at everything, so it is no longer offered. *Theirs to buy* made no difference to size, food or trust; families bought about one place in the first year and between five and six by the second. It stays, for what it says about the town, but it isn't yet a choice about the town's fortunes.
 
 **What these don't show, or show against it:**
 
 - **It is easy.** In the second year hardly any town goes hungry, and a bold builder's nearly doubles its people with a large store of food untouched. Nothing punishes building too much: an empty house or workplace costs only its timber. That is at odds with "hardship stays meaningful" and has to be answered before this is the default.
 - The stand-ins never put a building in a bad place, change their mind or misread a card. They say what acting is worth, not whether it is fun.
 - All ran on one kind of start (six families, the culture road).
-- After the runs the heavy part was withdrawn and unreachable ground refused. Six of the worlds (464 to 469) played again on that code, weekly and bold, came out identical to the judged year.
+- The second run is on worlds already seen, so it confirms the fixes changed little; it isn't fresh evidence.
 
 ## Blind plays (2026-12-31)
 
@@ -109,6 +109,10 @@ All four ended well short of the weekly stand-in's 50 people. Why isn't known: a
 **Mended after them:** paying for hands; a second click to call a building off; a kind picked twice stays in hand; a click that can't build says why; unreachable ground refused; what the pay has cost, that it goes on until stopped, and how many days of food are left; the terms side by side.
 
 **Still open:** food, wood and tool numbers that differ from page to page; the soil lens is green where nothing can be built; the opening evening offers to "send someone" and then can't.
+
+## The save check (2026-12-31)
+
+An independent read found one fault that made a loaded game differ: a woodcutter's site being weighed was judged by the trees of the site weighed before it (`TownWoodland.nearest_trees`). Also fixed: a family moving to a place still being built lost it at the month's turn; hired hands could be paid out of other families' food, and now only the town's own pays; a departed family's terms could pass to whoever got its number; a town just handed over counted as left alone; and one click could sometimes still call a site off. Meant as it is: a town its families plan, taken into the player's hands, is now built and no longer staked, in old saves too.
 
 ## What it says about the design
 
