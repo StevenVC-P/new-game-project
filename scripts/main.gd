@@ -432,7 +432,7 @@ func sync_town_map_view() -> void:
 		town_map_view.preview_type = build_strip.get_preview_type() if FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
 		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
 		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, city_hovered_tile)["is_valid"] == true
-	town_map_view.legend_lift = BuildStrip.HEIGHT + 10.0 if build_strip.is_shown(city) else 0.0
+	town_map_view.legend_lift = build_strip.get_height(city) + 10.0 if build_strip.is_shown(city) or build_strip.is_listening(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
 	town_map_view.road_preview = get_road_preview(city)
 	town_map_view.inspected_index = city_building_overlay.inspected_building_index
@@ -1917,6 +1917,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		build_strip.kind = str(option_data["work"])
 	elif action == WhoPlans.ACTION:
 		WhoPlans.act(city, option_data)
+	elif action == Bargains.ACTION:
+		Bargains.act(city, option_data)
 	elif action == GroundQuarrels.ACTION:
 		GroundQuarrels.act(city, option_data)
 	elif action == "settlers_chest":
@@ -1995,8 +1997,12 @@ func apply_city_action(option_data: Dictionary) -> void:
 			TownPetitions.close_council(city)
 	elif action == "make_appeal":
 		FocusedAppeal.make(city, str(option_data["good"]))
+		Bargains.ask(city, str(option_data["good"]))
+		show_answers()
 	elif action == "ask_more":
 		FocusedAppeal.ask_more(city, str(option_data["good"]))
+		Bargains.ask(city, str(option_data["good"]))
+		show_answers()
 	elif action == "withdraw_ask":
 		FocusedAppeal.withdraw(city, str(option_data["good"]))
 	elif action == "set_commons_relief":
@@ -2433,10 +2439,16 @@ func live_days(ms: float) -> void:
 	day_runner.run(Time.get_ticks_usec() + int(ms * 1000.0))
 	if day_runner.is_idle() and pause_for_new_decision():
 		days_owed = 0
-	# The first family to ask where to build slows the days to 1x, once.
-	if day_runner.is_idle() and FoundingStakes.take_first_ask(get_town_shown()) and simulation_clock.get_speed_multiplier() > 1.0:
+	# The first family to ask where to build, or to mark its spot, slows the days to 1x, once.
+	if day_runner.is_idle() and (FoundingStakes.take_first_ask(get_town_shown()) or GroundMarks.take_first(get_town_shown())) and simulation_clock.get_speed_multiplier() > 1.0:
 		simulation_clock.set_speed_by_multiplier(1.0)
 		days_owed = 0
+
+# The families' answers to being asked for work stand at the top of the Overview (Bargains).
+func show_answers() -> void:
+	if town_sidebar != null and not Bargains.get_table(get_town_in_hand()).is_empty():
+		town_sidebar.show_tab(TownSidebar.TAB_OVERVIEW)
+		town_sidebar.scroll_to(0.0)
 
 # The rest of the day under way, before anything is saved or the player acts.
 func finish_day() -> void:

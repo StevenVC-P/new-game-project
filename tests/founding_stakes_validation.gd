@@ -77,6 +77,7 @@ func test_never_asked() -> void:
 	_check(city.founding.is_empty() and WhoPlans.get_institution(city).is_empty() and WhoPlans.get_blocks(city).is_empty(), "a town never asked has nothing of it")
 	_check(not FoundingStakes.put(city, FoundingStakes.HOME, Vector2i(20, 20)) and FoundingStakes.get_at(city, Vector2i(20, 20)).is_empty(), "and takes no stakes")
 	var families: City = make_town(WhoPlans.FAMILIES)
+	families.set_meta("no_ground_marks", true)
 	live(families, 30)
 	_check(not FoundingStakes.put(families, FoundingStakes.HOME, Vector2i(20, 20)), "nor does one its families plan")
 	_check(int(families.founding["sites"]["own"]) > 0 and int(families.founding["sites"]["planned"]) == 0 and WhoPlans.get_way(families) < -EconomyBalance.PLAN_WAY_FROM, "where every site is a family's own word")

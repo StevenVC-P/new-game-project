@@ -26,6 +26,10 @@ static func add_the_year(city: City, blocks: Array) -> void:
 	var scene: Dictionary = ScenePictures.get_stage_block(city.settlement, city.construction.day)
 	if not scene.is_empty():
 		blocks.append(scene)
+	# What families answered to being asked comes first: the player has just pressed for it.
+	var answers: Dictionary = Bargains.get_table_card(city)
+	if not answers.is_empty():
+		blocks.append(answers.merged({"tone": SP.TONE_CAUTION}))
 	blocks.append(get_stage_card(city))
 	var guide: Dictionary = FirstYearGuide.get_card(city)
 	if not guide.is_empty():
@@ -512,6 +516,10 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 	# The quarrels over ground that who plans the town brings (GroundQuarrels).
 	for quarrel: Dictionary in GroundQuarrels.get_cards(city) + WhoPlans.get_cards(city):
 		cards.append(with_face(city, make_card(89 if not (quarrel["buttons"] as Array).is_empty() else 40, SP.TONE_CAUTION if not (quarrel["buttons"] as Array).is_empty() else SP.TONE_INFO, quarrel["title"], quarrel["lines"], quarrel["buttons"]).merged({"household": int(quarrel.get("household", -1)), "muted": quarrel.get("muted", [])})))
+
+	# What families want for work the player asked for, and what was promised them (Bargains).
+	for bargain: Dictionary in Bargains.get_cards(city):
+		cards.append(with_face(city, make_card(91 if bargain.get("pressing", false) else 45, SP.TONE_CAUTION, bargain["title"], bargain["lines"], bargain["buttons"]).merged({"household": int(bargain.get("household", -1)), "muted": bargain.get("muted", [])})))
 
 	# Families' petitions and the season's council (TownPetitions), where families lead.
 	for petition: Dictionary in TownPetitions.get_cards(city):

@@ -14,6 +14,8 @@ static func describe(city: City, action: Dictionary, pressed: String) -> String:
 	match name:
 		"make_appeal", "ask_more":
 			return describe_asking(city, str(action["good"]))
+		"bargain":
+			return describe_bargain(city, action)
 		"withdraw_ask":
 			return "The families are no longer asked for %s." % name_good(str(action["good"]))
 		"charter":
@@ -42,7 +44,22 @@ static func describe(city: City, action: Dictionary, pressed: String) -> String:
 			return "The council goes home. The town keeps the course it was on until the next one."
 	return "" if pressed == "" else "You chose: \"%s\"" % pressed
 
+static func describe_bargain(city: City, action: Dictionary) -> String:
+	var name: String = city.get_household_label(int(action.get("household", -1))) if action.has("household") else ""
+	match str(action["do"]):
+		"strike":
+			var household: Household = city.get_household_by_id(int(action["household"]))
+			var bargain: Dictionary = Bargains.get_bound(city, household) if household != null else {}
+			if bargain.is_empty():
+				return "%s couldn't take it up after all. Nothing was paid." % name
+			return "Agreed: %s takes up the work, and keeps to it for a year.%s" % [name, " You owe them %s within %d days." % [Bargains.describe_goods(bargain), int(bargain["due"]) - city.construction.day] if int(bargain["due"]) >= 0 else ""]
+		"pay":
+			return "Paid: %s has what you promised." % name
+	return "The town has been asked, and no one in particular."
+
 static func describe_asking(city: City, good: String) -> String:
+	if not Bargains.get_table(city).is_empty():
+		return "Asked: the families know the town wants %s, and those nearest to yes have answered, at the top of the Overview." % name_good(good)
 	if not FocusedAppeal.is_active(city, good):
 		return "No one was asked: the town has asked too much lately."
 	var days: int = FocusedAppeal.get_until(city.influence.appeals[good]) - city.construction.day

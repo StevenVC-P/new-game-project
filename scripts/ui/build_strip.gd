@@ -8,6 +8,8 @@ extends RefCounted
 const WIDTH: float = 900.0
 const HEIGHT: float = 104.0
 const HEAD: float = 52.0
+# Where the families plan there is nothing to stake, only what they say.
+const HEIGHT_LISTENING: float = 58.0
 const PAD: float = 10.0
 const GAP: float = 6.0
 const ICONS: Dictionary = {"house": "house", "farm": "wheat", "woodcutter": "logs", "fisher": "fish", "hunter": "deer", "herder": "sheep", "toolmaker": "hammer", "storehouse": "sack", "well": "well", "meeting_hall": "meeting", "watch_post": "bell"}
@@ -29,9 +31,18 @@ var grounds: Dictionary = {}
 # What was last said, and in which town: repeated while a day is being lived, when nothing on screen may look into the town.
 var last_said: Dictionary = {}
 var last_city: int = 0
+# What the marks say, worked out once while nothing changes.
+var marks_said: Dictionary = {}
 
 func is_shown(city: City) -> bool:
 	return city != null and city.is_player_city() and WhoPlans.is_planned(city) and not TownSteward.is_kept(city)
+
+# Where the families plan (GroundMarks): one has marked its spot, and says why.
+func is_listening(city: City) -> bool:
+	return city != null and city.is_player_city() and not TownSteward.is_kept(city) and not GroundMarks.get_spoken(city).is_empty()
+
+func get_height(city: City) -> float:
+	return HEIGHT if is_shown(city) else HEIGHT_LISTENING
 
 func put_down() -> void:
 	kind = ""
@@ -57,6 +68,9 @@ func click(city: City, point: Vector2) -> bool:
 		if (option["rect"] as Rect2).has_point(point):
 			if option.has("kind"):
 				kind = "" if kind == option["kind"] else str(option["kind"])
+			elif str(option["do"]).begins_with("mark_"):
+				GroundMarks.act(city, option)
+				marks_said = {}
 			else:
 				FoundingStakes.act(city, option)
 			break
@@ -88,6 +102,7 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	rect = Rect2()
 	if not is_shown(city):
 		kind = ""
+		draw_listening(canvas, area, city, mouse, is_at_rest)
 		return
 	var kinds: Array[String] = FoundingStakes.get_kinds(city)
 	var wide: float = minf(maxf(WIDTH, kinds.size() * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
@@ -103,6 +118,22 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.position.y + HEAD + 4.0, each, 38.0)
 		options.append({"rect": box, "kind": kinds[i]})
 		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse})
+
+func draw_listening(canvas: CanvasItem, area: Rect2, city: City, mouse: Vector2, is_at_rest: bool) -> void:
+	if is_at_rest and not is_listening(city):
+		marks_said = {}
+		return
+	if is_at_rest:
+		var mark: Dictionary = GroundMarks.get_spoken(city)
+		var key: Array = [city.get_instance_id(), city.construction.day, mark["household"], mark["home"], mark["tile"], mark["helped"], TownLedger.get_community(city, "food")]
+		if marks_said.get("key", []) != key:
+			marks_said = {"key": key, "said": GroundMarks.speak(city, mark)}
+	if marks_said.is_empty() or marks_said["key"][0] != city.get_instance_id():
+		return
+	var wide: float = minf(WIDTH, area.size.x - 24.0)
+	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - HEIGHT_LISTENING - 10.0, wide, HEIGHT_LISTENING)
+	UiKit.draw_panel(canvas, rect)
+	draw_said(canvas, marks_said["said"], mouse)
 
 # {"title", "text", "face" (a household), "buttons" [{"text", "do", ...}]}
 func speak(city: City, tile: Vector2i) -> Dictionary:

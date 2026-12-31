@@ -28,7 +28,7 @@ const CARDS: Dictionary = {
 		"raises": "They grow used to a plan, and to someone answering for it.",
 		"trouble": "Who got the poor ground, and who builds without leave."},
 	FAMILIES: {"title": "The families plan it", "icon": "family",
-		"does": "Families choose their own ground. You open land and settle what comes of it.",
+		"does": "Families mark their own ground and say why. You lend a hand, ask them elsewhere, or let them be.",
 		"raises": "They grow used to a family's ground being its own business.",
 		"trouble": "Two families on one spot, and no one who gives ground for a well."},
 }

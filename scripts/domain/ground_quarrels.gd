@@ -193,6 +193,8 @@ static func contest_home(city: City, household: Household, home_type: String, ti
 		return true
 	if WhoPlans.is_planned(city) or not can_open(city):
 		return false
+	if contest_mark(city, household, home_type):
+		return true
 	for other: Household in city.households:
 		if other.id == household.id or other.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(other.id) != null or HouseholdMemory.is_kin(household, other) or other.total_population <= household.total_population:
 			continue
@@ -206,6 +208,23 @@ static func contest_home(city: City, household: Household, home_type: String, ti
 		city.logistics.mark_layout_changed()
 		open(city, SPOT, {"a": household.id, "b": other.id, "tile": tile, "size": size, "home": true})
 		return true
+	return false
+
+# `household` would have chosen ground another has marked and not built on yet (GroundMarks), and needs it more.
+static func contest_mark(city: City, household: Household, home_type: String) -> bool:
+	for mark: Dictionary in GroundMarks.get_marks(city):
+		var first: Household = city.get_household_by_id(int(mark["household"]))
+		if not mark["home"] or not mark["itself"] or first == null or first == household or HouseholdMemory.is_kin(household, first) or household.total_population <= first.total_population:
+			continue
+		if get_peace(city, {"a": first.id, "b": household.id}) >= PEACEFUL:
+			continue
+		GroundMarks.hold(city, mark, false)
+		var wants: bool = HomeSites.choose(city, household, home_type)["tile"] == mark["tile"]
+		GroundMarks.hold(city, mark, true)
+		if wants:
+			GroundMarks.get_marks(city).erase(mark)
+			open(city, SPOT, {"a": first.id, "b": household.id, "tile": mark["tile"], "size": mark["size"], "home": true})
+			return true
 	return false
 
 # One of the two waiting on a word about a home's spot.
@@ -459,7 +478,7 @@ static func give_food(city: City, household: Household) -> void:
 static func build(city: City, winner: Household, loser: Household, tile: Vector2i) -> void:
 	FamilyDevelopment.build_home(city, winner, FamilyDevelopment.choose_home_type(city, winner), tile, true)
 	WhoPlans.note_site(city, false)
-	FamilyDevelopment.claim_plot(city, loser)
+	FamilyDevelopment.claim_plot(city, loser, true, false)
 
 static func act(city: City, option: Dictionary) -> void:
 	answer(city, str(option["do"]))

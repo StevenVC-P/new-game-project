@@ -219,9 +219,9 @@ static func is_asking(city: City, household: Household, is_home: bool) -> bool:
 # Work families mean to take up and are asking a place for. The town counts it as taken, like work being built: left out,
 # every family of a new camp answered the same want at once, and planned towns starved with three woodcutters and one field.
 static func get_asked_work(city: City, activity: String) -> Array:
-	if not WhoPlans.is_planned(city):
-		return []
-	return get_list(city, "asks").filter(func(asked: Dictionary) -> bool: return not asked["home"] and FamilyInitiative.get_activity(asked["type"]) == activity and city.get_household_by_id(int(asked["household"])) != null)
+	# Where the families plan, what they have marked a place for (GroundMarks) counts the same.
+	var waiting: Array = get_list(city, "asks") if WhoPlans.is_planned(city) else GroundMarks.get_marks(city)
+	return waiting.filter(func(asked: Dictionary) -> bool: return not asked["home"] and FamilyInitiative.get_activity(asked["type"]) == activity and city.get_household_by_id(int(asked["household"])) != null)
 
 static func get_reach(city: City, asked: Dictionary) -> float:
 	return 1.0 if (asked["tile"] as Vector2i).x < 0 else city.land.get_reach_factor_at(asked["type"], asked["tile"], city.construction.get_size(asked["type"]))
