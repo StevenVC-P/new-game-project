@@ -189,7 +189,7 @@ func draw_yours(canvas: CanvasItem, body: Rect2) -> void:
 	for thing: String in FirstEvening.THEIRS:
 		canvas.draw_circle(Vector2(sheet.position.x + 24.0, at + 13.0), 3.0, UiKit.BRASS)
 		at = UiKit.write(canvas, UiKit.story_font(), UiKit.capital(thing) + ".", sheet.position.x + 38.0, at, side - 56.0, 17, UiKit.INK, 23.0) + 9.0
-	UiKit.write(canvas, UiKit.body_font(), "You will find this evening again in the menu.", sheet.position.x + 18.0, sheet.end.y - 46.0, side - 36.0, 13, UiKit.INK_SOFT, 17.0)
+	UiKit.write(canvas, UiKit.body_font(), "Your pages open one at a time, as the town grows into them. You will find this evening again in the menu.", sheet.position.x + 18.0, sheet.end.y - 64.0, side - 36.0, 13, UiKit.INK_SOFT, 17.0)
 
 # A row of things to try; returns the y under it.
 func draw_choices(canvas: CanvasItem, body: Rect2, choices: Dictionary, chosen: String, what: String) -> float:

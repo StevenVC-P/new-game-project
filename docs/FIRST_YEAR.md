@@ -51,3 +51,21 @@ People, towns alive (of 20), median hungry days in year one.
 - Fertile valley, start 11: every founding there starves in its first year. Not traced.
 - The whole world (`WholeWorld`) has not been rerun with these changes.
 - Measured with stand-in players only; nobody has played it.
+
+## The first morning's choice (2026-12-30)
+
+The guide was about to open with "Ask families to grow food". Measured first, that button did nothing in five towns of six, because families already go for food by themselves. So each thing a player can do that morning was tried: six worlds (290568, 11, 57, 23, 91, 140), the same founders in each, wagons with some of each, nothing else done for a year (`tests/sim/opening_load.gd`, `first=`).
+
+| First morning | Hungry days, six towns together | People at day 360 | Becomes a hamlet, day |
+|---|---|---|---|
+| nothing | 394 | 139 | 54 to 87 |
+| ask families for food | 345 | 142 | 54 to 87 |
+| **food comes first** | **221** (4 towns better, 1 worse, 1 the same) | 171 | 42 to 78 |
+| **homes come first** | 435 | 162 | **27 to 38**, sooner in all six |
+| cooperation first | 380 | 151 | 40 to 79 |
+| families give everything | 386 | 146 | 54 to 82 |
+| families give a fifth | 427 | 152 | 47 to 87 |
+| three families prepared as farmers | 308 | 133 | 33 to 84 |
+| wagons of grain instead | 305 | 146 | 37 to 63 |
+
+So the founder's first word asks what comes first, food or homes: the only choice of the day with a clear effect and a clear cost. Six towns with one set of founders each are enough to choose a question by, not to balance on. **Open:** whether asking for work should do more in a camp than it does.

@@ -30,6 +30,11 @@ static func add_the_year(city: City, blocks: Array) -> void:
 	var guide: Dictionary = FirstYearGuide.get_card(city)
 	if not guide.is_empty():
 		blocks.append(with_face(city, guide.merged({"tone": SP.TONE_GOOD})))
+	else:
+		# One voice at a time: what has just opened waits until the founder has said their piece.
+		var opened: Dictionary = GrowingMenus.get_card(city)
+		if not opened.is_empty():
+			blocks.append(opened.merged({"tone": SP.TONE_GOOD}))
 	blocks.append_array(SidebarFirstYear.get_blocks(city))
 	var echoes: Dictionary = ChoiceEchoes.get_card(city)
 	if not echoes.is_empty():
@@ -44,6 +49,7 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	var city: City = context["city"]
 	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = context["attention"] if context.has("attention") else get_attention(city, context)
+	attention = keep_timely(city, attention)
 	var listed: bool = SidebarFirstYear.is_shown(city)
 	if listed:
 		# The first year's own list has these already, with more said of each.
@@ -66,6 +72,21 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 
 const HOMES_TITLE: String = "Permanent housing needed"
 
+# What a new player's town leaves out of Needs attention while its panel is still opening (GrowingMenus): ideas for a quiet
+# day, wagons to send before there is a page to plan them on, promises before their time, and in the first weeks the food
+# that the first year's list has already. Hunger, danger and families' own asks always show.
+static func keep_timely(city: City, attention: Array[Dictionary]) -> Array[Dictionary]:
+	if not GrowingMenus.is_on(city):
+		return attention
+	return attention.filter(func(card: Dictionary) -> bool:
+		if str(card["title"]) == TownCharter.ASK_TITLE:
+			return GrowingMenus.is_open(city, GrowingMenus.CHARTER)
+		if card.get("part", "") == GrowingMenus.TRADE:
+			return GrowingMenus.is_open(city, GrowingMenus.TRADE) or city.resources["food_shortage"] == true
+		if card.get("part", "") == "food_ahead":
+			return city.construction.day >= GrowingMenus.DAYS_FOOD_IS_LISTED
+		return int(card["priority"]) >= SidebarDecisions.PRESSING or GrowingMenus.is_open(city, GrowingMenus.LIFE))
+
 # The face of whichever family a card is from.
 static func with_face(city: City, card: Dictionary) -> Dictionary:
 	var household: Household = city.get_household_by_id(int(card.get("household", -1)))
@@ -74,12 +95,19 @@ static func with_face(city: City, card: Dictionary) -> Dictionary:
 static func add_the_town(city: City, blocks: Array) -> void:
 	blocks.append({"kind": "heading", "text": "Settlement"})
 	blocks.append(SidebarFirstYear.get_stores(city))
-	blocks.append_array(get_summary(city))
+	if GrowingMenus.is_open(city, GrowingMenus.FIGURES):
+		var rows: Array = get_summary(city)
+		# While the panel is still opening, only what is going badly: the rest is under Stores and figures.
+		if not GrowingMenus.is_open(city, GrowingMenus.LIFE):
+			rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("tone", "")) in [SP.TONE_ALERT, SP.TONE_CAUTION])
+		blocks.append_array(rows)
 
 static func add_homes_and_effort(city: City, blocks: Array) -> void:
+	if not GrowingMenus.is_open(city, GrowingMenus.FIGURES):
+		return
 	if HomeLadder.is_on(city):
 		blocks.append_array(get_homes(city))
-	if HouseholdEffort.is_on(city) and not city.households.is_empty():
+	if HouseholdEffort.is_on(city) and GrowingMenus.is_open(city, GrowingMenus.LIFE) and not city.households.is_empty():
 		blocks.append(get_effort_card(city))
 
 static func add_activity(city: City, blocks: Array) -> void:
@@ -88,6 +116,7 @@ static func add_activity(city: City, blocks: Array) -> void:
 
 static func add_records(city: City, blocks: Array) -> void:
 	blocks.append({"kind": "gap", "size": 6.0})
+	blocks.append_array(GrowingMenus.get_blocks(city))
 	blocks.append({"kind": "expander", "id": "overview_figures", "title": "Stores and figures", "blocks": get_figures(city)})
 	var chronicle: Array[String] = city.settlement.get_chronicle_lines()
 	if not chronicle.is_empty():
@@ -226,6 +255,9 @@ static func get_stage_card(city: City) -> Dictionary:
 	var latest: Array[String] = settlement.get_chronicle_lines()
 	if not latest.is_empty():
 		muted.append("Latest: " + latest.back())
+	var next_part: String = GrowingMenus.describe_next(city)
+	if next_part != "":
+		muted.append(next_part)
 	return {"kind": "card", "title": settlement.get_title(), "tag": "%s families · %s people" % [TakenTown.format_people(TownQuarters.get_town_families(city)), TakenTown.format_people(TownQuarters.get_town_people(city))], "lines": lines, "muted": muted, "progress": progress}
 
 # --- Summary --------------------------------------------------------------------------------------
@@ -492,7 +524,7 @@ static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 static func add_calls(city: City, cards: Array[Dictionary], cards_from: Callable) -> void:
 	for call: Dictionary in cards_from.call(city):
 		var alert: bool = call.get("alert", false)
-		cards.append(make_card(90 if alert else 60, SP.TONE_ALERT if alert else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]))
+		cards.append(make_card(90 if alert else 60, SP.TONE_ALERT if alert else SP.TONE_INFO, str(call["title"]), call["lines"], call["buttons"]).merged({"part": GrowingMenus.TRADE if cards_from == WagonTrain.get_cards else ""}))
 
 static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 	var resources: Dictionary = city.resources
@@ -545,7 +577,7 @@ static func add_food_ahead(city: City, cards: Array[Dictionary], pressure: Dicti
 		if families_lead:
 			var card: Dictionary = get_food_outlook_card(city)
 			if not card.is_empty():
-				cards.append(card)
+				cards.append(card.merged({"part": "food_ahead"}))
 		elif food["severity"] == "warning":
 			cards.append(make_card(70, SP.TONE_CAUTION, "Food stores are falling", ["%d days of food left at today's rate." % int(floor(float(food["values"]["days_stored"])))], [FARM_BUTTON]))
 

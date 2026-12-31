@@ -10,6 +10,7 @@ extends RefCounted
 
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 const WINTER_FIRST_DAY: int = Calendar.DAYS_PER_YEAR * 3 / 4 + 1
+const FIRST_WORD_OF_WINTER: int = Calendar.DAYS_PER_YEAR / 4
 
 static func is_shown(city: City) -> bool:
 	return WholeWorld.is_on(city) and TownCharter.is_on(city) and city.construction.day <= Calendar.DAYS_PER_YEAR and not city.households.is_empty()
@@ -18,10 +19,22 @@ static func get_blocks(city: City) -> Array:
 	if not is_shown(city):
 		return []
 	var items: Array = [get_promises(city), get_food(city), get_homes(city), get_winter(city)]
+	var later: PackedStringArray = []
+	if GrowingMenus.is_on(city):
+		# On the first morning food and homes are enough to think of; the rest is named, and joins the list in its time.
+		if not GrowingMenus.is_open(city, GrowingMenus.CHARTER) and not TownCharter.is_sworn(city):
+			items[0] = {}
+			later.append("promises to choose before summer")
+		if city.construction.day < FIRST_WORD_OF_WINTER and items[3]["tone"] != SP.TONE_ALERT:
+			later.append("winter %s" % items[3]["when"])
+			items[3] = {}
 	items = items.filter(func(item: Dictionary) -> bool: return not item.is_empty())
 	# The nearest first; what is already wrong before what is only coming.
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["rank"]) < int(b["rank"]))
-	return [{"kind": "heading", "text": "The first year"}, {"kind": "concerns", "items": items}]
+	var blocks: Array = [{"kind": "heading", "text": "The first year"}, {"kind": "concerns", "items": items}]
+	if not later.is_empty():
+		blocks.append({"kind": "text", "text": "Later: %s." % ", and ".join(later), "muted": true})
+	return blocks
 
 static func in_days(days: int) -> String:
 	return "today" if days <= 0 else "tomorrow" if days == 1 else "in %d days" % days
@@ -39,17 +52,24 @@ static func get_promises(city: City) -> Dictionary:
 	return {"id": "first_promises", "icon": "scroll", "title": "Promises", "when": "before summer, %s" % in_days(left), "line": "Choose two or three to live by", "tone": SP.TONE_CAUTION, "rank": 10,
 		"more": ["Choose two or three promises. Each year's end the families ask whether you lived by them.", "Say nothing by summer and they swear to what they hold dearest."], "buttons": [open]}
 
+static func count_growers(city: City) -> int:
+	return city.buildings.filter(func(building: Building) -> bool: return building.assigned_household_id >= 0 and BuildingTiers.get_base_type(building.type) in ["farm", "fisher", "hunter"]).size()
+
 static func get_food(city: City) -> Dictionary:
 	var stored: int = floori(city.get_food_days_stored())
 	var short: bool = city.resources["food_shortage"] == true
 	var coverage: float = FamilyInitiative.get_food_coverage(city)
-	var growers: int = city.buildings.filter(func(building: Building) -> bool: return building.assigned_household_id >= 0 and BuildingTiers.get_base_type(building.type) in ["farm", "fisher", "hunter"]).size()
+	var growers: int = count_growers(city)
 	var line: String = "Families are going hungry" if short else "%s raising food yet" % "Nobody is" if growers == 0 else "%s raising food" % ("1 family is" if growers == 1 else "%d families are" % growers)
 	var more: Array = ["Now: %d food in the town, %d eaten a day." % [int(city.resources["food"]), int(city.resources["food_consumption_rate"])]]
 	if not is_inf(coverage):
 		more.append("Provisional: the store and the work under way cover %d%% of what the next %d months will need. It changes as families take up work." % [floori(coverage * 100.0), FamilyInitiative.SURVIVAL_HORIZON_DAYS / Calendar.DAYS_PER_MONTH])
 	more.append("The families choose their own work. You can ask for more food, and say which land may be farmed.")
 	var buttons: Array = []
+	if city.influence.priority != CommunityPriority.FOOD:
+		buttons.append({"text": "Put food first", "action": {"action": "set_priority", "priority": CommunityPriority.FOOD}})
+	else:
+		more.append("The town puts food first.")
 	if FocusedAppeal.is_active(city, "food"):
 		more.append("You have asked for more food.")
 	elif FocusedAppeal.get_askable(city).has("food"):
@@ -67,7 +87,7 @@ static func get_homes(city: City) -> Dictionary:
 		return {}
 	return {"id": "first_homes", "icon": "house", "title": "Homes", "when": "before winter", "line": "%d of %d families housed" % [city.households.size() - out, city.households.size()], "tone": SP.TONE_CAUTION, "rank": 200,
 		"more": ["%s no house of %s own, and %s empty." % ["%d families have" % out if out != 1 else "1 family has", "their" if out != 1 else "its", "no house stands" if empty == 0 else "1 house stands" if empty == 1 else "%d houses stand" % empty], "Families build their own homes on the land set aside for them, once they have timber. You choose that land.", "When the last family is housed, this camp becomes a hamlet."],
-		"buttons": [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}]}
+		"buttons": ([{"text": "Put homes first", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}}] if city.influence.priority != CommunityPriority.HOUSING else []) + [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}], "columns": 2}
 
 static func get_winter(city: City) -> Dictionary:
 	var left: int = WINTER_FIRST_DAY - city.get_day_of_year()
