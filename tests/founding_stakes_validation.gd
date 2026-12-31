@@ -18,6 +18,7 @@ func run_all() -> void:
 	test_silence()
 	test_poor_ground()
 	test_work()
+	test_asked_work_counts()
 	test_pace()
 	test_handing_over()
 	test_what_it_teaches()
@@ -172,6 +173,19 @@ func test_work() -> void:
 	live(city, 25)
 	var fields: int = city.buildings.filter(func(b: Building) -> bool: return BuildingTiers.get_base_type(b.type) == "farm" and b.tile.y == 10).size() + city.construction.projects.filter(func(p: ConstructionProject) -> bool: return p.tile.y == 10).size()
 	_check(fields > 0, "families take up the work staked for them: %d" % fields)
+
+# Work asked about is work taken: the next family sees it, and answers another want.
+func test_asked_work_counts() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	var makers: int = FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD)
+	var output: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD)
+	var type: String = BuildingTiers.get_hand_work_type("woodcutter")
+	FoundingStakes.ask(city, household, type, false, true, FamilyInitiative.choose_site(city, household, type), "", {})
+	_check(FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD) == makers + 1, "a family asking where to cut wood counts as a woodcutter")
+	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) > output, "and what it will bring in is counted")
+	FoundingStakes.clear(city)
+	_check(FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD) == makers, "and no longer once nothing is asked")
 
 func test_pace() -> void:
 	var city: City = make_town()

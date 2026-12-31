@@ -204,6 +204,16 @@ static func get_ask(city: City, household_id: int, is_home: bool) -> Dictionary:
 static func is_asking(city: City, household: Household, is_home: bool) -> bool:
 	return WhoPlans.is_planned(city) and not get_ask(city, household.id, is_home).is_empty()
 
+# Work families mean to take up and are asking a place for. The town counts it as taken, like work being built: left out,
+# every family of a new camp answered the same want at once, and planned towns starved with three woodcutters and one field.
+static func get_asked_work(city: City, activity: String) -> Array:
+	if not WhoPlans.is_planned(city):
+		return []
+	return get_list(city, "asks").filter(func(asked: Dictionary) -> bool: return not asked["home"] and FamilyInitiative.get_activity(asked["type"]) == activity and city.get_household_by_id(int(asked["household"])) != null)
+
+static func get_reach(city: City, asked: Dictionary) -> float:
+	return 1.0 if (asked["tile"] as Vector2i).x < 0 else city.land.get_reach_factor_at(asked["type"], asked["tile"], city.construction.get_size(asked["type"]))
+
 static func count_asked_today(city: City) -> int:
 	return get_list(city, "asks").filter(func(ask: Dictionary) -> bool: return not ask["home"] and int(ask["day"]) == city.construction.day).size() if WhoPlans.is_planned(city) else 0
 
@@ -338,7 +348,14 @@ static func hear_asks(city: City) -> void:
 		var project: ConstructionProject = build_home(city, household, asked["type"], asked["itself"], found) if asked["home"] else build_work(city, household, asked["type"], found)
 		if project != null:
 			get_list(city, "asks").erase(asked)
+			open_work(city, household, asked, project)
 			lose_spot(city, asked, project)
+
+# As FamilyInitiative.take_up_work does for a family that didn't have to ask.
+static func open_work(city: City, household: Household, asked: Dictionary, project: ConstructionProject) -> void:
+	if not asked["home"]:
+		city.influence.workplaces_opened += 1
+		FamilyInitiative.use_first_claim(city, household, project)
 
 # Its favourite spot is taken, or it had none: it looks for another.
 static func look_again(city: City, household: Household, asked: Dictionary) -> void:
@@ -369,6 +386,7 @@ static func build_own(city: City, asked: Dictionary, agreed: bool) -> bool:
 	if project == null:
 		return false
 	WhoPlans.note_site(city, false, agreed)
+	open_work(city, household, asked, project)
 	lose_spot(city, asked, project)
 	FamilyInitiative.note(city, household, "Built where it wanted, %s" % ("with your word" if agreed else "since no one answered"))
 	if not agreed and is_headstrong(household) and not GroundQuarrels.was_told(city, household):

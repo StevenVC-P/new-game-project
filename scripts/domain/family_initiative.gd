@@ -259,6 +259,8 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 			project = FoundingStakes.seek_work(city, household, building_type, site)
 			if project == null and FoundingStakes.is_asking(city, household, false):
 				note(city, household, "Means to take up %s, and asks where" % describe_type(building_type))
+				# The next family counts this work as taken (FoundingStakes.get_asked_work).
+				clear_memo(city)
 				return null
 		else:
 			project = city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
@@ -1204,6 +1206,11 @@ static func count_working_output(city: City, good: String, seasonal: bool, house
 		var family: Household = city.get_household_by_id(worker)
 		var pace: float = city.get_family_labor_factor(family) * HouseholdEconomy.get_output_factor(city, family, project.building_type)
 		total += city.get_base_building_output_amount(project.building_type) * share * city.land.get_reach_factor_at(project.building_type, project.tile, project.size) * pace * (get_season_days(city, project.building_type) if seasonal else 1.0)
+	for asked: Dictionary in FoundingStakes.get_asked_work(city, good):
+		if household_id >= 0 and int(asked["household"]) != household_id:
+			continue
+		var asking: Household = city.get_household_by_id(int(asked["household"]))
+		total += city.get_base_building_output_amount(asked["type"]) * FoundingStakes.get_reach(city, asked) * city.get_family_labor_factor(asking) * HouseholdEconomy.get_output_factor(city, asking, asked["type"]) * (get_season_days(city, asked["type"]) if seasonal else 1.0)
 	return total
 
 static func get_food_days(city: City) -> float:
@@ -1220,6 +1227,8 @@ static func get_expected_output(city: City, activity: String) -> float:
 			total += city.get_base_building_output_amount(project.building_type) * city.land.get_reach_factor_at(project.building_type, project.tile, project.size)
 		elif project.kind == ConstructionProject.KIND_UPGRADE and get_activity(project.building_type) == activity:
 			total += city.get_base_building_output_amount(project.building_type) * (1.0 - EconomyBalance.TIER0_OUTPUT_FRACTION) * city.land.get_reach_factor_at(project.building_type, project.tile, project.size)
+	for asked: Dictionary in FoundingStakes.get_asked_work(city, activity):
+		total += city.get_base_building_output_amount(asked["type"]) * FoundingStakes.get_reach(city, asked)
 	return total
 
 # Workplaces and projects making a good. Under "vacant_not_producer" (TOOLS2; on by default,
@@ -1250,7 +1259,7 @@ static func count_producers(city: City, activity: String) -> int:
 		count += 1 if get_activity(building.type) == activity else 0
 	for project: ConstructionProject in city.construction.projects:
 		count += 1 if project.kind == ConstructionProject.KIND_BUILDING and get_activity(project.building_type) == activity else 0
-	return count
+	return count + FoundingStakes.get_asked_work(city, activity).size()
 
 # --- Where a family opens its work --------------------------------------------------------------
 
