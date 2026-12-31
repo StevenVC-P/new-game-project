@@ -48,7 +48,27 @@ All in `scripts/ui/town_sidebar/`:
 
 **The evening before** (`FirstEvening` for the words, `EveningWindow` for the drawing): the tutorial, four scenes over the town before a player's first morning. (1) Send a founder to work, and be refused for that founder's own reason. (2) Say what comes first, and see each founder's view of it. (3) A cold January: ask for the families' wood, buy it or take it, and see who gives, hides and resents. (4) What the player decides, and on which page, beside what families do without them. Every answer comes from the town's own rules (`CultureEffects`, `CommunityPriority`, `CommonCall`), and nothing in it changes the town; `tests/first_evening_validation.gd` holds both. It opens by itself once per player (`App`, setting `evening_seen`), can be left with Esc, and is replayed from the menu ("How this game is played") or the first card on the Overview. Changing a rule it speaks of means reading its words again.
 
-**The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from "what do you need?" to the year's end, with the town's own figures. A small green pointer under a tab shows where a step leads. A step whose season has passed is let go, and so is one left standing for 20 days, and "I know my way, thank you" ends it for good. It never pauses the game.
+**Pages open as the town grows** (`GrowingMenus`; owner, 2026-12-30: "keep it simple from the start and unlock menu items as the town levels or grows"). A new player's first town starts with two pages, Overview and Families. The rest opens one part at a time, at least 12 days apart, when the town reaches a size, when its matter comes up, or by a set day at the latest:
+
+| Opens | When | By day |
+|---|---|---|
+| Planning: land for homes, fields, clearing | the second week, or a family finds no site | 12 |
+| The charter | the second month | 30 |
+| Community: what comes first, asks | hamlet | 90 |
+| Common works, the woods' rule, more marks | hamlet | 105 |
+| What families give and take | the summer council | 90 |
+| Trade: offers, wagons, other towns | the first trader or offer, or village | 150 |
+| Guiding wisdom | village | 180 |
+| Watch and militia | a band on the road, or village | 360 |
+| How the town lives, customs, how hard families work, every status row | village | 360 |
+| Standing answers; regard and leadership; orders and masters; halls and workshops; coin | village | 390 to 510 |
+
+- **Only the panel waits.** Every system runs from the first day, and the town lives the same with or without it (tested). Hunger, danger and families' own asks always show, and a button that leads to a closed part opens it. Until *How the town lives* opens, ideas below the pressing mark (50) stay off Needs attention, and the settlement's rows show only what is going badly.
+- **The player is told:** the stage card says what opens next, a "new" card and a pointer under the tab say what just has, and *What opens as the town grows*, at the foot of the Overview, lists the rest with **Open everything now**.
+- **Who has it:** a player's first town in a new world. Later towns and older saved games have every page (`City.menus` is empty).
+- **A new section** on a page needs a line in `GrowingMenus.HEADINGS`, or it shows from the first day.
+
+**The guided first year** (`FirstYearGuide`): eleven steps in a founder's voice, from the first morning's one question (food first, or homes first?) to the year's end, with the town's own figures. A step about a page waits until that page has opened. A small green pointer under a tab shows where a step leads. A step whose season has passed is let go, and so is one left standing for 20 days, and "I know my way, thank you" ends it for good. It never pauses the game.
 
 **The first year's list** (`SidebarFirstYear`, `first_spring.gd`): promises, food, homes and winter, nearest first, from the first morning to the year's end; what it lists isn't repeated under Needs attention. **The charter** opens on its own sheet (`scripts/ui/charter_window.gd`). **Faces** (`FamilyFaces`) come from a family's name, age and number, and nothing is saved.
 

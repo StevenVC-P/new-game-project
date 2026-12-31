@@ -96,9 +96,10 @@ static func get_course(city: City) -> Array:
 	var blocks: Array = [{"kind": "heading", "text": "The town's course", "note": "yours to change"}]
 	if city.influence.enabled:
 		blocks.append_array(get_priorities(city))
-		blocks.append(get_compact_card(city))
-		if TownCommons.is_on(city):
-			blocks.append(get_release_card(city))
+		if GrowingMenus.is_open(city, GrowingMenus.SHARES):
+			blocks.append(get_compact_card(city))
+			if TownCommons.is_on(city):
+				blocks.append(get_release_card(city))
 	if city.social.enabled:
 		blocks.append_array(get_wisdom(city))
 	return blocks
@@ -284,6 +285,7 @@ static func policy_action(kind: String, change: String, steps: int = 0, reading:
 # Community page with the Policies section open at the rule asked for, or at the rules up for review.
 static func open_policies(sidebar: TownSidebar, city: City, data: Dictionary) -> void:
 	sidebar.show_tab(TownSidebar.TAB_COMMUNITY)
+	GrowingMenus.open(city, GrowingMenus.RULES)
 	sidebar.expanded[POLICIES_ID] = true
 	var kinds: Array[String] = []
 	if data.has("kind"):

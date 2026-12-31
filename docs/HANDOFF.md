@@ -18,6 +18,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 
 | Built | What to look for in play | Doc |
 |---|---|---|
+| **A simpler start:** a first town opens with two pages and one question, and the rest opens as it grows | Start a **new** game (an older save keeps every page): do things open too slowly, or too fast? | `TOWN_UI.md`, Pages open as the town grows |
 | The road runs both ways (FW1) | A trading town for four or five years: is the makers' plea a real choice, and does the one who comes matter? FW1 isn't widened before this | `FAMILY_TO_WORLD.md`, As built |
 | Land companies and buying land abroad | Is selling the woods a real choice? How does a fishing town feel? | `LAND_WAYS.md` |
 | How families see the land | Do two towns come to treat their woods differently? | `LAND_WAYS.md` |
@@ -43,6 +44,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - **M7, release:** begun: settings, crash records, credits, a save kept for each version (`tests/old_saves`, never replace one), a draft store page (`release/`). **Before the game is sold, the owner has to register for Stability AI's community licence.**
 - **On trial, on in every game:** `LivedBy`, `GreatQuarrels`, `word_home` and `pol1f_cohesion`. On six used worlds the first two cost 10% of people, which is the limit.
 - **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
+- **Open in a founding camp:** asking families for food does almost nothing (`docs/FIRST_YEAR.md`).
 - **Open in free towns' coin:** it gathers in the community's chest, striking takes none of the smith's time, and there are no merchants' loans.
 
 ## Next, unless the owner says otherwise

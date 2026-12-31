@@ -74,7 +74,7 @@ The harder question is the first line of this page: how to bring the rare choice
 - The scripted player answers at once and never tires. A person who leaves cards standing sees fewer new ones and more old ones.
 - A card that goes away and returns counts again, so the counts of cards that hang on a store or a season run high.
 - Sorting a card as "real" is a reading of its rules, not proof that players feel it. Where your play disagrees, your play is right.
-- Counted at `834aa4b`, before the simpler start (`feature/simple-start`), which holds many cards back early in a player's first town. It changes the first year or so, not what comes after.
+- Counted at `834aa4b`, before the simpler start (`docs/TOWN_UI.md`), which holds many cards back early in a player's first town. It changes the first year or so, not what comes after.
 - To count again: `tests/sim/campaign.gd` with `--cards` (`docs/TESTING.md`).
 
 ## Where the design questions come from

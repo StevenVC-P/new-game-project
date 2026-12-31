@@ -15,7 +15,9 @@ static func get_blocks(city: City) -> Array:
 		return SisterTowns.get_blocks(city) + WagonTrain.get_blocks(city) + TownOrders.get_blocks(city) + TownMasters.get_blocks(city)
 	var free: bool = FreeCoin.is_on(city)
 	var blocks: Array = SisterTowns.get_blocks(city)
-	if free:
+	if free and not GrowingMenus.is_open(city, GrowingMenus.MONEY):
+		pass
+	elif free:
 		blocks.append(FreeCoin.get_card(city))
 		if FreeCoin.is_struck_here(city):
 			blocks.append_array([FreeCoin.get_striking_card(city), NationMint.get_card(city)])

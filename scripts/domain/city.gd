@@ -139,6 +139,8 @@ var hired: Dictionary = {}
 var charter: Dictionary = {}
 # What the first-year guide has shown and been told (FirstYearGuide): empty in a town that has none. Nothing in the town reads it.
 var guide: Dictionary = {}
+# Which parts of the panel have opened in a new player's town (GrowingMenus): empty where all of them are. Nothing in the town reads it.
+var menus: Dictionary = {}
 # The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
 var record: Dictionary = {}
 # Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.
@@ -1274,6 +1276,7 @@ func meet_neighbours() -> void:
 func keep_records() -> void:
 	settlement.advance_day()
 	TownCharter.advance_day(self)
+	GrowingMenus.advance_day(self)
 	FirstYearGuide.advance_day(self)
 	TownRecord.advance_day(self)
 	ChoiceEchoes.advance_day(self)

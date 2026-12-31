@@ -257,6 +257,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/hired_hands_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_charter_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_year_guide_validation.gd
+# What of the panel has opened (GrowingMenus): tests/growing_menus_validation.gd. What a new town puts before its player, day by
+# day, and what a first morning's choice is worth: tests/sim/opening_load.gd (--world-seed=, days=, first=, load=)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_evening_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd

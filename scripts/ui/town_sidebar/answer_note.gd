@@ -36,6 +36,8 @@ static func describe(city: City, action: Dictionary, pressed: String) -> String:
 		"give_wood":
 			var warmed: Household = city.get_household_by_id(int(action["household"]))
 			return "" if warmed == null else "Given: %s now has %d wood of its own, and the community's store %d." % [city.get_household_label(warmed.id), TownLedger.get_share(warmed, "wood"), TownLedger.get_community(city, "wood")]
+		"menus":
+			return "Every page is open now."
 		"council_done":
 			return "The council goes home. The town keeps the course it was on until the next one."
 	return "" if pressed == "" else "You chose: \"%s\"" % pressed

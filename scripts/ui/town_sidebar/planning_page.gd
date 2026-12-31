@@ -51,9 +51,12 @@ static func build(context: Dictionary) -> Array:
 		var in_hand: bool = placing and tool == designation
 		var is_folded: bool = city.influence.enabled and SELDOM.has(designation) and not in_hand
 		(seldom if is_folded else blocks).append(get_designation_card(city, designation, in_hand))
-	if not seldom.is_empty():
+	# What a camp has no use for yet waits (GrowingMenus); a mark in the player's hand never does.
+	var has_works: bool = GrowingMenus.is_open(city, GrowingMenus.WORKS)
+	if not seldom.is_empty() and has_works:
 		blocks.append({"kind": "expander", "id": "planning_more_land", "title": "More ways to mark land (%d)" % seldom.size(), "blocks": seldom})
-	blocks.append_array(CommonWoods.get_blocks(city))
+	if has_works:
+		blocks.append_array(CommonWoods.get_blocks(city))
 	if TownCommissions.is_on(city):
 		blocks.append_array(get_commission_blocks(city))
 	if city.influence.enabled:
