@@ -128,7 +128,9 @@ func speak_for(city: City, ask: Dictionary) -> Dictionary:
 		text = "Your stake is %s. " % ask["refused"]
 	if (ask["tile"] as Vector2i).x < 0:
 		return {"title": "%s: where can we build %s?" % [label, FoundingStakes.name_type(ask)], "text": text + "They have found nowhere themselves. Stake a place for them.", "household": int(ask["household"]), "buttons": []}
-	text += "They like the lit spot%s. In %d day%s they build there anyway." % [": " + str(ask["why"]) if str(ask["why"]) != "" else "", days, "" if days == 1 else "s"]
+	# One reason is enough here; the family's page has the rest.
+	var why: String = str(ask["why"]).get_slice(" and ", 0).get_slice(", ", 0)
+	text += "They like the lit spot%s. In %d day%s they build there." % [": " + why if why != "" else "", days, "" if days == 1 else "s"]
 	var buttons: Array = [{"text": "Here is fine", "do": "agree", "household": int(ask["household"]), "home": bool(ask["home"])}, {"text": "Elsewhere…", "kind": get_ask_kind(ask)}]
 	if waiting > 1:
 		buttons.append({"text": "Fine for all %d" % waiting, "do": "agree_all"})

@@ -3381,7 +3381,7 @@ const STAKE_ASK_DAYS: int = 6
 const STAKE_ASK_DAYS_HEADSTRONG: int = 4
 # Quarrels over ground (GroundQuarrels): the first day one may come, how long one waits for an answer, the rest after one,
 # the most in a year, how long what happened is news enough to quarrel over, and how far an answer moves the town's way. The
-# food that makes ground good or pays for it; trust when it goes a family's way or is paid for, when it goes hard against
+# food that makes ground good or pays for it, and what a family keeps back while it owes some; trust when it goes a family's way or is paid for, when it goes hard against
 # one, and among onlookers. A giver found: how far off, and how many days more. What a founders' quarrel weighs between
 # their lines for good, beside QUARREL_TRADE and the others.
 const GROUND_QUARREL_FROM: int = 10
@@ -3391,6 +3391,7 @@ const GROUND_QUARRELS_A_YEAR: int = 2
 const GROUND_QUARREL_NEWS: int = 30
 const PLAN_WAY_QUARREL: float = 0.1
 const GROUND_FOOD: int = 20
+const GROUND_FOOD_KEPT: int = 10
 const GROUND_TRUST: float = 0.5
 const GROUND_TRUST_HARD: float = 1.0
 const GROUND_TRUST_OTHERS: float = 0.2

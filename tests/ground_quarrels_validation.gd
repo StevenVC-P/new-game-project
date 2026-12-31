@@ -94,8 +94,24 @@ func test_unasked() -> void:
 			"down":
 				_check(city.construction.get_home_project_for(household.id) == null and city.resources["wood"] == wood + 3 and trust(household) < before, "taken down, half its timber comes back, and it minds")
 			"pay":
-				_check(TownLedger.get_share(household, "food") == 40 - EconomyBalance.GROUND_FOOD and has_home_at(city, household, Vector2i(22, 16)), "paid for, it stays")
+				_check(TownLedger.get_share(household, "food") == 40 - EconomyBalance.GROUND_FOOD and (city.founding["owed"] as Dictionary).is_empty() and has_home_at(city, household, Vector2i(22, 16)), "paid for, it stays")
 		_check(GroundQuarrels.was_told(city, household) == (how != "stand"), "and it asks next time only if it was told to")
+	var poor: City = make_town(WhoPlans.PLAYER)
+	var debtor: Household = open_unasked(poor)
+	TownLedger.set_share(debtor, "food", 0)
+	GroundQuarrels.answer(poor, "pay")
+	_check(int(poor.founding["owed"][debtor.id]) == EconomyBalance.GROUND_FOOD, "one with nothing owes it")
+	TownLedger.set_share(debtor, "food", EconomyBalance.GROUND_FOOD_KEPT + 5)
+	GroundQuarrels.advance_day(poor)
+	_check(int(poor.founding["owed"][debtor.id]) == EconomyBalance.GROUND_FOOD - 5 and TownLedger.get_share(debtor, "food") == EconomyBalance.GROUND_FOOD_KEPT, "and pays as it can")
+	var late: City = make_town(WhoPlans.PLAYER)
+	late.construction.day = 1
+	var early: Household = open_unasked(late)
+	_check(GroundQuarrels.get_open(late).is_empty(), "nothing comes in the first week")
+	late.construction.day = 12
+	late.construction.projects.erase(late.construction.get_home_project_for(early.id))
+	GroundQuarrels.advance_day(late)
+	_check(GroundQuarrels.get_open(late).is_empty(), "and what already stands is let stand unasked")
 	var built: City = make_town(WhoPlans.PLAYER)
 	var settled: Household = open_unasked(built)
 	built.construction.projects.erase(built.construction.get_home_project_for(settled.id))

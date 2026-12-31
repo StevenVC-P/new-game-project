@@ -619,9 +619,12 @@ func draw_asked_spots(city: City) -> void:
 		if (asks[i]["tile"] as Vector2i).x < 0:
 			continue
 		var rect: Rect2 = TownMapStyle.tile_rect(asks[i]["tile"], city.construction.get_size(asks[i]["type"]))
-		var strong: float = 1.0 if i == 0 else 0.45
-		draw_rect(rect.grow(px(3.0 + 3.0 * beat) * strong), RegionMapLayer.faded(COLOR_ASKED, (0.25 + 0.2 * beat) * strong))
-		draw_rect(rect.grow(px(2.0)), RegionMapLayer.faded(COLOR_ASKED, 0.95 * strong), false, px(2.5))
+		# Only the ground of the family speaking under the map is lit; the others' is a faint outline.
+		if i > 0:
+			draw_rect(rect.grow(px(1.0)), RegionMapLayer.faded(COLOR_ASKED, 0.4), false, px(1.5))
+			continue
+		draw_rect(rect.grow(px(3.0 + 3.0 * beat)), RegionMapLayer.faded(COLOR_ASKED, 0.25 + 0.2 * beat))
+		draw_rect(rect.grow(px(2.0)), RegionMapLayer.faded(COLOR_ASKED, 0.95), false, px(2.5))
 
 # The selected building site or plot.
 func draw_site_selection(city: City) -> void:

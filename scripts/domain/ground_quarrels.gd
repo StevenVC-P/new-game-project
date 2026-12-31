@@ -17,7 +17,7 @@ extends RefCounted
 # In City.founding: "quarrel" (the open one: {"kind", "day", "a", "b" (household ids), ...}), "settled" [{"kind", "how",
 # "day"}], "loose" (how many times building without leave was let stand: every family waits a day less for each), "told"
 # (families that were made to pay or pull down, who wait like anyone), "promised" (families that build their next where they
-# like), "bad_ground" [{"a", "b" (lines), "over"}] and "news" {"day", "text"}.
+# like), "owed" {family: food still owed to the common store}, "bad_ground" [{"a", "b" (lines), "over"}] and "news" {"day", "text"}.
 
 const PART: String = "ground_quarrels"
 const ACTION: String = "ground_quarrel"
@@ -71,6 +71,7 @@ static func get_days_left(city: City) -> int:
 static func advance_day(city: City) -> void:
 	if not WhoPlans.is_on(city):
 		return
+	collect(city)
 	var quarrel: Dictionary = get_open(city)
 	if not quarrel.is_empty():
 		if not is_live(city, quarrel):
@@ -87,6 +88,19 @@ static func advance_day(city: City) -> void:
 	found = find_poorer(city)
 	if not found.is_empty():
 		open(city, POORER, found)
+
+# What families owe the common store for ground they took, paid as they have food to spare.
+static func collect(city: City) -> void:
+	var owed: Dictionary = city.founding.get("owed", {})
+	for id: int in owed.keys():
+		var household: Household = city.get_household_by_id(id)
+		var held: int = 0 if household == null else TownLedger.get_share(household, "food")
+		var paid: int = clampi(held - EconomyBalance.GROUND_FOOD_KEPT, 0, int(owed[id]))
+		if paid > 0:
+			TownLedger.set_share(household, "food", held - paid)
+			owed[id] = int(owed[id]) - paid
+		if household == null or int(owed[id]) <= 0:
+			owed.erase(id)
 
 # Both families are still here, and what they quarrel over still stands to be settled.
 static func is_live(city: City, quarrel: Dictionary) -> bool:
@@ -109,13 +123,13 @@ static func drop(city: City) -> void:
 		city.logistics.mark_layout_changed()
 	city.founding.erase("quarrel")
 
-# The last to build without leave, while it is news.
+# The last to build without leave, while it is still building: a thing that stands can only be let stand.
 static func find_unasked(city: City) -> Dictionary:
 	var records: Array = city.founding.get("unasked", [])
 	for i in range(records.size() - 1, -1, -1):
 		var record: Dictionary = records[i]
-		if city.construction.day - int(record["day"]) > EconomyBalance.GROUND_QUARREL_NEWS or city.get_household_by_id(int(record["household"])) == null:
-			break
+		if city.construction.get_project(int(record["project"])) == null or city.get_household_by_id(int(record["household"])) == null:
+			continue
 		records.remove_at(i)
 		return {"a": int(record["household"]), "b": -1, "tile": record["tile"], "size": record["size"], "home": record["home"], "type": record["type"], "project": record["project"], "had_stake": record["had_stake"]}
 	return {}
@@ -254,8 +268,6 @@ static func can_answer(city: City, quarrel: Dictionary, how: String) -> bool:
 		# A thing that stands can't be taken down.
 		"down":
 			return city.construction.get_project(int(quarrel["project"])) != null
-		"pay":
-			return TownLedger.get_share(city.get_household_by_id(int(quarrel["a"])), "food") >= EconomyBalance.GROUND_FOOD
 		"good":
 			return can_pay(city)
 	return true
@@ -332,10 +344,11 @@ static func settle(city: City, quarrel: Dictionary, how: String, a: Household, b
 			HouseholdMemory.remember(city, a, "pulled_down", "What we built was pulled down on the leaders' word", null, 2.0, [] as Array[String])
 			return "What %s built without leave was pulled down" % name
 		"pay":
-			TownLedger.set_share(a, "food", TownLedger.get_share(a, "food") - EconomyBalance.GROUND_FOOD)
+			(city.founding.get_or_add("owed", {}) as Dictionary)[a.id] = EconomyBalance.GROUND_FOOD
+			collect(city)
 			(city.founding.get_or_add("told", []) as Array).append(a.id)
 			social.adjust_trust(a, -EconomyBalance.GROUND_TRUST, "paid for building without leave")
-			return "%s built without leave, and paid the common store for it" % name
+			return "%s built without leave, and owes the common store for it" % name
 		"good":
 			give_food(city, a)
 			social.adjust_trust(a, EconomyBalance.GROUND_TRUST, "its poor ground made good")
@@ -424,7 +437,7 @@ static func choose(city: City, beliefs: Dictionary) -> String:
 
 # --- For the player -----------------------------------------------------------------------------------------------
 
-const LABELS: Dictionary = {"stand": "Let it stand", "down": "Have it taken down", "pay": "Let it stay, for %d food", "good": "Make it good: %d food", "promise": "Promise them the next choice",
+const LABELS: Dictionary = {"stand": "Let it stand", "down": "Have it taken down", "pay": "Let it stay, for %d food owed", "good": "Make it good: %d food", "promise": "Promise them the next choice",
 	"plan": "The plan stands", "first": "First come", "need": "Greater need", "leave": "Leave it to them", "take": "Take it, and pay %d food", "ask": "Ask for a giver", "without": "Do without"}
 
 static func get_cards(city: City) -> Array:
@@ -481,7 +494,7 @@ static func describe_price(city: City, quarrel: Dictionary, how: String, a: Hous
 		"down":
 			price = "Half the timber is lost. They won't forget it."
 		"pay":
-			price = "To the common store. They ask next time."
+			price = "Paid when they can. They ask next time."
 		"good":
 			price = "From the common store."
 		"promise":
