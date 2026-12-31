@@ -88,6 +88,10 @@ var keep_path: String = ""
 var keep_at: PackedStringArray = []
 var from_path: String = ""
 var planner: String = ""
+# --perils: what would threaten the first town, and why (Perils, which only watches), printed as it is and in words.
+var watch_perils: bool = false
+# The months outside winter when the country was hungry, and when it wasn't.
+var hungry_months: Array[int] = [0, 0]
 
 func _init() -> void:
 	call_deferred("run")
@@ -120,6 +124,7 @@ func run() -> void:
 			"--from": from_path = value
 			"--tie": tie = value
 			"--planner": planner = value
+			"--perils": watch_perils = true
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
 		if not Playstyles.WITHOUT.has(lever):
@@ -216,6 +221,8 @@ func settle_in(world_seed: int) -> bool:
 			Playstyles.found(town, get_style(town))
 		if planner != "":
 			StandInPlanner.begin(town, planner)
+		if watch_perils:
+			Perils.turn_on(town, main.world_map_data.world_seed, TroubledCountry.read(main.world_map_data, main.regional_terrain.tile_center_to_world(town.global_site), town.site_profile.climate, town.global_site))
 		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation["name"]) if NationCoin.has_crown(town) else "", "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
 		return true
 	return false
@@ -259,6 +266,7 @@ func get_style(town: City, day: int = 0) -> Dictionary:
 # --- Living it -----------------------------------------------------------------------------------------------------------
 
 func live(world_seed: int) -> void:
+	hungry_months = [0, 0]
 	var picker: RandomNumberGenerator = RandomNumberGenerator.new()
 	picker.seed = hash(["settlers", world_seed])
 	var season: String = str(main.world_calendar.get_current_season())
@@ -305,6 +313,8 @@ func live(world_seed: int) -> void:
 			cards_this_season = 0
 			pauses_this_season = 0
 			acts_this_season = 0
+		if watch_perils and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and towns[0].get_season_index() != TownWeather.WINTER:
+			hungry_months[0 if float(towns[0].perils["want"]) >= 0.5 else 1] += 1
 		if watch_work and day % Calendar.DAYS_PER_MONTH == 0 and not towns.is_empty() and not towns[0].households.is_empty():
 			report_work(towns[0], day)
 		if day % Calendar.DAYS_PER_MONTH == Calendar.DAYS_PER_MONTH - 2:
@@ -435,6 +445,12 @@ func report(year: int, world_seed: int) -> void:
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
 	if planner != "" and not get_towns().is_empty():
 		print("[CAMP] PLAN %s" % JSON.stringify({"seed": world_seed, "year": year, "planner": planner, "hungry": line["hungry"]}.merged(StandInPlanner.report(get_towns()[0]))))
+	if watch_perils and not get_towns().is_empty():
+		var watched: City = get_towns()[0]
+		var past: Array = (watched.perils["log"] as Array).filter(func(entry: Dictionary) -> bool: return int(entry["season"]) / 4 == year - 1)
+		print("[CAMP] PERIL %s" % JSON.stringify({"seed": world_seed, "year": year, "planner": planner, "people": watched.get_total_population(), "worth": roundi(Perils.get_worth(watched)), "way": Perils.get_way(watched), "months": hungry_months, "want": snappedf(float(watched.perils["want"]), 0.01), "roads": snappedf(float(watched.perils["roads"]), 0.1), "land": watched.perils["land"], "raids_now": watched.defense.raids, "weather_now": watched.weather.get("bad", []), "log": past}))
+		for entry: Dictionary in past:
+			print("[PERIL] %s, year %d, %s, day %d. %s" % [watched.name, year, Perils.SEASONS[int(entry["season"]) % 4], int(entry["day"]), Perils.tell(entry)])
 	# What the first town sold far off this year, and what came of it (TradeWake).
 	if not get_towns().is_empty() and TradeWake.is_on(get_towns()[0]):
 		var first: City = get_towns()[0]

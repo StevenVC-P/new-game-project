@@ -3436,3 +3436,55 @@ const MARK_MOVE_FREE: float = 5.0
 const MARK_MOVE_PAID: float = 14.0
 const MARK_MOVE_FOOD: int = 10
 const MARK_TRUST: float = 0.3
+
+# --- Perils (TroubledCountry, Perils; docs/PERILS.md) ---
+# How lawless a country is, 0 to 1: a crown's own land, land two crowns dispute, land nobody holds; and what adds to it.
+const PERIL_LAW: Dictionary = {"crown": 0.1, "contested": 0.6, "unclaimed": 0.5, "border": 0.2, "lonely": 0.15, "hides": 0.15}
+# A watch post kept in the town takes this part of the lawlessness round it away.
+const PERIL_WATCH: float = 0.15
+# The years' runs (-1 to 1): how long a wave of like years is, and how much of a year it settles.
+const PERIL_WAVE_YEARS: Vector2 = Vector2(6.0, 13.0)
+const PERIL_WAVE: float = 0.5
+# Where a run becomes a season out of the ordinary. The rain's bounds move with how wet the land is.
+const PERIL_RAIN_AT: float = 0.62
+const PERIL_LAND_TELLS: float = 0.8
+const PERIL_KIND_RAIN: float = 0.2
+const PERIL_COLD_AT: float = 0.5
+const PERIL_WARM_SPARES: float = 0.8
+const PERIL_FROST_AT: float = 0.6
+const PERIL_FLOOD_AT: float = 0.7
+const PERIL_STORMS_AT: float = 0.5
+const PERIL_COAST_STORMS: float = 0.4
+const PERIL_KIND_AT: float = 0.35
+# In a drought, the odds in 100 that wooded country burns.
+const PERIL_SPARK: int = 35
+# What each season adds to the country's hunger, or takes from it, and what a fire adds. It is never under 0 or over the most.
+const PERIL_WANT: Dictionary = {"drought": 0.6, "wet_summer": 0.45, "storms": 0.4, "late_frost": 0.3, "flood": 0.4, "hard_winter": 0.35, "fair": -0.1, "kind_summer": -0.45, "golden_autumn": -0.25, "early_spring": -0.2, "mild_winter": -0.15}
+const PERIL_FIRE_WANT: float = 0.15
+const PERIL_WANT_MOST: float = 2.0
+# Men who take to the roads each month: for each part of lawlessness, of hunger, of hunger or a sack in the towns near by, and
+# where the nation is at war; and for the town's own riches, which draw robbers in good years too, up to so much of their draw.
+# And the part who go home or move on.
+const PERIL_ROADS: Dictionary = {"law": 0.35, "want": 0.8, "near": 0.4, "war": 0.5, "riches": 0.45}
+const PERIL_RICHES_MOST: float = 2.0
+const PERIL_GO_HOME: float = 0.1
+# How many must be on the roads for a band to gather, what part of them it takes, and the fewest it holds together with.
+const PERIL_GATHERS: float = 5.0
+const PERIL_TAKES: float = 0.7
+const PERIL_BAND_LEAST: int = 3
+# The part of those on the roads who join a band each month it holds together, and the most it grows to.
+const PERIL_JOINS: float = 0.5
+const PERIL_BAND_MOST: int = 14
+# How long a band is heard of before it moves on anyone, and before it comes once it has chosen.
+const PERIL_HEARD_DAYS: int = 30
+# What a town's stores draw: their worth in grain against this, by how open the way to it is.
+const PERIL_STORE: float = 8000.0
+const PERIL_WAY: Dictionary = {"crossroads": 1.0, "road": 0.8, "river": 0.6}
+const PERIL_NO_WAY: float = 0.4
+# Stores that draw less than this aren't worth a band's trouble. What else there is to rob: always something, and more for each
+# town near by. A guard is worth this much of the draw for each man it matches.
+const PERIL_LURE_LEAST: float = 0.15
+const PERIL_ELSEWHERE: float = 0.8
+const PERIL_ELSEWHERE_TOWN: float = 0.1
+# The part of a band that drifts off each month it finds no prey in the player's town.
+const PERIL_BAND_FADES: float = 0.25
