@@ -4,6 +4,8 @@
 
 **2026-12-29:** what this direction says about who builds and who decides still holds. What comes next, and why, is `docs/FAMILY_TO_WORLD.md`; the order is in `docs/MASTER_ROADMAP.md`.
 
+**2026-12-30:** the owner wants the player to have the opportunity to build the town in a slower opening, unless they choose to be hands off. So "the player never places a building" no longer holds for the founding years: the player may choose the ground, and families still choose their work, build and own (`docs/BUILD_THE_TOWN.md`, not built yet).
+
 ## The direction in the owner's words
 
 "We don't build buildings, the people do. We want to make decisions on culture, markets, and military. We want to expand the economy and give it a sense of real production lines, growing these towns into cities, and expanding the town map as cities develop."

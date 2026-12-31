@@ -49,7 +49,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 
 ## Next, unless the owner says otherwise
 
-1. **The cards** (`docs/DECISION_CARDS.md`): the fixes the owner picks from its list.
+1. **The cards, then the opening** (owner, 2026-12-30): fixes 1 to 4 of `docs/DECISION_CARDS.md`, then a slower opening in which the player lays out the town (`docs/BUILD_THE_TOWN.md`). Handed to an overnight session on `feature/build-the-town`; its orders are in `docs/sprint/briefs/BUILD1_overnight.md`.
 2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
 3. **FW6 and FW7:** strangers play, then the great city.
 4. **Kept for FW8,** because the rules will change before then:
