@@ -1,0 +1,215 @@
+extends SceneTree
+
+# The player builds the town and families take up what it built (FounderBuilds), docs/FOUNDER_BUILDS.md.
+
+const StakesTest = preload("res://tests/founding_stakes_validation.gd")
+
+var failures: int = 0
+
+func _init() -> void:
+	call_deferred("run_all")
+
+func run_all() -> void:
+	test_only_where_the_player_builds()
+	test_place_is_paid_for()
+	test_nobody_is_assigned()
+	test_taken_up()
+	test_terms()
+	test_bought()
+	test_moving_from_hand_work()
+	test_asking()
+	test_houses()
+	test_called_off()
+	test_handed_over()
+	test_said()
+	test_saved()
+	if failures > 0:
+		push_error("Founder builds validation failed: %d failure(s)" % failures)
+		quit(1)
+		return
+	print("Founder builds validation passed")
+	quit()
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(what)
+
+func make_town() -> City:
+	return StakesTest.make_town(WhoPlans.BUILDER)
+
+func live(city: City, days: int) -> void:
+	for i in range(days):
+		city.tick()
+
+func find_ground(city: City, kind: String) -> Vector2i:
+	for y in range(9, 28):
+		for x in range(13, 34):
+			if FounderBuilds.check(city, kind, Vector2i(x, y))["is_valid"] == true:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func put(city: City, kind: String) -> ConstructionProject:
+	return FounderBuilds.put(city, kind, find_ground(city, kind))
+
+# A farm of the town's, standing, with a family at work in it on these terms.
+func make_place(city: City, terms: String, household: Household) -> Building:
+	FounderBuilds.set_terms(city, terms)
+	var building: Building = Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3))
+	city.add_building(building, null)
+	(city.founding.get_or_add("places", []) as Array).append({"project": -1, "building": building.id, "day": city.construction.day, "household": -1, "terms": "", "since": -1})
+	FounderBuilds.take(city, household, {"building": building, "type": building.type, "tile": building.tile, "size": building.size})
+	return building
+
+func test_only_where_the_player_builds() -> void:
+	for planner: String in ["", WhoPlans.FAMILIES, WhoPlans.PLAYER]:
+		var city: City = StakesTest.make_town(planner)
+		_check(not FounderBuilds.is_on(city) and FounderBuilds.put(city, "farm", find_ground(city, "farm")) == null and FounderBuilds.get_places(city).is_empty(), "nothing is built where the player doesn't build (%s)" % planner)
+	var never: City = StakesTest.make_town("")
+	FounderBuilds.look(never)
+	FounderBuilds.advance_day(never)
+	_check(never.founding.is_empty() and WhoPlans.is_planned(make_town()), "and a town never asked stays so")
+
+func test_place_is_paid_for() -> void:
+	var city: City = make_town()
+	var wood: int = TownLedger.get_community(city, "wood")
+	var project: ConstructionProject = put(city, "farm")
+	_check(project != null and project.building_type == "farm" and city.construction.get_payer(project) == null, "a proper field goes up, and the community pays")
+	project.claimant_household_id = city.households[0].id
+	for i in range(40):
+		if city.construction.get_project(project.id) != null:
+			city.construction.advance_day()
+	_check(city.construction.get_project(project.id) == null and TownLedger.get_community(city, "wood") <= wood - 4, "from its wood")
+	_check(FounderBuilds.count(city)["built"] == 1 and int(FounderBuilds.get_places(city)[0]["building"]) >= 0, "and it is the town's")
+
+func test_nobody_is_assigned() -> void:
+	var city: City = make_town()
+	var building: Building = Building.new(-1, "quarry", Vector2i(20, 20), Vector2i(3, 3))
+	city.add_building(building, null)
+	_check(building.assigned_workers == 0 and city.find_auto_assignment_household(building) == null, "an empty workplace is given to no one")
+
+func test_taken_up() -> void:
+	var city: City = make_town()
+	var project: ConstructionProject = put(city, "farm")
+	live(city, 2)
+	_check(city.get_household_by_id(project.claimant_household_id) != null, "a family that wants the work takes the place up")
+	live(city, 40)
+	var place: Dictionary = FounderBuilds.get_places(city)[0]
+	var building: Building = city.buildings[int(place["building"])]
+	_check(building.assigned_household_id == int(place["household"]) and int(place["since"]) >= 0 and str(place["terms"]) == FounderBuilds.SHARE, "and works it when it stands, on the terms it came on")
+
+func test_terms() -> void:
+	var rate: float = 0.6
+	_check(FounderBuilds.get_rate_on(rate, FounderBuilds.FREE, 10) == 0.0 and is_equal_approx(FounderBuilds.get_rate_on(rate, FounderBuilds.FREE, 400), 0.75), "a year free, then the town's part")
+	_check(is_equal_approx(FounderBuilds.get_rate_on(rate, FounderBuilds.HEAVY, 0), 0.9) and FounderBuilds.get_rate_on(1.0, FounderBuilds.HEAVY, 0) == 1.0, "a heavy part is more, and never less than the compact")
+	var kept: Dictionary = {}
+	for terms: String in [FounderBuilds.FREE, FounderBuilds.SHARE, FounderBuilds.HEAVY]:
+		var city: City = make_town()
+		var household: Household = city.households[0]
+		var farm: Building = make_place(city, terms, household)
+		var before: int = TownLedger.get_share(household, "food")
+		TownCompact.deliver_output(city, farm, "food", 100, {})
+		kept[terms] = TownLedger.get_share(household, "food") - before
+		_check(TownTenure.get_first_owners(city, farm).is_empty(), "the town's place is the town's, whoever works it")
+		FounderBuilds.set_terms(city, FounderBuilds.HEAVY)
+		_check(str(FounderBuilds.get_place(city, farm)["terms"]) == terms, "new terms don't touch who is already there")
+	_check(kept["free"] > kept["share"] and kept["share"] > kept["heavy"] and kept["heavy"] > 0, "a family keeps more on gentler terms: %s" % kept)
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	household.value_strengths.clear()
+	make_place(city, FounderBuilds.HEAVY, household)
+	var trust: float = StakesTest.get_trust(household)
+	city.construction.day = 60
+	FounderBuilds.advance_day(city)
+	_check(StakesTest.get_trust(household) < trust, "and a heavy part wears on it")
+
+func test_bought() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	var farm: Building = make_place(city, FounderBuilds.BUY, household)
+	TownLedger.set_share(household, "food", 0)
+	city.construction.day = 60
+	FounderBuilds.advance_day(city)
+	_check(not FounderBuilds.get_place(city, farm).is_empty(), "one that can't pay goes on owing")
+	city.resources["food"] = 3000
+	TownLedger.set_share(household, "food", 1500)
+	FounderBuilds.advance_day(city)
+	_check(FounderBuilds.get_place(city, farm).is_empty() and TownLedger.get_share(household, "food") < 1500 and int(FounderBuilds.count(city)["bought"]) == 1, "one that can buys it, and owes the compact's part only")
+	_check(is_equal_approx(FounderBuilds.get_rate(city, farm, 0.6), 0.6), "from then on")
+
+func test_moving_from_hand_work() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	var garden: Building = Building.new(-1, "forager_garden", Vector2i(30, 20), Vector2i(3, 3))
+	city.add_building(garden, household)
+	_check(garden.assigned_household_id == household.id, "a family works by hand")
+	var farm: Building = Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3))
+	city.add_building(farm, null)
+	_check(FounderBuilds.consider_moving(city, household, garden) and farm.assigned_household_id == household.id and garden.assigned_workers == 0, "and moves to a proper field that stands empty")
+
+func test_asking() -> void:
+	var city: City = make_town()
+	live(city, 2)
+	var asks: Array = FoundingStakes.get_list(city, "asks").filter(func(ask: Dictionary) -> bool: return not ask["home"])
+	_check(not asks.is_empty(), "with nothing built, families ask for a place to work")
+	var asked: Dictionary = asks[0]
+	_check(FoundingStakes.get_days_left(city, asked) <= EconomyBalance.BUILDER_ASK_DAYS, "and wait so long")
+	var household: Household = city.get_household_by_id(int(asked["household"]))
+	FoundingStakes.act(city, {"do": "build", "household": household.id})
+	var place: Dictionary = FounderBuilds.get_places(city).back()
+	_check(int(place["household"]) == household.id and FoundingStakes.get_ask(city, household.id, false).is_empty(), "built for, it is theirs to work")
+	var silent: City = make_town()
+	live(silent, 60)
+	_check(silent.buildings.any(func(b: Building) -> bool: return b.type == "forager_garden" and b.assigned_household_id >= 0) and FounderBuilds.get_places(silent).is_empty(), "unanswered, those who must eat scratch a garden of their own")
+
+func test_houses() -> void:
+	var city: City = make_town()
+	live(city, 30)
+	for household: Household in city.households:
+		household.housing_status = Household.RESIDENCE_HOUSED
+	var project: ConstructionProject = put(city, FounderBuilds.HOME)
+	_check(project != null and project.is_home() and project.claimant_household_id < 0 and FounderBuilds.count_empty_houses(city) >= 1, "a house may be built for whoever comes next")
+
+func test_called_off() -> void:
+	var city: City = make_town()
+	var tile: Vector2i = find_ground(city, "farm")
+	FounderBuilds.put(city, "farm", tile)
+	_check(FoundingStakes.pull_up(city, tile) and city.construction.projects.is_empty() and FounderBuilds.get_places(city).is_empty() and FounderBuilds.check(city, "farm", tile)["is_valid"] == true, "what isn't begun can be called off, and its ground is free")
+
+func test_handed_over() -> void:
+	var city: City = make_town()
+	var farm: Building = make_place(city, FounderBuilds.SHARE, city.households[0])
+	_check(WhoPlans.hand_over(city) and not FounderBuilds.is_on(city) and not FounderBuilds.get_place(city, farm).is_empty(), "handed to the families, what the town built stays the town's")
+	city = StakesTest.make_town(WhoPlans.FAMILIES)
+	_check(WhoPlans.hand_over(city) and FounderBuilds.is_on(city), "and a player may take the building up")
+
+func test_said() -> void:
+	var city: City = make_town()
+	for terms: String in FounderBuilds.TERMS:
+		_check(FounderBuilds.describe_terms(city, terms) != "", "the terms are said")
+	_check(FounderBuilds.describe_cost(city, "farm").contains("4 wood"), "what a field costs is said: %s" % FounderBuilds.describe_cost(city, "farm"))
+	print("  " + FounderBuilds.describe_wants(city) + " " + FounderBuilds.describe_store(city))
+	print("  " + FounderBuilds.describe_cost(city, "farm") + " " + FounderBuilds.describe_takers(city, "farm"))
+	print("  " + FounderBuilds.describe_cost(city, "house") + " " + FounderBuilds.describe_takers(city, "house"))
+	var tile: Vector2i = find_ground(city, "farm")
+	FounderBuilds.put(city, "farm", tile)
+	print("  " + str(FounderBuilds.describe_site(city, tile)))
+	_check(not FounderBuilds.describe_site(city, tile).is_empty() and not WhoPlans.get_blocks(city).is_empty(), "and a site says who will work it")
+	var founding: Dictionary = city.founding.duplicate(true)
+	FounderBuilds.describe_wants(city)
+	FounderBuilds.count(city)
+	_check(city.founding == founding, "and looking changes nothing")
+
+func test_saved() -> void:
+	var city: City = make_town()
+	FounderBuilds.set_terms(city, FounderBuilds.FREE)
+	put(city, "farm")
+	put(city, "woodcutter")
+	live(city, 25)
+	FounderBuilds.set_terms(city, FounderBuilds.BUY)
+	put(city, "toolmaker")
+	put(city, FounderBuilds.HOME)
+	var copy: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	for each: City in [city, copy]:
+		live(each, 60)
+	_check(GameState.capture_city(copy) == GameState.capture_city(city), "a town being built lives on the same after a load")

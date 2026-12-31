@@ -1180,7 +1180,7 @@ func tick():
 # These touch nothing outside the town, so the player's towns live them side by side (DayRunner.add_abreast): a part may
 # not write to a static variable, another town or the world. What must goes in get_last_parts or the turn of the month.
 func get_day_parts() -> Array:
-	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), GroundQuarrels.advance_day.bind(self), GroundMarks.advance_day.bind(self), Bargains.advance_day.bind(self), WhoPlans.advance_day.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
+	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), GroundQuarrels.advance_day.bind(self), GroundMarks.advance_day.bind(self), Bargains.advance_day.bind(self), FounderBuilds.advance_day.bind(self), WhoPlans.advance_day.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
 		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
@@ -2223,6 +2223,9 @@ func auto_assign_workers():
 		update_worker_counts()
 
 func find_auto_assignment_household(building: Building) -> Household:
+	# Where the player builds, nobody is assigned: a family takes up what it wants (FounderBuilds.look).
+	if WhoPlans.is_built(self):
+		return null
 	var best_household: Household = null
 	var best_score: int = -9999
 

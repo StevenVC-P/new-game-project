@@ -408,6 +408,9 @@ func is_promised_to_workplace(household_id: int) -> bool:
 	return false
 
 func find_family_for_workplace(project: ConstructionProject) -> int:
+	# Where the player builds, a family takes it up if it wants it (FounderBuilds).
+	if project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER and WhoPlans.is_built(city):
+		return -1
 	var best: Household = null
 	var best_score: int = -9999
 	var probe: Building = Building.new(-1, project.building_type, project.tile, project.size)
@@ -421,6 +424,8 @@ func find_family_for_workplace(project: ConstructionProject) -> int:
 	return best.id if best != null else -1
 
 func find_family_needing_home(project: ConstructionProject) -> int:
+	if project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER and WhoPlans.is_built(city):
+		return FounderBuilds.find_resident(city, project)
 	var in_hut: int = -1
 	for household: Household in city.households:
 		if get_home_project_for(household.id) != null:
@@ -729,6 +734,7 @@ func complete(project: ConstructionProject) -> void:
 			if claimant != null and building.is_production_building() and claimant.assigned_workers > 0 and claimant.work_change_from < 0:
 				claimant = null
 			city.add_building(building, claimant)
+			FounderBuilds.on_built(city, project, building)
 	if project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD:
 		completed_by_households += 1
 	# A commissioned common work closes its commission (TownCommissions), before the builders' list

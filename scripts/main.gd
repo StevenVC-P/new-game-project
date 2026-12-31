@@ -1181,6 +1181,9 @@ func _input(event: InputEvent):
 		elif current_view == VIEW_CITY:
 			if build_strip.click(cities[selected_city_index], local_mouse_pos):
 				is_placing_building = false
+				if build_strip.wants_road:
+					build_strip.wants_road = false
+					select_building_type(TownConstruction.ROAD)
 				queue_redraw()
 			elif try_handle_build_menu_click(local_mouse_pos):
 				queue_redraw()

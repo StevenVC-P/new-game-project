@@ -272,7 +272,7 @@ func draw_planner_page(canvas: CanvasItem, area: Rect2, about: Dictionary) -> vo
 	begin(canvas, area, width + PADDING * 2.0, HEAD + 14.0 + 48.0 + tall + 16.0 + FOOT, "Who plans this town?", str(about.get("place", "")), "field")
 	var x: float = rect.position.x + PADDING
 	var y: float = rect.position.y + HEAD + 14.0
-	UiKit.write(canvas, UiKit.story_font(), "Families choose their own work, build with their own hands and own what they build, whichever you pick. What you settle now is whose word it is where things go. People grow used to it.", x, y, width, 16, UiKit.INK, 21.0)
+	UiKit.write(canvas, UiKit.story_font(), "Families choose their own work, whichever you pick. What you settle now is who builds the town, and so who owns its workshops. People grow used to it.", x, y, width, 16, UiKit.INK, 21.0)
 	y += 50.0
 	var wide: float = (width - 20.0) * 0.5
 	for i: int in range(WhoPlans.ORDER.size()):

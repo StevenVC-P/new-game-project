@@ -72,7 +72,8 @@ static func take_dues(city: City, building: Building, household: Household, good
 	var owners: Array = hold["owners"]
 	var part: float = 0.0
 	if owners.is_empty():
-		part = EconomyBalance.TENURE_TOWN_PART
+		# A place the player built has its own terms, already taken (FounderBuilds.get_rate).
+		part = EconomyBalance.TENURE_TOWN_PART if FounderBuilds.get_place(city, building).is_empty() else 0.0
 	elif not owners.has(household.id):
 		part = EconomyBalance.TENURE_RENT
 	else:
@@ -126,6 +127,8 @@ static func advance_month(city: City) -> void:
 
 # Whose a workshop is when it is new to the record: by the town's way, and by who paid for it.
 static func get_first_owners(city: City, building: Building) -> Array:
+	if not FounderBuilds.get_place(city, building).is_empty():
+		return []
 	for household: Household in city.households:
 		if TownLedger.get_funded_share(building.funded, household.id) > 0.5:
 			return [household.id]
@@ -203,7 +206,7 @@ static func sell(city: City, building: Building, seller: Household, buyer: House
 
 # Where each family is to have its own, the community sells what it holds to whoever will have it.
 static func sell_the_towns(city: City, building: Building) -> void:
-	if not get_owners(city, building).is_empty() or building.assigned_household_id < 0:
+	if not get_owners(city, building).is_empty() or building.assigned_household_id < 0 or not FounderBuilds.get_place(city, building).is_empty():
 		return
 	var price: int = get_price(building)
 	var buyer: Household = find_buyer(city, building, price, [])
@@ -242,6 +245,8 @@ static func sell_in_need(city: City, building: Building) -> void:
 
 # Partners who have come to hate each other part; then one neighbour a month may come in.
 static func join_hands(city: City, building: Building) -> void:
+	if not FounderBuilds.get_place(city, building).is_empty():
+		return
 	var owners: Array = get_owners(city, building)
 	if owners.is_empty():
 		var worker: Household = city.get_household_by_id(building.assigned_household_id)

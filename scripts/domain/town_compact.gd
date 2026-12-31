@@ -108,7 +108,7 @@ static func deliver_output(city: City, building: Building, good: String, made: i
 				own_inputs_worth += worth
 	var output_worth: float = float(made) * get_value(good)
 	var added: float = maxf(0.0, output_worth - inputs_worth)
-	var family_worth: float = own_inputs_worth + added * (1.0 - get_rate(city, good) * Bargains.get_rate_factor(city, household))
+	var family_worth: float = own_inputs_worth + added * (1.0 - FounderBuilds.get_rate(city, building, get_rate(city, good)) * Bargains.get_rate_factor(city, household))
 	var family_units: float = float(made) * family_worth / maxf(0.0001, maxf(output_worth, inputs_worth)) + building.share_carry
 	var whole: int = mini(made, int(floor(family_units)))
 	building.share_carry = family_units - float(whole)

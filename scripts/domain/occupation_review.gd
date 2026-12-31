@@ -398,6 +398,13 @@ static func change_work(city: City, household: Household, holding: Building, dec
 	var occupation: String = decision["activity"]
 	var activity: String = FamilyInitiative.get_activity(occupation)
 	var building_type: String = BuildingTiers.get_hand_work_type(occupation)
+	# Where the player builds, a place standing open for the work is where it goes.
+	var open: Dictionary = FounderBuilds.find_best(city, household, occupation) if FounderBuilds.is_on(city) else {}
+	if not open.is_empty():
+		FounderBuilds.take(city, household, open["open"], holding)
+		city.influence.work_changes += 1
+		set_review_note(city, household, "It is leaving its %s for the %s you built" % [FamilyInitiative.describe_type(holding.type, false), FamilyInitiative.describe_type(open["open"]["type"], false)])
+		return true
 	var site: Vector2i = decision["site"] if decision.has("site") else FamilyInitiative.choose_site(city, household, building_type)
 	# Where the player plans, a stake for the work that suits it is where it goes; it doesn't leave its old work to ask.
 	var staked: Dictionary = FoundingStakes.find_work_stake(city, household, building_type, site) if WhoPlans.is_planned(city) else {}

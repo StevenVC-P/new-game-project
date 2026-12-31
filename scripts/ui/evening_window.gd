@@ -152,7 +152,7 @@ func draw_sending(canvas: CanvasItem, city: City, body: Rect2) -> void:
 			return {"label": "Send", "text": "", "tone": FirstEvening.PLAIN}
 		return FirstEvening.answer_sending(household, str(sent[household.id])).merged({"text": ""}, true), true)
 	var said: Dictionary = FirstEvening.answer_sending(last, str(sent[last_sent])) if last != null else {}
-	draw_answer(canvas, Rect2(body.position.x, y, body.size.x, body.end.y - y), "\"%s\"" % said["text"] if last != null else "", (FirstEvening.AFTER_SENDING_PLANNED if WhoPlans.is_planned(city) else FirstEvening.AFTER_SENDING) if last != null else "Six founding families. Click one to send them." if city.households.size() == FirstEvening.MOST_FACES else "Click a family to send them.", last, city)
+	draw_answer(canvas, Rect2(body.position.x, y, body.size.x, body.end.y - y), "\"%s\"" % said["text"] if last != null else "", (FirstEvening.AFTER_SENDING_BUILT if WhoPlans.is_built(city) else FirstEvening.AFTER_SENDING_PLANNED if WhoPlans.is_planned(city) else FirstEvening.AFTER_SENDING) if last != null else "Six founding families. Click one to send them." if city.households.size() == FirstEvening.MOST_FACES else "Click a family to send them.", last, city)
 
 func draw_leading(canvas: CanvasItem, city: City, body: Rect2) -> void:
 	var y: float = draw_choices(canvas, body, FirstEvening.LEADS, priority, "priority")

@@ -3423,6 +3423,30 @@ const BARGAIN_WEIGHT: float = 20.0
 const BARGAIN_KEPT_TRUST: float = 0.25
 const BARGAIN_BROKEN_TRUST: float = 1.5
 const BARGAIN_BROKEN_TRUST_OTHERS: float = 0.2
+# The player builds (FounderBuilds, docs/FOUNDER_BUILDS.md): what a proper place is worth to a family over hand work, and how much more
+# where it does the same work by hand already; how much of
+# its first wish it gives up for one that stands ready; what a tile of walk weighs; how it takes each of the terms, and which
+# beliefs move that; the town's part and the heavy part over what the compact asks, and the most it may come to; how long a
+# first year is free; what a heavy part wears away in a month and buying one's place mends; and how long a family asks for a
+# place before it makes do: for work that feeds, for the self-governing, and for the rest.
+const BUILDER_PROPER: float = 1.5
+const BUILDER_SAME_TRADE: float = 2.5
+const BUILDER_GIVES: float = 3.0
+const BUILDER_FAR: float = 0.05
+const BUILDER_TERMS_WELCOME: Dictionary = {"free": 1.5, "share": 0.0, "heavy": -1.5, "buy": 0.5}
+const BUILDER_TERMS_LEANS: Dictionary = {
+	"heavy": {"common_stores": 0.6, "sharing": 0.4, "communal_labor": 0.4, "deferential": 0.4, "private_holdings": -0.4, "self_governing": -0.4},
+	"buy": {"private_holdings": 0.5, "acquisitive": 0.5, "landholding": 0.5, "self_reliant": 0.3, "common_stores": -0.4, "egalitarian": -0.2},
+}
+const BUILDER_PART: float = 0.15
+const BUILDER_HEAVY_PART: float = 0.3
+const BUILDER_MOST: float = 0.95
+const BUILDER_FREE_DAYS: int = 360
+const BUILDER_HEAVY_WEARS: float = 0.1
+const BUILDER_BOUGHT_TRUST: float = 0.3
+const BUILDER_ASK_DAYS_FOOD: int = 3
+const BUILDER_ASK_DAYS_HEADSTRONG: int = 6
+const BUILDER_ASK_DAYS: int = 20
 # Marks before building where families plan (GroundMarks): how long one stands, the most at once, the first day; the food
 # that has neighbours raise it and the part of the work left; how many tiles nearer a move must bring it to be worth asking,
 # how much worse ground it moves to for nothing and for food; and trust.

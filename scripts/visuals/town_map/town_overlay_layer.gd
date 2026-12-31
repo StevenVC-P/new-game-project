@@ -599,6 +599,12 @@ func draw_stakes(city: City) -> void:
 			TownConstructionPainter.plot(self, rect, false)
 			draw_stake_sign(rect, str(record["work"]))
 
+	# A workplace the town built, and no one works.
+	if FounderBuilds.is_on(city):
+		for open: Dictionary in FounderBuilds.get_open(city):
+			if open.has("building") and not BuildingTiers.is_tier0(open["type"]):
+				draw_rect(TownMapStyle.tile_rect(open["tile"], open["size"]).grow(px(1.5)), RegionMapLayer.faded(COLOR_QUARREL, 0.7), false, px(2.0))
+
 func draw_stake_sign(rect: Rect2, kind: String) -> void:
 	# No larger than on a home's ground, however wide the work.
 	var side: float = minf(minf(rect.size.x, rect.size.y), TownMapStyle.tile_rect(Vector2i.ZERO, Vector2i.ONE).size.x) * 0.8

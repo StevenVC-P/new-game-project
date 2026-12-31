@@ -1,0 +1,437 @@
+class_name FounderBuilds
+extends RefCounted
+
+# The player builds the town (docs/FOUNDER_BUILDS.md; owner, 2026-12-31): workplaces and houses go up where they are placed,
+# paid from the community's store, and the town owns them. Nobody is assigned. A family without work, or working by hand,
+# takes a place up if it wants that work on the terms offered, and keeps those terms while it works there. One with no place
+# to suit it asks for one (FoundingStakes' asks), and in the end makes do on its own ground.
+#
+# In City.founding, where the planner is WhoPlans.BUILDER: "terms" (offered from now on) and "places" [{"project" (while it is
+# built, else -1), "building" (-1 till it stands), "day", "household" and "terms" (who took it up, and on what), "since" (the
+# day it began to work there, -1 before)}].
+
+const HOME: String = "house"
+const ROAD: String = "road"
+const FREE: String = "free"
+const SHARE: String = "share"
+const HEAVY: String = "heavy"
+const BUY: String = "buy"
+const TERMS: Array[String] = [FREE, SHARE, HEAVY, BUY]
+const TERMS_NAMES: Dictionary = {FREE: "First year free", SHARE: "The town's part", HEAVY: "A heavy part", BUY: "Theirs to buy"}
+
+static func is_on(city: City) -> bool:
+	return WhoPlans.is_built(city)
+
+static func get_places(city: City) -> Array:
+	return city.founding.get("places", [])
+
+static func get_terms(city: City) -> String:
+	return str(city.founding.get("terms", SHARE))
+
+static func set_terms(city: City, terms: String) -> void:
+	if TERMS.has(terms):
+		city.founding["terms"] = terms
+
+# The town's own place behind a building, {} for one a family built or bought.
+static func get_place(city: City, building: Building) -> Dictionary:
+	if building == null or building.id < 0:
+		return {}
+	for place: Dictionary in get_places(city):
+		if int(place["building"]) == building.id:
+			return place
+	return {}
+
+static func get_place_of(city: City, project: ConstructionProject) -> Dictionary:
+	for place: Dictionary in get_places(city):
+		if int(place["project"]) == project.id:
+			return place
+	return {}
+
+# --- Building ----------------------------------------------------------------------------------------------------
+
+static func get_cost(city: City, kind: String) -> Dictionary:
+	return LineNeeds.add_to_cost(city, kind, EconomyBalance.get_build_cost(kind, city.influence.build_material)) if kind != HOME else EconomyBalance.get_build_cost(kind, city.influence.build_material)
+
+static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
+	if kind == HOME:
+		return city.construction.validate(HOME, tile)
+	var needs: Array = LineNeeds.get_options(kind)
+	if LineNeeds.is_locked(city, needs):
+		return {"is_valid": false, "message": "It takes %s, which the town can't get yet" % LineNeeds.describe(needs)}
+	return city.construction.placement.validate(city, city.local_map, kind, tile, false)
+
+# What is placed waits for its materials, so more can be ordered than the store holds today.
+static func put(city: City, kind: String, tile: Vector2i) -> ConstructionProject:
+	if not is_on(city) or check(city, kind, tile)["is_valid"] != true:
+		return null
+	if kind != HOME:
+		for each: Vector2i in TownLogistics.footprint(tile, city.construction.get_size(kind)):
+			HomeSites.mark(city, each, each, HomeSites.LAND_NONE)
+	var project: ConstructionProject = city.construction.request_building(kind, tile)
+	if project == null:
+		return null
+	if kind != HOME:
+		project.materials_needed = get_cost(city, kind)
+		(city.founding.get_or_add("places", []) as Array).append({"project": project.id, "building": -1, "day": city.construction.day, "household": -1, "terms": "", "since": -1})
+		WhoPlans.note_site(city, true)
+		look(city)
+	else:
+		city.construction.assign_claimants()
+	return project
+
+# The site on a tile that nothing has gone into yet, and can still be called off.
+static func get_unbegun(city: City, tile: Vector2i) -> ConstructionProject:
+	var project: ConstructionProject = city.construction.get_project_at_tile(tile)
+	if project == null or project.requested_by != ConstructionProject.REQUESTED_BY_PLAYER or project.kind != ConstructionProject.KIND_BUILDING or project.work_done > 0.0 or not project.materials_delivered.is_empty():
+		return null
+	return project
+
+static func call_off(city: City, project: ConstructionProject) -> void:
+	get_places(city).erase(get_place_of(city, project))
+	city.construction.cancel(project.id)
+
+# TownConstruction.complete: the site is a workplace now, with whoever took it up already in it.
+static func on_built(city: City, project: ConstructionProject, building: Building) -> void:
+	var place: Dictionary = get_place_of(city, project) if not get_places(city).is_empty() else {}
+	if place.is_empty():
+		return
+	place["project"] = -1
+	place["building"] = building.id
+	if building.assigned_household_id >= 0 and building.assigned_household_id == int(place["household"]):
+		place["since"] = city.construction.day
+
+# --- Taking a place up -------------------------------------------------------------------------------------------
+
+# [{"type", "tile", "size", "building" or "project"}]: every workplace standing empty, and those going up for no one yet.
+static func get_open(city: City) -> Array:
+	var open: Array = []
+	for building: Building in city.buildings:
+		if building.is_production_building() and building.assigned_workers <= 0 and FamilyInitiative.get_activity(building.type) != "":
+			open.append({"type": building.type, "tile": building.tile, "size": building.size, "building": building})
+	for place: Dictionary in get_places(city):
+		if int(place["project"]) < 0:
+			continue
+		var project: ConstructionProject = city.construction.get_project(int(place["project"]))
+		if project != null and city.get_household_by_id(project.claimant_household_id) == null:
+			open.append({"type": project.building_type, "tile": project.tile, "size": project.size, "project": project})
+	return open
+
+# What the terms offered now mean to a family, above 0 a reason to come.
+static func get_welcome(household: Household, terms: String) -> float:
+	var lean: float = float(EconomyBalance.BUILDER_TERMS_WELCOME[terms])
+	for value: String in EconomyBalance.BUILDER_TERMS_LEANS.get(terms, {}):
+		lean += float(EconomyBalance.BUILDER_TERMS_LEANS[terms][value]) * HouseholdCharacter.get_strength(household, value)
+	return lean
+
+# The open place it would like best: {"open", "occupation", "score"}, {} for none. `only`: one trade. `proper`: no hand work.
+static func find_best(city: City, household: Household, only: String = "", proper: bool = false) -> Dictionary:
+	var open: Array = get_open(city)
+	if open.is_empty():
+		return {}
+	city.logistics.ensure_ready()
+	var home: Vector2 = Vector2(FamilyInitiative.get_anchor(city, household))
+	var nearest: Dictionary = {}
+	for one: Dictionary in open:
+		var base: String = BuildingTiers.get_base_type(one["type"])
+		if (only != "" and base != only) or (proper and BuildingTiers.is_tier0(one["type"])) or FamilyInitiative.is_vetoed(city, household, base):
+			continue
+		one["far"] = home.distance_to(Vector2(TownLogistics.center_tile(one["tile"], one["size"])))
+		if not nearest.has(one["type"]) or float(one["far"]) < float(nearest[one["type"]]["far"]):
+			nearest[one["type"]] = one
+	var best: Dictionary = {}
+	for type: String in nearest:
+		var one: Dictionary = nearest[type]
+		var base: String = BuildingTiers.get_base_type(type)
+		# Weighed as one weighs work it has: on that ground, and not counted among the others who do it.
+		var there: Building = one["building"] if one.has("building") else Building.new(-1, type, one["tile"], one["size"])
+		var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, base, there)
+		if not bool(desire["available"]):
+			continue
+		var score: float = float(desire["score"]) + FamilyInitiative.get_noise(city, household, FamilyInitiative.get_choice_key(base)) - EconomyBalance.BUILDER_FAR * float(one["far"])
+		if not BuildingTiers.is_tier0(type):
+			score += EconomyBalance.BUILDER_PROPER
+		if one.has("project") or not get_place(city, one["building"]).is_empty():
+			score += get_welcome(household, get_terms(city))
+		if best.is_empty() or score > float(best["score"]):
+			best = {"open": one, "occupation": base, "score": score}
+	return best
+
+# `holding`: the work it leaves for this one, null when it had none.
+static func take(city: City, household: Household, open: Dictionary, holding: Building = null) -> void:
+	var place: Dictionary = {}
+	if holding != null:
+		household.work_change_from = holding.id
+	if open.has("project"):
+		var project: ConstructionProject = open["project"]
+		project.claimant_household_id = household.id
+		place = get_place_of(city, project)
+	else:
+		var building: Building = open["building"]
+		place = get_place(city, building)
+		building.assign_household(household, Building.ASSIGNMENT_AUTO)
+		OccupationReview.on_workplace_added(city, household, building)
+		city.update_worker_counts()
+	if not place.is_empty():
+		place["household"] = household.id
+		place["terms"] = get_terms(city)
+		place["since"] = city.construction.day if open.has("building") else -1
+	for asked: Dictionary in FoundingStakes.get_list(city, "asks").duplicate():
+		if int(asked["household"]) == household.id and not asked["home"]:
+			FoundingStakes.get_list(city, "asks").erase(asked)
+	city.influence.workplaces_opened += 1
+	FamilyInitiative.note(city, household, "Took up the %s%s" % [FamilyInitiative.describe_type(open["type"], false), " you built" if not place.is_empty() else " that stood empty"])
+	FamilyInitiative.clear_memo(city)
+
+# FamilyInitiative.take_up_work, for a family without work: true when it has taken a place. A place that stands ready is
+# worth giving up some of what it would rather do.
+static func take_up(city: City, household: Household, wants_most: float) -> bool:
+	var best: Dictionary = find_best(city, household)
+	if best.is_empty() or float(best["score"]) < wants_most - EconomyBalance.BUILDER_GIVES:
+		return false
+	take(city, household, best["open"])
+	return true
+
+# A family working by hand looks at the proper places standing open: one for its own trade makes three times as much with
+# the same hands, so it goes unless something holds it back; for another trade it weighs it as any change of work. Nobody
+# leaves what the town can't spare (Bargains.get_needed).
+static func consider_moving(city: City, household: Household, holding: Building) -> bool:
+	if not is_on(city) or household.work_change_from >= 0 or household.kept_at_work:
+		return false
+	var best: Dictionary = find_best(city, household, "", true)
+	if best.is_empty():
+		return false
+	var own: String = FamilyInitiative.get_activity(holding.type)
+	var good: String = FamilyInitiative.get_activity(best["occupation"])
+	var margin: float = -EconomyBalance.BUILDER_SAME_TRADE
+	if good != own:
+		if FamilyInitiative.is_last_maker(city, own) or Bargains.get_needed(city, holding, "", good) != "":
+			return false
+		margin = OccupationReview.CHANGE_MARGIN
+	if float(best["score"]) < float(OccupationReview.get_stay_desire(city, household, holding)["score"]) + margin:
+		return false
+	take(city, household, best["open"], holding)
+	return true
+
+# Whoever is without work looks at what stands open, every day and when something new is placed.
+static func look(city: City) -> void:
+	if not is_on(city):
+		return
+	var own_memo: bool = not FamilyInitiative.has_memo(city)
+	for household: Household in city.households:
+		if household.labor_capacity <= 0 or household.assigned_workers > 0 or FamilyInitiative.get_holding(city, household) != null or city.construction.is_promised_to_workplace(household.id):
+			continue
+		if get_open(city).is_empty():
+			break
+		if own_memo:
+			FamilyInitiative.open_memo(city)
+		var asked: Dictionary = FoundingStakes.get_ask(city, household.id, false)
+		var wants: float = -INF
+		if not asked.is_empty():
+			wants = float(FamilyInitiative.get_work_desire(city, household, BuildingTiers.get_base_type(asked["type"]))["score"])
+		# One that hasn't asked yet has its week's look to come: it takes only what it would be glad of.
+		take_up(city, household, wants if not asked.is_empty() and not is_inf(wants) else EconomyBalance.BUILDER_GIVES)
+		if own_memo:
+			FamilyInitiative.close_memo(city)
+
+# The player's answer to a family that asks for a place: a proper one goes up on the ground it likes, and is its to work.
+static func build_for(city: City, asked: Dictionary) -> bool:
+	var household: Household = city.get_household_by_id(int(asked["household"]))
+	var kind: String = BuildingTiers.get_base_type(asked["type"])
+	FoundingStakes.look_again(city, household, asked)
+	if household == null or (asked["tile"] as Vector2i).x < 0 or check(city, kind, asked["tile"])["is_valid"] != true:
+		return false
+	# Taken out first, or it might settle for another place as this one is put down.
+	var asks: Array = FoundingStakes.get_list(city, "asks")
+	asks.erase(asked)
+	var project: ConstructionProject = put(city, kind, asked["tile"])
+	if project == null:
+		asks.append(asked)
+		return false
+	if not city.construction.is_promised_to_workplace(household.id) and household.assigned_workers <= 0:
+		take(city, household, {"project": project, "type": kind})
+	return true
+
+# A family pays for improving its own place out of its own goods: the store is the player's to build from.
+static func can_pay_itself(household: Household, cost: Dictionary) -> bool:
+	return cost.keys().all(func(good: String) -> bool: return TownLedger.get_share(household, good) >= int(cost[good]))
+
+# --- Houses --------------------------------------------------------------------------------------------------------
+
+# Who a house the town builds is for: of those without one, the family whose own choice it comes nearest to; -1 while none
+# would live there. It then waits for a newcomer.
+static func find_resident(city: City, project: ConstructionProject) -> int:
+	var best: Household = null
+	var least: Dictionary = {}
+	for household: Household in city.households:
+		if household.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(household.id) != null:
+			continue
+		var favourite: Dictionary = HomeSites.choose(city, household, HOME)
+		var terms: Array = HomeSites.get_terms(city, household, project.tile, HomeSites.get_context(city, household), true)
+		var found: Dictionary = {"tile": project.tile, "loss": 0.0, "why": ""}
+		if (favourite["tile"] as Vector2i).x >= 0 and not terms.is_empty():
+			found = {"tile": project.tile, "loss": FamilyInitiative.sum(favourite["terms"]) - FamilyInitiative.sum(terms), "why": FoundingStakes.find_worst(favourite["terms"], terms)}
+		if FoundingStakes.suits(household, found) and (best == null or float(found["loss"]) < float(least["loss"])):
+			best = household
+			least = found
+	if best == null:
+		return -1
+	FoundingStakes.feel(city, best, least, true, project)
+	return best.id
+
+static func count_empty_houses(city: City) -> int:
+	return city.get_empty_house_building_ids().size() + city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.is_home() and project.kind == ConstructionProject.KIND_BUILDING and city.get_household_by_id(project.claimant_household_id) == null).size()
+
+# --- What they owe -----------------------------------------------------------------------------------------------
+
+# The community's part of what is made in a building, from the part the compact asks for (TownCompact.deliver_output).
+static func get_rate(city: City, building: Building, rate: float) -> float:
+	if city.founding.is_empty():
+		return rate
+	var place: Dictionary = get_place(city, building)
+	if place.is_empty():
+		return rate
+	var terms: String = str(place["terms"]) if int(place["household"]) == building.assigned_household_id else SHARE
+	return get_rate_on(rate, terms, city.construction.day - int(place["since"]))
+
+static func get_rate_on(rate: float, terms: String, days: int) -> float:
+	if terms == FREE and days < EconomyBalance.BUILDER_FREE_DAYS:
+		return 0.0
+	return maxf(rate, minf(EconomyBalance.BUILDER_MOST, rate + (EconomyBalance.BUILDER_HEAVY_PART if terms == HEAVY else EconomyBalance.BUILDER_PART)))
+
+# Once a month: the heavy part is felt, and those who may buy do when they can.
+static func advance_day(city: City) -> void:
+	if city.founding.is_empty() or city.construction.day % Calendar.DAYS_PER_MONTH != 0:
+		return
+	for place: Dictionary in get_places(city).duplicate():
+		if int(place["building"]) < 0:
+			if int(place["project"]) >= 0 and city.construction.get_project(int(place["project"])) == null:
+				get_places(city).erase(place)
+			continue
+		var building: Building = city.buildings[int(place["building"])]
+		var household: Household = city.get_household_by_id(building.assigned_household_id)
+		if household == null or household.id != int(place["household"]) or city.construction.day - int(place["since"]) < Calendar.DAYS_PER_MONTH:
+			continue
+		if str(place["terms"]) == HEAVY and get_welcome(household, HEAVY) < 0.0:
+			city.social.adjust_trust(household, -EconomyBalance.BUILDER_HEAVY_WEARS, "the town's heavy part")
+		elif str(place["terms"]) == BUY:
+			sell(city, place, building, household)
+
+static func sell(city: City, place: Dictionary, building: Building, household: Household) -> void:
+	var price: int = TownTenure.get_price(building)
+	if TownTenure.get_spare_food(city, household) < price:
+		return
+	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") - price)
+	var hold: Dictionary = TownTenure.get_hold(city, building)
+	if not hold.is_empty():
+		hold["owners"] = [household.id]
+	get_places(city).erase(place)
+	city.founding["bought"] = int(city.founding.get("bought", 0)) + 1
+	city.social.adjust_trust(household, EconomyBalance.BUILDER_BOUGHT_TRUST, "a workshop of its own")
+	city.social.note(household, "Bought its %s from the town for %d food" % [FamilyInitiative.describe_type(building.type, false), price])
+
+# --- For the player ----------------------------------------------------------------------------------------------
+
+static func describe_cost(city: City, kind: String) -> String:
+	var parts: Array[String] = []
+	var short: Array[String] = []
+	var cost: Dictionary = get_cost(city, kind)
+	var committed: Dictionary = city.construction.get_committed_materials()
+	for good: String in cost:
+		if int(cost[good]) <= 0:
+			continue
+		var name: String = good.replace("_", " ") if int(cost[good]) != 1 else good.trim_suffix("s").replace("_", " ")
+		parts.append("%d %s" % [int(cost[good]), name])
+		var free: int = TownLedger.get_community(city, good) - int(committed.get(good, 0))
+		if free < int(cost[good]):
+			short.append("%d %s" % [maxi(0, free), good.replace("_", " ")])
+	if parts.is_empty():
+		return "Costs nothing but hands."
+	return "Costs %s%s." % [" and ".join(parts), ", and the store has only %s to spare: it will wait" % " and ".join(short) if not short.is_empty() else ""]
+
+static func get_idle(city: City) -> Array:
+	return city.households.filter(func(household: Household) -> bool: return household.labor_capacity > 0 and household.assigned_workers <= 0 and not city.construction.is_promised_to_workplace(household.id))
+
+# Who would work a place of this kind on the terms offered now.
+static func describe_takers(city: City, kind: String) -> String:
+	if kind == HOME:
+		var without: int = city.households.filter(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED and city.construction.get_home_project_for(household.id) == null).size()
+		var empty: int = count_empty_houses(city)
+		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house draws newcomers%s." % (", and %d stand%s empty now" % [empty, "s" if empty == 1 else ""] if empty > 0 else "")
+	var willing: Array[String] = []
+	var against: String = ""
+	for household: Household in get_idle(city):
+		var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, kind)
+		var name: String = city.get_household_label(household.id)
+		if bool(desire["available"]) and float(desire["score"]) + EconomyBalance.BUILDER_PROPER + get_welcome(household, get_terms(city)) >= 0.0:
+			willing.append(name)
+		elif against == "":
+			var reasons: Array[String] = FamilyInitiative.get_reasons(desire["terms"], false, 1)
+			against = "%s has no work, but wouldn't take it%s." % [name, ": " + reasons[0] if not reasons.is_empty() else ""]
+	if not willing.is_empty():
+		return "%s would take it." % willing[0] if willing.size() == 1 else "%s and %d more would take it." % [willing[0], willing.size() - 1]
+	if against != "":
+		return against
+	for household: Household in city.households:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		if holding != null and holding.is_tier0() and BuildingTiers.get_base_type(holding.type) == kind:
+			return "%s does this by hand, and may move to it." % city.get_household_label(household.id)
+	return "Every family has work. It may stand empty until one is free."
+
+# What the town is short of, for one who has nothing in hand: at most three things, the worst first.
+static func describe_wants(city: City) -> String:
+	var wants: Array[String] = []
+	var ratio: float = FamilyInitiative.get_food_ratio(city)
+	if ratio < 1.0:
+		wants.append("It grows %d of every 100 meals it eats" % roundi(ratio * 100.0))
+	if FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD) == 0:
+		wants.append("no one cuts wood")
+	if FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) == 0:
+		wants.append("no one makes tools")
+	var idle: int = get_idle(city).size()
+	if idle > 0:
+		wants.append("%d famil%s no work" % [idle, "y has" if idle == 1 else "ies have"])
+	var empty: int = get_open(city).size()
+	if empty > 0:
+		wants.append("%d workplace%s empty" % [empty, " stands" if empty == 1 else "s stand"])
+	if wants.is_empty():
+		wants.append("every family has work" + (", and no house stands empty for a newcomer" if count_empty_houses(city) == 0 else ""))
+	var said: String = "; ".join(wants.slice(0, 3))
+	return said.left(1).to_upper() + said.substr(1) + "."
+
+static func describe_store(city: City) -> String:
+	return "In store: %d wood, %d tools." % [TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
+
+static func describe_terms(city: City, terms: String) -> String:
+	var rate: float = TownCompact.get_rate(city, "food")
+	var part: int = roundi(get_rate_on(rate, terms, 0) * 100.0)
+	var later: int = roundi(get_rate_on(rate, terms, EconomyBalance.BUILDER_FREE_DAYS) * 100.0)
+	match terms:
+		FREE:
+			return "Who takes a place keeps all it makes for a year. After that the town takes %d in 100 of the food." % later
+		HEAVY:
+			return "The town takes %d in 100 of the food made there. Families are slower to come, and it wears on them." % part
+		BUY:
+			return "The town takes %d in 100 of the food until the family can pay for the place in food. Then it is theirs." % part
+	return "The town takes %d in 100 of the food made there; from a family's own place, %d." % [part, roundi(rate * 100.0)]
+
+# Of a site or an empty workplace under the pointer: {"title", "text"}.
+static func describe_site(city: City, tile: Vector2i) -> Dictionary:
+	var project: ConstructionProject = city.construction.get_project_at_tile(tile)
+	if project != null and project.kind == ConstructionProject.KIND_BUILDING and project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER:
+		var household: Household = city.get_household_by_id(project.claimant_household_id)
+		var who: String = "%s will %s." % [city.get_household_label(household.id), "live here" if project.is_home() else "work it"] if household != null else "It waits for a newcomer." if project.is_home() else "No one has taken it up."
+		var status: String = city.construction.get_status_text(project)
+		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "%s %s.%s" % [who, status.left(1).to_upper() + status.substr(1), " Click to call it off." if get_unbegun(city, tile) != null else ""]}
+	for open: Dictionary in get_open(city):
+		if open.has("building") and Rect2i(open["tile"], open["size"]).has_point(tile):
+			return {"title": "%s, standing empty" % BuildingTiers.get_display_name(open["type"]), "text": describe_takers(city, BuildingTiers.get_base_type(open["type"]))}
+	return {}
+
+# {"built", "worked", "empty", "bought"}, for Planning.
+static func count(city: City) -> Dictionary:
+	var counts: Dictionary = {"built": 0, "worked": 0, "empty": 0, "bought": int(city.founding.get("bought", 0))}
+	for place: Dictionary in get_places(city):
+		counts["built"] += 1
+		if int(place["building"]) >= 0:
+			counts["worked" if city.buildings[int(place["building"])].assigned_household_id >= 0 else "empty"] += 1
+	return counts
