@@ -2,7 +2,7 @@
 
 What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE.md`**. Every other doc, and which to believe: `docs/README.md`. Everything before 26 December: `docs/archive/HANDOFF_2026-12-26.md`.
 
-*Updated 2026-12-30.*
+*Updated 2026-12-31.*
 
 ## Start here
 
@@ -18,6 +18,8 @@ New since 28 December, all in every new game and all merged. None of the rules h
 
 | Built | What to look for in play | Doc |
 |---|---|---|
+| **Who plans the town,** asked as a first town is founded: you (stakes for homes and work, a slower first year) or its families. Each way has its own quarrels over ground | Found one town each way. *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?* | `BUILD_THE_TOWN.md` |
+| **The cards mended:** saying nothing costs what "Not now" costs, every answer says its price, and news stands apart from questions | *Did you ever feel a card had only one sensible answer?* | `DECISION_CARDS.md` |
 | **A simpler start:** a first town opens with two pages and one question, and the rest opens as it grows | Start a **new** game (an older save keeps every page): do things open too slowly, or too fast? | `TOWN_UI.md`, Pages open as the town grows |
 | The road runs both ways (FW1) | A trading town for four or five years: is the makers' plea a real choice, and does the one who comes matter? FW1 isn't widened before this | `FAMILY_TO_WORLD.md`, As built |
 | Land companies and buying land abroad | Is selling the woods a real choice? How does a fishing town feel? | `LAND_WAYS.md` |
@@ -49,7 +51,11 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 
 ## Next, unless the owner says otherwise
 
-1. **The cards, then the opening** (owner, 2026-12-30): fixes 1 to 4 of `docs/DECISION_CARDS.md`, then a slower opening, and a choice at the founding of who plans the town, the player or its families (`docs/BUILD_THE_TOWN.md`). Handed to an overnight session on `feature/build-the-town`, free to rework the design as it plays; its orders are in `docs/sprint/briefs/BUILD1_overnight.md`.
+1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`). Then, from the blind plays, what still confuses a new player:
+   - *Leaving the ground to the families "felt like watching, with an occasional ruling".* The player couldn't tell why a home stood where it did.
+   - *Figures that change under the player:* the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
+   - *Asking families for things usually did nothing,* and it is still the commonest thing to press.
+   - *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
 2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
 3. **FW6 and FW7:** strangers play, then the great city.
 4. **Kept for FW8,** because the rules will change before then:
@@ -72,6 +78,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - `pow()` and `exp()` round differently on the main thread than on a worker: anything a town works out in its day must run through `DayRunner.run_abreast`, or a saved game may drift from one played on.
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
+- Saves from before 2026-12-31 have no founding choice, stakes or ground quarrels, and play on as they did.
 - Relative paths land in the main folder. Use absolute ones.
 - `tests/world_map_flow_validation.gd` is flaky (wheel-zoom drift); the gate reruns it once.
 - Luck alone moves a town's people at year 8 by about 30. `--meta=reroll` in `divergence_check.gd` measures it.
