@@ -264,6 +264,9 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # cards' length, and how ten world views answer each. The cards' prices and silence: tests/decision_cards_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_stakes_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
+# The player builds the town (docs/FOUNDER_BUILDS.md). Its stand-ins: tests/sim/campaign.gd --planner=build, build_month, build_season,
+# build_answers, build_silent, build_bold, and build_free, build_heavy or build_buy for the terms
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founder_builds_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd

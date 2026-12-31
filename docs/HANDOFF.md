@@ -18,6 +18,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 
 | Built | What to look for in play | Doc |
 |---|---|---|
+| **You build the town, on trial** (branch `feature/founder-builds`, worktree `ngg-build`, not merged): place workplaces and houses; families take them up on your terms. Measured over 24 worlds: acting weekly makes a town half as large again as doing nothing, and doing nothing doesn't kill it | A first year, building. *Did it feel like your town, and what did you do after spring?* Then: go on, change it, or drop it. Known gaps: where you build hardly matters, and year two is too easy | `FOUNDER_BUILDS.md` (on the branch) |
 | **Who plans the town,** asked as a first town is founded: you (stakes for homes and work, a slower first year) or its families. Each way has its own quarrels over ground | Found one town each way. *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?* | `BUILD_THE_TOWN.md` |
 | **Families name their price:** press any "ask" button and the nearest to yes answer by name, with what each wants. A promise you don't keep is remembered for a year. Measured: dealing doesn't cost the town food, once farmers refuse to leave a hungry town | *Did asking someone feel like making a deal? Was any price plainly right or plainly silly?* | `BARGAINS.md` |
 | **Families say why they build there** (towns the families plan): a spot is marked some days first; lend a hand, ask them elsewhere, or let them be | *Did it still feel like watching?* | `BARGAINS.md` |
