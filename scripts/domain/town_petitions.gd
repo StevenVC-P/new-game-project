@@ -800,7 +800,9 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 			if household != null:
 				refuse(city, household, str(record["kind"]), record)
 		BUILD_HOME:
-			var spot: Vector2i = find_home_site(city)
+			# Where the player plans, on the player's stake while one stands free.
+			var staked: Array = city.construction.get_open_plots() if WhoPlans.is_planned(city) else []
+			var spot: Vector2i = find_home_site(city) if staked.is_empty() else staked[0]["tile"]
 			if spot.x < 0 or city.construction.request_building(Building.BUILDING_HOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) == null:
 				count(city, "settler:no_room")
 		BUILD_IT:

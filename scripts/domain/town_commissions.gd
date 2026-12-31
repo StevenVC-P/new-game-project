@@ -226,11 +226,14 @@ static func site(city: City, record: Dictionary, today: int) -> void:
 	# Staked on an exact spot by the player (FoundingStakes), while it can still stand there.
 	var chosen: Dictionary = {}
 	if record.has("spot") and city.construction.validate(str(record["work"]), record["spot"])["is_valid"] == true:
-		chosen = {"tile": record["spot"], "note": "where you staked it", "obstacle": ""}
+		chosen = {"tile": record["spot"], "note": str(record.get("spot_note", "where you staked it")), "obstacle": ""}
 	else:
 		chosen = choose_site(city, str(record["work"]), area, str(record["area"]), area_name, record.get("avoid", Rect2i()))
 	if (chosen["tile"] as Vector2i).x < 0:
 		record["obstacle"] = chosen["obstacle"]
+		return
+	if FoundingStakes.asks_for_work(city, record, siter, chosen):
+		record["obstacle"] = "it waits to hear from you where to stand"
 		return
 	if GroundQuarrels.contest_work(city, record, chosen["tile"]):
 		record["obstacle"] = "it would stand at a family's door, and waits for your word"

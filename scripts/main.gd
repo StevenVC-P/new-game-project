@@ -1912,6 +1912,9 @@ func apply_city_action(option_data: Dictionary) -> void:
 			take_town(int(option_data["id"]))
 	elif action == TradeWake.PART:
 		TradeWake.act(city, option_data)
+	elif action == FoundingStakes.ACTION:
+		# From Planning: the common work's mark is in the player's hand, for the map.
+		build_strip.kind = str(option_data["work"])
 	elif action == WhoPlans.ACTION:
 		WhoPlans.act(city, option_data)
 	elif action == GroundQuarrels.ACTION:

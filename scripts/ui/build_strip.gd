@@ -25,6 +25,7 @@ var note: Dictionary = {}
 const NOTE_MSEC: int = 4000
 # The words for a stake pointed at, worked out once while nothing changes.
 var told: Dictionary = {}
+var grounds: Dictionary = {}
 # What was last said, and in which town: repeated while a day is being lived, when nothing on screen may look into the town.
 var last_said: Dictionary = {}
 var last_city: int = 0
@@ -72,7 +73,9 @@ func click_map(city: City, tile: Vector2i) -> bool:
 	if not FoundingStakes.put(city, kind, tile):
 		return false
 	# The one it was put for says at once whether it will do, and the mark leaves the player's hand.
-	if not asked.is_empty() and get_ask_kind(asked) == kind:
+	if FoundingStakes.is_common(kind):
+		kind = ""
+	elif not asked.is_empty() and get_ask_kind(asked) == kind:
 		var label: String = city.get_household_label(int(asked["household"]))
 		var takes: bool = FoundingStakes.get_ask(city, int(asked["household"]), asked["home"]).is_empty()
 		note = {"title": "%s takes it" % label if takes else "%s won't build there" % label, "text": "They begin as soon as they can." if takes else "It is %s. The stake stands for whoever will have it." % (str(asked["refused"]) if str(asked["refused"]) != "" else "no good to them"), "until": Time.get_ticks_msec() + NOTE_MSEC}
@@ -112,7 +115,8 @@ func speak(city: City, tile: Vector2i) -> Dictionary:
 		var checked: Dictionary = FoundingStakes.check(city, kind, tile)
 		var asked: Dictionary = get_ask(city)
 		var whose: String = " %s is waiting for this." % city.get_household_label(int(asked["household"])) if not asked.is_empty() and get_ask_kind(asked) == kind else ""
-		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": (("Click to stake it here. A family decides whether to build." if whose == "" else "Click to stake it here.") + whose) if checked["is_valid"] == true else str(checked["message"]) + ".", "bad": checked["is_valid"] != true}
+		var ground: String = tell_ground(city, tile) if checked["is_valid"] == true else ""
+		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": ((ground if ground != "" else "Click to stake it here.") + whose) if checked["is_valid"] == true else str(checked["message"]) + ".", "bad": checked["is_valid"] != true}
 	var ask: Dictionary = get_ask(city)
 	if not ask.is_empty():
 		return speak_for(city, ask)
@@ -122,16 +126,16 @@ func speak(city: City, tile: Vector2i) -> Dictionary:
 
 # The first to ask speaks first.
 static func get_ask(city: City) -> Dictionary:
-	var asks: Array = FoundingStakes.get_list(city, "asks")
+	var asks: Array = FoundingStakes.get_asking(city)
 	return asks[0] if not asks.is_empty() else {}
 
 static func get_ask_kind(ask: Dictionary) -> String:
-	return FoundingStakes.HOME if ask["home"] else BuildingTiers.get_base_type(ask["type"])
+	return str(ask["type"]) if ask.has("work") else FoundingStakes.HOME if ask["home"] else BuildingTiers.get_base_type(ask["type"])
 
 func speak_for(city: City, ask: Dictionary) -> Dictionary:
 	var label: String = city.get_household_label(int(ask["household"]))
 	var days: int = maxi(1, FoundingStakes.get_days_left(city, ask))
-	var waiting: int = FoundingStakes.get_list(city, "asks").size()
+	var waiting: int = FoundingStakes.get_asking(city).size()
 	var text: String = ""
 	if str(ask["refused"]) != "":
 		text = "Your stake is %s. " % ask["refused"]
@@ -140,10 +144,24 @@ func speak_for(city: City, ask: Dictionary) -> Dictionary:
 	# One reason is enough here; the family's page has the rest.
 	var why: String = str(ask["why"]).get_slice(" and ", 0).get_slice(", ", 0)
 	text += "They like the lit spot%s. In %d day%s they build there." % [": " + why if why != "" else "", days, "" if days == 1 else "s"]
-	var buttons: Array = [{"text": "Here is fine", "do": "agree", "household": int(ask["household"]), "home": bool(ask["home"])}, {"text": "Elsewhere…", "kind": get_ask_kind(ask)}]
+	var yes: Dictionary = {"text": "Here is fine", "do": "agree", "household": int(ask["household"]), "home": bool(ask["home"])}
+	if ask.has("work"):
+		yes["work"] = ask["work"]
+	var buttons: Array = [yes, {"text": "Elsewhere…", "kind": get_ask_kind(ask)}]
 	if waiting > 1:
 		buttons.append({"text": "Fine for all %d" % waiting, "do": "agree_all"})
 	return {"title": "%s: where shall we build %s?" % [label, FoundingStakes.name_type(ask)], "text": text, "household": int(ask["household"]), "buttons": buttons}
+
+# What the ground under the pointer is worth to those who would live or work there (FoundingStakes.describe_ground). Each family's
+# favourite spot is looked for once, and kept while the town stands as it does.
+func tell_ground(city: City, tile: Vector2i) -> String:
+	var key: Array = [city.get_instance_id(), city.construction.day, FoundingStakes.get_list(city, "stakes").size(), city.construction.plots.size(), city.construction.projects.size()]
+	if grounds.get("key", []) != key:
+		grounds = {"key": key, "favourites": {}, "said": {}}
+	var at: Array = [kind, tile]
+	if not grounds["said"].has(at):
+		grounds["said"][at] = FoundingStakes.describe_ground(city, kind, tile, grounds["favourites"])
+	return grounds["said"][at]
 
 func tell(city: City, stake: Dictionary) -> String:
 	var key: Array = [city.get_instance_id(), city.construction.day, stake["kind"], stake["tile"], FoundingStakes.get_list(city, "stakes").size(), city.construction.plots.size(), city.construction.projects.size()]

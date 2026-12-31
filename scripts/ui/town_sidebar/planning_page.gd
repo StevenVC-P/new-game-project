@@ -123,8 +123,8 @@ const COMMISSION_SHORT: Dictionary = {
 
 static func get_commission_blocks(city: City) -> Array:
 	var blocks: Array = []
-	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "families site it"})
-	blocks.append({"kind": "text", "text": "Say what the town should have and roughly where. A family picks the exact spot, and families with time to spare build it from the common store.", "muted": true})
+	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "you say where" if WhoPlans.is_planned(city) else "families site it"})
+	blocks.append({"kind": "text", "text": "Say what the town should have and %s, and families with time to spare build it from the common store." % ("where" if WhoPlans.is_planned(city) else "roughly where. A family picks the exact spot"), "muted": true})
 	var open: int = TownCommissions.count_open(city)
 	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
 	for work: String in TownCommissions.get_works(city):
@@ -133,7 +133,10 @@ static func get_commission_blocks(city: City) -> Array:
 		var work_days: float = EconomyBalance.get_build_work_days(work, material)
 		var buttons: Array = []
 		var opens: bool = false
-		for area: String in TownCommissions.AREAS:
+		# Where the player plans the town, it goes where the player stakes it.
+		if WhoPlans.is_planned(city):
+			buttons.append({"text": "Stake its place on the map", "enabled": not full, "action": {"action": FoundingStakes.ACTION, "work": work}})
+		for area: String in TownCommissions.AREAS if buttons.is_empty() else [] as Array[String]:
 			var count: int = TownCommissions.get_known_sites(city, work, area).size()
 			# No clear ground there: the player can commission it and open the land (C2c).
 			var to_fell: int = TownLandOpening.count_offer(city, work, area) if count == 0 else 0
@@ -144,7 +147,8 @@ static func get_commission_blocks(city: City) -> Array:
 			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
 			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
-		muted.append("Point at a place to see it on the map.")
+		if not WhoPlans.is_planned(city):
+			muted.append("Point at a place to see it on the map.")
 		var card: Dictionary = {"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
 			str(COMMISSION_PURPOSE.get(work, "")),
 			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2}

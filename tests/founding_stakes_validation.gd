@@ -19,6 +19,7 @@ func run_all() -> void:
 	test_poor_ground()
 	test_work()
 	test_asked_work_counts()
+	test_common_works_ask()
 	test_pace()
 	test_handing_over()
 	test_what_it_teaches()
@@ -187,6 +188,34 @@ func test_asked_work_counts() -> void:
 	_check(FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) > output, "and what it will bring in is counted")
 	FoundingStakes.clear(city)
 	_check(FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_WOOD) == makers, "and no longer once nothing is asked")
+
+# The town's own works ask where too, and are never put up behind the planner's back.
+func test_common_works_ask() -> void:
+	for how: String in ["agree", "stake", "silent", "families"]:
+		var city: City = make_town(WhoPlans.FAMILIES if how == "families" else WhoPlans.PLAYER)
+		city.commissions_enabled = true
+		city.resources["wood"] = 900
+		var work: String = Building.BUILDING_STOREHOUSE
+		var record: Dictionary = TownCommissions.commission(city, work, TownCommissions.ANYWHERE)
+		live(city, 2)
+		var asking: Array = FoundingStakes.get_asking(city).filter(func(asked: Dictionary) -> bool: return asked.has("work"))
+		if how == "families":
+			_check(asking.is_empty() and record["state"] == TownCommissions.BUILDING, "where families plan, they site it")
+			continue
+		_check(asking.size() == 1 and record["state"] == TownCommissions.WAITING, "the storehouse asks where")
+		var spot: Vector2i = asking[0]["tile"]
+		match how:
+			"agree":
+				FoundingStakes.act(city, {"do": "agree", "household": 0, "home": false, "work": int(record["id"])})
+			"stake":
+				for x in range(14, 34):
+					if Vector2i(x, 20) != spot and FoundingStakes.check(city, work, Vector2i(x, 20))["is_valid"] == true:
+						spot = Vector2i(x, 20)
+				_check(FoundingStakes.put(city, work, spot) and TownCommissions.count_open(city) == 1, "a stake answers it, and is no second storehouse")
+			"silent":
+				live(city, EconomyBalance.STAKE_ASK_DAYS)
+		live(city, 2)
+		_check(record["state"] != TownCommissions.WAITING and record["site"] == spot, "%s: it goes where it should: %s, %s, %s" % [how, record["state"], record["site"], spot])
 
 # Ground held for a stake is free again when the stake goes: after a load, on a hand-over, and at Market Town.
 func test_ground_is_given_back() -> void:

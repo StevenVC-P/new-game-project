@@ -612,9 +612,12 @@ func draw_asked_spots(city: City) -> void:
 		var ground: Rect2 = TownMapStyle.tile_rect(quarrel["tile"], quarrel["size"])
 		draw_rect(ground.grow(px(4.0 + 3.0 * beat)), RegionMapLayer.faded(COLOR_QUARREL, 0.2 + 0.15 * beat))
 		draw_rect(ground.grow(px(2.0)), COLOR_QUARREL, false, px(2.5))
+		# The neighbour's, who got what it wanted.
+		if quarrel.has("other"):
+			draw_rect(TownMapStyle.tile_rect(quarrel["other"].position, quarrel["other"].size).grow(px(2.0)), RegionMapLayer.faded(COLOR_ASKED, 0.9), false, px(2.0))
 	if not WhoPlans.is_planned(city):
 		return
-	var asks: Array = FoundingStakes.get_list(city, "asks")
+	var asks: Array = FoundingStakes.get_asking(city)
 	for i: int in range(asks.size()):
 		if (asks[i]["tile"] as Vector2i).x < 0:
 			continue

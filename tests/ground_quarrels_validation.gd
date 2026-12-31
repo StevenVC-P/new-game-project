@@ -14,6 +14,7 @@ func run_all() -> void:
 	test_unasked()
 	test_poorer()
 	test_promise()
+	test_moving()
 	test_spot()
 	test_spot_left_to_them()
 	test_spot_comes_of_itself()
@@ -140,6 +141,23 @@ func test_poorer() -> void:
 				_check((city.founding["promised"] as Array).has(sides[0].id), "a promise is kept in mind")
 			"plan":
 				_check(trust(sides[0]) < before and HouseholdMemory.get_disposition(sides[0], sides[1].id) < tie, "the plan stands, and it resents both")
+
+# While its walls go up, a family with poor ground can start again where it likes; then the promise isn't offered beside it.
+func test_moving() -> void:
+	var city: City = make_town(WhoPlans.PLAYER)
+	var a: Household = city.households[0]
+	FoundingStakes.feel(city, city.households[1], {"tile": Vector2i(24, 16), "loss": 0.0, "why": ""}, true)
+	var project: ConstructionProject = FamilyDevelopment.build_home(city, a, "hut", Vector2i(33, 25), true)
+	FoundingStakes.feel(city, a, {"tile": project.tile, "loss": EconomyBalance.STAKE_POOR + 2.0, "why": "far from its work"}, true, project)
+	GroundQuarrels.advance_day(city)
+	var quarrel: Dictionary = GroundQuarrels.get_open(city)
+	_check(quarrel.get("size", Vector2i.ZERO) == project.size and int(quarrel.get("project", -1)) == project.id, "the whole of the ground is shown")
+	_check(GroundQuarrels.get_answers(city).has("move") and not GroundQuarrels.get_answers(city).has("promise"), "it may start again while it builds")
+	var words: int = count_words(GroundQuarrels.get_cards(city)[0])
+	_check(words <= 60, "in few words: %d in %s" % [words, GroundQuarrels.get_cards(city)[0]])
+	GroundQuarrels.answer(city, "move")
+	var next: ConstructionProject = city.construction.get_home_project_for(a.id)
+	_check(city.construction.get_project(project.id) == null and next != null and next.tile != Vector2i(33, 25), "and does, where it likes")
 
 func test_promise() -> void:
 	var city: City = make_town(WhoPlans.PLAYER)

@@ -52,7 +52,7 @@ static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
 	if kind == HOME:
 		return city.construction.validate(TownConstruction.PLOT, tile)
 	if is_common(kind):
-		if TownCommissions.count_open(city) >= EconomyBalance.COMMISSIONS_OPEN_MAX:
+		if get_waiting_work(city, kind).is_empty() and TownCommissions.count_open(city) >= EconomyBalance.COMMISSIONS_OPEN_MAX:
 			return {"is_valid": false, "message": "The town has as many common works under way as it can manage"}
 		return city.construction.validate(kind, tile)
 	# Work may be staked on land set aside for homes: the stake is the player's later word.
@@ -65,10 +65,12 @@ static func put(city: City, kind: String, tile: Vector2i) -> bool:
 		if city.construction.designate_plot(tile) < 0:
 			return false
 	elif is_common(kind):
-		var record: Dictionary = TownCommissions.commission(city, kind, TownCommissions.ANYWHERE)
+		var record: Dictionary = get_waiting_work(city, kind)
+		if record.is_empty():
+			record = TownCommissions.commission(city, kind, TownCommissions.ANYWHERE)
 		if record.is_empty():
 			return false
-		record["spot"] = tile
+		place_work(record, tile, "where you staked it")
 		return true
 	else:
 		var type: String = get_built_type(kind)
@@ -180,6 +182,9 @@ static func find_work_stake(city: City, household: Household, type: String, favo
 		var why: String = ""
 		var most: float = 0.0
 		for part: String in liked:
+			# One still in a tent will build its home by its work, not the other way round.
+			if part == "home" and household.residence_building_id < 0 and city.construction.get_home_project_for(household.id) == null:
+				continue
 			var worse: float = float(offered[part]) - float(liked[part])
 			loss += worse
 			if worse > most:
@@ -257,7 +262,7 @@ static func build_home(city: City, household: Household, home_type: String, for_
 		household.home_site_day = city.construction.day
 		household.home_site_obstacle = ""
 		FamilyInitiative.note(city, household, household.home_site_note)
-		feel(city, household, found, true)
+		feel(city, household, found, true, project)
 	return project
 
 # FamilyInitiative.take_up_work, for the work it has settled on. Null while it asks.
@@ -281,12 +286,12 @@ static func build_work(city: City, household: Household, type: String, found: Di
 			hold(city, stake, true)
 			return null
 		get_list(city, "stakes").erase(stake)
-		feel(city, household, found, false)
+		feel(city, household, found, false, project)
 		return project
 	return null
 
 # It took ground of the player's choosing: worse than its own by much, it says so and remembers.
-static func feel(city: City, household: Household, found: Dictionary, is_home: bool) -> void:
+static func feel(city: City, household: Household, found: Dictionary, is_home: bool, project: ConstructionProject = null) -> void:
 	WhoPlans.note_site(city, true)
 	if float(found["loss"]) < EconomyBalance.STAKE_POOR * get_patience(household):
 		if float(found["loss"]) < 1.0 and not get_list(city, "suited").has(household.id):
@@ -294,7 +299,10 @@ static func feel(city: City, household: Household, found: Dictionary, is_home: b
 		return
 	city.social.adjust_trust(household, -EconomyBalance.STAKE_POOR_TRUST, "poor ground")
 	HouseholdMemory.remember(city, household, "poor_ground", "We were given ground %s for our %s" % [found["why"] if str(found["why"]) != "" else "we would not have chosen", "home" if is_home else "work"], null, 1.0, [] as Array[String])
-	keep(city, "grounds", {"household": household.id, "tile": found["tile"], "loss": float(found["loss"]), "why": str(found["why"]), "day": city.construction.day, "home": is_home})
+	keep(city, "grounds", {"household": household.id, "tile": found["tile"], "loss": float(found["loss"]), "why": str(found["why"]), "day": city.construction.day, "home": is_home}.merged(describe_project(project)))
+
+static func describe_project(project: ConstructionProject) -> Dictionary:
+	return {} if project == null else {"project": project.id, "size": project.size, "type": project.building_type}
 
 static func keep(city: City, key: String, record: Dictionary) -> void:
 	var list: Array = get_list(city, key)
@@ -317,6 +325,8 @@ static func take_first_ask(city: City) -> bool:
 	return true
 
 static func get_days_left(city: City, asked: Dictionary) -> int:
+	if asked.has("work"):
+		return int(asked["day"]) + EconomyBalance.STAKE_ASK_DAYS - city.construction.day
 	var household: Household = city.get_household_by_id(int(asked["household"]))
 	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) and not GroundQuarrels.was_told(city, household) else EconomyBalance.STAKE_ASK_DAYS
 	return int(asked["day"]) + maxi(2, wait - GroundQuarrels.get_haste(city)) - city.construction.day
@@ -409,7 +419,7 @@ static func lose_spot(city: City, asked: Dictionary, project: ConstructionProjec
 		return
 	city.social.adjust_trust(household, -EconomyBalance.STAKE_POOR_TRUST, "the spot it asked for given away")
 	HouseholdMemory.remember(city, household, "poor_ground", "The spot we asked for was given to %s" % city.get_household_label(winner.id), winner, 1.0, [] as Array[String])
-	keep(city, "grounds", {"household": household.id, "tile": project.tile, "loss": EconomyBalance.STAKE_POOR, "why": "", "day": city.construction.day, "home": true, "winner": winner.id})
+	keep(city, "grounds", {"household": household.id, "tile": project.tile, "loss": EconomyBalance.STAKE_POOR, "why": "", "day": city.construction.day, "home": true, "winner": winner.id}.merged(describe_project(project)))
 
 static func agree(city: City, household_id: int, is_home: bool) -> void:
 	var asked: Dictionary = get_ask(city, household_id, is_home)
@@ -419,13 +429,62 @@ static func agree(city: City, household_id: int, is_home: bool) -> void:
 		get_list(city, "asks").erase(asked)
 	hear_asks(city)
 
+# --- Common works ------------------------------------------------------------------------------------------------
+
+# The town's common works have no family to ask where, so the one that would site it asks for the town (TownCommissions.site),
+# as families do for themselves: "asked" {"tile", "why", "siter", "day"} in the commission's record, and its answer "spot".
+static func asks_for_work(city: City, record: Dictionary, siter: Household, chosen: Dictionary) -> bool:
+	if not WhoPlans.is_planned(city) or record.has("spot"):
+		return false
+	if not record.has("asked"):
+		record["asked"] = {"tile": chosen["tile"], "why": str(chosen["note"]), "siter": siter.id, "day": city.construction.day}
+	return true
+
+static func place_work(record: Dictionary, tile: Vector2i, note: String) -> void:
+	record["spot"] = tile
+	record["spot_note"] = note
+	record["tried_day"] = -1
+	record.erase("asked")
+
+# The commission of this kind that waits to hear where, {} for none.
+static func get_waiting_work(city: City, kind: String) -> Dictionary:
+	for record: Dictionary in TownCommissions.get_open(city):
+		if str(record["work"]) == kind and str(record["state"]) == TownCommissions.WAITING and not record.has("spot"):
+			return record
+	return {}
+
+static func agree_work(city: City, id: int) -> void:
+	var record: Dictionary = TownCommissions.get_record(city, id)
+	if record.has("asked"):
+		place_work(record, record["asked"]["tile"], record["asked"]["why"])
+
+# Whoever asks where, first come first heard: families for their own ground, then the town's works, in the same words
+# ("work" is the commission's id).
+static func get_asking(city: City) -> Array:
+	var asking: Array = get_list(city, "asks").duplicate()
+	for record: Dictionary in TownCommissions.get_open(city):
+		if record.has("asked"):
+			var asked: Dictionary = record["asked"]
+			asking.append({"work": int(record["id"]), "type": str(record["work"]), "home": false, "itself": false, "tile": asked["tile"], "why": asked["why"], "day": asked["day"], "household": asked["siter"], "refused": ""})
+	return asking
+
+static func hear_works(city: City) -> void:
+	for record: Dictionary in TownCommissions.get_open(city):
+		if not record.has("asked"):
+			continue
+		if city.construction.validate(str(record["work"]), record["asked"]["tile"])["is_valid"] != true:
+			record.erase("asked")
+			record["tried_day"] = -1
+		elif city.construction.day - int(record["asked"]["day"]) >= EconomyBalance.STAKE_ASK_DAYS:
+			agree_work(city, int(record["id"]))
+
 # --- The day -----------------------------------------------------------------------------------------------------
 
 # After families have looked at their homes and work (City.get_day_parts).
 static func get_parts(city: City) -> Array:
 	if not WhoPlans.is_planned(city):
 		return []
-	var parts: Array = [hear_asks.bind(city), func() -> void:
+	var parts: Array = [hear_works.bind(city), hear_asks.bind(city), func() -> void:
 		for asked: Dictionary in get_list(city, "asks").duplicate():
 			if get_days_left(city, asked) <= 0:
 				build_own(city, asked, false)]
@@ -441,10 +500,15 @@ static func get_parts(city: City) -> Array:
 static func act(city: City, option: Dictionary) -> void:
 	match str(option.get("do", "")):
 		"agree":
-			agree(city, int(option["household"]), bool(option["home"]))
+			if option.has("work"):
+				agree_work(city, int(option["work"]))
+			else:
+				agree(city, int(option["household"]), bool(option["home"]))
 		"agree_all":
 			for asked: Dictionary in get_list(city, "asks").duplicate():
 				agree(city, int(asked["household"]), asked["home"])
+			for record: Dictionary in TownCommissions.get_open(city):
+				agree_work(city, int(record["id"]))
 
 # In the words of the marks, not of the hand work each begins as.
 const WORDS: Dictionary = {HOME: "a home", "farm": "a field", "woodcutter": "a woodcutter's place", "fisher": "a fishing place", "hunter": "a hunting lodge", "herder": "a fold", "toolmaker": "a toolmaker's place"}
@@ -453,6 +517,8 @@ static func name_kind(kind: String) -> String:
 	return str(WORDS.get(kind, FamilyInitiative.describe_type(kind)))
 
 static func name_type(asked: Dictionary) -> String:
+	if asked.has("work"):
+		return "the town's " + BuildingTiers.get_display_name(asked["type"]).to_lower()
 	return "a home for our grown child" if asked["home"] and not asked["itself"] else name_kind(HOME if asked["home"] else BuildingTiers.get_base_type(asked["type"]))
 
 static func describe_site(city: City, household: Household, type: String, tile: Vector2i) -> String:
@@ -462,6 +528,43 @@ static func describe_site(city: City, household: Household, type: String, tile: 
 	if float(weighed["land"]) < -1.0:
 		return "good land for it"
 	return "close to where they live" if float(weighed["home"]) <= float(weighed["store"]) else "close to the stores"
+
+# What the ground under the player's hand is worth, before it is staked: who of those without a home would like to live there and
+# what the others have against it, or what the land gives the work. `favourites` {household id: HomeSites.choose} is the caller's
+# to keep while nothing changes.
+static func describe_ground(city: City, kind: String, tile: Vector2i, favourites: Dictionary) -> String:
+	if is_common(kind):
+		return ""
+	if kind != HOME:
+		var type: String = get_built_type(kind)
+		var size: Vector2i = city.construction.get_size(type)
+		var worth: float = FamilyInitiative.get_site_reach(city, type, tile, size) if TownLand.get_reach_kind(type) != "" else city.land.get_fertility_at(tile, size) if kind == Building.BUILDING_FARM else -1.0
+		return "" if worth < 0.0 else "Good land for it." if worth >= GOOD_LAND else "Middling land for it." if worth >= POOR_LAND else "Poor land for it."
+	var glad: Array[String] = []
+	var against: Array[String] = []
+	for household: Household in city.households:
+		if household.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(household.id) != null:
+			continue
+		if not favourites.has(household.id):
+			favourites[household.id] = HomeSites.choose(city, household, FamilyDevelopment.choose_home_type(city, household))
+		var favourite: Dictionary = favourites[household.id]
+		var terms: Array = HomeSites.get_terms(city, household, tile, HomeSites.get_context(city, household), true)
+		if (favourite["tile"] as Vector2i).x < 0 or terms.is_empty():
+			continue
+		var name: String = city.get_household_label(household.id)
+		if FamilyInitiative.sum(favourite["terms"]) - FamilyInitiative.sum(terms) < EconomyBalance.STAKE_POOR * get_patience(household):
+			glad.append(name)
+		else:
+			against.append("%s: %s" % [name, find_worst(favourite["terms"], terms)])
+	var parts: Array[String] = []
+	if not glad.is_empty():
+		parts.append("%s would live here gladly." % (glad[0] if glad.size() == 1 else "%s and %s" % [glad[0], glad[1]] if glad.size() == 2 else "%s and %d others" % [glad[0], glad.size() - 1]))
+	if not against.is_empty():
+		parts.append("; ".join(against.slice(0, 2)) + ".")
+	return " ".join(parts)
+
+const GOOD_LAND: float = 0.9
+const POOR_LAND: float = 0.6
 
 # Who means to take a stake, or why no one will.
 static func describe(city: City, stake: Dictionary) -> String:

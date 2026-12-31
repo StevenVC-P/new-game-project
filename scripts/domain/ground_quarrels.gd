@@ -26,15 +26,15 @@ const POORER: String = "poorer"
 const SPOT: String = "spot"
 const GIVER: String = "giver"
 const PLANNED_KINDS: Array[String] = [UNASKED, POORER]
-const ANSWERS: Dictionary = {UNASKED: ["stand", "down", "pay"], POORER: ["good", "promise", "plan"], SPOT: ["first", "need", "leave"], GIVER: ["take", "ask", "without"]}
+const ANSWERS: Dictionary = {UNASKED: ["stand", "down", "pay"], POORER: ["good", "move", "promise", "plan"], SPOT: ["first", "need", "leave"], GIVER: ["take", "ask", "without"]}
 # What silence comes to.
 const SILENCE: Dictionary = {UNASKED: "stand", POORER: "plan", SPOT: "leave", GIVER: "ask"}
 # Toward a plan (1), or toward each for itself.
-const WAYS: Dictionary = {"stand": -1.0, "down": 1.0, "pay": 0.5, "good": 0.5, "promise": -1.0, "plan": 1.0, "first": 1.0, "need": 1.0, "leave": -1.0, "take": 1.0, "ask": -0.5, "without": -1.0}
+const WAYS: Dictionary = {"stand": -1.0, "down": 1.0, "pay": 0.5, "good": 0.5, "move": -1.0, "promise": -1.0, "plan": 1.0, "first": 1.0, "need": 1.0, "leave": -1.0, "take": 1.0, "ask": -0.5, "without": -1.0}
 # Who among the others holds with an answer, and who against it.
 const HELD_FOR: Dictionary = {
 	"stand": ["self_governing", "free_spirited", "private_holdings"], "down": ["lawful", "deferential", "hierarchical"], "pay": ["negotiation", "communal_labor", "common_stores"],
-	"good": ["charitable", "sharing", "common_stores"], "promise": ["negotiation", "honor_bound", "self_governing"], "plan": ["deferential", "lawful", "hierarchical"],
+	"good": ["charitable", "sharing", "common_stores"], "move": ["negotiation", "honor_bound", "self_governing"], "promise": ["negotiation", "honor_bound", "self_governing"], "plan": ["deferential", "lawful", "hierarchical"],
 	"first": ["respect_for_holdings", "private_holdings", "lawful"], "need": ["sharing", "charitable", "egalitarian"], "leave": ["self_governing", "self_reliant", "free_spirited"],
 	"take": ["common_stores", "communal_labor", "hierarchical"], "ask": ["negotiation", "charitable", "peaceable"], "without": ["private_holdings", "self_governing", "respect_for_holdings"],
 }
@@ -158,8 +158,21 @@ static func find_poorer(city: City) -> Dictionary:
 		if envied == null:
 			continue
 		records.remove_at(i)
-		return {"a": household.id, "b": envied.id, "tile": record["tile"], "size": Vector2i.ONE, "home": record["home"], "why": record["why"], "given": record.has("winner")}
+		var quarrel: Dictionary = {"a": household.id, "b": envied.id, "tile": record["tile"], "size": record.get("size", Vector2i.ONE), "home": record["home"], "why": record["why"], "given": record.has("winner"), "project": int(record.get("project", -1)), "type": str(record.get("type", "house"))}
+		var theirs: Rect2i = get_ground_of(city, envied, record["home"])
+		if theirs.has_area():
+			quarrel["other"] = theirs
+		return quarrel
 	return {}
+
+# Where a family lives or works, or is building to.
+static func get_ground_of(city: City, household: Household, is_home: bool) -> Rect2i:
+	for project: ConstructionProject in city.construction.projects:
+		if project.claimant_household_id == household.id and project.is_home() == is_home:
+			return Rect2i(project.tile, project.size)
+	var at: int = household.residence_building_id
+	var stands: Building = FamilyInitiative.get_holding(city, household) if not is_home else city.buildings[at] if at >= 0 and at < city.buildings.size() else null
+	return Rect2i() if stands == null else Rect2i(stands.tile, stands.size)
 
 static func find_envied(city: City, household: Household, records: Array) -> Household:
 	var best: Household = null
@@ -282,6 +295,9 @@ static func can_answer(city: City, quarrel: Dictionary, how: String) -> bool:
 			return city.construction.get_project(int(quarrel["project"])) != null
 		"good":
 			return can_pay(city)
+		# While the walls go up it can start again elsewhere, unless its own spot is what another was given. After that, a promise.
+		"move", "promise":
+			return (how == "move") == (not quarrel["given"] and city.construction.get_project(int(quarrel["project"])) != null)
 	return true
 
 # Whether the common store holds the food that makes ground good.
@@ -371,6 +387,12 @@ static func settle(city: City, quarrel: Dictionary, how: String, a: Household, b
 			give_food(city, a)
 			social.adjust_trust(a, EconomyBalance.GROUND_TRUST, "its poor ground made good")
 			return "%s got poor ground, and the common store made it good" % name
+		"move":
+			city.construction.cancel(int(quarrel["project"]))
+			(city.founding.get_or_add("promised", []) as Array).append(a.id)
+			if quarrel["home"]:
+				FamilyDevelopment.claim_plot(city, a)
+			return "%s got poor ground, and you let it start again where it liked" % name
 		"promise":
 			(city.founding.get_or_add("promised", []) as Array).append(a.id)
 			return "%s got poor ground, and was promised its own choice next time" % name
@@ -455,7 +477,7 @@ static func choose(city: City, beliefs: Dictionary) -> String:
 
 # --- For the player -----------------------------------------------------------------------------------------------
 
-const LABELS: Dictionary = {"stand": "Let it stand", "down": "Have it taken down", "pay": "Let it stay, for %d food owed", "good": "Make it good: %d food", "promise": "Promise them the next choice",
+const LABELS: Dictionary = {"stand": "Let it stand", "down": "Have it taken down", "pay": "Let it stay, for %d food owed", "good": "Make it good: %d food", "move": "Let them start again", "promise": "Promise them the next choice",
 	"plan": "The plan stands", "first": "First come", "need": "Greater need", "leave": "Leave it to them", "take": "Take it, and pay %d food", "ask": "Ask for a giver", "without": "Do without"}
 
 static func get_cards(city: City) -> Array:
@@ -495,13 +517,20 @@ static func get_lines(city: City, quarrel: Dictionary, a: Household, b: Househol
 		UNASKED:
 			lines.append("\"We waited, and no one answered. A family sees to itself.\"" if not quarrel["had_stake"] else "\"The ground you gave us was no good. A family sees to itself.\"")
 		POORER:
-			lines.append("You gave the spot they asked for to %s." % city.get_household_label(b.id) if quarrel.get("given", false) else "Your stake was %s. %s got what they wanted." % [quarrel["why"] if str(quarrel["why"]) != "" else "not what it would have chosen", city.get_household_label(b.id)])
+			if quarrel["given"]:
+				lines.append("You gave the spot they asked for to %s." % city.get_household_label(b.id))
+			else:
+				lines.append("The place you staked for their %s is %s. %s got good ground." % [name_thing(quarrel), quarrel["why"] if str(quarrel["why"]) != "" else "not what they would have chosen", city.get_household_label(b.id)])
 		SPOT:
 			lines.append("%s marked it first, for %d. %s has %d to house." % [name, a.total_population, city.get_household_label(b.id), b.total_population])
 		GIVER:
 			lines.append("It is the best ground for it, and %s would rather keep people off." % name)
-	lines.append("What you settle by your own word leans the town toward a plan. What you leave to families leans it toward each for itself.")
+	lines.append("Your word leans the town toward a plan; letting them choose leans it away.")
 	return lines
+
+# "field", for "their field".
+static func name_thing(quarrel: Dictionary) -> String:
+	return FoundingStakes.name_kind(FoundingStakes.HOME if quarrel["home"] else BuildingTiers.get_base_type(quarrel["type"])).trim_prefix("a ").trim_prefix("an ")
 
 static func describe_price(city: City, quarrel: Dictionary, how: String, a: Household, b: Household) -> String:
 	var name: String = city.get_household_label(a.id)
@@ -515,6 +544,8 @@ static func describe_price(city: City, quarrel: Dictionary, how: String, a: Hous
 			price = "Paid when they can. They ask next time."
 		"good":
 			price = "From the common store."
+		"move":
+			price = "Where they like. The work so far is lost."
 		"promise":
 			price = "They build next where they like, unasked."
 		"plan":

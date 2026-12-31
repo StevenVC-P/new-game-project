@@ -32,6 +32,8 @@ static func plan(city: City, how: String, note: Callable) -> void:
 			continue
 		FoundingStakes.agree(city, int(asked["household"]), asked["home"])
 		note.call("agree_home" if asked["home"] else "agree_work")
+	for record: Dictionary in TownCommissions.get_open(city):
+		FoundingStakes.agree_work(city, int(record["id"]))
 
 # The free ground nearest the stores, in rows with a street between every two.
 static func find_close(city: City) -> Vector2i:
