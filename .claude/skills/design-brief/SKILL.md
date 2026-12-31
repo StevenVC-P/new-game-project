@@ -16,6 +16,7 @@ Write it to the path you were given (default `docs/sprint/briefs/<id>.md`). Keep
 Status: proposed | approved by director | built | rejected
 ## The problem                      what's missing or wrong now, with evidence (numbers, a playtest quote, a doc)
 ## The player's decision            what the player decides, how often, what the right answer depends on; what families do on their own
+## The design questions            the six answers below, one or two lines each
 ## How it works                     the rules, step by step, in game terms
 ## Systems it touches               existing classes and files; what each gains; goods through TownLedger; rates in economy_balance.gd
 ## Scale                            what is per family, what is aggregated, the cost per day at 20, 200 and 2,000 households
@@ -25,6 +26,18 @@ Status: proposed | approved by director | built | rejected
 ## Owner calls                      open or settled decisions it touches: options and a recommendation
 ## Risks and the cheapest check     the riskiest assumption, and how to test it before building much
 ```
+
+## The design questions: answer all six
+The game's trouble is more often too much than too little: its owner, starting a new town, was overwhelmed (2026-12-30). A brief that can't answer 1 or 2 isn't ready to build.
+
+1. **What does it deepen, and what goes?** Name the existing system it gives more to do, and what it replaces, merges or removes. A system that stands alone, or only adds a card, needs a reason nothing existing could carry it.
+2. **What does the player give up?** Name the two things they value that it sets against each other, and a town where each answer is the right one. If one answer is always best, it is a sum: let families do it. **Not answering counts as an answer** and must never be the best one.
+3. **When is it met?** The day or stage it first appears, what the player already understands by then, and whether it waits for `GrowingMenus`. What does it add to the first hour's hook, or why does it stay out of the way?
+4. **What can't the player know?** What stays uncertain when they answer, what they can find out first, and whether it is still uncertain in a big, rich town. Uncertain means unknown consequences, never a hidden cost: the card still says what each answer costs.
+5. **What does it say is good?** Which way of life its rules reward (sharing, trade, war, faith, one ruler, many) and whether that is meant. A judgment that comes from convenience in the code gets changed; one we mean is written down.
+6. **What will the owner look for in play?** One sentence they can check by playing, without reading numbers, and the result that would get it cut. Stand-in players show balance; only the owner's play shows whether it is interesting.
+
+Where these come from, and how today's cards fare: `docs/DECISION_CARDS.md`.
 
 ## Lenses: check the ones that apply
 
@@ -50,6 +63,7 @@ Status: proposed | approved by director | built | rejected
 **Player agency and UI**
 - The decision rhythm: frequent light decisions with spikes of management (FAMILIES_LEAD_PLAY.md). Does it add a petition, a council lever, something to build, or a policy? How often, and what does auto-pause do?
 - The card shows the consequence (the calling trap: a "yes" whose cost wasn't shown).
+- Words to read before answering: aim for 60 or fewer on the card, the rest behind "more". Something with nothing to decide is a notice, and doesn't sit among the decisions.
 - Good play should beat no play and bad play, and should matter more than the site. How will the stand-in players (none, strict, wise, generous) test that?
 - Orders don't work here: answer families and shape the town; don't command them.
 
@@ -58,4 +72,4 @@ Status: proposed | approved by director | built | rejected
 - Ask the director for the `historian` agent when a number matters and isn't already in the project.
 
 ## Analyzing an existing mechanic
-Same template, filled from the code and the docs: how it works now (with file:line), what decisions it creates for the player (often none), its measured effects (the results docs), its gaps, and three improvement options ranked by value per cost.
+Same template, filled from the code and the docs: how it works now (with file:line), what decisions it creates for the player (often none), its measured effects (the results docs), its gaps, and three improvement options ranked by value per cost. Answer the design questions too, and make one of the options a cut or a merge.

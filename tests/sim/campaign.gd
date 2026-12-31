@@ -22,6 +22,7 @@ extends SceneTree
 #   --from=<file>       goes on from such a file for --years more, instead of founding
 #   --tie=kin           what holds its realm together once it is asked (RealmTies.WAYS); left out, as its beliefs have it
 #   --luck=1            the same game with its luck dealt again from the end of the tenth month
+#   --cards             at the end, every kind of card the towns led in person put on the Overview (CardCount)
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
@@ -30,6 +31,7 @@ extends SceneTree
 const Playstyles = preload("res://tests/sim/playstyles.gd")
 const TownPortrait = preload("res://tests/sim/town_portrait.gd")
 const Divergence = preload("res://tests/sim/divergence_check.gd")
+const CardCount = preload("res://tests/sim/card_count.gd")
 const SITES_LOOKED_AT: int = 10
 # How long a person would have sat at this game ("hours" in the YEAR and END lines): a guess, for judging the pace of
 # one stage against another, not a measurement. The clock runs at 3x for three years, 10x until a thousand people and
@@ -60,6 +62,7 @@ var watch_wood: bool = false
 var trace: bool = false
 var traced: Dictionary = {}
 var watch_work: bool = false
+var watch_cards: bool = false
 var left_out: PackedStringArray = []
 var tie: String = ""
 var acts: Dictionary = {}
@@ -106,6 +109,7 @@ func run() -> void:
 			"--flows": watch_flows = true
 			"--work": watch_work = true
 			"--trace": trace = true
+			"--cards": watch_cards = true
 			"--parts": DayRunner.noting = true
 			"--no": left_out = value.split(",")
 			"--keep": keep_path = value
@@ -249,6 +253,7 @@ func live(world_seed: int) -> void:
 	picker.seed = hash(["settlers", world_seed])
 	var season: String = str(main.world_calendar.get_current_season())
 	var start_day: int = main.world_calendar.get_elapsed_years() * Calendar.DAYS_PER_YEAR
+	var card_count: CardCount = CardCount.new()
 	var note: Callable = func(kind: String) -> void:
 		if trace:
 			print("[TRACE] the leader: %s" % kind)
@@ -281,6 +286,8 @@ func live(world_seed: int) -> void:
 		for town: City in towns:
 			family_days += town.households.size()
 			hungry_days += town.households.filter(func(h: Household) -> bool: return h.short_today).size()
+		if watch_cards:
+			card_count.look(towns, day)
 		if str(main.world_calendar.get_current_season()) != season:
 			season = str(main.world_calendar.get_current_season())
 			by_season.append([pauses_this_season, acts_this_season, cards_this_season])
@@ -313,6 +320,8 @@ func live(world_seed: int) -> void:
 				SaveStore.new(keep_path.get_base_dir()).write(kept, GameState.describe(main, kept), GameState.capture(main))
 			if towns.all(func(town: City) -> bool: return town.households.is_empty()):
 				break
+	if watch_cards:
+		card_count.report(world_seed, acts)
 	var pauses: Array = by_season.map(func(one: Array) -> int: return one[0])
 	var sorted: Array = pauses.duplicate()
 	sorted.sort()
