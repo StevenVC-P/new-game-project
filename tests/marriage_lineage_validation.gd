@@ -1,6 +1,6 @@
 extends SceneTree
 
-# M3: marriage between lineages (docs/IMPLEMENTATION_ROADMAP.md, docs/HOUSES_AND_LINEAGE_MODEL.md).
+# M3: marriage between lineages (docs/IMPLEMENTATION_ROADMAP.md, docs/archive/HOUSES_AND_LINEAGE_MODEL.md).
 
 const CityScript = preload("res://scripts/domain/city.gd")
 const CultureValuesScript = preload("res://scripts/domain/culture_values.gd")

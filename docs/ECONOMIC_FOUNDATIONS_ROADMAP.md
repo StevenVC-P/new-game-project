@@ -1,8 +1,8 @@
 # Economic Foundations and Geographic Diversity: Roadmap
 
-**Status: authorized and in progress (2026-11-02).** Decisions D1–D8 and working terms Q1–Q6 approved by the owner. Work happens on `feature/economic-foundations` in its own worktree; nothing merges into `develop` without the owner. This is the living backlog for the initiative: update the tracking table after every sprint, and reorder freely when a sprint's results say so.
+**Status: a record. S1 to S9 are built and in play; what comes next is in `docs/MASTER_ROADMAP.md`. The rest of this page is as it stood while they were being built.** Authorized 2026-11-02. Decisions D1–D8 and working terms Q1–Q6 approved by the owner. Work happens on `feature/economic-foundations` in its own worktree; nothing merges into `develop` without the owner. This is the living backlog for the initiative: update the tracking table after every sprint, and reorder freely when a sprint's results say so.
 
-**Sources.** The owner's brief "Economic Foundations and Geographic Diversity" (2026-11-02; summarised below), `docs/GAME_VISION.md` (wins on conflict), the baseline `docs/RESOURCE_AND_PRODUCTION_AUDIT.md` (on `develop` since `ebb632d`), `docs/ECONOMY_MODEL.md`, and the unmerged `docs/PROPERTY_AND_COMMUNAL_RESOURCES.md` on branch `docs/property-and-communal-resources`. Where this roadmap and the code disagree about what exists, the code wins.
+**Sources.** The owner's brief "Economic Foundations and Geographic Diversity" (2026-11-02; summarised below), `docs/GAME_VISION.md` (wins on conflict), the baseline `docs/archive/RESOURCE_AND_PRODUCTION_AUDIT.md` (on `develop` since `ebb632d`), `docs/ECONOMY_MODEL.md`, and the unmerged `docs/PROPERTY_AND_COMMUNAL_RESOURCES.md` on branch `docs/property-and-communal-resources`. Where this roadmap and the code disagree about what exists, the code wins.
 
 ## The Brief in Brief
 

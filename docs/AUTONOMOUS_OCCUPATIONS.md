@@ -1,6 +1,6 @@
 # Autonomous Occupations and Survival-Aware Work Decisions
 
-**Status: implemented (2026-11-02), awaiting owner review.** Branch `feature/autonomous-occupations`, merged into `develop`.
+**Status: built (2026-11-02), in every town.**
 
 Code:
 - `scripts/domain/building_tiers.gd`: the three new hand-work stages.

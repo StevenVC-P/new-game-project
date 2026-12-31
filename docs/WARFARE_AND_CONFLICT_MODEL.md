@@ -1,6 +1,6 @@
 # Warfare And Conflict Model
 
-Owner decisions on who fights, how war is supplied and resolved, and how people react to it (2026-10-19). Sits under `docs/GAME_VISION.md` and builds on `docs/SIMULATION_SCALE_MODEL.md` (strategic battles, armies as map agents), `docs/HOUSES_AND_LINEAGE_MODEL.md`, `docs/CULTURE_AND_VALUES_MODEL.md`, and `docs/ECONOMY_MODEL.md`.
+Owner decisions on who fights, how war is supplied and resolved, and how people react to it (2026-10-19). Sits under `docs/GAME_VISION.md` and builds on `docs/SIMULATION_SCALE_MODEL.md` (strategic battles, armies as map agents), `docs/archive/HOUSES_AND_LINEAGE_MODEL.md`, `docs/CULTURE_AND_VALUES_MODEL.md`, and `docs/ECONOMY_MODEL.md`.
 
 Items marked **Default** were set during planning to complete the model; the owner can change them without reopening the rest.
 
@@ -14,7 +14,7 @@ Items marked **Default** were set during planning to complete the model; the own
 - **Militia when called upon.** Ordinary families can be called up in an emergency. They leave their work while serving, so a call-up costs production; calling up farmers at harvest is a real sacrifice.
 - **House contributions.** At town scale and above, Houses contribute to defense according to their **culture** and/or **local laws and policies**. A Martial House offers more fighters willingly; a Peaceable House gives the minimum the law requires. Laws such as levies can set that minimum.
 
-**Default:** a call-up takes the household's primary responsibility for its duration (the same one-responsibility labor unit as other work), so household labor stays consistent with `docs/PROJECT_OWNER_QUESTIONS.md`.
+**Default:** a call-up takes the household's primary responsibility for its duration (the same one-responsibility labor unit as other work), so household labor stays consistent with `docs/archive/PROJECT_OWNER_QUESTIONS.md`.
 
 ## Supply
 
@@ -33,7 +33,7 @@ Items marked **Default** were set during planning to complete the model; the own
 ## Casualties
 
 - **Losses fall on households.** A soldier killed is a working adult removed from a specific family. Households can be left shrunken or broken, and lineages can lose heirs.
-- **Default:** heavy losses can push a lineage below the House threshold or end a line entirely, using the decline and extinction rules in `docs/HOUSES_AND_LINEAGE_MODEL.md`.
+- **Default:** heavy losses can push a lineage below the House threshold or end a line entirely, using the decline and extinction rules in `docs/archive/HOUSES_AND_LINEAGE_MODEL.md`.
 - This keeps the attachment pillar honest: war costs the families the player cares about.
 
 ## How People React To War

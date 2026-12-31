@@ -1,6 +1,6 @@
 # Military Units, Cultural Variety, and Simulated Battles — Proposal
 
-**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M6 are built**, off by default (Sections 11 to 17). Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
+**Status:** approved (owner, 2026-12-24: the proposal and all seven decisions). **M1 to M6 are built** (Sections 11 to 17) and in every founded town since 2026-12-26. Sits under `docs/GAME_VISION.md` and extends `docs/WARFARE_AND_CONFLICT_MODEL.md` with unit roles, horses, skill proficiencies, emergent cultural/doctrinal variety, national military policies, wounded vs. killed casualties, and Tribal Wars–style phased battle resolution.
 
 This document is grounded in the codebase at `develop` (`41f0c53`, after `feature/needs-and-arms`). Every design choice obeys the scale guardrails in `docs/GAME_VISION.md` (*Families At Scale*): goods go through `TownLedger`, decisions read profiles and context, statistics keep distributions, rare combinations are never discarded, and no rule assumes one record is one family.
 
@@ -14,7 +14,7 @@ This document is grounded in the codebase at `develop` (`41f0c53`, after `featur
 4. **Peacetime drill has a real cost:** keeping proficiency sharp takes household days and worn training gear/arrows from the town's stores.
 5. **Emergent unique units/styles** from **culture + resources + doctrine** — adopted, not unlocked, with no hard-locked faction rosters.
 6. **Wounded tracked separately from killed:** wounded fighters mean temporary labor loss and recovery; killed fighters mean permanent loss, lineage impact, and a memory shock.
-7. **Demographics from day one, households feel the loss:** every battle resolves over demographic cohorts (fast at any scale), while casualties map back to real households (`HouseholdMemory.experience`) and roll per member inside grouped records (`docs/GROUPED_FAMILIES_BRIEF.md`).
+7. **Demographics from day one, households feel the loss:** every battle resolves over demographic cohorts (fast at any scale), while casualties map back to real households (`HouseholdMemory.experience`) and roll per member inside grouped records (`docs/archive/GROUPED_FAMILIES_BRIEF.md`).
 
 ---
 
@@ -28,7 +28,7 @@ This document is grounded in the codebase at `develop` (`41f0c53`, after `featur
 | **Culture & values** | `scripts/domain/culture_values.gd`, `scripts/domain/culture_effects.gd` | All 12 categories live on households, including Conflict & Honor (`martial`/`peaceable`, `honor_bound`/`pragmatic`, `defenders`/`conquerors`, `mercenary`), Calling (`shield`, `forest`, `road`, `water`, `forge_bench`), Work Ethic (`steady`/`surging`, `communal_labor`/`solitary`, `perfectionist`/`expedient`), Change & Risk (`cautious`/`daring`), Trade & Coin (`coin_minded`, `fair_dealers`). |
 | **Nation policies** | `scripts/domain/nation_policy.gd` | Four characters (`trading`, `hard_money`, `grasping`, `guarded`), annual events (`peace`, `war`, `poor_harvest`, `good_years`), 30 days' notice, `crown_good`, and `sought` (already pays +40% for `tools` and all `TownArms.is_arms` goods during `WAR`). |
 | **Household skill & memory** | `scripts/domain/household.gd`, `scripts/domain/product_lines.gd`, `scripts/domain/household_memory.gd` | `Household.proficiency` (`0–1` by trade), `ProductLines.get_craft` (per-good mastery), `HouseholdMemory.experience` (bounded memories + lessons filtered by values + slow value drift). |
-| **Mortality & scaling** | `scripts/domain/household_mortality.gd`, `scripts/domain/town_demographics.gd`, `docs/GROUPED_FAMILIES_BRIEF.md` | Seeded mortality removing real household members; `TownDemographics.group(...)` grouping by labour/stage; approved `GROUPED_FAMILIES_BRIEF` design (`Household.weight` + per-member rows + non-folding roles, including active militia). |
+| **Mortality & scaling** | `scripts/domain/household_mortality.gd`, `scripts/domain/town_demographics.gd`, `docs/archive/GROUPED_FAMILIES_BRIEF.md` | Seeded mortality removing real household members; `TownDemographics.group(...)` grouping by labour/stage; approved `GROUPED_FAMILIES_BRIEF` design (`Household.weight` + per-member rows + non-folding roles, including active militia). |
 
 **Gaps this proposal bridges:**
 - `TownDefense.resolve_raid` compares one scalar `guard` against `raid_strength`; it does not distinguish roles, ammo, fortifications, morale, or retreat.
@@ -168,7 +168,7 @@ Store combat skills in the same `0–1` dictionary pattern already used for trad
 - `siegecraft` — operating/protecting `ballistas`, `catapults`, `rams`
 - `formation` — shared cohesion, morale steadiness, resisting panic
 
-At grouped/demographic scale, skills stay **banded distributions** (e.g., *green*, *drilled*, *seasoned*, *veteran*) exactly as planned in `docs/GROUPED_FAMILIES_BRIEF.md`.
+At grouped/demographic scale, skills stay **banded distributions** (e.g., *green*, *drilled*, *seasoned*, *veteran*) exactly as planned in `docs/archive/GROUPED_FAMILIES_BRIEF.md`.
 
 ### Industry cross-pollination
 
@@ -334,7 +334,7 @@ On in every founded town since 2026-12-26 (`WholeWorld`). A bare `City` leaves i
 
 **Smoke run** (`tests/sim/battle_smoke.gd`: six small road towns, six years, militia called every time; not a measure): 19 raids, 12 driven off, 9 killed, 11 wounded, and one family fewer than with battles off (115 people against 124). Nearly every fight was with farm tools: those small towns made almost no arms. Whether raids cost a small town too much is for the matched measure to say.
 
-**Left for later:** practice beyond keeper and militia (M2), culture in the fight itself (M3), grouped records (`GROUPED_FAMILIES_BRIEF.md`, not built), and rams or catapults on the attack: bands bring none.
+**Left for later:** practice beyond keeper and militia (M2), culture in the fight itself (M3), grouped records (`docs/archive/GROUPED_FAMILIES_BRIEF.md`, not built), and rams or catapults on the attack: bands bring none.
 
 ## 12. M2 as Built (2026-12-24)
 

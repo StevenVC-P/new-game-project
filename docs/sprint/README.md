@@ -7,7 +7,7 @@ How Claude Code develops this game on its own for a stretch, and how the owner s
 A **mission prompt** from the owner (scope, authority, budget) runs in one Claude Code session, the **director**, in its own worktree on `sprint/<name>/base`. The director picks opportunities, has the project's agents design, build, measure and review them, commits each milestone on the sprint branch, and keeps `docs/sprint/BOARD.md` true. When it stops, the board's **Sprint report** says what changed, with evidence and costs, the decisions it made, and the decisions waiting for the owner. Nothing reaches `develop` or `main` until the owner merges it.
 
 ## What it may decide
-- **Settled decisions** (`GAME_VISION.md`, HANDOFF → Decisions Made, the roadmap's settled decisions) are never changed.
+- **Settled decisions** (`GAME_VISION.md`, HANDOFF → Decisions that stand, the roadmap's settled decisions) are never changed.
 - **Open owner decisions** stay open. The sprint may build an option behind a switch, with the default unchanged, measure it, and recommend.
 - **Everything else** within the mission and `AGENTS.md` (Design North Star, Game Identity) is the director's call, recorded with its reason in BOARD → Decisions.
 

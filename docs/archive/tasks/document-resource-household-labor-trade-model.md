@@ -59,7 +59,7 @@ Inspect the current code and docs as source material, especially:
 - `AGENTS.md`
 - `ARCHITECTURE.md`
 - `ROADMAP.md`
-- `docs/PROJECT_OWNER_QUESTIONS.md`
+- `docs/archive/PROJECT_OWNER_QUESTIONS.md`
 - `docs/household_simulation_philosophy.md`
 - `scripts/domain/city.gd`
 - `scripts/domain/household.gd`

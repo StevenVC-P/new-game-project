@@ -97,7 +97,7 @@ Documentation and task references were updated where they describe current file 
 - `AGENTS.md`
 - `ARCHITECTURE.md`
 - `ROADMAP.md`
-- `docs/PROJECT_OWNER_QUESTIONS.md`
+- `docs/archive/PROJECT_OWNER_QUESTIONS.md`
 - `tasks/agent-runner-proof-task.md`
 - `tasks/backlog/*`
 

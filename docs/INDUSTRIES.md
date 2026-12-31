@@ -1,6 +1,6 @@
 # Industries
 
-Crafts that grow out of household needs. Design and measures: `docs/sprint/briefs/IND1_industries.md` (brief IND1). Each milestone sits behind a city meta. Every meta is off by default, so the default game is unchanged. Code: `scripts/domain/industries.gd` holds the switches; the rules live in the systems they touch.
+Crafts that grow out of household needs. Design and measures: `docs/sprint/briefs/IND1_industries.md` (brief IND1). Each milestone sits behind a city meta. A bare test town has none of them; every founded town has cloth and pottery (`docs/PRODUCTION_LINES_AS_BUILT.md`). Code: `scripts/domain/industries.gd` holds the switches; the rules live in the systems they touch.
 
 ## IND1a: cloth, and honest soft needs (built 2026-11-27)
 

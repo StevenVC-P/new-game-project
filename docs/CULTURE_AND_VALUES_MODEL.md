@@ -1,6 +1,6 @@
 # Culture And Values Model
 
-Draft model of what culture is, how it is held, how it changes, and what it does (2026-10-19). Sits under `docs/GAME_VISION.md` and builds on `docs/HOUSES_AND_LINEAGE_MODEL.md`.
+Draft model of what culture is, how it is held, how it changes, and what it does (2026-10-19). Sits under `docs/GAME_VISION.md` and builds on `docs/archive/HOUSES_AND_LINEAGE_MODEL.md`.
 
 **Status:**
 
@@ -24,7 +24,7 @@ Draft model of what culture is, how it is held, how it changes, and what it does
 | **Family** | 1-2 | Held or not held; no strength. No opposing pair |
 | **House** | 3-4 | The most common values among its member families, each with a strength (its share of members, for example "Thrifty 60%, Lavish 25%") |
 | **Commons group** | Distribution | Shares of each value across the group |
-| **Settlement** | Distribution | Blend of families (small places), or Houses weighted by size plus the commons (towns and up), per the owner decision in `docs/HOUSES_AND_LINEAGE_MODEL.md` |
+| **Settlement** | Distribution | Blend of families (small places), or Houses weighted by size plus the commons (towns and up), per the owner decision in `docs/archive/HOUSES_AND_LINEAGE_MODEL.md` |
 
 Strength per value is certain for Houses (above) and may be considered for families later.
 

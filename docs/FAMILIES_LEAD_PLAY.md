@@ -1,6 +1,6 @@
 # Families Lead, You Play
 
-**Status: FL1 built and measured (2026-11-21) on `feature/families-lead-play`, unmerged.** The owner approved the proposal ("I like that") with all eight recommendations, and asked for a playtest by stand-in players of how often a player decides and how much play matters. Results: decisions now come often, but without spikes; one petition (calling) is a trap that makes answering worse than ignoring; without it, good answers pay. Next decisions at the end.
+**Status: this is how every new town plays.** FL1 was built and measured on 2026-11-21. The owner approved the proposal ("I like that") with all eight recommendations, and asked for a playtest by stand-in players of how often a player decides and how much play matters. Results: decisions now come often, but without spikes; one petition (calling) is a trap that makes answering worse than ignoring; without it, good answers pay. Next decisions at the end.
 
 ## What the owner said (2026-11-21)
 

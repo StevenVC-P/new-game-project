@@ -69,7 +69,7 @@ It was to be designed after R3 is played. The owner asked for it to go on withou
 
 **R6. Towns stand together.** Done when the player hears of a town in danger wherever they are, and can send another town's fighters; when that makes it likelier to hold and costs the town that sent them; when both remember, and so does one left to its fate; and when it saves with fighters on the road.
 
-Each ships off by default, and on with the whole world.
+Each is on in every founded town.
 
 **R7. Governors.** Done when a player with many towns can hand the small choices of several to one family; when who they choose changes how those towns are run and what the realm gets; when a governor can grow too strong, with warning and a way to stop it; and when it saves.
 

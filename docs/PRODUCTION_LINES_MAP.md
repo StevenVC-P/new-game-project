@@ -1,6 +1,6 @@
 # Production Lines Map: Wood, By-Products, and Cross-Material Chains
 
-**Status:** Consolidated design proposal (2026-12-22). Design document only—no gameplay code or balance files have been modified.  
+**Status:** the design (2026-12-22). Built since: [PRODUCTION_LINES_AS_BUILT.md](PRODUCTION_LINES_AS_BUILT.md) says what is in the game and wins where they differ.  
 **Alignment:** Grounded in [GAME_VISION.md](GAME_VISION.md) (*Practice plus contact*, geography matters, growth brings new problems) and [CITIES_DIRECTION.md](CITIES_DIRECTION.md) (*real, breakable multi-stage production lines; families build and choose work; player steers culture, markets, land, and military*).
 
 ---
@@ -12,7 +12,7 @@
 3. **Functional intermediates (no 1-to-1 pass-throughs):** Raw goods split into distinct processed materials only when each intermediate serves multiple downstream products with different physical roles.
 4. **Cross-material feeding & substitution:** Different regions and cultures solve the same need through different material mixes (e.g., clay pottery jars vs. coopered casks vs. bentwood bark boxes; peg-joinery vs. iron nails; bronze vs. iron).
 5. **Mixed complexity:** Everyday staples stay straightforward (1–2 steps) so early hamlets never deadlock; advanced infrastructure, transport, and high-tier goods require deep, breakable 3–4+ stage chains.
-6. **Zero dead ends:** Every good (including existing dead ends like `masonry` and `paving_stones` noted in [RESOURCE_AND_PRODUCTION_AUDIT.md](RESOURCE_AND_PRODUCTION_AUDIT.md)) has an active consumer, construction role, or trade value.
+6. **Zero dead ends:** Every good (including existing dead ends like `masonry` and `paving_stones` noted in [RESOURCE_AND_PRODUCTION_AUDIT.md](archive/RESOURCE_AND_PRODUCTION_AUDIT.md)) has an active consumer, construction role, or trade value.
 7. **Tier-0 hand fallback:** Following [building_tiers.gd](../scripts/domain/building_tiers.gd), basic lines start with tool-free hand work before families adopt proper workplaces.
 
 ---

@@ -1,6 +1,6 @@
 # Game Vision
 
-Owner-confirmed direction for objectives, pace, and player experience (2026-10-19; scale, map and land added 2026-11-07; rewritten for the cities direction 2026-12-12, `docs/CITIES_DIRECTION.md`; the link from a family to the world added 2026-12-29, `docs/FAMILY_TO_WORLD.md`). This sits above the system models in `docs/`: when a model or sprint conflicts with this document, this document wins unless the owner changes it. It complements `docs/household_simulation_philosophy.md` (how the simulation works) and `docs/PROJECT_OWNER_QUESTIONS.md` (prototype-level answers).
+Owner-confirmed direction for objectives, pace, and player experience (2026-10-19; scale, map and land added 2026-11-07; rewritten for the cities direction 2026-12-12, `docs/CITIES_DIRECTION.md`; the link from a family to the world added 2026-12-29, `docs/FAMILY_TO_WORLD.md`). This sits above the system models in `docs/`: when a model or sprint conflicts with this document, this document wins unless the owner changes it. It complements `docs/household_simulation_philosophy.md` (how the simulation works) and `docs/archive/PROJECT_OWNER_QUESTIONS.md` (prototype-level answers).
 
 ## The Game In One Page
 
@@ -26,7 +26,7 @@ A slow, open-ended civilization sandbox in which culture and economics build on 
 
 ## Families At Scale
 
-Owner direction, 2026-11-06 and 2026-11-07 (`docs/MASTER_ROADMAP.md`). It supersedes the Houses-first wording that stood here. `docs/HOUSES_AND_LINEAGE_MODEL.md` is revised in roadmap Phase 3.
+Owner direction, 2026-11-06 and 2026-11-07 (`docs/MASTER_ROADMAP.md`). It supersedes the Houses-first wording that stood here. The old model is `docs/archive/HOUSES_AND_LINEAGE_MODEL.md`.
 
 - **Millions of inhabitants.** The game grows from about 20 people to millions across varied settlements, including cities near or above one million, over a long playthrough. A city of a million is the goal of the end game (owner, 2026-12-29; planned as FW7 in `docs/MASTER_ROADMAP.md`). Land, food, infrastructure, economics and culture set the limits. It's achievable because the simulation runs at the family level, not the person level, with demographic aggregation as populations grow.
 - **Households stay the unit.** Demographics exist from founding. Labour is the primary grouping (industry, then occupation). Each household has one primary livelihood, and secondary work still produces.
@@ -195,7 +195,7 @@ These follow from the vision and should guide upcoming sprints:
 6. **A fixed clock has costs at scale.** At 12 minutes per game year at 1x (since 2026-10-20), centuries of history need higher speed options later. Household-by-household simulation must give way to weighted family records (Families At Scale; roadmap Phase 4), or late-game ticks will be too slow.
 
 7. **Influence is a core system** with two layers: a soft, overlapping influence gradient and hard claimed borders. It gates founding new towns and capturing cities. Founding a second town is currently blocked in code; it should unlock through influence and resources rather than stay blocked.
-8. **Defense matters early.** Bandits and looters can threaten a hamlet, so some defensive response (militia is already a listed household responsibility in `docs/PROJECT_OWNER_QUESTIONS.md`) belongs earlier than full military systems.
+8. **Defense matters early.** Bandits and looters can threaten a hamlet, so some defensive response (militia is already a listed household responsibility in `docs/archive/PROJECT_OWNER_QUESTIONS.md`) belongs earlier than full military systems.
 9. **World generation must place established powers and bandit regions.** Some rivals exist at full scale from day one, and regions need a lawlessness level, so the world needs pre-built civilizations and contested frontier, not only empty land and one neutral town.
 
 10. **Rivals need their own agency.** A living world means AI settlements and powers that grow, trade, and act independently, at a simulation depth the scale audit's aggregation bands can support.

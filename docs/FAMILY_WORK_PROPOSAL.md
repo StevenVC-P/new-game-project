@@ -1,6 +1,6 @@
 # How families produce work: audit and proposal
 
-**Status:** steps 1 and 2 built 2026-12-25 (`SecondCraft`), off by default and on with the whole world; the owner took the five recommendations that day. Steps 3 to 5 are not built. As built: see the end.
+**Status:** steps 1 and 2 built 2026-12-25 (`SecondCraft`), in every founded town; the owner took the five recommendations that day. Steps 3 to 5 are not built. As built: see the end.
 **Why now:** the product lines are in ([PRODUCTION_LINES_AS_BUILT.md](PRODUCTION_LINES_AS_BUILT.md)), and a six-family town never took one up because every family already had a job.
 
 ## How it works today
