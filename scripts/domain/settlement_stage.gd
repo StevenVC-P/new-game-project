@@ -81,6 +81,8 @@ func reach(new_stage: int) -> void:
 		stage_days.append(-1)
 	stage_days[new_stage] = city.construction.day
 	record("stage_%d" % new_stage, "Became a " + NAMES[new_stage].to_lower())
+	if new_stage == VILLAGE:
+		WhoPlans.on_village(city)
 
 func record_firsts() -> void:
 	if all_housed():

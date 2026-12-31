@@ -23,6 +23,7 @@ const COLOR_HAUL_ROUTE: Color = Color(0.96, 0.72, 0.30, 0.9)
 const COLOR_COMMUTE_ROUTE: Color = Color(0.70, 0.86, 0.98, 0.9)
 const COLOR_CLEARING: Color = Color(0.95, 0.56, 0.22)
 const COLOR_KEPT_WOODS: Color = Color(0.35, 0.8, 0.95)
+const COLOR_QUARREL: Color = Color(0.86, 0.36, 0.24)
 const COLOR_ASKED: Color = Color(1.0, 0.86, 0.36)
 const COLOR_TILLING: Color = Color(0.62, 0.42, 0.22)
 # Ground the player opened for families' workplaces (influence prototype).
@@ -604,10 +605,16 @@ func draw_stake_sign(rect: Rect2, kind: String) -> void:
 
 # The ground a family likes and asks for: lit, the one the strip speaks for brightest.
 func draw_asked_spots(city: City) -> void:
+	var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+	# The ground two families, or a family and the town, are at odds over (GroundQuarrels).
+	var quarrel: Dictionary = GroundQuarrels.get_open(city)
+	if not quarrel.is_empty():
+		var ground: Rect2 = TownMapStyle.tile_rect(quarrel["tile"], quarrel["size"])
+		draw_rect(ground.grow(px(4.0 + 3.0 * beat)), RegionMapLayer.faded(COLOR_QUARREL, 0.2 + 0.15 * beat))
+		draw_rect(ground.grow(px(2.0)), COLOR_QUARREL, false, px(2.5))
 	if not WhoPlans.is_planned(city):
 		return
 	var asks: Array = FoundingStakes.get_list(city, "asks")
-	var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
 	for i: int in range(asks.size()):
 		if (asks[i]["tile"] as Vector2i).x < 0:
 			continue

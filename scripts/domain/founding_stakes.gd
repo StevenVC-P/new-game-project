@@ -214,6 +214,10 @@ static func seek_home(city: City, household: Household, home_type: String, for_i
 	if is_asking(city, household, true) or is_pace_full(city):
 		return null
 	var favourite: Dictionary = HomeSites.choose(city, household, home_type)
+	if (favourite["tile"] as Vector2i).x >= 0 and GroundQuarrels.take_promise(city, household):
+		WhoPlans.note_site(city, false)
+		note_begun(city)
+		return FamilyDevelopment.build_home(city, household, home_type, favourite["tile"], for_itself)
 	var found: Dictionary = find_home_stake(city, household, home_type, favourite)
 	if suits(household, found):
 		var project: ConstructionProject = build_home(city, household, home_type, for_itself, found)
@@ -243,6 +247,9 @@ static func build_home(city: City, household: Household, home_type: String, for_
 
 # FamilyInitiative.take_up_work, for the work it has settled on. Null while it asks.
 static func seek_work(city: City, household: Household, type: String, favourite: Vector2i) -> ConstructionProject:
+	if favourite.x >= 0 and GroundQuarrels.take_promise(city, household):
+		WhoPlans.note_site(city, false)
+		return city.construction.request_building(type, favourite, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
 	var found: Dictionary = find_work_stake(city, household, type, favourite)
 	if suits(household, found):
 		return build_work(city, household, type, found)
@@ -267,6 +274,8 @@ static func build_work(city: City, household: Household, type: String, found: Di
 static func feel(city: City, household: Household, found: Dictionary, is_home: bool) -> void:
 	WhoPlans.note_site(city, true)
 	if float(found["loss"]) < EconomyBalance.STAKE_POOR * get_patience(household):
+		if float(found["loss"]) < 1.0 and not get_list(city, "suited").has(household.id):
+			get_list(city, "suited").append(household.id)
 		return
 	city.social.adjust_trust(household, -EconomyBalance.STAKE_POOR_TRUST, "poor ground")
 	HouseholdMemory.remember(city, household, "poor_ground", "We were given ground %s for our %s" % [found["why"] if str(found["why"]) != "" else "we would not have chosen", "home" if is_home else "work"], null, 1.0, [] as Array[String])
@@ -294,8 +303,8 @@ static func take_first_ask(city: City) -> bool:
 
 static func get_days_left(city: City, asked: Dictionary) -> int:
 	var household: Household = city.get_household_by_id(int(asked["household"]))
-	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) else EconomyBalance.STAKE_ASK_DAYS
-	return int(asked["day"]) + wait - city.construction.day
+	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) and not GroundQuarrels.was_told(city, household) else EconomyBalance.STAKE_ASK_DAYS
+	return int(asked["day"]) + maxi(2, wait - GroundQuarrels.get_haste(city)) - city.construction.day
 
 # Whether the family still wants what it asked for.
 static func still_wants(city: City, asked: Dictionary) -> bool:
@@ -357,9 +366,9 @@ static func build_own(city: City, asked: Dictionary, agreed: bool) -> bool:
 	var project: ConstructionProject = FamilyDevelopment.build_home(city, household, type, tile, asked["itself"]) if asked["home"] else city.construction.request_building(type, tile, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
 	if project == null:
 		return false
-	WhoPlans.note_site(city, false)
+	WhoPlans.note_site(city, false, agreed)
 	FamilyInitiative.note(city, household, "Built where it wanted, %s" % ("with your word" if agreed else "since no one answered"))
-	if not agreed and is_headstrong(household):
+	if not agreed and is_headstrong(household) and not GroundQuarrels.was_told(city, household):
 		keep(city, "unasked", {"household": household.id, "tile": tile, "size": project.size, "type": type, "day": city.construction.day, "home": bool(asked["home"]), "project": project.id, "had_stake": bool(asked["had_stake"])})
 	return true
 

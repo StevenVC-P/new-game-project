@@ -3349,7 +3349,7 @@ const AGE_STEADIES: float = 0.04
 # --- Who plans the town (WhoPlans, FoundingStakes; docs/BUILD_THE_TOWN.md) ---
 # The town's way, from independent (-1) to planned (1): where the founding sets it, and what moves it.
 const PLAN_WAY_FROM: float = 0.5
-const PLAN_WAY_SITE: float = 0.04
+const PLAN_WAY_SITE: float = 0.015
 const PLAN_HANDOVER: float = 0.4
 const PLAN_HANDOVER_TRUST: float = 0.3
 # What each way teaches (LivedBy), at its full strength about what one law does.
@@ -3358,6 +3358,14 @@ const PLAN_FELT: Dictionary = {
 	"player": {"deferential": 0.3, "lawful": 0.3, "communal_labor": 0.2, "self_governing": -0.3, "free_spirited": -0.25},
 	"families": {"self_governing": 0.3, "free_spirited": 0.25, "self_reliant": 0.3, "deferential": -0.3},
 }
+# What the founding's shape teaches; how it draws those who look for ground after (HomeSites), in tiles of walk a tile; how
+# long the village waits to hear who plans it.
+const PLAN_SHAPE_FELT: Dictionary = {
+	"heart": {"close_knit": 0.25, "communal_labor": 0.15, "private_holdings": -0.15},
+	"work": {"private_holdings": 0.25, "self_reliant": 0.15, "close_knit": -0.15},
+}
+const PLAN_SHAPE_PULL: float = 0.5
+const PLAN_VILLAGE_DAYS: int = 30
 # Seconds a day at 1x where the player plans: in the founding camp, then to the end of the first winter.
 const PLAN_DAY_SECONDS_CAMP: float = 5.0
 const PLAN_DAY_SECONDS_FIRST_YEAR: float = 3.0
@@ -3370,3 +3378,21 @@ const STAKE_PATIENCE: float = 0.2
 const STAKE_POOR_TRUST: float = 0.25
 const STAKE_ASK_DAYS: int = 6
 const STAKE_ASK_DAYS_HEADSTRONG: int = 4
+# Quarrels over ground (GroundQuarrels): the first day one may come, how long one waits for an answer, the rest after one,
+# the most in a year, how long what happened is news enough to quarrel over, and how far an answer moves the town's way. The
+# food that makes ground good or pays for it; trust when it goes a family's way or is paid for, when it goes hard against
+# one, and among onlookers. A giver found: how far off, and how many days more. What a founders' quarrel weighs between
+# their lines for good, beside QUARREL_TRADE and the others.
+const GROUND_QUARREL_FROM: int = 10
+const GROUND_QUARREL_DAYS: int = 10
+const GROUND_QUARREL_REST: int = 60
+const GROUND_QUARRELS_A_YEAR: int = 2
+const GROUND_QUARREL_NEWS: int = 30
+const PLAN_WAY_QUARREL: float = 0.1
+const GROUND_FOOD: int = 20
+const GROUND_TRUST: float = 0.5
+const GROUND_TRUST_HARD: float = 1.0
+const GROUND_TRUST_OTHERS: float = 0.2
+const GROUND_GIVER_TILES: int = 3
+const GROUND_GIVER_DAYS: int = 14
+const QUARREL_GROUND: float = 0.8

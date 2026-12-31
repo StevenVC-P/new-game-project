@@ -1914,6 +1914,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TradeWake.act(city, option_data)
 	elif action == WhoPlans.ACTION:
 		WhoPlans.act(city, option_data)
+	elif action == GroundQuarrels.ACTION:
+		GroundQuarrels.act(city, option_data)
 	elif action == "settlers_chest":
 		SettlersChest.act(city, option_data)
 	elif action == "send_settlers":

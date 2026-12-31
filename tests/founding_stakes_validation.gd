@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_pace()
 	test_handing_over()
 	test_what_it_teaches()
+	test_shape_and_village()
 	test_clock()
 	test_saved()
 	if failures > 0:
@@ -98,7 +99,10 @@ func test_homes_are_taken() -> void:
 	var on_stakes: int = homes.filter(func(b: Building) -> bool: return tiles.any(func(t: Vector2i) -> bool: return Rect2i(t, TownConstruction.PLOT_SIZE).has_point(b.tile))).size()
 	_check(homes.size() >= 3 and on_stakes >= 3, "families build on the stakes: %d of %d homes" % [on_stakes, homes.size()])
 	var sites: Dictionary = city.founding["sites"]
-	_check(int(sites["planned"]) >= 3 and is_equal_approx(WhoPlans.get_way(city), EconomyBalance.PLAN_WAY_FROM + EconomyBalance.PLAN_WAY_SITE * (int(sites["planned"]) - int(sites["own"]))), "and each site moves the town's way")
+	var settled: float = 0.0
+	for quarrel: Dictionary in city.founding.get("settled", []):
+		settled += EconomyBalance.PLAN_WAY_QUARREL * float(GroundQuarrels.WAYS[quarrel["how"]])
+	_check(int(sites["planned"]) >= 3 and is_equal_approx(WhoPlans.get_way(city), EconomyBalance.PLAN_WAY_FROM + settled + EconomyBalance.PLAN_WAY_SITE * (int(sites["planned"]) - int(sites["own"]))), "and each site moves the town's way")
 
 func test_asking() -> void:
 	var city: City = make_town()
@@ -186,6 +190,39 @@ func test_what_it_teaches() -> void:
 	var planned: Dictionary = WhoPlans.get_institution(make_town(WhoPlans.PLAYER))["felt"]
 	var own: Dictionary = WhoPlans.get_institution(make_town(WhoPlans.FAMILIES))["felt"]
 	_check(planned != own, "and the two ways teach differently")
+
+func build_homes(city: City, near: bool) -> void:
+	for i in range(city.households.size()):
+		var home: Building = Building.new(-1, Building.BUILDING_HOUSE, Vector2i(20 + i % 3 * 2, 14 + i / 3 * 2) if near else Vector2i(13 + i % 3 * 9, 9 + i / 3 * 9), Vector2i.ONE)
+		city.add_building(home, city.households[i])
+		city.households[i].residence_building_id = city.buildings.size() - 1
+		city.households[i].housing_status = Household.RESIDENCE_HOUSED
+		var field: Building = Building.new(-1, "forager_garden", home.tile + (Vector2i(0, 12) if near else Vector2i(1, 0)), Vector2i(3, 3))
+		city.add_building(field, city.households[i])
+
+func test_shape_and_village() -> void:
+	for near: bool in [true, false]:
+		var city: City = make_town()
+		build_homes(city, near)
+		city.settlement.reach(SettlementStage.VILLAGE)
+		var shape: String = WhoPlans.get_shape(city)
+		_check(shape == (WhoPlans.HEART if near else WhoPlans.WORK), "how the first homes lie is read: %s" % shape)
+		_check(LivedBy.get_institutions(city).any(func(each: Dictionary) -> bool: return each["name"] == WhoPlans.SHAPES[shape]["name"]), "and teaches")
+		for value: String in EconomyBalance.PLAN_SHAPE_FELT[shape]:
+			_check(CultureValues.get_category_of(value) != "", "%s is a belief" % value)
+		var context: Dictionary = HomeSites.get_context(city, city.households[0])
+		_check(float(context["work_pull"]) == (0.0 if near else EconomyBalance.PLAN_SHAPE_PULL), "and draws the next homes the same way")
+		_check(WhoPlans.get_cards(city).size() == 1, "the village is asked who plans it")
+		if near:
+			city.construction.day += EconomyBalance.PLAN_VILLAGE_DAYS
+			WhoPlans.advance_day(city)
+			_check(WhoPlans.get_cards(city).is_empty() and WhoPlans.is_planned(city), "unanswered, it goes on as before")
+		else:
+			WhoPlans.act(city, WhoPlans.get_cards(city)[0]["buttons"][1]["action"])
+			_check(WhoPlans.get_cards(city).is_empty() and not WhoPlans.is_planned(city), "handed over, the families plan")
+	var never: City = make_town("")
+	never.settlement.reach(SettlementStage.VILLAGE)
+	_check(never.founding.is_empty() and WhoPlans.get_cards(never).is_empty(), "a town never asked isn't asked now")
 
 func test_clock() -> void:
 	_check(WhoPlans.get_day_seconds(make_town()) > SimulationClock.DEFAULT_DAY_SECONDS_AT_1X, "a planned founding is slower")

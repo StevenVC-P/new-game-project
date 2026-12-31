@@ -301,7 +301,9 @@ static func get_context(city: City, household: Household) -> Dictionary:
 		"company": company,
 		"room": room,
 		"calling": calling,
-		"heart_pull": FamilyDevelopment.get_heart_pull(household),
+		# Later homes follow the way the first ones lay (WhoPlans.get_shape).
+		"heart_pull": FamilyDevelopment.get_heart_pull(household) + (EconomyBalance.PLAN_SHAPE_PULL if WhoPlans.get_shape(city) == WhoPlans.HEART else 0.0),
+		"work_pull": EconomyBalance.PLAN_SHAPE_PULL if WhoPlans.get_shape(city) == WhoPlans.WORK else 0.0,
 		"caution": maxi(0, -HouseholdCharacter.get_axis(household, HouseholdCharacter.RISK)),
 		"receptive": float(FamilyInitiative.get_receptiveness(household, city)["factor"]),
 		"stores": logistics.get_store_tiles(),
@@ -315,7 +317,7 @@ static func get_context(city: City, household: Household) -> Dictionary:
 # rank every site set aside. Kept equal to those terms (tests/home_site_validation.gd).
 static func get_rough_score(city: City, tile: Vector2i, context: Dictionary) -> float:
 	var here: Vector2 = Vector2(tile)
-	var score: float = -(1.0 if context["working"] else 0.5) * here.distance_to(Vector2(context["work_tile"]))
+	var score: float = -((1.0 if context["working"] else 0.5) + float(context["work_pull"])) * here.distance_to(Vector2(context["work_tile"]))
 	var kin_weight: float = context["kin_weight"]
 	if not (context["kin"] as Array).is_empty() and absf(kin_weight) > 0.0:
 		var to_kin: float = nearest(here, context["kin"])
@@ -345,7 +347,7 @@ static func get_terms(city: City, household: Household, tile: Vector2i, context:
 		to_work = city.logistics.effort_between(tile, work_tile)
 		if is_inf(to_work):
 			return []
-	var work_weight: float = 1.0 if context["working"] else 0.5
+	var work_weight: float = (1.0 if context["working"] else 0.5) + float(context["work_pull"])
 	add(terms, "work", -work_weight * to_work, "close to its work" if context["working"] else "close to the stockpile", "farther from its work" if context["working"] else "farther from the stockpile")
 	var kin_weight: float = context["kin_weight"]
 	if not (context["kin"] as Array).is_empty() and absf(kin_weight) > 0.0:

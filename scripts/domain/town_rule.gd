@@ -184,7 +184,7 @@ static func get_act_parts(city: City, day: int, own_style: Dictionary, note: Cal
 	if own_style.is_empty() or (day / 7) % int(own_style.get("every", 1)) != 0:
 		return []
 	var style: Dictionary = keep_word(city, own_style)
-	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, raise_stones, meet_the_weather, hear_the_families, settle_feuds, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
+	var parts: Array = [mind_the_take, answer_petitions, sit_if_open, ask_for_work, open_home_land, make_law, settle_the_city, begin_work, open_quarter, keep_at_work, give_relief, mind_the_woods, raise_stones, meet_the_weather, hear_the_families, settle_feuds, settle_ground, settle_tenure, keep_the_charter, put_by_for_settlers, call_on_stores, send_wagons, commission_unless_stretched, guard, keep_a_master, mind_the_toll]
 	if day % 28 == 0:
 		parts.append(trade)
 	return parts.map(func(part: Callable) -> Callable: return part.bind(city, style, note))
@@ -474,6 +474,13 @@ static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> v
 # homes, one who holds with sharing pays for a feast if the store can bear it, and the rest leave families to themselves.
 const FEUD_JUDGES: Dictionary = {"hierarchical": 1.0, "lawful": 1.0, "deferential": 0.5}
 const FEUD_FEASTS: Dictionary = {"communal_labor": 1.0, "common_stores": 0.5, "sharing": 1.0, "charitable": 1.0, "festive": 1.0, "peaceable": 1.0}
+
+# A quarrel over ground (GroundQuarrels), by what the ruler believes.
+static func settle_ground(city: City, style: Dictionary, note: Callable) -> void:
+	var how: String = GroundQuarrels.choose(city, style.get("beliefs", {}))
+	if how != "":
+		note.call("ground_%s_%s" % [GroundQuarrels.get_open(city)["kind"], how])
+		GroundQuarrels.answer(city, how)
 
 static func settle_feuds(city: City, style: Dictionary, note: Callable) -> void:
 	if GreatFamilies.get_cards(city).is_empty():

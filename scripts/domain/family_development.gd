@@ -163,7 +163,7 @@ static func claim_plot(city: City, household: Household, for_itself: bool = true
 	household.home_site_obstacle = choice["obstacle"]
 	FamilyInitiative.note(city, household, choice["note"])
 	var tile: Vector2i = choice["tile"]
-	if tile.x < 0:
+	if tile.x < 0 or for_itself and GroundQuarrels.contest_home(city, household, home_type, tile):
 		return null
 	WhoPlans.note_site(city, false)
 	return build_home(city, household, home_type, tile, for_itself)

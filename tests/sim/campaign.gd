@@ -24,6 +24,7 @@ extends SceneTree
 #   --luck=1            the same game with its luck dealt again from the end of the tenth month
 #   --cards             at the end, every kind of card the towns led in person put on the Overview (CardCount)
 #   --company=0|1|2     which of the world's three founding companies it leads; left out, one the seed picks
+#   --planner=close     who plans the first town (StandInPlanner.HOWS); left out, no one is asked. [CAMP] PLAN lines tell how it went
 #
 # [CAMP] YEAR lines are one JSON a year; [CAMP] END sums the game up. Everything is done by the calls the game's own
 # buttons make, so what this can't do, a player can't either.
@@ -32,6 +33,7 @@ const Playstyles = preload("res://tests/sim/playstyles.gd")
 const TownPortrait = preload("res://tests/sim/town_portrait.gd")
 const Divergence = preload("res://tests/sim/divergence_check.gd")
 const CardCount = preload("res://tests/sim/card_count.gd")
+const StandInPlanner = preload("res://tests/sim/stand_in_planner.gd")
 const SITES_LOOKED_AT: int = 10
 # How long a person would have sat at this game ("hours" in the YEAR and END lines): a guess, for judging the pace of
 # one stage against another, not a measurement. The clock runs at 3x for three years, 10x until a thousand people and
@@ -85,6 +87,7 @@ var luck: int = 0
 var keep_path: String = ""
 var keep_at: PackedStringArray = []
 var from_path: String = ""
+var planner: String = ""
 
 func _init() -> void:
 	call_deferred("run")
@@ -116,12 +119,17 @@ func run() -> void:
 			"--keep-at": keep_at = value.split(",")
 			"--from": from_path = value
 			"--tie": tie = value
+			"--planner": planner = value
 	# A name it doesn't know would quietly play the same game again.
 	for lever: String in without:
 		if not Playstyles.WITHOUT.has(lever):
 			push_error("--without knows no lever '%s': %s" % [lever, ", ".join(Playstyles.WITHOUT.keys())])
 			quit(1)
 			return
+	if planner != "" and not StandInPlanner.HOWS.has(planner):
+		push_error("--planner is one of %s" % ", ".join(StandInPlanner.HOWS))
+		quit(1)
+		return
 	if tie != "" and not RealmTies.WAYS.has(tie):
 		push_error("--tie is one of %s" % ", ".join(RealmTies.WAYS.keys()))
 		quit(1)
@@ -206,6 +214,8 @@ func settle_in(world_seed: int) -> bool:
 		leave_out(town)
 		if style_name != "":
 			Playstyles.found(town, get_style(town))
+		if planner != "":
+			StandInPlanner.begin(town, planner)
 		print("[CAMP] FOUNDED %s" % JSON.stringify({"seed": world_seed, "road": road, "view": view, "town": town.name, "region": region.name, "crown": str(town.nation["name"]) if NationCoin.has_crown(town) else "", "living": livings.get(town, ""), "company": town.founding_company.get("kind", "")}))
 		return true
 	return false
@@ -307,6 +317,8 @@ func live(world_seed: int) -> void:
 			if tie != "" and not towns.is_empty() and RealmTies.is_asked(towns[0]):
 				RealmTies.choose(towns[0], tie)
 				note.call("ties_" + tie)
+			if planner != "" and not towns.is_empty():
+				StandInPlanner.plan(towns[0], planner, note)
 			for town: City in towns:
 				if day % 7 == 0 and not TownSteward.is_kept(town) and not town.households.is_empty():
 					TownRule.act(town, day, get_style(town, day), note)
@@ -421,6 +433,8 @@ func report(year: int, world_seed: int) -> void:
 	line["towns"] = get_towns().map(func(town: City) -> Dictionary:
 		return {"name": town.name, "land": {"ways": LandWays.count_ways(town), "left": LandWays.get_state(town).get("left", {}), "places": LandWays.get_places(town).map(func(place: Dictionary) -> String: return "%s %s %s" % [place["why"], place["kind"], "stands" if int(place["lost"]) < 0 else "lost"]), "signs": LandWays.get_signs(town), "caught": {"dried": int(town.resources.get(KeptCatch.FISH, 0)), "smoked": int(town.resources.get(KeptCatch.MEAT, 0)), "made": ProductLines.get_table(town, ProductLines.MADE).duplicate() if ProductLines.is_on(town) else {}, "mix": town.food_mix.duplicate()}, "dealings": LandCompanies.get_blocks(town).map(func(block: Dictionary) -> Array: return block["lines"])}, "families": town.households.size(), "people": town.get_total_population(), "beyond": TownQuarters.get_people(town), "waiting": int(town.quarters.get("waiting", 0)), "said": snappedf(GoodName.get_said(town), 0.1), "why_said": town.record.get(GoodName.KEY, {}).get("why", []), "food_days": roundi(float(int(town.resources["food"])) / maxf(1.0, float(town.get_food_consumption_for_population(town.get_total_population())))), "tools": int(town.resources["tools"]), "wood": int(town.resources["wood"]), "kept": TownSteward.is_kept(town), "bond": roundi(Realm.get_bond(town)), "governs": (town.realm[Governors.KEY]["names"] as Array).size() if Governors.is_governor(town) else -1, "following": roundi(Governors.get_following(town)) if Governors.is_governor(town) else 0, "coin": snappedf(NationMint.get_trust(town), 0.01), "light": snappedf(float(NationMint.get_state(town)["light"]), 0.01) if OwnNation.is_ruled(town) else 0.0, "stage": str(town.settlement.stage), "mood": TownMood.get_stage(town), "trust": snappedf(town.households.reduce(func(sum: float, h: Household) -> float: return sum + h.trust, 0.0) / maxf(1.0, town.households.size()), 0.01), "own": OwnNation.is_ruled(town), "lands": int(town.defense.front.get("lands", 0)), "trades": count_trades(town), "common_food": TownLedger.get_community(town, "food"), "hired_days": int(town.hired.get("days", 0)), "charter": TownCharter.get_aims(town).map(func(aim: Dictionary) -> String: return "%s %s" % [aim["id"], aim["last"]]), "moves": take_moves(town)})
 	print("[CAMP] YEAR %s" % JSON.stringify(line))
+	if planner != "" and not get_towns().is_empty():
+		print("[CAMP] PLAN %s" % JSON.stringify({"seed": world_seed, "year": year, "planner": planner, "hungry": line["hungry"]}.merged(StandInPlanner.report(get_towns()[0]))))
 	# What the first town sold far off this year, and what came of it (TradeWake).
 	if not get_towns().is_empty() and TradeWake.is_on(get_towns()[0]):
 		var first: City = get_towns()[0]

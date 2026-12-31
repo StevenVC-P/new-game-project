@@ -509,6 +509,10 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 	if not market.is_empty():
 		cards.append(market)
 
+	# The quarrels over ground that who plans the town brings (GroundQuarrels).
+	for quarrel: Dictionary in GroundQuarrels.get_cards(city) + WhoPlans.get_cards(city):
+		cards.append(with_face(city, make_card(89 if not (quarrel["buttons"] as Array).is_empty() else 40, SP.TONE_CAUTION if not (quarrel["buttons"] as Array).is_empty() else SP.TONE_INFO, quarrel["title"], quarrel["lines"], quarrel["buttons"]).merged({"household": int(quarrel.get("household", -1)), "muted": quarrel.get("muted", [])})))
+
 	# Families' petitions and the season's council (TownPetitions), where families lead.
 	for petition: Dictionary in TownPetitions.get_cards(city):
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")

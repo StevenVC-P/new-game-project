@@ -10,12 +10,16 @@ extends RefCounted
 # does (LivedBy).
 #
 # City.founding, empty in a town that was never asked (older saves, tests, scripted players): {"planner", "began", "handed"
-# (the day it changed hands, -1), "way", "sites": {"planned", "own"}} and what FoundingStakes and GroundQuarrels keep there.
+# (the day it changed hands, -1), "way", "sites": {"planned", "own"}, "shape" (HEART or WORK: how the first homes lay when
+# the camp had become a village), "village" (the day it was asked again who plans, -1 once settled)} and what FoundingStakes
+# and GroundQuarrels keep there.
 
 const ACTION: String = "who_plans"
 const PLAYER: String = "player"
 const FAMILIES: String = "families"
 const ORDER: Array[String] = [PLAYER, FAMILIES]
+const HEART: String = "heart"
+const WORK: String = "work"
 
 # Told alike, the trouble included. Nothing here may say which is better.
 const CARDS: Dictionary = {
@@ -46,13 +50,15 @@ static func get_way(city: City) -> float:
 static func move(city: City, by: float) -> void:
 	city.founding["way"] = clampf(get_way(city) + by, -1.0, 1.0)
 
-# A home or workplace was begun: on ground the player staked, or on ground a family chose.
-static func note_site(city: City, planned: bool) -> void:
+# A home or workplace was begun: on ground the player staked, or on ground a family chose. A family that asked and was
+# answered moves nothing: it had its ground, and it had asked.
+static func note_site(city: City, planned: bool, agreed: bool = false) -> void:
 	if not is_on(city) or city.settlement.stage >= SettlementStage.TOWN:
 		return
 	var sites: Dictionary = city.founding["sites"]
 	sites["planned" if planned else "own"] = int(sites["planned" if planned else "own"]) + 1
-	move(city, EconomyBalance.PLAN_WAY_SITE * (1.0 if planned else -1.0))
+	if not agreed:
+		move(city, EconomyBalance.PLAN_WAY_SITE * (1.0 if planned else -1.0))
 
 # --- Handing it over ---------------------------------------------------------------------------------------------
 
@@ -78,11 +84,56 @@ static func hand_over(city: City) -> bool:
 		if view != 0:
 			city.social.adjust_trust(household, EconomyBalance.PLAN_HANDOVER_TRUST * view, "who plans the town")
 	city.settlement.record("planner_%d" % city.construction.day, "The planning of the town passed to its families" if to == FAMILIES else "The families gave the planning of the town into one hand")
+	city.founding["village"] = -1
 	return true
 
 static func act(city: City, option: Dictionary) -> void:
-	if str(option.get("do", "")) == "hand_over":
-		hand_over(city)
+	match str(option.get("do", "")):
+		"hand_over":
+			hand_over(city)
+		"go_on":
+			city.founding["village"] = -1
+
+# --- The village: what the founding left ---------------------------------------------------------------------------
+
+# The camp has become a village (SettlementStage): how its first homes lie is read, once, and it is asked again who plans.
+static func on_village(city: City) -> void:
+	if not is_on(city) or city.founding.has("shape"):
+		return
+	city.founding["shape"] = read_shape(city)
+	city.settlement.record("founding_shape", "It had grown up as %s" % SHAPES[city.founding["shape"]]["name"])
+	if can_hand_over(city):
+		city.founding["village"] = city.construction.day
+		city.decisions_opened += 1
+
+# Homes that lie nearer each other than their families' work make a heart.
+static func read_shape(city: City) -> String:
+	var to_work: float = 0.0
+	var to_homes: float = 0.0
+	var homes: Array[Vector2i] = []
+	for building: Building in city.buildings:
+		if building.is_house():
+			homes.append(building.tile)
+	for household: Household in city.households:
+		var holding: Building = FamilyInitiative.get_holding(city, household)
+		var home: Vector2i = city.logistics.get_home_tile(household)
+		if holding == null or home.x < 0 or homes.size() < 3:
+			continue
+		var others: Array = homes.map(func(tile: Vector2i) -> float: return Vector2(tile).distance_to(Vector2(home)))
+		others.sort()
+		to_work += Vector2(home).distance_to(Vector2(TownLogistics.center_tile(holding.tile, holding.size)))
+		to_homes += (float(others[1]) + float(others[2])) * 0.5
+	return HEART if to_homes <= to_work else WORK
+
+# Unanswered for a month, whoever planned goes on (City.get_day_parts).
+static func advance_day(city: City) -> void:
+	if is_on(city) and int(city.founding.get("village", -1)) >= 0 and city.construction.day - int(city.founding["village"]) >= EconomyBalance.PLAN_VILLAGE_DAYS:
+		city.founding["village"] = -1
+
+const SHAPES: Dictionary = {HEART: {"name": "homes round a heart"}, WORK: {"name": "each home by its own work"}}
+
+static func get_shape(city: City) -> String:
+	return str(city.founding.get("shape", ""))
 
 # --- What it teaches ---------------------------------------------------------------------------------------------
 
@@ -93,6 +144,13 @@ static func get_institution(city: City) -> Dictionary:
 		return {}
 	return {"name": "a town planned by one hand" if way > 0.0 else "each family choosing its own ground",
 		"felt": EconomyBalance.PLAN_FELT[PLAYER if way > 0.0 else FAMILIES], "weight": EconomyBalance.PLAN_LIVED * absf(way)}
+
+# The founding's shape teaches too, long after the founders.
+static func get_shape_institution(city: City) -> Dictionary:
+	var shape: String = get_shape(city)
+	if shape == "":
+		return {}
+	return {"name": SHAPES[shape]["name"], "felt": EconomyBalance.PLAN_SHAPE_FELT[shape], "weight": 1.0}
 
 # --- The clock ---------------------------------------------------------------------------------------------------
 
@@ -112,6 +170,24 @@ static func describe_way(city: City) -> String:
 		return "between the two"
 	return "%s %s" % ["firmly" if absf(way) >= 0.7 else "leaning", "planned" if way > 0.0 else "independent"]
 
+# Asked once more, when the camp has become a village (Overview's Needs attention).
+static func get_cards(city: City) -> Array:
+	if not is_on(city) or int(city.founding.get("village", -1)) < 0 or not can_hand_over(city):
+		return []
+	var yours: bool = str(city.founding["planner"]) == PLAYER
+	var left: int = int(city.founding["village"]) + EconomyBalance.PLAN_VILLAGE_DAYS - city.construction.day
+	return [{"title": "A village now: who plans it?", "lines": ["%s until now. More will come than can be asked one by one." % ("You marked the ground" if yours else "Each family chose its own ground")],
+		"buttons": [
+			{"text": "I do, as before" if yours else "Each family, as before", "detail": "Nothing changes.", "action": {"action": ACTION, "do": "go_on"}},
+			{"text": "Hand it to the families" if yours else "I will, from now on", "detail": describe_handover(city), "action": {"action": ACTION, "do": "hand_over"}}],
+		"muted": ["No answer in %d day%s: as before." % [left, "" if left == 1 else "s"]]}]
+
+static func describe_handover(city: City) -> String:
+	var toward: int = -1 if str(city.founding["planner"]) == PLAYER else 1
+	var glad: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward > 0).size()
+	var sorry: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward < 0).size()
+	return "Can be done once. %d famil%s would trust you more for it, %d less." % [glad, "y" if glad == 1 else "ies", sorry]
+
 # The card on Planning: who plans, what has come of it, and the one time it can be handed over.
 static func get_blocks(city: City) -> Array:
 	if not is_on(city):
@@ -119,10 +195,9 @@ static func get_blocks(city: City) -> Array:
 	var planner: String = str(city.founding["planner"])
 	var sites: Dictionary = city.founding["sites"]
 	var lines: Array = ["%d built where you staked, %d where a family chose. The town's way is %s." % [int(sites["planned"]), int(sites["own"]), describe_way(city)]]
+	if get_shape(city) != "":
+		lines.append("It grew up as %s, and couples still look for ground that way." % SHAPES[get_shape(city)]["name"])
 	var buttons: Array = []
 	if can_hand_over(city):
-		var toward: int = -1 if planner == PLAYER else 1
-		var glad: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward > 0).size()
-		var sorry: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward < 0).size()
-		buttons.append({"text": "Hand the planning to the families" if planner == PLAYER else "Take the planning into your hands", "detail": "Can be done once. %d famil%s would trust you more for it, %d less." % [glad, "y" if glad == 1 else "ies", sorry], "action": {"action": ACTION, "do": "hand_over"}})
+		buttons.append({"text": "Hand the planning to the families" if planner == PLAYER else "Take the planning into your hands", "detail": describe_handover(city), "action": {"action": ACTION, "do": "hand_over"}})
 	return [{"kind": "card", "title": "You plan this town" if planner == PLAYER else "The families plan this town", "lines": lines, "buttons": buttons, "columns": 1}]

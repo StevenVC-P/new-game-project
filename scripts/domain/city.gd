@@ -1177,7 +1177,7 @@ func tick():
 # These touch nothing outside the town, so the player's towns live them side by side (DayRunner.add_abreast): a part may
 # not write to a static variable, another town or the world. What must goes in get_last_parts or the turn of the month.
 func get_day_parts() -> Array:
-	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
+	return [open_day, look_at_homes, choose_work, FoundingStakes.get_parts.bind(self), GroundQuarrels.advance_day.bind(self), WhoPlans.advance_day.bind(self), hear_appeals, social.get_day_parts, land.advance_day,
 		HouseholdEconomy.plan_day.bind(self), run_workplaces, HouseholdEconomy.work_day.bind(self), move_goods, meet_neighbours,
 		keep_records, QuarterLife.advance_day.bind(self), YearTale.advance_day.bind(self), resolve_soft_needs, settle_stores,
 		TownPetitions.advance_day.bind(self)]
