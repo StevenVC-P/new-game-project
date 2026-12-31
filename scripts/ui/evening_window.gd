@@ -126,7 +126,7 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, mouse: Vector2) -> void:
 		"send": draw_sending(canvas, city, body)
 		"lead": draw_leading(canvas, city, body)
 		"winter": draw_winter(canvas, city, body)
-		_: draw_yours(canvas, body)
+		_: draw_yours(canvas, city, body)
 	UiKit.draw_rule(canvas, x, bottom, width)
 	var foot: float = bottom + 9.0
 	var last: bool = scene == FirstEvening.SCENES.size() - 1
@@ -152,7 +152,7 @@ func draw_sending(canvas: CanvasItem, city: City, body: Rect2) -> void:
 			return {"label": "Send", "text": "", "tone": FirstEvening.PLAIN}
 		return FirstEvening.answer_sending(household, str(sent[household.id])).merged({"text": ""}, true), true)
 	var said: Dictionary = FirstEvening.answer_sending(last, str(sent[last_sent])) if last != null else {}
-	draw_answer(canvas, Rect2(body.position.x, y, body.size.x, body.end.y - y), "\"%s\"" % said["text"] if last != null else "", FirstEvening.AFTER_SENDING if last != null else "Six founding families. Click one to send them." if city.households.size() == FirstEvening.MOST_FACES else "Click a family to send them.", last, city)
+	draw_answer(canvas, Rect2(body.position.x, y, body.size.x, body.end.y - y), "\"%s\"" % said["text"] if last != null else "", (FirstEvening.AFTER_SENDING_PLANNED if WhoPlans.is_planned(city) else FirstEvening.AFTER_SENDING) if last != null else "Six founding families. Click one to send them." if city.households.size() == FirstEvening.MOST_FACES else "Click a family to send them.", last, city)
 
 func draw_leading(canvas: CanvasItem, city: City, body: Rect2) -> void:
 	var y: float = draw_choices(canvas, body, FirstEvening.LEADS, priority, "priority")
@@ -164,12 +164,12 @@ func draw_winter(canvas: CanvasItem, city: City, body: Rect2) -> void:
 	y = draw_faces(canvas, city, body, y, func(household: Household) -> Dictionary: return FirstEvening.get_outcome(city, household, how) if how != "" else {"label": "%d logs" % FirstEvening.HEAP, "text": "", "tone": FirstEvening.PLAIN})
 	draw_answer(canvas, Rect2(body.position.x, y, body.size.x, body.end.y - y), "", (FirstEvening.describe_outcome(city, how) + (" " + FirstEvening.ALL_TRIED if tried.size() == FirstEvening.HOWS.size() else "")) if how != "" else "It is only a supposition. Try all three.")
 
-func draw_yours(canvas: CanvasItem, body: Rect2) -> void:
+func draw_yours(canvas: CanvasItem, city: City, body: Rect2) -> void:
 	var side: float = 300.0
 	var list: float = body.size.x - side - 24.0
-	var row: float = minf(80.0, (body.size.y + GAP) / FirstEvening.YOURS.size())
+	var row: float = minf(80.0, (body.size.y + GAP) / FirstEvening.get_yours(city).size())
 	var y: float = body.position.y
-	for line: Dictionary in FirstEvening.YOURS:
+	for line: Dictionary in FirstEvening.get_yours(city):
 		var card: Rect2 = Rect2(body.position.x, y, list, row - 7.0)
 		canvas.draw_rect(card, UiKit.PAPER_LIGHT)
 		canvas.draw_rect(card, UiKit.RULE, false, 1.0)

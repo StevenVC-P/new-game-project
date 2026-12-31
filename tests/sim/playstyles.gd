@@ -43,6 +43,8 @@ const WITHOUT: Dictionary = {
 	# Founded as led and then left to itself; and led, with half the founders set to trades (what every led town had
 	# until docs/M1_BALANCE.md, section 8).
 	"rule": {"every": 1000000}, "heed": {"heeds": false}, "free_founders": {"set_trades": true},
+	# Never answers a family's request, or answers every one with no (docs/DECISION_CARDS.md, fix 1).
+	"answers": {"answers": "silent"}, "yes": {"answers": "no"},
 }
 
 const LAND_GIVES: Dictionary = {"farmland": "grain", "woods": "timber", "stone": "stone"}

@@ -4,7 +4,9 @@ extends RefCounted
 # The founding, in one window over the regional map (owner, 2026-11-10: after picking a site, the choices come as a
 # popup, then the player goes to the site), redrawn after the owner's playtest of 2026-12-28 (docs/OPENING_PLAYTEST.md).
 #
-# Two pages. The first holds the three choices of a founding: who comes, whether this is the place, and what the
+# The last page asks who plans the town (WhoPlans): two cards alike, and choosing one founds it.
+#
+# Before it, two pages. The first holds the three choices of a founding: who comes, whether this is the place, and what the
 # wagons carry, each with what follows from it, and the first morning's store as it will be. The second, "Prepare
 # founding families", is a choice and never needed: a trade for each family, with what it would do to them before it
 # is chosen. Everything said is read from the rules: FoundingLoad.get_first_store, FoundingPreparation.get_outlook,
@@ -33,6 +35,10 @@ const LOAD_ICONS: Dictionary = {FoundingLoad.MIXED: "wagon", FoundingLoad.GRAIN:
 
 const WAYS: String = "ways"
 const SURVEY: String = "survey"
+const PLANNER: String = "planner"
+
+# The last page: who plans the town.
+var planner_asked: bool = false
 
 var open_state: bool = false
 # The second page: the founders' trades.
@@ -60,6 +66,7 @@ func show_trades() -> void:
 func close() -> void:
 	open_state = false
 	trades_shown = false
+	planner_asked = false
 	unfolded = ""
 	rect = Rect2()
 	action_options.clear()
@@ -69,7 +76,9 @@ func is_open() -> bool:
 
 # Escape: back to the first page, and from there to the map.
 func step_back() -> void:
-	if trades_shown:
+	if planner_asked:
+		planner_asked = false
+	elif trades_shown:
 		trades_shown = false
 	else:
 		close()
@@ -78,6 +87,7 @@ func step_back() -> void:
 func turn(option_data: Dictionary) -> void:
 	if option_data.has("page"):
 		trades_shown = str(option_data["page"]) == "trades"
+		planner_asked = str(option_data["page"]) == PLANNER
 	if option_data.has("unfold"):
 		unfolded = "" if unfolded == str(option_data["unfold"]) else str(option_data["unfold"])
 
@@ -99,6 +109,8 @@ func draw(canvas: CanvasItem, area: Rect2, about: Dictionary) -> void:
 	canvas.draw_rect(area, Color(0.0, 0.0, 0.0, 0.45))
 	if not (about["settlers"] as Array).is_empty():
 		draw_settlers(canvas, area, about)
+	elif planner_asked:
+		draw_planner_page(canvas, area, about)
 	elif trades_shown:
 		draw_trades_page(canvas, area, about)
 	else:
@@ -133,7 +145,7 @@ func draw_founding_page(canvas: CanvasItem, area: Rect2, about: Dictionary) -> v
 	button(canvas, "Back to the map  (Esc)", Rect2(x, foot, 190.0, 40.0), {"action": "close_founding_dialog"}, UiKit.QUIET)
 	var prepared: int = count_prepared(about["trades"])
 	button(canvas, "Prepare founding families", Rect2(rect.end.x - PADDING - 236.0 - 268.0 - 14.0, foot, 268.0, 42.0), {"action": "choose_families_carefully"}, UiKit.CHOICE, {"icon": "family", "note": "Optional: every family will find work" if prepared == 0 else "%d prepared, %d left to choose" % [prepared, (about["founders"] as Array).size() - prepared]})
-	button(canvas, "Begin the settlement", Rect2(rect.end.x - PADDING - 236.0, foot, 236.0, 42.0), {"action": "found_player_city"}, UiKit.PRIMARY, {"arrow": true, "size": 17})
+	button(canvas, "Begin the settlement", Rect2(rect.end.x - PADDING - 236.0, foot, 236.0, 42.0), {"action": "founding_window", "page": PLANNER}, UiKit.PRIMARY, {"arrow": true, "size": 17})
 
 # Who the player leads: one company of three.
 func draw_company(canvas: CanvasItem, x: float, y: float, width: float, bottom: float, story: String, picture_height: float, about: Dictionary) -> void:
@@ -250,6 +262,37 @@ func draw_load(canvas: CanvasItem, x: float, y: float, width: float, founders: A
 	canvas.draw_string(font, Vector2(at, y + 15.0), parts, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, UiKit.INK)
 	at += UiKit.width_of(font, parts, 17) + 14.0
 	canvas.draw_string(UiKit.body_font(), Vector2(at, y + 15.0), "their own and the wagons'. The food lasts %d people about %d days." % [people, days], HORIZONTAL_ALIGNMENT_LEFT, x + width - at, 13, UiKit.INK_SOFT)
+
+# --- Who plans the town ----------------------------------------------------------------------------------------
+
+# Two cards alike in size, words and button, and no way past them but one of the two. What each leads to is said on it.
+func draw_planner_page(canvas: CanvasItem, area: Rect2, about: Dictionary) -> void:
+	var width: float = minf(940.0, area.size.x - 32.0) - PADDING * 2.0
+	var tall: float = 330.0
+	begin(canvas, area, width + PADDING * 2.0, HEAD + 14.0 + 48.0 + tall + 16.0 + FOOT, "Who plans this town?", str(about.get("place", "")), "field")
+	var x: float = rect.position.x + PADDING
+	var y: float = rect.position.y + HEAD + 14.0
+	UiKit.write(canvas, UiKit.story_font(), "Families choose their own work, build with their own hands and own what they build, whichever you pick. What you settle now is whose word it is where things go. People grow used to it.", x, y, width, 16, UiKit.INK, 21.0)
+	y += 50.0
+	var wide: float = (width - 20.0) * 0.5
+	for i: int in range(WhoPlans.ORDER.size()):
+		var planner: String = WhoPlans.ORDER[i]
+		var card: Dictionary = WhoPlans.CARDS[planner]
+		var box: Rect2 = Rect2(x + i * (wide + 20.0), y, wide, tall)
+		canvas.draw_rect(box, Color(UiKit.PAPER_LIGHT, 0.75))
+		canvas.draw_rect(box, UiKit.BRASS, false, 1.5)
+		UiKit.draw_icon(canvas, str(card["icon"]), Rect2(box.position + Vector2(14.0, 10.0), Vector2(48.0, 48.0)))
+		canvas.draw_string(UiKit.title_font(), box.position + Vector2(74.0, 42.0), str(card["title"]), HORIZONTAL_ALIGNMENT_LEFT, wide - 84.0, 22, UiKit.INK)
+		var at: float = box.position.y + 68.0
+		for part: Array in [["What you do", card["does"]], ["What people come to expect", card["raises"]], ["The trouble it brings", card["trouble"]]]:
+			UiKit.draw_rule(canvas, box.position.x + 14.0, at, wide - 28.0)
+			canvas.draw_string(UiKit.title_font(), Vector2(box.position.x + 14.0, at + 20.0), str(part[0]), HORIZONTAL_ALIGNMENT_LEFT, wide - 28.0, 14, UiKit.INK_SOFT)
+			UiKit.write(canvas, UiKit.body_font(), str(part[1]), box.position.x + 14.0, at + 25.0, wide - 28.0, 15, UiKit.INK, 19.0)
+			at += 68.0
+		button(canvas, str(card["title"]), Rect2(box.position.x + 14.0, box.end.y - 50.0, wide - 28.0, 40.0), {"action": "found_player_city", "planner": planner}, UiKit.PRIMARY, {"size": 17, "centred": true})
+	var foot: float = rect.end.y - FOOT + 14.0
+	button(canvas, "Back  (Esc)", Rect2(x, foot, 110.0, 40.0), {"action": "founding_window", "page": "founding"}, UiKit.QUIET)
+	canvas.draw_string(UiKit.body_font(), Vector2(x + 130.0, foot + 25.0), "It can be handed over once, later, from the town's Planning page.", HORIZONTAL_ALIGNMENT_RIGHT, width - 130.0, 13, UiKit.INK_SOFT)
 
 # --- The second page ------------------------------------------------------------------------------------------
 

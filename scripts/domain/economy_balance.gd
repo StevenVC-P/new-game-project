@@ -1126,6 +1126,7 @@ const COPPICE_FULL: int = 90
 # Planting: the days each family gives in spring, and the tiles it plants.
 const PLANTING_DAYS: int = 6
 const PLANTED_PER_FAMILY: int = 3
+const PLANTING_CLEAR_TILES: int = 2
 # Keeping the rule: how far a family with no leaning either way keeps it, what letting a breaker pass takes
 # off every family's keeping of it (and a fine gives back) and the most of that, how often breakers are
 # looked for, the days a talk and a fine hold, the fine in food and what it costs in trust.
@@ -1401,6 +1402,13 @@ const EFFORT_PREPARED_PLENTY: float = 1.5
 const PETITION_MIN_GAP_DAYS: int = 40
 const PETITION_MAX_OPEN: int = 2
 const PETITION_EXPIRY_DAYS: int = 30
+# What a "no" costs in the asking family's trust, and a refusal of food in want. Silence costs the same
+# (TownPetitions.SILENCE), at most once in SILENCE_REST_DAYS from one family; its card says so louder in
+# the last SILENCE_LOUD_DAYS.
+const PETITION_NO_TRUST: float = 0.25
+const RELIEF_NO_TRUST: float = 0.5
+const SILENCE_REST_DAYS: int = 90
+const SILENCE_LOUD_DAYS: int = 5
 const RELIEF_PETITION_DAYS: float = 20.0
 const BACKED_DAYS: int = 120
 const WORK_PETITION_SHORTAGE: float = 0.3
@@ -3338,3 +3346,58 @@ const AGE_OUTPUT: float = 0.04
 const AGE_TEACHES: float = 0.08
 const AGE_TRADERS: float = 0.07
 const AGE_STEADIES: float = 0.04
+
+# --- Who plans the town (WhoPlans, FoundingStakes; docs/BUILD_THE_TOWN.md) ---
+# The town's way, from independent (-1) to planned (1): where the founding sets it, and what moves it.
+const PLAN_WAY_FROM: float = 0.5
+const PLAN_WAY_SITE: float = 0.015
+const PLAN_HANDOVER: float = 0.4
+const PLAN_HANDOVER_TRUST: float = 0.3
+# What each way teaches (LivedBy): from three quarters of PLAN_LIVED where the town's way is only what the founding set, to
+# all of it at either end. About what one law teaches, so a belief takes five or six good years.
+const PLAN_LIVED: float = 1.5
+const PLAN_FELT: Dictionary = {
+	"player": {"deferential": 0.35, "lawful": 0.35, "communal_labor": 0.2, "self_governing": -0.35, "free_spirited": -0.25},
+	"families": {"self_governing": 0.35, "free_spirited": 0.25, "self_reliant": 0.3, "deferential": -0.35},
+}
+# What the founding's shape teaches; how it draws those who look for ground after (HomeSites), in tiles of walk a tile; how
+# long the village waits to hear who plans it.
+const PLAN_SHAPE_FELT: Dictionary = {
+	"heart": {"close_knit": 0.25, "communal_labor": 0.15, "private_holdings": -0.15},
+	"work": {"private_holdings": 0.25, "self_reliant": 0.15, "close_knit": -0.15},
+}
+const PLAN_SHAPE_PULL: float = 0.5
+const PLAN_VILLAGE_DAYS: int = 30
+# Seconds a day at 1x where the player plans: in the founding camp, then to the end of the first winter.
+const PLAN_DAY_SECONDS_CAMP: float = 5.0
+const PLAN_DAY_SECONDS_FIRST_YEAR: float = 3.0
+# A stake: what a place marked for a trade adds to taking it up; how much worse than its own choice, in tiles of walk, a
+# family feels, and won't take; what its beliefs do to that; and how long it waits for an answer.
+const STAKE_PULL: float = 1.5
+const STAKE_POOR: float = 6.0
+const STAKE_REFUSED: float = 14.0
+const STAKE_PATIENCE: float = 0.2
+const STAKE_POOR_TRUST: float = 0.25
+const STAKE_ASK_DAYS: int = 6
+const STAKE_ASK_DAYS_HEADSTRONG: int = 4
+# A field, a net or a fold: six days' silence each cost a silent planner's town its first harvest.
+const STAKE_ASK_DAYS_FOOD: int = 2
+# Quarrels over ground (GroundQuarrels): the first day one may come, how long one waits for an answer, the rest after one,
+# the most in a year, how long what happened is news enough to quarrel over, and how far an answer moves the town's way. The
+# food that makes ground good or pays for it, and what a family keeps back while it owes some; trust when it goes a family's way or is paid for, when it goes hard against
+# one, and among onlookers. A giver found: how far off, and how many days more. What a founders' quarrel weighs between
+# their lines for good, beside QUARREL_TRADE and the others.
+const GROUND_QUARREL_FROM: int = 10
+const GROUND_QUARREL_DAYS: int = 10
+const GROUND_QUARREL_REST: int = 60
+const GROUND_QUARRELS_A_YEAR: int = 2
+const GROUND_QUARREL_NEWS: int = 30
+const PLAN_WAY_QUARREL: float = 0.1
+const GROUND_FOOD: int = 20
+const GROUND_FOOD_KEPT: int = 10
+const GROUND_TRUST: float = 0.5
+const GROUND_TRUST_HARD: float = 1.0
+const GROUND_TRUST_OTHERS: float = 0.2
+const GROUND_GIVER_TILES: int = 3
+const GROUND_GIVER_DAYS: int = 14
+const QUARREL_GROUND: float = 0.8

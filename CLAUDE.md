@@ -10,7 +10,7 @@ Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. R
 
 ## Design Sources
 
-Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`, owner 2026-12-29). Families lead and build everything; the player decides on culture, markets and the military, and towns grow into cities (`docs/CITIES_DIRECTION.md`, owner 2026-12-12; play rhythm in `docs/FAMILIES_LEAD_PLAY.md`). The builder mode is retired (`docs/archive/BUILDER_DIRECTION.md`). The market: `docs/MARKET_MODEL.md` (owner 2026-12-12: prices from supply and demand, families' demand from their own needs). The order of all work: `docs/MASTER_ROADMAP.md`. Every doc, and which to believe when two disagree: `docs/README.md`.
+Owner-confirmed and authoritative; check before changing gameplay. `docs/GAME_VISION.md` wins on conflict. Current direction: what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`, owner 2026-12-29). Families lead and build everything; the player decides on culture, markets and the military, and towns grow into cities (`docs/CITIES_DIRECTION.md`, owner 2026-12-12; who plans the town is chosen at the founding, the player or its families, `docs/BUILD_THE_TOWN.md`, owner 2026-12-30; play rhythm in `docs/FAMILIES_LEAD_PLAY.md`). The builder mode is retired (`docs/archive/BUILDER_DIRECTION.md`). The market: `docs/MARKET_MODEL.md` (owner 2026-12-12: prices from supply and demand, families' demand from their own needs). The order of all work: `docs/MASTER_ROADMAP.md`. Every doc, and which to believe when two disagree: `docs/README.md`.
 
 ## Tech Stack
 

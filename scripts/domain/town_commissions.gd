@@ -203,6 +203,10 @@ static func advance_day(city: City) -> void:
 # A family sites the commission, and its project is requested; or the commission says why it waits.
 static func site(city: City, record: Dictionary, today: int) -> void:
 	record["tried_day"] = today
+	# The town is asking who would give ground for it (GroundQuarrels).
+	if today < int(record.get("wait_until", 0)):
+		record["obstacle"] = "the town is asking who will give ground"
+		return
 	# The opened ground is clear (C2c): the opening is over, whatever the family finds.
 	if TownLandOpening.is_cleared(city, record):
 		TownLandOpening.finish(city, record)
@@ -219,10 +223,23 @@ static func site(city: City, record: Dictionary, today: int) -> void:
 		record["obstacle"] = "no family to site it"
 		return
 	var area_name: String = get_area_name(city, str(record["area"]), int(record["household"]))
-	var chosen: Dictionary = choose_site(city, str(record["work"]), area, str(record["area"]), area_name)
+	# Staked on an exact spot by the player (FoundingStakes), while it can still stand there.
+	var chosen: Dictionary = {}
+	if record.has("spot") and city.construction.validate(str(record["work"]), record["spot"])["is_valid"] == true:
+		chosen = {"tile": record["spot"], "note": str(record.get("spot_note", "where you staked it")), "obstacle": ""}
+	else:
+		chosen = choose_site(city, str(record["work"]), area, str(record["area"]), area_name, record.get("avoid", Rect2i()))
 	if (chosen["tile"] as Vector2i).x < 0:
 		record["obstacle"] = chosen["obstacle"]
 		return
+	if FoundingStakes.asks_for_work(city, record, siter, chosen):
+		record["obstacle"] = "it waits to hear from you where to stand"
+		return
+	if GroundQuarrels.contest_work(city, record, chosen["tile"]):
+		record["obstacle"] = "it would stand at a family's door, and waits for your word"
+		return
+	if record.has("avoid"):
+		siter = GroundQuarrels.honour_giver(city, siter, str(record["work"]))
 	var project: ConstructionProject = city.construction.request_building(str(record["work"]), chosen["tile"], ConstructionProject.REQUESTED_BY_TOWN, siter.id, -1, str(record["material"]))
 	if project == null:
 		record["obstacle"] = "no clear ground %s" % area_name
@@ -463,11 +480,13 @@ static func get_gaps(city: City, area: PackedByteArray) -> PackedInt32Array:
 # The family's choice of site in the area: {"tile", "terms", "note", "obstacle"}, the tile (-1, -1)
 # and the obstacle said when there is none. `area_name` is how the card names the area (a petition's
 # "near Household 3"); by default the area's own name.
-static func choose_site(city: City, work: String, area: PackedByteArray, area_id: String, area_name: String = "") -> Dictionary:
+static func choose_site(city: City, work: String, area: PackedByteArray, area_id: String, area_name: String = "", avoid: Rect2i = Rect2i()) -> Dictionary:
 	if area_name == "":
 		area_name = str(AREA_NAMES.get(area_id, area_id))
 	var none: Dictionary = {"tile": Vector2i(-1, -1), "terms": [], "note": "", "obstacle": "no clear ground %s" % area_name}
 	var sites: Array[Vector2i] = get_sites(city, work, area, false)
+	if avoid.has_area():
+		sites = sites.filter(func(tile: Vector2i) -> bool: return not avoid.intersects(Rect2i(tile, city.construction.get_size(work))))
 	if sites.is_empty():
 		return none
 	var context: Dictionary = get_context(city, work)

@@ -72,6 +72,8 @@ All in `scripts/ui/town_sidebar/`:
 
 **The first year's list** (`SidebarFirstYear`, `first_spring.gd`): promises, food, homes and winter, nearest first, from the first morning to the year's end; what it lists isn't repeated under Needs attention. **The charter** opens on its own sheet (`scripts/ui/charter_window.gd`). **Faces** (`FamilyFaces`) come from a family's name, age and number, and nothing is saved.
 
+**The Build strip** (`BuildStrip`, under the map; only where the player plans the town, `docs/BUILD_THE_TOWN.md`): a short row of what can be staked, and above it one line that speaks for one asking family at a time, with *Here is fine*. That family's spot is lit on the map and the others' outlined. Pointing at a stake says who means to take it, or why no one will. It never pauses the game. **A quarrel over ground** is a card under Needs attention, and its ground is red on the map.
+
 **Every press is answered** (`SidebarAnswerNote`): what it did, in green at the foot of the panel, until the next press or ten days pass. The first stranger to play pressed "Ask families for wool", saw the button go and never knew whether anyone had been asked. A new action that needs more than "You chose ..." gets its own sentence there.
 
 **The town's course** opens the Community page: what comes first, what families give (each good with its own - and +), what they may draw, and the town's wisdom. The rest of the page is what follows from those four.

@@ -40,6 +40,9 @@ static func get_institutions(city: City) -> Array:
 		found.append({"name": "\"%s\"" % CityBread.WAYS[CityBread.get_way(city)]["name"], "felt": CityBread.WAYS[CityBread.get_way(city)]["felt"], "weight": 1.0})
 	if TownStalls.get_way(city) != TownStalls.OWN:
 		found.append({"name": "\"%s\"" % TownStalls.WAYS[TownStalls.get_way(city)]["name"], "felt": TownStalls.WAYS[TownStalls.get_way(city)]["felt"], "weight": 1.0})
+	for plan: Dictionary in [WhoPlans.get_institution(city), WhoPlans.get_shape_institution(city)]:
+		if not plan.is_empty():
+			found.append(plan)
 	var house: Dictionary = HouseInfluence.get_institution(city)
 	if not house.is_empty():
 		found.append(house)

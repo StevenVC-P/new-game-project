@@ -326,6 +326,6 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			buttons.append({"text": {ASK: "Ask for it", BUY: "Buy %d" % int(plan["units"]), LEVY: "Levy %d" % int(plan["units"])}[how], "action": {"action": "common_call", "good": good, "how": how}, "detail": forecast})
 		else:
 			lines.append(forecast)
-	buttons.append({"text": "Leave it to the families", "action": {"action": "common_call", "good": good, "how": LEAVE}})
+	buttons.append({"text": "Leave it to the families", "detail": "Costs nothing. Not raised again for %d days." % EconomyBalance.CALL_LEAVE_DAYS, "action": {"action": "common_call", "good": good, "how": LEAVE}})
 	cards.append({"title": {"wood": "The common store is out of wood; the families are not", "tools": "The common store is short of tools; the families are not", "food": "Some go hungry while others have food put by"}[good], "lines": lines, "buttons": buttons, "alert": good == "food"})
 	return cards

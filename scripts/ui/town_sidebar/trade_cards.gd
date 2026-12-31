@@ -134,7 +134,7 @@ static func get_offer_card(city: City, offer: Dictionary) -> Dictionary:
 	var muted: Array = [get_worth_line(city, offer), "%d days there and back. The offer stands %d more days." % [2 * NationTrade.get_days(city, town), maxi(0, int(offer["until"]) - city.construction.day)]]
 	return {"kind": "card", "tone": SP.TONE_INFO, "title": "%s offers a trade" % town["name"], "lines": lines, "muted": muted, "columns": 2, "buttons": [
 		{"text": "Accept", "enabled": held >= int(offer["give_amount"]), "action": {"action": "nation_trade", "do": "accept", "offer": int(offer["id"])}},
-		{"text": "Decline", "action": {"action": "nation_trade", "do": "decline", "offer": int(offer["id"])}},
+		{"text": "Decline", "detail": "Costs nothing.", "action": {"action": "nation_trade", "do": "decline", "offer": int(offer["id"])}},
 	]}
 
 # Both sides at this town's own prices, so the player can judge a deal at a glance.

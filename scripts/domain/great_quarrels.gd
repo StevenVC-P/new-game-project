@@ -62,6 +62,9 @@ static func weigh(city: City, first: int, second: int) -> Dictionary:
 		var speaker: Household = TownRegard.get_speaker(city)
 		if speaker != null and city.get_lineage_origin_id(speaker) == line and others.size() >= GreatFamilies.get_homes(city, line).size() and others.filter(func(h: Household) -> bool: return HouseholdCharacter.get_strength(h, "deferential") > 0).size() * 2 <= others.size():
 			causes.append({"weight": EconomyBalance.QUARREL_OFFICE, "over": "who speaks for the town", "text": "%s speak for the town, and %s have as many homes in it." % [TownHalls.capitalize(names[side]), names[1 - side]]})
+	var ground: String = GroundQuarrels.get_bad_ground(city, first, second)
+	if ground != "":
+		causes.append({"weight": EconomyBalance.QUARREL_GROUND, "over": ground, "text": "Their founders fell out over %s, and it was never put right." % ground})
 	causes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["weight"]) > float(b["weight"]) or (float(a["weight"]) == float(b["weight"]) and str(a["over"]) < str(b["over"])))
 	var bonds: Array = []
 	var weddings: int = count_weddings(city, first, second)

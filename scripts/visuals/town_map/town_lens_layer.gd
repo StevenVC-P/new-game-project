@@ -143,7 +143,7 @@ func paint_legend(canvas: CanvasItem) -> void:
 			x = 0.0
 		x += float(swatch[3])
 	height += (rows - 1) * (SWATCH_PX + 8.0)
-	var panel: Rect2 = Rect2(Vector2(area.position.x + PANEL_MARGIN_PX, area.end.y - PANEL_MARGIN_PX - height), Vector2(width + PANEL_PADDING_PX * 2.0, height))
+	var panel: Rect2 = Rect2(Vector2(area.position.x + PANEL_MARGIN_PX, area.end.y - view.legend_lift - PANEL_MARGIN_PX - height), Vector2(width + PANEL_PADDING_PX * 2.0, height))
 	canvas.draw_rect(panel, COLOR_PANEL)
 	canvas.draw_rect(panel, VisualStyle.COLOR_UI_PANEL_BORDER, false, 1.0)
 	var pen: Vector2 = panel.position + Vector2(PANEL_PADDING_PX, PANEL_PADDING_PX + TITLE_SIZE)

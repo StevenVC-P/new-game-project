@@ -112,6 +112,14 @@ func test_a_stool_waits() -> void:
 	city.woodland.cut_from(tile, 1000)
 	check(not city.woodland.is_wooded(tile) and not city.woodland.tile_data(tile).has(CommonWoods.STOOL), "cut to the root it is gone")
 
+func get_trees(city: City) -> Dictionary:
+	var trees: Dictionary = {}
+	for y in range(city.local_map.size()):
+		for x in range((city.local_map[y] as Array).size()):
+			if city.local_map[y][x].get("has_trees", false):
+				trees[Vector2i(x, y)] = true
+	return trees
+
 func test_planting() -> void:
 	var city: City = town()
 	CommonWoods.set_rule(city, CommonWoods.PLANT)
@@ -120,7 +128,11 @@ func test_planting() -> void:
 	check(CommonWoods.is_planting(city, family) and city.skips_work_today(family.id), "in spring a family plants, and does no other work")
 	var before: int = city.woodland.get_standing_timber()
 	city.day_of_year = EconomyBalance.PLANTING_DAYS
+	var stood: Dictionary = get_trees(city)
 	CommonWoods.advance_day(city)
+	for tile: Vector2i in get_trees(city):
+		if not stood.has(tile):
+			check(not city.buildings.any(func(b: Building) -> bool: return Rect2i(b.tile, b.size).grow(EconomyBalance.PLANTING_CLEAR_TILES).has_point(tile)), "no wood is planted at a door: %s" % tile)
 	check(int(city.common_woods["planted"]) > 0 and city.woodland.get_standing_timber() > before, "trees stand where it planted (%d)" % int(city.common_woods["planted"]))
 	city.day_of_year = EconomyBalance.PLANTING_DAYS + 1
 	check(not CommonWoods.is_planting(city, family), "and then goes back to work")

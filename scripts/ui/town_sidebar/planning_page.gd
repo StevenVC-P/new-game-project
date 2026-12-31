@@ -40,6 +40,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(SidebarPurpose.get_block(city, "planning"))
 	else:
 		blocks.append({"kind": "text", "text": "Classic rules: you plan every building, and families build them.", "muted": true})
+	blocks.append_array(WhoPlans.get_blocks(city))
 	# The land first: it is what families wait for, and the one thing here nobody else can do.
 	blocks.append({"kind": "heading", "text": OPEN_LAND, "note": "yours to decide"})
 	if city.influence.enabled:
@@ -122,8 +123,8 @@ const COMMISSION_SHORT: Dictionary = {
 
 static func get_commission_blocks(city: City) -> Array:
 	var blocks: Array = []
-	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "families site it"})
-	blocks.append({"kind": "text", "text": "Say what the town should have and roughly where. A family picks the exact spot, and families with time to spare build it from the common store.", "muted": true})
+	blocks.append({"kind": "heading", "text": "Commission a common work", "note": "you say where" if WhoPlans.is_planned(city) else "families site it"})
+	blocks.append({"kind": "text", "text": "Say what the town should have and %s, and families with time to spare build it from the common store." % ("where" if WhoPlans.is_planned(city) else "roughly where. A family picks the exact spot"), "muted": true})
 	var open: int = TownCommissions.count_open(city)
 	var full: bool = open >= EconomyBalance.COMMISSIONS_OPEN_MAX
 	for work: String in TownCommissions.get_works(city):
@@ -132,20 +133,24 @@ static func get_commission_blocks(city: City) -> Array:
 		var work_days: float = EconomyBalance.get_build_work_days(work, material)
 		var buttons: Array = []
 		var opens: bool = false
-		for area: String in TownCommissions.AREAS:
+		# Where the player plans the town, it goes where the player stakes it.
+		if WhoPlans.is_planned(city):
+			buttons.append({"text": "Stake its place", "enabled": not full, "action": {"action": FoundingStakes.ACTION, "work": work}})
+		for area: String in TownCommissions.AREAS if buttons.is_empty() else [] as Array[String]:
 			var count: int = TownCommissions.get_known_sites(city, work, area).size()
 			# No clear ground there: the player can commission it and open the land (C2c).
 			var to_fell: int = TownLandOpening.count_offer(city, work, area) if count == 0 else 0
 			opens = opens or to_fell > 0
 			buttons.append({"text": "%s (%s)" % [TownCommissions.AREA_BUTTONS[area], "fell %d" % to_fell if to_fell > 0 else TownPetitions.plural(count, "site", "sites")], "enabled": (count > 0 or to_fell > 0) and not full, "action": {"action": "commission", "work": work, "area": area, "open": to_fell > 0, "lens": TownCommissions.get_lens(work, area)}})
-		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials.", "A site is a place clear enough to build on today."]
+		var muted: Array = ["The stores can supply it now." if city.construction.can_supply(cost) else "The stores are short: it will wait for its materials."]
 		if opens:
 			muted.append("\"Fell\" opens the land: that many wooded tiles are cleared first, by the woodcutters.")
 		if full:
 			muted.append("%d commissions are open; another can be made once one is sited and built." % open)
-		muted.append("Point at a place to see it on the map.")
+		if not WhoPlans.is_planned(city):
+			muted.append("A site is a place clear enough to build on today. Point at a place to see it on the map.")
 		var card: Dictionary = {"kind": "card", "title": BuildingTiers.get_display_name(work), "tag": "commission", "lines": [
-			str(COMMISSION_PURPOSE.get(work, "")),
+			str(COMMISSION_PURPOSE.get(work, "")).replace("A family sites it", "It belongs") if WhoPlans.is_planned(city) else str(COMMISSION_PURPOSE.get(work, "")),
 			"Costs %s; a full crew of free families raises it in about %d days. Nothing is taken until builders carry it." % [TownCommissions.describe_cost(cost, work_days), ceili(work_days / float(EconomyBalance.MAX_CREW))]], "muted": muted, "buttons": buttons, "columns": 2}
 		blocks.append({"kind": "expander", "id": "planning_work_" + work, "title": "%s: %s" % [card["title"], COMMISSION_SHORT.get(work, "a common work")], "blocks": [card]})
 	for record: Dictionary in TownCommissions.get_open(city):
@@ -188,7 +193,7 @@ static func get_residential_card(city: City, tool: String) -> Dictionary:
 	var buttons: Array = []
 	for id: String in [HomeSites.TOOL_LAND, HomeSites.TOOL_PREFERRED, HomeSites.TOOL_CLEAR]:
 		buttons.append({"text": ["Mark", "Prefer", "Clear"][buttons.size()], "toggle": true, "active": tool == id, "action": {"action": "select_tool", "tool": id}})
-	return {"kind": "card", "title": "Land for homes", "tag": "key N", "lines": ["Families build only where you allow it. Each picks its own spot, by what it values."], "muted": muted, "more": {"id": "planning_homes_how", "title": "How to mark it", "lines": ["Press Mark, then click two corners on the map. The same block again unmarks it.", "Prefer: where you would rather they built. Some families heed it, and none has to.", "Clear takes land back. Roads and storehouses may stand among the homes; workshops may not."]}, "buttons": buttons, "columns": 3, "selected": HomeSites.TOOL_LEVELS.has(tool)}
+	return {"kind": "card", "title": "Land for homes", "tag": "key N", "lines": ["Families build only where you allow it. Each picks its own spot, by what it values." if not WhoPlans.is_planned(city) else "Where a family with no stake to suit it looks for a spot to ask you for."], "muted": muted, "more": {"id": "planning_homes_how", "title": "How to mark it", "lines": ["Press Mark, then click two corners on the map. The same block again unmarks it.", "Prefer: where you would rather they built. Some families heed it, and none has to.", "Clear takes land back. Roads and storehouses may stand among the homes; workshops may not."]}, "buttons": buttons, "columns": 3, "selected": HomeSites.TOOL_LEVELS.has(tool)}
 
 # The catalog's buildings that `include` accepts (designations aside), with cost, readiness and
 # shortcut; under their category names when `headed`.

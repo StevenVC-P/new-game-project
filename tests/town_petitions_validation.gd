@@ -327,7 +327,7 @@ func test_what_is_said(city: City) -> void:
 	var voices: Array = CouncilVoices.get_voices(city)
 	_check(voices.size() >= 1 and voices.size() <= CouncilVoices.MOST and voices.any(func(voice: Dictionary) -> bool: return voice["priority"] == CommunityPriority.COOPERATION and voice["reason"] == "it values working together"), "families who value working together say so: %s" % str(voices.map(func(voice: Dictionary) -> String: return "%s %s" % [voice["priority"], voice["reason"]])))
 	_check(CouncilVoices.get_lines(city).any(func(line: String) -> bool: return line.contains("for working together")), "in words: %s" % " / ".join(CouncilVoices.get_lines(city)))
-	_check(CouncilVoices.get_buttons(city).all(func(button: Dictionary) -> bool: return button["action"]["action"] == "set_priority" and str(button["detail"]).contains("for it")), "each with what it means and how many are for it")
+	_check(CouncilVoices.get_buttons(city).all(func(button: Dictionary) -> bool: return button["action"]["action"] == "set_priority" and str(button["detail"]).contains(" for, ") and str(button["detail"]).begins_with(CouncilVoices.PRICES[button["action"]["priority"]])), "each with what it costs and how many are for it")
 	_check(before == var_to_bytes([city.influence.priority, city.influence.swayed, city.record]), "hearing them changes nothing")
 
 func test_a_council_sits_each_season() -> void:

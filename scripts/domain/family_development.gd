@@ -56,7 +56,7 @@ static func look_at_home(city: City, household: Household, started: Array[Constr
 			project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
 	elif household.housing_status != Household.RESIDENCE_HOUSED:
 		project = claim_plot(city, household)
-		if project == null:
+		if project == null and not WhoPlans.is_planned(city) and not GroundQuarrels.is_waiting(city, household):
 			construction.families_without_plot += 1
 	if project != null:
 		started.append(project)
@@ -153,17 +153,28 @@ static func wants_better_home(household: Household) -> bool:
 # for whichever family needs it when it stands; null when it can build nowhere. Either way the
 # family records why (home_site_note).
 static func claim_plot(city: City, household: Household, for_itself: bool = true) -> ConstructionProject:
-	var home_type: String = "hut"
-	if not CultureValues.has_value(household.values, "simple_living") and city.construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
-		home_type = Building.BUILDING_HOUSE
+	var home_type: String = choose_home_type(city, household)
+	# Where the player plans, it goes by the stakes, or asks.
+	if WhoPlans.is_planned(city):
+		return FoundingStakes.seek_home(city, household, home_type, for_itself)
 	var choice: Dictionary = HomeSites.choose(city, household, home_type)
 	household.home_site_note = choice["note"]
 	household.home_site_day = city.construction.day
 	household.home_site_obstacle = choice["obstacle"]
 	FamilyInitiative.note(city, household, choice["note"])
 	var tile: Vector2i = choice["tile"]
-	if tile.x < 0:
+	if tile.x < 0 or for_itself and GroundQuarrels.contest_home(city, household, home_type, tile):
 		return null
+	WhoPlans.note_site(city, false)
+	return build_home(city, household, home_type, tile, for_itself)
+
+# A house when the stores can spare its materials, else a hut; a family of simple living wants no more than that.
+static func choose_home_type(city: City, household: Household) -> String:
+	if not CultureValues.has_value(household.values, "simple_living") and city.construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
+		return Building.BUILDING_HOUSE
+	return "hut"
+
+static func build_home(city: City, household: Household, home_type: String, tile: Vector2i, for_itself: bool) -> ConstructionProject:
 	var material: String = choose_material(city, household) if home_type == Building.BUILDING_HOUSE else EconomyBalance.MATERIAL_TIMBER
 	return city.construction.request_building(home_type, tile, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id if for_itself else -1, material)
 

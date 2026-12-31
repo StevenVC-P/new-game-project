@@ -34,6 +34,11 @@ extends RefCounted
 # no player answers plays exactly as before. The pace is governed (PETITION_MIN_GAP_DAYS,
 # PETITION_MAX_OPEN), so the player decides often without being swamped.
 #
+# Silence counts as an answer (docs/DECISION_CARDS.md, fix 1; the part "silence_counts", on in a whole
+# world): a family's request that lapses costs what "no" costs (lapse), once a season from one family at
+# most, and a newcomer left waiting goes as if turned away. Until then an honest "no" did worse than
+# saying nothing. No cost where nobody is there to mind (a settler) or a standing answer covers the kind.
+#
 # A council opens at each season's start (after the first), for COUNCIL_DAYS: the moment to set the
 # town's course with the levers that exist (the tax, giving back, the priority, a wisdom). It changes
 # nothing by itself; it is the management spike, and the levers stay changeable at any time.
@@ -81,6 +86,7 @@ const BUILD_HOME: String = "build_home"
 const BUILD_IT: String = "build_it"
 const TURN_AWAY: String = "turn_away"
 const LAPSED: String = "lapsed"
+const SILENCE: String = "silence_counts"
 const COMMISSION: String = "commission"
 
 # Each kind's answers, the first the generous one.
@@ -303,6 +309,45 @@ static func expire(city: City, today: int) -> void:
 		elif today - int(record["day"]) >= EconomyBalance.PETITION_EXPIRY_DAYS:
 			city.petitions.remove_at(index)
 			count(city, "%s:%s" % [record["kind"], LAPSED])
+			if silence_costs(city, record):
+				lapse(city, record, today)
+
+# Whether leaving this petition unanswered costs what "no" does, read for the day it lapses, so its card
+# says from the first day what will happen on the last.
+static func silence_costs(city: City, record: Dictionary) -> bool:
+	if not WholeWorld.has_part(city, SILENCE) or int(record["household"]) == NO_HOUSEHOLD or TownPolicies.answers(city, str(record["kind"])):
+		return false
+	var last: int = int(city.petition_recent.get(get_silence_key(record), -EconomyBalance.SILENCE_REST_DAYS))
+	return str(record["kind"]) == NEWCOMER or int(record["day"]) + EconomyBalance.PETITION_EXPIRY_DAYS - last >= EconomyBalance.SILENCE_REST_DAYS
+
+# In City.petition_recent, beside the "kind:household" keys: the day a family last took silence for a no.
+static func get_silence_key(record: Dictionary) -> String:
+	return "%s:%d" % [SILENCE, int(record["household"])]
+
+static func lapse(city: City, record: Dictionary, today: int) -> void:
+	var household: Household = city.get_household_by_id(int(record["household"]))
+	count(city, "%s:unheard" % record["kind"])
+	if str(record["kind"]) == NEWCOMER:
+		turn_away(city, household)
+		return
+	city.petition_recent[get_silence_key(record)] = today
+	refuse(city, household, str(record["kind"]), record, true)
+
+# What a "no" does to the family that asked, said or left unsaid.
+static func refuse(city: City, household: Household, kind: String, record: Dictionary, unheard: bool = false) -> void:
+	match kind:
+		RELIEF:
+			var could_not: bool = TownLedger.get_community(city, "food") < int(record["amount"])
+			HouseholdMemory.experience(city, household, "food_refused", "We asked the town for food and no one answered" if unheard else "The town refused us food from its stores", null, {"could_not": could_not and not unheard})
+		LAND:
+			HouseholdMemory.experience(city, household, "land_refused", "We asked for land for our home and no one answered" if unheard else "The town had no land for our home", null, {"accepted": not unheard})
+		_:
+			if unheard:
+				HouseholdMemory.remember(city, household, "unheard", "We asked the town and no one answered", null, 1.0, [] as Array[String])
+	city.social.adjust_trust(household, -get_no_trust(kind), "petition unheard" if unheard else "petition refused")
+
+static func get_no_trust(kind: String) -> float:
+	return EconomyBalance.RELIEF_NO_TRUST if kind == RELIEF else EconomyBalance.PETITION_NO_TRUST
 
 # --- Finding petitions ---------------------------------------------------------------------------
 
@@ -741,10 +786,8 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 	match choice:
 		GIVE:
 			give(city, household, "food", int(record["amount"]))
-		REFUSE:
-			var could_not: bool = TownLedger.get_community(city, "food") < int(record["amount"])
-			HouseholdMemory.experience(city, household, "food_refused", "The town refused us food from its stores", null, {"could_not": could_not})
-			city.social.adjust_trust(household, -0.5, "petition refused")
+		REFUSE, DECLINE:
+			refuse(city, household, str(record["kind"]), record)
 		SET_ASIDE:
 			var block: Vector2i = HomeSites.find_home_block(city)
 			if block.x >= 0:
@@ -754,12 +797,12 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 			else:
 				count(city, "land:no_room")
 		NOT_NOW:
-			if str(record["kind"]) == LAND:
-				HouseholdMemory.experience(city, household, "land_refused", "The town had no land for our home", null, {"accepted": true})
 			if household != null:
-				city.social.adjust_trust(household, -0.25, "petition refused")
+				refuse(city, household, str(record["kind"]), record)
 		BUILD_HOME:
-			var spot: Vector2i = find_home_site(city)
+			# Where the player plans, on the player's stake while one stands free.
+			var staked: Array = city.construction.get_open_plots() if WhoPlans.is_planned(city) else []
+			var spot: Vector2i = find_home_site(city) if staked.is_empty() else staked[0]["tile"]
 			if spot.x < 0 or city.construction.request_building(Building.BUILDING_HOUSE, spot, ConstructionProject.REQUESTED_BY_PLAYER) == null:
 				count(city, "settler:no_room")
 		BUILD_IT:
@@ -773,8 +816,6 @@ static func apply_answer(city: City, record: Dictionary, choice: String, by_poli
 			household.backed_activity = str(record["activity"])
 			household.backed_until = city.construction.day + EconomyBalance.BACKED_DAYS
 			city.social.adjust_trust(household, 0.25, "petition answered")
-		DECLINE:
-			city.social.adjust_trust(household, -0.25, "petition refused")
 		WELCOME:
 			household.contentment = mini(EconomyBalance.MAX_CONTENTMENT, household.contentment + 1)
 			city.social.adjust_trust(household, 0.5, "petition answered")
@@ -869,11 +910,9 @@ static func get_cards(city: City) -> Array[Dictionary]:
 			"title": "The %s council" % SEASON_NAMES[clampi(city.council_season, 0, 3)],
 			"lines": get_council_lines(city),
 			"buttons": CouncilVoices.get_buttons(city) + [
+				{"text": "Carry on as we are", "detail": "Costs nothing. So does no answer: it closes in %s." % plural(maxi(1, EconomyBalance.COUNCIL_DAYS - (city.construction.day - city.council_day)), "day", "days"), "action": {"action": "council_done"}},
 				{"text": "Open the Community page", "action": {"action": "show_tab", "tab": "community"}},
-				{"text": "Carry on as we are", "action": {"action": "council_done"}},
-			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else [])
-			# Commissioned commons (C2, TownCommissions): the council is where one is decided.
-			+ ([{"text": "Commission a common work", "action": {"action": "show_tab", "tab": "planning", "to": "Commission a common work"}}] if TownCommissions.is_on(city) else []),
+			] + ([{"text": "Review policies", "action": {"action": "show_policies", "review": true}}] if TownPolicies.is_on(city) and not TownPolicies.get_reviewing(city).is_empty() else []),
 		})
 	for record: Dictionary in city.petitions:
 		var household: Household = city.get_household_by_id(int(record["household"]))
@@ -886,19 +925,72 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		var buttons: Array = []
 		for index in range((ANSWERS[str(record["kind"])] as Array).size()):
 			var choice: String = ANSWERS[str(record["kind"])][index]
-			buttons.append({"text": (card["answers"] as Array)[index], "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
+			buttons.append({"text": (card["answers"] as Array)[index], "detail": get_price(city, record, choice), "action": {"action": "petition", "id": int(record["id"]), "answer": choice}})
 		var days_left: int = EconomyBalance.PETITION_EXPIRY_DAYS - (city.construction.day - int(record["day"]))
-		(card["lines"] as Array).append(get_lapse_line(days_left))
+		var costly: bool = silence_costs(city, record)
+		var loud: bool = costly and days_left <= EconomyBalance.SILENCE_LOUD_DAYS
+		var silence: String = get_lapse_line(days_left, str(record["kind"]), costly)
+		if loud:
+			(card["lines"] as Array).push_front(silence)
 		# Passed up by its standing rule (TownPolicies): why the rule didn't decide it.
 		if record.has("policy_note"):
 			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
 			buttons.append({"text": "Open the rule", "action": {"action": "show_policies", "kind": str(record["kind"])}})
-		cards.append({"title": card["title"], "lines": card["lines"], "buttons": buttons, "household": int(record["household"])})
+		var shown: Dictionary = {"title": card["title"], "lines": card["lines"], "buttons": buttons, "household": int(record["household"])}
+		if loud:
+			shown["tag"] = plural(maxi(1, days_left), "day left", "days left")
+		else:
+			shown["muted"] = [silence]
+		cards.append(shown)
 	return cards
 
 # What the card says leaving a petition unanswered does.
-static func get_lapse_line(days_left: int) -> String:
-	return "Unanswered, it lapses in %d day%s and the family goes on as it would have." % [days_left, "" if days_left == 1 else "s"]
+static func get_lapse_line(days_left: int, kind: String = "", costly: bool = false) -> String:
+	var days: String = plural(maxi(1, days_left), "day", "days")
+	if not costly:
+		return "Unanswered in %s, it is let go and costs nothing." % days
+	if kind == NEWCOMER:
+		return "Unanswered in %s, they go, as if turned away." % days
+	return "Unanswered in %s, it counts as a no." % days
+
+# What an answer costs, for its button: read from the numbers apply_answer uses.
+static func get_price(city: City, record: Dictionary, choice: String) -> String:
+	match choice:
+		REFUSE, NOT_NOW, DECLINE:
+			if int(record["household"]) == NO_HOUSEHOLD:
+				return "Costs nothing."
+			var amount: float = get_no_trust(str(record["kind"]))
+			return "They trust you a little less." if amount <= EconomyBalance.PETITION_NO_TRUST else "They trust you less, %d times what another no costs, and remember it." % roundi(amount / EconomyBalance.PETITION_NO_TRUST)
+		TURN_AWAY:
+			return "They leave at once." + (" People elsewhere hear of it." if GoodName.is_on(city) else "")
+		GIVE:
+			return "The community keeps %d days of the town's eating." % maxi(0, floori(float(get_reading(city, record)["after_days"])))
+		SET_ASIDE:
+			return "No field or workshop can stand there."
+		BACK:
+			return "It may leave the work it does now." if str(get_reading(city, record)["own"]) != "" else "Costs nothing."
+		WELCOME:
+			var household: Household = city.get_household_by_id(int(record["household"]))
+			var days: float = float(get_reading(city, record)["food_days"])
+			return "Food lasts %d days with them, %d without." % [floori(days), floori(days * float(city.get_total_population()) / maxf(1.0, float(city.get_total_population() - household.total_population)))]
+		BUILD_HOME:
+			var home: Dictionary = get_reading(city, record)
+			return "Takes %d of the town's %d wood, and brings more mouths." % [int(home["home_cost"]), int(home["timber"])]
+		BUILD_IT:
+			return "Takes %s." % describe_build(city, str(record["building"])) + (" " + get_calling_price(city, record) if shows_calling_cost(city) else "")
+		COMMISSION:
+			return "Takes %s." % describe_build(city, str(record["work"]))
+	return ""
+
+static func describe_build(city: City, building_type: String) -> String:
+	var material: String = city.construction.resolve_material(building_type, ConstructionProject.REQUESTED_BY_PLAYER, "")
+	return TownCommissions.describe_cost(EconomyBalance.get_build_cost(building_type, material), EconomyBalance.get_build_work_days(building_type, material))
+
+# The good the town would lose, in a few words (describe_calling_cost has the rest).
+static func get_calling_price(city: City, record: Dictionary) -> String:
+	var cost: Dictionary = get_calling_cost(city, record)
+	var loss: int = roundi(100.0 * float(cost["loss"]))
+	return "" if str(cost["good"]) == "" or loss <= 0 else "The town makes %d%% less %s." % [loss, WORK_NAMES.get(str(cost["good"]), str(cost["good"]))]
 
 # How many people the town's food work feeds, against how many live here (docs/MIDDLE_YEARS.md: led towns
 # fell by welcoming families their fields could not feed). Days of food in store hide it until winter.
@@ -949,7 +1041,6 @@ static func describe(city: City, record: Dictionary, household: Household) -> Di
 			return {"title": "%s asks for food from the stores" % name, "lines": [
 				"It is going hungry and its own food is spent.",
 				"%d food feeds its %d people for %d days. The community holds %d." % [amount, household.total_population, int(EconomyBalance.RELIEF_PETITION_DAYS), TownLedger.get_community(city, "food")],
-				"After giving, the community keeps %d days of the town's eating." % maxi(0, floori(float(get_reading(city, record)["after_days"]))),
 				"Others will judge whether it was fair."], "answers": ["Give %d food" % amount, "Refuse"]}
 		LAND:
 			return {"title": "%s has nowhere to build a home" % name, "lines": [

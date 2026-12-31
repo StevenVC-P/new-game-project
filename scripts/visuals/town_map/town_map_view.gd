@@ -63,6 +63,8 @@ var last_mouse: Vector2 = Vector2.ZERO
 # Interaction state, set by the owner (main.gd sync_town_map_view).
 var hovered_tile: Vector2i = Vector2i(-1, -1)
 var preview_type: String = ""
+# How far the lens legend stands above the map's lower edge, clear of the build strip.
+var legend_lift: float = 0.0
 var preview_size: Vector2i = Vector2i.ONE
 var preview_valid: bool = false
 var inspected_index: int = -1

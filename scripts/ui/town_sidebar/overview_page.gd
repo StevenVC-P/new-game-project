@@ -58,17 +58,18 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	if SidebarDecisions.count(attention) == 0:
 		blocks.append({"kind": "text", "text": "Nothing else needs you right now." if listed else "Nothing needs you right now.", "tone": SP.TONE_GOOD})
 	blocks.append_array(SidebarDecisions.get_blocks(attention))
-	# What standing rules did lately (TownPolicies): notices, not decisions, so they sit apart from
-	# Needs attention and never pause the game; a misfire offers its rule.
+	# What asks for nothing is told apart (docs/DECISION_CARDS.md, fix 3), with what standing rules did lately (TownPolicies;
+	# a misfire offers its rule) and how the commissioned commons stand (TownCommissions).
+	var told: Array = []
 	for notice: Dictionary in TownPolicies.get_notices(city):
 		var block: Dictionary = {"kind": "card", "title": str(notice["text"]), "tag": "rule"}
 		if bool(notice["misfire"]):
 			block["tone"] = SP.TONE_CAUTION
 			block["buttons"] = [{"text": "Open this rule", "action": {"action": "show_policies", "kind": str(notice["kind"])}}]
-		blocks.append(block)
-	# Commissioned commons (TownCommissions): one waiting for clear ground, and one lately finished.
+		told.append(block)
 	for notice: Dictionary in TownCommissions.get_notices(city):
-		blocks.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
+		told.append({"kind": "card", "title": str(notice["title"]), "tag": "commission", "tone": SP.TONE_CAUTION if bool(notice["waiting"]) else SP.TONE_GOOD, "lines": notice["lines"], "buttons": notice["buttons"]})
+	blocks.append_array(SidebarDecisions.get_news(attention, told))
 
 const HOMES_TITLE: String = "Permanent housing needed"
 
@@ -508,10 +509,14 @@ static func add_leavers(city: City, cards: Array[Dictionary]) -> void:
 	if not market.is_empty():
 		cards.append(market)
 
+	# The quarrels over ground that who plans the town brings (GroundQuarrels).
+	for quarrel: Dictionary in GroundQuarrels.get_cards(city) + WhoPlans.get_cards(city):
+		cards.append(with_face(city, make_card(89 if not (quarrel["buttons"] as Array).is_empty() else 40, SP.TONE_CAUTION if not (quarrel["buttons"] as Array).is_empty() else SP.TONE_INFO, quarrel["title"], quarrel["lines"], quarrel["buttons"]).merged({"household": int(quarrel.get("household", -1)), "muted": quarrel.get("muted", [])})))
+
 	# Families' petitions and the season's council (TownPetitions), where families lead.
 	for petition: Dictionary in TownPetitions.get_cards(city):
 		var is_council: bool = (petition["buttons"] as Array).any(func(b: Dictionary) -> bool: return str((b["action"] as Dictionary).get("action", "")) == "council_done")
-		cards.append(with_face(city, make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]).merged({"household": int(petition.get("household", -1))})))
+		cards.append(with_face(city, make_card(80 if is_council else 88, SP.TONE_INFO if is_council else SP.TONE_CAUTION, str(petition["title"]), petition["lines"], petition["buttons"]).merged({"household": int(petition.get("household", -1)), "muted": petition.get("muted", []), "tag": petition.get("tag", "")})))
 
 static func add_notices(city: City, cards: Array[Dictionary]) -> void:
 	# The common store lacks what families hold (CommonCall), or has too much of one thing (WagonTrain);
@@ -566,7 +571,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
 		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
 		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
-	elif want_plot > 0:
+	elif want_plot > 0 and not families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))
 
 static func add_food_ahead(city: City, cards: Array[Dictionary], pressure: Dictionary) -> void:
@@ -791,7 +796,7 @@ const HUNTING_GROUNDS_TITLE: String = "Woodcutting and hunting share the same wo
 const HUNTING_LODGES_NAMED: int = 3
 
 static func get_hunting_ground_cards(city: City) -> Array[Dictionary]:
-	var threats: Array[Dictionary] = city.woodland.get_hunting_threats()
+	var threats: Array[Dictionary] = city.woodland.get_hunting_threats().filter(func(threat: Dictionary) -> bool: return not is_felling_left(city, threat["building"]))
 	if threats.is_empty():
 		return []
 	var lines: Array = []
@@ -816,6 +821,8 @@ static func get_hunting_ground_cards(city: City) -> Array[Dictionary]:
 		var cause: String = " and ".join(felling)
 		lines.append("If felling goes on: %s; %s, to about %d%% of what a lodge can bring in half a year." % [cause, when, roundi(100.0 * float(threat["after"]))])
 		buttons.append({"text": "Keep %s's hunting grounds" % whose, "action": {"action": "keep_hunting_ground", "building": lodge.id}})
+		if lines.size() == 2:
+			lines.push_front("Felling here would leave %s about %d%% of what a lodge can bring, in half a year. It has %d%% now." % [whose, roundi(100.0 * float(threat["after"])), roundi(100.0 * float(threat["factor"]))])
 		for woodcutter: Building in threat["woodcutters"]:
 			if not cutters.has(woodcutter):
 				cutters.append(woodcutter)
@@ -829,6 +836,8 @@ static func get_hunting_ground_cards(city: City) -> Array[Dictionary]:
 		var keeps: float = 1.0
 		for woodcutter: Building in cutters:
 			keeps = minf(keeps, city.woodland.estimate_felling_factor_if_kept(woodcutter, rect))
+		for button: Dictionary in buttons:
+			button["detail"] = "The woodcutters bring in %d%% of the wood they do now." % roundi(100.0 * minf(1.0, keeps))
 		kept += ", and the woodcutters fell farther off, bringing in about %d%% of the wood they do now." % roundi(100.0 * keeps) if keeps < 0.97 else ", and the woodcutters, with other trees about as near, lose little wood."
 	else:
 		kept += "."
@@ -836,8 +845,20 @@ static func get_hunting_ground_cards(city: City) -> Array[Dictionary]:
 	var food: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_FOOD)
 	var share: String = "about %d%% of the food the town's work brings in" % roundi(100.0 * hunted / food) if food > 0.0 else "food"
 	lines.append("Neither is always right: these lodges bring in %s, and the town holds %d wood. Lumber builds homes, fields and workshops; game feeds families." % [share, int(city.resources["wood"])])
-	buttons.append({"text": "Keep woods (V)", "action": {"action": "select_tool", "tool": TownWoodland.PROTECT}})
+	# Said once and left alone for as long as the card looks ahead (docs/DECISION_CARDS.md): it had no "no", and stood for months.
+	buttons.append({"text": "Let the felling go on", "detail": "The hunters lose game. Not asked again for half a year.", "action": {"action": "leave_felling", "buildings": threats.map(func(threat: Dictionary) -> int: return (threat["building"] as Building).id)}})
+	lines.append("Woods of your own choosing can be kept from the Planning page (V).")
 	return [make_card(68 if hungry > 0 else 58, SP.TONE_ALERT if hungry > 0 else SP.TONE_CAUTION, HUNTING_GROUNDS_TITLE, lines, buttons)]
+
+# The player said to let the felling round a lodge go on: kept in City.petition_recent, for half a year.
+const FELLING_LEFT_DAYS: int = 180
+
+static func leave_felling(city: City, buildings: Array) -> void:
+	for id: int in buildings:
+		city.petition_recent["felling:%d" % id] = city.construction.day
+
+static func is_felling_left(city: City, lodge: Building) -> bool:
+	return city.construction.day - int(city.petition_recent.get("felling:%d" % lodge.id, -FELLING_LEFT_DAYS)) < FELLING_LEFT_DAYS
 
 # "the woodcutter" or "2 woodcutters", with whose they are when one family works them.
 static func describe_woodcutters(city: City, woodcutters: Array) -> String:
@@ -859,7 +880,7 @@ static func describe_place(city: City, tile: Vector2i) -> String:
 
 const FARM_BUTTON: Dictionary = {"text": "Plan a farm (2)", "action": {"action": "select_tool", "tool": Building.BUILDING_FARM}}
 const TOOL_MENDER_BUTTON: Dictionary = {"text": "Plan a tool mender", "action": {"action": "select_tool", "tool": "tool_mender"}}
-const TILL_BUTTON: Dictionary = {"text": "Till land into farmland (F)", "action": {"action": "select_tool", "tool": TownFarmland.TILL}}
+const TILL_BUTTON: Dictionary = {"text": "Till land into farmland (F)", "detail": "Costs nothing: families in the fields do it, and their harvest is the same.", "action": {"action": "select_tool", "tool": TownFarmland.TILL}}
 
 # --- Food and tools: what the families see coming, and what the player could do ----------------
 
@@ -887,7 +908,8 @@ static func get_food_outlook_card(city: City) -> Dictionary:
 		for project: ConstructionProject in city.construction.projects:
 			if project.claimant_household_id >= 0 and FamilyInitiative.get_activity(project.building_type) == TownInfluence.ACTIVITY_FOOD:
 				setting_up += 1
-		var stored: int = int(floor(held / maxf(0.1, eats)))
+		# The same days as the bar at the top: two figures for one store cost both blind players their trust in either.
+		var stored: int = floori(city.get_food_days_stored())
 		title = "Food supply not yet established"
 		lines.append("Families are still setting up their work, and no food work has brought anything in yet: this forecast is provisional.")
 		if setting_up > 0:
@@ -902,7 +924,7 @@ static func get_food_outlook_card(city: City) -> Dictionary:
 	elif coverage < 1.0:
 		var days: int = int(floor(held / maxf(0.1, eats - coming)))
 		title = "Food will run short"
-		lines.append("The town holds food for %d days. Counting what its work brings in, food runs out in about %d days, %s." % [floori(held / maxf(0.1, eats)), days, "before the next harvest" if city.get_season_index() < 2 else "before the winter is out"])
+		lines.append("The town holds food for %d days. Counting what its work brings in, food runs out in about %d days, %s." % [floori(city.get_food_days_stored()), days, "before the next harvest" if city.get_season_index() < 2 else "before the winter is out"])
 		priority = 78 if days < 30 else 70
 		tone = SP.TONE_ALERT if days < 30 else SP.TONE_CAUTION
 	else:
@@ -1001,7 +1023,7 @@ static func get_food_holders_card(city: City) -> Dictionary:
 static func add_appeal_response(city: City, good: String, text: String, lines: Array, buttons: Array) -> void:
 	lines.append_array(FocusedAppeal.describe(city, good))
 	if not FocusedAppeal.is_active(city, good):
-		buttons.append({"text": text, "action": {"action": "make_appeal", "good": good}})
+		buttons.append({"text": text, "detail": "Costs nothing. Each family decides for itself.", "action": {"action": "make_appeal", "good": good}})
 	elif FocusedAppeal.is_gathering_view(city) and FocusedAppeal.get_remaining(city, good) < FocusedAppeal.MAX_WANTED:
 		buttons.append(get_ask_button(city, good))
 
@@ -1009,7 +1031,7 @@ static func add_appeal_response(city: City, good: String, text: String, lines: A
 static func get_ask_button(city: City, good: String) -> Dictionary:
 	var remaining: int = FocusedAppeal.get_remaining(city, good) if FocusedAppeal.is_active(city, good) else 0
 	var name: String = GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
-	return {"text": "Ask: %d famil%s on %s" % [remaining + 1, "y" if remaining == 0 else "ies", name], "action": {"action": "ask_more", "good": good}}
+	return {"text": "Ask: %d famil%s on %s" % [remaining + 1, "y" if remaining == 0 else "ies", name], "detail": "Costs nothing. Each family decides for itself.", "action": {"action": "ask_more", "good": good}}
 
 # What the player could do about food, with what each costs; nothing is prescribed.
 static func get_food_responses(city: City, lines: Array) -> Array:

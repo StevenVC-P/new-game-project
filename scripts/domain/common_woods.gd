@@ -125,18 +125,24 @@ static func get_outlook(city: City) -> Dictionary:
 static func is_planting(city: City, household: Household) -> bool:
 	return get_rule(city) == PLANT and household != null and city.get_day_of_year() <= EconomyBalance.PLANTING_DAYS and is_on(city) and heeds(city, household)
 
-# The day the planting is done: open ground nearest the cutters becomes young coppice.
+# The day the planting is done: open ground nearest the cutters becomes young coppice, but not at anyone's door. A blind player
+# who planned a street watched the families plant a wood in the middle of it.
 static func plant(city: City) -> int:
 	var hands: int = city.households.filter(func(h: Household) -> bool: return heeds(city, h)).size()
 	var wanted: int = hands * EconomyBalance.PLANTED_PER_FAMILY
 	var reach: int = int(EconomyBalance.WOODCUTTER_FULL_DISTANCE)
+	var town: Array[Rect2i] = [Rect2i(city.logistics.stockpile_tile, TownLogistics.STOCKPILE_SIZE).grow(EconomyBalance.PLANTING_CLEAR_TILES)]
+	for building: Building in city.buildings:
+		town.append(Rect2i(building.tile, building.size).grow(EconomyBalance.PLANTING_CLEAR_TILES))
+	for project: ConstructionProject in city.construction.projects:
+		town.append(Rect2i(project.tile, project.size).grow(EconomyBalance.PLANTING_CLEAR_TILES))
 	var spots: Dictionary = {}
 	for building: Building in city.woodland.get_woodcutters():
 		var middle: Vector2i = TownLogistics.center_tile(building.tile, building.size)
 		for y in range(middle.y - reach, middle.y + reach + 1):
 			for x in range(middle.x - reach, middle.x + reach + 1):
 				var tile: Vector2i = Vector2i(x, y)
-				if city.woodland.is_inside(tile) and city.woodland.can_forest(tile) and not city.woodland.is_marked(tile):
+				if city.woodland.is_inside(tile) and city.woodland.can_forest(tile) and not city.woodland.is_marked(tile) and not town.any(func(ground: Rect2i) -> bool: return ground.has_point(tile)):
 					spots[tile] = mini(int(spots.get(tile, 1 << 30)), (tile - middle).length_squared())
 	var order: Array = spots.keys()
 	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return TownWoodland.is_before(a, b) if int(spots[a]) == int(spots[b]) else int(spots[a]) < int(spots[b]))
@@ -290,7 +296,9 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	if get_rule(city) != FREE or city.construction.day < int(city.common_woods.get("quiet", 0)):
 		return cards
 	var outlook: Dictionary = get_outlook(city)
-	if int(outlook["cutters"]) > 0 and float(outlook["years"]) < EconomyBalance.WOODS_WARN_YEARS:
+	# A founding camp hears it only when the end is near: the rule for the woods opens with the hamlet (GrowingMenus).
+	var warns: float = EconomyBalance.WOODS_WARN_YEARS if GrowingMenus.is_open(city, GrowingMenus.WORKS) else 1.0
+	if int(outlook["cutters"]) > 0 and float(outlook["years"]) < warns:
 		cards.append({"title": "The town is cutting down its woods", "lines": [describe_outlook(outlook), "After that every log is a longer walk, and hearths, tools and homes all wait on wood."] + get_rule_lines(city), "buttons": [
 			{"text": RULE_NAMES[COPPICE], "action": {"action": "common_woods", "do": "rule", "rule": COPPICE}},
 			{"text": RULE_NAMES[PLANT], "action": {"action": "common_woods", "do": "rule", "rule": PLANT}},

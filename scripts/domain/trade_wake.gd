@@ -364,10 +364,14 @@ static func get_cards(city: City) -> Array[Dictionary]:
 	var left: int = int(plea["makers"])
 	var lines: Array = ["\"With your %s on sale here we can't earn our bread.\" Last year it cost them %s%s." % [goods, describe_livings(int(plea["sold"])), "" if left == 1 else ", among %d families" % left], describe_ways(plea["ways"])]
 	var maker: Household = get_maker(city, trade)
+	var hold: String = "No one of yours lives by it."
+	var sell: String = "If they are ruined, one of them may come to your gate."
 	if maker != null:
-		lines.append("%s's family makes the most of yours, and would lose the custom." % FamilyNames.get_full(city, maker))
+		# The same numbers act() uses.
+		hold = "%s loses %s and trusts you %s less." % [FamilyNames.get_full(city, maker), describe_livings(int(plea["sold"])), "a whole step" if EconomyBalance.WAKE_HOLD_TRUST <= -1.0 else "a little"]
+		sell = "%s trusts you a little more. If they are ruined, one of them may come to your gate." % FamilyNames.get_full(city, maker)
 	return [{"priority": 91, "title": "The %s of %s %s you to hold back" % [TRADES[trade]["one" if left == 1 else "many"], plea["name"], "asks" if left == 1 else "ask"], "lines": lines, "buttons": [
-		{"text": "Send no %s there this year" % goods, "action": {"action": PART, "hold": true}}, {"text": "Let the carts go", "action": {"action": PART, "hold": false}}]}]
+		{"text": "Send no %s there this year" % goods, "detail": hold, "action": {"action": PART, "hold": true}}, {"text": "Let the carts go", "detail": sell, "action": {"action": PART, "hold": false}}]}]
 
 # {"action": "trade_wake", "hold"}: the answer.
 static func act(city: City, option: Dictionary) -> void:

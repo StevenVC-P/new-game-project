@@ -399,11 +399,19 @@ static func change_work(city: City, household: Household, holding: Building, dec
 	var activity: String = FamilyInitiative.get_activity(occupation)
 	var building_type: String = BuildingTiers.get_hand_work_type(occupation)
 	var site: Vector2i = decision["site"] if decision.has("site") else FamilyInitiative.choose_site(city, household, building_type)
-	if site.x < 0:
+	# Where the player plans, a stake for the work that suits it is where it goes; it doesn't leave its old work to ask.
+	var staked: Dictionary = FoundingStakes.find_work_stake(city, household, building_type, site) if WhoPlans.is_planned(city) else {}
+	if site.x < 0 and staked.is_empty():
 		decision["blocked"] = "it found no free land for %s" % FamilyInitiative.describe_type(building_type)
 		FamilyInitiative.note_blocked(city, household, building_type)
 		return false
-	var project: ConstructionProject = city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
+	var project: ConstructionProject = null
+	if FoundingStakes.suits(household, staked):
+		project = FoundingStakes.build_work(city, household, building_type, staked)
+	elif site.x >= 0:
+		project = city.construction.request_building(building_type, site, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, household.id)
+		if project != null:
+			WhoPlans.note_site(city, false)
 	if project == null:
 		return false
 	city.influence.workplaces_opened += 1

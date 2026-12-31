@@ -4,9 +4,9 @@ Owner-confirmed direction for objectives, pace, and player experience (2026-10-1
 
 ## The Game In One Page
 
-Owner-confirmed description (2026-10-19), revised 2026-12-12 (`docs/CITIES_DIRECTION.md`): families build everything, and the player decides on culture, markets and the military. The settlement builder of 2026-11-16 is retired.
+Owner-confirmed description (2026-10-19), revised 2026-12-12 (`docs/CITIES_DIRECTION.md`): families build everything, and the player decides on culture, markets and the military. The settlement builder of 2026-11-16 is retired. Since 2026-12-30 the player chooses at the founding who plans the town, themselves or its families (owner; `docs/BUILD_THE_TOWN.md`, not built yet).
 
-**You lead a settlement of a handful of families on unclaimed frontier land, at the edge of a world that already has kingdoms in it.** You never play a person, and you never place a building. The families build their homes, work and the commons the town commissions; you decide what the town commissions and opens, what it trades, what it values and how it defends itself. They bring you petitions, each season's council sets the town's course, and they grow when the town meets their needs. Over generations, those families become a village, a town, a nation, and possibly the power that dominates the map. They do it by growing, trading, fighting, and believing things you only partly control. Underneath everything, how people live shapes their economy, and their economy shapes how they live.
+**You lead a settlement of a handful of families on unclaimed frontier land, at the edge of a world that already has kingdoms in it.** You never play a person. At the founding you decide who plans the town: you choose the ground its families build on, or they choose it themselves; later you do so only while the village still leaves it to you, and never in a town grown past that. The families build their homes, work and the commons the town commissions; you decide what the town commissions and opens, what it trades, what it values and how it defends itself. They bring you petitions, each season's council sets the town's course, and they grow when the town meets their needs. Over generations, those families become a village, a town, a nation, and possibly the power that dominates the map. They do it by growing, trading, fighting, and believing things you only partly control. Underneath everything, how people live shapes their economy, and their economy shapes how they live.
 
 **What a family does can reach the far side of the map, and come back to its door** (owner, 2026-12-29). Goods, people and beliefs travel the same roads, and places keep what was done to them.
 
@@ -102,7 +102,7 @@ The defining overlap is **culture x economics**: how families live shapes the ec
 
 ## Player Role
 
-**The town's will, not its builder.** The player is an unseen will behind the settlement, not an in-world character or dynasty. Families choose their work and build everything; the player decides on culture, markets and the military, and commissions what the town holds in common. The families are the characters, and how they live is the judgment on what the player decided.
+**The town's will, not its builder.** The player is an unseen will behind the settlement, not an in-world character or dynasty. Families choose their work and build everything; the player decides on culture, markets and the military, commissions what the town holds in common, and in the founding years may choose the ground (owner, 2026-12-30). The families are the characters, and how they live is the judgment on what the player decided.
 
 Revised 2026-12-12 (owner, `docs/CITIES_DIRECTION.md`). The settlement builder of 2026-11-16 is retired and archived (`docs/archive/BUILDER_DIRECTION.md`). Its lesson stands: a town nobody leads should do worse than a town led well.
 
