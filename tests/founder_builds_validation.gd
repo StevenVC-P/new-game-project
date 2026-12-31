@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_asking()
 	test_left_alone()
 	test_draw()
+	test_hands()
 	test_houses()
 	test_called_off()
 	test_handed_over()
@@ -193,6 +194,31 @@ func test_draw() -> void:
 	var free: float = FounderBuilds.get_draw(city)
 	FounderBuilds.set_terms(city, FounderBuilds.HEAVY)
 	_check(free > usual and FounderBuilds.get_draw(city) < usual, "more on easy terms, fewer on hard ones")
+
+# Every family at work, and a house ordered for whoever comes next: no one builds it until the town pays.
+func test_hands() -> void:
+	var worked: Dictionary = {}
+	for paid: bool in [false, true]:
+		var city: City = make_town()
+		for household: Household in city.households:
+			household.housing_status = Household.RESIDENCE_HOUSED
+			city.add_building(Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3)), household)
+			household.trust = -3
+		var house: ConstructionProject = put(city, FounderBuilds.HOME)
+		house.claimant_household_id = -1
+		for household: Household in city.households:
+			household.helping_project_id = -1
+		FounderBuilds.set_paid(city, paid)
+		var share: int = TownLedger.get_share(city.households[0], "food")
+		city.construction.advance_day()
+		worked[paid] = house.crew_household_ids.size()
+		if paid:
+			_check(int(city.founding.get("paid_out", 0)) == worked[paid] * EconomyBalance.BUILDER_PAY, "each is paid for its day: %s" % city.founding.get("paid_out", 0))
+			_check(FounderBuilds.describe_hands(city)["title"] == "The town pays for hands", "and it is said")
+		else:
+			_check(not FounderBuilds.get_still(city).is_empty() and FounderBuilds.describe_hands(city)["buttons"][0]["do"] == "pay", "a site standing still offers to pay for hands: %s" % house.blocked_reason)
+			_check(TownLedger.get_share(city.households[0], "food") == share, "no one is paid unasked")
+	_check(worked[false] == 0 and worked[true] > 0, "paid, those at work give their spare hours: %s" % worked)
 
 func test_houses() -> void:
 	var city: City = make_town()

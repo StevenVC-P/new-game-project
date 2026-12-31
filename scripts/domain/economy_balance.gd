@@ -3452,6 +3452,10 @@ const BUILDER_ASK_DAYS: int = 30
 # families a year that set out for each empty house with a workplace standing ready (the most counted), by the terms offered,
 # where the town has a middling name.
 const BUILDER_LEFT_DAYS: int = 40
+# Pay for hands (FounderBuilds.pays): what the town gives a family for a day's spare hours on its sites, and the days of food
+# below which the store stops paying.
+const BUILDER_PAY: int = 1
+const BUILDER_PAY_KEEPS: float = 10.0
 const BUILDER_DRAWS: float = 6.0
 const BUILDER_DRAWS_MOST: int = 4
 const BUILDER_TERMS_DRAW: Dictionary = {"free": 1.6, "share": 1.0, "heavy": 0.5, "buy": 1.0}

@@ -17,6 +17,8 @@ const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood
 # A kind's button: as wide as this where there is room, and without its picture where there is much less.
 const BUTTON: float = 104.0
 const BUTTON_WITH_ICON: float = 78.0
+# The site a first click asked about: a second calls it off (a blind player lost a house to one click).
+var calling_off: int = -1
 # Where the player builds (FounderBuilds): the button that says on what terms, and turns to the next.
 const TERMS_BUTTON: float = 188.0
 const HEIGHT_BUILDING: float = 118.0
@@ -101,6 +103,12 @@ func click(city: City, point: Vector2) -> bool:
 func click_map(city: City, pointed: Vector2i) -> bool:
 	var tile: Vector2i = get_corner(city, pointed)
 	# With a building in hand a second click on what was just placed would call it off.
+	if FounderBuilds.is_on(city) and kind == "":
+		var site: ConstructionProject = FounderBuilds.get_unbegun(city, pointed)
+		if site != null and (calling_off != site.id or Time.get_ticks_msec() > int(note.get("until", 0))):
+			calling_off = site.id
+			note = {"title": "Call off %s?" % FoundingStakes.name_kind(BuildingTiers.get_base_type(site.building_type)), "text": "Click it again to call it off. Nothing has been used on it yet.", "until": Time.get_ticks_msec() + NOTE_MSEC}
+			return true
 	if not (FounderBuilds.is_on(city) and kind != "") and FoundingStakes.pull_up(city, pointed):
 		note = {}
 		return true
@@ -225,6 +233,9 @@ func speak_building(city: City, tile: Vector2i) -> Dictionary:
 		return {"title": title, "text": takers["text"] + " " + (tell_ground(city, corner) if tile.x >= 0 else "Point at the ground. Esc puts it down.")}
 	if not ask.is_empty():
 		return speak_for_place(city, ask) if not ask["home"] and not ask.has("work") else speak_for(city, ask)
+	var hands: Dictionary = FounderBuilds.describe_hands(city)
+	if not hands.is_empty():
+		return hands
 	var now: Array = [city.get_instance_id(), city.construction.day, city.construction.projects.size(), TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
 	if wants.get("key", []) != now:
 		wants = {"key": now, "text": FounderBuilds.describe_wants(city) + " " + FounderBuilds.describe_store(city)}

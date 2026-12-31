@@ -8,7 +8,8 @@ extends RefCounted
 #
 # In City.founding, where the planner is WhoPlans.BUILDER: "terms" (offered from now on) and "places" [{"project" (while it is
 # built, else -1), "building" (-1 till it stands), "day", "household" and "terms" (who took it up, and on what), "since" (the
-# day it began to work there, -1 before)}], and "built_day" (when something was last placed).
+# day it began to work there, -1 before)}], "built_day" (when something was last placed) and
+# "paid" (the town pays for hands).
 
 const HOME: String = "house"
 const ROAD: String = "road"
@@ -286,6 +287,44 @@ static func get_ordered(city: City, good: String) -> int:
 	for project: ConstructionProject in get_waiting(city):
 		ordered += int(project.get_remaining_materials().get(good, 0))
 	return ordered
+
+# --- Hands -------------------------------------------------------------------------------------------------------
+
+# Once every family has work no one is free to build, and both blind players of 2026-12-31 watched their houses stand unbuilt
+# for months. The town can pay those with work for their spare hours, in food from the store.
+static func pays(city: City) -> bool:
+	return is_on(city) and bool(city.founding.get("paid", false)) and city.get_food_days_stored() >= EconomyBalance.BUILDER_PAY_KEEPS
+
+static func set_paid(city: City, paid: bool) -> void:
+	city.founding["paid"] = paid
+
+static func is_paid_for(city: City, project: ConstructionProject) -> bool:
+	return project.kind == ConstructionProject.KIND_BUILDING and (project.requested_by != ConstructionProject.REQUESTED_BY_HOUSEHOLD or project.is_home()) and pays(city)
+
+# TownConstruction.project_add_spare: its day's pay, but not for its own house.
+static func pay(city: City, household: Household, project: ConstructionProject) -> void:
+	if project.claimant_household_id == household.id or not is_paid_for(city, project):
+		return
+	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") + EconomyBalance.BUILDER_PAY)
+	city.founding["paid_out"] = int(city.founding.get("paid_out", 0)) + EconomyBalance.BUILDER_PAY
+
+# The houses and ordered places that stand still for want of hands.
+static func get_still(city: City) -> Array:
+	return city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.blocked_reason == TownConstruction.NO_HANDS and project.kind == ConstructionProject.KIND_BUILDING)
+
+# {"title", "text", "buttons"} for the strip: sites standing still, or what the pay costs; {} for neither.
+static func describe_hands(city: City) -> Dictionary:
+	if bool(city.founding.get("paid", false)):
+		var stop: Array = [{"text": "Stop paying", "do": "pay"}]
+		if city.construction.projects.is_empty():
+			return {}
+		if not pays(city):
+			return {"title": "No food to pay for hands", "text": "The store pays again when it holds %d days of food." % roundi(EconomyBalance.BUILDER_PAY_KEEPS), "buttons": stop}
+		return {"title": "The town pays for hands", "text": "Families with work give your sites their spare hours, for %d food a day each. %d paid so far." % [EconomyBalance.BUILDER_PAY, int(city.founding.get("paid_out", 0))], "buttons": stop}
+	var still: int = get_still(city).size()
+	if still == 0:
+		return {}
+	return {"title": "%s for want of hands" % ("A site stands still" if still == 1 else "%d sites stand still" % still), "text": "Every family has work, so no one is free to build. For %d food a day each from the store, those at work will give their spare hours." % EconomyBalance.BUILDER_PAY, "buttons": [{"text": "Pay for hands", "do": "pay"}]}
 
 # Nothing has been placed for so long that families help themselves from the store (consider_improving), as where they plan the town.
 static func is_left_alone(city: City) -> bool:

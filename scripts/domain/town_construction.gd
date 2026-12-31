@@ -564,7 +564,7 @@ func advance_day() -> void:
 		if project.get_stage() == ConstructionProject.STAGE_DONE:
 			finished.append(project)
 		elif project.crew_household_ids.is_empty() and project.blocked_reason == "" and workable.has(project):
-			project.blocked_reason = "no builders free"
+			project.blocked_reason = NO_HANDS
 	if commissions_first:
 		TownCommissions.note_builders(city, workable)
 	for project: ConstructionProject in finished:
@@ -583,6 +583,9 @@ func give_up_stalled() -> void:
 func is_out_of_reach(tile: Vector2i) -> bool:
 	return is_inf(logistics().get_site_haul_days_per_unit(tile))
 
+# Why a site stands still when there is all it needs but someone to build it.
+const NO_HANDS: String = "no builders free"
+
 func project_add_spare(project: ConstructionProject, household: Household) -> void:
 	city.social.record_help_day(household, project)
 	project.crew_household_ids.append(household.id)
@@ -590,6 +593,7 @@ func project_add_spare(project: ConstructionProject, household: Household) -> vo
 	spare_time_today[household.id] = 0.0 if household.long_days else EconomyBalance.SPARE_TIME_SHARE
 	apply_labor(project, get_builder_labor(household) * EconomyBalance.SPARE_TIME_SHARE)
 	TownCommons.pay_relief(city, household, project)
+	FounderBuilds.pay(city, household, project)
 
 # A family at work on a holding gives spare time to its own project first (its home, or its
 # workplace's upgrade), else to the first site in the queue whose crew has room.
@@ -606,7 +610,8 @@ func get_spare_time_project(household: Household, workable: Array[ConstructionPr
 			return project
 		if TownWater.is_well_type(project.building_type) and TownWater.will_draw_from(city, household, project.tile):
 			return project
-		if city.social.enabled and project.id != household.helping_project_id:
+		# Paid by the town, whoever isn't helping a neighbour comes (FounderBuilds).
+		if city.social.enabled and project.id != household.helping_project_id and (household.helping_project_id >= 0 or not FounderBuilds.is_paid_for(city, project)):
 			continue
 		if fallback == null:
 			fallback = project

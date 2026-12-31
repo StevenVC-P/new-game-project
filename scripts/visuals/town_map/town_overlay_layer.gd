@@ -401,6 +401,7 @@ func draw_builders(city: City) -> void:
 
 # A plate over each site: the brown part fills as materials arrive, the gold part as work is done.
 func draw_site_plates(city: City) -> void:
+	var builds: bool = FounderBuilds.is_on(city)
 	for project: ConstructionProject in city.construction.projects:
 		var rect: Rect2 = TownMapStyle.tile_rect(project.get_site_tile()) if project.kind == ConstructionProject.KIND_ROAD else TownMapStyle.tile_rect(project.tile, project.size)
 		var width: float = maxf(rect.size.x * 0.8, px(26.0))
@@ -411,6 +412,19 @@ func draw_site_plates(city: City) -> void:
 			draw_rect(Rect2(plate.position + Vector2(plate.size.x * 0.3, 0.0), Vector2(plate.size.x * 0.7 * project.get_progress(), plate.size.y)), COLOR_WORK)
 		if project.blocked_reason != "":
 			draw_circle(Vector2(plate.end.x + px(5.0), plate.get_center().y), px(3.0), TownMapStyle.COLOR_VACANT)
+			# Where the player builds, a site that stands still says why: the dot alone told two players nothing.
+			if builds:
+				var said: String = "No hands to build it" if project.blocked_reason == TownConstruction.NO_HANDS else project.blocked_reason.left(1).to_upper() + project.blocked_reason.substr(1)
+				draw_label(said, Vector2(rect.get_center().x, plate.position.y - px(5.0)))
+
+# A few words centred over a site, the same size on screen at any zoom.
+func draw_label(said: String, at: Vector2) -> void:
+	var font: Font = RegionMapStyle.serif_font()
+	var wide: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	draw_set_transform(at, 0.0, Vector2.ONE * px(1.0))
+	draw_string_outline(font, Vector2(-wide * 0.5, 0.0), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, RegionMapStyle.COLOR_LABEL_HALO)
+	draw_string(font, Vector2(-wide * 0.5, 0.0), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RegionMapStyle.COLOR_LABEL)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func draw_road_preview() -> void:
 	for tile: Vector2i in view.road_preview:

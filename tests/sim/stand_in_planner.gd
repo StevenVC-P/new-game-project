@@ -78,6 +78,12 @@ static func build(city: City, how: String, note: Callable) -> void:
 		if record.has("asked"):
 			FoundingStakes.agree_work(city, int(record["id"]))
 			tell.call("build_agree_common")
+	# Pays for hands while sites stand still for want of them and the store can spare the food.
+	var paid: bool = bool(city.founding.get("paid", false))
+	var spares: bool = city.get_food_days_stored() >= (EconomyBalance.BUILDER_PAY_KEEPS if paid else FED_DAYS)
+	if paid != (spares and (paid or not FounderBuilds.get_still(city).is_empty())):
+		FoundingStakes.act(city, {"do": "pay"})
+		tell.call("build_pay")
 	if how == "build_answers":
 		return
 	# One place at a time for no one in particular: more would stand empty.
@@ -171,7 +177,7 @@ static func report(city: City) -> Dictionary:
 			if int(household.value_strengths[value]) > 0:
 				beliefs[value] = int(beliefs.get(value, 0)) + 1
 	var works: Array = city.buildings.filter(func(b: Building) -> bool: return b.is_production_building() and FamilyInitiative.get_activity(b.type) != "")
-	var built: Dictionary = {"builder_acts": int(city.get_meta("builder_acts", 0)), "places": FounderBuilds.count(city),
+	var built: Dictionary = {"builder_acts": int(city.get_meta("builder_acts", 0)), "places": FounderBuilds.count(city), "paid_out": int(city.founding.get("paid_out", 0)),
 		"proper": works.filter(func(b: Building) -> bool: return not b.is_tier0() and b.assigned_workers > 0).size(), "by_hand": works.filter(func(b: Building) -> bool: return b.is_tier0() and b.assigned_workers > 0).size(),
 		"vacant": works.filter(func(b: Building) -> bool: return b.assigned_workers <= 0).size(), "idle": FounderBuilds.get_idle(city).size(), "wood": TownLedger.get_community(city, "wood"), "tools": int(city.resources["tools"]),
 		"store_food": TownLedger.get_community(city, "food"), "trust": snappedf(city.households.reduce(func(sum: float, h: Household) -> float: return sum + float(h.trust), 0.0) / maxi(1, city.households.size()), 0.01)}

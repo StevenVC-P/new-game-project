@@ -539,6 +539,8 @@ static func act(city: City, option: Dictionary) -> void:
 			var asked: Dictionary = get_ask(city, int(option["household"]), false)
 			if not asked.is_empty():
 				FounderBuilds.build_for(city, asked)
+		"pay":
+			FounderBuilds.set_paid(city, not bool(city.founding.get("paid", false)))
 		"terms":
 			FounderBuilds.set_terms(city, FounderBuilds.TERMS[(FounderBuilds.TERMS.find(FounderBuilds.get_terms(city)) + 1) % FounderBuilds.TERMS.size()])
 		"agree_all":
