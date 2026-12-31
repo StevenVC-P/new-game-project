@@ -18,6 +18,8 @@ func run_all() -> void:
 	test_bought()
 	test_moving_from_hand_work()
 	test_asking()
+	test_left_alone()
+	test_draw()
 	test_houses()
 	test_called_off()
 	test_handed_over()
@@ -161,6 +163,30 @@ func test_asking() -> void:
 	var silent: City = make_town()
 	live(silent, 60)
 	_check(silent.buildings.any(func(b: Building) -> bool: return b.type == "forager_garden" and b.assigned_household_id >= 0) and FounderBuilds.get_places(silent).is_empty(), "unanswered, those who must eat scratch a garden of their own")
+
+func test_left_alone() -> void:
+	var city: City = make_town()
+	_check(not FounderBuilds.is_left_alone(city), "a new town isn't left alone")
+	city.construction.day += EconomyBalance.BUILDER_LEFT_DAYS
+	_check(FounderBuilds.is_left_alone(city) and FounderBuilds.describe_store(city).contains("built nothing"), "one where nothing is built helps itself, and says so")
+	put(city, "farm")
+	_check(not FounderBuilds.is_left_alone(city), "until something is built")
+
+func test_draw() -> void:
+	var city: City = make_town()
+	for household: Household in city.households:
+		household.housing_status = Household.RESIDENCE_HOUSED
+	_check(is_zero_approx(FounderBuilds.get_draw(city)), "nothing ready draws no one")
+	city.add_building(Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3)), null)
+	var ready: int = FounderBuilds.count_ready(city)
+	_check(ready == mini(1, city.get_empty_house_building_ids().size()), "a field without a house draws no one")
+	city.add_building(Building.new(-1, "house", find_ground(city, "house"), city.construction.get_size("house")), null)
+	_check(FounderBuilds.count_ready(city) == 1 and FounderBuilds.get_draw(city) > 0.0, "a house and a field standing ready draw settlers")
+	var usual: float = FounderBuilds.get_draw(city)
+	FounderBuilds.set_terms(city, FounderBuilds.FREE)
+	var free: float = FounderBuilds.get_draw(city)
+	FounderBuilds.set_terms(city, FounderBuilds.HEAVY)
+	_check(free > usual and FounderBuilds.get_draw(city) < usual, "more on easy terms, fewer on hard ones")
 
 func test_houses() -> void:
 	var city: City = make_town()

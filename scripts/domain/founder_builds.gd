@@ -8,7 +8,7 @@ extends RefCounted
 #
 # In City.founding, where the planner is WhoPlans.BUILDER: "terms" (offered from now on) and "places" [{"project" (while it is
 # built, else -1), "building" (-1 till it stands), "day", "household" and "terms" (who took it up, and on what), "since" (the
-# day it began to work there, -1 before)}].
+# day it began to work there, -1 before)}], and "built_day" (when something was last placed).
 
 const HOME: String = "house"
 const ROAD: String = "road"
@@ -70,6 +70,7 @@ static func put(city: City, kind: String, tile: Vector2i) -> ConstructionProject
 	var project: ConstructionProject = city.construction.request_building(kind, tile)
 	if project == null:
 		return null
+	city.founding["built_day"] = city.construction.day
 	if kind != HOME:
 		project.materials_needed = get_cost(city, kind)
 		(city.founding.get_or_add("places", []) as Array).append({"project": project.id, "building": -1, "day": city.construction.day, "household": -1, "terms": "", "since": -1})
@@ -251,6 +252,10 @@ static func build_for(city: City, asked: Dictionary) -> bool:
 		take(city, household, {"project": project, "type": kind})
 	return true
 
+# Nothing has been placed for so long that families help themselves from the store (consider_improving), as where they plan the town.
+static func is_left_alone(city: City) -> bool:
+	return is_on(city) and city.construction.day - int(city.founding.get("built_day", city.founding["began"])) >= EconomyBalance.BUILDER_LEFT_DAYS
+
 # A family pays for improving its own place out of its own goods: the store is the player's to build from.
 static func can_pay_itself(household: Household, cost: Dictionary) -> bool:
 	return cost.keys().all(func(good: String) -> bool: return TownLedger.get_share(household, good) >= int(cost[good]))
@@ -278,6 +283,16 @@ static func find_resident(city: City, project: ConstructionProject) -> int:
 	FoundingStakes.feel(city, best, least, true, project)
 	return best.id
 
+# What draws settlers to a town being laid out: a house to live in and a proper place to work, both standing ready.
+static func count_ready(city: City) -> int:
+	return mini(city.get_empty_house_building_ids().size(), get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building") and not BuildingTiers.is_tier0(open["type"])).size())
+
+# The families a year who set out for them on the terms offered, over those who would come anyway (GoodName.get_a_year).
+static func get_draw(city: City) -> float:
+	if not is_on(city):
+		return 0.0
+	return mini(count_ready(city), EconomyBalance.BUILDER_DRAWS_MOST) * EconomyBalance.BUILDER_DRAWS * float(EconomyBalance.BUILDER_TERMS_DRAW[get_terms(city)]) * GoodName.get_factor(city)
+
 static func count_empty_houses(city: City) -> int:
 	return city.get_empty_house_building_ids().size() + city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.is_home() and project.kind == ConstructionProject.KIND_BUILDING and city.get_household_by_id(project.claimant_household_id) == null).size()
 
@@ -291,6 +306,9 @@ static func get_rate(city: City, building: Building, rate: float) -> float:
 	if place.is_empty():
 		return rate
 	var terms: String = str(place["terms"]) if int(place["household"]) == building.assigned_household_id else SHARE
+	# Only food is free the first year: with no wood or tools coming in, the town couldn't build.
+	if terms == FREE and FamilyInitiative.get_activity(building.type) != TownInfluence.ACTIVITY_FOOD:
+		terms = SHARE
 	return get_rate_on(rate, terms, city.construction.day - int(place["since"]))
 
 static func get_rate_on(rate: float, terms: String, days: int) -> float:
@@ -356,7 +374,7 @@ static func describe_takers(city: City, kind: String) -> String:
 	if kind == HOME:
 		var without: int = city.households.filter(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED and city.construction.get_home_project_for(household.id) == null).size()
 		var empty: int = count_empty_houses(city)
-		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house draws newcomers%s." % (", and %d stand%s empty now" % [empty, "s" if empty == 1 else ""] if empty > 0 else "")
+		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house lets a newcomer in, and with a workplace standing empty too, it draws them%s." % (", and %d stand%s empty now" % [empty, "s" if empty == 1 else ""] if empty > 0 else "")
 	var willing: Array[String] = []
 	var against: String = ""
 	for household: Household in get_idle(city):
@@ -375,7 +393,7 @@ static func describe_takers(city: City, kind: String) -> String:
 		var holding: Building = FamilyInitiative.get_holding(city, household)
 		if holding != null and holding.is_tier0() and BuildingTiers.get_base_type(holding.type) == kind:
 			return "%s does this by hand, and may move to it." % city.get_household_label(household.id)
-	return "Every family has work. It may stand empty until one is free."
+	return "Every family has work. With an empty house beside it, it draws settlers."
 
 # What the town is short of, for one who has nothing in hand: at most three things, the worst first.
 static func describe_wants(city: City) -> String:
@@ -394,12 +412,15 @@ static func describe_wants(city: City) -> String:
 	if empty > 0:
 		wants.append("%d workplace%s empty" % [empty, " stands" if empty == 1 else "s stand"])
 	if wants.is_empty():
-		wants.append("every family has work" + (", and no house stands empty for a newcomer" if count_empty_houses(city) == 0 else ""))
+		wants.append("every family has work. A house and a workplace standing ready draw settlers" if count_ready(city) == 0 else "every family has work, and %d house%s with work draw%s settlers" % [count_ready(city), "" if count_ready(city) == 1 else "s", "s" if count_ready(city) == 1 else ""])
 	var said: String = "; ".join(wants.slice(0, 3))
 	return said.left(1).to_upper() + said.substr(1) + "."
 
 static func describe_store(city: City) -> String:
-	return "In store: %d wood, %d tools." % [TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
+	var said: String = "In store: %d wood, %d tools." % [TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
+	if is_left_alone(city):
+		said += " You have built nothing for %d days, so families draw on it for places of their own." % (city.construction.day - int(city.founding.get("built_day", city.founding["began"])))
+	return said
 
 static func describe_terms(city: City, terms: String) -> String:
 	var rate: float = TownCompact.get_rate(city, "food")
@@ -407,9 +428,9 @@ static func describe_terms(city: City, terms: String) -> String:
 	var later: int = roundi(get_rate_on(rate, terms, EconomyBalance.BUILDER_FREE_DAYS) * 100.0)
 	match terms:
 		FREE:
-			return "Who takes a place keeps all it makes for a year. After that the town takes %d in 100 of the food." % later
+			return "Who takes a field keeps all its food for a year. After that the town takes %d in 100. Wood and tools owe the town's part from the start. Settlers come soonest for this." % later
 		HEAVY:
-			return "The town takes %d in 100 of the food made there. Families are slower to come, and it wears on them." % part
+			return "The town takes %d in 100 of the food made there. Families and settlers are slower to come, and it wears on them." % part
 		BUY:
 			return "The town takes %d in 100 of the food until the family can pay for the place in food. Then it is theirs." % part
 	return "The town takes %d in 100 of the food made there; from a family's own place, %d." % [part, roundi(rate * 100.0)]

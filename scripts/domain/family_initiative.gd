@@ -894,7 +894,7 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 	var material_choice: Dictionary = MaterialChoice.choose(city, household, proper)
 	var material: String = str(material_choice["material"])
 	var cost: Dictionary = EconomyBalance.get_build_cost(proper, material)
-	if FounderBuilds.is_on(city) and not FounderBuilds.can_pay_itself(household, cost):
+	if FounderBuilds.is_on(city) and not FounderBuilds.is_left_alone(city) and not FounderBuilds.can_pay_itself(household, cost):
 		note(city, household, "Would improve its %s, but hasn't the goods for it" % name)
 		return null
 	var serves: Array[String] = [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE]

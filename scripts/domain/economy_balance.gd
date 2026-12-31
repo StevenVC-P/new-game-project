@@ -3447,6 +3447,13 @@ const BUILDER_BOUGHT_TRUST: float = 0.3
 const BUILDER_ASK_DAYS_FOOD: int = 3
 const BUILDER_ASK_DAYS_HEADSTRONG: int = 6
 const BUILDER_ASK_DAYS: int = 20
+# How long nothing is built before families draw on the store for their own places again, as where they plan the town; and the
+# families a year that set out for each empty house with a workplace standing ready (the most counted), by the terms offered,
+# where the town has a middling name.
+const BUILDER_LEFT_DAYS: int = 40
+const BUILDER_DRAWS: float = 6.0
+const BUILDER_DRAWS_MOST: int = 4
+const BUILDER_TERMS_DRAW: Dictionary = {"free": 1.6, "share": 1.0, "heavy": 0.5, "buy": 1.0}
 # Marks before building where families plan (GroundMarks): how long one stands, the most at once, the first day; the food
 # that has neighbours raise it and the part of the work left; how many tiles nearer a move must bring it to be worth asking,
 # how much worse ground it moves to for nothing and for food; and trust.

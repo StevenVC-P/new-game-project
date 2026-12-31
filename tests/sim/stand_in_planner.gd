@@ -13,13 +13,19 @@ extends RefCounted
 #              newcomers, as the store allows
 #   build_answers   builds only what families ask for
 #   build_silent    builds nothing and answers nothing
-#   build_free, build_heavy, build_buy   as build, on those terms instead of the usual part
+#   build_bold      as build, and keeps houses and fields standing ready for settlers while the town can feed them
+#   build_bold_month   the same, once a month
+#   build_free, build_heavy, build_buy   as build_bold, on those terms instead of the usual part
 # Everything goes through the calls the strip under the map makes.
 
-const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_free", "build_heavy", "build_buy"]
-const EVERY: Dictionary = {"build_month": 30, "build_season": 90}
+const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_bold", "build_bold_month", "build_free", "build_heavy", "build_buy"]
+const EVERY: Dictionary = {"build_month": 30, "build_bold_month": 30, "build_season": 90}
 # What the builder leaves in the store when it isn't answering a pressing want, and the houses it keeps empty for newcomers.
 const WOOD_KEPT: int = 10
+# What a bold builder keeps standing ready for settlers, and the days of food it wants in hand first.
+const READY: int = 3
+const FED_DAYS: float = 20.0
+const BOLD: Array[String] = ["build_bold", "build_bold_month", "build_free", "build_heavy", "build_buy"]
 const NEAREST: float = 3.0
 const FARTHEST: float = 14.0
 # A stake the asker still won't take after this many days is given up for the spot it asked for.
@@ -81,6 +87,18 @@ static func build(city: City, how: String, note: Callable) -> void:
 			tell.call("build_" + want)
 	if FounderBuilds.count_empty_houses(city) == 0 and FamilyInitiative.get_food_ratio(city) >= 0.9 and city.construction.can_supply(EconomyBalance.get_build_cost("house"), {"wood": WOOD_KEPT}) and place(city, FounderBuilds.HOME):
 		tell.call("build_house")
+	if BOLD.has(how):
+		build_ahead(city, tell)
+
+# A house and a field for settlers who are not here yet, up to READY of each, from what the store can spare.
+static func build_ahead(city: City, tell: Callable) -> void:
+	if HouseholdMigration.count_short_families(city) > 0 or HouseholdMigration.get_food_held(city) < FED_DAYS * city.get_food_consumption_for_population(city.get_total_population()):
+		return
+	var open: int = FounderBuilds.get_open(city).filter(func(one: Dictionary) -> bool: return not BuildingTiers.is_tier0(one["type"])).size()
+	if FounderBuilds.count_empty_houses(city) < READY and city.construction.can_supply(EconomyBalance.get_build_cost("house"), {"wood": WOOD_KEPT}) and place(city, FounderBuilds.HOME):
+		tell.call("build_house")
+	if open < FounderBuilds.count_empty_houses(city) and city.construction.can_supply(EconomyBalance.get_build_cost("farm"), {"wood": WOOD_KEPT}) and place(city, "farm"):
+		tell.call("build_farm_ahead")
 
 # The proper place the town misses most, "" for none: it has none of the kind, or grows less than it eats.
 static func find_want(city: City) -> String:

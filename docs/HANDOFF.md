@@ -61,7 +61,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 4. **Kept for FW8,** because the rules will change before then:
    - *The ten-view measure* on unused worlds 421 to 430 (388 to 397 were used by `docs/BARGAINS.md` on 2026-12-31): `python scripts/dev/ten_views.py --trial` in a worktree nobody edits, about eight hours with four games at a time. It decides the four rules on trial (no worse than 10% fewer people; feuds in a quarter to six in ten games; one that measures as nothing is deleted) and lines 4 and 13. It was stopped after 14 games on 2026-12-28. In world 388 the commune's town died at year 8 and strong office's fell to 7 people, out of wood and tools after three years of bad weather, where the other views had 370 to 820: see whether the game had shown them why.
    - *Line 3's last check:* ten years, worlds 101 to 160, four players, marks in `docs/M1_BALANCE.md`, section 14. About seven hours.
-   - *Nine long campaigns* on worlds 379 to 387, by three roads, for the new line 6, and the clean timing of line 9.
+   - *Nine long campaigns* on unused worlds 455 to 463 (379 to 387 were used for smoke runs on 2026-12-31), by three roads, for the new line 6, and the clean timing of line 9.
    - *Two more blind plays* (line 2 needs four of five; three of three so far). The game draws no pictures while its window is minimised.
    - *Release* (lines 10 to 12): pictures at 4K, store screenshots, measured requirements, a clean-folder install, ten campaigns without script errors.
 
