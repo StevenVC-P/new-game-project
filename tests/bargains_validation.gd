@@ -30,6 +30,7 @@ func run_all() -> void:
 	test_one_leaves()
 	test_in_want()
 	test_no_other_work()
+	test_needed_for_food()
 	test_settled_marks()
 	test_never_asked_stays_so()
 	test_saved()
@@ -300,6 +301,20 @@ func test_in_want() -> void:
 	var household: Household = city.households[0]
 	household.short_days_this_month = EconomyBalance.DANGER_SHORT_DAYS
 	_check(not Bargains.can_be_asked(city, household, "wood") and Bargains.can_be_asked(city, household, "food"), "a family in want is asked for nothing but food")
+
+# Hungry towns came of paying food's hands to leave it (docs/BARGAINS.md, What the measure said).
+func test_needed_for_food() -> void:
+	var city: City = make_town()
+	var farm: Building = Building.new(900, "farm", Vector2i(26, 12), Vector2i(3, 3))
+	var short: float = FamilyInitiative.get_food_ratio(city)
+	_check(short < 1.0 and Bargains.get_needed(city, farm, "", "wood") != "" and Bargains.get_needed(city, null, "farm", "wood") != "", "while the town grows less than it eats, no one leaves the food or turns from it")
+	_check(Bargains.get_needed(city, farm, "", "food") == "" and Bargains.get_needed(city, null, "toolmaker", "wood") == "", "others may be asked, and anyone may be asked to grow food")
+	var household: Household = city.households[0]
+	put_offer(city, household, "wood", Bargains.FREE)
+	Bargains.strike(city, household.id)
+	_check(not Bargains.is_freed(city, household), "a full store holds it to its word")
+	city.resources["food"] = 0
+	_check(Bargains.is_freed(city, household), "and an empty one frees it")
 
 func test_no_other_work() -> void:
 	var city: City = make_town()

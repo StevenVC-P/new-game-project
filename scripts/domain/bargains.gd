@@ -15,6 +15,8 @@ const FOOD: String = "food"
 const WOOD: String = "wood"
 const SHARE: String = "share"
 const NEVER: String = "never"
+# Behind every family that could be asked.
+const NEEDED_GAP: float = 1000.0
 const ORDER: Array[String] = [ANYWAY, FREE, FOOD, WOOD, SHARE, NEVER]
 
 static func is_on(city: City) -> bool:
@@ -80,6 +82,9 @@ static func get_offer(city: City, household: Household, occupations: Array) -> D
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	var others: Array = FamilyInitiative.get_occupations(city).filter(func(occupation: String) -> bool: return not occupations.has(occupation))
 	var instead: Dictionary = get_best(city, household, others) if holding == null else OccupationReview.get_stay_desire(city, household, holding)
+	var needed: String = get_needed(city, holding, str(instead.get("occupation", "")), FamilyInitiative.get_activity(asked["occupation"]))
+	if needed != "":
+		return {"household": household.id, "gap": NEEDED_GAP, "occupation": asked["occupation"], "amount": 0, "says": NEVER, "why": needed}
 	# How far it is from wanting the work itself. One at work has its year to weigh too, so a wish alone never moves it today.
 	var gap: float = (float(instead["score"]) if not instead.is_empty() else 0.0) - float(asked["score"]) + (OccupationReview.CHANGE_MARGIN if holding != null else 0.0)
 	var heeds: float = EconomyBalance.BARGAIN_HEEDS * float(FamilyInitiative.get_receptiveness(household, city, CommunityPriority.KIND_DIRECTING)["factor"])
@@ -95,6 +100,21 @@ static func get_offer(city: City, household: Household, occupations: Array) -> D
 	if offer["says"] != ANYWAY and offer["says"] != FREE:
 		offer["why"] = get_why_not(city, holding, asked, instead)
 	return offer
+
+# Why the town can't spare it: nobody leaves the food, or turns from taking it up, while the town without them grows less
+# than it eats, nor leaves anything else the town is waiting on, except to grow food. "" when it can. Measured 2026-12-31:
+# with food's hands leaving for the woods at a price, towns went hungry five times as often (docs/BARGAINS.md).
+static func get_needed(city: City, holding: Building, instead: String, good: String) -> String:
+	if good == TownInfluence.ACTIVITY_FOOD:
+		return ""
+	if holding == null:
+		return "it means to grow food, and the town grows less than it eats" if FamilyInitiative.get_activity(instead) == TownInfluence.ACTIVITY_FOOD and FamilyInitiative.get_food_ratio(city) < 1.0 else ""
+	var own: String = FamilyInitiative.get_activity(holding.type)
+	if own == TownInfluence.ACTIVITY_FOOD:
+		var eats: float = maxf(1.0, float(city.get_food_consumption_for_population(city.get_total_population())))
+		var without: float = FamilyInitiative.get_working_output(city, own) - FamilyInitiative.get_building_output(city, holding)
+		return "the town would grow less than it eats" if without < eats else ""
+	return "the town is short of what it makes" if GuidingWisdom.is_short_of(city, own) else ""
 
 static func get_best(city: City, household: Household, occupations: Array) -> Dictionary:
 	var best: Dictionary = {}
@@ -214,8 +234,11 @@ static func add_term(city: City, household: Household, occupation: String, terms
 	if city.bargains.is_empty():
 		return
 	var bargain: Dictionary = get_bound(city, household)
-	if not bargain.is_empty() and FamilyInitiative.get_activity(occupation) == str(bargain["good"]) and (str(bargain["good"]) == TownInfluence.ACTIVITY_FOOD or not TownCommons.is_in_danger(household)):
+	if not bargain.is_empty() and FamilyInitiative.get_activity(occupation) == str(bargain["good"]) and (str(bargain["good"]) == TownInfluence.ACTIVITY_FOOD or not is_freed(city, household)):
 		FamilyInitiative.add(terms, EconomyBalance.BARGAIN_WEIGHT, "it gave you its word")
+
+static func is_freed(city: City, household: Household) -> bool:
+	return TownCommons.is_in_danger(household) or TownRule.get_food_days(city) < EconomyBalance.BARGAIN_THIN_DAYS
 
 # TownCompact.deliver_output: the community's part of what this family makes.
 static func get_rate_factor(city: City, household: Household) -> float:

@@ -52,7 +52,12 @@ static func deal(city: City, note: Callable) -> void:
 		for offer: Dictionary in Bargains.get_table(city).get("offers", []):
 			note.call("offer_" + str(offer["says"]))
 		for offer: Dictionary in Bargains.get_table(city).get("offers", []).duplicate():
+			var household: Household = city.get_household_by_id(int(offer["household"]))
+			var left: Building = FamilyInitiative.get_holding(city, household) if household != null else null
+			var was: String = left.type if left != null else ""
+			var food: Array = [snappedf(FamilyInitiative.get_food_ratio(city), 0.01), int(TownRule.get_food_days(city))]
 			if Bargains.can_strike(city, offer) and Bargains.strike(city, int(offer["household"])):
+				city.set_meta("deals_struck", city.get_meta("deals_struck", []) + [{"day": city.construction.day, "good": good, "says": offer["says"], "left": was, "food": food}])
 				note.call("struck_%s_%s" % [good, offer["says"]])
 				break
 	var mark: Dictionary = GroundMarks.get_spoken(city)
@@ -87,6 +92,6 @@ static func report(city: City) -> Dictionary:
 		for value: String in household.value_strengths:
 			if int(household.value_strengths[value]) > 0:
 				beliefs[value] = int(beliefs.get(value, 0)) + 1
-	return {"way": snappedf(WhoPlans.get_way(city), 0.01), "sites": founding.get("sites", {}), "asked": founding.get("asked", 0), "struck": Bargains.get_struck(city).map(func(one: Dictionary) -> String: return "%s:%s" % [one["good"], one["says"]]), "broken": int(city.bargains.has("broken")), "settled": founding.get("settled", []), "poor": (founding.get("grounds", []) as Array).size(),
+	return {"way": snappedf(WhoPlans.get_way(city), 0.01), "sites": founding.get("sites", {}), "asked": founding.get("asked", 0), "struck": Bargains.get_struck(city).map(func(one: Dictionary) -> String: return "%s:%s" % [one["good"], one["says"]]), "deals": city.get_meta("deals_struck", []), "broken": int(city.bargains.has("broken")), "settled": founding.get("settled", []), "poor": (founding.get("grounds", []) as Array).size(),
 		"open": GroundQuarrels.get_open(city).get("kind", ""), "view": view, "beliefs": beliefs, "homes": city.buildings.filter(func(b: Building) -> bool: return b.is_house()).size(),
 		"unhoused": city.households.filter(func(h: Household) -> bool: return h.housing_status != Household.RESIDENCE_HOUSED).size(), "food": int(city.resources["food"]), "people": city.get_total_population()}

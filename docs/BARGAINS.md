@@ -11,9 +11,9 @@ Owner, 2026-12-31: "Go ahead with 1 and 2", from what the blind plays of `BUILD_
   - it means to anyway, and says so, so nobody pays for what was coming;
   - it will because you asked (how far it heeds you: trust, beliefs);
   - it wants something: food if its own larder is thin, wood if it has no house, else to keep all it makes for a year (if it holds with private holdings), else food. Farther from wanting it, double;
-  - it won't at any price, and says why.
+  - it won't at any price, and says why. **Nobody leaves the food, or turns from taking it up, while the town without them grows less than it eats**, nor leaves other work the town is short of, except to grow food.
 - **A promise.** If the store can't pay today, you can promise it within 60 days. A card keeps it before you. Unpaid on the day, it is broken: the family is free of its side and trusts you much less, the rest a little, and for a year every family wants payment up front.
-- A bargain binds the family to the work for a year, unless it is going hungry.
+- A bargain binds the family to the work for a year, unless it is going hungry or the store holds under 20 days of food.
 - At most three struck in 90 days.
 
 ## Reasons (`GroundMarks`), where the families plan
