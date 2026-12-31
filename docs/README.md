@@ -16,7 +16,7 @@ Start with the first table. If two docs disagree, the higher table wins; within 
 | [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) | What must be true at 1.0 |
 | [HANDOFF.md](HANDOFF.md) | What is true today, and what waits for the owner |
 | [CITIES_DIRECTION.md](CITIES_DIRECTION.md) | Who builds and who decides |
-| [BUILD_THE_TOWN.md](BUILD_THE_TOWN.md) | The founding years: the player lays out the town, and what that does to its culture |
+| [BUILD_THE_TOWN.md](BUILD_THE_TOWN.md) | Who plans the town, chosen at the founding: what each way does to its culture, and the quarrels it brings |
 | [FAMILIES_LEAD_PLAY.md](FAMILIES_LEAD_PLAY.md) | The rhythm of play: petitions, councils, policies |
 | [household_simulation_philosophy.md](household_simulation_philosophy.md) | Why families, not workers |
 

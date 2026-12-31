@@ -25,11 +25,15 @@ Fixes 5 to 8 are not approved. Leave them.
 ### B. The opening (`docs/BUILD_THE_TOWN.md`)
 
 Build in this order, a commit each:
-1. **Stakes and the Build strip,** with who takes them, and the line in the founding window.
-2. **The family that asks where,** on the map.
-3. **The slower clock** and the matters that wait.
-4. **The founding remembered:** the two facts, `LivedBy`, later homes, and the telling.
-5. **The question at Village.**
+1. **The choice at the founding,** its two cards, and what it teaches from the first day (`LivedBy`).
+2. **Stakes and the Build strip,** with who takes them.
+3. **The family that asks where,** on the map.
+4. **The quarrels, one for each way first:** *Built without leave* and *One spot, two families*. Then the other four, in the doc's order.
+5. **The slower clock** and the matters that wait.
+6. **The founding remembered:** who really chose, what shape, later homes, and the telling.
+7. **The question at Village.**
+
+If time runs short, 1 to 5 with one quarrel on each side make a whole game to play. Never merge the choice with quarrels on one side only: the owner asked for trouble **either way**.
 
 Where to start:
 - New system in its own file under `scripts/domain/` (suggested: `founding_stakes.gd`). `main.gd` only forwards clicks.
@@ -38,6 +42,7 @@ Where to start:
 - Every workplace starts as hand work, so a stake for a farm is taken by its hand-work building.
 - The clock is `SimulationClock.day_seconds_at_1x`. No rule may read it.
 - `FirstYearGuide` and `GrowingMenus` lead a new player. Add no question to the first morning.
+- Quarrels: ask through `TownPetitions` as other requests do, remember through `HouseholdMemory` and `TownSocial`'s disputes, and give `GreatQuarrels.weigh` the lasting ones as a cause. `FamilyInitiative.contest_for_land` finds two families on one spot already. Don't build a second quarrel system.
 - `LivedBy.get_institutions` is where a way of life begins to teach. The strengths go in `economy_balance.gd`, near `TENURE_FELT`'s.
 
 ### C. The measure
@@ -47,10 +52,11 @@ Write the marks into the doc before the first run and don't move them after. Use
 | Question | Arms | Mark |
 |---|---|---|
 | Does silence cost too much? | The switch on and off, for a silent player, one who answers "Not now", and a sensible one | On, the silent player does no better than the honest one. The sensible one is within noise. No more than 1 town in 12 is lost to it |
-| Can the opening hurt? | Hands off; laying out sensibly; laying out and never answering | Hungry days in year one no more than 10% above hands off, and no more towns dead |
-| Does the founding reach the culture? | The same founders on the same land: close round a heart, each by its work, hands off; to year 8 or later | The commonest beliefs differ between arms by more than the same town does with its luck dealt again |
+| Can the opening hurt? | Families plan; the player plans sensibly; the player plans and never answers | Hungry days in year one no more than 10% above where families plan, and no more towns dead |
+| Do the two ways bring different trouble? | The same towns, families plan and player plans, to year 6 | Most towns meet at least one quarrel of their own way by then, none meets more than three in a year, and no single answer is taken as best in every town by the ten world views |
+| Does the founding reach the culture? | The same founders on the same land: planned close round a heart, planned each by its work, planned by the families; to year 8 or later | Homes that think a town should be planned are clearly more common where it was planned, and the commonest beliefs differ between arms by more than the same town does with its luck dealt again |
 
-- Size it to what is left of the night: 12 sites an arm for the first two, 6 for the third, fewer if you must, and say so.
+- Size it to what is left of the night: 12 sites an arm for the first two, 6 for the others, fewer if you must, and say so.
 - **If a mark is missed,** find the cause with a switch and try at most twice to fix a defect. Don't retune until it passes. What missed ships off, and the report says so.
 
 ## When to merge
@@ -73,9 +79,9 @@ Everything is done; or the same failure survives two fixes and the gate can't be
 At the top of this page and in the last message, for an owner who doesn't read code, on one screen:
 - what is different in a new game, and what is switched off and why;
 - what the measure said, bad news first, with how many towns;
-- two pictures: a founding with stakes, and the same land at year 8 laid out two ways;
+- three pictures: the founding choice, a founding with stakes, and the same land at year 8 laid out two ways;
 - the calls you made that the owner might have made otherwise, five at most;
-- one question for each feature, to answer by playing. For the opening: *Did you want to choose the next spot, or did you want it over with?*
+- one question for each feature, to answer by playing. For the opening: *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?*
 
 Then bring the docs up to date in the same commit: `HANDOFF.md`'s table for the owner, `BUILD_THE_TOWN.md` (as built), `DECISION_CARDS.md` (what was fixed), `TOWN_UI.md`, `ARCHITECTURE.md`, `TESTING.md`.
 
