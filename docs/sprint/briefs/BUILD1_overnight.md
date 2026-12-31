@@ -1,8 +1,44 @@
 # Overnight, 30 to 31 December 2026: the cards, then the opening
 
-For the Claude Code session that builds it, in the worktree `ngg-build` on `feature/build-the-town`. The owner is asleep. **This page answers for the product owner; don't wait for anyone.** Where it is silent, choose what fits `docs/BUILD_THE_TOWN.md` and `docs/GAME_VISION.md`, write the choice down under Decisions below, and go on.
+For the Claude Code session that builds it, in the worktree `ngg-build` on `feature/build-the-town`. The owner is asleep. **This page answers for the product owner; don't wait for anyone.** Where it is silent, or you find something better, choose what fits `docs/BUILD_THE_TOWN.md` and `docs/GAME_VISION.md`, write the choice down under Decisions below, and go on.
 
 This is an ordinary session, not a locked sprint: don't run `sprint.ps1`. `AGENTS.md`, `CLAUDE.md` and `.claude/rules/` hold as always.
+
+## What you may rework
+
+The owner, 2026-12-30: "I want to let it rework ideas from the research from Extra Credits and then test, play, and build." So the design below is a starting point, not a specification. Change how it works wherever playing it or the research shows something better, and write down what you changed and why.
+
+**What stays, because the owner said it:**
+- Who plans the town, the player or its families, is a real choice made when settling.
+- It changes the culture for the long term: a leaning to planned or to independent.
+- Either way, quarrels of a different kind come up, and the player has to decide them.
+- A player who plans can place homes and workplaces, and the opening is a bit slower.
+
+Also fixed: families choose their work, build and own; `AGENTS.md`'s Game Identity; the card fixes 1 to 4. The shapes, numbers, names, screens, the six quarrels and their answers are all yours to change, merge or drop, as long as each way keeps at least one good quarrel.
+
+### The research, as questions to put to each piece
+
+From the YouTube series *Extra Credits*, taken from published summaries and memory, not transcripts, and put here in our own words. Look an episode up if it would settle something; don't quote one you haven't read.
+
+| Episode | Ask of what you're building |
+|---|---|
+| Depth vs. Complexity | How many new things must the player learn, and how many new decisions do they get for it? Fewer rules that meet each other beat more rules side by side |
+| Choice and Conflict | Does the player want both things and have to give one up? If a careful player always picks the same answer, it's a sum: let families do it |
+| Starting Off Right | What does the player do in the first two minutes, and does it make them want the next two? Teach by doing, one thing at a time |
+| Strategic Uncertainty | Is there still something they can't be sure of when they answer, without a hidden cost? |
+| Politics in Games | What do the rules reward, whatever the text says? Neither planning nor independence may be the one the numbers favour |
+| Playtesting | Watch what the player does, not what they were meant to do |
+| Fail Faster | What is the smallest version that could prove this idea wrong tonight? Build that first |
+
+### The loop
+
+1. **Rework, once, before any code.** Put `BUILD_THE_TOWN.md` to these questions and the six in the `design-brief` skill. Cut or merge at least one thing. Change the doc, commit, and start. An hour at most.
+2. **Build the smallest playable piece,** with its test.
+3. **Play it yourself** in the real game: `tests/visual/remote_play.gd` and `scripts/dev/play.py` (`scripts/dev/README.md`), its window open and not minimised. Found a town each way and play at least the founding year. Note each moment you were confused, waiting, or pressing without caring.
+4. **Fix, rework or cut** what the play showed, then build the next piece. Two reworks of one piece at most; if it still isn't good, leave it out and say so.
+5. **Near the end, a blind play or two:** a fresh agent that has seen only the screen, one planning and one leaving it to the families. Agents are for this and for checking saves before the merge, nothing else.
+
+Your own play finds confusion, dead time and broken things. It doesn't show that the game is fun: only the owner's does. Say it that way in the report.
 
 ## The order
 
@@ -20,7 +56,7 @@ Each part is finished, tested and committed before the next begins. If the night
 3. **Questions and news part ways.** *Needs attention* holds only what can be answered. The rest goes in a short *What happened* beneath, and a danger with something to do about it stays above.
 4. **Shorter cards.** At most 60 words before answering, buttons included, and the rest behind "more": hunting ground, council, newcomer and food first. A price is never behind "more". Check the count with `tests/sim/card_count.gd`.
 
-Fixes 5 to 8 are not approved. Leave them.
+Fixes 5 to 8 are open to you too, after part B is built and played, and only where playing shows the need. 5 and 7 change rules, so they go behind a switch and stay off unless they are in part C's measure and pass it.
 
 ### B. The opening (`docs/BUILD_THE_TOWN.md`)
 
@@ -68,7 +104,7 @@ Write the marks into the doc before the first run and don't move them after. Use
 
 ## Not tonight
 
-New goods, new beliefs, new pages, a return of the old builder mode, changes to food, work or building times, the roadmap's FW2 to FW8, and anything in `docs/HANDOFF.md` under Decisions that stand.
+New goods, new beliefs, new pages in the panel, a return of the old builder mode, changes to food, work or building times, the roadmap's FW2 to FW8, and anything in `docs/HANDOFF.md` under Decisions that stand.
 
 ## Stop when
 
@@ -78,7 +114,9 @@ Everything is done; or the same failure survives two fixes and the gate can't be
 
 At the top of this page and in the last message, for an owner who doesn't read code, on one screen:
 - what is different in a new game, and what is switched off and why;
-- what the measure said, bad news first, with how many towns;
+- what you reworked from the design you were given, and what you cut;
+- what playing it showed, yours and the blind plays', bad news first;
+- what the measure said, with how many towns;
 - three pictures: the founding choice, a founding with stakes, and the same land at year 8 laid out two ways;
 - the calls you made that the owner might have made otherwise, five at most;
 - one question for each feature, to answer by playing. For the opening: *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?*
