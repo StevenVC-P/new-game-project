@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The cheapest check on grouping families (docs/GROUPED_FAMILIES_BRIEF.md, Risks), before any of it is built:
+# The cheapest check on grouping families (docs/archive/GROUPED_FAMILIES_BRIEF.md, Risks), before any of it is built:
 # 1. How many records a grown town would come to, by how alike families must be to share one.
 # 2. The snap: each month every family that could fold has its circumstances set to its group's mean and nothing else
 #    is changed. The town is then played a year three ways: as it is, with its luck dealt again, and snapped. If the

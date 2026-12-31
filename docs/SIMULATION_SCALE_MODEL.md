@@ -17,7 +17,7 @@ Mount & Blade II: Bannerlord is the reference. Its towns are a handful of number
 | Level | Used for | Unit simulated | Cadence |
 | --- | --- | --- | --- |
 | **Full** | The player's settlements up to roughly village scale | Named households (current model) | Daily needs/production; monthly lifecycle; seasonal births |
-| **Grouped** | The player's large towns and cities | **Houses** (lineages collapsed into one entity, each with a named head household) plus **the commons** (unattached families grouped by trade and culture). See `docs/HOUSES_AND_LINEAGE_MODEL.md` | Monthly |
+| **Grouped** | The player's large towns and cities | **Houses** (lineages collapsed into one entity, each with a named head household) plus **the commons** (unattached families grouped by trade and culture). See `docs/archive/HOUSES_AND_LINEAGE_MODEL.md` | Monthly |
 | **Summary** | AI towns and rival powers | Settlement numbers: population, prosperity, production by sector, stocks, culture profile | Monthly or seasonal |
 | **Agents** | The living world map | Caravans, armies, bandit gangs, migrant groups, envoys | Daily, on the map |
 

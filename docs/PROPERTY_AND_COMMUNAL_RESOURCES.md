@@ -182,7 +182,7 @@ Summarised in `docs/IMPLEMENTATION_ROADMAP.md` ("Property, Contributions And The
 | **3. Commitments and offers** | Explicit commitments; the stores rule as eligibility; offers that change the real cost; the Speaker within commitments; one protected reserve | The owner's day-82 town: does an offer for tools change who takes up toolmaking, against the priority's ask? No double funding in a stress test | 1 (2 for offers to matter in private towns) |
 | **4. The market day** | Monthly exchange in grain; wealth as a level; prosperity read from wealth | Private towns: specialists survive through exchange; wealth spreads and narrows for reasons a family card can explain | 2 |
 
-**Later, not now:** exclusion from the table; tithes and taxation as policy; property in land; selling or leasing holdings; Houses holding assets (`docs/HOUSES_AND_LINEAGE_MODEL.md`); coin; budgets; government forms and titles; formal disputes over communal resources.
+**Later, not now:** exclusion from the table; tithes and taxation as policy; property in land; selling or leasing holdings; Houses holding assets (`docs/archive/HOUSES_AND_LINEAGE_MODEL.md`); coin; budgets; government forms and titles; formal disputes over communal resources.
 
 ### Dependencies and risks
 

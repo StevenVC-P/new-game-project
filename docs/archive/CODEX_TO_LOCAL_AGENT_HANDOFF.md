@@ -344,7 +344,7 @@ The local LM Studio agent should be used for:
 
 ## Project Owner Answers
 
-The owner answered the main product questions in `docs/PROJECT_OWNER_QUESTIONS.md`. Treat that file as the source of truth for:
+The owner answered the main product questions in `docs/archive/PROJECT_OWNER_QUESTIONS.md`. Treat that file as the source of truth for:
 
 - First playable core loop.
 - Household, population, and labor interpretation.

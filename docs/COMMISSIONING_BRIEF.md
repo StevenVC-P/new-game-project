@@ -1,6 +1,6 @@
 # Commissioning commons (brief C2, 2026-12-12)
 
-Status: C2a measured 2026-12-13 (section "Measured: C2a"); C2b built (section "Built: C2b"). Approved by director for building (C0–C7 approved by the owner 2026-12-12; `docs/CITIES_DIRECTION.md`, decision 2). C2a built and merged to develop (off by default: meta `c2_commissions`, or `-- --commissions` at founding for a playtest); its measure is on `chore/c2a-measure`. C2b built and merged (2026-12-13, same switch; see "Built: C2b" at the end); its measure not run. C2c built and merged 2026-12-14, same switch (section "Built: C2c").
+Status now: commissions are in every founded town. As it stood while being built: C2a measured 2026-12-13 (section "Measured: C2a"); C2b built (section "Built: C2b"). Approved by director for building (C0–C7 approved by the owner 2026-12-12; `docs/CITIES_DIRECTION.md`, decision 2). C2a built and merged to develop (off by default: meta `c2_commissions`, or `-- --commissions` at founding for a playtest); its measure is on `chore/c2a-measure`. C2b built and merged (2026-12-13, same switch; see "Built: C2b" at the end); its measure not run. C2c built and merged 2026-12-14, same switch (section "Built: C2c").
 
 ## The problem
 

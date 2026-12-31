@@ -6,7 +6,7 @@
 
 Ordered milestones from the current code (a founded hamlet) to the **first playable village**, drawn from the build orders in the design models (2026-10-19). Blocking owner decisions R1-R6 are resolved (see end).
 
-Design sources: `docs/GAME_VISION.md`, `docs/SETTLEMENT_GROWTH_SCALE_MODEL.md`, `docs/ECONOMY_MODEL.md`, `docs/SIMULATION_SCALE_MODEL.md`, `docs/HOUSES_AND_LINEAGE_MODEL.md`, `docs/CULTURE_AND_VALUES_MODEL.md`, `docs/WARFARE_AND_CONFLICT_MODEL.md`.
+Design sources: `docs/GAME_VISION.md`, `docs/SETTLEMENT_GROWTH_SCALE_MODEL.md`, `docs/ECONOMY_MODEL.md`, `docs/SIMULATION_SCALE_MODEL.md`, `docs/archive/HOUSES_AND_LINEAGE_MODEL.md`, `docs/CULTURE_AND_VALUES_MODEL.md`, `docs/WARFARE_AND_CONFLICT_MODEL.md`.
 
 ## Where The Code Is Today
 
@@ -229,7 +229,7 @@ The owner settled on 2-3 minutes, with a newly founded town starting paused so t
 
 - **A family runs one holding**: a farmstead or workshop worked by the whole family (labor capacity 1). Family size changes output, not the number of jobs. Balance outputs are per two-adult family (farm 4, woodcutter 6, toolmaker 1, crafts 2 per day); a one-adult family works at half; older children add the periodic family-support bonus.
 - **A farm is a family farmstead**: one family's fields, animals, and tools.
-- **At scale, Houses employ families**: estates and workshop groups exist when a House holds several holdings worked by dependent families from the commons (`docs/HOUSES_AND_LINEAGE_MODEL.md`).
+- **At scale, Houses employ families**: estates and workshop groups exist when a House holds several holdings worked by dependent families from the commons (`docs/archive/HOUSES_AND_LINEAGE_MODEL.md`).
 - **More founders**: with one holding each, four founding families meant exactly four jobs (two farms, wood, tools) and no slack; the opening check fell from 19/20 to 15/20 (sensible) and 0/20 (four farms first). Founding families became a balance number (`EconomyBalance.FOUNDING_FAMILIES`) and is now **6** (historically, founding groups were often 5-10 families).
 
 | Opening check (20 towns, 2 years) | 4 founders | 5 founders | 6 founders |

@@ -1,6 +1,6 @@
 # How a town comes to a trade: proposal
 
-**Status:** T0 (the second craft) and T1 (the town's order) built 2026-12-25 on `feature/second-craft`, off by default and on with the whole world. T2 (masters) built the same day on the same terms: `docs/MASTERS_AND_WAYS.md`. T3 (who owns the workshop) built 2026-12-26 on `feature/v1`; T4 is not built. The owner took the four recommendations the same day. T1 as built: see First milestone.
+**Status:** T0 (the second craft) and T1 (the town's order) built 2026-12-25, in every founded town. T2 (masters) built the same day on the same terms: `docs/MASTERS_AND_WAYS.md`. T3 (who owns the workshop) built 2026-12-26 on `feature/v1`; T4 is not built. The owner took the four recommendations the same day. T1 as built: see First milestone.
 **From:** the owner's research on historical settlement economics (2026-12-25). Its cases are at the end; they were not checked against sources here.
 **Code read:** `feature/common-fields` at 685e253, which is ahead of `develop`. `docs/PLAYSTYLES.md`, `docs/MIDDLE_YEARS.md` and `OutsideDemand` are on that branch.
 

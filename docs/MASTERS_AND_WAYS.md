@@ -1,6 +1,6 @@
 # Masters, and the ways of a craft
 
-**Status:** built 2026-12-25 on `feature/second-craft` (`TownMasters`, `CraftWays`); off by default, on with the whole world; harness `--meta=town_masters`, with the product lines. Unplayed and unbalanced: every number is a first guess (`WAY_*`, `MASTER_*`, `BID_*` in `economy_balance.gd`).
+**Status:** built 2026-12-25 (`TownMasters`, `CraftWays`), in every founded town; in a bare test town `--meta=town_masters`, with the product lines. Unplayed and unbalanced: every number is a first guess (`WAY_*`, `MASTER_*`, `BID_*` in `economy_balance.gd`).
 **From:** `docs/TOWN_TRADES_PROPOSAL.md`, T2. The owner, 2026-12-25: a master "should be meaningful to the other mechanics and interplay in consequence with the longer game".
 
 ## The idea

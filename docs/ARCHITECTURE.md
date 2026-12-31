@@ -1,6 +1,6 @@
 # Architecture
 
-Where things live and the rules that keep them working, moved from `CLAUDE.md`.
+Where things live and the rules that keep them working, moved from `CLAUDE.md`. "Off by default" here means off in a bare `City.new()`; `WholeWorld.turn_on` gives every founded town the whole world.
 
 - `scripts/app.gd` (`scenes/app.tscn`, the project's main scene) - start menu, in-game menu, saving and loading; it runs `scenes/main.tscn` as the game. Tests create `main.gd` directly. Saves: `scripts/persistence/` (`GameState` decides what is saved; domain fields are saved automatically, but new object-valued fields, caches, and new `main.gd` state need a line there). Design: `docs/SAVED_GAMES.md`.
 - `scripts/main.gd` - large central scene script: map input, drawing, UI, day ticking, trade. High-risk; avoid adding new simulation logic here. A click that switches views must call `get_viewport().set_input_as_handled()`, or the newly shown view receives the same click.

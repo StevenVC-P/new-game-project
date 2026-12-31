@@ -126,7 +126,7 @@ Approving the roadmap does not authorize the merge. Only the owner merges.
 
 Also in this phase:
 - **Scale Stage A:** vision text and guardrails in `GAME_VISION.md`, including decisions 2, 3 and 6.
-  - Mark where `SIMULATION_SCALE_MODEL.md` and `HOUSES_AND_LINEAGE_MODEL.md` are superseded. Their rewrites belong to the phases that decide them (Houses in Phase 3; districts and player tools in Phases 5–6).
+  - Mark where `SIMULATION_SCALE_MODEL.md` and `docs/archive/HOUSES_AND_LINEAGE_MODEL.md` are superseded. Their rewrites belong to the phases that decide them (Houses in Phase 3; districts and player tools in Phases 5–6).
   - Archive `map_and_settlement_scale_audit.md`, which `MAP_SCALE_ARCHITECTURE.md` replaces.
   - Remove "one player settlement" from `HANDOFF.md`.
 

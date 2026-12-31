@@ -2,7 +2,7 @@
 
 This document records the current code behavior for resources, households, labor, buildings, production, housing, food, maintenance, and trade. It separates observed implementation from design intent so future changes do not accidentally flatten the household-first simulation into generic worker-slot logic.
 
-For the next demand-design layer, see `docs/GOODS_DEMAND_AND_NEED_BUCKETS_MODEL.md`. That model describes category-based household need buckets so goods can satisfy demand by type, such as food, tools, household goods, clothing, construction materials, and maintenance materials.
+For the next demand-design layer, see `docs/archive/GOODS_DEMAND_AND_NEED_BUCKETS_MODEL.md`. That model describes category-based household need buckets so goods can satisfy demand by type, such as food, tools, household goods, clothing, construction materials, and maintenance materials.
 
 ## Observed Behavior
 
@@ -81,7 +81,7 @@ Households can be assigned to buildings through `City.assign_household_by_id_to_
 
 Design tension: the project north star says one household should usually mean one primary responsibility, not a generic worker slot. The current code allows larger households to have labor capacity `2`, so future design decisions should decide whether that is intended, temporary, or should be reframed as household capability rather than two anonymous workers.
 
-**Resolved 2026-10-20 (owner decision): a family runs one holding.** Labor capacity is now 1 for any family with a working adult (0 otherwise): one primary responsibility, a farmstead or workshop worked by the whole family. Family size changes output instead of the number of jobs: balance outputs assume a two-adult family, a one-adult family works at half, and older children add the periodic family-support bonus. Bigger operations at town scale come from Houses employing dependent families (`docs/HOUSES_AND_LINEAGE_MODEL.md`).
+**Resolved 2026-10-20 (owner decision): a family runs one holding.** Labor capacity is now 1 for any family with a working adult (0 otherwise): one primary responsibility, a farmstead or workshop worked by the whole family. Family size changes output instead of the number of jobs: balance outputs assume a two-adult family, a one-adult family works at half, and older children add the periodic family-support bonus. Bigger operations at town scale come from Houses employing dependent families (`docs/archive/HOUSES_AND_LINEAGE_MODEL.md`).
 
 Older-child production support is represented as household support power, not additional workers. `older_children` do not increase `labor_capacity`, `worker_capacity`, idle labor, assigned worker count, or the number of buildings a household can support. When a household is assigned to a producing building, older children can add a small periodic output bonus using conservative diminishing returns:
 

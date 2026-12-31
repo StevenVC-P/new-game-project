@@ -1,6 +1,6 @@
 # Failed Experiments
 
-Record of attempts that did not work, kept so they are not repeated or rediscovered. Per `docs/PROJECT_OWNER_QUESTIONS.md`, failed experiments are documented rather than hidden, and are not committed as normal checkpoints.
+Record of attempts that did not work, kept so they are not repeated or rediscovered. Per `docs/archive/PROJECT_OWNER_QUESTIONS.md`, failed experiments are documented rather than hidden, and are not committed as normal checkpoints.
 
 ## 2026-06-29 - Household Settlement Debug Inspector (local agent)
 

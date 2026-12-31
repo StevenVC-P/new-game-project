@@ -1,6 +1,6 @@
 # City quarters
 
-How a town becomes a city (M3, 2026-12-26). This replaces the weighted household records of `GROUPED_FAMILIES_BRIEF.md`.
+How a town becomes a city (M3, 2026-12-26). This replaces the weighted household records of `docs/archive/GROUPED_FAMILIES_BRIEF.md`.
 
 ## Why not grouped records
 

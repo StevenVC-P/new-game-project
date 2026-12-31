@@ -1,6 +1,6 @@
 # Production Lines: Every Other Material
 
-**Status:** design proposal (2026-12-22), for the owner's review. No code or balance has changed.
+**Status:** the design (2026-12-22). Much of it is built since: [PRODUCTION_LINES_AS_BUILT.md](PRODUCTION_LINES_AS_BUILT.md) wins where they differ, and "Now", "Off" and "New" below are as of that day.
 **Companion to** [PRODUCTION_LINES_MAP.md](PRODUCTION_LINES_MAP.md), which does this for wood. This gives stone, clay, metal, crops, animals, fibres, and salt and fish the same treatment, and expands that map's section 5.
 **History:** the traditions named here are from general knowledge. The `historian` agent checks them before any numbers are set.
 

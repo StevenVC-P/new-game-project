@@ -61,7 +61,7 @@ Add expanded goods resource-key groundwork without changing gameplay formulas or
 
 This is a conservative first implementation slice for:
 
-- docs/GOODS_AND_PRODUCTION_EXPANSION_MODEL.md
+- docs/archive/GOODS_AND_PRODUCTION_EXPANSION_MODEL.md
 - docs/RESOURCE_HOUSEHOLD_LABOR_TRADE_MODEL.md
 - docs/MONEY_OBLIGATION_AND_CITY_CREDIT_MODEL.md
 
