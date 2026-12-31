@@ -19,6 +19,8 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | Built | What to look for in play | Doc |
 |---|---|---|
 | **Who plans the town,** asked as a first town is founded: you (stakes for homes and work, a slower first year) or its families. Each way has its own quarrels over ground | Found one town each way. *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?* | `BUILD_THE_TOWN.md` |
+| **Families name their price:** press any "ask" button and the nearest to yes answer by name, with what each wants. A promise you don't keep is remembered for a year | *Did asking someone feel like making a deal? Was any price plainly right or plainly silly?* | `BARGAINS.md` |
+| **Families say why they build there** (towns the families plan): a spot is marked some days first; lend a hand, ask them elsewhere, or let them be | *Did it still feel like watching?* | `BARGAINS.md` |
 | **The cards mended:** saying nothing costs what "Not now" costs, every answer says its price, and news stands apart from questions | *Did you ever feel a card had only one sensible answer?* | `DECISION_CARDS.md` |
 | **A simpler start:** a first town opens with two pages and one question, and the rest opens as it grows | Start a **new** game (an older save keeps every page): do things open too slowly, or too fast? | `TOWN_UI.md`, Pages open as the town grows |
 | The road runs both ways (FW1) | A trading town for four or five years: is the makers' plea a real choice, and does the one who comes matter? FW1 isn't widened before this | `FAMILY_TO_WORLD.md`, As built |
@@ -46,15 +48,13 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - **M7, release:** begun: settings, crash records, credits, a save kept for each version (`tests/old_saves`, never replace one), a draft store page (`release/`). **Before the game is sold, the owner has to register for Stability AI's community licence.**
 - **On trial, on in every game:** `LivedBy`, `GreatQuarrels`, `word_home` and `pol1f_cohesion`. On six used worlds the first two cost 10% of people, which is the limit.
 - **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
-- **Open in a founding camp:** asking families for food does almost nothing (`docs/FIRST_YEAR.md`).
+- **Open in a founding camp:** a general ask for food does almost nothing (`docs/FIRST_YEAR.md`), since families go for food anyway; the answers now say so (`docs/BARGAINS.md`).
 - **Open in free towns' coin:** it gathers in the community's chest, striking takes none of the smith's time, and there are no merchants' loans.
 
 ## Next, unless the owner says otherwise
 
-1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`). Then, from the blind plays, what still confuses a new player:
-   - *Leaving the ground to the families "felt like watching, with an occasional ruling".* The player couldn't tell why a home stood where it did.
+1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`). Then, from the blind plays, what still confuses a new player (two more, watching the families build and asking that did nothing, are answered by `docs/BARGAINS.md` and wait for fresh eyes):
    - *Figures that change under the player:* the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
-   - *Asking families for things usually did nothing,* and it is still the commonest thing to press.
    - *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
 2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
 3. **FW6 and FW7:** strangers play, then the great city.
