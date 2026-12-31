@@ -393,10 +393,12 @@ static func settle(city: City, quarrel: Dictionary, how: String, a: Household, b
 			social.adjust_trust(a, EconomyBalance.GROUND_TRUST, "its poor ground made good")
 			return "%s got poor ground, and the common store made it good" % name
 		"move":
+			# A home it was building for a grown child is still the child's.
+			var for_itself: bool = city.construction.get_project(int(quarrel["project"])).claimant_household_id == a.id
 			city.construction.cancel(int(quarrel["project"]))
 			(city.founding.get_or_add("promised", []) as Array).append(a.id)
 			if quarrel["home"]:
-				FamilyDevelopment.claim_plot(city, a)
+				FamilyDevelopment.claim_plot(city, a, for_itself)
 			return "%s got poor ground, and you let it start again where it liked" % name
 		"promise":
 			(city.founding.get_or_add("promised", []) as Array).append(a.id)

@@ -158,6 +158,19 @@ func test_moving() -> void:
 	GroundQuarrels.answer(city, "move")
 	var next: ConstructionProject = city.construction.get_home_project_for(a.id)
 	_check(city.construction.get_project(project.id) == null and next != null and next.tile != Vector2i(33, 25), "and does, where it likes")
+	city = make_town(WhoPlans.PLAYER)
+	a = open_moving(city, false)
+	GroundQuarrels.answer(city, "move")
+	_check(city.construction.get_home_project_for(a.id) == null and city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.is_home() and p.requester_household_id == a.id), "a grown child's home starts again as the child's")
+
+# A family whose home, or whose grown child's, is going up on poor ground, and minds it.
+func open_moving(city: City, for_itself: bool) -> Household:
+	var a: Household = city.households[0]
+	FoundingStakes.feel(city, city.households[1], {"tile": Vector2i(24, 16), "loss": 0.0, "why": ""}, true)
+	var project: ConstructionProject = FamilyDevelopment.build_home(city, a, "hut", Vector2i(33, 25), for_itself)
+	FoundingStakes.feel(city, a, {"tile": project.tile, "loss": EconomyBalance.STAKE_POOR + 2.0, "why": "far from its work"}, true, project)
+	GroundQuarrels.advance_day(city)
+	return a
 
 func test_promise() -> void:
 	var city: City = make_town(WhoPlans.PLAYER)
@@ -357,3 +370,12 @@ func test_saved() -> void:
 		for i in range(20):
 			each.tick()
 	_check(GameState.capture_city(back) == GameState.capture_city(city), "and is settled the same")
+	city = make_town(WhoPlans.PLAYER)
+	open_moving(city, true)
+	back = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	for each: City in [city, back]:
+		_check(GroundQuarrels.get_answers(each).has("move"), "poor ground comes back with its answers")
+		GroundQuarrels.answer(each, "move")
+		for i in range(20):
+			each.tick()
+	_check(GameState.capture_city(back) == GameState.capture_city(city), "and the home starts again the same")

@@ -191,7 +191,7 @@ func test_asked_work_counts() -> void:
 
 # The town's own works ask where too, and are never put up behind the planner's back.
 func test_common_works_ask() -> void:
-	for how: String in ["agree", "stake", "silent", "families"]:
+	for how: String in ["agree", "stake", "silent", "hand", "families"]:
 		var city: City = make_town(WhoPlans.FAMILIES if how == "families" else WhoPlans.PLAYER)
 		city.commissions_enabled = true
 		city.resources["wood"] = 900
@@ -214,6 +214,11 @@ func test_common_works_ask() -> void:
 				_check(FoundingStakes.put(city, work, spot) and TownCommissions.count_open(city) == 1, "a stake answers it, and is no second storehouse")
 			"silent":
 				live(city, EconomyBalance.STAKE_ASK_DAYS)
+			"hand":
+				WhoPlans.hand_over(city)
+				live(city, 2)
+				_check(not record.has("asked") and record["state"] != TownCommissions.WAITING, "handed over while it asks, the families site it at once")
+				continue
 		live(city, 2)
 		_check(record["state"] != TownCommissions.WAITING and record["site"] == spot, "%s: it goes where it should: %s, %s, %s" % [how, record["state"], record["site"], spot])
 
@@ -313,3 +318,16 @@ func test_saved() -> void:
 	live(city, 25)
 	live(back, 25)
 	_check(GameState.capture_city(back) == GameState.capture_city(city), "and the town lives on the same")
+	for how: String in ["agree_all", "silent"]:
+		city = make_town()
+		city.commissions_enabled = true
+		city.resources["wood"] = 900
+		TownCommissions.commission(city, Building.BUILDING_STOREHOUSE, TownCommissions.ANYWHERE)
+		live(city, 2)
+		back = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+		_check(FoundingStakes.get_asking(back) == FoundingStakes.get_asking(city), "a work that asks where still asks after a load")
+		for each: City in [city, back]:
+			if how == "agree_all":
+				FoundingStakes.act(each, {"do": how})
+			live(each, 12)
+		_check(GameState.capture_city(back) == GameState.capture_city(city), "and stands the same (%s)" % how)

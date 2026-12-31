@@ -126,6 +126,9 @@ static func clear(city: City) -> void:
 		hold(city, stake, false)
 	city.founding["stakes"] = []
 	city.founding["asks"] = []
+	for record: Dictionary in TownCommissions.get_open(city):
+		if record.erase("asked"):
+			record["tried_day"] = -1
 
 # --- What a family makes of them ---------------------------------------------------------------------------------
 
