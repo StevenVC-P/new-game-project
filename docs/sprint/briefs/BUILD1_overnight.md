@@ -125,4 +125,6 @@ Then bring the docs up to date in the same commit: `HANDOFF.md`'s table for the 
 
 ## Decisions made during the night
 
-*(The session writes them here, one line each with the reason.)*
+- **The design was reworked before any code** (22:31 to about 23:15): one verb (the stake), one number (the town's way), two quarrels a side in place of three. What was cut and why is a table in `BUILD_THE_TOWN.md`.
+- **A silent planner's families wait 6 days in all, not 6 days each in a queue:** six families asking in turn would have kept the last one in a tent for five weeks.
+
