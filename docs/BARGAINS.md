@@ -33,6 +33,22 @@ Owner, 2026-12-31: "Go ahead with 1 and 2", from what the blind plays of `BUILD_
 
 A part that misses is switched off, or reworked once and measured on other worlds.
 
+## What the measure said (2026-12-31)
+
+**First run (373 to 396): marks passed, bargains missed.** Hungry days in 100: 0.90 without the parts, 0.62 with the player silent, 4.61 with a player who deals. Lending a hand alone cost nothing (0.75). In 26 bargains a farming family was paid to leave for the woods while the town grew less than it ate, then held there for a year; fishers, hunters, and newcomers who would have taken up food went the same way.
+
+**Reworked once**, tried out on the same worlds: nobody leaves or turns from food while the town grows less than it eats, and a thin store frees those bound to other work (0.78).
+
+**The deciding run, once, on fresh worlds (397 to 420):**
+
+| | hungry days in 100 | people | towns dead |
+|---|---|---|---|
+| without the parts | 3.78 | 35.0 | 0 |
+| with them, player silent | 4.04 (+7%) | 34.6 | 0 |
+| with them, player deals | 2.25 | 35.5 | 0 |
+
+A bargain was struck in 23 of 24 towns. All three marks are met, so both parts are on. Read the averages with care: five or six harsh worlds make nearly all of the hunger, and in one of them (407) the dealing town ended the year with 11 people, against 18 and 26. One stand-in, one year, one kind of player.
+
 ## Not built
 
 Families bringing bargains of their own; a promise of your side in a later quarrel (nothing makes it come due).
