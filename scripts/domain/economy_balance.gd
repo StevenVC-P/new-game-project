@@ -3352,11 +3352,12 @@ const PLAN_WAY_FROM: float = 0.5
 const PLAN_WAY_SITE: float = 0.015
 const PLAN_HANDOVER: float = 0.4
 const PLAN_HANDOVER_TRUST: float = 0.3
-# What each way teaches (LivedBy), at its full strength about what one law does.
+# What each way teaches (LivedBy): from three quarters of PLAN_LIVED where the town's way is only what the founding set, to
+# all of it at either end. About what one law teaches, so a belief takes five or six good years.
 const PLAN_LIVED: float = 1.5
 const PLAN_FELT: Dictionary = {
-	"player": {"deferential": 0.3, "lawful": 0.3, "communal_labor": 0.2, "self_governing": -0.3, "free_spirited": -0.25},
-	"families": {"self_governing": 0.3, "free_spirited": 0.25, "self_reliant": 0.3, "deferential": -0.3},
+	"player": {"deferential": 0.35, "lawful": 0.35, "communal_labor": 0.2, "self_governing": -0.35, "free_spirited": -0.25},
+	"families": {"self_governing": 0.35, "free_spirited": 0.25, "self_reliant": 0.3, "deferential": -0.35},
 }
 # What the founding's shape teaches; how it draws those who look for ground after (HomeSites), in tiles of walk a tile; how
 # long the village waits to hear who plans it.

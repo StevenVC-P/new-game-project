@@ -143,7 +143,7 @@ static func get_institution(city: City) -> Dictionary:
 	if not is_on(city) or is_zero_approx(way):
 		return {}
 	return {"name": "a town planned by one hand" if way > 0.0 else "each family choosing its own ground",
-		"felt": EconomyBalance.PLAN_FELT[PLAYER if way > 0.0 else FAMILIES], "weight": EconomyBalance.PLAN_LIVED * absf(way)}
+		"felt": EconomyBalance.PLAN_FELT[PLAYER if way > 0.0 else FAMILIES], "weight": EconomyBalance.PLAN_LIVED * (0.5 + 0.5 * absf(way))}
 
 # The founding's shape teaches too, long after the founders.
 static func get_shape_institution(city: City) -> Dictionary:

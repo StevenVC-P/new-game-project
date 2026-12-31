@@ -128,11 +128,11 @@ static func find_poorer(city: City) -> Dictionary:
 		var household: Household = city.get_household_by_id(int(record["household"]))
 		if city.construction.day - int(record["day"]) > EconomyBalance.GROUND_QUARREL_NEWS or household == null:
 			break
-		var envied: Household = find_envied(city, household, records)
+		var envied: Household = find_envied(city, household, records) if not record.has("winner") else city.get_household_by_id(int(record["winner"]))
 		if envied == null:
 			continue
 		records.remove_at(i)
-		return {"a": household.id, "b": envied.id, "tile": record["tile"], "size": Vector2i.ONE, "home": record["home"], "why": record["why"]}
+		return {"a": household.id, "b": envied.id, "tile": record["tile"], "size": Vector2i.ONE, "home": record["home"], "why": record["why"], "given": record.has("winner")}
 	return {}
 
 static func find_envied(city: City, household: Household, records: Array) -> Household:
@@ -256,9 +256,13 @@ static func can_answer(city: City, quarrel: Dictionary, how: String) -> bool:
 			return city.construction.get_project(int(quarrel["project"])) != null
 		"pay":
 			return TownLedger.get_share(city.get_household_by_id(int(quarrel["a"])), "food") >= EconomyBalance.GROUND_FOOD
-		"good", "take":
-			return TownLedger.get_community(city, "food") >= EconomyBalance.GROUND_FOOD
+		"good":
+			return can_pay(city)
 	return true
+
+# Whether the common store holds the food that makes ground good.
+static func can_pay(city: City) -> bool:
+	return TownLedger.get_community(city, "food") >= EconomyBalance.GROUND_FOOD
 
 # How far a family holds with an answer, by what it believes.
 static func get_side(household: Household, how: String) -> int:
@@ -367,10 +371,12 @@ static func settle(city: City, quarrel: Dictionary, how: String, a: Household, b
 			return "%s and %s wanted one spot, and fell out over it" % [name, other]
 		"take":
 			get_commission(city, quarrel)["spot"] = quarrel["tile"]
-			give_food(city, a)
-			social.adjust_trust(a, -EconomyBalance.GROUND_TRUST_HARD, "its ground taken for the town")
+			var paid: bool = can_pay(city)
+			if paid:
+				give_food(city, a)
+			social.adjust_trust(a, -EconomyBalance.GROUND_TRUST_HARD * (1.0 if paid else 2.0), "its ground taken for the town")
 			HouseholdMemory.remember(city, a, "ground_taken", "The town took the ground at our door", null, 2.0, [] as Array[String])
-			return "The town took ground at %s's door, and paid for it" % name
+			return "The town took ground at %s's door, and paid %s" % [name, "for it" if paid else "nothing for it"]
 		"ask":
 			var record: Dictionary = get_commission(city, quarrel)
 			record["avoid"] = Rect2i(quarrel["tile"], quarrel["size"]).grow(EconomyBalance.GROUND_GIVER_TILES)
@@ -435,7 +441,7 @@ static func get_cards(city: City) -> Array:
 	if a == null:
 		return []
 	var buttons: Array = get_answers(city).map(func(how: String) -> Dictionary:
-		var text: String = LABELS[how]
+		var text: String = LABELS[how] if how != "take" or can_pay(city) else "Take it, unpaid"
 		return {"text": text % EconomyBalance.GROUND_FOOD if text.contains("%d") else text, "detail": describe_price(city, quarrel, how, a, b), "action": {"action": ACTION, "do": how}})
 	return [{"title": get_title(city, quarrel, a), "lines": get_lines(city, quarrel, a, b), "buttons": buttons, "household": a.id, "tile": quarrel["tile"],
 		"muted": ["No answer in %d day%s: %s." % [get_days_left(city), "" if get_days_left(city) == 1 else "s", (LABELS[SILENCE[quarrel["kind"]]] as String).to_lower()]]}]
@@ -458,7 +464,7 @@ static func get_lines(city: City, quarrel: Dictionary, a: Household, b: Househol
 		UNASKED:
 			lines.append("\"We waited, and no one answered. A family sees to itself.\"" if not quarrel["had_stake"] else "\"The ground you gave us was no good. A family sees to itself.\"")
 		POORER:
-			lines.append("Your stake was %s. %s got what they wanted." % [quarrel["why"] if str(quarrel["why"]) != "" else "not what it would have chosen", city.get_household_label(b.id)])
+			lines.append("You gave the spot they asked for to %s." % city.get_household_label(b.id) if quarrel.get("given", false) else "Your stake was %s. %s got what they wanted." % [quarrel["why"] if str(quarrel["why"]) != "" else "not what it would have chosen", city.get_household_label(b.id)])
 		SPOT:
 			lines.append("%s marked it first, for %d. %s has %d to house." % [name, a.total_population, city.get_household_label(b.id), b.total_population])
 		GIVER:
@@ -490,7 +496,7 @@ static func describe_price(city: City, quarrel: Dictionary, how: String, a: Hous
 			var peace: float = get_peace(city, quarrel)
 			price = "They will likely share it out in peace." if peace >= 1.0 else "They will likely fall out for good." if peace <= -1.0 else "It could end either way."
 		"take":
-			price = "%s trusts you less." % name
+			price = "%s trusts you %s." % [name, "less" if can_pay(city) else "much less: the store has nothing to pay with"]
 		"ask":
 			price = "%d days longer, on worse ground." % EconomyBalance.GROUND_GIVER_DAYS
 		"without":

@@ -11,7 +11,8 @@ extends RefCounted
 # Homes are begun no faster than where families plan: as many a week, whoever chose the ground.
 #
 # A home's stake is one of the town's plots (TownConstruction). In City.founding: "stakes" [{"id", "type" (hand work),
-# "tile", "size", "day"}], "next", "asks" [{"household", "type", "home", "itself", "tile", "why", "day", "refused"}],
+# "tile", "size", "day"}], "next", "asks" [{"household", "type", "home", "itself", "tile", "why", "day", "refused",
+# "lost_to" (who was given the spot it asked for)}],
 # "begun" [days homes were begun or asked for], "grounds" [{"household", "tile", "loss", "why", "day", "home"}] and
 # "unasked" [{"household", "tile", "size", "type", "day", "home"}], what GroundQuarrels reads.
 
@@ -337,6 +338,7 @@ static func hear_asks(city: City) -> void:
 		var project: ConstructionProject = build_home(city, household, asked["type"], asked["itself"], found) if asked["home"] else build_work(city, household, asked["type"], found)
 		if project != null:
 			get_list(city, "asks").erase(asked)
+			lose_spot(city, asked, project)
 
 # Its favourite spot is taken, or it had none: it looks for another.
 static func look_again(city: City, household: Household, asked: Dictionary) -> void:
@@ -367,10 +369,25 @@ static func build_own(city: City, asked: Dictionary, agreed: bool) -> bool:
 	if project == null:
 		return false
 	WhoPlans.note_site(city, false, agreed)
+	lose_spot(city, asked, project)
 	FamilyInitiative.note(city, household, "Built where it wanted, %s" % ("with your word" if agreed else "since no one answered"))
 	if not agreed and is_headstrong(household) and not GroundQuarrels.was_told(city, household):
 		keep(city, "unasked", {"household": household.id, "tile": tile, "size": project.size, "type": type, "day": city.construction.day, "home": bool(asked["home"]), "project": project.id, "had_stake": bool(asked["had_stake"])})
 	return true
+
+# `asked` has ground now. Others who asked for the same ground won't have it, and it may be that this one lost its own spot
+# so: that is remembered as poor ground, with whose word gave it away.
+static func lose_spot(city: City, asked: Dictionary, project: ConstructionProject) -> void:
+	for other: Dictionary in get_list(city, "asks"):
+		if bool(other["home"]) and Rect2i(project.tile, project.size).has_point(other["tile"]) and not other.has("lost_to"):
+			other["lost_to"] = int(asked["household"])
+	var winner: Household = city.get_household_by_id(int(asked.get("lost_to", -1)))
+	var household: Household = city.get_household_by_id(int(asked["household"]))
+	if winner == null or HouseholdMemory.is_kin(household, winner) or get_list(city, "grounds").any(func(record: Dictionary) -> bool: return int(record["household"]) == household.id):
+		return
+	city.social.adjust_trust(household, -EconomyBalance.STAKE_POOR_TRUST, "the spot it asked for given away")
+	HouseholdMemory.remember(city, household, "poor_ground", "The spot we asked for was given to %s" % city.get_household_label(winner.id), winner, 1.0, [] as Array[String])
+	keep(city, "grounds", {"household": household.id, "tile": project.tile, "loss": EconomyBalance.STAKE_POOR, "why": "", "day": city.construction.day, "home": true, "winner": winner.id})
 
 static func agree(city: City, household_id: int, is_home: bool) -> void:
 	var asked: Dictionary = get_ask(city, household_id, is_home)

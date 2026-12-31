@@ -14,6 +14,7 @@ func run_all() -> void:
 	test_stakes()
 	test_homes_are_taken()
 	test_asking()
+	test_one_spot_asked_twice()
 	test_silence()
 	test_poor_ground()
 	test_work()
@@ -122,6 +123,19 @@ func test_asking() -> void:
 	FoundingStakes.agree(city, household_id, asked["home"])
 	_check(FoundingStakes.get_ask(city, household_id, asked["home"]).is_empty() and city.construction.projects.any(func(p: ConstructionProject) -> bool: return p.tile == tile), "agreed to, it builds there")
 	_check(int(city.founding["sites"]["own"]) == own + 1 and (city.founding.get("unasked", []) as Array).is_empty(), "on its own ground, and with leave")
+
+func test_one_spot_asked_twice() -> void:
+	var city: City = make_town()
+	city.construction.day = 12
+	for i in range(2):
+		FoundingStakes.ask(city, city.households[i], "hut", true, true, Vector2i(22, 16), "", {})
+	FoundingStakes.agree(city, city.households[0].id, true)
+	var other: Dictionary = FoundingStakes.get_ask(city, city.households[1].id, true)
+	_check(int(other.get("lost_to", -1)) == city.households[0].id and other["tile"] != Vector2i(22, 16), "the other hears its spot is gone, and asks for another")
+	FoundingStakes.agree(city, city.households[1].id, true)
+	GroundQuarrels.advance_day(city)
+	var quarrel: Dictionary = GroundQuarrels.get_open(city)
+	_check(quarrel.get("kind", "") == GroundQuarrels.POORER and int(quarrel["b"]) == city.households[0].id and str(GroundQuarrels.get_cards(city)[0]["lines"][0]).contains("asked for"), "and brings it before the player")
 
 func test_silence() -> void:
 	for view: int in [1, -1]:
