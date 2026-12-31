@@ -31,11 +31,11 @@ Each card says all three in a line apiece, the trouble included. Nothing says wh
 
 ## If you plan it: one verb, the stake
 
-1. **A stake is a mark on the ground for a home or a kind of work.** Pick one from the short **Build** strip under the map, click the ground, and an outline stands there. It costs nothing until a family builds on it, and it can be pulled up.
+1. **A stake is a mark on the ground for a home or a kind of work.** Pick one from the short **Build** strip under the map, click the ground, and an outline stands there. It costs nothing until a family builds on it, and it can be pulled up. **Before you click, the strip says what the ground is worth:** which families would live there gladly and what the others have against it ("Nesta Harrow: far from water; Emrys Hale: too close to the town's heart"), or how good the land is for the work and whether it is far from the stores.
 2. **A family takes a stake; nobody is assigned.** A family that needs a home takes the home stake it likes best. A family that would take up that work anyway, or nearly, builds on the work stake. The stake says who means to take it, or in plain words why no one will.
-3. **A family ready to build, with no stake to suit it, asks where.** The spot it would choose glows on the map with its reason. One click says *Here is fine*; a stake anywhere else is the other answer. Said nothing to for **6 days, counted from the day it was ready** (4 for a family that holds with governing itself), it builds where it wanted. Several can be waiting; the strip speaks for one at a time. This is never a card, and never pauses the game.
+3. **A family ready to build, with no stake to suit it, asks where.** The spot it would choose glows on the map with its reason. One click says *Here is fine*; a stake anywhere else is the other answer. Said nothing to for **6 days, counted from the day it was ready** (4 for a family that holds with governing itself, and 2 for a field, a net or a fold, which can't wait and are held against no one), it builds where it wanted. Several can be waiting; the strip speaks for one at a time. This is never a card, and never pauses the game.
 4. **Poor ground is felt.** A family weighs the stake it took against the spot it would have chosen. If yours is much worse it says so and remembers. If it was as good, nobody minds. A family whose spot you gave to another minds that too, so agreeing to everything isn't free of trouble.
-5. **What is held in common** (storehouse, well, watch post, hall) is staked on an exact spot, and is a commission from then on, once commissions are open.
+5. **What is held in common** (storehouse, well, watch post, hall) is staked the same way, once commissions are open. One commissioned from a card asks where, in the same words as a family, and goes to the lit spot after 6 days. Until the first blind play these were sited behind the planner's back.
 6. **Work a family has asked about counts as taken** for the next family that chooses. Without this, every family of a new camp answered the same want on the first morning, and planned towns starved (found by the measure, below).
 7. **Homes begin no faster than where families plan:** two a week, whoever chose the ground. A family that changes its work later uses a stake if one suits, but doesn't stop to ask.
 
@@ -66,13 +66,13 @@ A spot the player agreed to moves it neither way: it was the family's choice and
 
 ## The quarrels each way brings
 
-They come from what really happened on the map, never from dice alone. The card names the ground and both families, and the ground is marked red on the map. The first comes no sooner than day 10. One is open at a time, with 60 days' rest between, at most two a year. Each answer says its price, and silence for 10 days counts as an answer. A payment the store can't meet is a debt, collected as food comes in.
+They come from what really happened on the map, never from dice alone. The card names the ground and both families, and the ground is marked red on the map, the neighbour's outlined beside it. The first comes no sooner than day 10. One is open at a time, with 60 days' rest between, at most two a year. Each answer says its price, and silence for 10 days counts as an answer. A payment the store can't meet is a debt, collected as food comes in.
 
 **Where you plan**
 
 | Quarrel | Arises when | The answers |
 |---|---|---|
-| **The poorer ground** | A family took a stake clearly worse than it would have chosen, while a neighbour got what it wanted | *Make it good* from the common store. *Promise it the next choice of ground*, and be held to it. *The plan stands*: it resents you, and its neighbour |
+| **The poorer ground** | A family took a stake clearly worse than it would have chosen, while a neighbour got what it wanted | *Make it good* from the common store. *Let it start again* where it likes, the work so far lost; once its walls stand, *promise it the next choice* instead. *The plan stands*: it resents you, and its neighbour |
 | **Built without leave** | A family that believes in governing itself won't take the ground it is offered, or tires of waiting, and builds where it likes | *Let it stand*: others stop waiting too, and those who kept to the plan mind. *Have it taken down*: half its materials are lost, and it won't forget. *Let it stay, and pay the store.* It is raised only while the walls are going up, because a finished house can't come down |
 
 **Where the families plan**

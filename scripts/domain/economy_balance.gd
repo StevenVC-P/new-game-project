@@ -1126,6 +1126,7 @@ const COPPICE_FULL: int = 90
 # Planting: the days each family gives in spring, and the tiles it plants.
 const PLANTING_DAYS: int = 6
 const PLANTED_PER_FAMILY: int = 3
+const PLANTING_CLEAR_TILES: int = 2
 # Keeping the rule: how far a family with no leaning either way keeps it, what letting a breaker pass takes
 # off every family's keeping of it (and a fine gives back) and the most of that, how often breakers are
 # looked for, the days a talk and a fine hold, the fine in food and what it costs in trust.
@@ -3379,6 +3380,8 @@ const STAKE_PATIENCE: float = 0.2
 const STAKE_POOR_TRUST: float = 0.25
 const STAKE_ASK_DAYS: int = 6
 const STAKE_ASK_DAYS_HEADSTRONG: int = 4
+# A field, a net or a fold: six days' silence each cost a silent planner's town its first harvest.
+const STAKE_ASK_DAYS_FOOD: int = 2
 # Quarrels over ground (GroundQuarrels): the first day one may come, how long one waits for an answer, the rest after one,
 # the most in a year, how long what happened is news enough to quarrel over, and how far an answer moves the town's way. The
 # food that makes ground good or pays for it, and what a family keeps back while it owes some; trust when it goes a family's way or is paid for, when it goes hard against

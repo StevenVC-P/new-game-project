@@ -140,3 +140,7 @@ Then bring the docs up to date in the same commit: `HANDOFF.md`'s table for the 
 - **A spot given to someone else counts as poor ground.** Without it, a player who agreed to everything never met a quarrel.
 - **Tuning on worlds 211 to 213, measuring on 301 to 312.** After a defect was found on 303, 304 and 306, six fresh worlds (313 to 318) were added to check the repair.
 - **Asked-for work counts as taken** (found by the measure). Planned towns went hungry because each family chose its trade blind to what the others had asked for.
+- **After the first blind play** ("choosing where things go rarely mattered"), one rework of stakes: the strip says what the ground under the pointer is worth and to whom, the town's own works ask where, and Planning puts a work's mark in your hand in place of naming an area.
+- **After the same play,** one rework of *the poorer ground* ("it felt like a fee"): both plots shown, what the ground is for named, no grievance about the walk from a tent, and *Let them start again* while the walls go up.
+- **Work that feeds the town waits 2 days for an answer, not 6,** and is never "built without leave": silent planners' towns lost their first harvest by it.
+- **Three old faults mended because planning made them hurt:** families no longer plant a wood within 2 tiles of a building; the warning about the woods waits for the hamlet unless they have less than a year left; the trader's list says "dried fish", not "dried_fish".

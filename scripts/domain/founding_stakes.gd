@@ -324,9 +324,15 @@ static func take_first_ask(city: City) -> bool:
 	city.founding["slowed"] = true
 	return true
 
+# Work that feeds the town can't wait long for a word, and going ahead with it unasked is held against no one.
+static func is_pressing(asked: Dictionary) -> bool:
+	return not asked["home"] and not asked.has("work") and FamilyInitiative.get_activity(asked["type"]) == TownInfluence.ACTIVITY_FOOD
+
 static func get_days_left(city: City, asked: Dictionary) -> int:
 	if asked.has("work"):
 		return int(asked["day"]) + EconomyBalance.STAKE_ASK_DAYS - city.construction.day
+	if is_pressing(asked):
+		return int(asked["day"]) + EconomyBalance.STAKE_ASK_DAYS_FOOD - city.construction.day
 	var household: Household = city.get_household_by_id(int(asked["household"]))
 	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) and not GroundQuarrels.was_told(city, household) else EconomyBalance.STAKE_ASK_DAYS
 	return int(asked["day"]) + maxi(2, wait - GroundQuarrels.get_haste(city)) - city.construction.day
@@ -403,7 +409,7 @@ static func build_own(city: City, asked: Dictionary, agreed: bool) -> bool:
 	open_work(city, household, asked, project)
 	lose_spot(city, asked, project)
 	FamilyInitiative.note(city, household, "Built where it wanted, %s" % ("with your word" if agreed else "since no one answered"))
-	if not agreed and is_headstrong(household) and not GroundQuarrels.was_told(city, household):
+	if not agreed and not is_pressing(asked) and is_headstrong(household) and not GroundQuarrels.was_told(city, household):
 		keep(city, "unasked", {"household": household.id, "tile": tile, "size": project.size, "type": type, "day": city.construction.day, "home": bool(asked["home"]), "project": project.id, "had_stake": bool(asked["had_stake"])})
 	return true
 
