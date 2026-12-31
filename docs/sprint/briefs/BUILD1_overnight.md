@@ -128,3 +128,15 @@ Then bring the docs up to date in the same commit: `HANDOFF.md`'s table for the 
 - **The design was reworked before any code** (22:31 to about 23:15): one verb (the stake), one number (the town's way), two quarrels a side in place of three. What was cut and why is a table in `BUILD_THE_TOWN.md`.
 - **A silent planner's families wait 6 days in all, not 6 days each in a queue:** six families asking in turn would have kept the last one in a tent for five weeks.
 
+- **The choice is the founding window's own last page,** because beside the founders and the land it would have been one question among many.
+- **Only a player's first town asks who plans it.** Daughter towns keep today's rules: one weighty choice, met once, is enough to judge tonight.
+- **Homes begin at the pace of families-led towns, two a week,** so that planning changes where, not how fast.
+- **Families that govern themselves wait 4 days, others 6:** otherwise "built without leave" came from the player being busy, not from who the family was.
+- **A family that changes its work later uses a stake if one suits, but doesn't ask:** asking for every change was noise.
+- **The first quarrel may come from day 10, not 30.** At day 30 the founders' homes stood, and the ground was no longer worth quarrelling over.
+- **"Built without leave" is raised only while the walls go up.** The game can't take down a finished house, so later the card had one answer.
+- **Paying is a debt when the store is bare,** and taking ground unpaid is always offered and costs twice the trust. An answer that vanishes when you are poor hides the choice.
+- **Agreeing to a family's spot doesn't move the town's way.** With it counted as "each for itself", a town whose player agreed to all of it ended as independent as one nobody planned.
+- **A spot given to someone else counts as poor ground.** Without it, a player who agreed to everything never met a quarrel.
+- **Tuning on worlds 211 to 213, measuring on 301 to 312.** After a defect was found on 303, 304 and 306, six fresh worlds (313 to 318) were added to check the repair.
+- **Asked-for work counts as taken** (found by the measure). Planned towns went hungry because each family chose its trade blind to what the others had asked for.

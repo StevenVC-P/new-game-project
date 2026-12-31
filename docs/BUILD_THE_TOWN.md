@@ -4,7 +4,7 @@
 
 And later the same evening, of playing it (spelling tidied): "It felt weird not being able to place the buildings or deciding where homes went. I'm not sure if it was wrong or right for the game, but it was a bit strange. Which is why I think the player needs to make that choice when initially settling the town. It just needs to have impact on culture, preference towards central planning or independent planning. Either way, different kinds of feuds or conflicts arise the player has to make choices about."
 
-This changes the rule of 2026-12-12 that the player never places a building, for the founding years. The words above are the owner's. Everything below is the design Claude made from them, acting as product owner for the night of 30 December at the owner's request, and is open to veto. **Reworked that night before any code; what is built is marked at the end.** The night's orders: `docs/sprint/briefs/BUILD1_overnight.md`.
+This changes the rule of 2026-12-12 that the player never places a building, for the founding years. The words above are the owner's. Everything below is the design Claude made from them, acting as product owner for the night of 30 December at the owner's request, and is open to veto. **Reworked that night before any code, and corrected here to what was built.** The night's orders: `docs/sprint/briefs/BUILD1_overnight.md`.
 
 ## In one line
 
@@ -12,7 +12,7 @@ At the founding you decide who plans the town, you or its families. Each way rai
 
 ## The choice at the founding
 
-The founding window asks **Who plans this town?** with two cards side by side, equal in size, neither chosen for the player. The town can't be founded until one is.
+The founding window's last page asks **Who plans this town?** with two cards side by side, equal in size, neither chosen for the player. The town can't be founded until one is. Only a player's own first town asks; daughter towns are the families' to plan, as before.
 
 | | **You plan it** | **The families plan it** |
 |---|---|---|
@@ -33,9 +33,11 @@ Each card says all three in a line apiece, the trouble included. Nothing says wh
 
 1. **A stake is a mark on the ground for a home or a kind of work.** Pick one from the short **Build** strip under the map, click the ground, and an outline stands there. It costs nothing until a family builds on it, and it can be pulled up.
 2. **A family takes a stake; nobody is assigned.** A family that needs a home takes the home stake it likes best. A family that would take up that work anyway, or nearly, builds on the work stake. The stake says who means to take it, or in plain words why no one will.
-3. **A family ready to build, with no stake to suit it, asks where.** The spot it would choose glows on the map with its reason. One click says *Here is fine*; a stake anywhere else is the other answer. Said nothing to for **6 days, counted from the day it was ready**, it builds where it wanted. Several can be waiting; the strip speaks for one at a time. This is never a card, and never pauses the game.
-4. **Poor ground is felt.** A family weighs the stake it took against the spot it would have chosen. If yours is much worse it says so and remembers. If it was as good, nobody minds.
+3. **A family ready to build, with no stake to suit it, asks where.** The spot it would choose glows on the map with its reason. One click says *Here is fine*; a stake anywhere else is the other answer. Said nothing to for **6 days, counted from the day it was ready** (4 for a family that holds with governing itself), it builds where it wanted. Several can be waiting; the strip speaks for one at a time. This is never a card, and never pauses the game.
+4. **Poor ground is felt.** A family weighs the stake it took against the spot it would have chosen. If yours is much worse it says so and remembers. If it was as good, nobody minds. A family whose spot you gave to another minds that too, so agreeing to everything isn't free of trouble.
 5. **What is held in common** (storehouse, well, watch post, hall) is staked on an exact spot, and is a commission from then on, once commissions are open.
+6. **Work a family has asked about counts as taken** for the next family that chooses. Without this, every family of a new camp answered the same want on the first morning, and planned towns starved (found by the measure, below).
+7. **Homes begin no faster than where families plan:** two a week, whoever chose the ground. A family that changes its work later uses a stake if one suits, but doesn't stop to ask.
 
 ## If the families plan it
 
@@ -53,10 +55,10 @@ Families choose their ground as they do today, on today's clock, with no stakes 
 
 | Moves it toward planned | Moves it toward independent |
 |---|---|
-| A family builds on ground the player staked | A family builds where it chose, or the player agreed to |
+| A family builds on ground the player staked | A family builds where it chose |
 | A quarrel settled by the town's word | A quarrel left to the families, or settled for the one who acted alone |
 
-A planner who always lets families have their spot raises a people between the two.
+A spot the player agreed to moves it neither way: it was the family's choice and the town's word both. One site moves it little (0.015 of a scale from −1 to 1) and a quarrel settled more (0.1), so what is decided weighs more than how much is built.
 
 - **It teaches from the first day through `LivedBy`,** like a law: slowly, only as well as the town lives, and no stronger than one law. *Planned* teaches deferential, lawful and communal labour, against self-governing and free-spirited. *Independent* teaches self-governing, self-reliant and free-spirited, against deferential. These are beliefs families already have.
 - **The founding's shape teaches too,** read once, when the camp becomes a village: *homes round a heart* (close-knit, town-loving) or *each home by its own work* (private holdings, open country). Couples who set up home later look for ground the way the founding did.
@@ -64,21 +66,21 @@ A planner who always lets families have their spot raises a people between the t
 
 ## The quarrels each way brings
 
-They come from what really happened on the map, never from dice alone, and the card names the ground and both families. The first comes no sooner than day 30. One is open at a time, at most two a year. Each answer says its price, and silence counts as an answer.
+They come from what really happened on the map, never from dice alone. The card names the ground and both families, and the ground is marked red on the map. The first comes no sooner than day 10. One is open at a time, with 60 days' rest between, at most two a year. Each answer says its price, and silence for 10 days counts as an answer. A payment the store can't meet is a debt, collected as food comes in.
 
 **Where you plan**
 
 | Quarrel | Arises when | The answers |
 |---|---|---|
 | **The poorer ground** | A family took a stake clearly worse than it would have chosen, while a neighbour got what it wanted | *Make it good* from the common store. *Promise it the next choice of ground*, and be held to it. *The plan stands*: it resents you, and its neighbour |
-| **Built without leave** | A family that believes in governing itself won't take the ground it is offered, or tires of waiting, and builds where it likes | *Let it stand*: others stop waiting too, and those who kept to the plan mind. *Have it taken down*: half its materials are lost, and it won't forget. *Let it stay for work owed to the town* |
+| **Built without leave** | A family that believes in governing itself won't take the ground it is offered, or tires of waiting, and builds where it likes | *Let it stand*: others stop waiting too, and those who kept to the plan mind. *Have it taken down*: half its materials are lost, and it won't forget. *Let it stay, and pay the store.* It is raised only while the walls are going up, because a finished house can't come down |
 
 **Where the families plan**
 
 | Quarrel | Arises when | The answers |
 |---|---|---|
 | **One spot, two families** | Both want the same ground (`FamilyInitiative.contest_for_land` finds these, and they settled it unseen) | *First come.* *Greater need.* *Leave it to them*, which may end well between friends and in a feud between others |
-| **No one gives ground** | The town has asked for a well or storehouse, and the good spot lies hard by someone's home or field | *Take the best spot* and pay for it. *Ask for a giver*: slower and a worse spot, and the giver is honoured. *Do without for now* |
+| **No one gives ground** | The town has asked for a well or storehouse, and the good spot lies hard by someone's home or field | *Take the best spot* and pay for it, or take it unpaid and be trusted less. *Ask for a giver*: slower and a worse spot, and the giver is honoured. *Do without for now* |
 
 **Answers add up** through the town's way. A quarrel left badly settled is a cause between those two families from then on, so it can come back a generation later through `GreatQuarrels` as a feud over that piece of ground.
 

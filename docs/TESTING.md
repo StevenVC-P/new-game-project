@@ -260,6 +260,10 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # What of the panel has opened (GrowingMenus): tests/growing_menus_validation.gd. What a new town puts before its player, day by
 # day, and what a first morning's choice is worth: tests/sim/opening_load.gd (--world-seed=, days=, first=, load=)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/first_evening_validation.gd
+# Who plans the town (docs/BUILD_THE_TOWN.md): stakes, asking, the way and what it teaches; the four quarrels over ground, their
+# cards' length, and how ten world views answer each. The cards' prices and silence: tests/decision_cards_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_stakes_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd
 # (-Windowed; size=1366x768, days=5, grown=720, only=evening)
@@ -540,7 +544,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 
 ## Quarters and long runs (feature/v1)
 
-- `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>`, `--flows` for each good's sources and uses, `--cards` for every question the player is asked, how often and how long it is to read: `card_count.gd`, `docs/DECISION_CARDS.md`).
+- `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>` (`answers`: never answers a card; `yes`: refuses every ask), `--planner=families|close|each|silent` for who plans the first town (`stand_in_planner.gd`; a `[CAMP] PLAN` line a year), `--flows` for each good's sources and uses, `--cards` for every question the player is asked, how often and how long it is to read: `card_count.gd`, `docs/DECISION_CARDS.md`).
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).
 - `tests/sim/city_growth.gd`: quarters alone for a century (`--years`, `--deals`, `--laws=best|none`).
 - `tests/town_laws_validation.gd`, `tests/great_works_validation.gd`: the law book, fire, fever and the great works.

@@ -1,6 +1,6 @@
 # The decision cards: which are real choices
 
-*2026-12-30. For the owner. An audit: nothing in the game was changed.*
+*2026-12-30. For the owner. An audit of the game as it was that day. **Fixes 1 to 4 were built the same night;** what follows describes the cards before them.*
 
 Every question the game puts under **Needs attention** was read in the code and sorted by one test: **is there a town where each answer is the right one, and does the card say what each costs?** Then three games of twelve years were played by script, one by each road (culture, trade, conquest), counting every card in the towns led in person.
 
@@ -52,6 +52,16 @@ Some of these never came up in the three games: feuds, debts, fever and the city
 | Inheritance and letting workshops, "Let it be" | Speaks in general; doesn't say what this family will do |
 
 **Notices, with nothing to decide:** food rotting, signs of the season, what the market day said, who has left, and others: 132 to 254 a game. They are worth telling, but they sit in the same list as the questions.
+
+## Fixed, in the night of 30 December
+
+- **Silence counts.** A request left to lapse costs what "Not now" costs, relief included, at most once a season for each family. The card says so from its first day. A newcomer left waiting goes away. Switch: `silence_counts`.
+- **Every answer says its price,** read from the number the rule itself uses.
+- **Questions and news part ways:** "Needs attention" holds only what can be answered, and the rest is under "What happened".
+- **At most 60 words before answering,** the rest behind "more", and never a price behind it. Still over: a trader's list (128), "A drowned summer" and the stone to it (72), workshops let out (69).
+- The hunting ground's card has a real "no", *Let the felling go on*, for half a year.
+
+Fixes 5 to 8 are not built.
 
 ## What to change, in order
 
