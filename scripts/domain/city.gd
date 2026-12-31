@@ -1819,6 +1819,8 @@ func get_drawable_output(output_key: String, output_amount: int, input_costs: Di
 		var usable: int = TownLedger.get_community(self, input_key) - TownFuel.get_reserve(self, input_key)
 		# While tools run down, other workshops leave the toolmakers their wood (EssentialsFirst).
 		usable -= EssentialsFirst.get_kept_for_tools(self, output_key, input_key)
+		# What the player has ordered built comes before the workshops (FounderBuilds).
+		usable -= clampi(FounderBuilds.get_ordered(self, input_key), 0, maxi(0, usable))
 		# Under "tool_reserve", carvers and sculptors leave the holdings' upkeep tools in store, as
 		# workshops leave the hearths' wood; their family's own tools stay theirs to use.
 		if input_key == "tools" and WinterOptions.is_on(self, WinterOptions.W1):

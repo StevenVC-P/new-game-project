@@ -273,9 +273,23 @@ static func build_for(city: City, asked: Dictionary) -> bool:
 		take(city, household, {"project": project, "type": kind})
 	return true
 
+# What the player has placed that hasn't its materials yet.
+static func get_waiting(city: City) -> Array:
+	return city.construction.projects.filter(func(project: ConstructionProject) -> bool: return project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER and project.kind == ConstructionProject.KIND_BUILDING and project.get_stage() == ConstructionProject.STAGE_SUPPLYING)
+
+# How much of a good those sites still wait for. Workshops leave it to them (City.get_drawable_output): two toolmakers once
+# kept a field waiting ten weeks for four wood.
+static func get_ordered(city: City, good: String) -> int:
+	if not is_on(city):
+		return 0
+	var ordered: int = 0
+	for project: ConstructionProject in get_waiting(city):
+		ordered += int(project.get_remaining_materials().get(good, 0))
+	return ordered
+
 # Nothing has been placed for so long that families help themselves from the store (consider_improving), as where they plan the town.
 static func is_left_alone(city: City) -> bool:
-	return is_on(city) and city.construction.day - int(city.founding.get("built_day", city.founding["began"])) >= EconomyBalance.BUILDER_LEFT_DAYS
+	return is_on(city) and city.construction.day - int(city.founding.get("built_day", city.founding["began"])) >= EconomyBalance.BUILDER_LEFT_DAYS and get_waiting(city).is_empty()
 
 # A family pays for improving its own place out of its own goods: the store is the player's to build from.
 static func can_pay_itself(household: Household, cost: Dictionary) -> bool:
@@ -416,9 +430,21 @@ static func describe_takers(city: City, kind: String) -> String:
 			return "%s does this by hand, and may move to it." % city.get_household_label(household.id)
 	return "Every family has work. With an empty house beside it, it draws settlers."
 
+# What the player has placed and the store can't supply, "" for nothing.
+static func describe_waiting(city: City) -> String:
+	for project: ConstructionProject in get_waiting(city):
+		var remaining: Dictionary = project.get_remaining_materials()
+		for good: String in remaining:
+			if int(remaining[good]) > TownLedger.get_community(city, good):
+				return "%s waits for %d %s" % [FoundingStakes.name_kind(BuildingTiers.get_base_type(project.building_type)), int(remaining[good]), good.replace("_", " ")]
+	return ""
+
 # What the town is short of, for one who has nothing in hand: at most three things, the worst first.
 static func describe_wants(city: City) -> String:
 	var wants: Array[String] = []
+	var kept: String = describe_waiting(city)
+	if kept != "":
+		wants.append(kept)
 	var ratio: float = FamilyInitiative.get_food_ratio(city)
 	if ratio < 1.0:
 		wants.append("It grows %d of every 100 meals it eats" % roundi(ratio * 100.0))
@@ -429,7 +455,7 @@ static func describe_wants(city: City) -> String:
 	var idle: int = get_idle(city).size()
 	if idle > 0:
 		wants.append("%d famil%s no work" % [idle, "y has" if idle == 1 else "ies have"])
-	var empty: int = get_open(city).size()
+	var empty: int = get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building")).size()
 	if empty > 0:
 		wants.append("%d workplace%s empty" % [empty, " stands" if empty == 1 else "s stand"])
 	if wants.is_empty():
@@ -457,13 +483,13 @@ static func describe_terms(city: City, terms: String) -> String:
 	return "The town takes %d in 100 of the food made there; from a family's own place, %d." % [part, roundi(rate * 100.0)]
 
 # Of a site or an empty workplace under the pointer: {"title", "text"}.
-static func describe_site(city: City, tile: Vector2i) -> Dictionary:
+static func describe_site(city: City, tile: Vector2i, in_hand: bool = false) -> Dictionary:
 	var project: ConstructionProject = city.construction.get_project_at_tile(tile)
 	if project != null and project.kind == ConstructionProject.KIND_BUILDING and project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER:
 		var household: Household = city.get_household_by_id(project.claimant_household_id)
 		var who: String = "%s will %s." % [city.get_household_label(household.id), "live here" if project.is_home() else "work it"] if household != null else "It waits for a newcomer." if project.is_home() else "No one has taken it up."
 		var status: String = city.construction.get_status_text(project)
-		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "%s %s.%s" % [who, status.left(1).to_upper() + status.substr(1), " Click to call it off." if get_unbegun(city, tile) != null else ""]}
+		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "%s %s.%s" % [who, status.left(1).to_upper() + status.substr(1), " Click to call it off." if not in_hand and get_unbegun(city, tile) != null else ""]}
 	if project != null and project.kind == ConstructionProject.KIND_BUILDING and city.get_household_by_id(project.claimant_household_id) != null:
 		return {"title": BuildingTiers.get_display_name(project.building_type), "text": "The %s family builds this for itself, on ground of its own choosing." % city.get_household_label(project.claimant_household_id).get_slice(" ", 1)}
 	for open: Dictionary in get_open(city):

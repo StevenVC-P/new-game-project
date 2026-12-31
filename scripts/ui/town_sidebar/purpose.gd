@@ -8,7 +8,7 @@ extends RefCounted
 const PAGES: Dictionary = {
 	"families": {"text": "Everyone who lives here, and why they do what they do.",
 		"yours": "read them, help one in need, and learn who would back what you ask.",
-		"theirs": "choose their work, build their homes, and decide whether to stay."},
+		"theirs": "choose their work, make their homes, and decide whether to stay."},
 	"planning": {"text": "The land, and what the town builds together.",
 		"yours": "open land for homes, fields and clearing, and ask for common works.",
 		"theirs": "pick their own spot on it, and do the building."},

@@ -25,8 +25,9 @@ The *locator* of the medieval settling of eastern Europe: hired by a lord to lay
 5. **Families improve their own places from their own goods only.** The store is yours to build from.
 6. **Houses.** A house you build goes to a family that would live there, or stands empty and draws newcomers, who come only where one does. A family without a home still asks where to build its own.
 7. **Settlers come for a house and a workplace standing ready.** Each such pair sets about six families a year on the road, in a town with a middling name; free years draw more, a heavy part fewer. A house alone only lets a newcomer in.
-8. **Left alone, the town helps itself.** When nothing has been built for 40 days, families draw on the store for places of their own, as where they plan the town.
-9. Roads from the same strip.
+8. **What you order comes first.** Workshops leave it the wood and tools it waits for.
+9. **Left alone, the town helps itself.** When nothing has been built for 40 days and nothing you ordered is waiting, families draw on the store for places of their own, as where they plan the town.
+10. Roads from the same strip.
 
 At Market Town single buildings are no longer placed one by one, as with stakes.
 
@@ -34,7 +35,7 @@ At Market Town single buildings are no longer placed one by one, as with stakes.
 
 On 12 used worlds (373 to 384), before rules 7 and 8, one year: a town nobody built for fell from about 34 people to 12, because a family living by hand never has the 4 wood and the tool a proper field costs. And a builder who planned ahead ended with hardly more than one who only answered families' asks (36 people against 34), because newcomers came at the same slow rate whatever stood ready.
 
-Playing it by pictures then showed what no stand-in could: asks lapsed after 3 to 6 days, a few seconds of play, and on day 12 the families had built four of the town's nine places themselves. They now wait 12 to 30 days.
+Playing it by pictures then showed what no stand-in could: asks lapsed after 3 to 6 days, a few seconds of play, and on day 12 the families had built four of the town's nine places themselves. They now wait 12 to 30 days. And two toolmakers used every stick of wood while an ordered field waited ten weeks for four, with nothing said: what the player orders now comes before the workshops, and the strip says what waits.
 
 ## Marks, written before any run
 
@@ -45,5 +46,7 @@ Playing it by pictures then showed what no stand-in could: asks lapsed after 3 t
 - **You are needed, not chained:** the silent builder does worse than the weekly one on people or hunger, yet no more than 2 of 24 silent towns die. The monthly builder gets at least half of what the weekly one gains over silence.
 - **Building ahead pays** (added with the bold builder): its towns end the year at least 10% larger than those of the one who only answers asks, with hungry days no more than 15% above the families' own towns.
 - **Terms matter:** first year free, the usual part and a heavy part leave measurably different stores or families' larders, and none is best at everything.
+
+The runs go on to a second year, which is reported but not judged.
 
 Blind players then found a town each and play the first year by pictures alone. Asked of each: how often you acted, whether you were waiting with nothing to do, whether you were overwhelmed, and whether you felt needed.

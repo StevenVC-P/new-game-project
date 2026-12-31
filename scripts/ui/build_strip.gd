@@ -111,7 +111,7 @@ func click_map(city: City, pointed: Vector2i) -> bool:
 		return false
 	takers = {}
 	if FounderBuilds.is_on(city) and not FoundingStakes.is_common(kind):
-		var placed: Dictionary = FounderBuilds.describe_site(city, tile)
+		var placed: Dictionary = FounderBuilds.describe_site(city, tile, true)
 		if not placed.is_empty():
 			note = {"title": placed["title"], "text": placed["text"], "until": Time.get_ticks_msec() + NOTE_MSEC}
 		return true

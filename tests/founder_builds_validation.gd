@@ -169,8 +169,14 @@ func test_left_alone() -> void:
 	_check(not FounderBuilds.is_left_alone(city), "a new town isn't left alone")
 	city.construction.day += EconomyBalance.BUILDER_LEFT_DAYS
 	_check(FounderBuilds.is_left_alone(city) and FounderBuilds.describe_store(city).contains("built nothing"), "one where nothing is built helps itself, and says so")
-	put(city, "farm")
+	var order: ConstructionProject = put(city, "farm")
 	_check(not FounderBuilds.is_left_alone(city), "until something is built")
+	city.construction.day += EconomyBalance.BUILDER_LEFT_DAYS
+	_check(FounderBuilds.get_ordered(city, "wood") == int(order.materials_needed["wood"]) and not FounderBuilds.is_left_alone(city), "or while what was ordered still waits for its materials")
+	var wood: int = TownLedger.get_community(city, "wood")
+	city.remove_resource("wood", wood, "used")
+	TownLedger.charge(null, "wood", wood)
+	_check(FounderBuilds.describe_wants(city).contains("waits for"), "and the strip says so: %s" % FounderBuilds.describe_wants(city))
 
 func test_draw() -> void:
 	var city: City = make_town()

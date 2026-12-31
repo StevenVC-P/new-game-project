@@ -478,6 +478,8 @@ func get_status_text(project: ConstructionProject) -> String:
 	if project.get_stage() == ConstructionProject.STAGE_SUPPLYING:
 		var parts: Array[String] = []
 		for material: String in project.materials_needed.keys():
+			if int(project.materials_needed[material]) <= 0:
+				continue
 			parts.append("%d/%d %s" % [int(project.materials_delivered.get(material, 0)), int(project.materials_needed[material]), material])
 		return "carrying " + ", ".join(parts)
 	return "building %d%%" % int(round(project.get_progress() * 100.0))
