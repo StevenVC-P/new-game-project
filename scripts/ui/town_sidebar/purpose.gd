@@ -20,10 +20,17 @@ const PAGES: Dictionary = {
 		"theirs": "make the goods, and set the price by what they lack."},
 }
 
+# Where the player builds the town (FounderBuilds).
+const BUILDER_PLANNING: Dictionary = {
+	"yours": "place houses and workplaces, say on what terms families have them, and ask for common works.",
+	"theirs": "choose which to take up, do the building, and ask when nothing suits them."}
+
 static func get_block(city: City, page: String) -> Dictionary:
 	var words: Dictionary = PAGES[page]
 	var block: Dictionary = {"kind": "purpose", "text": words["text"]}
 	if city.influence.enabled and city.construction.day <= Calendar.DAYS_PER_YEAR:
 		block["yours"] = words["yours"]
 		block["theirs"] = words["theirs"]
+		if page == "planning" and FounderBuilds.is_on(city):
+			block.merge(BUILDER_PLANNING, true)
 	return block

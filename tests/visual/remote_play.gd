@@ -3,7 +3,9 @@ extends SceneTree
 # The game in a window, played from outside with nothing but pictures, a mouse and a keyboard: how someone (or an
 # agent) who has never seen it is watched finding their way (docs/DEFINITION_OF_DONE.md, line 2). Run it without
 # --headless, then send it lines with scripts/dev/play.py:
-#   <godot> --path . --script res://tests/visual/remote_play.gd -- --folder=C:/path/to/session [--size=1600x900]
+#   <godot> --audio-driver Dummy --position -8000,100 --path . --script res://tests/visual/remote_play.gd -- --folder=C:/path/to/session [--size=1600x900] [--shown]
+# It plays out of sight and silently (owner, 2026-12-31): the window stands off the screen and never takes the keyboard, and
+# the two engine options keep it so while it starts. It can't be headless, which draws no pictures. --shown puts it on screen.
 # It reads <folder>/ask.txt ("<number> <command>"), does it, lets the game run for a moment, and writes
 # <folder>/<number>.png. Between commands no game time passes. Commands (positions in the picture's own pixels):
 #   click X Y [right|double]   move X Y   drag X1 Y1 X2 Y2   wheel X Y up|down [notches]
@@ -25,6 +27,7 @@ func _init() -> void:
 
 func run() -> void:
 	var size: Vector2i = Vector2i(1600, 900)
+	var shown: bool = OS.get_cmdline_user_args().has("--shown")
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--folder="):
 			folder = argument.trim_prefix("--folder=")
@@ -38,6 +41,10 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
+	if not shown:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		DisplayServer.window_set_position(Vector2i(-8000, 100))
+		AudioServer.set_bus_mute(0, true)
 	GameSettings.path = folder.path_join("settings.cfg")
 	app = AppScript.new()
 	app.store = SaveStore.new(folder.path_join("saves"))

@@ -18,6 +18,9 @@ const SHARE: String = "share"
 const HEAVY: String = "heavy"
 const BUY: String = "buy"
 const TERMS: Array[String] = [FREE, SHARE, HEAVY, BUY]
+# What the player is offered. The heavy part is out (matched runs, 2026-12-31): it left no more in the store than the usual
+# part, and fewer came and trusted the town. Towns and families already on it keep it.
+const OFFERED: Array[String] = [FREE, SHARE, BUY]
 const TERMS_NAMES: Dictionary = {FREE: "First year free", SHARE: "The town's part", HEAVY: "A heavy part", BUY: "Theirs to buy"}
 
 static func is_on(city: City) -> bool:
@@ -55,11 +58,17 @@ static func get_cost(city: City, kind: String) -> Dictionary:
 
 static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
 	if kind == HOME:
-		return put_plainly(city, city.construction.validate(HOME, tile), tile, HOME)
+		return find_way(city, put_plainly(city, city.construction.validate(HOME, tile), tile, HOME), tile, HOME)
 	var needs: Array = LineNeeds.get_options(kind)
 	if LineNeeds.is_locked(city, needs):
 		return {"is_valid": false, "message": "It takes %s, which the town can't get yet" % LineNeeds.describe(needs)}
-	return put_plainly(city, city.construction.placement.validate(city, city.local_map, kind, tile, false), tile, kind)
+	return find_way(city, put_plainly(city, city.construction.placement.validate(city, city.local_map, kind, tile, false), tile, kind), tile, kind)
+
+# Ground no one can carry timber to: a blind player's field stood across the river all year, waiting.
+static func find_way(city: City, checked: Dictionary, tile: Vector2i, kind: String) -> Dictionary:
+	if checked["is_valid"] == true and city.construction.is_out_of_reach(tile + city.construction.get_size(kind) / 2):
+		return {"is_valid": false, "message": "No one can get there from the store"}
+	return checked
 
 # What is in the way, by name.
 static func put_plainly(city: City, checked: Dictionary, tile: Vector2i, kind: String) -> Dictionary:
@@ -320,7 +329,7 @@ static func describe_hands(city: City) -> Dictionary:
 			return {}
 		if not pays(city):
 			return {"title": "No food to pay for hands", "text": "The store pays again when it holds %d days of food." % roundi(EconomyBalance.BUILDER_PAY_KEEPS), "buttons": stop}
-		return {"title": "The town pays for hands", "text": "Families with work give your sites their spare hours, for %d food a day each. %d paid so far." % [EconomyBalance.BUILDER_PAY, int(city.founding.get("paid_out", 0))], "buttons": stop}
+		return {"title": "The town pays for hands", "text": "Families with work give your sites their spare hours, for %d food a day each, until you stop it. %d paid so far; the store holds food for %d days." % [EconomyBalance.BUILDER_PAY, int(city.founding.get("paid_out", 0)), floori(city.get_food_days_stored())], "buttons": stop}
 	var still: int = get_still(city).size()
 	if still == 0:
 		return {}
@@ -448,7 +457,7 @@ static func describe_takers(city: City, kind: String) -> String:
 	if kind == HOME:
 		var without: int = city.households.filter(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED and city.construction.get_home_project_for(household.id) == null).size()
 		var empty: int = count_empty_houses(city)
-		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house lets a newcomer in, and with a workplace standing empty too, it draws them%s." % (", and %d stand%s empty now" % [empty, "s" if empty == 1 else ""] if empty > 0 else "")
+		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house lets a newcomer in, and with a workplace standing empty too, it draws them%s." % (", and %d %s for whoever comes" % [empty, "stands or is going up" if empty == 1 else "stand or are going up"] if empty > 0 else "")
 	var willing: Array[String] = []
 	var against: String = ""
 	for household: Household in get_idle(city):
@@ -520,6 +529,12 @@ static func describe_terms(city: City, terms: String) -> String:
 		BUY:
 			return "The town takes %d in 100 of the food until the family can pay for the place in food. Then it is theirs." % part
 	return "The town takes %d in 100 of the food made there; from a family's own place, %d." % [part, roundi(rate * 100.0)]
+
+# The terms on offer side by side.
+static func compare_terms(city: City) -> String:
+	var rate: float = TownCompact.get_rate(city, "food")
+	var part: int = roundi(get_rate_on(rate, SHARE, 0) * 100.0)
+	return "Of 100 food made in what you build, the town takes: first year free, none for a year, then %d (settlers come soonest); the town's part, %d; theirs to buy, %d until they have bought it. From a family's own place it takes %d." % [part, part, part, roundi(rate * 100.0)]
 
 # Of a site or an empty workplace under the pointer: {"title", "text"}.
 static func describe_site(city: City, tile: Vector2i, in_hand: bool = false) -> Dictionary:

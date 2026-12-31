@@ -19,7 +19,7 @@ const BUTTON: float = 104.0
 const BUTTON_WITH_ICON: float = 78.0
 # The site a first click asked about: a second calls it off (a blind player lost a house to one click).
 var calling_off: int = -1
-# Where the player builds (FounderBuilds): the button that says on what terms, and turns to the next.
+# Where the player builds (FounderBuilds): the button that says on what terms, and lays the others beside it.
 const TERMS_BUTTON: float = 188.0
 const HEIGHT_BUILDING: float = 118.0
 
@@ -44,6 +44,7 @@ var wants_road: bool = false
 var takers: Dictionary = {}
 var wants: Dictionary = {}
 var is_over_terms: bool = false
+var is_choosing_terms: bool = false
 # What the marks say, worked out once while nothing changes.
 var marks_said: Dictionary = {}
 
@@ -59,6 +60,7 @@ func get_height(city: City) -> float:
 
 func put_down() -> void:
 	kind = ""
+	is_choosing_terms = false
 
 func has_point(point: Vector2) -> bool:
 	return rect.has_point(point)
@@ -89,12 +91,18 @@ func click(city: City, point: Vector2) -> bool:
 				kind = ""
 				wants_road = true
 			elif option.has("kind"):
-				kind = "" if kind == option["kind"] else str(option["kind"])
+				# Picked again it stays in hand where the player builds: blind players clicked twice, and then built nothing.
+				kind = "" if kind == option["kind"] and not is_building else str(option["kind"])
+				is_choosing_terms = false
 			elif str(option["do"]).begins_with("mark_"):
 				GroundMarks.act(city, option)
 				marks_said = {}
+			elif option["do"] == "choose_terms":
+				is_choosing_terms = not is_choosing_terms
+				note = {}
 			else:
 				FoundingStakes.act(city, option)
+				is_choosing_terms = false
 				takers = {}
 			break
 	return true
@@ -116,7 +124,10 @@ func click_map(city: City, pointed: Vector2i) -> bool:
 		return false
 	var asked: Dictionary = get_ask(city)
 	if not FoundingStakes.put(city, kind, tile):
-		return false
+		if not FounderBuilds.is_on(city) or pointed.x < 0:
+			return false
+		note = {"title": "Can't build %s here" % FoundingStakes.name_kind(kind), "text": str(FoundingStakes.check(city, kind, tile)["message"]) + ".", "bad": true, "until": Time.get_ticks_msec() + NOTE_MSEC}
+		return true
 	takers = {}
 	if FounderBuilds.is_on(city) and not FoundingStakes.is_common(kind):
 		var placed: Dictionary = FounderBuilds.describe_site(city, tile, true)
@@ -159,8 +170,8 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	var each: float = minf(128.0, (room - GAP * (kinds.size() - 1)) / kinds.size())
 	if is_building:
 		var terms: Rect2 = Rect2(rect.end.x - PAD - TERMS_BUTTON, rect.end.y - 48.0, TERMS_BUTTON, 38.0)
-		options.append({"rect": terms, "do": "terms"})
-		UiKit.draw_button(canvas, terms, "Terms: " + str(FounderBuilds.TERMS_NAMES[FounderBuilds.get_terms(city)]).to_lower(), UiKit.CHOICE, {"icon": "scroll", "size": 13, "tight": true, "mouse": mouse})
+		options.append({"rect": terms, "do": "choose_terms"})
+		UiKit.draw_button(canvas, terms, "Terms: " + str(FounderBuilds.TERMS_NAMES[FounderBuilds.get_terms(city)]).to_lower(), UiKit.CHOICE, {"icon": "scroll", "chosen": is_choosing_terms, "size": 13, "tight": true, "mouse": mouse})
 	for i: int in range(kinds.size()):
 		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.end.y - 48.0, each, 38.0)
 		options.append({"rect": box, "kind": kinds[i]})
@@ -207,9 +218,11 @@ func speak(city: City, tile: Vector2i) -> Dictionary:
 # Where the player builds: the terms under the pointer, the site under it, what is in hand and who would take it, who asks,
 # and with none of these what the town is short of.
 func speak_building(city: City, tile: Vector2i) -> Dictionary:
+	if is_choosing_terms:
+		return {"title": "On what terms?", "text": FounderBuilds.compare_terms(city), "buttons": FounderBuilds.OFFERED.map(func(each: String) -> Dictionary: return {"text": FounderBuilds.TERMS_NAMES[each], "do": "terms", "terms": each, "chosen": each == FounderBuilds.get_terms(city)})}
 	if is_over_terms:
 		var terms: String = FounderBuilds.get_terms(city)
-		return {"title": "On what terms: %s" % FounderBuilds.TERMS_NAMES[terms].to_lower(), "text": FounderBuilds.describe_terms(city, terms) + " Families already at work keep the terms they came on. Click for the next."}
+		return {"title": "On what terms: %s" % FounderBuilds.TERMS_NAMES[terms].to_lower(), "text": FounderBuilds.describe_terms(city, terms) + " Families already at work keep the terms they came on. Click for the others."}
 	if tile.x >= 0 and kind == "":
 		var there: Array = [city.get_instance_id(), city.construction.day, tile, city.construction.projects.size(), FounderBuilds.get_terms(city)]
 		if told.get("site", []) != there:
@@ -306,7 +319,7 @@ func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2) -> void:
 		var option: Dictionary = (buttons[i] as Dictionary).duplicate()
 		option["rect"] = box
 		options.append(option)
-		UiKit.draw_button(canvas, box, str(buttons[i]["text"]), UiKit.PRIMARY if i == 0 else UiKit.CHOICE, {"size": 14, "centred": true, "mouse": mouse})
+		UiKit.draw_button(canvas, box, str(buttons[i]["text"]), UiKit.PRIMARY if i == 0 and not buttons[i].has("chosen") else UiKit.CHOICE, {"size": 14, "centred": true, "chosen": bool(buttons[i].get("chosen", false)), "mouse": mouse})
 		end -= wide + GAP
 	var room: float = end - x - 8.0
 	var title: String = str(said["title"])

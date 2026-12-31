@@ -21,6 +21,8 @@ func run_all() -> void:
 	test_left_alone()
 	test_draw()
 	test_hands()
+	test_strip()
+	test_no_way_there()
 	test_houses()
 	test_called_off()
 	test_handed_over()
@@ -220,6 +222,32 @@ func test_hands() -> void:
 			_check(TownLedger.get_share(city.households[0], "food") == share, "no one is paid unasked")
 	_check(worked[false] == 0 and worked[true] > 0, "paid, those at work give their spare hours: %s" % worked)
 
+# The strip: a kind picked twice stays in hand, a click that can't build says why, and the terms are chosen by name.
+func test_strip() -> void:
+	var city: City = make_town()
+	var strip: BuildStrip = BuildStrip.new()
+	strip.rect = Rect2(0, 0, 100, 100)
+	strip.is_building = true
+	strip.options = [{"rect": Rect2(0, 0, 10, 10), "kind": "farm"}, {"rect": Rect2(20, 0, 10, 10), "do": "terms", "terms": FounderBuilds.FREE}]
+	strip.click(city, Vector2(5, 5))
+	strip.click(city, Vector2(5, 5))
+	_check(strip.kind == "farm", "picked again, it stays in hand")
+	strip.click(city, Vector2(25, 5))
+	_check(FounderBuilds.get_terms(city) == FounderBuilds.FREE, "and the terms picked are the terms offered")
+	var tile: Vector2i = find_ground(city, "farm")
+	var pointed: Vector2i = tile + (city.construction.get_size("farm") - Vector2i.ONE) / 2
+	strip.click_map(city, pointed)
+	_check(city.construction.projects.size() == 1, "a click builds")
+	_check(strip.click_map(city, pointed) and city.construction.projects.size() == 1 and bool(strip.note.get("bad", false)), "and one that can't says why: %s" % strip.note)
+
+func test_no_way_there() -> void:
+	var city: City = make_town()
+	var tile: Vector2i = find_ground(city, "farm")
+	var middle: Vector2i = tile + city.construction.get_size("farm") / 2
+	city.logistics.get_site_store_route(middle)
+	city.logistics.site_cache[middle] = {"tile": Vector2i(-1, -1), "effort": INF, "route": []}
+	_check(FounderBuilds.check(city, "farm", tile)["message"] == "No one can get there from the store" and FounderBuilds.put(city, "farm", tile) == null, "nothing is ordered where no one can carry timber")
+
 func test_houses() -> void:
 	var city: City = make_town()
 	live(city, 30)
@@ -245,6 +273,7 @@ func test_said() -> void:
 	var city: City = make_town()
 	for terms: String in FounderBuilds.TERMS:
 		_check(FounderBuilds.describe_terms(city, terms) != "", "the terms are said")
+	_check(not FounderBuilds.OFFERED.has(FounderBuilds.HEAVY) and FounderBuilds.compare_terms(city).contains("first year free"), "the heavy part is no longer offered, and the others are said side by side")
 	_check(FounderBuilds.describe_cost(city, "farm").contains("4 wood"), "what a field costs is said: %s" % FounderBuilds.describe_cost(city, "farm"))
 	print("  " + FounderBuilds.describe_wants(city) + " " + FounderBuilds.describe_store(city))
 	print("  " + FounderBuilds.describe_cost(city, "farm") + " " + FounderBuilds.describe_takers(city, "farm"))

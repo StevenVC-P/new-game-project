@@ -542,7 +542,7 @@ static func act(city: City, option: Dictionary) -> void:
 		"pay":
 			FounderBuilds.set_paid(city, not bool(city.founding.get("paid", false)))
 		"terms":
-			FounderBuilds.set_terms(city, FounderBuilds.TERMS[(FounderBuilds.TERMS.find(FounderBuilds.get_terms(city)) + 1) % FounderBuilds.TERMS.size()])
+			FounderBuilds.set_terms(city, str(option["terms"]))
 		"agree_all":
 			for asked: Dictionary in get_list(city, "asks").duplicate():
 				agree(city, int(asked["household"]), asked["home"])
