@@ -614,7 +614,7 @@ func draw_asked_spots(city: City) -> void:
 		draw_rect(ground.grow(px(2.0)), COLOR_QUARREL, false, px(2.5))
 		# The neighbour's, who got what it wanted.
 		if quarrel.has("other"):
-			draw_rect(TownMapStyle.tile_rect(quarrel["other"].position, quarrel["other"].size).grow(px(2.0)), RegionMapLayer.faded(COLOR_ASKED, 0.9), false, px(2.0))
+			draw_rect(TownMapStyle.tile_rect(quarrel["other"].position, quarrel["other"].size).grow(px(2.0)), RegionMapLayer.faded(Color.WHITE, 0.85), false, px(2.0))
 	if not WhoPlans.is_planned(city):
 		return
 	var asks: Array = FoundingStakes.get_asking(city)

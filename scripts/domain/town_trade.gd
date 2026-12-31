@@ -207,7 +207,7 @@ static func describe_lot(lot: Dictionary, town: City = null) -> String:
 static func get_good_name(good: String) -> String:
 	if good == NationCoin.COIN:
 		return "coins"
-	return str(GoodsNeedBucketHelper.GOOD_DISPLAY_NAMES.get(good, good)).to_lower()
+	return GoodsNeedBucketHelper.get_good_display_name(good).to_lower()
 
 # How traders reach the town, worked out again whenever roads change.
 func get_link() -> String:

@@ -539,7 +539,12 @@ static func describe_ground(city: City, kind: String, tile: Vector2i, favourites
 		var type: String = get_built_type(kind)
 		var size: Vector2i = city.construction.get_size(type)
 		var worth: float = FamilyInitiative.get_site_reach(city, type, tile, size) if TownLand.get_reach_kind(type) != "" else city.land.get_fertility_at(tile, size) if kind == Building.BUILDING_FARM else -1.0
-		return "" if worth < 0.0 else "Good land for it." if worth >= GOOD_LAND else "Middling land for it." if worth >= POOR_LAND else "Poor land for it."
+		var land: String = "" if worth < 0.0 else "Good land for it" if worth >= GOOD_LAND else "Middling land for it" if worth >= POOR_LAND else "Poor land for it"
+		var stores: Array[Vector2i] = city.logistics.get_store_tiles()
+		var is_far: bool = not stores.is_empty() and HomeSites.nearest(Vector2(TownLogistics.center_tile(tile, size)), stores) >= EconomyBalance.STAKE_POOR
+		if land == "":
+			return "Far from the stores." if is_far else "Close to the stores."
+		return land + (", but far from the stores." if is_far else ", close to the stores.")
 	var glad: Array[String] = []
 	var against: Array[String] = []
 	for household: Household in city.households:
