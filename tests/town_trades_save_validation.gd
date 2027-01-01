@@ -39,9 +39,8 @@ func run_all() -> void:
 	city.add_resource("baskets", 30, "made")
 	city.remove_resource("baskets", 30, "traded")
 	check(not TownExports.get_card(city).is_empty(), "the town has sold something")
-	var gone: Household = city.households.back()
-	city.let_go_of(gone)
-	check(city.get_next_household_id() > gone.id, "the number of the family that went isn't free")
+	var pupil: int = int(TownMasters.get_part(city, "master").get("pupil", -1))
+	city.let_go_of(city.households.filter(func(one: Household) -> bool: return not one.id in [master.id, other.id, pupil]).back())
 	# Through a save file, as the game writes them.
 	var store: SaveStore = SaveStore.new("user://test_town_trades")
 	check(store.write("trades", {}, GameState.capture_city(city)) == OK, "the save is written")

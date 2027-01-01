@@ -63,6 +63,13 @@ The check, its marks written before it ran: worlds 544 to 555, none used before,
 2. Hungry family-days are at most one point in a hundred more.
 3. People at the end, all twelve together, are at least 95% of what they are without.
 
+What came of it: **2 and 3 hold, 1 is missed by one.**
+1. No tools at all at 2 year-ends with the rule (of 217) and 1 without (of 190). All three are the same town, Westlakeford in world 553, founded in year 5 by three families of a town the player leads. It had no tools on either side; with the rule it dwindled to one family, without it it found four tools in its second year.
+2. Hungry family-days 1.28% against 1.03%.
+3. People 2,584 against 2,572.
+
+Running out altogether is rare, so twelve worlds can't show whether the rule makes it rarer. It stays on because it mends the town it was traced in and costs nothing that could be measured: Mosswick in world 305, which ended its first year without a tool, ends it with 141 and its sixth with 291. The first six worlds were run before the rule also covered towns that barter. To be measured again with FW8's long runs.
+
 ## Not in scope yet
 
 - Clothing and household goods at market as homes' needs (the home ladder hands them out from the community store).
