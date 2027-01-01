@@ -32,7 +32,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | Coin in a town of no nation (40 matched games) | Such towns grow about 15% larger with it: too easy? | `COINS_AND_NATIONS.md` |
 | Families in large towns, houses of influence (40 matched games) | The Families page in a large town; do the houses move enough to notice? | `CITY_QUARTERS.md` |
 | The town map and the land, redrawn | Look at them, winter above all | `TOWN_MAP.md` |
-| **People, roads and great works, redrawn** (the people to the owner's pick, design 6, a little smaller); the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what?* Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
+| **People, roads and great works, redrawn** (the people to the owner's pick, design 6, a little smaller, dressed for their trade and climate); the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what, by their dress?* Look at towns in other climates Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
 | The evening before, and the menus | Play the evening and the first days; four decisions at the end of the doc | `MENU_REVIEW.md` |
 | The opening, after the first playtest | Play it again, and hear the season tunes in play | `OPENING_PLAYTEST.md` |
 | **Worlds their plates have shaped:** fire mountains raised in the land, black soil at their feet, copper and tin where the plates leave them. New games only | Settle below a smoking mountain. *Was the soil worth the danger? Could you tell from the map where trouble would come from?* | `WORLD_MAP.md`, The Third Generation |

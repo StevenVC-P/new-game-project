@@ -120,6 +120,7 @@ func rebuild() -> void:
 func advance() -> void:
 	if view.city == null or view.map_size != QuarterPlan.CHUNK:
 		return
+	walker_material.set_shader_parameter("clime", TownFolkDress.get_clime(view.climate))
 	if people.multimesh != null:
 		walker_material.set_shader_parameter("clock", view.walker_time / maxf(view.walker_cycle_seconds, 0.1))
 	var day: int = view.city.construction.day

@@ -36,6 +36,19 @@ func run() -> void:
 		await shot("%s_one" % label)
 		view.focus_on(layer_of.shown_plan.centers[0] * TownMapStyle.TILE, 2.6)
 		await shot("%s_one_near" % label)
+		if label == "river":
+			# The same people dressed for each climate (TownFolkDress).
+			var own: Dictionary = view.climate
+			var clime: int = 0
+			for climate: Array in [["temperate", 0.55], ["cold", 0.22], ["temperate", 0.72], ["arid", 0.45], ["arid", 0.8], ["tropical", 0.88]]:
+				view.climate = {"family": climate[0], "temperature": climate[1], "tree_temperature": climate[1], "moisture": 0.5}
+				view.focus_on(layer_of.shown_plan.centers[0] * TownMapStyle.TILE, 5.0)
+				# The layer takes turns with the others, so it may be some frames before it looks.
+				for _frame: int in 30:
+					await process_frame
+				await shot("people_%s" % TownFolkDress.CLIMES[clime])
+				clime += 1
+			view.climate = own
 		view.focus_on(Vector2(view.map_size.x, view.map_size.y * 0.5) * TownMapStyle.TILE, 2.0)
 		await shot("%s_edge" % label)
 		view.reset_camera()

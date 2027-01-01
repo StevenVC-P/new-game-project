@@ -3,10 +3,14 @@ extends SceneTree
 # Pictures of the people and roads of a town, for before-and-after review by eye: a saved town at four distances, by day and
 # in winter, and (where the painter has them) every kind of figure on a sheet. Prints what the walkers cost to draw.
 #   scripts/dev/godot_run.ps1 tests/visual/people_capture.gd -Windowed -ScriptArgs "<output_dir> save=<file>" -Filter PEOPLE
+# With climates=yes it takes the same town to each climate in turn instead, to see how people dress there.
 
 var main: Node2D
 var folder: String = "user://people"
 var path: String = ""
+var in_climates: bool = false
+# [family, temperature, moisture] for each of TownFolkDress.CLIMES.
+const CLIMATES: Array = [["temperate", 0.55, 0.6], ["cold", 0.22, 0.55], ["temperate", 0.72, 0.5], ["arid", 0.45, 0.25], ["arid", 0.8, 0.12], ["tropical", 0.88, 0.8]]
 
 # Everyone there can be: each of a family facing each way, then each thing carried, at its step, and work in the open.
 class Sheet extends Node2D:
@@ -39,6 +43,8 @@ func run() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("save="):
 			path = argument.trim_prefix("save=")
+		elif argument == "climates=yes":
+			in_climates = true
 		else:
 			folder = argument
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -65,6 +71,16 @@ func run() -> void:
 	await shot("whole")
 	view.look_at_homes()
 	var homes: Vector2 = view.camera_center
+	if in_climates:
+		for index: int in CLIMATES.size():
+			city.site_profile.climate = {"family": CLIMATES[index][0], "temperature": CLIMATES[index][1], "tree_temperature": CLIMATES[index][1], "moisture": CLIMATES[index][2]}
+			view.set_city(null)
+			view.set_city(city)
+			view.focus_on(homes + Vector2(0, -60), 5.0)
+			await wait(60)
+			await shot("climate_%s" % TownFolkDress.CLIMES[index])
+		quit()
+		return
 	for zoom: float in [1.5, 2.4, 3.4, 6.0]:
 		view.focus_on(homes, zoom)
 		await shot("homes_%.1f" % zoom)
