@@ -414,6 +414,9 @@ func put_seam_at_sea(lie: PackedFloat32Array, raised: PackedFloat32Array, sea: f
 			var row: PackedFloat32Array = field.slice(y * tw, (y + 1) * tw)
 			for x: int in range(tw):
 				field[y * tw + x] = row[(x + best) % tw]
+	# The edges were found before the turning, and lie under the ranges they raised.
+	for edge: Array in edges:
+		edge[0] = fposmod(float(edge[0]) - float(best) / COARSE, float(cw))
 
 # --- Running water -------------------------------------------------------------
 

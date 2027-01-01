@@ -56,10 +56,14 @@ The first growing year is kind, as before.
 | How alike the rains are with a neighbour's (1 is the same), with the far side of the world's | 0.89, 0.03 | 0.86, -0.08 | 0.87, 0.06 |
 | With last year's upwind, with last year's downwind | 0.52, 0.24 | 0.52, 0.17 | 0.52, 0.19 |
 | A dry year, in 100 years; when it was heard of upwind | 26; 57 | 26; 58 | 27; 61 |
-| Places that feel a damaging quake in sixty years | 43 of 220 | 46 of 194 | 49 of 181 |
-| Places reached by a wave; by fire or ash | 4; 35 | 5; 3 | 11; 21 |
+| Places that feel a damaging quake in sixty years | 48 of 220 | 44 of 194 | 40 of 181 |
+| Places reached by a wave; by fire or ash, at most | 11; 10 | 8; 1 | 11; 16 |
 
 Reading sixty years for a town takes 21 ms, once, when it is founded.
+
+**Where it shakes, mended the same evening.** As first merged (39778ae) the faults lay nowhere near the ranges their plates had raised: the generator turns the whole sheet to put its seam at sea, after the plates are placed, and the edges kept weren't turned with it. Now they are. Near an edge where two lands meet, the country is 3.5 to 6.4 times as mountainous as its world on eight worlds (61 to 68); before, it was no better than chance (`tests/sim/fault_fit.gd`; a test holds it). How often places shake hardly changed, only which. The ground's rows above are from after.
+
+**How soon a first town feels it.** Of 48 places the game offers for one (worlds 61 to 63 and 65 to 69), a quake, a wave, fire or ash strikes none within 3 years, 1 within 10, 8 within 30 and 16 within 60.
 
 ## Marks, written before the judged runs
 

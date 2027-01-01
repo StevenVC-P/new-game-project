@@ -171,3 +171,13 @@ func ground(world_seed: int, world: WorldMapData) -> void:
 	var veils: Array = range(1, YEARS).filter(func(year: int) -> bool: return RestlessGround.get_veil(world, year) > 0.0)
 	print("[GROUND] world %d: %d stretches of edge %s; fire mountains %d (%s)" % [world_seed, world.faults.size(), kinds, RestlessGround.get_mountains(world).size(), ", ".join(RestlessGround.get_mountains(world).slice(0, 3).map(func(mountain: Dictionary) -> String: return mountain["name"]))])
 	print("[GROUND] world %d: in %d years, of %d regions touched by %s; times in all %s; veiled years %s" % [world_seed, YEARS, world.regions.size(), touched, counts, veils])
+	# The places the game offers a first town (FirstCountry): what strikes them in their first years.
+	var offered: Array[Dictionary] = FirstCountry.suggest(world)
+	var struck: Dictionary = {3: 0, 10: 0, 30: 0, 60: 0}
+	for place: Dictionary in offered:
+		var region: WorldMapData.Region = world.get_region(int(place["region"]))
+		var coast: float = TroubledCountry.read(world, region.centroid, {}, Vector2i.ZERO)["coast"]
+		var first: int = RestlessGround.get_shocks(world, region.centroid, coast, 1, YEARS).reduce(func(least: int, shock: Dictionary) -> int: return mini(least, int(shock["year"])) if shock["kind"] != RestlessGround.TREMOR else least, YEARS + 1)
+		for years: int in struck:
+			struck[years] += 1 if first <= years else 0
+	print("[FIRST] world %d: of %d places offered a first town, struck by quake, wave, fire or ash within so many years: %s" % [world_seed, offered.size(), struck])
