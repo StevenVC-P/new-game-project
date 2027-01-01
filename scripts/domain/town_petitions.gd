@@ -837,7 +837,7 @@ static func turn_away(city: City, household: Household) -> void:
 # A family leaves the town for the region's pool; `tally` is the resource that counts it.
 static func send_on(city: City, household: Household, tally: String) -> void:
 	HouseholdMigration.release_departing_household_work(city, household, 0)
-	city.households.erase(household)
+	city.let_go_of(household)
 	city.resources[tally] = int(city.resources.get(tally, 0)) + 1
 	city.resources["regional_migrant_families"] = mini(HouseholdMigration.POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	city.update_shelter_counts()

@@ -797,7 +797,7 @@ func complete_old_couple_lifecycle(household: Household, city_index: int = 0):
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
 		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))
-	households.erase(household)
+	let_go_of(household)
 	log_household_lifecycle_event(city_index, household.id, "HouseholdRemoved", "reason=old_couple_lifecycle_complete")
 
 # A family with no one left to keep it (HouseholdMortality) ends as an old couple's does: its work
@@ -808,7 +808,7 @@ func end_household(household: Household, reason: String, city_index: int = 0):
 	cleanup_removed_household_assignments(household, city_index)
 	if house_id >= 0:
 		log_household_lifecycle_event(city_index, household.id, "HouseFreed", "house=" + str(house_id))
-	households.erase(household)
+	let_go_of(household)
 	if reason.begins_with("hardship"):
 		households_ended_by_hardship += 1
 	log_household_lifecycle_event(city_index, household.id, "HouseholdRemoved", "reason=" + reason)
@@ -2199,8 +2199,16 @@ func get_population_by_residence(residence_status: String) -> int:
 	return population
 
 # Ids must stay unique after families leave or pass on, so they never reuse households.size().
+# The newest family's number when it went. Its number isn't given again: what the town remembers of a family (petitions,
+# ties, memories) it keeps by number, and the next to come would have been taken for the one that left.
+const LAST_NUMBER: String = "last_household_id"
+
+func let_go_of(household: Household) -> void:
+	resources[LAST_NUMBER] = get_next_household_id() - 1
+	households.erase(household)
+
 func get_next_household_id() -> int:
-	var next_id: int = 0
+	var next_id: int = int(resources.get(LAST_NUMBER, -1)) + 1
 	for household: Household in households:
 		next_id = max(next_id, household.id + 1)
 	return next_id
