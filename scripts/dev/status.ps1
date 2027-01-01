@@ -47,13 +47,32 @@ if ($Sprint -and (Test-Path -LiteralPath $BoardFile)) {
 $Handoff = ""
 $HandoffFile = Join-Path $Root "docs/HANDOFF.md"
 if (Test-Path -LiteralPath $HandoffFile) {
-	$Found = Select-String -LiteralPath $HandoffFile -Pattern '\*Last updated: ([^.*]+)' | Select-Object -First 1
+	$Found = Select-String -LiteralPath $HandoffFile -Pattern '\*(?:Last updated:|Updated) ([^.*]+)' | Select-Object -First 1
 	if ($Found) { $Handoff = $Found.Matches[0].Groups[1].Value.Trim() }
+}
+
+# docs/BACKLOG.md: its counts, and the first rows nobody has taken (faults, then gaps, then measures; ideas wait).
+$Backlog = ""
+$BacklogFile = Join-Path $Root "docs/BACKLOG.md"
+if (Test-Path -LiteralPath $BacklogFile) {
+	$Rows = @(Select-String -LiteralPath $BacklogFile -Encoding UTF8 -Pattern '^\| ([FGMIO])(\d+) \| ([^|]+) \| ([^|]+)' | ForEach-Object {
+			$Groups = $_.Matches[0].Groups
+			$Title = if ($Groups[4].Value -match '\*\*(.+?)\*\*') { $Matches[1] } else { $Groups[4].Value }
+			[pscustomobject]@{ Kind = $Groups[1].Value; Id = $Groups[1].Value + $Groups[2].Value; Status = $Groups[3].Value.Trim(); Title = $Title.Trim(" ,.:?") }
+		})
+	$Counts = foreach ($Kind in @(@("F", "faults"), @("G", "gaps"), @("M", "measures"), @("I", "ideas"))) {
+		"$(@($Rows | Where-Object { $_.Kind -eq $Kind[0] }).Count) $($Kind[1])"
+	}
+	$First = @($Rows | Where-Object { $_.Status -eq "open" -and "FGM".Contains($_.Kind) } | Select-Object -First 3 | ForEach-Object {
+			$Text = if ($_.Title.Length -gt 60) { $_.Title.Substring(0, 57) + "..." } else { $_.Title }
+			"$($_.Id) $Text"
+		})
+	$Backlog = "$($Counts -join ', ') | first open: $($First -join '; ')"
 }
 
 if ($Json) {
 	[ordered]@{ root = $Root; branch = $Branch; sprint = $Sprint; lock = $Lock; uncommitted = $Dirty; ahead_of_develop = $Ahead
-		worktrees = $Worktrees; godot = $Godot; godot_limit = $Limit; last_gate = $Gate; board = $Board; handoff_updated = $Handoff } | ConvertTo-Json -Depth 5
+		worktrees = $Worktrees; godot = $Godot; godot_limit = $Limit; last_gate = $Gate; board = $Board; handoff_updated = $Handoff; backlog = $Backlog } | ConvertTo-Json -Depth 5
 	exit 0
 }
 
@@ -72,6 +91,7 @@ if ($Gate) {
 } else {
 	$Lines += "[ngg] no gate recorded in this worktree (scripts/dev/gate.ps1)"
 }
+if ($Backlog) { $Lines += "[ngg] backlog (docs/BACKLOG.md): $Backlog" }
 foreach ($Item in $Board) { $Lines += "[ngg] board $Item" }
 if ($Sprint) {
 	$Lines += "[ngg] director: /sprint-loop resume (state in docs/sprint/BOARD.md)"

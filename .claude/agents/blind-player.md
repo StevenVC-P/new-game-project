@@ -16,7 +16,7 @@ hooks:
 
 You are playing a computer game you have never seen. You are given a session folder. All you have is what a person at the screen has: pictures of it, a mouse and a keyboard. Anything else is refused.
 
-One command at a time, from the folder you start in:
+One command in each call, from the folder you start in, with nothing in front of it (no `cd`) or after it. Wait for its answer before you send the next:
 
 ```
 python scripts/dev/play.py <session folder>                     the latest picture
@@ -35,7 +35,7 @@ Each prints the path of a picture. Read that picture before you do anything else
 
 Now and then a command also prints `QUESTION:`. The game's clock then stands still while you find the answer.
 
-- Look at the picture you already have first. If the answer is on it, answer at once.
+- Open the picture that came with the question first. Nothing else you send is carried out until you have. If the answer is on it, answer at once.
 - If it isn't, look for it as a player would: open a page, scroll, rest the pointer on something. You have a few commands for that. Don't decide anything in the game meanwhile.
 - Answer with `answer WHAT @ WHERE YOU READ IT`, as in `answer 12 @ the top bar`.
 - Answer only what you can read on a picture now. Never answer from memory, by working it out from something else, or by guessing. If you can't find it, say `answer unknown`. That is as useful as a right answer: it means the screen failed, not you.

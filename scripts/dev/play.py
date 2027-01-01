@@ -18,6 +18,19 @@ def tell_question(folder: pathlib.Path, number: int) -> None:
         print("QUESTION:", waiting.read_text(encoding="utf-8"))
 
 
+def is_unopened(folder: pathlib.Path, latest: int) -> bool:
+    """Whether a question waits that the player hasn't seen: none of its pictures opened yet. Players send commands in
+    batches, and those already on their way when it came were counted as looking for the answer. Known only for the
+    blind-player agent, whose guard notes each picture it opens (blind_player_guard.py)."""
+    opened = folder.with_name(folder.name + "-judge") / "opened.txt"
+    if not opened.exists() or not (folder / f"{latest:04d}.question.txt").exists():
+        return False
+    first = latest
+    while (folder / f"{first - 1:04d}.question.txt").exists():
+        first -= 1
+    return not any(int(number) >= first for number in opened.read_text(encoding="utf-8").split())
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -32,6 +45,11 @@ def main() -> int:
         print(folder / f"{latest:04d}.png")
         tell_question(folder, latest)
         return 0
+    if sys.argv[2:] != ["quit"] and is_unopened(folder, latest):
+        print("not sent: you are asked something. Open this picture first, then look for the answer.")
+        print(folder / f"{latest:04d}.png")
+        tell_question(folder, latest)
+        return 1
     number = latest + 1
     command = " ".join(sys.argv[2:])
     (folder / "ask.txt").write_text(f"{number} {command}\n", encoding="utf-8", newline="\n")

@@ -13,9 +13,11 @@ The next session starts with no memory of this one, and it reads `CLAUDE.md`, `A
    - Update the *Updated* date.
    - **Waiting for the owner:** one table row for each thing built and not yet played: what it is, the question to answer by playing, the doc. Remove the row once they answer. A story of what was built belongs in the design doc, not here.
    - **How far each milestone is:** change the line, don't add one.
-   - **Next:** replace finished work with what is next. An unmerged branch gets one line with its worktree and what it waits for.
+   - **Next:** the order of work only; single faults and gaps live in `docs/BACKLOG.md`. Replace finished work with what is next. An unmerged branch gets one line with its worktree and what it waits for.
    - **Decisions that stand:** add the owner's answers that would otherwise be argued again.
    - **Risks and gotchas:** only project-level risks. Code gotchas belong in `.claude/rules/` for their area.
+
+   **`docs/BACKLOG.md`:** delete the rows this work finished, and add a row for every fault, gap, missing measure or idea it turned up and left. Anything the report calls "not fixed", "not built" or "not measured" needs a row.
 
 3. **Retire** superseded or finished docs to `docs/archive/` and list them in `docs/archive/README.md`. Fix links that pointed at them. A new doc gets its line in `docs/README.md`; `python scripts/dev/check_docs.py` must say `docs ok`.
 
