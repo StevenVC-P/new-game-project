@@ -33,6 +33,15 @@ func run_all() -> void:
 	CraftWays.give(city, other, CRAFT, master.id)
 	ProductLines.get_table(city, TownMasters.KEY)["bid"] = {"id": other.id, "craft": CRAFT, "town": "Highmarket", "until": city.construction.day + 40}
 	ProductLines.get_table(city, TownMasters.KEY)["last_bid"] = city.construction.day
+	# What life is like, what was sold and who has gone (TownLife, TownExports, City.let_go_of), each close to its next step.
+	check(not TownLife.get_state(city).is_empty(), "families have answers about life here")
+	TownLife.get_state(city)["homes"][str(other.id)] = [0.4, 0.3, EconomyBalance.LIFE_LEAVES_MONTHS - 1]
+	city.add_resource("baskets", 30, "made")
+	city.remove_resource("baskets", 30, "traded")
+	check(not TownExports.get_card(city).is_empty(), "the town has sold something")
+	var gone: Household = city.households.back()
+	city.let_go_of(gone)
+	check(city.get_next_household_id() > gone.id, "the number of the family that went isn't free")
 	# Through a save file, as the game writes them.
 	var store: SaveStore = SaveStore.new("user://test_town_trades")
 	check(store.write("trades", {}, GameState.capture_city(city)) == OK, "the save is written")
@@ -45,6 +54,7 @@ func run_all() -> void:
 		if state(restored) != state(city):
 			check(false, "day %d after the save, the two part: %s" % [day + 1, describe(city, restored)])
 			break
+	check(not (city.product_lines[TownExports.KEY]["last"] as Dictionary).is_empty(), "a year of sales was closed in that time")
 	check(TownMasters.get_part(city, "bid").is_empty(), "the bid was answered in that time")
 	check(not (TownMasters.get_part(city, "master").get("taught", {}) as Dictionary).is_empty(), "and the master taught")
 	print("[TRADES] master %s; ways %s" % [TownMasters.get_part(city, "master"), CraftWays.get_ways(city)])

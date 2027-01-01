@@ -1613,6 +1613,11 @@ func visit_town(id: int) -> void:
 	simulation_clock.pause()
 	world_map_view.set_active(false)
 
+# Before a save, so that a game closed while looking round a town isn't saved as one the player had stopped.
+func close_visit() -> void:
+	if town_visit != null:
+		town_visit.closed.emit()
+
 var town_visit: TownVisit = null
 var paused_before_visit: bool = true
 

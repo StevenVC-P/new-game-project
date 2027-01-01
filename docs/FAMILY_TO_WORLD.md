@@ -89,6 +89,8 @@ In three trading towns of six years (worlds 201, 242, 286, used before) every on
 3. People move by it: the grasping towns lose more families with `town_life` on than off, over all eight worlds.
 4. It doesn't decide towns by itself: the grasping towns' people, all eight together, stay within a fifth of what they are with it off.
 
+**What came of the first check** (worlds 536 to 543): three of the eight fairly led towns read as harsh, all of them towns that held everything in common and gave all of it out. The report counted what the town took and not what came back. Now what an open store gives back isn't counted as lost, and a shut one is. That change was made after seeing those worlds, so the check is run again on 562 to 569 with the same marks.
+
 **Where it is in the code.** `TownLife`, a part of the whole world (`town_life`), so a town saved before keeps its rules. Its numbers are `LIFE_*` in `EconomyBalance`, set by judgment.
 
 ### As built (FW3, 2027-01-01, `feature/places-keep-their-scars`)
