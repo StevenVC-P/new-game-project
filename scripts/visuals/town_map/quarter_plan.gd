@@ -578,7 +578,7 @@ func place_marks(index: int) -> void:
 
 # Open ground for something `half` cells each way, from `out` tiles off the middle, beginning on one side. INF: none.
 func find_spot(index: int, half: int, out: float, first: float) -> Vector2:
-	for ring: int in 8:
+	for ring: int in 16:
 		for turn: int in 16:
 			var point: Vector2 = centers[index] + Vector2.from_angle(first + TAU * turn / 16.0) * (out + ring * 0.75)
 			if is_free(point, half) and is_owned(point, index) and [Vector2.ZERO, Vector2(-half, -half) * 0.5, Vector2(half, -half) * 0.5, Vector2(-half, half) * 0.5, Vector2(half, half) * 0.5].all(func(corner: Vector2) -> bool: return can_build(point + corner, is_dense(index))):
