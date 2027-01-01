@@ -29,6 +29,8 @@ uniform sampler2D path_mask : filter_linear;
 uniform sampler2D track_mask : filter_linear, hint_default_white;
 uniform vec2 map_tiles = vec2(64.0, 44.0);
 uniform vec2 path_cells = vec2(129.0, 89.0);
+// Texels of path_mask to a tile: 2 is a texel to each route cell (the quarters), the town's own ways are drawn finer (TownFootWays).
+uniform float path_fine = 2.0;
 uniform float tile_units = 12.0;
 uniform float zoom = 1.5;
 // The site's climate (LocalCityMapGenerator / RegionalTerrain.climate_at).
@@ -310,7 +312,7 @@ void fragment() {
 	// apart, so the mask is sampled at twice the tile resolution (cell k sits at k / 2 tiles). A
 	// path cell is 1.0 and a trail 0.5, so a trail never reaches the bare-earth band. Feet have worn the
 	// earth a little below the grass: its northwest edge is in shade and its southeast edge catches the light.
-	vec2 walked = smooth_mask_sized(path_mask, q * 2.0 + 0.5, path_cells).rg;
+	vec2 walked = smooth_mask_sized(path_mask, q * path_fine + 0.5, path_cells).rg;
 	float trodden = walked.r;
 	float ragged = (fbm(p + vec2(57.0, 29.0), 0.55, 3) - 0.5) * 0.16;
 	float gravel = pebbles(p, 0.34, 0.30);
@@ -328,8 +330,8 @@ void fragment() {
 		float scuffed = smoothstep(0.50, 0.58, fbm(vec2(p.x + 9.0, p.y * 1.7 + 31.0), 0.8, 3));
 		earth *= 1.0 - 0.08 * scuffed;
 		earth = mix(earth, land, 0.55 * smoothstep(0.56, 0.62, fbm(p + vec2(133.0, 71.0), 0.7, 3)) * (1.0 - worn));
-		float upper = smooth_mask_sized(path_mask, (q - vec2(0.07, 0.09)) * 2.0 + 0.5, path_cells).r;
-		float lower = smooth_mask_sized(path_mask, (q + vec2(0.07, 0.09)) * 2.0 + 0.5, path_cells).r;
+		float upper = smooth_mask_sized(path_mask, (q - vec2(0.07, 0.09)) * path_fine + 0.5, path_cells).r;
+		float lower = smooth_mask_sized(path_mask, (q + vec2(0.07, 0.09)) * path_fine + 0.5, path_cells).r;
 		earth *= 1.0 - 0.30 * (1.0 - smoothstep(0.37, 0.43, upper + ragged));
 		earth *= 1.0 + 0.10 * (1.0 - smoothstep(0.37, 0.43, lower + ragged));
 		earth = mix(earth, earth * (gravel > 0.0 ? 1.28 : 0.62), abs(gravel) * near_by * (1.0 - 0.6 * worn));

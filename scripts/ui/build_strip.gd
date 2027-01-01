@@ -6,8 +6,11 @@ extends RefCounted
 # family that asks where to build. main.gd draws it and hands on its clicks; the rules are FoundingStakes'.
 
 const WIDTH: float = 900.0
-const HEIGHT: float = 104.0
-const HEAD: float = 52.0
+const HEIGHT: float = 122.0
+const HEAD: float = 66.0
+const BUTTON_HEIGHT: float = 42.0
+# Lines of words under the title, as many as fit over the buttons.
+const ROWS: int = 3
 # Where the families plan there is nothing to stake, only what they say.
 const HEIGHT_LISTENING: float = 58.0
 const PAD: float = 10.0
@@ -28,8 +31,11 @@ const NOTE_MSEC: int = 4000
 # The words for a stake pointed at, worked out once while nothing changes.
 var told: Dictionary = {}
 var grounds: Dictionary = {}
+# What the town lacks and what each kind costs (BuildAdvice), worked out once while nothing changes: {"key", "notes", "told", "most"}.
+var advice: Dictionary = {}
 # What was last said, and in which town: repeated while a day is being lived, when nothing on screen may look into the town.
 var last_said: Dictionary = {}
+var way_told: Dictionary = {}
 var last_city: int = 0
 # What the marks say, worked out once while nothing changes.
 var marks_said: Dictionary = {}
@@ -111,13 +117,19 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	if is_at_rest or last_said.is_empty() or last_city != city.get_instance_id():
 		last_said = speak(city, tile if is_at_rest else FoundingStakes.NOWHERE)
 		last_city = city.get_instance_id()
+		if is_at_rest:
+			keep_advice(city)
 	var said: Dictionary = last_said
 	draw_said(canvas, said, mouse)
 	var each: float = minf(128.0, (wide - PAD * 2.0 - GAP * (kinds.size() - 1)) / kinds.size())
 	for i: int in range(kinds.size()):
-		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.position.y + HEAD + 4.0, each, 38.0)
+		var box: Rect2 = Rect2(rect.position.x + PAD + i * (each + GAP), rect.position.y + HEAD + 4.0, each, BUTTON_HEIGHT)
 		options.append({"rect": box, "kind": kinds[i]})
-		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse})
+		var note_here: Dictionary = advice.get("notes", {}).get(kinds[i], {})
+		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse, "note": str(note_here.get("note", ""))})
+		# Only what the town lacks most stands out: a new town lacks nearly everything, and six buttons marked say nothing.
+		if kinds[i] == str(advice.get("most", {}).get("kind", "")) and kind != kinds[i]:
+			canvas.draw_rect(box.grow(-1.0), VisualStyle.COLOR_WARNING, false, 2.0)
 
 func draw_listening(canvas: CanvasItem, area: Rect2, city: City, mouse: Vector2, is_at_rest: bool) -> void:
 	if is_at_rest and not is_listening(city):
@@ -135,10 +147,24 @@ func draw_listening(canvas: CanvasItem, area: Rect2, city: City, mouse: Vector2,
 	UiKit.draw_panel(canvas, rect)
 	draw_said(canvas, marks_said["said"], mouse)
 
+func keep_advice(city: City) -> void:
+	var key: Array = [city.get_instance_id(), city.construction.day, FoundingStakes.get_list(city, "stakes").size(), FoundingStakes.get_list(city, "asks").size(), city.construction.plots.size(), city.construction.get_open_plots().size(), city.construction.projects.size(), city.households.size(), TownCommissions.count_open(city)]
+	if advice.get("key", []) == key:
+		return
+	advice = {"key": key, "notes": {}, "told": {}, "most": BuildAdvice.find_most_needed(city)}
+	for each: String in FoundingStakes.get_kinds(city):
+		advice["notes"][each] = BuildAdvice.read(city, each)
+
+func tell_kind(city: City) -> String:
+	if not advice["told"].has(kind):
+		advice["told"][kind] = BuildAdvice.tell(city, kind)
+	return advice["told"][kind]
+
 # {"title", "text", "face" (a household), "buttons" [{"text", "do", ...}]}
 func speak(city: City, tile: Vector2i) -> Dictionary:
 	if Time.get_ticks_msec() < int(note.get("until", 0)):
 		return note
+	keep_advice(city)
 	var stake: Dictionary = FoundingStakes.get_at(city, tile) if tile.x >= 0 else {}
 	if not stake.is_empty():
 		return {"title": "Staked for %s" % FoundingStakes.name_kind(stake["kind"]), "text": tell(city, stake) + " Click to pull it up."}
@@ -147,13 +173,25 @@ func speak(city: City, tile: Vector2i) -> Dictionary:
 		var asked: Dictionary = get_ask(city)
 		var whose: String = " %s is waiting for this." % city.get_household_label(int(asked["household"])) if not asked.is_empty() and get_ask_kind(asked) == kind else ""
 		var ground: String = tell_ground(city, tile) if checked["is_valid"] == true else ""
-		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": ((ground if ground != "" else "Click to stake it here.") + whose) if checked["is_valid"] == true else str(checked["message"]) + ".", "bad": checked["is_valid"] != true}
+		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": ((ground if ground != "" else "Click to stake it here.") + whose + " " + tell_kind(city)) if checked["is_valid"] == true else str(checked["message"]) + ".", "bad": checked["is_valid"] != true}
 	var ask: Dictionary = get_ask(city)
 	if not ask.is_empty():
 		return speak_for(city, ask)
 	if kind != "":
-		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": "Point at the ground. Esc puts it down."}
-	return {"title": "You plan this town", "text": "Pick what to stake, then click the ground. Families build on your stakes; one with none to suit it will ask you where."}
+		return {"title": "Stake a place for %s" % FoundingStakes.name_kind(kind), "text": tell_kind(city) + " Point at the ground; Esc puts it down."}
+	# A path pointed at says who wore it.
+	var way: Dictionary = tell_way(city, tile) if tile.x >= 0 else {}
+	if not way.is_empty():
+		return way
+	if not FoundingStakes.has_begun(city):
+		return {"title": "You plan this town. %s" % advice["most"]["title"], "text": "Pick what to stake, then click the ground. A stake costs nothing: a family that wants the place builds there. %s" % advice["most"]["text"]}
+	return advice["most"]
+
+func tell_way(city: City, tile: Vector2i) -> Dictionary:
+	var key: Array = [city.get_instance_id(), city.construction.day, city.logistics.routes_version, tile]
+	if way_told.get("key", []) != key:
+		way_told = {"key": key, "said": WhoWalks.tell(city, tile)}
+	return way_told["said"]
 
 # The first to ask speaks first.
 static func get_ask(city: City) -> Dictionary:
@@ -217,5 +255,5 @@ func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2) -> void:
 	canvas.draw_string(UiKit.title_font(), Vector2(x, rect.position.y + 22.0), title, HORIZONTAL_ALIGNMENT_LEFT, room, UiKit.fit_size(UiKit.title_font(), title, room, 16), UiKit.INK)
 	var ink: Color = VisualStyle.COLOR_WARNING if said.get("bad", false) else UiKit.INK
 	var rows: PackedStringArray = UiKit.wrapped(UiKit.body_font(), str(said["text"]), room, 13)
-	for i: int in range(mini(2, rows.size())):
+	for i: int in range(mini(ROWS, rows.size())):
 		canvas.draw_string(UiKit.body_font(), Vector2(x, rect.position.y + 37.0 + i * 14.0), rows[i], HORIZONTAL_ALIGNMENT_LEFT, room, 13, ink)

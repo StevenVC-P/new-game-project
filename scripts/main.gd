@@ -1887,7 +1887,7 @@ func apply_region_action(option_data: Dictionary):
 		if pending_founding_compact == "":
 			pending_founding_compact = EconomyBalance.DEFAULT_COMPACT_PRESET
 		if found_player_city_at_pending_site() and option_data.has("planner"):
-			WhoPlans.begin(cities[selected_city_index], str(option_data["planner"]))
+			WhoPlans.found(cities[selected_city_index], str(option_data["planner"]))
 	else:
 		apply_time_control_action(action)
 

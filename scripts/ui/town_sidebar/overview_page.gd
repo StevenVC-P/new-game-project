@@ -582,7 +582,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 		elif homes_building > 0:
 			lines.append("%d home%s being built." % [homes_building, " is" if homes_building == 1 else "s are"])
 		elif families_lead and HomeSites.count_room(city) > 0:
-			lines.append("Families choose their own sites on the land set aside for homes, and build when they can.")
+			lines.append("Each family builds its own, on a place you stake for a home; one with none to suit it asks you where." if WhoPlans.is_planned(city) else "Families choose their own sites on the land set aside for homes, and build when they can.")
 		elif families_lead:
 			lines.append("Suggested: set aside residential land; families choose their own sites on it.")
 			buttons.append(LAND_BUTTON)
@@ -599,7 +599,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 	if waiting > 0 and families_lead and unsheltered == 0:
 		var room: int = HomeSites.count_room(city)
 		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
-		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
+		lines.append("Stake a home for them, or their parents will ask you where." if WhoPlans.is_planned(city) else "Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
 		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
 	elif want_plot > 0 and not families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))

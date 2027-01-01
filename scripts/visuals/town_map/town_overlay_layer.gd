@@ -256,6 +256,8 @@ func refresh_walker_paths(city: City) -> void:
 	if walker_paths_version != city.logistics.routes_version:
 		walker_paths_version = city.logistics.routes_version
 		walker_paths.clear()
+		# The ways they walk on, as they will next be drawn.
+		view.ground_layer.update_ways()
 
 func walker_path(city: City, kind: String, building: Building) -> Dictionary:
 	var key: Array = [kind, building.id, building.assigned_household_id]
@@ -273,10 +275,14 @@ func walker_path(city: City, kind: String, building: Building) -> Dictionary:
 	return path
 
 func make_path(route: Array) -> Dictionary:
-	var points: PackedVector2Array = PackedVector2Array()
-	for cell: Vector2i in route:
-		points.append(TownLogistics.cell_position(cell) * TownMapStyle.TILE)
-	return make_path_from_points(points)
+	return make_path_from_points(get_way(route))
+
+# A route on the map, along the worn ways as they are drawn (TownFootWays).
+func get_way(route: Array) -> PackedVector2Array:
+	var points: PackedVector2Array = view.ground_layer.ways.along(route)
+	for i: int in points.size():
+		points[i] *= TownMapStyle.TILE
+	return points
 
 # A polyline with each point's distance from the start, for walking along it, and a sideways
 # direction at each point: at a bend, between the two segments' sideways directions, so a walker
@@ -667,10 +673,7 @@ func draw_routes(city: City) -> void:
 func draw_route(route: Array, color: Color) -> void:
 	if route.size() < 2:
 		return
-	var points: PackedVector2Array = PackedVector2Array()
-	# Routes run through tile middles and along the lines between tiles (TownLogistics cells).
-	for cell: Vector2i in route:
-		points.append(TownLogistics.cell_position(cell) * TownMapStyle.TILE)
+	var points: PackedVector2Array = get_way(route)
 	draw_polyline(points, Color(0.05, 0.05, 0.05, 0.55), px(4.0), true)
 	draw_polyline(points, color, px(2.0), true)
 	draw_circle(points[points.size() - 1], px(3.5), color)

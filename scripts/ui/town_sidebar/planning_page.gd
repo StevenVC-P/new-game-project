@@ -186,7 +186,9 @@ static func get_residential_card(city: City, tool: String) -> Dictionary:
 	var land: int = HomeSites.count_land(city)
 	var preferred: int = HomeSites.count_land(city, HomeSites.LAND_PREFERRED)
 	var muted: Array = []
-	if land == 0:
+	if land == 0 and HomeSites.is_open_ground(city):
+		muted.append("None marked, and none is needed: such a family looks over any open ground near the stores.")
+	elif land == 0:
 		muted.append("None set aside: families cannot build homes except on plots.")
 	else:
 		muted.append("%d tiles set aside%s; room for %d more homes" % [land, " (%d preferred)" % preferred if preferred > 0 else "", HomeSites.count_room(city)])

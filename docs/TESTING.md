@@ -273,6 +273,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 # Who plans the town (docs/BUILD_THE_TOWN.md): stakes, asking, the way and what it teaches; the four quarrels over ground, their
 # cards' length, and how ten world views answer each. The cards' prices and silence: tests/decision_cards_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founding_stakes_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/build_advice_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
@@ -569,4 +570,6 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/town_folk_and_roads_validation.gd`: every look a person can have is whole, every workplace has its dress and no two trades look alike, a road's track runs along its ground, joins and fades, and a great bridge has a road. `tests/visual/people_capture.gd`: people and roads near and far and in winter, a sheet of every look, and what walkers cost a frame (`save=<file>`; `climates=yes` shows the same town dressed for each climate). `tests/visual/people_dress_capture.gd`: labelled sheets of every trade and climate (no save needed). Look at the pictures after any change to how people are drawn: no test can see that they are missing.
 - `tests/local_materials_validation.gd`: woods stand in their shares, the store knows what was felled and quarried, kinds change work, wear, warmth and quakes, earth where trees are few, all of it saved, none of it with the switch off, and every kind has a look. `tests/visual/materials_capture.gd`: labelled sheets of every material, climate and tree (no save needed). In `tests/sim/divergence_check.gd`, `--environments=bare` plays the sites with the fewest woods, and a SUM line says what homes are built of.
 - `tests/trade_looks_validation.gd`: every hand workplace, workshop and specialised building has a drawing, and no two of a trade look alike.
+- `tests/sim/save_story.gd` (`--save=<copy>`): what stands in a saved town, what its player staked, what is going up and what holds it up, in lines. The first thing to read after a playtest.
+- `tests/visual/playtest_capture.gd` (`<folder> save=<copy>`, or `<folder> fresh` for a town just founded): that town as its player last saw it, and the build strip with three kinds in hand.
 - `tests/visual/town_looks_capture.gd`: a saved town near and far and in each season, sheets of every building and of each trade's three steps, and what drawing them costs (`save=<file>`, one that `tests/sim/campaign.gd --keep` made).

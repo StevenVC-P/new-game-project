@@ -110,6 +110,16 @@ The founding choice comes back once, when the town is a village. One family that
 5. **What it says is good.** Nothing, and that is meant. If a measure shows one way growing much larger than the other, that is a fault to report.
 6. **What the owner looks for in play.** Found one town each way. *Did planning it yourself take the strangeness away? Did the two towns bring you different troubles?* If the owner hands the planning over before the first winter, stakes are cut back to homes and common works. If the quarrels feel alike, they are cut to the best one on each side.
 
+## What the owner's first play changed (2027-01-01)
+
+Three months of a town they planned themselves. The paths "were cool", but "im not sure I understand the pathing all the time, and they looked a bit stilted"; the area for homes "felt placed arbitrary"; and "I didn't really understand what I needed, how much, or if I had the resources to build it". Their save, on day 90, held six stakes nobody was free to take, and nothing on screen said so.
+
+- **The strip says what the town lacks** (`BuildAdvice`). Each button has two words under its name (*3 needed*, *wood low*, *4 spare*), and the one most needed is outlined. With nothing in hand the strip names what is most needed, and whether anyone is free to do it. With a kind in hand it says why, who would take it, and the cost beside what the store has free. The figures are the side panel's own.
+- **No block of land for homes** (`WhoPlans.found`, `HomeSites.is_open_ground`). Every new town was given one, for families who plan for themselves. Where the player plans, it only limited, unseen, where families could *ask* to build. Now they look over open ground within 10 tiles of the stockpile. Land the player marks still counts, and a town handed to its families is given a block then. New games only: an older save keeps its block, and *Clear* on the Planning page takes it up.
+- **Worn paths are curves** (`TownFootWays`, `docs/TOWN_MAP.md`), and pointing at one says who walks it, where to, and why paths run where they do (`WhoWalks`).
+
+**Smoke, not a matched measure** (one year, change against the commit before it, worlds 578–595). Where the player answers what families ask (6 worlds): 33.7 people against 32.0, hungry home-days 0.39% against 1.04%. Where the player stays silent (18 worlds): 34.5 people against 35.7, hungry home-days 0.31% against 0.09%; the difference is one world, 583, and the twelve worlds run to check it came out even (0.14% and 0.13%). No town fell. The stand-in can't read the strip or the paths, so whether they help is for play to tell.
+
 ## Rules it must keep
 
 - A bare `City.new()` has none of it, and older saves and pinned towns play as before.

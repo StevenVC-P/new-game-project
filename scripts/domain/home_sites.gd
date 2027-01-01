@@ -96,10 +96,26 @@ static func count_land(city: City, level: int = -1) -> int:
 			count += 1 if land != LAND_NONE and (level < 0 or land == level) else 0
 	return count
 
-# Spots on residential land a home could stand on now.
+# Where the player plans the town there is no land set aside unless they mark some: they stake the ground itself, and a family
+# with no stake to suit it looks over any open ground near the town's heart for a spot to ask about. (A playtester on
+# 2027-01-01 took the block such a town was given for something to use, and it was neither theirs nor any use to them.)
+static func is_open_ground(city: City) -> bool:
+	return WhoPlans.is_on(city) and str(city.founding["planner"]) == WhoPlans.PLAYER and count_land(city) == 0
+
+static func is_near_heart(city: City, tile: Vector2i) -> bool:
+	return Vector2(tile).distance_to(Vector2(city.logistics.stockpile_tile)) <= EconomyBalance.PLANNED_HOMES_REACH
+
+# Spots on residential land a home could stand on now; on open ground, no more are counted than answer whether there is room.
 static func count_room(city: City) -> int:
 	var count: int = 0
 	var map_size: Vector2i = city.logistics.map_size()
+	if is_open_ground(city):
+		city.logistics.ensure_ready()
+		for tile: Vector2i in get_candidates(city, Building.BUILDING_HOUSE):
+			count += 1 if city.construction.validate(Building.BUILDING_HOUSE, tile)["is_valid"] == true else 0
+			if count >= OPEN_GROUND_COUNTED:
+				break
+		return count
 	for y in range(map_size.y):
 		for x in range(map_size.x):
 			var tile: Vector2i = Vector2i(x, y)
@@ -146,6 +162,8 @@ static func find_home_block(city: City) -> Vector2i:
 const STARTING_SIDES: Array[int] = [5, 7, 9]
 const STARTING_GAP: int = 2
 const STARTING_SPARE: int = 2
+
+const OPEN_GROUND_COUNTED: int = 24
 
 static func set_aside_starting_land(city: City) -> int:
 	city.logistics.ensure_ready()
@@ -218,7 +236,9 @@ static func choose(city: City, household: Household, home_type: String) -> Dicti
 			shortlist.append({"tile": entry["tile"], "terms": terms})
 	if shortlist.is_empty():
 		var reason: String = "no spot set aside for homes can be reached from its work"
-		if candidates.is_empty() and city.construction.get_open_plots().is_empty() and count_land(city) == 0:
+		if is_open_ground(city):
+			reason = "no open ground near the middle of town can hold one"
+		elif candidates.is_empty() and city.construction.get_open_plots().is_empty() and count_land(city) == 0:
 			reason = "no land is set aside for homes"
 		elif buildable == 0:
 			reason = "every spot set aside for homes is taken or cannot hold one"
@@ -236,12 +256,16 @@ static func get_candidates(city: City, home_type: String) -> Array[Vector2i]:
 	var tiles: Array[Vector2i] = []
 	var size: Vector2i = city.construction.get_size(home_type)
 	var map_size: Vector2i = city.logistics.map_size()
+	var is_open: bool = is_open_ground(city)
 	for y in range(map_size.y):
 		for x in range(map_size.x):
 			var tile: Vector2i = Vector2i(x, y)
 			var data: Dictionary = city.local_map[y][x]
 			if city.construction.get_open_plot_at(tile) != null:
 				tiles.append(tile)
+			elif is_open:
+				if data["type"] != "water" and data.get("occupied", false) != true and data.get("has_trees", false) != true and is_near_heart(city, tile):
+					tiles.append(tile)
 			elif int(data.get(RESIDENTIAL_KEY, LAND_NONE)) != LAND_NONE and data["type"] != "water" and data.get("occupied", false) != true and is_land(city, tile, size):
 				tiles.append(tile)
 	return tiles

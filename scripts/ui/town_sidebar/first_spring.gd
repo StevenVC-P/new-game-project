@@ -85,8 +85,8 @@ static func get_homes(city: City) -> Dictionary:
 	if out == 0:
 		return {}
 	return {"id": "first_homes", "icon": "house", "title": "Homes", "when": "before winter", "line": "%d of %d families housed" % [city.households.size() - out, city.households.size()], "tone": SP.TONE_CAUTION, "rank": 200,
-		"more": ["%s no house of %s own, and %s empty." % ["%d families have" % out if out != 1 else "1 family has", "their" if out != 1 else "its", "no house stands" if empty == 0 else "1 house stands" if empty == 1 else "%d houses stand" % empty], "Families build their own homes on the land set aside for them, once they have timber. You choose that land.", "When the last family is housed, this camp becomes a hamlet."],
-		"buttons": ([{"text": "Put homes first", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}}] if city.influence.priority != CommunityPriority.HOUSING else []) + [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}], "columns": 2}
+		"more": ["%s no house of %s own, and %s empty." % ["%d families have" % out if out != 1 else "1 family has", "their" if out != 1 else "its", "no house stands" if empty == 0 else "1 house stands" if empty == 1 else "%d houses stand" % empty], "Each builds its own, on a place you stake for a home; one with none to suit it asks you where." if WhoPlans.is_planned(city) else "Families build their own homes on the land set aside for them, once they have timber. You choose that land.", "When the last family is housed, this camp becomes a hamlet."],
+		"buttons": ([{"text": "Put homes first", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}}] if city.influence.priority != CommunityPriority.HOUSING else []) + ([] if WhoPlans.is_planned(city) else [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}]), "columns": 2}
 
 static func get_winter(city: City) -> Dictionary:
 	var left: int = WINTER_FIRST_DAY - city.get_day_of_year()
