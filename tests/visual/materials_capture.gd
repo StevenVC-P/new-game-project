@@ -49,7 +49,7 @@ class Sheet extends Node2D:
 					var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
 					for index: int in 24:
 						var wood: String = woods[index / 6 % 2]
-						var season: int = 1 if index < 12 else (2 if index < 18 or clime > 1 else 3)
+						var season: int = TownNaturePainter.season_of(1 if index < 12 else (2 if index < 18 or clime > 1 else 3), {"temperature": [0.55, 0.3, 0.72, 0.5, 0.8, 0.85][clime], "family": family})
 						TownNaturePainter.add_tree(batch, wood, TownNaturePainter.style_of(wood, style), Vector2(9.0 + index * 9.0, y + 18.5 + index % 3), lerpf(style["radius"].x, style["radius"].y, 0.5) * TownMapStyle.TREE_SCALE * 0.9, 0.07 + 0.04 * index, season)
 					batch.flush(self)
 
