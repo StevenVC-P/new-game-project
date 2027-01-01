@@ -13,6 +13,8 @@ param(
 	[string]$ProjectRoot = "",
 	# Visual captures need a real window (tests/visual/*_capture.gd): drops --headless.
 	[switch]$Windowed,
+	# Windowed runs open off screen and muted, since the owner is using this PC; -Shown puts them on screen with sound.
+	[switch]$Shown,
 	[switch]$Json
 )
 
@@ -49,6 +51,7 @@ $Log = Join-Path $LogDir "godot.log"
 
 $GodotArgs = @()
 if (-not $Windowed) { $GodotArgs += "--headless" }
+elseif (-not $Shown) { $GodotArgs += @("--audio-driver", "Dummy", "--position", "-8000,100") }
 $GodotArgs += @("--path", "`"$ProjectRoot`"", "--script", $ResPath)
 if ($ScriptArgs -ne "") { $GodotArgs += @("--", $ScriptArgs) }
 
