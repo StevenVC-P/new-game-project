@@ -386,6 +386,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 				(by_id[id] as Household).market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
+	FamilyMarket.fade_prices(city, priced)
 	hold_community_wood(city, ordered)
 
 # The wood each family bought today, for the community's sale after it.
