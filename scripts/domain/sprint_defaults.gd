@@ -30,6 +30,8 @@ const ALL: Array[String] = [
 	YearTale.SWITCH,
 	# Help to a family that lacked it is relief, not favour, and is held against it for a year only.
 	TownSocial.FAIR_RELIEF,
+	# Wood and stone are of the kinds the land gives, and walls can be of earth (docs/LOCAL_MATERIALS.md).
+	LocalMaterials.SWITCH,
 ]
 
 static func is_on(city: Object, name: String) -> bool:

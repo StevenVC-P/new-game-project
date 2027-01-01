@@ -177,7 +177,7 @@ func test_families_build_it_through_the_pipeline() -> void:
 	var acts: int = siter.civic_acts
 	_check(project.requested_by == ConstructionProject.REQUESTED_BY_TOWN and project.requester_household_id == siter.id and project.funded_by == ConstructionProject.FUNDED_BY_TOWN_STORES, "requested by the town, the siting family named, paid from the stores")
 	_check(project.commission_id == int(record["id"]) and project.site_note == str(record["note"]) and project.tile == record["site"], "and it carries its commission and the siting family's reasons")
-	_check(project.materials_needed == EconomyBalance.get_build_cost(STOREHOUSE, str(record["material"])) and project.work_required == EconomyBalance.get_build_work_days(STOREHOUSE, str(record["material"])), "at the existing cost and work")
+	_check(project.materials_needed == EconomyBalance.get_build_cost(STOREHOUSE, str(record["material"])) and is_equal_approx(project.work_required, EconomyBalance.get_build_work_days(STOREHOUSE, str(record["material"])) * LocalMaterials.get_factor(EconomyBalance.KIND_WORK, project.material, project.wood_kind, project.stone_kind)), "at the existing cost and work")
 	_check(ConstructionDisplayHelper.get_requester_text(city, project).contains("sited by " + city.get_household_label(siter.id)), "the site's card says who asked and who sited it: %s" % ConstructionDisplayHelper.get_requester_text(city, project))
 	var built: int = ConstructionTest.run_until_built(city, project, 300)
 	_check(built > 0, "families build it")

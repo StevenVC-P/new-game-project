@@ -13,6 +13,10 @@ const THATCH: String = "thatch"
 const SHINGLE: String = "shingle"
 const TILE: String = "tile"
 const SLATE: String = "slate"
+# Palm leaf, grass on birch bark, and the flat roof of dry country (BuildingLook).
+const PALM: String = "palm"
+const TURF: String = "turf"
+const FLAT: String = "flat"
 
 # What a roof of this colour is laid with: profiles name their roofs by colour (BuildingVisuals).
 static func get_roofing(roof: Color) -> String:
@@ -121,6 +125,25 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 		return
 	var dark: PackedVector2Array = PackedVector2Array()
 	var light: PackedVector2Array = PackedVector2Array()
+	if roofing == PALM:
+		# Fronds laid in courses, each hanging over the one below.
+		var courses: int = maxi(2, roundi(tall / [2.2, 1.6, 1.3][lod]))
+		for row: int in courses:
+			for index: int in maxi(4, int(long / [1.6, 0.9, 0.62][lod])):
+				var u: float = clampf((index + luck(index + row * 60, 1, seed_value)) / maxf(4.0, int(long / [1.6, 0.9, 0.62][lod])), 0.0, 1.0)
+				var v: float = float(row) / courses
+				(light if (index + row) % 3 == 0 else dark).append_array([a.lerp(b, u).lerp(d.lerp(e, u), v), a.lerp(b, clampf(u + 0.015, 0.0, 1.0)).lerp(d.lerp(e, clampf(u + 0.015, 0.0, 1.0)), minf(1.04, v + (0.8 + 0.5 * luck(index + row * 60, 2, seed_value)) / courses))])
+		strokes(c, dark, Color(color.darkened(0.45), 0.7), 0.3)
+		strokes(c, light, Color(color.lightened(0.3), 0.75), 0.3)
+		return
+	if roofing == TURF:
+		# Grass standing on it, and hanging a little over the eave.
+		for index: int in clampi(int(long * tall * [0.25, 0.6, 1.0][lod]), 6, 120):
+			var root: Vector2 = a.lerp(b, luck(index, 1, seed_value)).lerp(d.lerp(e, luck(index, 1, seed_value)), 0.06 + 0.94 * luck(index, 2, seed_value))
+			(light if index % 3 == 0 else dark).append_array([root, root + Vector2((luck(index, 3, seed_value) - 0.4) * 0.5, -0.5 - 0.45 * luck(index, 4, seed_value))])
+		strokes(c, dark, Color(color.darkened(0.35), 0.75), 0.28)
+		strokes(c, light, Color(color.lightened(0.3), 0.8), 0.28)
+		return
 	if roofing == THATCH:
 		# Straw, combed from the ridge to the eave and ragged where it ends.
 		for index: int in clampi(int(long * tall * [0.2, 0.55, 0.9][lod]), 6, 110):
@@ -133,7 +156,7 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 		strokes(c, dark, Color(color.darkened(0.38), 0.6), 0.26)
 		strokes(c, light, Color(color.lightened(0.35), 0.7), 0.26)
 		return
-	var course: float = {SHINGLE: 1.05, TILE: 0.85, SLATE: 0.95}[roofing] * [1.7, 1.15, 1.0][lod]
+	var course: float = {SHINGLE: 1.05, TILE: 0.85, SLATE: 0.95}.get(roofing, 1.0) * [1.7, 1.15, 1.0][lod]
 	var rows: int = maxi(2, roundi(tall / course))
 	for row: int in range(1, rows):
 		dark.append(a.lerp(d, float(row) / rows))
@@ -141,7 +164,7 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 	strokes(c, dark, Color(color.darkened(0.42), 0.55), 0.26)
 	if lod < 1:
 		return
-	var wide: float = {SHINGLE: 1.5, TILE: 0.95, SLATE: 1.25}[roofing]
+	var wide: float = {SHINGLE: 1.5, TILE: 0.95, SLATE: 1.25}.get(roofing, 1.2)
 	var across: int = maxi(3, roundi(long / wide))
 	var joints: PackedVector2Array = PackedVector2Array()
 	var worn: PackedVector2Array = PackedVector2Array()
@@ -170,44 +193,154 @@ static func slope(c: CanvasItem, a: Vector2, b: Vector2, e: Vector2, d: Vector2,
 	if lod >= 2:
 		strokes(c, joints, Color(color.darkened(0.42), 0.45), 0.2)
 
-# A wall toward the viewer: posts and rails in timber, courses in stone or brick.
-static func face(c: CanvasItem, r: Rect2, color: Color, material: String, state: Dictionary) -> void:
+# A wall toward the viewer, put up as its building is (BuildingLook): a frame filled in, whole logs, canes, rubble, cut stone, brick or
+# smooth earth.
+static func face(c: CanvasItem, r: Rect2, color: Color, build: String, state: Dictionary) -> void:
 	RegionMapLayer.draw_convex(c, quad(r), color.darkened(0.06))
-	if int(state.get("lod", 0)) < 1 or r.size.y < 0.8:
+	var lod: int = int(state.get("lod", 0))
+	if lod < 1 or r.size.y < 0.8:
+		# From far off only what carries: the lines of the logs.
+		if build == BuildingLook.LOGS and r.size.y >= 2.0:
+			strokes(c, PackedVector2Array([Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)]), Color(color.darkened(0.5), 0.6), 0.5)
 		return
+	var seed_value: int = get_seed(state)
 	var lines: PackedVector2Array = PackedVector2Array()
-	if material == "timber":
-		var bays: int = maxi(2, roundi(r.size.x / 3.0))
-		for post: int in bays + 1:
-			var x: float = r.position.x + r.size.x * post / bays
-			lines.append_array([Vector2(x, r.position.y), Vector2(x, r.end.y)])
-		if r.size.y > 2.6:
-			lines.append_array([Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)])
-		strokes(c, lines, Color(TownMapStyle.COLOR_TIMBER_DARK, 0.75), 0.34)
-	else:
-		var course: float = 0.55 if material == "brick" else 0.85
-		var rows: int = maxi(2, roundi(r.size.y / course))
-		for row: int in range(1, rows):
-			lines.append_array([Vector2(r.position.x, r.position.y + r.size.y * row / rows), Vector2(r.end.x, r.position.y + r.size.y * row / rows)])
-		if int(state.get("lod", 0)) >= 2:
-			var across: int = maxi(3, roundi(r.size.x / (course * 1.9)))
+	match build:
+		BuildingLook.FRAME:
+			var bays: int = maxi(2, roundi(r.size.x / 3.0))
+			for post: int in bays + 1:
+				var x: float = r.position.x + r.size.x * post / bays
+				lines.append_array([Vector2(x, r.position.y), Vector2(x, r.end.y)])
+			if r.size.y > 2.6:
+				lines.append_array([Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)])
+			if r.size.y > 3.6:
+				# Braces at the corners.
+				var bay: float = r.size.x / bays
+				lines.append_array([Vector2(r.position.x, r.get_center().y), Vector2(r.position.x + bay, r.position.y), Vector2(r.end.x, r.get_center().y), Vector2(r.end.x - bay, r.position.y)])
+			strokes(c, lines, Color(BuildingLook.get_timbers(state), 0.85), 0.4)
+		BuildingLook.LOGS:
+			var logs: int = maxi(3, roundi(r.size.y / 1.05))
+			var thick: float = r.size.y / logs
+			var lights: PackedVector2Array = PackedVector2Array()
+			for row: int in logs:
+				var y: float = r.position.y + thick * row
+				var out: float = 0.5 if row % 2 == 0 else 0.15
+				lines.append_array([Vector2(r.position.x - out, y + thick), Vector2(r.end.x + out, y + thick)])
+				lights.append_array([Vector2(r.position.x, y + thick * 0.32), Vector2(r.end.x, y + thick * 0.32)])
+				# The notched ends stand out past the corners.
+				for x: float in [r.position.x - out, r.end.x + out]:
+					shape(c, ring(Vector2(x, y + thick * 0.5), Vector2.ONE * thick * 0.44, 7), color.lightened(0.16), 0.2)
+			strokes(c, lights, Color(color.lightened(0.24), 0.8), thick * 0.3)
+			strokes(c, lines, Color(color.darkened(0.55), 0.85), 0.3)
+		BuildingLook.CANES:
+			for cane: int in maxi(4, int(r.size.x / (0.95 if lod == 1 else 0.62))):
+				var x: float = r.position.x + (cane + 0.5) * (0.95 if lod == 1 else 0.62)
+				lines.append_array([Vector2(x, r.position.y), Vector2(x, r.end.y)])
+			strokes(c, lines, Color(color.darkened(0.42), 0.6), 0.22)
+			strokes(c, PackedVector2Array([Vector2(r.position.x, r.position.y + r.size.y * 0.36), Vector2(r.end.x, r.position.y + r.size.y * 0.36), Vector2(r.position.x, r.position.y + r.size.y * 0.76), Vector2(r.end.x, r.position.y + r.size.y * 0.76)]), Color(color.darkened(0.55), 0.9), 0.36)
+		BuildingLook.EARTH:
+			# Beaten smooth by hand: damp at the foot, patched where it has been mended.
+			c.draw_rect(Rect2(Vector2(r.position.x, r.end.y - minf(0.9, r.size.y * 0.25)), Vector2(r.size.x, minf(0.9, r.size.y * 0.25))), Color(color.darkened(0.35), 0.4))
+			for patch: int in int(r.size.x / 5.0):
+				var at: Vector2 = r.position + r.size * Vector2(0.1 + 0.8 * luck(patch, 41, seed_value), 0.3 + 0.4 * luck(patch, 42, seed_value))
+				RegionMapLayer.draw_blob(c, at, Vector2(1.1, 0.55), Color(color.lightened(0.14) if patch % 2 == 0 else color.darkened(0.12), 0.7), 8)
+			for crack: int in int(r.size.x / 4.0):
+				var at: Vector2 = r.position + r.size * Vector2(luck(crack, 43, seed_value), 0.25 + 0.3 * luck(crack, 44, seed_value))
+				lines.append_array([at, at + Vector2(0.25, 0.7), at + Vector2(0.25, 0.7), at + Vector2(0.05, 1.2)])
+			strokes(c, lines, Color(color.darkened(0.45), 0.4), 0.18)
+		BuildingLook.RUBBLE:
+			# No two stones of one size or quite one colour.
+			var rows: int = maxi(2, roundi(r.size.y / 1.15))
+			var deep: float = r.size.y / rows
+			var pale: PackedVector2Array = PackedVector2Array()
+			var dark: PackedVector2Array = PackedVector2Array()
 			for row: int in rows:
-				for index: int in across:
-					var x: float = r.position.x + r.size.x * (index + 0.5 * float(row % 2) + 0.2) / across
+				var x: float = r.position.x - deep * 0.6 * luck(row, 45, seed_value)
+				var index: int = 0
+				while x < r.end.x:
+					var wide: float = deep * (1.05 + 1.0 * luck(row * 50 + index, 46, seed_value))
+					var tone: float = luck(row * 50 + index, 47, seed_value)
+					var from: Vector2 = Vector2(maxf(x, r.position.x) + 0.12, r.position.y + deep * (row + 0.5))
+					var to: Vector2 = Vector2(minf(x + wide, r.end.x) - 0.12, from.y)
+					if to.x > from.x and (tone < 0.3 or tone > 0.64):
+						(dark if tone < 0.3 else pale).append_array([from, to])
+					x += wide
 					if x < r.end.x:
-						lines.append_array([Vector2(x, r.position.y + r.size.y * row / rows), Vector2(x, r.position.y + r.size.y * (row + 1) / rows)])
-		strokes(c, lines, Color(color.darkened(0.45), 0.4), 0.2)
+						lines.append_array([Vector2(x, r.position.y + deep * row), Vector2(x + 0.12 * (tone - 0.5), r.position.y + deep * (row + 1))])
+					index += 1
+				if row > 0:
+					var mid: float = r.position.x + r.size.x * (0.3 + 0.4 * luck(row, 48, seed_value))
+					var sag: float = (luck(row, 49, seed_value) - 0.5) * 0.35
+					lines.append_array([Vector2(r.position.x, r.position.y + deep * row), Vector2(mid, r.position.y + deep * row + sag), Vector2(mid, r.position.y + deep * row + sag), Vector2(r.end.x, r.position.y + deep * row)])
+			strokes(c, pale, Color(color.lightened(0.24), 0.75), deep * 0.8)
+			strokes(c, dark, Color(color.darkened(0.22), 0.75), deep * 0.8)
+			strokes(c, lines, Color(color.darkened(0.55), 0.65), 0.24)
+		_:
+			var course: float = 0.55 if build == BuildingLook.BRICK else 1.0
+			var rows: int = maxi(2, roundi(r.size.y / course))
+			for row: int in range(1, rows):
+				lines.append_array([Vector2(r.position.x, r.position.y + r.size.y * row / rows), Vector2(r.end.x, r.position.y + r.size.y * row / rows)])
+			if lod >= 2:
+				var across: int = maxi(3, roundi(r.size.x / (course * 1.9)))
+				for row: int in rows:
+					for index: int in across:
+						var x: float = r.position.x + r.size.x * (index + 0.5 * float(row % 2) + 0.2) / across
+						if x < r.end.x:
+							lines.append_array([Vector2(x, r.position.y + r.size.y * row / rows), Vector2(x, r.position.y + r.size.y * (row + 1) / rows)])
+			strokes(c, lines, Color(color.darkened(0.45), 0.4), 0.2)
+			if build == BuildingLook.ASHLAR:
+				# Long and short stones up the corners.
+				var quoins: PackedVector2Array = PackedVector2Array()
+				for row: int in rows:
+					var long: float = 1.3 if row % 2 == 0 else 0.8
+					var y: float = r.position.y + r.size.y * (row + 0.5) / rows
+					quoins.append_array([Vector2(r.position.x, y), Vector2(r.position.x + long, y), Vector2(r.end.x - long, y), Vector2(r.end.x, y)])
+				strokes(c, quoins, Color(color.lightened(0.3), 0.9), r.size.y / rows * 0.78)
 	# The eave's shade.
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x, minf(0.8, r.size.y * 0.25))), Color(INK, 0.28))
 
+# A flat roof behind its parapet, the ends of its beams showing in the wall below.
+static func terrace(c: CanvasItem, plan: Rect2, height: float, roof: Color, wall: Color, state: Dictionary, is_open: bool) -> void:
+	var width: float = get_width(state)
+	var lip: float = 0.0 if is_open else 1.0
+	var deck: Rect2 = Rect2(plan.position - Vector2(0.0, height + lip), plan.size)
+	if not is_open:
+		var brow: Rect2 = Rect2(Vector2(plan.position.x, deck.end.y), Vector2(plan.size.x, lip))
+		RegionMapLayer.draw_convex(c, quad(brow), wall.darkened(0.02))
+	shape(c, quad(deck), wall.lightened(0.14) if not is_open else roof.darkened(0.12), width)
+	if not is_open:
+		var bed: Rect2 = deck.grow(-0.75)
+		RegionMapLayer.draw_convex(c, quad(bed), roof)
+		# The far and the west parapet throw their shade on it.
+		c.draw_rect(Rect2(bed.position, Vector2(bed.size.x, 0.7)), Color(INK, 0.3))
+		c.draw_rect(Rect2(bed.position, Vector2(0.5, bed.size.y)), Color(INK, 0.2))
+		outline(c, quad(bed), width * 0.6, Color(INK, 0.6))
+		outline(c, quad(Rect2(Vector2(plan.position.x, deck.end.y), Vector2(plan.size.x, height + lip))), width)
+	var marks: PackedVector2Array = PackedVector2Array()
+	if int(state.get("lod", 0)) >= 1:
+		for beam: int in maxi(2, int(plan.size.x / 2.6)):
+			var x: float = plan.position.x + plan.size.x * (beam + 0.5) / maxi(2, int(plan.size.x / 2.6))
+			marks.append_array([Vector2(x - 0.28, deck.end.y + lip + 0.35), Vector2(x + 0.28, deck.end.y + lip + 0.35)])
+		strokes(c, marks, BuildingLook.get_timbers(state), 0.55)
+		if is_open:
+			# Brush laid over poles.
+			var poles: PackedVector2Array = PackedVector2Array()
+			for pole: int in maxi(4, int(deck.size.x / 1.2)):
+				var x: float = deck.position.x + deck.size.x * (pole + 0.5) / maxi(4, int(deck.size.x / 1.2))
+				poles.append_array([Vector2(x, deck.position.y + 0.2), Vector2(x + 0.2, deck.end.y - 0.2)])
+			strokes(c, poles, Color(roof.darkened(0.45), 0.6), 0.3)
+
 # A building on a ground plan. options: "height" of its walls, "rise" of its roof, "front" true when a gable faces the
-# viewer, "door" and "windows" (shares along its front), "open" for a shed without a front wall, "over" for its eaves.
+# viewer, "door" and "windows" (shares along its front), "open" for a shed without a front wall, "over" for its eaves, "lift" for the
+# posts it stands on.
 static func raise(c: CanvasItem, plan: Rect2, roof: Color, wall: Color, state: Dictionary, options: Dictionary = {}) -> void:
 	var height: float = float(options.get("height", 3.4))
 	var rise: float = float(options.get("rise", 2.2))
 	var over: float = float(options.get("over", 0.7))
 	var roofing: String = str(options.get("roofing", state.get("roofing", THATCH)))
-	var material: String = str(state.get("material", "timber"))
+	var build: String = str(state.get("build", BuildingLook.get_build(str(state.get("material", "timber")), str(state.get("wood", "")))))
+	var lift: float = float(options.get("lift", 0.0))
+	height += lift
 	var width: float = get_width(state)
 	var top: float = plan.position.y - height
 	var eave: float = plan.end.y - height
@@ -224,14 +357,23 @@ static func raise(c: CanvasItem, plan: Rect2, roof: Color, wall: Color, state: D
 			posts.append_array([Vector2(lerpf(left + 0.3, right - 0.3, post / 3.0), eave), Vector2(lerpf(left + 0.3, right - 0.3, post / 3.0), plan.end.y)])
 		strokes(c, posts, TownMapStyle.COLOR_TIMBER, 0.7)
 	else:
-		face(c, front, wall, material, state)
-	if bool(options.get("front", false)):
+		face(c, Rect2(front.position, Vector2(front.size.x, height - lift)), wall, build, state)
+		if lift > 0.0:
+			RegionMapLayer.draw_convex(c, quad(Rect2(Vector2(left, plan.end.y - lift), Vector2(plan.size.x, lift))), Color(0.13, 0.10, 0.07, 0.72))
+			var stilts: PackedVector2Array = PackedVector2Array()
+			for post: int in 5:
+				var x: float = lerpf(left + 0.3, right - 0.3, post / 4.0)
+				stilts.append_array([Vector2(x, plan.end.y - lift), Vector2(x, plan.end.y + 0.2)])
+			strokes(c, stilts, BuildingLook.get_wood(state), 0.6)
+	if roofing == FLAT:
+		terrace(c, plan, height, roof, wall, state, bool(options.get("open", false)))
+	elif bool(options.get("front", false)):
 		var middle: float = plan.get_center().x
 		var back_ridge: Vector2 = Vector2(middle, top - rise)
 		var near_ridge: Vector2 = Vector2(middle, eave - rise + over * 0.4)
 		RegionMapLayer.draw_convex(c, PackedVector2Array([Vector2(left, eave), Vector2(middle, eave - rise), Vector2(right, eave)]), wall.darkened(0.02))
-		if int(state.get("lod", 0)) >= 1 and material == "timber":
-			strokes(c, PackedVector2Array([Vector2(left, eave), Vector2(right, eave), Vector2(middle, eave), Vector2(middle, eave - rise)]), Color(TownMapStyle.COLOR_TIMBER_DARK, 0.75), 0.34)
+		if int(state.get("lod", 0)) >= 1 and build in [BuildingLook.FRAME, BuildingLook.LOGS, BuildingLook.CANES]:
+			strokes(c, PackedVector2Array([Vector2(left, eave), Vector2(right, eave), Vector2(middle, eave), Vector2(middle, eave - rise)]), Color(BuildingLook.get_timbers(state), 0.8), 0.36)
 		outline(c, quad(front), width)
 		var drop: float = over * rise / (plan.size.x * 0.5)
 		var west: PackedVector2Array = PackedVector2Array([back_ridge, near_ridge, Vector2(left - over, eave + drop), Vector2(left - over, top + drop)])
@@ -260,21 +402,26 @@ static func raise(c: CanvasItem, plan: Rect2, roof: Color, wall: Color, state: D
 	var lod: int = int(state.get("lod", 0))
 	if options.has("door") and float(options["door"]) >= 0.0:
 		var wide: float = float(options.get("door_width", 1.7))
-		var tall: float = minf(height * 0.82, wide * 1.9)
-		var door: Rect2 = Rect2(Vector2(left + plan.size.x * float(options["door"]) - wide * 0.5, plan.end.y - tall), Vector2(wide, tall))
+		var tall: float = minf((height - lift) * 0.82, wide * 1.9)
+		var door: Rect2 = Rect2(Vector2(left + plan.size.x * float(options["door"]) - wide * 0.5, plan.end.y - lift - tall), Vector2(wide, tall))
 		RegionMapLayer.draw_convex(c, quad(door), options.get("door_color", TownMapStyle.COLOR_DOOR))
 		if lod >= 1:
 			outline(c, quad(door), width * 0.8)
+		if lift > 0.0:
+			# The ladder up to it.
+			var foot: Vector2 = Vector2(door.get_center().x, plan.end.y + lift * 0.7)
+			strokes(c, PackedVector2Array([foot + Vector2(-0.7, 0), Vector2(foot.x - 0.5, door.end.y), foot + Vector2(0.7, 0), Vector2(foot.x + 0.5, door.end.y), foot + Vector2(-0.65, -lift * 0.5), foot + Vector2(0.65, -lift * 0.5), foot + Vector2(-0.6, -lift), foot + Vector2(0.6, -lift)]), BuildingLook.get_wood(state).lightened(0.15), 0.38)
 	if lod >= 1:
 		for share: float in options.get("windows", []):
-			var size: Vector2 = Vector2(1.3, minf(1.3, height * 0.4))
+			var size: Vector2 = Vector2(1.3, minf(1.3, height * 0.4)) * (0.72 if build == BuildingLook.EARTH else 1.0)
 			var pane: Rect2 = Rect2(Vector2(left + plan.size.x * share - size.x * 0.5, eave + height * 0.24), size)
 			RegionMapLayer.draw_convex(c, quad(pane), options.get("light", TownMapStyle.COLOR_WINDOW))
 			outline(c, quad(pane), width * 0.7)
 
 # A chimney standing on a roof; `s` across.
 static func chimney(c: CanvasItem, foot: Vector2, s: float, tall: float, brick: bool, lit: bool, state: Dictionary) -> void:
-	var color: Color = TownMapStyle.COLOR_BRICK if brick else RegionMapStyle.COLOR_STONE
+	# Of brick under a fine roof, unless the town builds of a stone that says where it is.
+	var color: Color = TownMapStyle.COLOR_BRICK if brick and str(state.get("build", "")) not in [BuildingLook.RUBBLE, BuildingLook.ASHLAR] else BuildingLook.get_stone(state).darkened(0.08)
 	var body: Rect2 = Rect2(foot - Vector2(s * 0.5, tall), Vector2(s, tall))
 	RegionMapLayer.draw_convex(c, PackedVector2Array([Vector2(body.end.x, body.position.y + tall * 0.3), body.end + Vector2(tall * 0.5, tall * 0.1), body.end + Vector2(tall * 0.4, tall * 0.35), Vector2(body.position.x, body.end.y)]), RegionMapStyle.COLOR_SHADOW)
 	shape(c, quad(body), color.darkened(0.05), get_width(state))

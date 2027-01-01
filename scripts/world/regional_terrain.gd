@@ -606,6 +606,7 @@ func climate_at(tile: Vector2i) -> Dictionary:
 	}
 	if world.generation >= WorldMaker.LIVING:
 		climate["ores"] = OreCountry.get_near(world, wrap_tile(tile))
+	climate["rock"] = LocalMaterials.get_rock_of(climate, wrap_tile(tile))
 	return climate
 
 # Rows of tile dictionaries (RegionMapGenerator's format) for a window of the planet; row y,

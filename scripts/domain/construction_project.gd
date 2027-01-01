@@ -47,6 +47,9 @@ var materials_delivered: Dictionary = {}
 var funded: Dictionary = {}
 # What the building will be built of (EconomyBalance, Building materials; sprint S4).
 var material: String = EconomyBalance.MATERIAL_TIMBER
+# The kind of wood and stone (LocalMaterials.settle).
+var wood_kind: String = ""
+var stone_kind: String = ""
 # Family-days spent carrying toward the next unit of each material, carried between days.
 var haul_progress: float = 0.0
 var work_required: float = 1.0

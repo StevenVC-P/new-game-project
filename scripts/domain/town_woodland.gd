@@ -273,6 +273,7 @@ func cut_from(tile: Vector2i, amount: int, spares: bool = false) -> int:
 	var data: Dictionary = tile_data(tile)
 	var timber: int = get_timber(data)
 	var cut: int = mini(amount, timber)
+	LocalMaterials.note_felled(city, tile, cut)
 	data["timber"] = timber - cut
 	if timber - cut <= 0 and spares and not marked.has(tile):
 		data[CommonWoods.STOOL] = true

@@ -80,6 +80,11 @@ var peak_land_yield: float = 0.0
 # What it is built of (EconomyBalance, Building materials; sprint S4): timber, stone or dressed stone.
 # Older saves' buildings are timber.
 var material: String = EconomyBalanceScript.MATERIAL_TIMBER
+# The very wood it is framed in and the stone of its walls (LocalMaterials); empty for what was built before.
+var wood_kind: String = ""
+var stone_kind: String = ""
+# How long it goes between repairs for its kind and its weather (LocalMaterials.finish).
+var wear_factor: float = 1.0
 # Who paid for its materials, {good: {payer id: amount}} (TownLedger; sprint S6). Empty for
 # everything built before: that was paid from the common store.
 var funded: Dictionary = {}
@@ -188,7 +193,7 @@ func get_maintenance_interval() -> int:
 	# Stone lasts longer between repairs.
 	if EconomyBalanceScript.is_stone_material(material):
 		interval = int(round(float(interval) * EconomyBalanceScript.STONE_UPKEEP_FACTOR))
-	return interval
+	return interval if wear_factor == 1.0 else maxi(1, int(round(float(interval) * wear_factor)))
 
 func is_stone() -> bool:
 	return EconomyBalanceScript.is_stone_material(material)
