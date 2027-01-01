@@ -80,6 +80,8 @@ const SACKING: Color = Color(0.80, 0.72, 0.52)
 const INK: Color = Color(0.17, 0.12, 0.09, 1.0)
 const SHADE: float = 0.20
 
+# On trial: 0 for the figures in the game, 1 to 6 for the designs the owner is choosing from (TownFolkDesigns).
+static var design: int = 0
 static var meshes: Dictionary = {}
 static var corners: PackedInt32Array = PackedInt32Array()
 
@@ -95,7 +97,7 @@ static func get_look(who: int, facing: int, step: int, gear: int, luck: int, win
 
 # The look's [points, colours], standing at the origin.
 static func get_figure(look: int, tunic: Color) -> Array:
-	return TownFolkPainter.new().make(look, tunic)
+	return (TownFolkPainter.new() if design == 0 else load("res://scripts/visuals/town_map/town_folk_designs.gd").new()).make(look, tunic)
 
 # The same as a mesh, made once and kept, so a walker costs a frame one short command: building the crowd's shape anew for every frame took
 # 1.2 ms for ninety people.
