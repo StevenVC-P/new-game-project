@@ -188,11 +188,13 @@ func collect_tile_features(x: int, y: int) -> void:
 			var position: Vector2 = origin + Vector2(hash01(h.x, h.y, 101), hash01(h.x, h.y, 102)) * unit
 			if not is_cleared_at(position):
 				add_item(strip_details, DETAIL_SHRUB, position, 0.9 + hash01(h.x, h.y, 103) * 0.5, hash01(h.x, h.y, 104))
-		if fertile_at(x, y):
-			for k in range(3):
-				var position: Vector2 = origin + Vector2(hash01(h.x, h.y, 110 + k), hash01(h.x, h.y, 120 + k)) * unit
+		# A patch here and there: one on every tile reads as noise.
+		if fertile_at(x, y) and hash01(h.x, h.y, 108) < 0.16:
+			var patch: Vector2 = origin + Vector2(hash01(h.x, h.y, 106), hash01(h.x, h.y, 107)) * unit
+			for k in range(5):
+				var position: Vector2 = patch + Vector2(hash01(h.x, h.y, 110 + k) - 0.5, hash01(h.x, h.y, 120 + k) - 0.5) * Vector2(5.0, 3.4)
 				if not is_cleared_at(position):
-					add_item(strip_details, DETAIL_FLOWER, position, 0.32, hash01(h.x, h.y, 130 + k))
+					add_item(strip_details, DETAIL_FLOWER, position, 0.28, hash01(h.x, h.y, 130))
 
 # Peaks stand on a random share of mountain tiles, sized by how deep in the range the tile
 # lies: big summits inside, small peaks along the edge, and lit rock showing between them.
