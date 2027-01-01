@@ -34,6 +34,8 @@ const CITY: Array[String] = [
 	"founding",
 	# What families were promised for their work (Bargains): empty where the player asked for none.
 	"bargains",
+	# Its weather, robbers and ground (Perils): empty in a town not founded in the game, and in older games.
+	"perils",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note"]

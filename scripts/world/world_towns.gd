@@ -165,6 +165,9 @@ static func follow_lived(state: Dictionary, id: int, year: int) -> void:
 
 # The year's crop against a fair one: the whole people's weather, the region's own, and what its crown says of the year.
 static func get_harvest(world: WorldMapData, state: Dictionary, crown: int, region: int, year: int) -> float:
+	# One weather for the player's towns and everyone else's, in games begun with it.
+	if bool((state["facts"] as Dictionary).get(WorldWeather.SHARED, false)):
+		return WorldWeather.get_crop(world, world.get_region(region).centroid, year) * get_climate(world, region, year)
 	var wide: float = float(posmod(hash([world.world_seed, WorldPeoples.get_of_region(world, region), year, "weather"]), 1000)) / 999.0
 	var near: float = float(posmod(hash([world.world_seed, region, year, "weather here"]), 1000)) / 999.0
 	var crop: float = (1.0 + EconomyBalance.WORLD_WEATHER * (wide + near - 1.0)) * get_climate(world, region, year)

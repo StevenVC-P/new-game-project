@@ -93,6 +93,9 @@ static func remember(city: City, household: Household, won: bool, fate: String, 
 
 # One adult dies for good.
 static func kill(city: City, household: Household, grown_child: bool, how: String) -> void:
+	# The last of a family may have died of another wound the same day.
+	if not city.households.has(household):
+		return
 	if grown_child and household.adult_children > 0:
 		household.adult_children -= 1
 	else:

@@ -172,6 +172,13 @@ static func describe(world: WorldMapData, region: WorldMapData.Region) -> Dictio
 		bad.append("No crown stands behind you here." if region.owner_kingdom_id < 0 else "%s rules here: a town of yours belongs to it." % world.get_kingdom(region.owner_kingdom_id).name)
 
 	var conditions: Array = [["Climate", region.climate], ["Land", region.landscape]]
+	var older: bool = world.has_meta(WorldWeather.OLDER)
+	var ground: String = RestlessGround.describe(world, region.centroid) if not older else ""
+	if ground != "":
+		conditions.append(["Ground", ground])
+	var law: Dictionary = TroubledCountry.read(world, region.centroid, {}, Vector2i.ZERO)
+	if not older and float(law["lawless"]) >= EconomyBalance.ROB_LAWLESS and not (law["law"] as Array).is_empty():
+		conditions.append(["Robbers", "Likely: %s" % str(law["law"][0])])
 	var kingdom: WorldMapData.Kingdom = world.get_kingdom(region.owner_kingdom_id)
 	if kingdom != null:
 		conditions.append(["Allegiance", "To %s, in its coin" % kingdom.name])

@@ -408,7 +408,7 @@ static func get_attention_parts(city: City, cards: Array[Dictionary]) -> Array:
 	parts.append(add_warnings.bind(city, cards))
 	parts.append(add_leavers.bind(city, cards))
 	parts.append(add_notices.bind(city, cards))
-	for cards_from: Callable in [TownCharter.get_cards, TownLaws.get_cards, CommonCall.get_cards, WagonTrain.get_cards, CommonWoods.get_cards, LandWays.get_cards, LandCompanies.get_cards, TownMonuments.get_cards, TownWeather.get_cards, TownMood.get_cards, TownTenure.get_cards, Inheritance.get_cards, FamilyDebts.get_cards, GreatFamilies.get_cards]:
+	for cards_from: Callable in [TownCharter.get_cards, TownLaws.get_cards, CommonCall.get_cards, WagonTrain.get_cards, CommonWoods.get_cards, LandWays.get_cards, LandCompanies.get_cards, TownMonuments.get_cards, TownWeather.get_cards, TownShocks.get_cards, Perils.get_cards, TownMood.get_cards, TownTenure.get_cards, Inheritance.get_cards, FamilyDebts.get_cards, GreatFamilies.get_cards]:
 		parts.append(add_calls.bind(city, cards, cards_from))
 	parts.append(add_homes_wanted.bind(city, cards))
 	parts.append(add_food_ahead.bind(city, cards, pressure))

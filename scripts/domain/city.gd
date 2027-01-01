@@ -129,6 +129,8 @@ var common_woods: Dictionary = {}
 var founding_company: Dictionary = {}
 # The season's weather and the one to come (TownWeather): empty while it is off.
 var weather: Dictionary = {}
+# What threatens the town and why (Perils): its weather, its robbers and the ground it stands on. Empty in games begun before it.
+var perils: Dictionary = {}
 # How the families stand toward their leaders, and what they ask (TownMood): empty while it is off.
 var mood: Dictionary = {}
 # Who owns the workshops, and the town's way of holding them (TownTenure): empty while it is off.
@@ -1197,7 +1199,7 @@ func open_day() -> Array:
 	consume_food()
 	refresh_operating_building_counts()
 	# The weather by today's date (the founding day would otherwise count as a winter's day).
-	return [construction.advance_day, TownWeather.advance_day.bind(self), TownFuel.burn.bind(self)]
+	return [construction.advance_day, TownWeather.advance_day.bind(self), Perils.advance_day.bind(self), TownFuel.burn.bind(self)]
 
 func look_at_homes() -> Array:
 	return FamilyDevelopment.get_parts(self, [] as Array[ConstructionProject]) if construction.day % FamilyDevelopment.INTERVAL_DAYS == 0 else []

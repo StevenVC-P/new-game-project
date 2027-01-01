@@ -22,6 +22,11 @@ const LAND: Array[String] = ["soil", "landholding", "rooted", "cautious", "thrif
 # The longest start that fits counts. No second name: the first is enough, and the event isn't named again.
 const KINDS: Dictionary = {
 	"fire_": [7.0, "fire", KIN, "the year of the fire", "the year it burned again"],
+	"quake_": [8.5, "fire", KIN, "the year the ground shook", "the year it shook again"],
+	"wave_": [9.0, "flood", FAITH, "the year of the great wave", "the year of another great wave"],
+	"eruption_": [9.0, "fire", FAITH, "the year of the burning mountain", "the year the mountain burned again"],
+	"ash_": [7.0, "fire", FAITH, "the year of the ash", "the year the ash came back"],
+	"wildfire_": [5.5, "fire", LAND, "the year the woods burned", "the year the woods burned again"],
 	"fever_": [7.5, "fever", FAITH, "the year of the fever", "the year the fever came back"],
 	"held_": [9.0, "battle", WAR, "the year the town held", "the year it held again"],
 	"rose_": [9.0, "battle", WAR, "the year the town rose", "the year it rose again"],
@@ -78,6 +83,7 @@ const KINDS: Dictionary = {
 const WEATHER: Dictionary = {
 	TownWeather.DROUGHT: [6.0, "drought", FAITH, "the dry year", "the second dry year"],
 	TownWeather.WET_SUMMER: [6.0, "flood", FAITH, "the drowned year", "the second drowned year"],
+	TownWeather.FLOOD: [6.0, "flood", LAND, "the year the river rose", "the year the river rose again"],
 	TownWeather.STORMS: [5.5, "flood", FAITH, "the year of the storms", "the year the storms came back"],
 	TownWeather.HARD_WINTER: [6.0, "snow", FAITH, "the hard winter", "the other hard winter"],
 	TownWeather.LATE_FROST: [5.0, "snow", LAND, "the year of the late frost", ""],
