@@ -28,6 +28,7 @@ const START_WIDTH: float = 440.0
 const LIST_HEIGHT: float = 260.0
 const BACKDROP_IN_GAME: Color = Color(0.0, 0.0, 0.0, 0.55)
 const TELLING_SIZE: Vector2 = Vector2(760.0, 620.0)
+const BOOK_SIZE: Vector2 = Vector2(980.0, 640.0)
 
 var store: SaveStore
 # Offered as the name of a new save.
@@ -124,9 +125,26 @@ func show_pause() -> void:
 	add_button("Quit game", quit_requested.emit)
 	add_note("Leaving or quitting saves to the autosave first. Playing a start again founds on the same world, site and day with the same families.")
 
-# The realm's story (RealmTelling.tell), to scroll through; `back` is where it was opened from.
+# The realm's story (RealmTelling.tell), a book to leaf through (TellingBook); `back` is where it was opened from.
 func show_telling(back: Callable) -> void:
-	show_parts(telling if not telling.is_empty() else [{"heading": "Your story so far", "lines": ["There is nothing to tell yet."]}], back)
+	if telling.is_empty():
+		show_parts([{"heading": "Your story so far", "lines": ["There is nothing to tell yet."]}], back)
+		return
+	open_page(BACKDROP_IN_GAME if in_game else VisualStyle.COLOR_UI_BACKGROUND, back)
+	var room: Vector2 = get_viewport_rect().size
+	var book: TellingBook = TellingBook.new()
+	book.setup(telling, Vector2(minf(BOOK_SIZE.x, room.x - 80.0), clampf(room.y - 130.0, 320.0, BOOK_SIZE.y)))
+	content.add_child(book)
+	var row: HBoxContainer = add_row()
+	var earlier: Button = add_button("Turn back", book.turn.bind(-1), row)
+	add_button("Close the book", back, row)
+	var later: Button = add_button("Turn the page", book.turn.bind(1), row)
+	var follow: Callable = func() -> void:
+		earlier.disabled = not book.can_turn(-1)
+		later.disabled = not book.can_turn(1)
+	book.turned.connect(follow)
+	follow.call()
+	(row.get_child(1) as Button if later.disabled else later).grab_focus()
 
 func show_credits(back: Callable) -> void:
 	show_parts(Credits.tell(), back)
