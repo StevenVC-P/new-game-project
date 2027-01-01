@@ -43,6 +43,8 @@ func run() -> void:
 			folder = argument
 	DirAccess.make_dir_recursive_absolute(folder)
 	DisplayServer.window_set_size(Vector2i(1600, 1000))
+	# As app.gd sets it in the game.
+	root.msaa_2d = Viewport.MSAA_4X
 	var state: Dictionary = SaveStore.new().read_state(path)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.use_authored_world = bool(state.get("authored_world", false))
