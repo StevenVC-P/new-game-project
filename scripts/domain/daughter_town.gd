@@ -204,6 +204,7 @@ static func make_town(parent: City, town_name: String, tile: Vector2, seed_value
 	town.compact = parent.compact.duplicate()
 	town.release = parent.release
 	TownWeather.carry_on(parent, town)
+	Perils.carry_on(parent, town)
 	if WholeWorld.is_on(parent):
 		WholeWorld.turn_on(town)
 	else:

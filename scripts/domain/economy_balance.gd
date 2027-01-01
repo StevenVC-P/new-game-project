@@ -105,13 +105,15 @@ const WEATHER_FAILED_SUMMER: Dictionary = {"drought": 60, "wet_summer": 40}
 const WEATHER_ORDINARY_SUMMER: Dictionary = {"drought": 5, "wet_summer": 5, "kind_summer": 39}
 # What fields and gardens bring in, against a fair season.
 const WEATHER_CROPS: Dictionary = {
-	"late_frost": 0.6, "early_spring": 1.24, "drought": 0.5, "wet_summer": 0.7, "kind_summer": 1.25, "storms": 0.65, "golden_autumn": 1.15,
+	"flood": 0.9, "late_frost": 0.6, "early_spring": 1.24, "drought": 0.5, "wet_summer": 0.7, "kind_summer": 1.25, "storms": 0.65, "golden_autumn": 1.15,
 }
 # A field within this many tiles of running water loses this part of what a drought takes elsewhere, and keeps this
 # part of what a wet summer leaves elsewhere.
 const WEATHER_WATER_REACH: int = 2
 const WEATHER_WATER_SPARES: float = 0.4
 const WEATHER_WATER_DROWNS: float = 0.75
+# A flood is on the fields by the water, and hardly on the others.
+const WEATHER_FLOOD_DROWNS: float = 0.6
 # Climate moisture (0 to 1) under which a wet summer is a blessing, and over which a drought does little.
 const WEATHER_DRY_LAND: float = 0.35
 const WEATHER_WET_LAND: float = 0.75
@@ -3436,3 +3438,149 @@ const MARK_MOVE_FREE: float = 5.0
 const MARK_MOVE_PAID: float = 14.0
 const MARK_MOVE_FOOD: int = 10
 const MARK_TRUST: float = 0.3
+
+# --- Perils (TroubledCountry, Perils; docs/PERILS.md) ---
+# How lawless a country is, 0 to 1: a crown's own land, land two crowns dispute, land nobody holds; and what adds to it.
+const PERIL_LAW: Dictionary = {"crown": 0.1, "contested": 0.6, "unclaimed": 0.5, "border": 0.2, "lonely": 0.15, "hides": 0.15}
+# A watch post kept in the town takes this part of the lawlessness round it away.
+const PERIL_WATCH: float = 0.15
+# The years' runs (-1 to 1): how long a wave of like years is, and how much of a year it settles.
+const PERIL_WAVE_YEARS: Vector2 = Vector2(6.0, 13.0)
+const PERIL_WAVE: float = 0.5
+# Where a run becomes a season out of the ordinary. The rain's bounds move with how wet the land is.
+const PERIL_RAIN_AT: float = 0.62
+const PERIL_LAND_TELLS: float = 0.8
+const PERIL_KIND_RAIN: float = 0.2
+const PERIL_COLD_AT: float = 0.5
+const PERIL_WARM_SPARES: float = 0.8
+const PERIL_FROST_AT: float = 0.6
+const PERIL_FLOOD_AT: float = 0.7
+const PERIL_STORMS_AT: float = 0.5
+const PERIL_COAST_STORMS: float = 0.4
+const PERIL_KIND_AT: float = 0.35
+# In a drought, the odds in 100 that wooded country burns.
+const PERIL_SPARK: int = 35
+# What each season adds to the country's hunger, or takes from it, and what a fire adds. It is never under 0 or over the most.
+const PERIL_WANT: Dictionary = {"drought": 0.6, "wet_summer": 0.45, "storms": 0.4, "late_frost": 0.3, "flood": 0.4, "hard_winter": 0.35, "fair": -0.1, "kind_summer": -0.45, "golden_autumn": -0.25, "early_spring": -0.2, "mild_winter": -0.15}
+const PERIL_FIRE_WANT: float = 0.15
+const PERIL_WANT_MOST: float = 2.0
+# The fewest a band holds together with, and the most.
+const PERIL_BAND_LEAST: int = 3
+const PERIL_BAND_MOST: int = 14
+# How long a band is heard of before it moves on anyone, and before it comes once it has chosen.
+const PERIL_HEARD_DAYS: int = 30
+# How much of a town's stores can be got at, by the way to it.
+const PERIL_WAY: Dictionary = {"crossroads": 1.0, "road": 0.8, "river": 0.6}
+const PERIL_NO_WAY: float = 0.4
+
+# The world's moving weather (WorldWeather). Spells born each year, how far they reach and go in a year (world units: a market town
+# is within 260), what is left of one at each year of its age, and at each range it crosses (relief over SPELL_RANGE).
+const SPELLS_BORN: Dictionary = {"rain": 6, "cold": 4, "wind": 3}
+const SPELL_REACH: Vector2 = Vector2(550.0, 1250.0)
+const SPELL_PACE: Vector2 = Vector2(350.0, 800.0)
+const SPELL_AGES: Array[float] = [0.75, 1.0, 0.8, 0.5]
+const SPELL_RANGE: float = 0.4
+const SPELL_CROSSES: float = 0.75
+# A place's own luck beside the spells, and how far apart two places must be to have a luck of their own.
+const SPELL_OWN: float = 0.45
+const SPELL_OWN_SIDE: float = 300.0
+# How strong a spell must promise to be for word of it to go round.
+const SPELL_HEARD: float = 0.4
+# Years between turnings, and how hard one dries wet country and wets dry.
+const TURNING_YEARS: Vector2i = Vector2i(9, 15)
+const TURNING: float = 1.6
+
+# --- The plates (RestlessGround) ---
+# How long a stretch of edge is, the years it holds at a full pace, and how hard each kind lets go.
+const FAULT_LONG: float = 260.0
+const FAULT_YEARS: Vector2 = Vector2(40.0, 160.0)
+const FAULT_KINDS: Dictionary = {"collides": 1.0, "under_land": 1.3, "arc": 1.2, "slides": 0.9, "rift": 0.6, "ridge": 0.3}
+# How far a shock of strength 1 is felt, what is only a tremor and what does harm, and how long before the ground mutters.
+const QUAKE_REACH: float = 170.0
+const TREMOR_FELT: float = 0.15
+const QUAKE_FELT: float = 0.6
+const TREMOR_BEFORE: int = 3
+# How strong a shock under the sea must be to send a wave, and how far it goes.
+const WAVE_FROM: float = 1.8
+const WAVE_REACH: float = 800.0
+# The part of the stretches with a fire mountain, how far from the edge it stands, how many stand alone, and how near one another.
+const FIRE_MOUNTAINS: Dictionary = {"under_land": 0.4, "arc": 0.6, "rift": 0.25}
+const FIRE_FROM_EDGE: float = 260.0
+const FIRE_ALONE: int = 3
+const FIRE_APART: float = 200.0
+const FIRE_YEARS: Vector2 = Vector2(60.0, 400.0)
+const ERUPTION_NEAR: float = 140.0
+const ASH_REACH: float = 450.0
+const ASH_FELT: float = 0.3
+# How much a great eruption chills the next year everywhere.
+const VEIL: float = 0.45
+# What each adds to the country's hunger for each step it is felt.
+const PERIL_SHOCKS: Dictionary = {"tremor": 0.0, "quake": 0.25, "wave": 0.3, "eruption": 0.35, "ash": 0.3}
+# How many years of the world are read off for a town when it is founded, and again as often as those run out.
+const PERIL_YEARS: int = 60
+# In 100, that a band which lives off a town comes for its stores in a month.
+const PERIL_COMES: int = 30
+# The days after a raid before another comes.
+const PERIL_RESTS: int = 180
+
+# --- Robbery as a trade (Robbery). Pay is in honest livings: 1 is what a fair year gives ---
+# How much grain, got at each year by one robber, is a living (about what one eats); the most livings one can carry off; what a beating costs, and the law
+# where it is whole; and how much each guard counts against a robber.
+const ROB_LIVING: float = 400.0
+const ROB_CARRIES: float = 4.0
+const ROB_BEATEN: float = 0.8
+const ROB_LAW_TAKES: float = 1.0
+const ROB_GUARD_TELLS: float = 1.5
+# What the country's hunger (0 to 2), all the towns near by failing, and a war take from an honest living, and the least it is worth.
+const ROB_WANT: float = 0.45
+const ROB_FAILING: float = 0.2
+const ROB_WAR: float = 0.25
+const ROB_HONEST_LEAST: float = 0.1
+# Hungry folk rather than outlaws where hunger has taken this much of it; and how lawless a country is worth saying so.
+const ROB_HUNGRY: float = 0.25
+const ROB_LAWLESS: float = 0.4
+# Who would rob for a living more than the honest one: round one town, and for each other near by. The most one place holds.
+const ROB_FOLK: Vector2 = Vector2(8.0, 5.0)
+const ROB_MOST: int = 30
+# The part of the difference that comes, or leaves, each month.
+const ROB_COME: float = 0.4
+const ROB_LEAVE: float = 0.4
+# Another town as a robber sees it: grain to be got at for each of its people, more in a port; its guard by tier; a capital's.
+const ROB_HEAD: float = 5.0
+const ROB_PORT: float = 1.4
+const ROB_GUARDS: Dictionary = {1: 3, 2: 14, 3: 60, 4: 150}
+const ROB_CAPITAL: float = 1.5
+# Under this much of an honest living the player is told that times are hard. How many lines of its log a played game keeps.
+const ROB_HARD_TIMES: float = 0.75
+const PERIL_LOG_KEPT: int = 60
+# Guards under this many are tried, to tell the player what would put robbers off.
+const ROB_GUARD_SOUGHT: int = 16
+
+# --- What the ground does to a town (TownShocks). Each for a shock of strength 1; they run to 3 ---
+# The part of the buildings harmed, what a workplace loses of its upkeep, and the part of the stores spoiled.
+const SHOCK_BREAKS: Dictionary = {"quake": 0.14, "wave": 0.1, "eruption": 0.1}
+const SHOCK_WEAR: int = 60
+const SHOCK_SPOILS: Dictionary = {"quake": 0.03, "wave": 0.1, "eruption": 0.05}
+# Whether someone in a harmed home is hurt, and badly.
+const SHOCK_HURTS: float = 0.2
+const SHOCK_SEVERE: float = 0.15
+# Ash: what it costs the season's crops, the least it leaves, and what it gives the fields after, for how many seasons.
+const ASH_SMOTHERS: float = 0.2
+const ASH_SMOTHERS_MOST: float = 0.5
+const ASH_FEEDS: float = 0.1
+const ASH_FEEDS_SEASONS: int = 8
+# How far a wildfire runs, in tiles.
+const WILDFIRE_REACH: int = 6
+# Wood to mend each broken workplace and home, and the days the town may still decide it, and that it is news.
+const SHOCK_MEND_WORK: int = 6
+const SHOCK_MEND_HOME: int = 4
+const SHOCK_ANSWER_DAYS: int = 60
+const SHOCK_CARD_DAYS: int = 20
+
+# --- Far towns and crowns under the world's weather (WorldWeather) ---
+# What weather costs a fair year, on the scale of WorldWeather.get_crop; the part of a crown's towns that must fail, or do well, for
+# the nation to call it a bad year or a good one; and how near the middle the rain must be to do well.
+const CROP_FAIR: float = 0.33
+const CROWN_FAILS: float = 0.5
+const CROWN_KIND: float = 0.7
+const CROWN_KIND_RAIN: float = 0.3

@@ -90,6 +90,9 @@ func advance_day() -> void:
 		if today >= raid_day:
 			resolve_raid()
 		return
+	# Where robbers weigh the town against its neighbours (Perils), they send the bands.
+	if Perils.is_felt(city):
+		return
 	if today < EconomyBalance.BANDITS_FROM_DAY or today % EconomyBalance.BANDIT_ROLL_INTERVAL_DAYS != 0 or city.get_season_index() == SEASON_WINTER:
 		return
 	var rng: RandomNumberGenerator = make_rng(today)
@@ -99,6 +102,17 @@ func advance_day() -> void:
 		if TownBattle.is_on(city):
 			raid_kind = choose_kind(today)
 			raid_strength = mini(raid_strength, get_most_raiders())
+
+# A band of Perils sets out for the town: false when it must wait, for one already on the road or nobody to come to.
+func send_band(men: int, kind: String) -> bool:
+	if not has_map() or is_band_coming() or city.households.is_empty():
+		return false
+	raid_day = city.construction.day + EconomyBalance.BANDIT_WARNING_DAYS
+	raid_strength = clampi(men, 1, EconomyBalance.BANDIT_MAX_STRENGTH)
+	if TownBattle.is_on(city):
+		raid_strength = mini(men, get_most_raiders())
+		raid_kind = kind
+	return true
 
 func make_rng(today: int) -> RandomNumberGenerator:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -304,7 +318,7 @@ func add_report(report: Dictionary) -> void:
 
 # Takes this share of the raided goods, leaving RAID_FOOD_KEPT_DAYS of food, and no more in all than `carry`
 # (-1: no limit). Returns {good: amount}.
-func take_loot(share: float, carry: int = -1) -> Dictionary:
+func take_loot(share: float, carry: int = -1, cause: String = "raided") -> Dictionary:
 	var taken: Dictionary = {}
 	var total: int = 0
 	for good: String in RAIDED_GOODS:
@@ -321,7 +335,7 @@ func take_loot(share: float, carry: int = -1) -> Dictionary:
 		if int(taken[good]) <= 0:
 			taken.erase(good)
 			continue
-		TownLedger.lose(city, good, int(taken[good]), "raided")
+		TownLedger.lose(city, good, int(taken[good]), cause)
 	return taken
 
 static func list_loot(taken: Dictionary) -> String:
@@ -352,6 +366,8 @@ func get_notices() -> Array[String]:
 		pass
 	elif get_watch_posts_kept() > 0:
 		lines.append("Watch kept: %d post%s" % [get_watch_posts_kept(), "" if get_watch_posts_kept() == 1 else "s"])
+	if Perils.is_felt(city) and city.construction.day >= Calendar.DAYS_PER_YEAR / 2:
+		lines.append_array(Perils.describe_risk(city).slice(0, 2))
 	if FightingTradition.get_id(city) != "":
 		lines.append("Home of %s" % EconomyBalance.WAR_TRADITIONS[FightingTradition.get_id(city)]["name"])
 	if last_raid_text != "":

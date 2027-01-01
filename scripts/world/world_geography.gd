@@ -45,6 +45,9 @@ var noise_base: int
 # What kind of world this one is; see choose_character.
 var character: Dictionary = {}
 var plates: Array[Plate] = []
+# Every coarse cell a plate's edge runs through: [x, y, plate, other, closing, sliding, whether each is land]. What still moves there
+# is RestlessGround's; nothing here reads it.
+var edges: Array = []
 # Where the lands gather.
 var cradles: Array[Vector2] = []
 
@@ -256,6 +259,8 @@ func raise_plates() -> void:
 			lie /= weight
 			var across: Vector2 = Vector2(wrapped(there.at.x - here.at.x, cw), there.at.y - here.at.y).normalized()
 			var closing: float = (here.drift - there.drift).dot(across)
+			if in_from_edge < 1.0:
+				edges.append([x, y, first, second, closing, absf((here.drift - there.drift).cross(across)), here.is_land, there.is_land])
 			var gap: float = gaps[i]
 			var raised: float = 0.0
 			if closing > 0.0:

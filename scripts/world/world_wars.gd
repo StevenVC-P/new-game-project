@@ -98,6 +98,8 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 	state["nations"] = {}
 	for kingdom: WorldMapData.Kingdom in world.kingdoms:
 		state["nations"][kingdom.id] = NationCoin.describe(world.world_seed, kingdom)
+		if bool(facts.get(WorldWeather.SHARED, false)):
+			WorldWeather.give_harvests(world, state["nations"][kingdom.id], until)
 	for year in range(from, until):
 		state["threats"] = {}
 		state["foes"] = {}
@@ -121,6 +123,8 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 # What the player's towns had done before a year, as one number: a history is gone on from only while its past is the same.
 static func hash_facts(facts: Dictionary, year: int) -> int:
 	var past: Array[String] = []
+	if bool(facts.get(WorldWeather.SHARED, false)):
+		past.append(WorldWeather.SHARED)
 	for part: String in ["fates", "help", "plans", "pacts", "grudges", TradeWake.DEALT, FarLand.FELLED, WorldAges.TAUGHT]:
 		var known: Dictionary = facts.get(part, {})
 		for key: String in known:

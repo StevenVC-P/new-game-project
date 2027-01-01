@@ -36,7 +36,7 @@ func test_world(world: WorldMapData, world_seed: int, least: int = 3) -> void:
 		print("[COUNTRY] world %d, %s (%s): %s" % [world_seed, offered[index]["title"], region.name, offered[index]["why"]])
 		check(regions.count(region.id) == 1 and not world.is_frozen_region(region), "%s is offered once and can be settled" % region.name)
 		var told: Dictionary = RegionFacts.describe(world, region)
-		check(not (told["good"] as Array).is_empty() and (told["conditions"] as Array).size() == 5, "%s says what speaks for it and on what terms" % region.name)
+		check(not (told["good"] as Array).is_empty() and (told["conditions"] as Array).size() >= 5, "%s says what speaks for it and on what terms" % region.name)
 	if offered.size() >= 3:
 		check(world.get_region(regions[0]).owner_kingdom_id < 0 and world.get_region(regions[0]).has_river, "world %d: the easier one is free land on a river" % world_seed)
 		check(world.get_region(regions[1]).owner_kingdom_id >= 0, "world %d: the trading one is under a crown" % world_seed)

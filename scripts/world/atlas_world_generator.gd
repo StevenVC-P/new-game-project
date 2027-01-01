@@ -79,6 +79,7 @@ func generate(world_seed: int) -> WorldMapData:
 	timings["finish_world"] = (Time.get_ticks_usec() - before) / 1000
 	add_lakes(world)
 	add_landmarks(world)
+	world.faults = RestlessGround.gather(geography.edges, Vector2i(geography.cw, geography.ch), world.world_size)
 	return world
 
 # How long each step took, in ms.
