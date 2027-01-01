@@ -25,6 +25,8 @@ const RECORDED_MARGIN: float = 0.6
 var recorded_zoom: float = -1.0
 var recorded_area: Rect2 = Rect2()
 signal return_requested
+# Look round the town that is picked out on the map (main.visit_town).
+signal visit_requested(settlement_id: int)
 # The top bar's Menu button: save, load, quit (scripts/app.gd).
 signal menu_requested
 
@@ -499,6 +501,8 @@ func apply_hud_action(action: String) -> void:
 			label_layer.visible = show_labels
 		"toggle_legend":
 			panel.show_legend = not panel.show_legend
+		"visit_town":
+			visit_requested.emit(selected_settlement_id)
 		"enter_region":
 			request_region_entry(selected_region_id)
 		"return":

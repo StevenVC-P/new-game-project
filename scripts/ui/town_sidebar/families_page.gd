@@ -486,6 +486,7 @@ static func get_sections(city: City, household: Household) -> Array:
 		{"id": "beliefs", "title": "Beliefs and temper", "lines": pick(social, ["Temperament: ", "Convictions: ", "Way of life: ", "Changed: "]) + get_belief_lines(city, household)},
 		{"id": "neighbours", "title": "Among neighbours", "lines": pick(social, ["Among neighbours: ", "Ties: ", "Lately: ", "Inspired "]) + get_fight_lines(city, household)},
 		{"id": "stores", "title": "What it holds and shares", "lines": get_store_lines(city, household)},
+		{"id": "decisions", "title": "What it decided before", "lines": get_decision_lines(city, household)},
 		{"id": "history", "title": "Family and history", "lines": get_history_lines(city, household) + pick(social, ["Remembers: "])},
 	]
 	return sections.filter(func(section: Dictionary) -> bool: return not (section["lines"] as Array).is_empty())
@@ -574,6 +575,17 @@ static func get_store_lines(city: City, household: Household) -> Array:
 	if household.humbled_months > 0:
 		lines.append("Humbled: it had to take from the common stores")
 	lines.append_array(WinterOptions.get_home_lines(city, household))
+	return lines
+
+# Newest first, without the one the page opens with.
+static func get_decision_lines(city: City, household: Household) -> Array:
+	var lines: Array = []
+	for index: int in range(household.decision_log.size() - 1, -1, -1):
+		var made: Array = household.decision_log[index]
+		if str(made[1]) == household.initiative_note:
+			continue
+		var read: Dictionary = read_note(made[1])
+		lines.append("%s: %s%s." % [SettlementStage.format_day(city, int(made[0])), read["did"], ", mostly because " + str(read["reasons"][0]) if not (read["reasons"] as Array).is_empty() else ""])
 	return lines
 
 static func get_history_lines(city: City, household: Household) -> Array:

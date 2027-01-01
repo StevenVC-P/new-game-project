@@ -38,19 +38,14 @@ Four scenes, about two minutes, before a player's first morning: send a founder 
 
 The decision was sound and its explanation misleading. A gatherer's camp is the hand-work stage of a woodcutter: it makes wood, and timber and firewood are the same good. The page named the place and not the work, and two rules that had both noticed "no one cuts wood" each added the sentence. It now reads "Cuts wood by hand, at its gatherer's camp", with each reason once. Found by reading the code and tested on the brief's own sentence; the original family's game was not replayed.
 
-## Proposed, not built: a family's past decisions
+## A family's past decisions (built 2027-01-01)
 
-A family keeps only its latest decision, so its page can't show how its choices changed.
-
-- `Household.decision_log`: the last **eight** decisions, each `{day, kind, note}`; the oldest drops off. About 1 KB a family.
-- Written where `initiative_note`, `work_review_note` and `home_site_note` are set now, and only when the note changes.
-- Saved by itself like other household fields; an older save loads with an empty log. Nothing reads it to decide, so no town plays differently.
-- Shown under the family's history, newest first.
+`Household.decision_log` keeps a family's last eight decisions, written by `FamilyInitiative.note`, which every decision already passes through, and only when it decides something else than last time. Its page lists them under "What it decided before", newest first, each with its main reason. Nothing reads the log to decide, and an older save loads with an empty one.
 
 ## Decisions for the owner
 
 1. **Worker buttons on the map are gone** in towns led by families (every town of the game). To have them back: `CityBuildingOverlay.draw`, the `influence.enabled` branch.
-2. **The decision log:** build it as proposed?
+2. ~~The decision log~~: built 2027-01-01.
 3. **`FirstCountry` doesn't count jungle as woodland either** when it scores countries to suggest. Left alone, because it would change which places a new player is offered.
 4. **Six founders share few engraved faces**, and side by side in the evening two may look alike. More faces can be made with the PC's picture model.
 

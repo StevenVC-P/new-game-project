@@ -91,6 +91,17 @@ In three trading towns of six years (worlds 201, 242, 286, used before) every on
 
 **Where it is in the code.** `TownLife`, a part of the whole world (`town_life`), so a town saved before keeps its rules. Its numbers are `LIFE_*` in `EconomyBalance`, set by judgment.
 
+### As built (FW3, 2027-01-01, `feature/places-keep-their-scars`)
+
+- **The player can look round a town they don't rule.** Pick it out on the world map and press "Look round". It stands on its own land with its own people in it, the same each time, and a sheet beside it says what is seen there and what is known of it. Time waits. Nothing is ordered there, and nothing in the game changes by it.
+- **What befell it shows.** After a sack: a swath of black shells in the first years, then hearthstones in the grass and houses in new timber, and after some thirteen years nothing but the burial ground, which shows for thirty. After hungry years: doors nailed shut and fields gone to weed, for six. After fever: fewer doors, and the graves. A town that has grown by half has new houses at its edge for four years.
+- **A town taken into the player's hands keeps its scars** and mends under them at the same pace.
+- How much burns goes by how many died, and what burned lies together on one side.
+
+**Where it is in the code.** `TownScars` reads the world's own log (`WorldTowns`) and works out the look; `QuarterPlan` and `ScarPainter` draw it; `TownVisit` is the screen, opened by `main.visit_town`, which builds the town with `TakenTown.raise`. Scars are for looks only.
+
+**Left out:** the player's own town, when it is raided, shows the fire and not the years after it; and a neighbour the player's trade made rich shows it only once it has grown by half.
+
 ## Risks
 
 - **Old worlds must not change.** Anything a town's year reads that isn't in the seed or the facts breaks saved games. The save checker reads this before it merges.

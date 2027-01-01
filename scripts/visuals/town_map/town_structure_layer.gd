@@ -140,6 +140,12 @@ func draw_planning(canvas: CanvasItem) -> void:
 	for rack: Dictionary in KeptCatch.get_racks(city):
 		var tile: Rect2 = TownMapStyle.tile_rect(rack["at"], Vector2i.ONE)
 		TownTradePainter.put(canvas, rack["what"], TownBuildingPainter.spot(tile, 12.0, 20.0), tile.size.x / 8.0, {"lod": lod})
+	for spot: Dictionary in TownScars.get_spots(city):
+		var lost: Rect2 = TownMapStyle.tile_rect(spot["at"], Vector2i.ONE)
+		if spot["state"] == TownScars.SHELL:
+			ScarPainter.shell(canvas, lost, posmod((spot["at"] as Vector2i).x, 2))
+		else:
+			ScarPainter.bare(canvas, lost)
 	for scar: Dictionary in LandCompanies.get_scars(city):
 		TownSignPainter.scar(canvas, scar, city, lod)
 	for place: Dictionary in LandWays.get_places(city):

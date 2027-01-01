@@ -65,7 +65,16 @@ const CELL_STALLS: int = 48
 const STALLS: int = 3
 const CELL_MARK: int = 51
 const MARKS: Array[String] = ["temple", "market_hall", "guildhall", "belfry", "inn"]
-const CELL_COUNT: int = 56
+# What befell it (TownScars, ScarPainter): burnt shells, cleared plots, new timber, nailed shut, gone to weed, burial ground.
+const CELL_SHELL: int = 56
+const CELL_BARE: int = 58
+const CELL_RAW: int = 59
+const CELL_SHUT: int = 61
+const CELL_FALLOW: int = 62
+const CELL_GRAVES: int = 63
+const CELL_COUNT: int = 64
+const SPAN_SHELL: float = 1.9
+const SPAN_GRAVES: float = 1.7
 # Tiles each picture spans, its margin for roofs and shadows included.
 const SPAN_HOUSE: float = 1.6
 const SPAN_SHOP: float = 2.6
@@ -182,7 +191,7 @@ static func read(city: City) -> Array[Dictionary]:
 			"farms": clampi(ceili(float(share.get("fields", 0.0)) * roofs * 0.6), 0, 70),
 			"standing": snappedf(rung / maxf(1.0, families), 0.25),
 			"marks": choose_marks(roofs, share, faithful),
-			"works": standing.get(int(quarter["id"]), []), "walled": walled.has(int(quarter["id"])),
+			"works": standing.get(int(quarter["id"]), []), "walled": walled.has(int(quarter["id"])), "scars": TownScars.get_look(city, int(quarter["id"])),
 		})
 	return found
 
@@ -268,6 +277,8 @@ func build() -> void:
 	GreatWorkSites.place(self, ways)
 	for index: int in quarters.size():
 		settle(index, ways[index])
+	for index: int in quarters.size():
+		lay_graves(index)
 	for index: int in quarters.size():
 		plant_fields(index)
 	stand_trees()
@@ -652,7 +663,10 @@ func place_homes(index: int, streets: Array[PackedVector2Array]) -> void:
 		var chance: float = roll(index, 3000, placed)
 		var roof: int = clampi(int(chance * 1.99 + standing * (0.35 + 0.65 * roll(index, 3001, placed))), 0, HOUSE_ROOFS - 1)
 		var home: Vector2 = point + Vector2(roll(index, 3002, placed) - 0.5, roll(index, 3003, placed) - 0.5) * (0.12 if crowded else 0.3)
-		if part < rows_part:
+		var scar: String = get_scar(index, point, placed, part)
+		if scar != "":
+			stand_scar(scar, home, placed)
+		elif part < rows_part:
 			stand(CELL_ROW + (ROW_VARIANTS if roof >= 2 and chance > 0.35 else 0) + int(roll(index, 3004, placed) * (ROW_VARIANTS - 0.01)), home, SPAN_ROW, SPAN_ROW * LIFT_ROW)
 		else:
 			stand(CELL_HOUSE + roof * HOUSE_VARIANTS + int(roll(index, 3004, placed) * (HOUSE_VARIANTS - 0.01)), home, SPAN_HOUSE)
@@ -668,6 +682,34 @@ func place_homes(index: int, streets: Array[PackedVector2Array]) -> void:
 		var point: Vector2 = centers[index] + offset
 		if out < 1.0 and can_build(point, true) and is_owned(point, index):
 			tread(point, int(lerpf(150.0, 60.0, smoothstep(0.55, 1.0, out)) + 40.0 * (roll(index, 3200, int(point.x / 2.0) * 977 + int(point.y / 2.0)) - 0.5)))
+
+func get_scar(index: int, point: Vector2, number: int, out: float) -> String:
+	var look: Dictionary = quarters[index].get("scars", {})
+	if look.is_empty():
+		return ""
+	var way: float = absf(angle_difference((point - centers[index]).angle(), float(look[TownScars.FROM]) * TAU)) / PI
+	return TownScars.get_state(look, way + (roll(index, 3300, number) - 0.5) * 0.16, roll(index, 3301, number), out)
+
+func stand_scar(scar: String, point: Vector2, number: int) -> void:
+	match scar:
+		TownScars.SHELL: stand(CELL_SHELL + number % 2, point, SPAN_SHELL)
+		TownScars.BARE: stand(CELL_BARE, point, SPAN_HOUSE)
+		TownScars.RAW: stand(CELL_RAW + (1 if number % 4 == 0 else 0), point, SPAN_HOUSE)
+		TownScars.SHUT: stand(CELL_SHUT, point, SPAN_HOUSE)
+
+# The burial ground, past the last homes and away from where the trouble came.
+func lay_graves(index: int) -> void:
+	var look: Dictionary = quarters[index].get("scars", {})
+	var first: float = float(look.get(TownScars.FROM, 0.0)) * TAU + PI
+	var left: int = int(look.get(TownScars.GRAVES, 0))
+	for step: int in 90:
+		if left <= 0:
+			return
+		var point: Vector2 = centers[index] + Vector2.from_angle(first + (step % 15 - 7) * 0.13) * (edges[index] + 0.8 + (step / 15) * 1.7)
+		if can_build(point) and is_owned(point, index) and is_free(point, 1):
+			take(point, 1, BUILT)
+			stand(CELL_GRAVES, point, SPAN_GRAVES)
+			left -= 1
 
 # Behind a house with room to spare, away from the middle.
 func plant_garden(index: int, house: Vector2, number: int) -> void:
@@ -703,7 +745,8 @@ func plant_fields(index: int) -> void:
 		var is_dry: bool = [Vector2(-1.3, -1.3), Vector2(1.3, -1.3), Vector2(-1.3, 1.3), Vector2(1.3, 1.3)].all(func(corner: Vector2) -> bool: return can_build(point + corner))
 		if is_dry and is_owned(point, index) and is_free(point, 2):
 			take(point, 2, BUILT)
-			stand(CELL_FARM + int(roll(index, 5000, placed) * (FARM_VARIANTS - 0.01)), point, SPAN_FARM)
+			var fallow: bool = roll(index, 5001, placed) < float((quarters[index].get("scars", {}) as Dictionary).get(TownScars.FALLOW, 0.0))
+			stand(CELL_FALLOW if fallow else CELL_FARM + int(roll(index, 5000, placed) * (FARM_VARIANTS - 0.01)), point, SPAN_FARM)
 			placed += 1
 
 # People about in the lanes: where each starts, the way they walk, their phase and pace.

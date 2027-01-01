@@ -231,6 +231,9 @@ func lay_region(x: float, y: float, width: float) -> float:
 		y = put(UiKit.body_font(), "%s of about %s people" % [describe_settlement(settlement), format_population(settlement.population)], x, y, width, 13, UiKit.INK, 18.0, center)
 		for told: String in WorldTowns.get_map_lines(view.data, settlement):
 			y = put(UiKit.body_font(), told, x, y, width, 13, UiKit.INK_SOFT, 17.0)
+		if view.other_regions_locked and settlement.population > 0 and ((view.data.get_meta(WorldTowns.SHOWN, {}) as Dictionary).get("towns", {}) as Dictionary).has(settlement.id):
+			draw_button("Look round " + settlement.name, Rect2(x, y + 5.0, width, 30.0), "visit_town", UiKit.CHOICE, {"size": 14})
+			y += 37.0
 		y = rule(x, y + 6.0, width) + 6.0
 		y = put(UiKit.title_font(), region.name, x, y, width, 16, UiKit.INK, 22.0, center)
 	for told: String in WorldCrowns.get_lines(view.data, view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id) + WorldAges.get_lines(view.data.get_meta(WorldTowns.SHOWN, {}), region.owner_kingdom_id):

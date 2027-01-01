@@ -495,6 +495,17 @@ func list_cells() -> Array[Dictionary]:
 			TownNaturePainter.add_boulder(batch, Vector2(0.5, 0.62) * span, 2.6, 0.25 + variant * 0.5, false, BuildingLook.STONES.get(LocalMaterials.get_rock(view.city), TownNaturePainter.STONE))
 			batch.flush(canvas)})
 	add_city_cells(cells)
+	# What befell it (TownScars), in the order of QuarterPlan's cells.
+	var plot: Callable = func(span: float) -> Rect2: return Rect2((Vector2.ONE * span - Vector2.ONE * TownMapStyle.TILE) * 0.5, Vector2.ONE * TownMapStyle.TILE)
+	for variant: int in 2:
+		cells.append({"span": QuarterPlan.SPAN_SHELL, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.shell(canvas, plot.call(span), variant)})
+	cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.bare(canvas, plot.call(span))})
+	for variant: int in 2:
+		cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.raw(canvas, plot.call(span), variant)})
+	var left: Dictionary = {"weathered": 1.0, "idle": true}
+	cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": paint_building.call("house", 1.0, make_state(1, 4).merged(stuff).merged(left, true).merged({"material": cheapest, "rung": 0}, true), null)})
+	cells.append({"span": QuarterPlan.SPAN_FARM, "paint": paint_building.call("farm", 3.0, make_state(1, 3).merged(left, true), null)})
+	cells.append({"span": QuarterPlan.SPAN_GRAVES, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.graves(canvas, plot.call(span).grow(span * 0.12))})
 	return cells
 
 # What only a city has, each on its plot low in the cell (CityPainter).

@@ -1,0 +1,78 @@
+extends "res://tests/visual/realm_capture.gd"
+
+# A town the player doesn't rule, looked round from the world map (TownVisit), left in peace, after a sack one year on and five,
+# and after hungry years (docs/FAMILY_TO_WORLD.md, FW3). Needs a window:
+#
+#   .\scripts\dev\godot_run.ps1 tests/visual/visit_capture.gd -Windowed -ScriptArgs "<output_dir>"
+
+func run() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	output_dir = args[0] if args.size() > 0 else "user://visit_capture"
+	DirAccess.make_dir_recursive_absolute(output_dir)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(Vector2i(1600, 1000))
+	root.size = Vector2i(1600, 1000)
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.use_authored_world = true
+	root.add_child(main)
+	for _frame in range(10):
+		await process_frame
+	main.on_world_region_entry_requested(main.world_map_data.find_region_by_name("Highmoor").id)
+	var deadline: int = Time.get_ticks_msec() + 20000
+	while (main.region_founding_sites.is_empty() or main.is_neighbourhood_pending()) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	main.set_pending_founding_tile(main.region_founding_sites[main.region_founding_sites.size() / 2])
+	main.apply_region_action({"action": "found_player_city"})
+	main.simulation_clock.is_paused = true
+	var world: WorldMapData = main.world_map_data
+	var state: Dictionary = WorldWars.replay(world, 0, 8, {})
+	WorldTowns.draw(world, state)
+	main.world_calendar.total_days_elapsed = 8 * Calendar.DAYS_PER_YEAR
+	var towns: Dictionary = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["towns"]
+	var village: int = -1
+	var city: int = -1
+	for id: int in towns:
+		var people: float = towns[id]["people"]
+		if int(towns[id]["empty"]) < 0 and world.get_settlement(id) != null:
+			village = id if people > 500.0 and people < 1500.0 and village < 0 else village
+			city = id if people > 7000.0 and people < 16000.0 and city < 0 else city
+	check(village >= 0 and city >= 0, "there is a village and a city to look at")
+	main.open_world_map()
+	var was: String = var_to_str(GameState.capture(main)["cities"]) if GameState.capture(main).has("cities") else ""
+	var log: Array = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["town_log"]
+	for place: Array in [["village", village], ["city", city]]:
+		var id: int = place[1]
+		if id < 0:
+			continue
+		main.world_map_view.select_region(world.get_settlement(id).region_id)
+		main.world_map_view.selected_settlement_id = id
+		main.world_map_view.panel.queue_redraw()
+		await shot("%s_on_the_map" % place[0])
+		var kept: Array = log.duplicate(true)
+		for look: Array in [["peace", "", 0], ["sacked_1", WorldTowns.SACK, 1], ["sacked_5", WorldTowns.SACK, 5], ["sacked_10", WorldTowns.SACK, 10], ["hungry_1", WorldTowns.HUNGER, 1]]:
+			log.clear()
+			log.append_array(kept.filter(func(entry: Dictionary) -> bool: return int(entry["town"]) != id))
+			if look[1] != "":
+				log.append({"year": 8 - int(look[2]), "town": id, "kind": look[1], "people": roundi(float(towns[id]["people"]) * 0.13), "to": -1, "name": towns[id]["name"], "to_name": ""})
+			var began: int = Time.get_ticks_msec()
+			main.visit_town(id)
+			check(main.town_visit != null, "%s can be visited (%d ms)" % [look[0], Time.get_ticks_msec() - began])
+			if main.town_visit == null:
+				continue
+			for _frame: int in 12:
+				await process_frame
+			main.town_visit.view.quarters_layer.finish_now()
+			for _frame: int in 12:
+				await process_frame
+			await shot("%s_%s" % [place[0], look[0]])
+			var plan: QuarterPlan = main.town_visit.view.quarters_layer.shown_plan
+			if plan != null and not plan.centers.is_empty():
+				main.town_visit.view.focus_on(plan.centers[0] * TownMapStyle.TILE, 1.9)
+				await shot("%s_%s_near" % [place[0], look[0]])
+			main.town_visit.closed.emit()
+			await process_frame
+		log.clear()
+		log.append_array(kept)
+	check(was == "" or was == var_to_str(GameState.capture(main)["cities"]), "the player's towns are as they were")
+	main.regional_terrain.wait_for_tasks()
+	quit(1 if failed else 0)
