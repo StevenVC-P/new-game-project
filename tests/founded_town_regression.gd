@@ -16,7 +16,9 @@ extends SceneTree
 #   20261116 was chosen by --probe as a founding that fails for the same reasons under S2's rules,
 #   until essentials came first (EssentialsFirst, 2026-12-24) and it came through its year unhungry;
 #   20261112 failed until families dug wells and a short day warmed the hearths it could (2026-12-27);
-#   20261103 still fails, chosen the same way.
+#   20261103 failed until walls were of the land's own wood (LocalMaterials, 2027-01-01), which moved it to the other side of a
+#   close year. 20261110 loses five families to hunger with that on or off. Of the 16 seeds from 20261101, 16 families left from
+#   hardship with it on and 20 with it off.
 # - Both: the state stays consistent (no negative stores, no work held by a family that is gone, no
 #   family at two workplaces, no empty family), and the failing town, saved in the middle of its decline and
 #   loaded, plays on exactly as the original (saves to a folder of this process's own, removed
@@ -30,7 +32,7 @@ const StandInPlayerScript = preload("res://tests/sim/stand_in_player.gd")
 # Chosen by --probe among the save and hunting tests' founding seeds as one that comes through its
 # year under the rules of 2026-11-02 (docs/AUTONOMOUS_OCCUPATIONS.md, sixth round).
 const VIABLE_SEED: int = 20261102
-const FAILING_SEED: int = 20261103
+const FAILING_SEED: int = 20261110
 const DAYS: int = 360
 # Between its families leaving (days 269, 299, 329 and 359 under S2's rules), mid-decline.
 const SAVE_DAY: int = 280
@@ -40,7 +42,7 @@ var TEST_DIRECTORY: String = "user://founded_town_regression_%d" % OS.get_proces
 var failure_count: int = 0
 # "-- --probe=N --trace": also print every family's first choice of work, ranked with its reasons.
 var trace: bool = false
-# "--no-rot": food lying in the open keeps as it does under a roof. "--river": found where a player entering the country would first look.
+# "--meta=no_local_materials": plays with that set on the town, to compare a rule on and off. "--no-rot": food lying in the open keeps as it does under a roof. "--river": found where a player entering the country would first look.
 var by_river: bool = false
 
 func _init() -> void:
@@ -107,6 +109,10 @@ func play_founding(seed: int, days: int, whole_world: bool = true) -> Dictionary
 		city_of(main).product_lines.erase(TownFood.ROTS)
 	main.simulation_clock.is_paused = true
 	var city: City = main.cities[main.selected_city_index]
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--meta="):
+			for meta: String in argument.trim_prefix("--meta=").split(","):
+				city.set_meta(meta, true)
 	if trace:
 		city.set_meta("trace_choices", [])
 	var record: Dictionary = {"main": main, "city": city, "founders": city.households.map(func(h: Household) -> int: return h.id), "callings": city.households.map(func(h: Household) -> String: return "/".join(CultureEffects.get_callings(h.values))), "short_days": 0, "first_short_day": -1, "departures": [], "consistent": []}
@@ -172,7 +178,7 @@ func describe(record: Dictionary) -> String:
 	for building: Building in city.buildings:
 		if building.is_production_building() and building.assigned_household_id >= 0:
 			work[building.type] = int(work.get(building.type, 0)) + 1
-	return "founders %s | families %d, people %d | food %d (shortage %s), short %d days from day %d | tools %d | departures %s | work %s | inconsistencies %d" % [str(record["callings"]), city.households.size(), city.get_total_population(), int(city.resources["food"]), str(city.resources["food_shortage"]), int(record["short_days"]), int(record["first_short_day"]), int(city.resources["tools"]), str(record["departures"]), str(work), (record["consistent"] as Array).size()]
+	return "founders %s | families %d, people %d | food %d (shortage %s), short %d days from day %d | tools %d | left from hardship %d, turned away %d | departures %s | work %s | inconsistencies %d" % [str(record["callings"]), city.households.size(), city.get_total_population(), int(city.resources["food"]), str(city.resources["food_shortage"]), int(record["short_days"]), int(record["first_short_day"]), int(city.resources["tools"]), int(city.resources.get("departed_households", 0)), int(city.resources.get("turned_away_households", 0)), str(record["departures"]), str(work), (record["consistent"] as Array).size()]
 
 # --- Success -------------------------------------------------------------------------------------
 

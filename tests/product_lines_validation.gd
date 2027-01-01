@@ -65,6 +65,8 @@ func _check(condition: bool, message: String) -> void:
 
 func town(on: bool = true) -> City:
 	var city: City = Reference.make()
+	# The game as it is played: a save keeps no off switch, so a town with one would part from itself once loaded.
+	city.remove_meta(SprintDefaults.get_off_meta(LocalMaterials.SWITCH))
 	if on:
 		ProductLines.turn_on(city)
 	return city
