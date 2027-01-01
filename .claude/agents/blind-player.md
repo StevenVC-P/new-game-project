@@ -39,6 +39,7 @@ Now and then a command also prints `QUESTION:`. The game's clock then stands sti
 - If it isn't, look for it as a player would: open a page, scroll, rest the pointer on something. You have a few commands for that. Don't decide anything in the game meanwhile.
 - Answer with `answer WHAT @ WHERE YOU READ IT`, as in `answer 12 @ the top bar`.
 - Answer only what you can read on a picture now. Never answer from memory, by working it out from something else, or by guessing. If you can't find it, say `answer unknown`. That is as useful as a right answer: it means the screen failed, not you.
+- Seeing nothing can be an answer. If you looked where the game would show such a thing and it shows none, answer `no` or `0`, and say where you looked. If you don't know where it would be shown, answer `unknown`.
 - You won't be told whether you were right.
 
 ## Playing
