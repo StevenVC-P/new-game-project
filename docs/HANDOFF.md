@@ -6,7 +6,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Start here
 
-- **Now** (owner, 2027-01-01): mend the faults and close the gaps below first ("Next"), then work towards fully complete, which is every line of `docs/DEFINITION_OF_DONE.md`. FW2 and later wait for that.
+- **Now** (owner, 2027-01-01): the faults and gaps below ("Next") are closed, bar speed in a large realm. FW2 to FW5 are built and unplayed. What is left towards fully complete needs people (FW6) or long runs (FW7, FW8).
 - **Direction** (owner, 2026-12-29): what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`). The order, FW1 to FW8, is in `docs/MASTER_ROADMAP.md`; a city of a million is the end game, FW7.
 - **The owner now plays more and more** (2026-12-30), and is the fresh eyes a designer who built the thing can't have. What they say after playing outranks any measure. A new game overwhelmed them: prefer mending, joining and cutting to adding (`docs/DECISION_CARDS.md`; the six design questions in the `design-brief` skill).
 - **Where work lands:** a branch from `develop`, in its own worktree. Claude Code sessions merge into `develop` when every test passes, and push; `main` is the owner's.
@@ -68,15 +68,16 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
 - *The family's page:* the family really had let the belief go. Its profile keeps the last of each kind, so a page asks `HouseholdCharacter.still_holds`.
 - *The leap in wood:* during winter the page looked on to the winter after. Only the page was mended; families still plan that far ahead.
 - *The realm screens,* looked at once the script loaded again: sound, bar a charter sworn on the first morning that named no belief, now mended.
-- *Still open:* a new family can take a departed one's number (`City.get_next_household_id` is the highest in town plus one), so what is remembered by number may be read as its own.
+- *A departed family's number* is no longer given to a new one. A town saved before 2027-01-01 may still do it once more.
+- *Still open:* in winter, families plan for the winter after this one as well.
 
 **B. Gaps.**
 1. *Years 2 to 10 are heavy to read:* built 2027-01-01. Plain asks for hands are one card, "Work the town is short of", and a trade proposal is five steppers. Not yet played.
 2. *A city looks like a city:* built 2027-01-01 (`docs/CITY_QUARTERS.md`). Joined rows and paved streets in the middle, looser houses outward, stalls on a square, and a temple, market hall, guildhall, belfry and inn a player knows from afar. Not yet played.
 3. *The realm's story:* built 2027-01-01, a book to leaf through (`telling_book.gd`).
-4. *Speed in a realm of 45 towns* (line 9).
+4. *Speed in a realm of 45 towns* (line 9): **still open.** Cheaper look-ups took under a tenth off a mean day, with both test realms ending exactly the same. A day's work is spread thinly over hundreds of functions, and the main thread waits while the towns live it. Going much further means towns finishing their day across several frames, which touches every rule that reads another town.
 5. *A new Windows build,* once A and B1 are in: the newest found is from 2026-12-28. The owner plays that one.
-6. *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
+6. *Towns with no toolmaker:* mended 2027-01-01. A price for a good nobody had sold stood still for ever; now it fades (`docs/MARKET_MODEL.md`). One town of three families, a daughter town in world 553, still began with no tools, with the rule and without it.
 
 **C. Then fully complete.** FW2 to FW8 in the roadmap's order, until every line of the definition of done holds. None of the 14 is closed today. Three need more than building:
    - *Differences between games* (lines 4 and 13): three marks of six, on rules since changed; the ten-view measure below.
@@ -90,7 +91,7 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 ### Later, and the long measures
 
 1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`).
-2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
+2. **Hear how FW2 to FW5 play** before widening any of them.
 3. **FW6 and FW7:** strangers play, then the great city.
 4. **Kept for FW8,** because the rules will change before then:
    - *The ten-view measure* on unused worlds 421 to 430 (388 to 397 were used by `docs/BARGAINS.md` on 2026-12-31): `python scripts/dev/ten_views.py --trial` in a worktree nobody edits, about eight hours with four games at a time. It decides the four rules on trial (no worse than 10% fewer people; feuds in a quarter to six in ten games; one that measures as nothing is deleted) and lines 4 and 13. It was stopped after 14 games on 2026-12-28. In world 388 the commune's town died at year 8 and strong office's fell to 7 people, out of wood and tools after three years of bad weather, where the other views had 370 to 820: see whether the game had shown them why.

@@ -10,6 +10,7 @@ signal closed
 const BAR: float = 46.0
 const SHEET: float = 330.0
 const PAD: float = 16.0
+const STREETS_ZOOM: float = 1.9
 
 var city: City = null
 var world: WorldMapData = null
@@ -17,6 +18,8 @@ var settlement: WorldMapData.Settlement = null
 var view: TownMapView = null
 var sheet: Sheet = null
 var clock: float = 0.0
+# Whether the view has been brought to the town's streets, or the player has moved it first.
+var aimed: bool = false
 var lines: Array = []
 
 class Sheet extends Control:
@@ -60,6 +63,16 @@ func _process(delta: float) -> void:
 	view.walker_time = clock
 	view.set_screen_rect(get_map_rect())
 	sheet.queue_redraw()
+	look_at_streets()
+
+# Most of a town lives in its streets, some way from the few old houses the map opens on. They are laid out a moment after
+# the visit begins, and until then the map ends at the old town's edge.
+func look_at_streets() -> void:
+	var plan: QuarterPlan = view.quarters_layer.shown_plan
+	if aimed or plan == null or plan.centers.is_empty():
+		return
+	aimed = true
+	view.focus_on(plan.centers[0] * TownMapStyle.TILE, STREETS_ZOOM)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
@@ -67,6 +80,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sheet.back.has_point(event.position):
 		closed.emit()
 	elif event is InputEventMouseMotion or event is InputEventMouseButton and (get_map_rect().has_point(event.position) or not event.pressed):
+		aimed = aimed or event is InputEventMouseButton and event.pressed
 		view.handle_mouse_event(event)
 	elif event is InputEventMagnifyGesture or event is InputEventPanGesture:
 		view.handle_gesture(event)

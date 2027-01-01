@@ -103,6 +103,7 @@ In three trading towns of six years (worlds 201, 242, 286, used before) every on
 **Where it is in the code.** `TownScars` reads the world's own log (`WorldTowns`) and works out the look; `QuarterPlan` and `ScarPainter` draw it; `TownVisit` is the screen, opened by `main.visit_town`, which builds the town with `TakenTown.raise`. Scars are for looks only.
 
 **Left out:** the player's own town, when it is raided, shows the fire and not the years after it; and a neighbour the player's trade made rich shows it only once it has grown by half.
+- **Looked at** (two worlds, a village of 900 and a town of about 10,000): left in peace, sacked one, five and ten years ago, and hungry a year ago each look different, by the judgment of the one who built it. A reader who hasn't seen the game is still to try (the milestone's own test). Five and ten years look alike, bar which side of the town burnt.
 
 ### As built (FW4, 2027-01-01, `feature/places-keep-their-scars`)
 

@@ -13,21 +13,30 @@ func run() -> void:
 	DisplayServer.window_set_size(Vector2i(1600, 1000))
 	root.size = Vector2i(1600, 1000)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.use_authored_world = true
+	main.use_authored_world = false
+	main.world_seed = 61
 	root.add_child(main)
 	for _frame in range(10):
 		await process_frame
-	main.on_world_region_entry_requested(main.world_map_data.find_region_by_name("Highmoor").id)
-	var deadline: int = Time.get_ticks_msec() + 20000
-	while (main.region_founding_sites.is_empty() or main.is_neighbourhood_pending()) and Time.get_ticks_msec() < deadline:
-		await process_frame
-	main.set_pending_founding_tile(main.region_founding_sites[main.region_founding_sites.size() / 2])
-	main.apply_region_action({"action": "found_player_city"})
+	# Any place a town can stand: the player needs one of their own to look out from.
+	for region: WorldMapData.Region in main.world_map_data.regions:
+		if region.cell_count == 0 or main.world_map_data.is_frozen_region(region):
+			continue
+		main.on_world_region_entry_requested(region.id)
+		var deadline: int = Time.get_ticks_msec() + 20000
+		while (main.region_founding_sites.is_empty() or main.is_neighbourhood_pending()) and Time.get_ticks_msec() < deadline:
+			await process_frame
+		if not main.region_founding_sites.is_empty() and main.set_pending_founding_tile(main.region_founding_sites[main.region_founding_sites.size() / 2]) and main.found_player_city_at_pending_site():
+			break
+	if not main.has_player_city():
+		push_error("no town could be founded to look out from")
+		quit(1)
+		return
 	main.simulation_clock.is_paused = true
 	var world: WorldMapData = main.world_map_data
-	var state: Dictionary = WorldWars.replay(world, 0, 8, {})
+	var state: Dictionary = WorldWars.replay(world, 0, 12, {"living": true})
 	WorldTowns.draw(world, state)
-	main.world_calendar.total_days_elapsed = 8 * Calendar.DAYS_PER_YEAR
+	main.world_calendar.total_days_elapsed = 12 * Calendar.DAYS_PER_YEAR
 	var towns: Dictionary = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["towns"]
 	var near: Callable = func(people: float) -> int:
 		var best: int = -1
@@ -37,8 +46,11 @@ func run() -> void:
 		return best
 	var village: int = near.call(900.0)
 	var city: int = near.call(10000.0)
+	check(village >= 0 and city != village, "there is a village and a city to look at, of %d towns" % towns.size())
+	if failed:
+		quit(1)
+		return
 	print("  the village has %d people, the city %d" % [towns[village]["people"], towns[city]["people"]])
-	check(village >= 0 and city != village, "there is a village and a city to look at")
 	main.open_world_map()
 	var was: String = var_to_str(GameState.capture(main)["cities"]) if GameState.capture(main).has("cities") else ""
 	var past: Array = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["town_log"]
@@ -55,7 +67,7 @@ func run() -> void:
 			past.clear()
 			past.append_array(kept.filter(func(entry: Dictionary) -> bool: return int(entry["town"]) != id))
 			if look[1] != "":
-				past.append({"year": 8 - int(look[2]), "town": id, "kind": look[1], "people": roundi(float(towns[id]["people"]) * 0.13), "to": -1, "name": towns[id]["name"], "to_name": ""})
+				past.append({"year": 12 - int(look[2]), "town": id, "kind": look[1], "people": roundi(float(towns[id]["people"]) * 0.13), "to": -1, "name": towns[id]["name"], "to_name": ""})
 			var began: int = Time.get_ticks_msec()
 			main.visit_town(id)
 			check(main.town_visit != null, "%s can be visited (%d ms)" % [look[0], Time.get_ticks_msec() - began])
@@ -69,7 +81,7 @@ func run() -> void:
 			await shot("%s_%s" % [place[0], look[0]])
 			var plan: QuarterPlan = main.town_visit.view.quarters_layer.shown_plan
 			if plan != null and not plan.centers.is_empty():
-				main.town_visit.view.focus_on(plan.centers[0] * TownMapStyle.TILE, 1.9)
+				main.town_visit.view.focus_on(plan.centers[0] * TownMapStyle.TILE, 3.8)
 				await shot("%s_%s_near" % [place[0], look[0]])
 			main.town_visit.closed.emit()
 			await process_frame
