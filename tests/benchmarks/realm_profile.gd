@@ -5,6 +5,7 @@ extends SceneTree
 # --parts on the campaign itself says which part of the day to look in.
 #   --from=<file.save>
 #   --days=30   plays that many days instead, for Godot's own profiler (scripts/dev/profile.ps1)
+#   --main      with --days, the towns one after another on the main thread, where the profiler sees their functions
 #   --parts     with --days, what each part of the longest day took, in ms, and what it takes on a middling day
 #   --abreast=6 with --days, so many towns at once instead of one after another, and the days' middle and worst
 
@@ -34,6 +35,7 @@ func run() -> void:
 		main.run_simulation_day()
 	if days > 0:
 		DayRunner.in_turn = abreast == 0
+		DayRunner.on_main = OS.get_cmdline_user_args().has("--main")
 		DayRunner.most_abreast = maxi(1, abreast)
 		var took: Array[float] = []
 		var longest: Dictionary = {}

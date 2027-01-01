@@ -152,10 +152,9 @@ static func get_axis(household: Household, axis: String) -> int:
 
 # 0 not held, 1 mild, 2 strong, 3 defining. A catalog value held without a strength is mild.
 static func get_strength(household: Household, value_id: String) -> int:
-	if value_id == "":
-		return 0
-	if household.value_strengths.has(value_id):
-		return int(household.value_strengths[value_id])
+	var strength: Variant = household.value_strengths.get(value_id) if value_id != "" else 0
+	if strength != null:
+		return int(strength)
 	return 1 if CultureValues.has_value(household.values, value_id) else 0
 
 # The value a household cannot hold alongside this one ("" if none): a conduct opposite, or the other
