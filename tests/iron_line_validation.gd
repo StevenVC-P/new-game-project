@@ -513,9 +513,10 @@ func test_c3b_off_plays_as_before() -> void:
 	# A field of the market's, empty here (C1f).
 	_check((saved["fields"]["market_priced_days"] as Dictionary).is_empty(), "a town without market_review keeps no price days")
 	(saved["fields"] as Dictionary).erase("market_priced_days")
+	_check((saved["fields"]["perils"] as Dictionary).is_empty(), "nor does the world trouble a bare town")
 	# What only a town founded in the game has: its company, its weather and the living market.
 	_check((saved["fields"]["founding_company"] as Dictionary).is_empty() and (saved["fields"]["weather"] as Dictionary).is_empty() and (saved["fields"]["mood"] as Dictionary).is_empty() and (saved["fields"]["tenure"] as Dictionary).is_empty() and (saved["fields"]["hired"] as Dictionary).is_empty() and (saved["fields"]["charter"] as Dictionary).is_empty() and (saved["fields"]["guide"] as Dictionary).is_empty() and (saved["fields"]["menus"] as Dictionary).is_empty() and (saved["fields"]["record"] as Dictionary).is_empty() and (saved["fields"]["settlers_chest"] as Dictionary).is_empty() and (saved["fields"]["quarters"] as Dictionary).is_empty() and (saved["fields"]["laws"] as Dictionary).is_empty() and not bool(saved["fields"]["makes_do"]) and (saved["fields"]["works"] as Dictionary).is_empty() and not bool(saved["fields"]["live_market"]) and (saved["fields"]["founding"] as Dictionary).is_empty(), "a bare town has no company, weather or living market")
-	for key: String in ["founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "menus", "record", "settlers_chest", "quarters", "laws", "makes_do", "works", "live_market", "founding", "bargains"]:
+	for key: String in ["founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "menus", "record", "settlers_chest", "quarters", "laws", "makes_do", "works", "live_market", "founding", "bargains", "perils"]:
 		(saved["fields"] as Dictionary).erase(key)
 	# How yesterday's hours were spent, which every town now saves.
 	for key: String in Reference.SprintAddedFields.INFLUENCE:

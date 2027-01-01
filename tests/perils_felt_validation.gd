@@ -178,7 +178,7 @@ func test_old_games_stay_old() -> void:
 	TradeTest.lay_road_north(city)
 	TownWeather.turn_on(city, 5)
 	var state: Dictionary = GameState.capture_city(city)
-	state.erase("perils")
+	_check((state["fields"] as Dictionary).erase("perils"), "the perils are saved with the town")
 	var old: City = GameState.restore_city(bytes_to_var(var_to_bytes(state)))
 	_check(old.perils.is_empty() and not Perils.is_felt(old), "a save without them has none")
 	var town: City = City.new("Daughter", Vector2(9, 9), City.ROLE_PLAYER, 3, 8)
