@@ -143,7 +143,7 @@ func run() -> void:
 		quit(1)
 		return
 	for rule: String in left_out:
-		if not WholeWorld.PARTS.has(rule) and not (City.new("", Vector2.ZERO).get(rule) is bool):
+		if rule != "perils" and not WholeWorld.PARTS.has(rule) and not (City.new("", Vector2.ZERO).get(rule) is bool):
 			push_error("--no knows no rule '%s' (a true-or-false field of City, or one of WholeWorld.PARTS). To take a habit from the player: --without" % rule)
 			quit(1)
 			return

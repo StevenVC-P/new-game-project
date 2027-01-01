@@ -129,7 +129,7 @@ var common_woods: Dictionary = {}
 var founding_company: Dictionary = {}
 # The season's weather and the one to come (TownWeather): empty while it is off.
 var weather: Dictionary = {}
-# What threatens the town and why (Perils): empty while it is off. It only watches: nothing in the town reads it yet.
+# What threatens the town and why (Perils): its weather, its robbers and the ground it stands on. Empty in games begun before it.
 var perils: Dictionary = {}
 # How the families stand toward their leaders, and what they ask (TownMood): empty while it is off.
 var mood: Dictionary = {}

@@ -48,6 +48,16 @@ static func carry_on(parent: City, town: City) -> void:
 		town.perils = parent.perils.duplicate(true)
 		town.perils.merge({"about": 0.0, "draws": 0.0, "best": "", "band": {}, "log": [], "shock": {}}, true)
 
+# The land a town really stands on, for one founded or taken far from the first; and read on, when the years told of it run short.
+# Its seasons go on being counted as before. `least`: how many years it must cover.
+static func read_land(city: City, world: WorldMapData, position: Vector2, least: int = 0) -> void:
+	if not is_felt(city) or world == null:
+		return
+	var years: int = EconomyBalance.PERIL_YEARS
+	while years < least:
+		years += EconomyBalance.PERIL_YEARS
+	city.perils["land"] = TroubledCountry.read(world, position, city.site_profile.climate if city.site_profile != null else {}, city.global_site, years)
+
 # The season numbered `count`, for TownWeather.
 static func get_kind(city: City, count: int) -> String:
 	return foresee(city, count)["kind"]

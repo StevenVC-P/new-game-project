@@ -2,11 +2,13 @@
 
 Owner, 2026-12-31: "might be time, especially in year two, some challenges that come from weather, bandits/raiders, etc. before we implement directly on the town, lets build the systems that would determine when and why they occur. bandits should be triggered by wealth and weather or natural events from how the world is generated".
 
-**Built to watch only, on `feature/perils`, and off in every game.** It works out what would come and why, and keeps a log. Nothing in a town reads it: a test holds that a town lives the same with it as without. What it does to a town is the next step, and the owner's to call.
+Owner, the same day: "make the world more interesting with weather patterns", "do that, further do tectonic plates", "where bandits exist should be a mix of security vs wealth ... like the market think risk/reward", and "go and get all of this in game".
+
+**On in every new game.** A game begun before it keeps its old dice for weather and raids, in every town it goes on to found, because its world's history was worked out with them (`City.perils`, empty there).
 
 ## In one line
 
-One weather drifts round the whole world and one set of plates shakes it; the land decides what each does to a place, bad years make hungry country, hunger, war and lawless land put bands on the roads, and a band goes where there is most to take.
+One weather drifts round the whole world and one set of plates shakes it; the land decides what each does to a place, bad years make hungry country, hunger makes robbers, and robbers go where there is most to take for the least risk.
 
 ## What decided it before
 
@@ -19,15 +21,29 @@ One weather drifts round the whole world and one set of plates shakes it; the la
 2. **The world's weather** (`WorldWeather`; owner, 2026-12-31: "make the world more interesting with weather patterns", "do that"). Dry spells, wet ones, cold and storms are born somewhere, dry ones in dry country, rain and storms at sea, cold in the high latitudes. They drift with the same winds that laid down the world's rain, weaken as they cross mountains, and are gone in two to four years. So neighbours suffer the same years, a drought reaches one country after another, and bad years come together. Each winter a town hears what lies upwind, which may or may not reach it. Every 9 to 15 years comes a **turning**, when dry country drowns and wet country dries.
 3. **The plates** (`RestlessGround`; owner: "further do tectonic plates"). The world generator already made its mountains, arcs and rifts from plates and threw them away; it keeps their edges now. Strain gathers along each stretch and lets go once in a lifetime or more, after some years of tremors: an **earthquake**, and a **great wave** on the coasts if it was under the sea. Where a sea floor goes under a land, or a land draws apart, there are **fire mountains**, with ash down the wind, and the greatest eruptions chill the next year all over the world.
 4. **The season that makes.** Dry country fails first. A river floods after a cold winter where the ground above it is high, or in wet years. The coast takes the storms. Cold country has the hard winters and late frosts. Wooded country can burn in a drought. A town with no world round it keeps waves of its own and its nation's harvests (`NationPolicy`); with one, the nation's dice are not asked.
-5. **Hunger in the country.** Each bad season, quake, wave or fall of ash adds to it and each good one takes from it.
-6. **People on the roads,** more each month for hunger, for towns near by whose own fields failed under the same weather, for a war, for how much this town is known to have in store, even in good years, and for how little law there is: land no crown holds, land two crowns claim, a border, no town near, somewhere to hide.
-   How little law there is also decides how much of the hunger and the greed turns to robbery. A town is founded with as many already on the roads as its country keeps there.
-7. **A band,** when there are enough of them: hungry folk, deserters or outlaws, by what drove most of them out. None gathers in winter.
-8. **Its prey.** After a month it looks for the most to take: this town's stores, by how open the way to them is and how well it is guarded, against what else there is to rob. A poor town isn't worth the trouble. A band takes in more people for as long as it holds together, so a long hunger makes a large one. One that finds nothing dwindles and breaks up.
+5. **Hunger in the country.** Each bad season, quake, wave or fall of ash adds to it and each good season takes from it.
+6. **Robbery, a trade with a going rate** (`Robbery`).
+   - What a place pays a robber is what can be got at there, shared among those already robbing it, by the odds of getting past its guard; less what a beating costs, and what the law takes.
+   - More will rob the better it pays over an honest living. Hunger, towns near by whose harvests failed, and war cut down the honest living.
+   - The going rate settles the two over every town within a walk. So riches draw robbers, guard and law turn them away, guarding one town sends its robbers to the next, and nobody robs a guarded town alone: it holds a band large enough to get past its guard, or none.
+   - Robbers come and go gradually. Three or more living off a town are a band: hungry folk, deserters or outlaws, by what made them.
+7. **The raid.** A band is heard of for a month, then comes one month or another, never in winter or the first year, and is seen on the road ten days before. `TownDefense` and `TownBattle` fight it as they always have.
 
-The first growing year is kind, as before. Each season is settled one ahead, and a band is known of at least 40 days before it comes, so everything can be seen coming by whoever looks.
+The first growing year is kind, as before.
 
-**What a player could do about each cause:** keep less in store or spend it, keep a watch (it makes the country more lawful and puts a band off), or, later, feed the hungry before they turn to robbing.
+## What it does to a town
+
+- **Weather** works through `TownWeather` as before, and a flood is new: it drowns the fields by the river.
+- **The ground** (`TownShocks`). A tremor only warns. A quake or an eruption breaks workplaces, damages homes, hurts people and spoils some of the stores; a great wave takes more of the stores; ash smothers a season's crops and feeds the fields for two years after; a wildfire burns a stretch of the woods in a drought. None of it takes the next month's food, so no shock alone ends a town.
+- **The far towns and the crowns** have the same weather (`WorldWeather.get_crop`, `give_harvests`): a nation's bad harvest is now one that happened. Wars are still the crown's own.
+
+## What the player sees, and can do
+
+- **Choosing land:** the region's panel says if the ground there shakes, or a fire mountain stands near, and if it is land where robbers are likely.
+- **Travellers' news,** each winter: what weather lies upwind.
+- **The risk, as a price is told:** the notices give what the stores are worth against the guard, and how many more on guard would send robbers elsewhere. A card says when a band has gathered and why.
+- **The choice:** pay for guard in working hands, keep less in store, pay a band off and be thought soft, or take the chance.
+- **After a quake:** mend it together with wood from the common store, or leave it to each family.
 
 ## What the world does, surveyed
 
@@ -47,11 +63,16 @@ Reading sixty years for a town takes 21 ms, once, when it is founded.
 
 ## Marks, written before the judged runs
 
-24 worlds not used before (488 to 511), three years, the same towns built by a stand-in who does nothing, one who acts weekly and one who builds ahead (`FOUNDER_BUILDS.md`), so that they differ in wealth.
+24 worlds not used before (512 to 535), three years. The same town is built by a stand-in who does nothing and one who sees to the town every week, each with the perils and with the old dice. Beside each town the same robbers are also watched as if it had two or four more on guard, or stood in lawful or lawless country, so that only that differs.
 
-- **Wealth draws them:** the builder who builds ahead has at least 1.5 times as many bands come as the one who does nothing, over three years.
-- **Weather and hunger drive them:** a band gathers at least twice as often in the months when the country is hungry (want of 0.5 or more) as when it isn't.
-- **Year two is when it starts:** none comes in the first year before its winter; in year two 30 to 70 in 100 of the towns meet a failed season, and a band comes to 20 to 60 in 100 of those built ahead.
-- **Places differ:** lawless country (over 0.5) has at least 1.5 times the bands gathering of lawful country.
-- **It isn't relentless:** no town has more than two bands come in a year, and at least a quarter of the weekly builder's towns see none in three years.
-- **Everything has a cause** that is named, and was there to see at least 40 days before (held by a test).
+- **Risk turns them away:** with four more on guard, at most half the bands.
+- **So does law:** at least 1.5 times as many bands in lawless country (0.9) as in lawful (0.1).
+- **Reward draws them:** the richer half of the towns in each year meets at least 1.5 times the bands of the poorer half.
+- **Hunger makes them:** a band gathers at least 1.5 times as often in the months the country is hungry. (It was 2 while hunger was the main cause; the owner's rule puts riches and risk first.)
+- **Year two is when it starts:** none in the first year; by the end of the second, 20 to 60 in 100 of the weekly towns have been raided.
+- **It isn't relentless:** no town has more than two raids in a year, and at least a quarter of the weekly towns have none in three years.
+- **It can be borne:** after three years the towns have at least 90 in 100 of the people they have with the old dice, the hungry share of days is at most 1.5 points higher, and at most one more town is lost.
+
+## What was tried first
+
+A first version only watched, and made bands from hunger and lawlessness, with riches and guard counted when a band chose its prey. On 24 worlds (488 to 511) riches drew them (1.9 times as many to the builder who builds ahead as to the one who does nothing) and hunger did, but hardly any came in year two (1 town of 24), and lawless country had fewer bands than lawful (0.63 a town against 0.98), because lonely country has fewer hungry neighbours. The market in robbery replaced it.

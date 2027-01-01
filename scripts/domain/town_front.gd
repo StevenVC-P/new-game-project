@@ -88,6 +88,7 @@ static func deal_with_crowns(place: Dictionary, world: WorldMapData) -> void:
 	# A nation just founded meets its neighbours at once.
 	if not (place["city"] as City).defense.front.has("crowns"):
 		ForeignAffairs.meet(place["city"], world, {})
+	WorldWeather.follow_crowns(place, world)
 	ForeignAffairs.advance_month(place["city"])
 	ForeignAffairs.open_markets(place["city"], world, place["position"])
 

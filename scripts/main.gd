@@ -1550,6 +1550,7 @@ func found_daughter_town() -> bool:
 		NationCoin.change_nation(town, world_map_data, kingdom, regional_terrain.tile_center_to_world(town.global_site))
 	elif kingdom == null:
 		FreeCoin.begin(town, world_map_data, regional_terrain.tile_center_to_world(town.global_site))
+	Perils.read_land(town, world_map_data, regional_terrain.tile_center_to_world(town.global_site), world_calendar.get_elapsed_years() + 3)
 	if not DaughterTown.settle(home, leader, town, DaughterTown.get_days_out(get_settlers_way(pending_founding_tile))):
 		return false
 	cities.append(town)
@@ -1588,6 +1589,7 @@ func take_town(id: int) -> void:
 	profile.climate = regional_terrain.climate_at(site)
 	var town: City = TakenTown.make(seat, TakenTown.get_place(seat, id), Vector2(tile), hash([world_map_data.world_seed, id, world_calendar.get_elapsed_years(), "taken"]), {"map": make_town_map(tile, profile), "profile": profile, "global": site}, world_calendar.get_elapsed_years())
 	NationCoin.change_nation(town, world_map_data, world_map_data.get_kingdom(int(seat.nation["id"])), regional_terrain.tile_center_to_world(site))
+	Perils.read_land(town, world_map_data, regional_terrain.tile_center_to_world(site), world_calendar.get_elapsed_years() + 3)
 	town.trade.partner_name = seat.name
 	cities.append(town)
 	(seat.defense.front[TakenTown.HELD] as Array).erase(TakenTown.get_place(seat, id))
@@ -1678,17 +1680,15 @@ func found_player_city_at_pending_site() -> bool:
 	if whole_world:
 		WholeWorld.turn_on(founded_city)
 		TownWeather.turn_on(founded_city, world_map_data.world_seed if world_map_data != null else founded_city.founding_seed)
-		# A game begun before the world's own weather keeps its dice, in every town it founds: its history was worked out with them.
-		var older: Array = cities.filter(func(each: City) -> bool: return each != founded_city and each.is_player_city())
-		if world_map_data != null and regional_terrain != null and (older.is_empty() or older.any(Perils.is_felt)):
+		# The world's own weather, its plates and its robbers. Games begun before them keep their dice, in every town they go on to found
+		# or take (Perils.carry_on).
+		if world_map_data != null and regional_terrain != null:
 			var site: Vector2i = local_to_global_tile(Vector2i(founded_city.tile))
-			var climate: Dictionary = founded_city.site_profile.climate if founded_city.site_profile != null else {}
-			# The world's years go by its first town's: a later one is founded into the same weather.
-			var since: int = int((older[0] if not older.is_empty() else founded_city).resources.get("migration_month_index", 0)) / 12
-			Perils.turn_on(founded_city, world_map_data.world_seed, TroubledCountry.read(world_map_data, regional_terrain.tile_center_to_world(site), climate, site, EconomyBalance.PERIL_YEARS, since), true)
+			Perils.turn_on(founded_city, world_map_data.world_seed, TroubledCountry.read(world_map_data, regional_terrain.tile_center_to_world(site), founded_city.site_profile.climate if founded_city.site_profile != null else {}, site, EconomyBalance.PERIL_YEARS), true)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
+		WorldWeather.follow_crowns({"city": founded_city, "position": regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(founded_city.tile)))}, world_map_data)
 		NationTrade.meet_towns(founded_city, world_map_data, regional_terrain.tile_center_to_world(local_to_global_tile(Vector2i(founded_city.tile))))
 		# On land no kingdom holds it uses what coins it can get, or its own.
 		if not NationCoin.is_on(founded_city):

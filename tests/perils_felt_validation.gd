@@ -23,6 +23,7 @@ func run_all() -> void:
 	test_daughter()
 	test_the_risk_is_told()
 	test_one_sky()
+	test_together()
 	if failures > 0:
 		push_error("Perils felt validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -133,7 +134,9 @@ func test_wildfire() -> void:
 		for x: int in range(4, 12):
 			city.local_map[y][x]["has_trees"] = true
 	var stood: int = city.woodland.get_wooded_in_rect(Rect2i(4, 4, 8, 8)).size()
+	var versions: Array = [city.woodland.land_version, city.logistics.layout_version]
 	TownShocks.strike(city, TownShocks.WILDFIRE, 1.0, "the woods were dry")
+	_check(city.woodland.land_version > versions[0] and city.logistics.layout_version > versions[1], "and routes and hunting know it")
 	_check(stood > 0 and int(TownShocks.get_shock(city).get("burnt", 0)) > 0, "a fire burns a stretch of the woods: %d" % stood)
 
 func test_saved() -> void:
@@ -203,8 +206,32 @@ func test_one_sky() -> void:
 	var old: Dictionary = {"nations": {}, "facts": {}}
 	var new: Dictionary = {"nations": {}, "facts": {WorldWeather.SHARED: true}}
 	_check(WorldTowns.get_harvest(world, old, -1, 3, 7) != WorldTowns.get_harvest(world, new, -1, 3, 7), "only games begun with it have it")
-	# A town founded later is founded into the same years.
+	# Years told of a place are the same however many are read, and a crown's whoever holds its towns now.
 	var at: Vector2 = world.regions[3].centroid
-	var first: Dictionary = TroubledCountry.read(world, at, {}, Vector2i.ONE, 20)
-	var later: Dictionary = TroubledCountry.read(world, at, {}, Vector2i.ONE, 20, 3)
-	_check(TroubledCountry.get_run(1, later, "rain", 2) == TroubledCountry.get_run(1, first, "rain", 5), "its second year is the world's fifth")
+	var few: Dictionary = TroubledCountry.read(world, at, {}, Vector2i.ONE, 60)
+	var more: Dictionary = TroubledCountry.read(world, at, {}, Vector2i.ONE, 120)
+	_check((more["years"]["rain"] as Array).slice(0, 61) == few["years"]["rain"] and (more["years"]["heard"] as Array).slice(0, 61) == few["years"]["heard"] and (more["shocks"] as Array).slice(0, (few["shocks"] as Array).size()) == few["shocks"], "reading on changes nothing read before")
+	var fresh: WorldMapData = WorldMaker.build(61)
+	WorldWars.get_founding_owners(fresh)
+	for town: WorldMapData.Settlement in fresh.settlements:
+		town.kingdom_id = -1
+	var late: Dictionary = NationCoin.describe(fresh.world_seed, fresh.kingdoms[0])
+	WorldWeather.give_harvests(fresh, late, 70)
+	_check((late["harvests"] as Array).size() == 120 and (late["harvests"] as Array).slice(0, 60) == nation["harvests"], "and a crown's harvests are the same when its land has changed hands")
+	# A town taken far off lives on its own land, and goes on counting its seasons as before.
+	var taken: City = make_town()
+	pass_days(taken, 500)
+	var season: int = taken.perils["season"]
+	Perils.read_land(taken, world, at, 70)
+	_check(taken.perils["season"] == season and (taken.perils["land"]["years"]["rain"] as Array).size() == 121 and taken.perils["land"]["places"] == few["places"], "a town far off has its own sky")
+
+# A quake under the sea and its wave are one trouble, and a fire is known to all who read the woods.
+func test_together() -> void:
+	var city: City = make_town({"shocks": [{"year": 1, "season": 1, "kind": RestlessGround.QUAKE, "felt": 2.0, "why": "the sea floor slides under this coast", "name": ""}, {"year": 1, "season": 1, "kind": RestlessGround.WAVE, "felt": 3.0, "why": "the sea floor shook far out", "name": ""}]})
+	for index: int in range(30):
+		city.buildings.append(Building.new(900 + index, Building.BUILDING_FARM, Vector2i(2 + index, 2)))
+	city.resources["wood"] = 2000
+	pass_days(city, Calendar.DAYS_PER_YEAR + Calendar.DAYS_PER_YEAR / 4 + 2)
+	var shock: Dictionary = TownShocks.get_shock(city)
+	var harmed: Array = city.buildings.filter(func(building: Building) -> bool: return building.maintenance_level < 100).map(func(building: Building) -> int: return building.id)
+	_check(not harmed.is_empty() and harmed.all(func(id: int) -> bool: return (shock["works"] as Array).has(id)) and shock["kind"] == RestlessGround.WAVE, "all that both broke is on one card: %s, %s" % [harmed, shock])

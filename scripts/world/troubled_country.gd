@@ -20,8 +20,8 @@ const WOODS: Array[String] = ["woodland", "forest", "jungle"]
 
 # The land round a town, as plain values: {"wet", "warm" (0 to 1), "river", "coast", "woods", "hills" (0 to 1), "country" (whose
 # weather it shares), "lawless" (0 to 1), "law" [why], "hides" (where a band would lie up, "" nowhere), "others" (towns near by)}, and
-# with a world the next `count` years of it, from the world's year `since`: "years" (WorldWeather.get_years) and "shocks" (RestlessGround.get_shocks), and "places" (the towns near by as robbers see them, Robbery.get_places).
-static func read(world: WorldMapData, position: Vector2, climate: Dictionary, site: Vector2i, count: int = 0, since: int = 0) -> Dictionary:
+# with a world the next `count` years of it: "years" (WorldWeather.get_years) and "shocks" (RestlessGround.get_shocks), and "places" (the towns near by as robbers see them, Robbery.get_places).
+static func read(world: WorldMapData, position: Vector2, climate: Dictionary, site: Vector2i, count: int = 0) -> Dictionary:
 	var land: Dictionary = {"wet": float(climate.get("moisture", 0.5)), "warm": float(climate.get("temperature", 0.5)), "river": 0.0, "coast": 0.0, "woods": 0.0, "hills": 0.0,
 		"country": [site.x / EconomyBalance.WEATHER_COUNTRY_TILES, site.y / EconomyBalance.WEATHER_COUNTRY_TILES], "lawless": 0.5, "law": [], "hides": "", "others": 0}
 	if world == null:
@@ -31,11 +31,8 @@ static func read(world: WorldMapData, position: Vector2, climate: Dictionary, si
 	if facts != null:
 		land["coast"] = clampf(1.0 - facts.to_sea / RegionFacts.NEAR_SEA, 0.0, 1.0)
 	if count > 0:
-		# Told in the town's own years, of which the first is the world's `since`.
-		land["years"] = WorldWeather.get_years(world, position, since - 1, count + 1)
-		land["years"].merge({"from": -1, "turnings": (land["years"]["turnings"] as Array).map(func(year: int) -> int: return year - since)}, true)
-		land["shocks"] = RestlessGround.get_shocks(world, position, land["coast"], since + 1, count).map(func(shock: Dictionary) -> Dictionary: return shock.merged({"year": int(shock["year"]) - since}, true))
-		land["since"] = since
+		land["years"] = WorldWeather.get_years(world, position, -1, count + 1)
+		land["shocks"] = RestlessGround.get_shocks(world, position, land["coast"], 1, count)
 		land["places"] = Robbery.get_places(world, position)
 	if region == null:
 		return land

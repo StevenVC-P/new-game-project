@@ -80,6 +80,9 @@ static func restore(main: Node, state: Dictionary) -> String:
 		if city.global_site.x < 0 and main.is_continuous_region_map():
 			city.global_site = main.local_to_global_tile(Vector2i(city.tile))
 	main.cities = cities
+	# The world map tells nothing of ground and robbers this game doesn't have.
+	if main.world_map_data != null and cities.any(func(city: City) -> bool: return city.is_player_city()) and not cities.any(Perils.is_felt):
+		main.world_map_data.set_meta(WorldWeather.OLDER, true)
 	# The borders are worked out again from the world and what the towns did (WorldWars): none are saved.
 	TownFront.redraw(main.world_map_data, main.get_town_places(), main.world_calendar.get_elapsed_years())
 	main.roads = state["roads"]

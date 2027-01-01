@@ -3516,19 +3516,19 @@ const ASH_FELT: float = 0.3
 const VEIL: float = 0.45
 # What each adds to the country's hunger for each step it is felt.
 const PERIL_SHOCKS: Dictionary = {"tremor": 0.0, "quake": 0.25, "wave": 0.3, "eruption": 0.35, "ash": 0.3}
-# How many years of the world are read off for a town when it is founded.
+# How many years of the world are read off for a town when it is founded, and again as often as those run out.
 const PERIL_YEARS: int = 60
 # In 100, that a band which lives off a town comes for its stores in a month.
 const PERIL_COMES: int = 30
 
 # --- Robbery as a trade (Robbery). Pay is in honest livings: 1 is what a fair year gives ---
-# How much grain, got at each year by one robber, is a living; the most livings one can carry off; what a beating costs, and the law
+# How much grain, got at each year by one robber, is a living (about what one eats); the most livings one can carry off; what a beating costs, and the law
 # where it is whole; and how much each guard counts against a robber.
-const ROB_LIVING: float = 1200.0
+const ROB_LIVING: float = 400.0
 const ROB_CARRIES: float = 4.0
 const ROB_BEATEN: float = 0.8
 const ROB_LAW_TAKES: float = 1.0
-const ROB_GUARD_TELLS: float = 1.0
+const ROB_GUARD_TELLS: float = 1.5
 # What the country's hunger (0 to 2), all the towns near by failing, and a war take from an honest living, and the least it is worth.
 const ROB_WANT: float = 0.45
 const ROB_FAILING: float = 0.2
@@ -3544,7 +3544,7 @@ const ROB_MOST: int = 30
 const ROB_COME: float = 0.25
 const ROB_LEAVE: float = 0.4
 # Another town as a robber sees it: grain to be got at for each of its people, more in a port; its guard by tier; a capital's.
-const ROB_HEAD: float = 6.5
+const ROB_HEAD: float = 5.0
 const ROB_PORT: float = 1.4
 const ROB_GUARDS: Dictionary = {1: 3, 2: 14, 3: 60, 4: 150}
 const ROB_CAPITAL: float = 1.5

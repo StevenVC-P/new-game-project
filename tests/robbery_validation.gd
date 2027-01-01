@@ -53,7 +53,7 @@ func test_risk() -> void:
 
 # One man gets nothing past a guard: there it is a band or nobody.
 func test_it_takes_a_band() -> void:
-	var guarded: Dictionary = make(40000.0, 3)
+	var guarded: Dictionary = make(13000.0, 3)
 	_check(Robbery.get_pay(guarded, 1.0) < Robbery.get_pay(guarded, 6.0) and Robbery.get_pay(guarded, 30.0) < Robbery.get_pay(guarded, 6.0), "a band gets past a guard, and too many share too little")
 	for worth: int in range(4000, 60000, 4000):
 		var here: float = men([make(worth, 3)])[0]
@@ -64,7 +64,7 @@ func test_guarding_one_sends_them_to_the_next() -> void:
 	var after: Array = men([make(16000.0, 8), make(16000.0), make(12000.0)])
 	_check(after[0] < before[0] and after[1] > before[1] and after[2] >= before[2], "guard one town and its robbers go to the next: %s, %s" % [before, after])
 	_check(after[0] + after[1] + after[2] < before[0] + before[1] + before[2], "though not all of them")
-	var beside: Array = men([make(8000.0), make(60000.0)])
+	var beside: Array = men([make(2700.0), make(20000.0)])
 	_check(beside[1] > 2.0 * beside[0], "a rich neighbour with no guard draws most of them")
 
 func test_the_going_rate() -> void:

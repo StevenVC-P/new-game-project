@@ -17,6 +17,8 @@ const TOWNS_NEAR: int = 6
 # In WorldWars' facts: the far towns and the crowns live under this weather too (games begun with Perils).
 const SHARED: String = "shared_weather"
 const CROWN_YEARS: String = "crown_harvests"
+# On the world of a game begun before this: nothing is told of its ground or its robbers (RegionFacts).
+const OLDER: String = "older_weather"
 
 # --- The winds -------------------------------------------------------------------------------------------------------
 
@@ -180,27 +182,49 @@ static func get_crop(world: WorldMapData, position: Vector2, year: int) -> float
 	var ill: float = absf(rain) * 0.5 + maxf(0.0, get_run(world, position, COLD, year)) * 0.3 + (0.5 if fails != "" else 0.0)
 	return 1.0 + EconomyBalance.WORLD_WEATHER * (EconomyBalance.CROP_FAIR - ill)
 
-# Writes on a nation what each year's harvest came to over its towns: "harvests", by year, as NationPolicy's events.
-static func give_harvests(world: WorldMapData, nation: Dictionary) -> void:
+# Writes on a nation what each year's harvest came to, up to this year and some way past it: "harvests", by year, as NationPolicy's
+# events. By the towns it held when the world began, whoever holds them since: the same in whatever order it is asked.
+static func give_harvests(world: WorldMapData, nation: Dictionary, year: int = 0) -> void:
 	if not world.has_meta(CROWN_YEARS):
 		world.set_meta(CROWN_YEARS, {})
 	var known: Dictionary = world.get_meta(CROWN_YEARS)
 	var id: int = int(nation["id"])
 	if not known.has(id):
-		var towns: Array = world.settlements.filter(func(town: WorldMapData.Settlement) -> bool: return town.kingdom_id == id and not town.is_new).slice(0, 8)
-		var harvests: Array = []
-		for year: int in range(EconomyBalance.PERIL_YEARS if not towns.is_empty() else 0):
-			var failed: int = towns.filter(func(town: WorldMapData.Settlement) -> bool: return TroubledCountry.judge_rain(get_run(world, town.position, RAIN, year), world.terrain_at(town.position).g) != "").size()
-			var kind: int = towns.filter(func(town: WorldMapData.Settlement) -> bool: return absf(get_run(world, town.position, RAIN, year)) < EconomyBalance.CROWN_KIND_RAIN).size()
-			harvests.append(NationPolicy.POOR_HARVEST if failed >= EconomyBalance.CROWN_FAILS * towns.size() else NationPolicy.GOOD_YEARS if kind >= EconomyBalance.CROWN_KIND * towns.size() else NationPolicy.PEACE)
-		known[id] = harvests
-	nation["harvests"] = (known[id] as Array).duplicate()
+		known[id] = []
+	var harvests: Array = known[id]
+	var until: int = (year / EconomyBalance.PERIL_YEARS + 1) * EconomyBalance.PERIL_YEARS
+	if harvests.size() < until:
+		var owners: PackedInt32Array = WorldWars.get_founding_owners(world)
+		var towns: Array = world.settlements.filter(func(town: WorldMapData.Settlement) -> bool: return not town.is_new and town.region_id >= 0 and owners[town.region_id] == id).slice(0, 8)
+		if towns.is_empty():
+			return
+		for next: int in range(harvests.size(), until):
+			harvests.append(judge_harvest(world, towns.map(func(town: WorldMapData.Settlement) -> Vector2: return town.position), next))
+	nation["harvests"] = harvests.slice(0, until)
 
-# Every month (TownFront): the town's own crown and those it deals with. A crown is written on once.
+static func judge_harvest(world: WorldMapData, places: Array, year: int) -> String:
+	var failed: int = 0
+	var kind: int = 0
+	for at: Vector2 in places:
+		var rain: float = get_run(world, at, RAIN, year)
+		failed += 1 if TroubledCountry.judge_rain(rain, world.terrain_at(at).g) != "" else 0
+		kind += 1 if absf(rain) < EconomyBalance.CROWN_KIND_RAIN else 0
+	return NationPolicy.POOR_HARVEST if failed >= EconomyBalance.CROWN_FAILS * places.size() else NationPolicy.GOOD_YEARS if kind >= EconomyBalance.CROWN_KIND * places.size() else NationPolicy.PEACE
+
+# At the founding and every month (TownFront): the town's own crown, and those it deals with or whose coin it knows. A nation of the
+# player's own held no land when the world began, so its harvests are those of the town that founded it. And the town's years are
+# read on before they run out.
 static func follow_crowns(place: Dictionary, world: WorldMapData) -> void:
 	var city: City = place["city"]
 	if world == null or not Perils.is_felt(city):
 		return
-	for nation: Dictionary in ([city.nation] if NationCoin.has_crown(city) else []) + (city.defense.front.get("crowns", {}) as Dictionary).values():
-		if nation.has("id") and not nation.has("harvests"):
-			give_harvests(world, nation)
+	var year: int = int(city.resources.get("migration_month_index", 0)) / 12
+	for nation: Dictionary in ([city.nation] if NationCoin.has_crown(city) else []) + (city.defense.front.get("crowns", {}) as Dictionary).values() + ForeignCoin.get_nations(city):
+		if not nation.has("id") or (nation.get("harvests", []) as Array).size() > year + 2:
+			continue
+		give_harvests(world, nation, year + 2)
+		if not nation.has("harvests"):
+			nation["harvests"] = range((year + 2) / EconomyBalance.PERIL_YEARS * EconomyBalance.PERIL_YEARS + EconomyBalance.PERIL_YEARS).map(func(each: int) -> String: return judge_harvest(world, [place["position"]], each))
+	var lived: int = maxi(0, int(city.perils["season"])) / 4
+	if (city.perils["land"].get("years", {"rain": []})["rain"] as Array).size() < lived + 4:
+		Perils.read_land(city, world, place["position"], lived + 4)

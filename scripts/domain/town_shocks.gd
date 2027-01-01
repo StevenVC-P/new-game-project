@@ -33,9 +33,9 @@ const TOLD: Dictionary = {
 	WILDFIRE: "A dry wood and one spark. By morning a stretch of it was gone.",
 }
 
-static func make_rng(city: City, kind: String) -> RandomNumberGenerator:
+static func make_rng(city: City, kind: String, felt: float) -> RandomNumberGenerator:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash([city.founding_seed, int(city.perils["seed"]), city.construction.day, kind, "shock"])
+	rng.seed = hash([city.founding_seed, int(city.perils["seed"]), city.construction.day, kind, felt, "shock"])
 	return rng
 
 static func get_shock(city: City) -> Dictionary:
@@ -43,7 +43,7 @@ static func get_shock(city: City) -> Dictionary:
 
 # `felt`: 0 to 3 (RestlessGround.get_shocks).
 static func strike(city: City, kind: String, felt: float, why: String) -> void:
-	var rng: RandomNumberGenerator = make_rng(city, kind)
+	var rng: RandomNumberGenerator = make_rng(city, kind, felt)
 	var shock: Dictionary = {"day": city.construction.day, "kind": kind, "felt": felt, "why": why, "works": [], "homes": 0, "hurt": 0, "lost": {}, "answer": ""}
 	var breaks: float = float(EconomyBalance.SHOCK_BREAKS.get(kind, 0.0)) * felt
 	for building: Building in city.buildings:
@@ -68,13 +68,28 @@ static func strike(city: City, kind: String, felt: float, why: String) -> void:
 	# A wood too small to burn is no news.
 	if kind == WILDFIRE and int(shock["burnt"]) == 0:
 		return
-	if is_answered(shock) or get_shock(city).is_empty() or not can_answer(city):
+	var before: Dictionary = get_shock(city)
+	if not before.is_empty() and int(before["day"]) == city.construction.day and str(before["answer"]) == "":
+		add_shock(before, shock)
+	elif can_be_mended(shock) or not can_answer(city):
 		city.perils["shock"] = shock
 	if kind != RestlessGround.TREMOR:
 		city.settlement.record("%s_%d" % [kind, city.construction.day], "%s: %s" % [TITLES[kind], why])
 		city.update_worker_counts()
 
-static func is_answered(shock: Dictionary) -> bool:
+# A quake under the sea and the wave it sends come together: one trouble, told and mended as one, by the name of the worse.
+static func add_shock(to: Dictionary, more: Dictionary) -> void:
+	for id: int in more["works"]:
+		if not (to["works"] as Array).has(id):
+			to["works"].append(id)
+	for count: String in ["homes", "hurt"]:
+		to[count] = int(to[count]) + int(more[count])
+	for good: String in more["lost"]:
+		to["lost"][good] = int(to["lost"].get(good, 0)) + int(more["lost"][good])
+	if more["kind"] != RestlessGround.TREMOR and (to["kind"] == RestlessGround.TREMOR or float(more["felt"]) > float(to["felt"])):
+		to.merge({"kind": more["kind"], "felt": more["felt"], "why": more["why"]}, true)
+
+static func can_be_mended(shock: Dictionary) -> bool:
 	return not (shock["works"] as Array).is_empty() or int(shock["homes"]) > 0
 
 static func hurt(household: Household, felt: float, rng: RandomNumberGenerator) -> int:
@@ -103,6 +118,10 @@ static func burn_woods(city: City, rng: RandomNumberGenerator) -> int:
 		if Vector2(tile - middle).length() <= reach * lerpf(0.75, 1.0, rng.randf()) and not city.woodland.is_protected(tile):
 			city.woodland.fell(tile)
 			burnt += 1
+	# As every felling does: routes, hunting and the map read the woods by these.
+	if burnt > 0:
+		city.woodland.land_version += 1
+		city.logistics.mark_layout_changed()
 	return burnt
 
 # What ash makes of a crop: less while it falls, more for two years after.
@@ -119,7 +138,7 @@ static func get_crop(city: City) -> float:
 
 static func can_answer(city: City) -> bool:
 	var shock: Dictionary = get_shock(city)
-	return not shock.is_empty() and shock["answer"] == "" and is_answered(shock) and city.construction.day - int(shock["day"]) < EconomyBalance.SHOCK_ANSWER_DAYS
+	return not shock.is_empty() and shock["answer"] == "" and can_be_mended(shock) and city.construction.day - int(shock["day"]) < EconomyBalance.SHOCK_ANSWER_DAYS
 
 static func get_cost(city: City) -> int:
 	var shock: Dictionary = get_shock(city)

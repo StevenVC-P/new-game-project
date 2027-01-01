@@ -99,7 +99,7 @@ static func replay(world: WorldMapData, since: int, until: int, facts: Dictionar
 	for kingdom: WorldMapData.Kingdom in world.kingdoms:
 		state["nations"][kingdom.id] = NationCoin.describe(world.world_seed, kingdom)
 		if bool(facts.get(WorldWeather.SHARED, false)):
-			WorldWeather.give_harvests(world, state["nations"][kingdom.id])
+			WorldWeather.give_harvests(world, state["nations"][kingdom.id], until)
 	for year in range(from, until):
 		state["threats"] = {}
 		state["foes"] = {}
