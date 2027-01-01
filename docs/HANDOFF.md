@@ -55,7 +55,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - **M6, the long climb:** built, not proven (`docs/REALM.md`). The one long climb, on rules since replaced, reached 407,000 people at year 60.
 - **M7, release:** begun: settings, crash records, credits, a save kept for each version (`tests/old_saves`, never replace one), a draft store page (`release/`). **Before the game is sold, the owner has to register for Stability AI's community licence.**
 - **On trial, on in every game:** `LivedBy`, `GreatQuarrels`, `word_home` and `pol1f_cohesion`. On six used worlds the first two cost 10% of people, which is the limit.
-- **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
+- **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. The build of 2027-01-01 on another late save (34 towns by its count, so not to be compared): 43 of 45 days at 3x, 107 of 150 at 10x, 110 of 450 at 30x, the worst day 2.1 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
 - **Open in a founding camp:** a general ask for food does almost nothing (`docs/FIRST_YEAR.md`), since families go for food anyway; the answers now say so (`docs/BARGAINS.md`).
 - **Open in free towns' coin:** it gathers in the community's chest, striking takes none of the smith's time, and there are no merchants' loans.
 
