@@ -151,9 +151,13 @@ static func is_hard_stone(stone: String) -> bool:
 
 # --- Building ----------------------------------------------------------------------------------------------------
 
+static func has_walls(building_type: String) -> bool:
+	return building_type != Building.BUILDING_WELL and EconomyBalance.can_be_stone(building_type)
+
 # What a project is built of in particular, and the work that makes of it (TownConstruction). Called once, when it is planned.
+# Only what has walls to speak of has a kind: a well is as much digging whatever its frame.
 static func settle(city: City, project: ConstructionProject, household: Household = null) -> void:
-	if not is_on(city):
+	if not is_on(city) or not has_walls(project.building_type):
 		return
 	var wood: int = int(project.materials_needed.get("wood", 0))
 	if wood > 0:

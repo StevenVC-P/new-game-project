@@ -88,6 +88,9 @@ func test_kinds_are_settled() -> void:
 		building.material = project.material
 		LocalMaterials.finish(city, project, building)
 		_check(building.get_maintenance_interval() == int(round(EconomyBalance.get_maintenance_interval("toolmaker") * float(case[3]))), "and wears at its own pace (%d)" % building.get_maintenance_interval())
+	var digger: City = town()
+	var well: ConstructionProject = digger.construction.request_building(Building.BUILDING_WELL, Vector2i(30, 24), ConstructionProject.REQUESTED_BY_TOWN, -1, -1, EconomyBalance.MATERIAL_EARTH)
+	_check(well != null and well.material == EconomyBalance.MATERIAL_TIMBER and well.wood_kind == "" and is_equal_approx(well.work_required, EconomyBalance.get_build_work_days(Building.BUILDING_WELL)), "a well is as much digging whatever its frame")
 	var mixed: City = town()
 	mixed.hardwood_share = 0.5
 	mixed.resources["wood"] = 20

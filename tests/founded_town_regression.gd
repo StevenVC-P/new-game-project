@@ -188,7 +188,9 @@ func test_viable_founding() -> void:
 	var food_work: Array = city.buildings.filter(func(b: Building) -> bool: return b.assigned_household_id >= 0 and FamilyInitiative.get_activity(b.type) == TownInfluence.ACTIVITY_FOOD)
 	_check(not food_work.is_empty(), "families work food workplaces (%d)" % food_work.size())
 	_check(city.construction.completed_by_households > 0 or city.influence.improvements_started > 0, "families build: homes %d, improvements started %d" % [city.construction.completed_by_households, city.influence.improvements_started])
-	_check(city.households.size() >= EconomyBalance.FOUNDING_FAMILIES and (record["departures"] as Array).is_empty(), "it keeps its founding families through its first year (%d families, departures %s)" % [city.households.size(), str(record["departures"])])
+	# Newcomers who ask to stay and hear nothing go on after a month (TownPetitions.lapse), and no one answers here: that is no hardship.
+	var kept: bool = founders.all(func(id: int) -> bool: return city.get_household_by_id(id) != null)
+	_check(kept and int(city.resources.get("departed_households", 0)) == 0, "it keeps its founding families through its first year (%d families, departures %s)" % [city.households.size(), str(record["departures"])])
 	_check(city.resources["food_shortage"] != true, "it is fed at the end of its first year (food %d)" % int(city.resources["food"]))
 	var housed: bool = city.households.any(func(h: Household) -> bool: return city.buildings.any(func(b: Building) -> bool: return b.id == h.residence_building_id and b.is_house()))
 	_check(housed, "a family lives in a proper home within the year")

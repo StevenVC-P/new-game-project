@@ -266,6 +266,8 @@ func resolve_material(building_type: String, requested_by: String, material: Str
 		return EconomyBalance.MATERIAL_TIMBER
 	if material == "" and requested_by == ConstructionProject.REQUESTED_BY_PLAYER:
 		material = city.influence.build_material
+	if material == EconomyBalance.MATERIAL_EARTH and not LocalMaterials.has_walls(building_type):
+		return EconomyBalance.MATERIAL_TIMBER
 	return material if LocalMaterials.get_materials(city).has(material) else EconomyBalance.MATERIAL_TIMBER
 
 func make_project(kind: String, building_type: String, requested_by: String, requester_household_id: int) -> ConstructionProject:

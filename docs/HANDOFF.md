@@ -66,6 +66,7 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
 3. *A family's page contradicts itself:* "it now no longer holds to Solitary", then "Holds to: Mother's Line, Of the Shield, Solitary". The first line comes from `household_memory.gd` (about 275), the second from `families_page.gd` (about 532). Find out which is true before changing the words.
 4. *`tests/visual/realm_capture.gd` doesn't load* (line 123 calls `Realm.describe_town`, which is gone). Mend it, then look at the realm screens. The other 37 capture scripts load.
 5. *Figures that change under the player,* from the blind plays: the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
+6. *A new family can take a departed one's number:* `City.get_next_household_id` is the highest number in town plus one, so when the newest family leaves, the next to come gets its number, and whatever is remembered by number (petitions, trust, memories) may be read as its own. Seen in `founded_town_regression`, where it hid four newcomers who were turned away. A counter that only rises would mend it; the pinned towns may move.
 
 **B. Gaps.**
 1. *Years 2 to 10 are heavy to read.* A hamlet of 33 people in year 3 had 8 things under Needs attention. Proposing a trade is a grid of 12 stepping buttons (`scripts/ui/town_sidebar/trade_cards.gd`, about 161). Join and cut; add nothing.

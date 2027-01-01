@@ -33,7 +33,7 @@ Walls of earth need a third of the wood and nothing else, and are the most work 
 
 ## What each is like
 
-Against plain timber or stone as they were before. The numbers are judgment, in `EconomyBalance` under Local materials.
+Against plain timber or stone as they were before, for everything with walls (not wells or fields). The numbers are judgment, in `EconomyBalance` under Local materials.
 
 | | Work to raise | Between repairs | Firewood in a home | Broken by a quake |
 |---|---|---|---|---|
@@ -71,6 +71,7 @@ By land the towns doing well went from 8 to 6 (balanced), 5 to 7 (fertile valley
 
 - **Earth did not rescue bare land.** On the sites with the fewest woods, 6 of 8 towns were gone without it and 6 of 8 with it. They had half a house of earth each. Food and tools end those towns, not walls.
 - **Nobody led these towns,** so they say nothing about a player who picks a stand to fell or a material to build in.
+- Measured before wells were left out of it: until then a well took up to 15% more work or 10% less by the wood of its frame. Nothing else has changed since.
 - No quake was looked for in them: the quake numbers are untested judgment.
 
 ## Not built
