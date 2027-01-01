@@ -179,3 +179,23 @@ static func get_veil(world: WorldMapData, year: int) -> float:
 					veil += EconomyBalance.VEIL if woke == year - 1 else EconomyBalance.VEIL * 0.5
 		veils[year] = minf(veil, 0.8)
 	return veils[year]
+
+# --- What can be told of a place ------------------------------------------------------------------------------------------------
+
+# What those who know the country say of the ground there, "" where it is still. Never when anything will come.
+static func describe(world: WorldMapData, position: Vector2) -> String:
+	for mountain: Dictionary in get_mountains(world):
+		if world.wrapped_distance(position, mountain["at"]) < EconomyBalance.ERUPTION_NEAR:
+			return "%s stands near, and smokes" % (str(mountain["name"]).left(1).to_upper() + str(mountain["name"]).substr(1))
+	var most: float = 0.0
+	var why: String = ""
+	for index: int in range(world.faults.size()):
+		var fault: Dictionary = world.faults[index]
+		var strength: float = get_strength(fault, get_span(world, index, fault))
+		var felt: float = strength * (1.0 - world.wrapped_distance(position, fault["at"]) / (EconomyBalance.QUAKE_REACH * strength))
+		if felt > most:
+			most = felt
+			why = WHY[fault["kind"]]
+	if most >= EconomyBalance.QUAKE_FELT:
+		return "%s: %s" % ["It has shaken hard before" if most >= 1.5 else "It shakes now and then", why]
+	return ""

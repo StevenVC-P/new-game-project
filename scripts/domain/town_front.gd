@@ -76,6 +76,7 @@ static func get_month_parts(world: WorldMapData, places: Array[Dictionary], year
 	var parts: Array = []
 	if month == 1 or opening or not fallen.is_empty():
 		parts.append_array(get_turn_parts(world, on, fallen, year, month))
+	parts.append_array(DayRunner.each(on, WorldWeather.follow_crowns.bind(world)))
 	parts.append(OwnNation.share_laws.bind(on))
 	parts.append_array(DayRunner.each(on, deal_with_crowns.bind(world)))
 	if month == EconomyBalance.WAR_CAMPAIGN_MONTH:
@@ -103,6 +104,8 @@ static func gather(places: Array[Dictionary]) -> Dictionary:
 	var facts: Dictionary = {"guarded": {}, "fates": {}, "help": {}, "plans": {}, "founded": [], "pacts": {}, "grudges": {}, "kin": {}, "lived": {}, "let_go": {}}
 	# The world's towns live beside its wars where the first town began with them (WorldTowns).
 	facts["living"] = places.any(func(place: Dictionary) -> bool: return WorldTowns.is_on(place["city"]))
+	if places.any(func(place: Dictionary) -> bool: return Perils.is_felt(place["city"])):
+		facts[WorldWeather.SHARED] = true
 	for place: Dictionary in places:
 		add_part(facts, get_part(place["city"]))
 		for part: Dictionary in (place["city"] as City).defense.front.get(LEFT, []):

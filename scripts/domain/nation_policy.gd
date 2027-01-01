@@ -102,7 +102,10 @@ static func get_character(nation: Dictionary) -> String:
 	return CHARACTERS[roll(nation, "character", CHARACTERS.size())]
 
 static func get_event(nation: Dictionary, year: int) -> String:
-	return PEACE if year <= 0 else EVENT_ODDS[roll(nation, ["year", year], EVENT_ODDS.size())]
+	var event: String = PEACE if year <= 0 else EVENT_ODDS[roll(nation, ["year", year], EVENT_ODDS.size())]
+	# Where the world has its own weather, harvests are what that made them (WorldWeather.give_harvests). Wars are still the crown's.
+	var harvests: Array = nation.get("harvests", [])
+	return str(harvests[year]) if event != WAR and year > 0 and year < harvests.size() else event
 
 # What a nation of this character does in such a year.
 static func decide(character: String, event: String) -> Dictionary:

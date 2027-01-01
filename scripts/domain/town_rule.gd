@@ -467,6 +467,11 @@ static func mind_the_woods(city: City, style: Dictionary, note: Callable) -> voi
 
 # When the crops fail: everyone out, the rites, or each family for itself. Rites the store can't pay for aren't held.
 static func meet_the_weather(city: City, style: Dictionary, note: Callable) -> void:
+	if TownShocks.can_answer(city):
+		# Who would call everyone out for the crops would for a broken town.
+		TownShocks.act(city, {"do": TownShocks.MEND if str(style.get("failing", TownWeather.LEAVE)) == TownWeather.SAVE_CROPS else TownShocks.LEAVE})
+		if not TownShocks.can_answer(city):
+			note.call("shock_" + str(TownShocks.get_shock(city)["answer"]))
 	if not TownWeather.can_answer(city):
 		return
 	TownWeather.act(city, {"do": str(style.get("failing", TownWeather.LEAVE))})

@@ -1,7 +1,7 @@
 extends SceneTree
 
-# When trouble comes and why (TroubledCountry, Perils), docs/PERILS.md: the land decides the weather, hunger fills the roads, a
-# band chooses the town with the most to take, everything has a cause, it is the same after a load, and nothing in the town
+# When trouble comes and why (TroubledCountry, Perils), docs/PERILS.md: the land decides the weather, hunger makes robbers, they
+# go where there is most to take for the least risk (Robbery), everything has a cause, it is the same after a load, and nothing in the town
 # feels any of it yet.
 
 var failures: int = 0
@@ -16,7 +16,7 @@ func run_all() -> void:
 	test_a_nation_answers()
 	test_law()
 	test_hunger_makes_bands()
-	test_wealth_draws()
+	test_risk_and_reward()
 	test_causes_come_first()
 	test_only_watches()
 	test_saved()
@@ -110,48 +110,55 @@ func test_law() -> void:
 	var region: WorldMapData.Region = world.regions[3]
 	_check(TroubledCountry.read(world, region.centroid, {}, Vector2i.ONE) == TroubledCountry.read(WorldMaker.build(61), region.centroid, {}, Vector2i.ONE), "and the same world reads the same")
 
-# The same country, hungry and fed.
+func draws(city: City, food: int, want: float = 0.0) -> float:
+	city.resources["food"] = food
+	city.perils["want"] = want
+	Perils.reckon(city)
+	return city.perils["draws"]
+
 func test_hunger_makes_bands() -> void:
+	var city: City = make_town()
+	_check(draws(city, 25000, 1.5) > draws(city, 25000) + 1.0, "hunger makes robbers")
 	var gathered: Dictionary = {}
 	for want: float in [0.0, 1.5]:
-		var city: City = make_town(make_land({"lawless": 0.3}))
-		watch(city, 1080, func() -> void: city.perils["want"] = want)
-		gathered[want] = get_all(city, "gathers").size()
-	_check(gathered[1.5] > 2 * gathered[0.0], "hunger puts bands on the roads: %s" % gathered)
-	var turned: Dictionary = {}
-	for lawless: float in [0.1, 0.9]:
-		var town: City = make_town(make_land({"lawless": lawless}))
-		town.perils["want"] = 1.0
-		turned[lawless] = Perils.get_drives(town)["want"]
-	_check(turned[0.9] > 1.5 * turned[0.1], "and the more so where there is no law: %s" % turned)
-	var hungry: City = make_town(make_land({"lawless": 0.1}))
-	watch(hungry, 1080, func() -> void: hungry.perils["want"] = 1.5)
-	_check(get_all(hungry, "gathers").all(func(entry: Dictionary) -> bool: return entry["kind"] == Perils.HUNGRY), "and they are hungry folk")
+		var town: City = make_town()
+		watch(town, 1080, func() -> void:
+			town.perils["want"] = want
+			town.resources["food"] = 20000)
+		gathered[want] = get_all(town, "gathers")
+	_check((gathered[1.5] as Array).size() >= (gathered[0.0] as Array).size() and not (gathered[1.5] as Array).is_empty(), "and bands of them: %s" % gathered)
+	_check(gathered[1.5].all(func(entry: Dictionary) -> bool: return entry["kind"] == Perils.HUNGRY) and gathered[0.0].all(func(entry: Dictionary) -> bool: return entry["kind"] == Perils.OUTLAWS), "hungry folk in hungry years, outlaws in good ones")
 
-func test_wealth_draws() -> void:
-	# In good years, and with little else to drive anyone out, riches alone put robbers on the road.
-	var gathered: Dictionary = {}
-	for food: int in [100, 30000]:
-		var quiet: City = make_town(make_land({"lawless": 0.3}))
-		watch(quiet, 1800, func() -> void:
-			quiet.perils["want"] = 0.0
-			quiet.resources["food"] = food)
-		gathered[food] = get_all(quiet, "gathers")
-	_check((gathered[100] as Array).is_empty() and not (gathered[30000] as Array).is_empty() and gathered[30000][0]["kind"] == Perils.OUTLAWS, "riches draw outlaws in good years: %s" % gathered)
+func test_risk_and_reward() -> void:
+	var city: City = make_town()
+	_check(draws(city, 30000) > draws(city, 15000) and draws(city, 15000) > draws(city, 3000), "the richer the town the more robbers it holds")
+	var open: float = draws(city, 30000)
+	city.perils["land"]["guard"] = 2
+	var guarded: float = draws(city, 30000)
+	city.perils["land"]["guard"] = 8
+	_check(open > guarded and guarded > draws(city, 30000), "and the better guarded the fewer: %.1f, %.1f, %.1f" % [open, guarded, draws(city, 30000)])
+	_check(draws(make_town(make_land({"lawless": 1.0})), 30000) > draws(make_town(make_land({"lawless": 0.0})), 30000), "and fewer where there is law")
 	var came: Dictionary = {}
-	for food: int in [100, 3000, 30000]:
+	for food: int in [100, 30000]:
 		came[food] = 0
-		for world_seed in range(12):
-			var city: City = make_town(make_land({"lawless": 0.9}), world_seed)
-			watch(city, 1080, func() -> void: city.resources["food"] = food)
-			came[food] += get_all(city, "comes").size()
-			_check(get_all(city, "comes").all(func(entry: Dictionary) -> bool: return int(entry["men"]) >= EconomyBalance.PERIL_BAND_LEAST and int(entry["men"]) <= EconomyBalance.PERIL_BAND_MOST), "a band is a band")
-	_check(came[100] == 0 and came[30000] > 1.5 * maxi(1, came[3000]), "a poor town is passed by, and a rich one chosen: %s" % came)
+		for world_seed: int in range(12):
+			var town: City = make_town(make_land(), world_seed)
+			watch(town, 1080, func() -> void: town.resources["food"] = food)
+			came[food] += get_all(town, "comes").size()
+			_check(get_all(town, "comes").all(func(entry: Dictionary) -> bool: return int(entry["men"]) >= EconomyBalance.PERIL_BAND_LEAST and int(entry["men"]) <= EconomyBalance.PERIL_BAND_MOST), "a band is a band")
+	_check(came[100] == 0 and came[30000] >= 12, "a poor town is passed by, and a rich one with no guard is not: %s" % came)
+	# A guard set once a band has gathered sends it off, and it says why.
+	var warned: City = make_town()
+	watch(warned, 1080, func() -> void:
+		warned.resources["food"] = 20000
+		if not (warned.perils["band"] as Dictionary).is_empty():
+			warned.perils["land"]["guard"] = 10)
+	_check(get_all(warned, "gathers").size() == 1 and get_all(warned, "comes").is_empty() and get_all(warned, "scatters").size() == 1 and str(get_all(warned, "scatters")[0]["why"][0]).contains("well guarded"), "a guard set in time sends a band away: %s" % [warned.perils["log"]])
 
 # Nothing comes that hadn't gathered and been heard of first, and nothing without a reason.
 func test_causes_come_first() -> void:
 	var city: City = make_town(make_land({"lawless": 0.9}))
-	watch(city, 3600, func() -> void: city.resources["food"] = 6000)
+	watch(city, 3600, func() -> void: city.resources["food"] = 25000)
 	var gathered: int = -1
 	var chosen: int = -1
 	for entry: Dictionary in city.perils["log"]:
@@ -185,7 +192,7 @@ func test_only_watches() -> void:
 
 func test_saved() -> void:
 	var city: City = make_town(make_land({"lawless": 0.9}))
-	var fill: Callable = func(town: City) -> void: town.resources["food"] = 5000
+	var fill: Callable = func(town: City) -> void: town.resources["food"] = 25000
 	watch(city, 700, fill.bind(city))
 	var copy: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	_check(copy.perils == city.perils, "it is saved")

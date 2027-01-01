@@ -1678,6 +1678,14 @@ func found_player_city_at_pending_site() -> bool:
 	if whole_world:
 		WholeWorld.turn_on(founded_city)
 		TownWeather.turn_on(founded_city, world_map_data.world_seed if world_map_data != null else founded_city.founding_seed)
+		# A game begun before the world's own weather keeps its dice, in every town it founds: its history was worked out with them.
+		var older: Array = cities.filter(func(each: City) -> bool: return each != founded_city and each.is_player_city())
+		if world_map_data != null and regional_terrain != null and (older.is_empty() or older.any(Perils.is_felt)):
+			var site: Vector2i = local_to_global_tile(Vector2i(founded_city.tile))
+			var climate: Dictionary = founded_city.site_profile.climate if founded_city.site_profile != null else {}
+			# The world's years go by its first town's: a later one is founded into the same weather.
+			var since: int = int((older[0] if not older.is_empty() else founded_city).resources.get("migration_month_index", 0)) / 12
+			Perils.turn_on(founded_city, world_map_data.world_seed, TroubledCountry.read(world_map_data, regional_terrain.tile_center_to_world(site), climate, site, EconomyBalance.PERIL_YEARS, since), true)
 	# A town on a kingdom's land belongs to it and uses its coin (owner, 2026-12-23).
 	NationCoin.join(founded_city, world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(Vector2i(founded_city.tile)))
 	if regional_terrain != null:
@@ -1965,6 +1973,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		TownTenure.act(city, option_data)
 	elif action == "weather":
 		TownWeather.act(city, option_data)
+	elif action == "shock":
+		TownShocks.act(city, option_data)
 	elif action == "year_tale":
 		YearTale.act(city, option_data)
 	elif action == "call_militia":

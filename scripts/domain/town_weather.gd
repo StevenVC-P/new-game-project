@@ -19,6 +19,8 @@ extends RefCounted
 # "answer", "bad": [{"day", "kind"}]}. A bare City has none.
 
 const FAIR: String = "fair"
+# Only where the town lives under the world's own weather (Perils).
+const FLOOD: String = TroubledCountry.FLOOD
 const NOT_BEGUN: int = -1
 const SPRING: int = 0
 const SUMMER: int = 1
@@ -38,7 +40,7 @@ const MILD_WINTER: String = "mild_winter"
 const NAMES: Dictionary = {
 	LATE_FROST: "A late frost", EARLY_SPRING: "An early spring", DROUGHT: "Drought", WET_SUMMER: "A drowned summer",
 	KIND_SUMMER: "A kind summer", STORMS: "Storms at harvest", GOLDEN_AUTUMN: "A golden autumn",
-	HARD_WINTER: "A hard winter", MILD_WINTER: "A mild winter",
+	HARD_WINTER: "A hard winter", MILD_WINTER: "A mild winter", FLOOD: "The river is over its banks",
 }
 const TOLD: Dictionary = {
 	LATE_FROST: "Frost came back after the sowing and took much of what had sprouted.",
@@ -50,6 +52,7 @@ const TOLD: Dictionary = {
 	GOLDEN_AUTUMN: "Dry, bright days: nothing is being lost to the weather.",
 	HARD_WINTER: "The cold is worse than anyone here remembers. Hearths burn more to do less.",
 	MILD_WINTER: "It has hardly frozen. The woodpiles are lasting.",
+	FLOOD: "The river has come up over the low ground, and what was sown there is under it.",
 }
 # What shows a month before, said of the season to come.
 const SIGNS: Dictionary = {
@@ -62,15 +65,17 @@ const SIGNS: Dictionary = {
 	GOLDEN_AUTUMN: "the evenings are clear, and the harvest should come in dry",
 	HARD_WINTER: "the onions have thick skins, and the winter may be a hard one",
 	MILD_WINTER: "the squirrels are in no hurry, and the winter may be mild",
+	FLOOD: "the river is high for the time of year, and may come over its banks",
 }
 const PREPARE: Dictionary = {
 	LATE_FROST: "Food in store is what a poor spring takes.",
 	DROUGHT: "Fields by the water would stand it best; food in store covers the rest.",
 	WET_SUMMER: "Fields away from the river would stand it best; food in store covers the rest.",
 	STORMS: "Food in store is what a poor harvest takes.",
+	FLOOD: "Fields away from the river would stand it best; food in store covers the rest.",
 	HARD_WINTER: "Every hearth will want more wood than last year.",
 }
-const FAILS_CROPS: Array[String] = [LATE_FROST, DROUGHT, WET_SUMMER, STORMS]
+const FAILS_CROPS: Array[String] = [LATE_FROST, DROUGHT, WET_SUMMER, STORMS, FLOOD]
 
 const SAVE_CROPS: String = "save"
 const RITES: String = "rites"
@@ -124,6 +129,8 @@ static func begin_season(city: City) -> void:
 
 # The weather of the season numbered `count` (0 the first spring), the same for every town in its country.
 static func roll_season(city: City, count: int) -> String:
+	if Perils.is_felt(city):
+		return Perils.get_kind(city, count)
 	var season: int = count % 4
 	# The first year's spring, summer and autumn.
 	if count < WINTER:
@@ -162,6 +169,9 @@ static func get_nation_harvest(city: City) -> String:
 
 # What a field or garden brings in against a fair season, by the ground it stands on.
 static func get_crop_factor(city: City, by_water: bool) -> float:
+	return get_season_factor(city, by_water) * TownShocks.get_crop(city)
+
+static func get_season_factor(city: City, by_water: bool) -> float:
 	var now: String = get_now(city)
 	if not EconomyBalance.WEATHER_CROPS.has(now):
 		return 1.0
@@ -175,6 +185,8 @@ static func get_crop_factor(city: City, by_water: bool) -> float:
 		factor = 1.0 - (1.0 - factor) * EconomyBalance.WEATHER_WATER_SPARES
 	elif by_water and now == WET_SUMMER:
 		factor *= EconomyBalance.WEATHER_WATER_DROWNS
+	elif by_water and now == FLOOD:
+		factor *= EconomyBalance.WEATHER_FLOOD_DROWNS
 	if factor < 1.0 and str(city.weather["answer"]) == SAVE_CROPS:
 		factor += (1.0 - factor) * EconomyBalance.WEATHER_SAVED
 	return factor
@@ -185,7 +197,7 @@ static func get_output_factor(city: City, building: Building) -> float:
 		return 1.0
 	var now: String = get_now(city)
 	if TownLogistics.is_field(building):
-		var by_water: bool = now in [DROUGHT, WET_SUMMER] and city.land.has_map() and city.land.count_near(building.tile, building.size, EconomyBalance.WEATHER_WATER_REACH, "flowing_water") > 0
+		var by_water: bool = now in [DROUGHT, WET_SUMMER, FLOOD] and city.land.has_map() and city.land.count_near(building.tile, building.size, EconomyBalance.WEATHER_WATER_REACH, "flowing_water") > 0
 		return get_crop_factor(city, by_water)
 	return EconomyBalance.WEATHER_HANDS_LEFT if str(city.weather["answer"]) == SAVE_CROPS else 1.0
 
