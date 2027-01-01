@@ -51,6 +51,8 @@ static func land() -> Array:
 
 static func make() -> City:
 	var city: City = ConstructionTest.make_city()
+	# The pinned build knew no kinds of wood and stone.
+	city.set_meta(SprintDefaults.get_off_meta(LocalMaterials.SWITCH), true)
 	city.local_map = land()
 	city.logistics.mark_layout_changed()
 	city.influence.enabled = true

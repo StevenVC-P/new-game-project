@@ -183,6 +183,9 @@ var winter_buys_wood: bool = false
 var winter_bank_wood: bool = false
 var winter_sells_wood: bool = false
 var wood_barter_for: String = ""
+# The part of the store's wood that is hardwood (-1 before any was felled), and the stone last quarried (LocalMaterials).
+var hardwood_share: float = -1.0
+var quarried_stone: String = ""
 var winter_unlocked: Dictionary = {}
 var winter_short_mark: int = -1
 var winter_tally: Dictionary = {}

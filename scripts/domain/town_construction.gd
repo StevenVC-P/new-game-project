@@ -121,6 +121,7 @@ func request_building(building_type: String, origin: Vector2i, requested_by: Str
 	project.material = resolve_material(building_type, requested_by, material)
 	project.materials_needed = EconomyBalance.get_build_cost(building_type, project.material)
 	project.work_required = EconomyBalance.get_build_work_days(building_type, project.material) * TownWater.get_dig_factor(city, building_type, origin)
+	LocalMaterials.settle(city, project, city.get_household_by_id(requester_household_id) if requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD else null)
 	var plot: Variant = get_open_plot_at(origin) if project.is_home() else null
 	if plot != null:
 		plot["project_id"] = project.id
@@ -144,6 +145,7 @@ func request_upgrade(building_id: int, requested_by: String = ConstructionProjec
 	project.material = resolve_material(upgrade_type, requested_by, material)
 	project.materials_needed = LineNeeds.add_to_cost(city, upgrade_type, EconomyBalance.get_build_cost(upgrade_type, project.material))
 	project.work_required = EconomyBalance.get_build_work_days(upgrade_type, project.material) * EconomyBalance.UPGRADE_WORK_FRACTION
+	LocalMaterials.settle(city, project, city.get_household_by_id(requester_household_id) if requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD else null)
 	# The family living or working there takes the upgrade on as its own.
 	if building.is_house():
 		var resident: Household = city.get_household_for_building_id(building_id)
@@ -164,6 +166,8 @@ func request_specialising(building_id: int, requester_household_id: int, special
 	project.size = building.size
 	project.target_building_id = building_id
 	project.material = building.material
+	project.wood_kind = building.wood_kind
+	project.stone_kind = building.stone_kind
 	project.materials_needed = LineNeeds.add_to_cost(city, BuildingTiers.get_base_type(building.type), EconomyBalance.LINE_WORKS_COST, specialty).duplicate()
 	project.work_required = EconomyBalance.LINE_WORKS_DAYS
 	ProductLines.get_table(city, ProductLines.PLANNED)[str(building_id)] = specialty
@@ -262,7 +266,9 @@ func resolve_material(building_type: String, requested_by: String, material: Str
 		return EconomyBalance.MATERIAL_TIMBER
 	if material == "" and requested_by == ConstructionProject.REQUESTED_BY_PLAYER:
 		material = city.influence.build_material
-	return material if EconomyBalance.MATERIALS.has(material) else EconomyBalance.MATERIAL_TIMBER
+	if material == EconomyBalance.MATERIAL_EARTH and not LocalMaterials.has_walls(building_type):
+		return EconomyBalance.MATERIAL_TIMBER
+	return material if LocalMaterials.get_materials(city).has(material) else EconomyBalance.MATERIAL_TIMBER
 
 func make_project(kind: String, building_type: String, requested_by: String, requester_household_id: int) -> ConstructionProject:
 	var project: ConstructionProject = ConstructionProject.new()
@@ -710,6 +716,7 @@ func complete(project: ConstructionProject) -> void:
 				ProductLines.specialise(city, upgraded, str(ProductLines.get_table(city, ProductLines.PLANNED).get(str(upgraded.id), "")))
 			city.complete_upgrade(project.target_building_id)
 			upgraded.material = project.material
+			LocalMaterials.finish(city, project, upgraded)
 			move_claimant_in(project, project.target_building_id)
 		ConstructionProject.KIND_FENCE:
 			city.buildings[project.target_building_id].fenced = true
@@ -720,6 +727,7 @@ func complete(project: ConstructionProject) -> void:
 				plots.erase(plot)
 			var building: Building = Building.new(-1, project.building_type, project.tile, project.size)
 			building.material = project.material
+			LocalMaterials.finish(city, project, building)
 			building.funded = project.funded.duplicate(true)
 			var claimant: Household = city.get_household_by_id(project.claimant_household_id)
 			if claimant != null and building.is_house() and not wants_to_move_in(claimant, building):

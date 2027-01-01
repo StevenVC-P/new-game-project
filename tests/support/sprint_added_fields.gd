@@ -36,9 +36,13 @@ const CITY: Array[String] = [
 	"bargains",
 	# Its weather, robbers and ground (Perils): empty in a town not founded in the game, and in older games.
 	"perils",
+	# The kinds of wood and stone in its store (LocalMaterials).
+	"hardwood_share", "quarried_stone",
 ]
 # Construction projects' fields (C2a commissions).
-const PROJECT: Array[String] = ["commission_id", "site_note"]
+const PROJECT: Array[String] = ["commission_id", "site_note", "wood_kind", "stone_kind"]
+# What it is built of (LocalMaterials).
+const BUILDING: Array[String] = ["wood_kind", "stone_kind", "wear_factor"]
 const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds", "military_proficiency", "grant_days",
 	# Where a family came from (TownOrigins).
 	"came_from"]
@@ -68,6 +72,9 @@ static func strip(data: Dictionary) -> Dictionary:
 	for project: Dictionary in stripped.get("projects", []):
 		for key: String in PROJECT:
 			project.erase(key)
+	for building: Dictionary in stripped.get("buildings", []):
+		for key: String in BUILDING:
+			building.erase(key)
 	return unname(stripped, get_numbers(stripped))
 
 # Families were "Household 3" in saved notes and memories before they had names (FamilyNames, 2026-12-24). The

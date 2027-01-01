@@ -50,7 +50,7 @@ static func strike(city: City, kind: String, felt: float, why: String) -> void:
 	var before: Dictionary = get_shock(city)
 	var is_second: bool = not before.is_empty() and int(before["day"]) == city.construction.day and str(before["answer"]) == ""
 	for building: Building in city.buildings:
-		if rng.randf() >= breaks:
+		if rng.randf() >= breaks * (LocalMaterials.get_shaken(city, building) if kind == RestlessGround.QUAKE else 1.0):
 			continue
 		if building.needs_maintenance():
 			if is_second and (before["works"] as Array).has(building.id):

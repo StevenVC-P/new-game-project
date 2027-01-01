@@ -2833,6 +2833,9 @@ const MATERIAL_DRESSED: String = "dressed_stone"
 # of timber's work; it lasts and keeps warm like stone.
 const MATERIAL_BRICK: String = "brick"
 const MATERIALS: Array[String] = [MATERIAL_TIMBER, MATERIAL_STONE, MATERIAL_DRESSED, MATERIAL_BRICK]
+# Walls of earth (LocalMaterials): dug on the spot, so only the third of the wood that stone keeps, and the most labour of all.
+const MATERIAL_EARTH: String = "earth"
+const EARTH_WORK_FACTOR: float = 1.7
 const STONE_PER_WOOD: float = 1.5
 const MASONRY_PER_WOOD: float = 0.5
 const BRICKS_PER_WOOD: float = 1.0
@@ -2854,7 +2857,7 @@ static func is_stone_material(material: String) -> bool:
 
 static func get_build_cost(building_type: String, material: String = MATERIAL_TIMBER) -> Dictionary:
 	var cost: Dictionary = (BUILD_COSTS.get(building_type, {}) as Dictionary).duplicate()
-	if not is_stone_material(material) or not can_be_stone(building_type):
+	if not (is_stone_material(material) or material == MATERIAL_EARTH) or not can_be_stone(building_type):
 		return cost
 	var wood: int = int(cost.get("wood", 0))
 	var kept: int = int(ceil(float(wood) / 3.0))
@@ -2864,6 +2867,8 @@ static func get_build_cost(building_type: String, material: String = MATERIAL_TI
 			cost["stone_blocks"] = int(ceil(float(wood - kept) * STONE_PER_WOOD))
 		MATERIAL_BRICK:
 			cost["bricks"] = int(ceil(float(wood - kept) * BRICKS_PER_WOOD))
+		MATERIAL_EARTH:
+			pass
 		_:
 			cost["masonry"] = int(ceil(float(wood - kept) * MASONRY_PER_WOOD))
 	return cost
@@ -2878,10 +2883,33 @@ static func get_build_work_days(building_type: String, material: String = MATERI
 				days *= DRESSED_WORK_FACTOR
 			MATERIAL_BRICK:
 				days *= BRICK_WORK_FACTOR
+			MATERIAL_EARTH:
+				days *= EARTH_WORK_FACTOR
 	return days
 
 static func get_maintenance_interval(building_type: String) -> int:
 	return int(MAINTENANCE_INTERVAL_DAYS.get(building_type, MAINTENANCE_INTERVAL_DEFAULT_DAYS))
+
+# --- Local materials (LocalMaterials; docs/LOCAL_MATERIALS.md) ---
+# The kinds of wood and stone, against the plain timber and stone above: a hard kind takes longer to work and lasts longer, a soft one
+# the other way, about as much either side. By what bears the walls.
+const KIND_WORK: Dictionary = {"hardwood": 1.15, "softwood": 0.9, "hard_stone": 1.15, "soft_stone": 0.9}
+const KIND_UPKEEP: Dictionary = {"hardwood": 1.2, "softwood": 0.9, "hard_stone": 1.2, "soft_stone": 0.9}
+# Firewood against a plain timber home's: walls of whole softwood logs, and thick ones of earth.
+const LOG_HOME_FUEL_FACTOR: float = 0.92
+const EARTH_HOME_FUEL_FACTOR: float = 0.85
+# Earth goes sooner between repairs than timber where rain falls (moisture above the first), and as long in dry country.
+const EARTH_RAIN_FROM: float = 0.35
+const EARTH_UPKEEP_RAIN: float = 0.75
+# How readily a quake breaks each, against plain timber.
+const QUAKE_HARDWOOD: float = 0.75
+const QUAKE_BY_MATERIAL: Dictionary = {"timber": 1.0, "stone": 1.4, "dressed_stone": 1.25, "brick": 1.5, "earth": 1.8}
+# What a family that has seen walls come down thinks of raising them again (MaterialChoice).
+const QUAKE_REMEMBERED: float = 0.8
+# A family with both kinds to hand leans this much to the hard.
+const HARDWOOD_LEANING: float = 0.25
+# Under this much standing timber for each home, families build houses of earth before they settle for huts.
+const EARTH_TIMBER_A_HOME: float = 40.0
 
 # --- Quarters (TownQuarters, QuarterLife; docs/CITY_QUARTERS.md) ---------------------------------------------------
 # What a family at a livelihood makes in a year at full work on near land. Measured in fully simulated towns

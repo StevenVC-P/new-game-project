@@ -518,6 +518,16 @@ func test_c3b_off_plays_as_before() -> void:
 	_check((saved["fields"]["founding_company"] as Dictionary).is_empty() and (saved["fields"]["weather"] as Dictionary).is_empty() and (saved["fields"]["mood"] as Dictionary).is_empty() and (saved["fields"]["tenure"] as Dictionary).is_empty() and (saved["fields"]["hired"] as Dictionary).is_empty() and (saved["fields"]["charter"] as Dictionary).is_empty() and (saved["fields"]["guide"] as Dictionary).is_empty() and (saved["fields"]["menus"] as Dictionary).is_empty() and (saved["fields"]["record"] as Dictionary).is_empty() and (saved["fields"]["settlers_chest"] as Dictionary).is_empty() and (saved["fields"]["quarters"] as Dictionary).is_empty() and (saved["fields"]["laws"] as Dictionary).is_empty() and not bool(saved["fields"]["makes_do"]) and (saved["fields"]["works"] as Dictionary).is_empty() and not bool(saved["fields"]["live_market"]) and (saved["fields"]["founding"] as Dictionary).is_empty(), "a bare town has no company, weather or living market")
 	for key: String in ["founding_company", "weather", "mood", "tenure", "hired", "charter", "guide", "menus", "record", "settlers_chest", "quarters", "laws", "makes_do", "works", "live_market", "founding", "bargains", "perils"]:
 		(saved["fields"] as Dictionary).erase(key)
+	# The kinds of wood and stone things are built of (LocalMaterials), off in the pinned town.
+	_check(float(saved["fields"]["hardwood_share"]) < 0.0 and saved["fields"]["quarried_stone"] == "", "its store keeps no account of kinds")
+	(saved["fields"] as Dictionary).erase("hardwood_share")
+	(saved["fields"] as Dictionary).erase("quarried_stone")
+	for building: Dictionary in saved["buildings"]:
+		for key: String in Reference.SprintAddedFields.BUILDING:
+			building.erase(key)
+	for project: Dictionary in saved["projects"]:
+		project.erase("wood_kind")
+		project.erase("stone_kind")
 	# How yesterday's hours were spent, which every town now saves.
 	for key: String in Reference.SprintAddedFields.INFLUENCE:
 		(saved["influence"] as Dictionary).erase(key)

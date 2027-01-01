@@ -33,7 +33,8 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | Coin in a town of no nation (40 matched games) | Such towns grow about 15% larger with it: too easy? | `COINS_AND_NATIONS.md` |
 | Families in large towns, houses of influence (40 matched games) | The Families page in a large town; do the houses move enough to notice? | `CITY_QUARTERS.md` |
 | The town map and the land, redrawn | Look at them, winter above all | `TOWN_MAP.md` |
-| **People, roads and great works, redrawn** (the people to the owner's pick, design 6, a little smaller, dressed for their trade and climate); the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what, by their dress?* Look at towns in other climates Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
+| **People, roads and great works, redrawn** (the people to the owner's pick, design 6, a little smaller, dressed for their trade and climate); the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what, by their dress?* Look at towns in other climates. Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
+| **Built of what the land gives:** a hard and a soft wood in stands for each climate, the country's rock, and walls of earth, each with its own look, work, wear, warmth and weakness in a quake. Measured on 48 matched towns: no effect on how they do that can be told from luck | Found towns in two climates. *Can you tell what a house is built of? Did you ever care which wood was felled?* | `LOCAL_MATERIALS.md` |
 | The evening before, and the menus | Play the evening and the first days; four decisions at the end of the doc | `MENU_REVIEW.md` |
 | The opening, after the first playtest | Play it again, and hear the season tunes in play | `OPENING_PLAYTEST.md` |
 | **Worlds their plates have shaped:** fire mountains raised in the land, black soil at their feet, copper and tin where the plates leave them. New games only | Settle below a smoking mountain. *Was the soil worth the danger? Could you tell from the map where trouble would come from?* | `WORLD_MAP.md`, The Third Generation |
@@ -64,10 +65,11 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
 - *The family's page:* the family really had let the belief go. Its profile keeps the last of each kind, so a page asks `HouseholdCharacter.still_holds`.
 - *The leap in wood:* during winter the page looked on to the winter after. Only the page was mended; families still plan that far ahead.
 - *The realm screens,* looked at once the script loaded again: sound, bar a charter sworn on the first morning that named no belief, now mended.
+- *Still open:* a new family can take a departed one's number (`City.get_next_household_id` is the highest in town plus one), so what is remembered by number may be read as its own.
 
 **B. Gaps.**
 1. *Years 2 to 10 are heavy to read:* built 2027-01-01. Plain asks for hands are one card, "Work the town is short of", and a trade proposal is five steppers. Not yet played.
-2. *A city looks like a very large village:* the same few houses over bare earth, with the same spacing in the middle as at the edge. Wanted: denser centres, real streets, more kinds of building, a skyline a player knows from afar. `quarter_plan.gd` (four house variants), `town_quarters_layer.gd`. Pictures: `tests/visual/quarters_capture.gd`. In the town's widest view, a town of 10,000 still showed only its first ground (`tests/visual/families_capture.gd`, staged): see whether play does the same.
+2. *A city looks like a city:* built 2027-01-01 (`docs/CITY_QUARTERS.md`). Joined rows and paved streets in the middle, looser houses outward, stalls on a square, and a temple, market hall, guildhall, belfry and inn a player knows from afar. Not yet played.
 3. *The realm's story:* built 2027-01-01, a book to leaf through (`telling_book.gd`).
 4. *Speed in a realm of 45 towns* (line 9).
 5. *A new Windows build,* once A and B1 are in: the newest found is from 2026-12-28. The owner plays that one.
