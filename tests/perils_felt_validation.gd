@@ -20,6 +20,8 @@ func run_all() -> void:
 	test_ash()
 	test_wildfire()
 	test_saved()
+	test_saved_with_a_band_near()
+	test_old_games_stay_old()
 	test_daughter()
 	test_the_risk_is_told()
 	test_one_sky()
@@ -152,6 +154,40 @@ func test_saved() -> void:
 	pass_days(city, 700, rich.bind(city))
 	pass_days(copy, 700, rich.bind(copy))
 	_check(copy.perils == city.perils and copy.defense.raids == city.defense.raids and copy.resources["tools"] == city.resources["tools"], "and it all goes on the same after a load")
+
+# Saved on the day a band is first seen on the road, in a game as it is saved on disk: it comes on its day, as strong, and takes the same.
+func test_saved_with_a_band_near() -> void:
+	var city: City = make_town()
+	var rich: Callable = func(town: City) -> void: town.resources["food"] = 20000
+	for _day: int in range(Calendar.DAYS_PER_YEAR * 4):
+		if city.defense.is_band_coming():
+			break
+		pass_days(city, 1, rich.bind(city))
+	_check(city.defense.is_band_coming() and not city.perils["band"].is_empty(), "a band is on the road")
+	var copy: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(copy.defense.raid_day == city.defense.raid_day and copy.defense.raid_strength == city.defense.raid_strength and copy.perils == city.perils, "and is saved there")
+	for _day: int in range(EconomyBalance.BANDIT_WARNING_DAYS + 200):
+		pass_days(city, 1, rich.bind(city))
+		pass_days(copy, 1, rich.bind(copy))
+	_check(city.defense.raids == 1 and copy.defense.raids == 1, "it comes, once: %d, %d" % [city.defense.raids, copy.defense.raids])
+	_check(copy.perils == city.perils and copy.resources == city.resources, "and takes the same")
+
+# A game begun before the perils keeps its dice, and so does every town it founds or takes.
+func test_old_games_stay_old() -> void:
+	var city: City = ConstructionTest.make_city()
+	TradeTest.lay_road_north(city)
+	TownWeather.turn_on(city, 5)
+	var state: Dictionary = GameState.capture_city(city)
+	state.erase("perils")
+	var old: City = GameState.restore_city(bytes_to_var(var_to_bytes(state)))
+	_check(old.perils.is_empty() and not Perils.is_felt(old), "a save without them has none")
+	var town: City = City.new("Daughter", Vector2(9, 9), City.ROLE_PLAYER, 3, 8)
+	Perils.carry_on(old, town)
+	var world: WorldMapData = WorldMaker.build(61)
+	Perils.read_land(town, world, world.regions[3].centroid, 70)
+	_check(town.perils.is_empty(), "nor has a town it founds")
+	pass_days(old, Calendar.DAYS_PER_YEAR * 2, func() -> void: old.resources["food"] = 20000)
+	_check(old.perils.is_empty() and TownShocks.get_cards(old).is_empty(), "and it stays so")
 
 func test_daughter() -> void:
 	var city: City = make_town()

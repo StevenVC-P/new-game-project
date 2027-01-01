@@ -73,6 +73,29 @@ Reading sixty years for a town takes 21 ms, once, when it is founded.
 - **It isn't relentless:** no town has more than two raids in a year, and at least a quarter of the weekly towns have none in three years.
 - **It can be borne:** after three years the towns have at least 90 in 100 of the people they have with the old dice, the hungry share of days is at most 1.5 points higher, and at most one more town is lost.
 
+## What the judged runs said
+
+Run once, on 2026-12-31, at 94255fe, on worlds 512 to 535: 24 towns, three years, two stand-ins. Every mark was met, two of them only just.
+
+| Mark | Wanted | Found |
+|---|---|---|
+| Four more on guard | at most half the bands | 0 against 34 (two more: 3) |
+| Lawless country against lawful | 1.5 times | 1.96 times (47 against 24) |
+| Richer half against poorer | 1.5 times | 30 bands against 4 |
+| Gathering in hungry months | 1.5 times | **1.57 times, just,** and on only 7 gatherings |
+| Raided by the end of year two, weekly towns | 20 to 60 in 100, none in year one | **21 in 100, just** (5 of 24); none in year one |
+| Not relentless | two a year at most; a quarter never raided | two at most; 12 of 24 never raided |
+| People after three years | at least 90 in 100 of the old dice | 103 (left alone), 100 (weekly) |
+| Hungry share of days | at most 1.5 points higher | lower: 1.5 against 2.6, and 1.5 against 1.9 |
+| Towns lost | at most one more | none in either |
+
+What they don't say:
+
+- **No earthquake, wave or ash struck any of these towns.** One world of 24 had wildfires. What a quake costs a town is checked by tests of the rules and by a picture of a forced one, not measured in play.
+- **Hunger's part is thin.** Seven gatherings could as easily have been five. Riches and guard do nearly all the deciding, as the owner's rule asks.
+- **No raid was driven off under the new rules.** The stand-ins never call the militia, so what a defended raid is like is for play to tell.
+- **There are more raids than before:** 21 against 9 in the weekly towns, 13 against 8 in those left alone. They cost goods, not people.
+
 ## What was tried first
 
 A first version only watched, and made bands from hunger and lawlessness, with riches and guard counted when a band chose its prey. On 24 worlds (488 to 511) riches drew them (1.9 times as many to the builder who builds ahead as to the one who does nothing) and hunger did, but hardly any came in year two (1 town of 24), and lawless country had fewer bands than lawful (0.63 a town against 0.98), because lonely country has fewer hungry neighbours. The market in robbery replaced it.
