@@ -549,6 +549,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 
 ## Quarters and long runs (feature/v1)
 
+- `tests/sim/living_survey.gd` (`--worlds=61,62`): the third generation of worlds against the second: farmland round fire mountains, sites with copper and tin, and what strikes the places offered a first town. `tests/sim/fault_fit.gd` (seeds): whether faults lie under the ranges they raised.
 - `tests/sim/perils_survey.gd` (`--worlds=61,62`): how often seasons fail on each kind of land, whether weather moves with the wind and news of it comes true, and how much the ground does. `campaign.gd --perils` logs what came to the first town and why, and what would have come had it more guard or other law; `--no=perils` plays with the older dice.
 - `tests/sim/campaign.gd`: a scripted player from founding onward (`--world-seeds`, `--road=trade|alone|…`, `--view`, `--temper`, `--years`, `--site`, `--without=<part>` (`answers`: never answers a card; `yes`: refuses every ask), `--planner=families|close|each|silent` for who plans the first town (`stand_in_planner.gd`; a `[CAMP] PLAN` line a year), `--flows` for each good's sources and uses, `--cards` for every question the player is asked, how often and how long it is to read: `card_count.gd`, `docs/DECISION_CARDS.md`).
 - `tests/sim/quarter_snap.gd`: saved towns lived in full against folded into a quarter (`--deals=0` folded only, about 20 s).

@@ -3512,6 +3512,22 @@ const FIRE_YEARS: Vector2 = Vector2(60.0, 400.0)
 const ERUPTION_NEAR: float = 140.0
 const ASH_REACH: float = 450.0
 const ASH_FELT: float = 0.3
+# --- Living worlds (FireMountains, OreCountry; WorldMaker.LIVING) ---
+# A cone's foot in terrain cells (7 of the world's units each), the part of them that may still wake, how much of its foot an island's
+# shore takes, and how near the poles none stand.
+const FIRE_CONE: Vector2 = Vector2(6.0, 9.5)
+const FIRE_AWAKE: float = 0.5
+const FIRE_ISLAND: float = 0.9
+const FIRE_FROM_POLES: float = 0.1
+# The black ground: the part of it that is good farmland at its best, how far past the foot it goes, and what is left of it round a cold one.
+const FIRE_SOIL: float = 0.72
+const FIRE_SOIL_REACH: float = 75.0
+const FIRE_SOIL_OLD: float = 0.7
+# How far past a cone's foot copper lies, and how far from each kind of edge copper and tin do; how much farther a site's survey looks, in
+# town tiles, so that neighbours read the same.
+const ORE_BY_FIRE: float = 140.0
+const ORE_BY_EDGE: Dictionary = {"copper": {"under_land": 295.0, "arc": 250.0}, "tin": {"collides": 275.0, "rift": 255.0}}
+const ORE_LOOKS_ROUND: float = 400.0
 # How much a great eruption chills the next year everywhere.
 const VEIL: float = 0.45
 # What each adds to the country's hunger for each step it is felt.

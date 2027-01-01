@@ -598,12 +598,15 @@ func climate_at(tile: Vector2i) -> Dictionary:
 	if chunk == null:
 		return LocalCityMapGenerator.DEFAULT_CLIMATE.duplicate()
 	var i: int = chunk.index_of(wrap_tile(tile))
-	return {
+	var climate: Dictionary = {
 		"temperature": chunk.temperature[i] / 255.0,
 		"moisture": chunk.moisture[i] / 255.0,
 		"family": chunk.climate_family,
 		"tree_temperature": chunk.mean_temperature,
 	}
+	if world.generation >= WorldMaker.LIVING:
+		climate["ores"] = OreCountry.get_near(world, wrap_tile(tile))
+	return climate
 
 # Rows of tile dictionaries (RegionMapGenerator's format) for a window of the planet; row y,
 # column x is the global tile origin + (x, y). Rows past the poles are sea.

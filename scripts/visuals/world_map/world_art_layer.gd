@@ -181,6 +181,10 @@ func draw_world() -> void:
 	if seen <= 0.02:
 		return
 	draw_rose(seen)
+	for fire: Dictionary in data.fires:
+		var width: float = get_fire_width(fire, zoom)
+		if is_in_view(Rect2(fire["at"], Vector2.ZERO).grow(width * 1.2)):
+			draw_fire(fire, width, seen)
 	var stroke: float = 1.0 / zoom
 	for at: Vector2 in get_sea_marks():
 		if is_in_view(Rect2(at, Vector2.ZERO).grow(30.0 / zoom)):
@@ -191,6 +195,42 @@ func draw_world() -> void:
 		for at: Vector2 in get_ships():
 			var size: float = 58.0 / zoom
 			draw_texture_rect(ship, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)), false, faded(Color(0.90, 0.90, 0.82, 0.62), seen))
+
+# As wide as the cone really is, but never too small to know it by, nor so large that it hides its country.
+static func get_fire_width(fire: Dictionary, at_zoom: float) -> float:
+	return clampf(float(fire["reach"]) * 1.25, 21.0 / at_zoom, 76.0 / at_zoom) * (1.0 if fire["alive"] else 0.78)
+
+# A fire mountain in the atlas's ink: hollow sides, a broken crown, its far side in shade. The living ones smoke, with the wind.
+func draw_fire(fire: Dictionary, width: float, seen: float) -> void:
+	var foot: Vector2 = Vector2(fire["at"]) + Vector2(0.0, width * 0.17)
+	var ink: Color = faded(Color(0.25, 0.16, 0.11, 0.92), seen)
+	var stroke: float = clampf(width * 0.022, 0.9 / zoom, 2.0 / zoom)
+	var alive: bool = fire["alive"]
+	# Up the west side, over the crown, down the east.
+	var side: Array[Vector2] = [Vector2(-0.50, 0.0), Vector2(-0.33, -0.10), Vector2(-0.21, -0.25), Vector2(-0.13, -0.43)]
+	var crown: Array[Vector2] = [Vector2(-0.06, -0.40), Vector2(0.01, -0.42), Vector2(0.06, -0.385)]
+	var east: Array[Vector2] = [Vector2(0.12, -0.44), Vector2(0.20, -0.26), Vector2(0.32, -0.11), Vector2(0.50, 0.0)]
+	var place: Callable = func(at: Vector2) -> Vector2: return foot + at * width
+	var outline: PackedVector2Array = PackedVector2Array((side + crown + east).map(place))
+	draw_colored_polygon(outline, faded(Color(0.80, 0.70, 0.56) if alive else Color(0.78, 0.77, 0.60), seen))
+	var shade: PackedVector2Array = PackedVector2Array(([Vector2(0.01, -0.42), Vector2(0.06, -0.385)] + east + [Vector2(0.14, 0.0), Vector2(0.06, -0.14), Vector2(0.08, -0.27)]).map(place))
+	draw_colored_polygon(shade, faded(Color(0.47, 0.36, 0.28, 0.72) if alive else Color(0.50, 0.49, 0.36, 0.55), seen))
+	if alive:
+		# What lies in the crown, and a tongue of it on the near side.
+		draw_polyline(PackedVector2Array([Vector2(-0.07, -0.405), Vector2(0.0, -0.425), Vector2(0.065, -0.39)].map(place)), faded(Color(0.82, 0.30, 0.12), seen), stroke * 1.9, true)
+		draw_polyline(PackedVector2Array([Vector2(-0.01, -0.41), Vector2(-0.035, -0.30), Vector2(-0.015, -0.22)].map(place)), faded(Color(0.78, 0.30, 0.14, 0.85), seen), stroke * 1.3, true)
+	draw_polyline(outline, ink, stroke, true)
+	for gully: Array in [[Vector2(-0.10, -0.33), Vector2(-0.17, -0.17), Vector2(-0.27, -0.05)], [Vector2(-0.04, -0.17), Vector2(-0.08, -0.04)], [Vector2(0.13, -0.33), Vector2(0.19, -0.17), Vector2(0.28, -0.05)], [Vector2(0.09, -0.20), Vector2(0.14, -0.05)]]:
+		draw_polyline(PackedVector2Array(gully.map(place)), Color(ink, ink.a * 0.65), stroke * 0.75, true)
+	if alive:
+		var wind: float = 1.0 if WorldWeather.get_wind(data.latitude_at(float(fire["at"].y))) >= 0.0 else -1.0
+		var smoke: PackedVector2Array = PackedVector2Array()
+		for step: int in range(13):
+			var part: float = step / 12.0
+			smoke.append(foot + Vector2(wind * part * part * 0.42 + sin(part * 9.0) * 0.035 * (0.4 + part), -0.45 - part * 0.34) * width)
+		for puff: int in range(1, smoke.size()):
+			draw_circle(smoke[puff], width * lerpf(0.022, 0.062, puff / 12.0), faded(Color(0.93, 0.91, 0.86, lerpf(0.75, 0.18, puff / 12.0)), seen))
+		draw_polyline(smoke, Color(ink, ink.a * 0.45), stroke * 0.8, true)
 
 func draw_wave(at: Vector2, width: float, stroke: float, color: Color) -> void:
 	var points: PackedVector2Array = []

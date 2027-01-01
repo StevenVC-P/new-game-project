@@ -13,6 +13,7 @@ const PASS: String = "pass"
 const PEAK: String = "peak"
 const DELTA: String = "delta"
 const CONFLUENCE: String = "confluence"
+const FIRE: String = "fire_mountain"
 
 const AXES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
 

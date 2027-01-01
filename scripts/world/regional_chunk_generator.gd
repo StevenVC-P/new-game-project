@@ -356,8 +356,10 @@ static func climate_family_of(local_temp: float, local_moist: float) -> String:
 static func is_open_land(tile_type: int) -> bool:
 	return tile_type == RegionalChunk.TYPE_GRASS or tile_type == RegionalChunk.TYPE_HILL
 
-# Same distance-to-water chances as the original valley, scaled by climate.
+# Same distance-to-water chances as the original valley, scaled by climate; and the black ground round fire mountains, wherever it isn't
+# frozen or bone dry.
 func place_farmland(fresh_water: PackedFloat32Array) -> void:
+	var fires: Array[Dictionary] = FireMountains.get_near(world, terrain.tile_center_to_world(origin + Vector2i.ONE * (width / 2)), width * RegionalTerrain.TILE_WORLD_UNITS)
 	for y in range(width):
 		for x in range(width):
 			var i: int = y * width + x
@@ -385,6 +387,8 @@ func place_farmland(fresh_water: PackedFloat32Array) -> void:
 				chance = 0.16 * far_scale
 			if types[i] == RegionalChunk.TYPE_HILL:
 				chance *= 0.6
+			if not fires.is_empty():
+				chance = maxf(chance, FireMountains.get_soil(world, terrain.tile_center_to_world(origin + Vector2i(x, y)), fires) * EconomyBalance.FIRE_SOIL * near_scale)
 			if rank(NOISE_FARMLAND, noise_at(NOISE_FARMLAND, x, y)) < chance:
 				flags[i] |= RegionalChunk.FLAG_FERTILE
 

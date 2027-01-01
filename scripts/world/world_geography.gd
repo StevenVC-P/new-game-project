@@ -45,6 +45,10 @@ var noise_base: int
 # What kind of world this one is; see choose_character.
 var character: Dictionary = {}
 var plates: Array[Plate] = []
+# A living world (WorldMaker.LIVING): what follows is part of no older one. `cell_units`: a terrain cell's width in the world's units.
+var is_living: bool = false
+var cell_units: float = 7.03125
+var fires: Array[Dictionary] = []
 # Every coarse cell a plate's edge runs through: [x, y, plate, other, closing, sliding, whether each is land]. What still moves there
 # is RestlessGround's; nothing here reads it.
 var edges: Array = []
@@ -84,7 +88,7 @@ func build(random: RandomNumberGenerator, terrain_size: Vector2i, latitude_range
 	noise_base = rng.randi_range(1, 900000)
 	choose_character()
 	draw_noises()
-	for step: Callable in [place_plates, raise_plates, shape_land, drain, fill_lakes, blow_winds, gather_water, cut_valleys, grow_forests]:
+	for step: Callable in [place_plates, raise_plates, shape_land, raise_fires, drain, fill_lakes, blow_winds, gather_water, cut_valleys, grow_forests]:
 		var started: int = Time.get_ticks_usec()
 		step.call()
 		timings[step.get_method()] = (Time.get_ticks_usec() - started) / 1000
@@ -280,6 +284,12 @@ func raise_plates() -> void:
 			elif here.is_land and there.is_land:
 				# Drawing apart: a rift, which the sea may enter.
 				lie += closing * 0.62 * hump(in_from_edge, 0.0, 9.0) * smoothstep(0.35, 0.6, gap + 0.12)
+			# Sliding past each other: a long straight valley, and broken ridges beside it.
+			if is_living and here.is_land and there.is_land:
+				var sliding: float = absf((here.drift - there.drift).cross(across))
+				if sliding > absf(closing) * 1.6:
+					lie -= sliding * 0.10 * hump(in_from_edge, 0.0, 2.6)
+					raised = maxf(raised * smoothstep(0.0, 1.8, in_from_edge), sliding * 0.46 * hump(in_from_edge, 3.6, 2.8) * smoothstep(0.30, 0.55, gap))
 			# Old worn ranges stand far from any edge.
 			if here.is_land:
 				raised = maxf(raised, 0.42 * smoothstep(0.63, 0.78, broad[i]) * smoothstep(0.40, 0.62, gap))
@@ -417,6 +427,14 @@ func put_seam_at_sea(lie: PackedFloat32Array, raised: PackedFloat32Array, sea: f
 	# The edges were found before the turning, and lie under the ranges they raised.
 	for edge: Array in edges:
 		edge[0] = fposmod(float(edge[0]) - float(best) / COARSE, float(cw))
+	for plate: Plate in plates:
+		plate.at.x = fposmod(plate.at.x - float(best) / COARSE, float(cw))
+
+# After the sea has found its level and before any water runs.
+func raise_fires() -> void:
+	if is_living:
+		fires = FireMountains.choose(self)
+		FireMountains.raise(self)
 
 # --- Running water -------------------------------------------------------------
 

@@ -6,11 +6,14 @@ extends RefCounted
 
 const FIRST: int = 1
 const ATLAS: int = 2
-const CURRENT: int = ATLAS
+# The atlas's land with its plates' work finished: fire mountains raised in it, ores where the plates leave them, valleys along the edges
+# that slide (owner, 2026-12-31).
+const LIVING: int = 3
+const CURRENT: int = LIVING
 
 static func build(world_seed: int, generation: int = CURRENT) -> WorldMapData:
 	if generation >= ATLAS:
-		return AtlasWorldGenerator.new().generate(world_seed)
+		return AtlasWorldGenerator.new().generate(world_seed, generation)
 	var world: WorldMapData = WorldGenerator.build(world_seed)
 	world.generation = FIRST
 	return world
