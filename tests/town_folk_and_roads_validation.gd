@@ -37,7 +37,7 @@ func check_people() -> void:
 	var count: int = 0
 	for who: int in [TownFolkPainter.MAN, TownFolkPainter.WOMAN, TownFolkPainter.CHILD, TownFolkPainter.OLD_MAN, TownFolkPainter.OLD_WOMAN]:
 		for facing: int in 4:
-			for gear: int in range(TownFolkPainter.NOTHING, TownFolkPainter.CART_EMPTY + 1):
+			for gear: int in range(TownFolkPainter.NOTHING, TownFolkPainter.LAST_GEAR + 1):
 				for variant: int in 8:
 					var look: int = TownFolkPainter.get_look(who, facing, variant % TownFolkPainter.STEPS, gear, variant * 9 + gear, variant & 1 == 1, variant & 2 == 2, variant & 4 == 4)
 					var figure: Array = TownFolkPainter.get_figure(look, Color(0.5, 0.3, 0.2))
@@ -55,6 +55,55 @@ func check_people() -> void:
 	var mesh: ArrayMesh = TownFolkPainter.get_mesh(look, Color.RED)
 	check(mesh == TownFolkPainter.get_mesh(look, Color.RED) and mesh != TownFolkPainter.get_mesh(look, Color.BLUE), "a look is made once for each colour of cloth")
 	check(TownFolkPainter.get_facing(Vector2(3, 1)) == TownFolkPainter.EAST and TownFolkPainter.get_facing(Vector2(-3, 1)) == TownFolkPainter.WEST and TownFolkPainter.get_facing(Vector2(0, -2)) == TownFolkPainter.NORTH and TownFolkPainter.get_facing(Vector2(0, 2)) == TownFolkPainter.SOUTH, "people face the way they walk")
+
+# Every workplace there is has its trade's dress, no two trades look alike in any climate, and every dress is whole in every
+# climate (TownFolkDress).
+func check_dress() -> void:
+	var undressed: Array[String] = []
+	for type: String in EconomyBalance.PRODUCTION:
+		if not TownFolkDress.WORN_BY.has(type):
+			undressed.append(type)
+	for base_type: String in LineSpecialties.BY_TRADE:
+		for specialty: String in LineSpecialties.BY_TRADE[base_type]:
+			if not TownFolkDress.WORN_BY.has(specialty):
+				undressed.append(specialty)
+	check(undressed.is_empty(), "every workplace and specialty has its dress: %s" % [undressed])
+	var unknown: Array = TownFolkDress.WORN_BY.values().filter(func(called: String) -> bool: return TownFolkDress.get_outfit(called) == 0)
+	check(unknown.is_empty() and TownFolkDress.OUTFITS.size() <= 64, "and every dress named is there to wear: %d, unknown %s" % [TownFolkDress.OUTFITS.size(), unknown])
+	var broken: Array[String] = []
+	var alike: Array[String] = []
+	var widest: float = 0.0
+	var tallest: float = 0.0
+	for clime: int in TownFolkDress.CLIMES.size():
+		for who: int in [TownFolkPainter.MAN, TownFolkPainter.WOMAN]:
+			var seen: Dictionary = {}
+			for trade: int in TownFolkDress.OUTFITS.size():
+				for variant: int in 8:
+					var look: int = TownFolkPainter.get_look(who, variant % 4, 0, TownFolkPainter.NOTHING, 5, variant >= 4, false, variant % 2 == 0, trade, clime)
+					var figure: Array = TownFolkPainter.get_figure(look, Color(0.5, 0.3, 0.2))
+					var points: PackedVector2Array = figure[0]
+					if points.is_empty() or points.size() % TownFolkPainter.SIDES != 0 or (figure[1] as PackedColorArray).size() != points.size() or Array(points).any(func(point: Vector2) -> bool: return not point.is_finite()):
+						broken.append("%s/%s/%d" % [TownFolkDress.CLIMES[clime], TownFolkDress.OUTFITS[trade][0], variant])
+					for point: Vector2 in points:
+						tallest = maxf(tallest, -point.y)
+						widest = maxf(widest, absf(point.x))
+					# As seen from far off, from the front and from behind.
+					if variant == 1:
+						var seen_as: int = hash(figure)
+						if seen.has(seen_as):
+							alike.append("%s: %s, %s" % [TownFolkDress.CLIMES[clime], seen[seen_as], TownFolkDress.OUTFITS[trade][0]])
+						seen[seen_as] = TownFolkDress.OUTFITS[trade][0]
+	check(broken.is_empty(), "every dress is whole in every climate: broken %s" % [broken.slice(0, 5)])
+	check(alike.is_empty(), "no two trades look alike, even from behind: %s" % [alike.slice(0, 5)])
+	check(tallest < TownMapStyle.TILE * 0.75 and widest < TownMapStyle.TILE * 0.5, "nobody's hat or coat is too big for the town: %.1f tall, %.1f to a side" % [tallest, widest])
+	var climates: Array = [[0.55, "temperate"], [0.2, "cold"], [0.72, "temperate"], [0.45, "arid"], [0.8, "arid"], [0.85, "tropical"]]
+	var climes: Array = climates.map(func(climate: Array) -> int: return TownFolkDress.get_clime({"temperature": climate[0], "family": climate[1]}))
+	check(climes == [0, 1, 2, 3, 4, 5], "each climate has its own way of dressing: %s" % [climes])
+	var keys: Dictionary = {}
+	for trade: int in TownFolkDress.OUTFITS.size():
+		for clime: int in TownFolkDress.CLIMES.size():
+			keys[TownFolkPainter.get_look(4, 3, 3, 31, 63, true, true, true, trade, clime)] = true
+	check(keys.size() == TownFolkDress.OUTFITS.size() * TownFolkDress.CLIMES.size() and keys.keys().max() < 1 << TownFolkPainter.LOOK_BITS, "and no look is taken for another")
 
 func check_tracks() -> void:
 	var none: PackedByteArray = TownRoadTracks.bake(make_ground([]), SIZE)
@@ -125,6 +174,7 @@ func check_bridge_road() -> void:
 
 func run() -> void:
 	check_people()
+	check_dress()
 	check_tracks()
 	check_bridge_road()
 	print("TOWN FOLK AND ROADS VALIDATION: %s" % ("ok" if failures == 0 else "%d failed" % failures))
