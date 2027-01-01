@@ -103,8 +103,8 @@ var quarters: Array[Dictionary] = []
 # Chunk -> {"flags": PackedByteArray, "resources": PackedByteArray}, one byte a tile. The core's own is (0, 0).
 var land: Dictionary = {}
 var chunks: Rect2i = Rect2i()
-# Trees that are slim crowded conifers rather than broad crowns, 0 to 1.
-var conifer_share: float = 0.0
+# The climate whose woods grow here (LocalMaterials.WOODS_OF).
+var clime: int = 0
 
 # --- Worked out ---
 var origin: Vector2i = Vector2i.ZERO
@@ -741,11 +741,12 @@ func stand_trees() -> void:
 			if is_felled(point, i):
 				flags[i] = value & ~TREES
 				continue
-			var count: int = 1 + (1 if LandscapePainter.hash01(hx, hy, 1) > 0.4 else 0) + (1 if conifer_share > 0.5 else 0)
+			var is_soft: bool = not LocalMaterials.is_hard_at(Vector2i(hx, hy), clime)
+			var count: int = 1 + (1 if LandscapePainter.hash01(hx, hy, 1) > 0.4 else 0) + (1 if is_soft else 0)
 			for k: int in count:
 				var at: Vector2 = Vector2(origin.x + x + 0.2 + LandscapePainter.hash01(hx, hy, 10 + k) * 0.6, origin.y + y + 0.2 + LandscapePainter.hash01(hx, hy, 20 + k) * 0.6)
 				# The atlas holds three broad crowns, then three slim ones.
-				var variant: int = int(LandscapePainter.hash01(hx, hy, 50 + k) * 2.99) + (3 if LandscapePainter.hash01(hx, hy, 30 + k) < conifer_share else 0)
+				var variant: int = int(LandscapePainter.hash01(hx, hy, 50 + k) * 2.99) + (3 if is_soft != (LandscapePainter.hash01(hx, hy, 30 + k) < 0.08) else 0)
 				stand(CELL_TREE + variant, at, SPAN_TREE * lerpf(0.75, 1.1, LandscapePainter.hash01(hx, hy, 40 + k)))
 
 func is_taken_near(point: Vector2) -> bool:

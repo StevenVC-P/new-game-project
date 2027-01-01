@@ -19,6 +19,9 @@ static func get_card(city: City, building: Building) -> Dictionary:
 		card["lines"] = ["Keeps the town's goods. The nearer a workplace is, the less of its day goes on carrying."]
 	elif building.is_house():
 		card["lines"] = get_house_lines(city, family)
+		if building.wood_kind != "":
+			var nature: String = LocalMaterials.describe_nature(building.material, building.wood_kind, building.stone_kind)
+			card["lines"].append("Built of %s%s." % [LocalMaterials.describe(building.material, building.wood_kind, building.stone_kind), "" if nature == "" else " (%s)" % nature])
 	else:
 		card["lines"] = get_work_lines(city, building, family)
 		if not building.is_tier0():

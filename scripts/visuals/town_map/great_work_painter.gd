@@ -60,7 +60,7 @@ static func shell(c: CanvasItem, plan: Rect2, height: float, color: Color) -> vo
 	TownInk.shape(c, TownInk.quad(inner), TownMapStyle.COLOR_EARTH, LINE * 0.8)
 	c.draw_rect(Rect2(inner.position, Vector2(inner.size.x, minf(height, inner.size.y))), color.darkened(0.34))
 	var front: Rect2 = Rect2(Vector2(plan.position.x, plan.end.y - height), Vector2(plan.size.x, height))
-	TownInk.face(c, front, color, "stone", STATE)
+	TownInk.face(c, front, color, BuildingLook.ASHLAR, STATE)
 	TownInk.outline(c, TownInk.quad(front), LINE)
 
 static func scaffold(c: CanvasItem, plan: Rect2, height: float) -> void:
@@ -90,7 +90,7 @@ static func square_tower(c: CanvasItem, plan: Rect2, height: float, color: Color
 	RegionMapLayer.draw_convex(c, PackedVector2Array([Vector2(plan.end.x, plan.position.y), Vector2(plan.end.x + height * 0.75, plan.position.y + height * 0.35),
 		Vector2(plan.end.x + height * 0.75, plan.end.y + height * 0.35), Vector2(plan.position.x + height * 0.4, plan.end.y + height * 0.3), Vector2(plan.position.x, plan.end.y)]), RegionMapStyle.COLOR_SHADOW)
 	var front: Rect2 = Rect2(Vector2(plan.position.x, plan.end.y - height), Vector2(plan.size.x, height))
-	TownInk.face(c, front, color, "stone", STATE)
+	TownInk.face(c, front, color, BuildingLook.ASHLAR, STATE)
 	c.draw_rect(Rect2(front.position + Vector2(front.size.x * 0.72, 0.0), Vector2(front.size.x * 0.28, height)), Color(0.0, 0.0, 0.0, 0.1))
 	TownInk.outline(c, TownInk.quad(front), LINE)
 	var top: Rect2 = Rect2(plan.position - Vector2(0.4, height), plan.size + Vector2(0.8, 0.0))

@@ -109,6 +109,8 @@ static func extract(city: City, building: Building, amount: int, of: String = ""
 					fullest = tile
 		if fullest.is_empty():
 			return
+		if kind == STONE:
+			LocalMaterials.note_quarried(city, fullest)
 		fullest["deposit_left"] = get_left(fullest, kind) - 1
 		if int(fullest["deposit_left"]) <= 0:
 			fullest["resource"] = "none"

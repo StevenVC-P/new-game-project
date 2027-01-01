@@ -61,6 +61,7 @@ func refresh() -> void:
 	if city != null:
 		homes = TownMapView.get_homes(city)
 		works = LandWays.get_works(city)
+		stuff = get_stuff(city, view.climate)
 		var order: Array[Building] = city.buildings.duplicate()
 		order.sort_custom(func(a: Building, b: Building) -> bool: return building_bottom(a) < building_bottom(b))
 		for place: int in order.size():
@@ -171,6 +172,8 @@ func building_bottom(building: Building) -> float:
 var homes: Dictionary = {}
 # What each family works at (LandWays.get_works).
 var works: Dictionary = {}
+# What the land here gives, for what was built before the kinds were written down (LocalMaterials): {"clime", "wood", "stone"}.
+var stuff: Dictionary = {}
 
 func building_state(building: Building) -> Dictionary:
 	var h: Vector2i = view.hash_tile(building.tile.x, building.tile.y)
@@ -181,6 +184,9 @@ func building_state(building: Building) -> Dictionary:
 		"weathered": 1.0 - float(TownMapView.upkeep_band(building)) / 10.0 if building.needs_maintenance() else 0.0,
 		"idle": building.is_production_building() and building.assigned_workers <= 0,
 		"material": building.material,
+		"wood": building.wood_kind if building.wood_kind != "" else stuff["wood"],
+		"stone": building.stone_kind if building.stone_kind != "" else stuff["stone"],
+		"clime": stuff["clime"],
 	}
 	if building.is_house():
 		var family: Household = homes.get(building.id, null)
@@ -190,6 +196,10 @@ func building_state(building: Building) -> Dictionary:
 	elif not building.is_production_building():
 		state["signs"] = LandWays.get_signs(view.city)
 	return state
+
+static func get_stuff(city: City, climate: Dictionary) -> Dictionary:
+	var clime: int = TownFolkDress.get_clime(climate)
+	return {"clime": clime, "wood": LocalMaterials.WOODS_OF[clime][0 if float(LocalMaterials.WOODS_OF[clime][2]) >= 0.5 else 1], "stone": LocalMaterials.get_stone(city)}
 
 func draw_camp(canvas: CanvasItem) -> void:
 	var city: City = view.city

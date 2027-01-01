@@ -52,7 +52,7 @@ static func look_at_home(city: City, household: Household, started: Array[Constr
 	var project: ConstructionProject = null
 	var hut: Building = get_hut(city, household)
 	if hut != null:
-		if wants_better_home(household) and construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
+		if wants_better_home(household) and can_house(city, household):
 			project = construction.request_upgrade(hut.id, ConstructionProject.REQUESTED_BY_HOUSEHOLD, household.id, choose_material(city, household))
 	elif household.housing_status != Household.RESIDENCE_HOUSED:
 		project = claim_plot(city, household)
@@ -172,9 +172,14 @@ static func claim_plot(city: City, household: Household, for_itself: bool = true
 
 # A house when the stores can spare its materials, else a hut; a family of simple living wants no more than that.
 static func choose_home_type(city: City, household: Household) -> String:
-	if not CultureValues.has_value(household.values, "simple_living") and city.construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household):
-		return Building.BUILDING_HOUSE
-	return "hut"
+	return Building.BUILDING_HOUSE if not CultureValues.has_value(household.values, "simple_living") and can_house(city, household) else "hut"
+
+# Whether the stores can spare a house: of timber, or, where trees are few, of earth, which needs a third of the wood (LocalMaterials).
+static func can_house(city: City, household: Household) -> bool:
+	return can_spare_house(city, household, EconomyBalance.MATERIAL_TIMBER) or LocalMaterials.is_short_of_trees(city) and can_spare_house(city, household, EconomyBalance.MATERIAL_EARTH)
+
+static func can_spare_house(city: City, household: Household, material: String) -> bool:
+	return city.construction.can_supply(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE, material), EssentialsFirst.adjust_reserve(city, STORE_RESERVE, [] as Array[String]), household)
 
 static func build_home(city: City, household: Household, home_type: String, tile: Vector2i, for_itself: bool) -> ConstructionProject:
 	var material: String = choose_material(city, household) if home_type == Building.BUILDING_HOUSE else EconomyBalance.MATERIAL_TIMBER
@@ -184,6 +189,9 @@ static func build_home(city: City, household: Household, home_type: String, tile
 static func choose_material(city: City, household: Household) -> String:
 	var choice: Dictionary = MaterialChoice.choose(city, household, Building.BUILDING_HOUSE)
 	var material: String = str(choice["material"])
+	# Chosen short of timber, where a house may be of earth: it is not put off for wood it can't have.
+	if material == EconomyBalance.MATERIAL_TIMBER and LocalMaterials.is_short_of_trees(city) and not can_spare_house(city, household, material):
+		material = EconomyBalance.MATERIAL_EARTH
 	if material != EconomyBalance.MATERIAL_TIMBER:
 		FamilyInitiative.note(city, household, "Builds its home of %s (%s)" % [material.replace("_", " "), "; ".join(FamilyInitiative.get_reasons(choice["terms"], true))])
 	return material

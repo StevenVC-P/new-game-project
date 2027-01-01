@@ -12,9 +12,14 @@ extends TownMapLayer
 # and recorded again only when buildings cover new ground, paths wear, or woods change.
 
 var tree_style: Dictionary = {}
-# The wood's own green and two beside it, warmer and brighter, so that it is of several kinds of tree.
+# The wood's own green and two beside it, warmer and brighter, for the brush and shrubs.
 var tree_styles: Array[Dictionary] = []
 const OTHER_GREENS: Array[Color] = [Color(0.47, 0.52, 0.22), Color(0.34, 0.54, 0.26)]
+# The land's two woods (LocalMaterials.WOODS_OF), hard and soft, each in its own colours; and its rock.
+var woods: Array[String] = []
+var wood_styles: Array[Dictionary] = []
+var clime: int = 0
+var rock: String = ""
 var shrub_canvas: Canvas = null
 var flower_canvas: Canvas = null
 const STRIP_ROWS: int = 8
@@ -55,6 +60,10 @@ func rebuild() -> void:
 		for part: String in ["dark", "base", "light"]:
 			other[part] = (tree_style[part] as Color).lerp(green.darkened(0.30) if part == "dark" else green.lightened(0.25) if part == "light" else green, 0.42)
 		tree_styles.append(other)
+	clime = TownFolkDress.get_clime(climate)
+	rock = LocalMaterials.get_rock(view.city) if view.city != null else ""
+	woods.assign(LocalMaterials.WOODS_OF[clime].slice(0, 2))
+	wood_styles.assign(woods.map(func(wood: String) -> Dictionary: return TownNaturePainter.style_of(wood, tree_style)))
 	var count: int = ceili(view.map_size.y / float(STRIP_ROWS))
 	while strips.size() < count:
 		var strip: Canvas = Canvas.new()
@@ -136,16 +145,17 @@ func paint_woods(canvas: CanvasItem, index: int) -> void:
 				for offset: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
 					neighbours += 1 if is_tree_tile(x + offset.x, y + offset.y) else 0
 				var count: int = 1 + (1 if hash01(h.x, h.y, 1) > 0.4 else 0) + (1 if neighbours == 4 and hash01(h.x, h.y, 2) > 0.5 else 0)
-				# Conifer crowns are slimmer: cold woods need more of them to read as woods.
-				if float(tree_style["conifer_share"]) > 0.5:
+				# Each stand is of one wood, as the town will fell it, with a stray of the other here and there. Slim crowns need more of
+				# them to read as woods.
+				var is_soft: bool = not LocalMaterials.is_hard_at(h, clime)
+				if is_soft:
 					count += 1
 				for k in range(count):
 					var position: Vector2 = origin + Vector2(0.1 + hash01(h.x, h.y, 10 + k) * 0.8, 0.05 + hash01(h.x, h.y, 20 + k) * 0.9) * unit
-					var kind: float = 0.0
-					if tree_style["kind"] == "scrub":
+					var kind: float = 1.0 if is_soft != (hash01(h.x, h.y, 30 + k) < 0.08) else 0.0
+					# Dry country's trees stand apart, in thorn.
+					if tree_style["kind"] == "scrub" and k > 0 and hash01(h.x, h.y, 33 + k) < 0.6:
 						kind = 2.0
-					elif hash01(h.x, h.y, 30 + k) < float(tree_style["conifer_share"]):
-						kind = 1.0
 					items.append(PackedFloat32Array([kind, position.x, position.y, lerpf(radius.x, radius.y, hash01(h.x, h.y, 40 + k)), hash01(h.x, h.y, 50 + k)]))
 				# Brush where the light gets in under the wood's edge.
 				if neighbours < 4 and hash01(h.x, h.y, 3) > 0.35:
@@ -177,21 +187,17 @@ func paint_woods(canvas: CanvasItem, index: int) -> void:
 	var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
 	for item: PackedFloat32Array in items:
 		var position: Vector2 = Vector2(item[1], item[2])
-		# The same tree is always of the same kind; the last digits of its own chance decide.
-		var style: Dictionary = tree_styles[int(item[4] * 997.0) % 5 % 3]
 		match int(item[0]):
 			-2:
 				TownNaturePainter.add_reeds(batch, position, item[3], item[4], season)
 			-1:
 				TownNaturePainter.add_shrub(batch, tree_styles[2], position, item[3], item[4], season)
-			0:
-				TownNaturePainter.add_broadleaf(batch, style, position, item[3], item[4], season)
-			1:
-				TownNaturePainter.add_conifer(batch, tree_style, position, item[3], item[4], season)
+			0, 1:
+				TownNaturePainter.add_tree(batch, woods[int(item[0])], wood_styles[int(item[0])], position, item[3], item[4], season)
 			2:
 				TownNaturePainter.add_scrub(batch, tree_style, position, item[3], item[4], season)
 			3, 4:
-				TownNaturePainter.add_boulder(batch, position, item[3], item[4], int(item[0]) == 4)
+				TownNaturePainter.add_boulder(batch, position, item[3], item[4], int(item[0]) == 4, Color.TRANSPARENT if int(item[0]) == 4 else BuildingLook.STONES.get(rock, TownNaturePainter.STONE))
 			_:
 				TownNaturePainter.add_boulder(batch, position, item[3], item[4], false, DEPOSIT_TINTS.values()[int(item[0]) - 5])
 	batch.flush(canvas)

@@ -207,7 +207,7 @@ func make_plan() -> QuarterPlan:
 	next.quarters = wanted.duplicate(true)
 	next.chunks = QuarterPlan.get_chunks(wanted)
 	next.land = land.duplicate()
-	next.conifer_share = float(get_tree_style()["conifer_share"])
+	next.clime = TownFolkDress.get_clime(view.climate)
 	return next
 
 func start_plan() -> void:
@@ -411,7 +411,7 @@ func get_tree_style() -> Dictionary:
 # Every building and tree painted once with the game's own painters, in this climate's colours.
 # Takes two frames, and is kept until a town in another climate is opened. True when it is ready.
 func bake_atlas() -> bool:
-	var style: int = hash([get_tree_style(), season])
+	var style: int = get_style(season)
 	if atlas != null and style == atlas_style:
 		return true
 	if DisplayServer.get_name() == "headless":
@@ -441,8 +441,12 @@ func bake_atlas() -> bool:
 	atlas_viewport.queue_free()
 	atlas_viewport = null
 	atlas_season = baking_season
-	atlas_style = hash([get_tree_style(), baking_season])
+	atlas_style = get_style(baking_season)
 	return true
+
+# What the pictures are painted from: the climate's trees and dress, the town's stone, and the season.
+func get_style(of_season: int) -> int:
+	return hash([get_tree_style(), of_season, TownStructureLayer.get_stuff(view.city, view.climate)])
 
 func list_cells() -> Array[Dictionary]:
 	var cells: Array[Dictionary] = []
@@ -454,14 +458,21 @@ func list_cells() -> Array[Dictionary]:
 				profile["roof"] = roof
 			state["season"] = baking_season
 			TownBuildingPainter.draw(canvas, Rect2((Vector2.ONE * span - foot) * 0.5, foot), profile, state)
-	for roof: Color in [RegionMapStyle.COLOR_ROOF_THATCH, RegionMapStyle.COLOR_ROOF_TIMBER, RegionMapStyle.COLOR_ROOF_TILE, RegionMapStyle.COLOR_ROOF_SLATE]:
+	# From the poorest street to the best: what is cheapest here, then wood, brick and the town's own stone.
+	var stuff: Dictionary = TownStructureLayer.get_stuff(view.city, view.climate)
+	var cheapest: String = EconomyBalance.MATERIAL_EARTH if get_tree_style()["kind"] == "scrub" else EconomyBalance.MATERIAL_TIMBER
+	for standing: int in QuarterPlan.HOUSE_ROOFS:
 		for variant: int in QuarterPlan.HOUSE_VARIANTS:
-			cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": paint_building.call("house", 1.0, make_state(variant, QuarterPlan.HOUSE_VARIANTS), roof)})
+			var state: Dictionary = make_state(variant, QuarterPlan.HOUSE_VARIANTS).merged(stuff)
+			state["material"] = [cheapest, EconomyBalance.MATERIAL_TIMBER, EconomyBalance.MATERIAL_BRICK, EconomyBalance.MATERIAL_STONE][standing]
+			state["rung"] = [variant % 2, 1, 2, 2][standing]
+			cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": paint_building.call("house", 1.0, state, null)})
 	for variant: int in QuarterPlan.FARM_VARIANTS:
 		cells.append({"span": QuarterPlan.SPAN_FARM, "paint": paint_building.call("farm", 3.0, make_state(variant, QuarterPlan.FARM_VARIANTS), null)})
 	for shop: String in QuarterPlan.SHOPS:
-		cells.append({"span": QuarterPlan.SPAN_SHOP, "paint": paint_building.call(shop, 2.0, make_state(1, 3), null)})
+		cells.append({"span": QuarterPlan.SPAN_SHOP, "paint": paint_building.call(shop, 2.0, make_state(1, 3).merged(stuff), null)})
 	var style: Dictionary = get_tree_style()
+	var woods: Array = LocalMaterials.WOODS_OF[int(stuff["clime"])]
 	var radius: Vector2 = style["radius"] * TownMapStyle.TREE_SCALE
 	for variant: int in QuarterPlan.TREE_VARIANTS:
 		cells.append({"span": QuarterPlan.SPAN_TREE, "paint": func(canvas: CanvasItem, span: float) -> void:
@@ -471,17 +482,17 @@ func list_cells() -> Array[Dictionary]:
 			# The foot, low in the cell: the tree stands up from it.
 			var at: Vector2 = Vector2(0.45, 0.8) * span
 			var leaves: int = TownNaturePainter.season_of(baking_season, view.climate)
-			if style["kind"] == "scrub":
+			# Three of the hardwood, three of the softwood; in dry country one of each is thorn.
+			var wood: String = woods[variant / 3]
+			if style["kind"] == "scrub" and variant % 3 == 2:
 				TownNaturePainter.add_scrub(batch, style, at, size, part, leaves)
-			elif variant < 3:
-				TownNaturePainter.add_broadleaf(batch, style, at, size, part, leaves)
 			else:
-				TownNaturePainter.add_conifer(batch, style, at, size, part, leaves)
+				TownNaturePainter.add_tree(batch, wood, TownNaturePainter.style_of(wood, style), at, size, part, leaves)
 			batch.flush(canvas)})
 	for variant: int in QuarterPlan.BOULDER_VARIANTS:
 		cells.append({"span": QuarterPlan.SPAN_BOULDER, "paint": func(canvas: CanvasItem, span: float) -> void:
 			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
-			TownNaturePainter.add_boulder(batch, Vector2(0.5, 0.62) * span, 2.6, 0.25 + variant * 0.5)
+			TownNaturePainter.add_boulder(batch, Vector2(0.5, 0.62) * span, 2.6, 0.25 + variant * 0.5, false, BuildingLook.STONES.get(LocalMaterials.get_rock(view.city), TownNaturePainter.STONE))
 			batch.flush(canvas)})
 	add_city_cells(cells)
 	return cells
