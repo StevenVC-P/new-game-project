@@ -35,6 +35,27 @@ To start in a town already grown, put a copy of a save in `<session folder>/save
 
 One miss is one reader's slip. Two players missing the same question is the screen's fault. An agent reads small print better than most people and knows other games, so a question it misses is likely missed by people too, but one it answers isn't proven clear: people still have to play (`docs/STRANGERS_PLAY.md`).
 
+## The first two sessions (2027-01-01)
+
+| Session | Player | Played | Questions |
+|---|---|---|---|
+| 1 | A general agent given the blind player's rules. It had been shown the project's instructions | A new world, 113 commands, to autumn of year 2 | 9: none misread, 1 not found, 4 slow, 4 clear |
+| 2 | The `blind-player` agent, told nothing | The same town, 59 commands, to spring of year 3 | 8: none misread, 1 not found, 2 slow, 5 clear |
+
+Both kept to the screen. Two players are few, and both are agents, so these are leads, not findings:
+
+| Lead | Seen by |
+|---|---|
+| **Stores are far down a long Overview.** Wood took 4 looks, tools 3, food eaten a day 3, and whether newcomers could come 4. The first player expected wood and tools in the top bar | both |
+| **Nothing says plainly that no robbers are coming,** or that nobody is leaving: 3 looks and 6 for robbers, and two answers of "unknown". Partly the test's fault: both had been told not to work anything out. Since then they may answer "none shown" | both |
+| **A hut is and isn't a house.** "2 families live in a tent or a hut" stands beside "Every family has a house", and the bar says "0 empty homes", which is another matter. Whether anyone had no house took 4 looks | both |
+| "1 workplaces stand empty", "1 carts" | both |
+| The player can't tell why the clock has stopped at the start of a month | 2 |
+| Clothing "1 in store, 1 wanted" beside "6 homes lack clothing"; tools "Running low" with 108 in store and "324 days left" | 2 |
+| "No family would set out for it" beside "A family would settle here"; food "lasts 47 days" and carries the town "about 259 days" | 1 |
+
+The last three rows are the players' words, not checked against the pictures or the rules.
+
 ## The questions
 
 **To be read on the main screen, with no looking:** people, families, days of food, season, year, the size of the place, families with no house, hands at work, enemies on the way, a trader in town, families thinking of leaving.

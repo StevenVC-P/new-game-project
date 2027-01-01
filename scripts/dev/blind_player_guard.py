@@ -11,6 +11,8 @@ import sys
 # One command for play.py, with nothing joined to it.
 PLAY = re.compile(r"""^\s*(python|python3|py)\s+["']?([^\s"']*[\\/])?scripts[\\/]dev[\\/]play\.py["']?(\s[^;|&<>`$\r\n]*)?$""")
 PICTURE = re.compile(r"(^|[\\/])\d{4}\.png$")
+# How an agent hands its report to whoever sent it. Refused at first, which lost the first report (2027-01-01).
+REPORTS = "SubagentHandback"
 JUDGE = re.compile(r"-judge\b", re.IGNORECASE)
 
 
@@ -26,6 +28,8 @@ def why_not(tool: str, given: dict) -> str:
         if PICTURE.search(path) and not JUDGE.search(path):
             return ""
         return "You have only the screen: read the numbered pictures play.py gives you, and no other file."
+    if tool == REPORTS:
+        return ""
     return "You have only the screen: play.py and its pictures."
 
 
@@ -48,6 +52,7 @@ def test() -> int:
         ("Read", {"file_path": "C:/s/one-judge/questions.jsonl"}, False),
         ("Read", {"file_path": "D:/games/ngg/docs/HANDOFF.md"}, False),
         ("Grep", {"pattern": "people"}, False),
+        ("SubagentHandback", {"message": "I led a town"}, True),
     ]
     failed = [(tool, given) for tool, given, may in cases if (why_not(tool, given) == "") != may]
     for case in failed:
