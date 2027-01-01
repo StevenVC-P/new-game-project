@@ -422,7 +422,10 @@ func leave_out(town: City) -> void:
 				town.nation = {}
 		elif rule == "perils":
 			# The older dice for weather and raids, and no quakes.
-			town.perils = {}
+			if Perils.is_felt(town):
+				town.perils = {}
+				for nation: Dictionary in [town.nation] + ForeignCoin.get_nations(town):
+					nation.erase("harvests")
 		else:
 			town.set(rule, false)
 

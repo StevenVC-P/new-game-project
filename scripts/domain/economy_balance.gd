@@ -3541,7 +3541,7 @@ const ROB_LAWLESS: float = 0.4
 const ROB_FOLK: Vector2 = Vector2(8.0, 5.0)
 const ROB_MOST: int = 30
 # The part of the difference that comes, or leaves, each month.
-const ROB_COME: float = 0.25
+const ROB_COME: float = 0.4
 const ROB_LEAVE: float = 0.4
 # Another town as a robber sees it: grain to be got at for each of its people, more in a port; its guard by tier; a capital's.
 const ROB_HEAD: float = 5.0

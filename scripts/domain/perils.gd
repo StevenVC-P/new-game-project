@@ -354,7 +354,7 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		return cards
 	var band: Dictionary = city.perils["band"]
 	if not band.is_empty() and int(band["strikes"]) < 0:
-		cards.append({"title": "A band has gathered", "lines": ["%d %s are living off the country round the town%s: %s." % [int(band["men"]), NAMES[band["kind"]], ", out of %s" % band["hides"] if str(band["hides"]) != "" else "", "; ".join(band["made"])]] + describe_risk(city), "buttons": [], "alert": false})
+		cards.append({"title": "A band has gathered", "lines": ["%d %s are living off the country round the town%s: %s." % [int(band["men"]), NAMES[band["kind"]], ", out of %s" % band["hides"] if str(band["hides"]) != "" else "", "; ".join(band["made"])]] + describe_risk(city), "buttons": [{"text": "See the town's guard", "action": {"action": "show_tab", "tab": "community"}}], "alert": false})
 	var heard: Array = (city.perils["log"] as Array).filter(func(entry: Dictionary) -> bool: return entry["what"] == "heard" and int(entry["season"]) == int(city.perils["season"]))
 	if not heard.is_empty():
 		cards.append({"title": "Travellers' news", "lines": heard.map(func(entry: Dictionary) -> String: return tell(entry)), "buttons": [], "alert": false})
