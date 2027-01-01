@@ -168,6 +168,7 @@ static func answer(city: City, given: String) -> void:
 	var angry: Array[Household] = get_angry(city)
 	city.mood["demand"] = {}
 	city.mood["quiet_until"] = get_month(city) + EconomyBalance.MOOD_QUIET_MONTHS
+	TownLife.note_demand(city, given == GRANT)
 	if given == GRANT:
 		if kind == OPEN_STORES:
 			open_stores(city)

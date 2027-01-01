@@ -48,6 +48,8 @@ static func weigh(city: City) -> Array:
 		["its word, kept for years", float(TownCharter.get_draw(city))],
 		["food put by for the winter", EconomyBalance.NAME_STORES * clampf(city.get_food_days_stored() / EconomyBalance.NAME_STORES_DAYS, 0.0, 1.0)],
 	]
+	if TownLife.is_on(city):
+		reasons.append(["what life there is like", TownLife.get_name_points(city)])
 	if LostWar.is_quartered(city):
 		reasons.append(["foreign soldiers in its houses", -EconomyBalance.NAME_SOLDIERS])
 	return reasons.filter(func(reason: Array) -> bool: return absf(float(reason[1])) >= 0.5)
@@ -146,6 +148,7 @@ const HEARD: Dictionary = {
 	"the kind of people they are": "They were told the people here are their sort.",
 	"work few others can do": "They were told of work done here that few others can do.",
 	"its word, kept for years": "They were told this town keeps its word.",
+	"what life there is like": "They were told a family can live here as it likes.",
 	"food put by for the winter": "They were told nobody goes hungry here in winter.",
 }
 

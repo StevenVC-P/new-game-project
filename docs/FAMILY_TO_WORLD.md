@@ -75,6 +75,22 @@ In three trading towns of six years (worlds 201, 242, 286, used before) every on
 
 **Where it is in the code.** `TradeWake`. Other towns' years are worked out again from the world's seed and a record of what the player's towns did (`WorldWars.replay`, `TownFront`'s facts), and never saved, so trade enters as a fact. A save from before has none and keeps its past.
 
+### As built (FW2, 2027-01-01, `feature/what-life-is-like`)
+
+- **Five questions, answered family by family:** is their work their own, can they speak against who leads, what becomes of their children, who looks after them in a bad year, what is it like to be different. An answer adds up what the town's rules, goods and past did to that family, and names the one thing that weighs most. Nothing counts for or against a town because of what its people believe; only what follows from it does, such as whether most keep to their own.
+- **The report** is one card on the Community page: what is hardest and for whom, what is best and for whom, and all five questions behind a button, families grouped by answer. There is no total on it.
+- **Families act on it, each by what it cares for.** One that finds life hard here stands hardship worse, and after a year and a half of it goes, fed or not (one a year at most). It says what it left over. Those who care for what is good here come more often. What is told elsewhere goes into the town's name.
+- **Other towns** are answered on the world map in two lines, one for their own people and one for a stranger, from the record of their years.
+- **A harsh town can't pass as thriving:** `TownLife.is_harsh` holds where a third of the families find life hard, or one question is answered badly for the town as a whole. The town portrait and `tell_towns_apart.py` no longer count such a town as thriving.
+
+**The check, marks written before it ran.** Worlds 536 to 543, none used before, eight years each on the road of culture, three ways: a player of the middle view who leads fairly, the same one ruling graspingly (all work into the common store, little let out, levies, every demand refused), and the grasping one with `town_life` off.
+1. In at least 6 of the 8 worlds the fairly led town reads better than the grasping one on at least three of the five questions.
+2. At least half of the grasping towns are harsh, and at most one of the fairly led.
+3. People move by it: the grasping towns lose more families with `town_life` on than off, over all eight worlds.
+4. It doesn't decide towns by itself: the grasping towns' people, all eight together, stay within a fifth of what they are with it off.
+
+**Where it is in the code.** `TownLife`, a part of the whole world (`town_life`), so a town saved before keeps its rules. Its numbers are `LIFE_*` in `EconomyBalance`, set by judgment.
+
 ## Risks
 
 - **Old worlds must not change.** Anything a town's year reads that isn't in the seed or the facts breaks saved games. The save checker reads this before it merges.

@@ -40,6 +40,8 @@ static func read(towns: Array[City]) -> Dictionary:
 			"own_crown": 1.0 if OwnNation.is_ruled(town) else 0.0,
 		},
 		"work": share(whole["work"]),
+		"life": (TownLife.get_state(town).get("town", {}) as Dictionary).duplicate(),
+		"harsh": TownLife.is_harsh(town),
 		"values": whole["values"].keys().reduce(func(made: Dictionary, value: String) -> Dictionary:
 			made[value] = snappedf(float(whole["values"][value]) / families, 0.001)
 			return made, {}),
