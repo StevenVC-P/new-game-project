@@ -216,9 +216,11 @@ func draw_walkers(city: City) -> void:
 				var load: int = TownFolkPainter.SACK
 				if not BuildingTiers.is_tier0(workplace.type) and TownFolkPainter.CARTS.has(base_type):
 					load = TownFolkPainter.CARTS[base_type]
-				elif base_type == "woodcutter":
-					load = TownFolkPainter.FIREWOOD
-				var empty: int = TownFolkPainter.CART_EMPTY if load >= TownFolkPainter.CART_LOGS else TownFolkPainter.NOTHING
+				elif trades.get(household.id, 0) == TownFolkDress.get_outfit("baker"):
+					load = TownFolkPainter.LOAVES
+				elif TownFolkPainter.LOADS.has(base_type):
+					load = TownFolkPainter.LOADS[base_type]
+				var empty: int = TownFolkPainter.CART_EMPTY if TownFolkPainter.is_cart_of(load) else TownFolkPainter.NOTHING
 				stand_figure(found_at, found_way, household, workplace.assigned_workers, load if is_outbound(offset + 0.5) else empty)
 
 # A turn of the walkers' clock: out, a while there, and back.
@@ -364,13 +366,17 @@ func meet_families(city: City) -> void:
 	families.clear()
 	for household: Household in city.households:
 		families[household.id] = household
+	clime = TownFolkDress.get_clime(view.climate)
 	is_winter = view.get_land_season() == TownNaturePainter.WINTER
 	var now_for: Array = [city.get_instance_id(), city.logistics.layout_version, city.buildings.size(), city.construction.day]
 	if roofs_for != now_for:
 		roofs_for = now_for
 		roofs.clear()
 		open_work.clear()
+		trades.clear()
 		for building: Building in city.buildings:
+			if building.is_production_building() and building.assigned_workers > 0 and not trades.has(building.assigned_household_id):
+				trades[building.assigned_household_id] = TownFolkDress.get_trade(city, building)
 			if TownFolkPainter.is_in_the_open(city, building):
 				open_work[building.id] = true
 				continue
@@ -387,6 +393,9 @@ var roofs: Dictionary = {}
 var roofs_for: Array = []
 # The workplaces whose work is done on open ground, by id.
 var open_work: Dictionary = {}
+# What each family wears for its work, by its id, and how people dress in this climate (TownFolkDress).
+var trades: Dictionary = {}
+var clime: int = TownFolkDress.TEMPERATE
 
 # Out of sight: under a roof, or among trees with one standing in front.
 func is_hidden(at: Vector2) -> bool:
@@ -422,7 +431,7 @@ func stand_figure(at: Vector2, way: Vector2, household: Household, index: int, g
 	var luck: int = posmod(hash(household.id * 31 + index), 64)
 	var step: int = 0 if is_still else posmod(int(stride * (3.0 if working else 6.0)) + luck, TownFolkPainter.STEPS)
 	var person: int = who if who >= 0 else get_person(household, index)
-	var look: int = TownFolkPainter.get_look(person, TownFolkPainter.get_facing(way), step, gear, luck, is_winter, working, zoom >= TownMapStyle.DETAIL_ZOOM)
+	var look: int = TownFolkPainter.get_look(person, TownFolkPainter.get_facing(way), step, gear, luck, is_winter, working, zoom >= TownMapStyle.DETAIL_ZOOM, 0 if person == TownFolkPainter.CHILD else int(trades.get(household.id, 0)), clime)
 	order.append(Vector2i(int(at.y * 16.0), figures.size()))
 	figures.append([TownFolkPainter.get_mesh(look, get_tunic(household)), at])
 
