@@ -54,13 +54,47 @@ const CELL_TREE: int = 28
 const TREE_VARIANTS: int = 6
 const CELL_BOULDER: int = 34
 const BOULDER_VARIANTS: int = 2
-const CELL_COUNT: int = 36
+# What only a city has (CityPainter).
+const CELL_ROW: int = 36
+const ROW_VARIANTS: int = 4
+const CELL_GREAT_HOUSE: int = 44
+const GREAT_HOUSES: int = 2
+const CELL_GARDEN: int = 46
+const GARDENS: int = 2
+const CELL_STALLS: int = 48
+const STALLS: int = 3
+const CELL_MARK: int = 51
+const MARKS: Array[String] = ["temple", "market_hall", "guildhall", "belfry", "inn"]
+const CELL_COUNT: int = 56
 # Tiles each picture spans, its margin for roofs and shadows included.
 const SPAN_HOUSE: float = 1.6
 const SPAN_SHOP: float = 2.6
 const SPAN_FARM: float = 3.6
 const SPAN_TREE: float = 2.5
 const SPAN_BOULDER: float = 1.6
+const SPAN_ROW: float = 2.4
+const SPAN_GREAT_HOUSE: float = 3.2
+const SPAN_MARK: float = 5.0
+# A tall picture stands low in its square: how far its plot lies under the middle, as a share of the span.
+const LIFT_ROW: float = 0.20
+const LIFT_GREAT_HOUSE: float = 0.10
+const LIFT_MARK: float = 0.42
+# The square of a crowded quarter, in half-tile cells from its middle, and how far out its streets begin.
+const SQUARE_CELLS: int = 4
+const SQUARE_EDGE: float = 3.3
+# From this many roofs a quarter has each of the things it is known by, where its people give a reason for it (read).
+const MARK_FROM: Dictionary = {"temple": 30, "inn": 45, "market_hall": 70, "guildhall": 90, "belfry": 150}
+# The part of the town's families who must hold a belief of faith before they raise a temple in each quarter.
+const TEMPLE_HOLDERS: float = 0.25
+# Of a crowded quarter's homes, the part nearest the square that are town houses wall to wall, in the quarters beside
+# the old town; each step outward it is less. The last part stands looser, with gardens behind.
+const ROWS_AT_MOST: float = 0.72
+const ROWS_LESS_OUTWARD: float = 0.14
+const ROWS_LEAST: float = 0.25
+const LOOSE_FROM: float = 0.86
+# Work a crowded quarter does at its edge, and how near its middle that may come, in tiles.
+const EDGE_WORK: Array[String] = ["grazing_pen", "woodcutter", "storehouse"]
+const EDGE_WORK_FROM: float = 9.0
 
 # --- Given ---
 var town_seed: int = 0
@@ -80,6 +114,8 @@ var resources: PackedByteArray = PackedByteArray()
 var taken: PackedByteArray = PackedByteArray()
 var taken_size: Vector2i = Vector2i.ZERO
 var trodden: PackedByteArray = PackedByteArray()
+# Streets and squares laid with stone, over the same points.
+var paved: PackedByteArray = PackedByteArray()
 # Where the wheels run on its roads (TownRoadTracks).
 var tracks: PackedByteArray = PackedByteArray()
 # Its roads, each from a quarter to the one it was opened beyond or to the core.
@@ -118,6 +154,7 @@ static func read(city: City) -> Array[Dictionary]:
 	var on_side: Dictionary = {}
 	var standing: Dictionary = {}
 	var walled: Array = []
+	var faithful: bool = YearNames.get_part_holding(city, YearNames.FAITH, {}) >= TEMPLE_HOLDERS
 	for work: Dictionary in GreatWorks.get_list(city):
 		if work["id"] == "walls":
 			walled = work.get("round", [])
@@ -144,9 +181,24 @@ static func read(city: City) -> Array[Dictionary]:
 			"id": int(quarter["id"]), "name": str(quarter["name"]), "center": get_slot(side, slot), "roofs": roofs, "shops": shops,
 			"farms": clampi(ceili(float(share.get("fields", 0.0)) * roofs * 0.6), 0, 70),
 			"standing": snappedf(rung / maxf(1.0, families), 0.25),
+			"marks": choose_marks(roofs, share, faithful),
 			"works": standing.get(int(quarter["id"]), []), "walled": walled.has(int(quarter["id"])),
 		})
 	return found
+
+# What it is known by, each for a reason in who lives there: a temple where enough of the town is devout, an inn where the
+# roads bring people past, a market hall where many live by a craft or a trade, a guildhall where a good part do, and the
+# bell of a quarter as large as a town.
+static func choose_marks(roofs: int, share: Dictionary, faithful: bool) -> Array[String]:
+	var makers: float = 0.0
+	for livelihood: String in ["crafts", "cloth", "tools", "stone"]:
+		makers += float(share.get(livelihood, 0.0))
+	var has: Dictionary = {"temple": faithful, "inn": true, "market_hall": makers >= 0.15, "guildhall": makers >= 0.35, "belfry": true}
+	var chosen: Array[String] = []
+	for kind: String in MARKS:
+		if bool(has[kind]) and roofs >= int(MARK_FROM[kind]):
+			chosen.append(kind)
+	return chosen
 
 # The middle of the slot-th quarter opened on a side. The rings go outward and never overlap: the
 # north and south sides take the corners.
@@ -240,6 +292,7 @@ func gather_land() -> void:
 	taken_size = size * 2
 	taken.resize(taken_size.x * taken_size.y)
 	trodden.resize((size.x * 2 + 1) * (size.y * 2 + 1))
+	paved.resize(trodden.size())
 	roads.resize(size.x * size.y)
 	rows.resize(size.y * 2 + 2)
 	for index: int in rows.size():
@@ -337,9 +390,16 @@ func tread(point: Vector2, worn: int) -> void:
 		var i: int = y * (size.x * 2 + 1) + x
 		trodden[i] = maxi(trodden[i], worn)
 
-func stand(cell: int, point: Vector2, across: float) -> void:
+func pave(point: Vector2) -> void:
+	var x: int = roundi((point.x - origin.x) * 2.0)
+	var y: int = roundi((point.y - origin.y) * 2.0)
+	if x >= 0 and y >= 0 and x <= size.x * 2 and y <= size.y * 2:
+		paved[y * (size.x * 2 + 1) + x] = 255
+
+# `lift`: how far above its plot the middle of its picture stands.
+func stand(cell: int, point: Vector2, across: float, lift: float = 0.0) -> void:
 	var row: int = clampi(floori((point.y - origin.y) * 2.0), 0, rows.size() - 1)
-	rows[row].append_array(PackedFloat32Array([cell, point.x, point.y, across]))
+	rows[row].append_array(PackedFloat32Array([cell, point.x, point.y - lift, across]))
 	sprite_count += 1
 
 # The widest water a road crosses on timber, in tiles. Over a wider one people go by boat.
@@ -429,14 +489,15 @@ func is_beside_lane(from: Vector2, heading: float) -> bool:
 func settle(index: int, way: PackedVector2Array) -> void:
 	var quarter: Dictionary = quarters[index]
 	var center: Vector2 = centers[index]
-	take(center, 3, STREET)
+	var crowded: bool = is_dense(index)
+	take(center, SQUARE_CELLS if crowded else 3, STREET)
 	var streets: Array[PackedVector2Array] = [way]
 	var spokes: Array[PackedVector2Array] = []
 	var first: float = (way[mini(8, way.size() - 1)] - center).angle() if way.size() > 1 else 0.0
 	var spoke_count: int = 5 + int(roll(index, 1, 0) * 2.99)
 	for spoke: int in range(1, spoke_count):
 		var angle: float = first + TAU * (spoke + (roll(index, 2, spoke) - 0.5) * 0.5) / spoke_count
-		spokes.append(walk(index, center + Vector2.from_angle(angle) * 1.8, angle, false, 100 + spoke))
+		spokes.append(walk(index, center + Vector2.from_angle(angle) * (SQUARE_EDGE if crowded else 1.8), angle, false, 100 + spoke))
 	streets.append_array(spokes)
 	spokes.append(way)
 	for ring: int in 6:
@@ -452,6 +513,7 @@ func settle(index: int, way: PackedVector2Array) -> void:
 				var lane: PackedVector2Array = walk(index, line[at], heading, true, 200 + ring * 40 + spoke * 2 + turn)
 				if lane.size() > 6:
 					streets.append(lane)
+	place_marks(index)
 	place_shops(index, streets)
 	place_homes(index, streets)
 	# A street is worn only as far as people live, so the ground past the last home stays green.
@@ -461,8 +523,16 @@ func settle(index: int, way: PackedVector2Array) -> void:
 		for point: Vector2 in line:
 			if point.distance_to(center) <= edge and not is_in_core(point, 0.0):
 				tread(point, (255 if spokes.has(line) else 228) if int(quarter["roofs"]) > 0 else 150)
-	for step: int in 25:
-		tread(center + Vector2(step % 5 - 2, step / 5 - 2) * 0.5, 255)
+				# Stone under the wheels where the houses stand closest, the ways in farthest out.
+				if crowded and point.distance_to(center) <= edge * (0.8 if spokes.has(line) else 0.5):
+					pave(point)
+	var across: int = SQUARE_CELLS * 2 + 1 if crowded else 5
+	for step: int in across * across:
+		var at: Vector2 = center + Vector2(step % across - across / 2, step / across - across / 2) * 0.5
+		tread(at, 255)
+		if crowded:
+			pave(at)
+	set_out_stalls(index)
 	if int(quarter["roofs"]) >= 8:
 		stand(CELL_SHOP + SHOPS.find("well"), center, SPAN_SHOP * 0.8)
 	add_walkers(index, streets, edge)
@@ -482,19 +552,71 @@ func get_plots(index: int, streets: Array[PackedVector2Array], every: float, set
 	plots.sort()
 	return plots
 
+# The tall things, round the square, each on the first open ground a little farther out than the last.
+func place_marks(index: int) -> void:
+	var center: Vector2 = centers[index]
+	var around: float = roll(index, 9300, 0) * TAU
+	for order: int in (quarters[index].get("marks", []) as Array).size():
+		var kind: String = quarters[index]["marks"][order]
+		var half: int = 2 if kind == "belfry" else 3
+		var spot: Vector2 = find_spot(index, half, (SQUARE_EDGE if is_dense(index) else 2.0) + half * 0.5, around + order * TAU * 0.38)
+		if spot == Vector2.INF:
+			continue
+		take(spot, half, BUILT)
+		for step: int in 16:
+			tread(spot + Vector2(step % 4 - 1.5, step / 4 - 1.5) * 0.7, 160)
+		stand(CELL_MARK + MARKS.find(kind), spot + Vector2(0.0, 0.7), SPAN_MARK, SPAN_MARK * LIFT_MARK)
+		edges[index] = maxf(edges[index], spot.distance_to(center))
+	if not is_dense(index):
+		return
+	# The rich live a street or two back from the noise.
+	for house: int in clampi(int(float(quarters[index]["standing"]) * float(quarters[index]["roofs"]) / 90.0), 0, 4):
+		var spot: Vector2 = find_spot(index, 2, 6.5 + house, around + 1.0 + house * 2.4)
+		if spot != Vector2.INF:
+			take(spot, 2, BUILT)
+			stand(CELL_GREAT_HOUSE + (house + index) % GREAT_HOUSES, spot, SPAN_GREAT_HOUSE, SPAN_GREAT_HOUSE * LIFT_GREAT_HOUSE)
+
+# Open ground for something `half` cells each way, from `out` tiles off the middle, beginning on one side. INF: none.
+func find_spot(index: int, half: int, out: float, first: float) -> Vector2:
+	for ring: int in 8:
+		for turn: int in 16:
+			var point: Vector2 = centers[index] + Vector2.from_angle(first + TAU * turn / 16.0) * (out + ring * 0.75)
+			if is_free(point, half) and is_owned(point, index) and [Vector2.ZERO, Vector2(-half, -half) * 0.5, Vector2(half, -half) * 0.5, Vector2(-half, half) * 0.5, Vector2(half, half) * 0.5].all(func(corner: Vector2) -> bool: return can_build(point + corner, is_dense(index))):
+				return point
+	return Vector2.INF
+
+# Stalls on the square of a quarter with a market hall, more of them the more live there, clear of the well.
+func set_out_stalls(index: int) -> void:
+	if not (quarters[index].get("marks", []) as Array).has("market_hall"):
+		return
+	var crowded: bool = is_dense(index)
+	for stall: int in clampi(int(quarters[index]["roofs"]) / 45, 1, 7 if crowded else 2):
+		var at: Vector2 = centers[index] + Vector2.from_angle(TAU * (stall + roll(index, 9400, 0)) / 7.0) * (1.75 if crowded else 1.1)
+		stand(CELL_STALLS + stall % STALLS, at, 1.25)
+
+# How much of a crowded quarter is town houses: most beside the old town, where the ground is dearest.
+func get_rows_part(index: int) -> float:
+	var out: float = centers[index].distance_to(centers[index].clamp(Vector2.ZERO, Vector2(CHUNK)))
+	return clampf(ROWS_AT_MOST - ROWS_LESS_OUTWARD * out / SPACING.y, ROWS_LEAST, ROWS_AT_MOST)
+
 func place_shops(index: int, streets: Array[PackedVector2Array]) -> void:
 	var shops: Array[String] = quarters[index]["shops"]
 	var placed: int = 0
 	var skip: int = 0
+	var order: Array[String] = []
+	for shop: int in shops.size():
+		order.append(shops[(shop * 3) % shops.size()] if shops.size() % 3 != 0 else shops[shop])
+	if is_dense(index):
+		order.assign(order.filter(func(shop: String) -> bool: return not EDGE_WORK.has(shop)) + order.filter(func(shop: String) -> bool: return EDGE_WORK.has(shop)))
 	for plot: Vector3 in get_plots(index, streets, 2.5, 1.7, 1000):
 		if placed >= shops.size():
 			return
 		var point: Vector2 = Vector2(plot.y, plot.z)
 		skip -= 1
-		if skip > 0 or plot.x < 4.0 or not can_build(point, is_dense(index)) or not is_owned(point, index) or not is_free(point, 2):
+		if skip > 0 or plot.x < (EDGE_WORK_FROM if is_dense(index) and EDGE_WORK.has(order[placed]) else 4.0) or not can_build(point, is_dense(index)) or not is_owned(point, index) or not is_free(point, 2):
 			continue
 		take(point, 2, BUILT)
-		stand(CELL_SHOP + SHOPS.find(shops[(placed * 3) % shops.size()] if shops.size() % 3 != 0 else shops[placed]), point, SPAN_SHOP)
+		stand(CELL_SHOP + SHOPS.find(order[placed]), point, SPAN_SHOP)
 		edges[index] = maxf(edges[index], point.distance_to(centers[index]))
 		placed += 1
 		skip = 3
@@ -507,27 +629,54 @@ func place_homes(index: int, streets: Array[PackedVector2Array]) -> void:
 	var plots: Array[Vector3] = get_plots(index, streets, 1.0 if crowded else 1.5, 1.0 if crowded else 1.1, 2000)
 	if crowded:
 		plots.append_array(get_plots(index, streets, 1.0, 2.1, 2500))
+		plots.append_array(get_plots(index, streets, 1.0, 3.2, 2700))
 		plots.sort()
+	var rows_part: float = get_rows_part(index) if crowded else 0.0
+	var yards: float = 0.0
 	for plot: Vector3 in plots:
 		if placed >= wanted:
 			break
 		var point: Vector2 = Vector2(plot.y, plot.z)
-		if not can_build(point, crowded) or not is_owned(point, index) or not (is_plot_free(point) if crowded else is_free(point, 1)):
+		var part: float = float(placed) / maxf(1.0, wanted)
+		# Wall to wall in the middle, and room round each toward the fields.
+		var close: bool = crowded and part < LOOSE_FROM
+		if not can_build(point, crowded) or not is_owned(point, index) or not (is_plot_free(point) if close else is_free(point, 1)):
 			continue
-		if crowded:
+		if close:
 			take_plot(point)
-			for step: int in 9:
-				tread(point + Vector2(step % 3 - 1, step / 3 - 1) * 0.5, 120)
+			if part < rows_part:
+				yards = maxf(yards, point.distance_to(centers[index]))
 		else:
 			take(point, 1, BUILT)
 		# Thatch and timber among settlers, tile and slate as its families do better.
 		var chance: float = roll(index, 3000, placed)
 		var roof: int = clampi(int(chance * 1.99 + standing * (0.35 + 0.65 * roll(index, 3001, placed))), 0, HOUSE_ROOFS - 1)
 		var home: Vector2 = point + Vector2(roll(index, 3002, placed) - 0.5, roll(index, 3003, placed) - 0.5) * (0.12 if crowded else 0.3)
-		stand(CELL_HOUSE + roof * HOUSE_VARIANTS + int(roll(index, 3004, placed) * (HOUSE_VARIANTS - 0.01)), home, SPAN_HOUSE)
+		if part < rows_part:
+			stand(CELL_ROW + (ROW_VARIANTS if roof >= 2 and chance > 0.35 else 0) + int(roll(index, 3004, placed) * (ROW_VARIANTS - 0.01)), home, SPAN_ROW, SPAN_ROW * LIFT_ROW)
+		else:
+			stand(CELL_HOUSE + roof * HOUSE_VARIANTS + int(roll(index, 3004, placed) * (HOUSE_VARIANTS - 0.01)), home, SPAN_HOUSE)
+			plant_garden(index, point, placed)
 		edges[index] = maxf(edges[index], point.distance_to(centers[index]))
 		placed += 1
 	homes_placed[index] = placed
+	# Between town houses there is no grass left, only yards: bare as far as they stand, patchy toward the last of them.
+	var reach: int = ceili(yards * 2.0)
+	for step: int in (reach * 2 + 1) * (reach * 2 + 1) if reach > 0 else 0:
+		var offset: Vector2 = Vector2(step % (reach * 2 + 1) - reach, step / (reach * 2 + 1) - reach) * 0.5
+		var out: float = offset.length() / yards
+		var point: Vector2 = centers[index] + offset
+		if out < 1.0 and can_build(point, true) and is_owned(point, index):
+			tread(point, int(lerpf(150.0, 60.0, smoothstep(0.55, 1.0, out)) + 40.0 * (roll(index, 3200, int(point.x / 2.0) * 977 + int(point.y / 2.0)) - 0.5)))
+
+# Behind a house with room to spare, away from the middle.
+func plant_garden(index: int, house: Vector2, number: int) -> void:
+	if roll(index, 3100, number) > 0.6:
+		return
+	var point: Vector2 = house + (house - centers[index]).normalized() * 1.05
+	if can_build(point) and is_owned(point, index) and is_plot_free(point):
+		take_plot(point)
+		stand(CELL_GARDEN + int(roll(index, 3101, number) * (GARDENS - 0.01)), point, 1.1)
 
 # The fields its farming families work, just past the last homes, on the best ground there.
 func plant_fields(index: int) -> void:
@@ -655,6 +804,7 @@ func make_masks() -> void:
 	for i: int in trodden.size():
 		if trodden[i] > 0:
 			path[i * 4] = trodden[i]
+			path[i * 4 + 1] = paved[i]
 			path[i * 4 + 3] = 255
 	var is_road: PackedByteArray = PackedByteArray()
 	is_road.resize(count)

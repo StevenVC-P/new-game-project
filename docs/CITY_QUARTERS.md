@@ -78,8 +78,10 @@ A small town's Families page has one card (`TownDemographics.get_card`). From 13
 A quarter is counts, so where its homes stand is worked out for drawing only (`QuarterPlan`), from the counts, the planet's own land beside the core map, and the town's seed. A home keeps its place as more are built. It reads the counts once a day and changes the picture only when a roof is added.
 
 - **A roof stands for one family up to 60 homes**, and for more and more past that (about 18 families a roof in a quarter of 12,000). The card has the true count.
-- Lanes follow the land round a green and a well; workshops stand by what the quarter lives by; fields go on the best ground past the last home; woods are felled as it grows. From 150 roofs it is drawn as a city: rows wall to wall, yards trodden bare.
-- The land is made a few milliseconds a frame and the layout on a worker thread (2.5 s for thirty quarters), so opening a city never holds up a frame. Thirty quarters are 55,000 pictures and 6 ms on the graphics card.
+- Lanes follow the land round a green and a well; workshops stand by what the quarter lives by; fields go on the best ground past the last home; woods are felled as it grows. From 150 roofs it is drawn as a city.
+- **A city's middle** (2027-01-01, `CityPainter`; before it, a great quarter was a village with more huts): a paved square with stalls, paved streets leading off it, town houses of two and three floors with bare yards between, a few great houses behind for the rich, then ordinary homes, then gardens. Quarters beside the old town have the most town houses. Folds and woodyards keep to the edge.
+- **What it is known by from afar,** each for a reason in who lives there (`QuarterPlan.choose_marks`): a temple where a quarter of the town holds a belief of faith, an inn, a market hall where enough live by a craft, a guildhall where a third do, and a belfry from 150 roofs. They are pictures: they do nothing in the simulation, and the great works stay the player's.
+- The land is made a few milliseconds a frame and the layout on a worker thread (2.5 s for thirty quarters), so opening a city never holds up a frame. Thirty quarters are 52,000 pictures and 7 ms on the graphics card.
 - `TownQuartersLayer` draws it and widens the camera's land (`TownMapView.board`). The core map keeps its own tiles, clicks and cards; a click on a quarter opens the community page.
 
 ## Checks
