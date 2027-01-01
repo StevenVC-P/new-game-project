@@ -60,14 +60,19 @@ static func get_facts(city: City) -> Dictionary:
 			work[building.assigned_household_id] = building
 	facts["at_work"] = work
 	var counts: Dictionary = {}
+	var closed: int = 0
+	var open: int = 0
 	for household: Household in city.households:
-		for value: String in HouseholdCharacter.get_held_values(household):
+		var holds: Array = HouseholdCharacter.get_held_values(household)
+		closed += 1 if KEEP_TO_THEIR_OWN.any(func(value: String) -> bool: return holds.has(value)) else 0
+		open += 1 if TAKE_ANYONE.any(func(value: String) -> bool: return holds.has(value)) else 0
+		for value: String in holds:
 			if not CultureValues.get_category_of(value) in ["", CultureValues.CATEGORY_CALLING]:
 				counts[value] = int(counts.get(value, 0)) + 1
 	facts["held"] = counts
 	facts["homes"] = maxi(1, city.households.size())
-	facts["closed"] = YearNames.get_part_holding(city, KEEP_TO_THEIR_OWN, {})
-	facts["open"] = YearNames.get_part_holding(city, TAKE_ANYONE, {})
+	facts["closed"] = float(closed) / float(facts["homes"])
+	facts["open"] = float(open) / float(facts["homes"])
 	return facts
 
 # {"reading": -1 to 1, "why": the thing that weighs most toward it, of several families: "they ..."}
