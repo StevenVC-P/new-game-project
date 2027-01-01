@@ -115,6 +115,8 @@ static func choose(city: City, id: String) -> void:
 static func swear(city: City, by_leader: bool = true) -> void:
 	if is_sworn(city) or city.households.is_empty():
 		return
+	# Sworn on the first morning, before a day has turned.
+	remember_creed(city)
 	for id: String in get_offers(city):
 		if get_aims(city).size() < EconomyBalance.CHARTER_LEAST:
 			if get_aim(city, id).is_empty():
@@ -135,6 +137,7 @@ static func swear(city: City, by_leader: bool = true) -> void:
 static func hold_already(city: City) -> void:
 	if not is_on(city) or is_sworn(city) or city.households.is_empty():
 		return
+	remember_creed(city)
 	for id: String in get_offers(city, EconomyBalance.CHARTER_LEAST):
 		add_aim(city, id)
 	city.charter["sworn"] = city.construction.day
@@ -182,8 +185,7 @@ static func get_age(city: City) -> int:
 static func advance_day(city: City) -> void:
 	if not is_on(city) or city.households.is_empty():
 		return
-	if str(city.charter["creed"]) == "":
-		city.charter["creed"] = find_creed(city)
+	remember_creed(city)
 	var day: int = city.construction.day
 	if not is_sworn(city):
 		if day >= EconomyBalance.CHARTER_WAIT_DAYS:
@@ -191,6 +193,10 @@ static func advance_day(city: City) -> void:
 		return
 	if day % Calendar.DAYS_PER_YEAR == 0 and day - int(city.charter["start"]["day"]) >= Calendar.DAYS_PER_YEAR / 2:
 		judge(city)
+
+static func remember_creed(city: City) -> void:
+	if str(city.charter["creed"]) == "":
+		city.charter["creed"] = find_creed(city)
 
 static func find_creed(city: City) -> String:
 	var kind: String = str(city.founding_company.get("kind", ""))

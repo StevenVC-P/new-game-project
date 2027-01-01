@@ -257,7 +257,7 @@ static func get_blocks(city: City) -> Array:
 		blocks.append({"kind": "text", "text": str(city.trade.sisters["news"]), "tone": "info"})
 	for town: Dictionary in get_towns(city):
 		var deal: Dictionary = get_deal(city, town["key"])
-		var lines: Array = ["%d people, %d days away." % [int(town["people"]), int(town["days"])], "It lacks %s." % list_goods(town["lacks"]) if not (town["lacks"] as Array).is_empty() else "It lacks nothing much."]
+		var lines: Array = ["%d people, %s away." % [int(town["people"]), TownPetitions.plural(int(town["days"]), "day", "days")], "It lacks %s." % list_goods(town["lacks"]) if not (town["lacks"] as Array).is_empty() else "It lacks nothing much."]
 		if not (town["lacks"] as Array).is_empty():
 			lines.append("This town could spare it %s." % list_goods(town["spares"]) if not (town["spares"] as Array).is_empty() else "This town has none of that to spare.")
 		if float(deal["sent"]) + float(deal["got"]) >= 1.0:

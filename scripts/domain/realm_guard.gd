@@ -53,7 +53,7 @@ static func get_bar(from: Dictionary, to: Dictionary) -> String:
 		return "No one is in danger there."
 	var days: int = SisterTowns.get_days(from, to)
 	if days > town.defense.raid_day - town.construction.day:
-		return "It is %d days away: they would come too late." % days
+		return "It is %s away: they would come too late." % TownPetitions.plural(days, "day", "days")
 	if city.defense.is_band_coming():
 		return "It is in danger itself."
 	if Realm.is_refusing(city):
