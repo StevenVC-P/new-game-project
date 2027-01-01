@@ -238,7 +238,7 @@ static func resolve_departure(city, city_index: int) -> void:
 	city.log_household_lifecycle_event(city_index, leaving.id, "HouseholdDeparted", "hardship=" + str(leaving.hardship_points) + " threshold=" + str(get_departure_threshold(leaving)))
 	Partings.note_departure(city, leaving)
 	release_departing_household_work(city, leaving, city_index)
-	city.households.erase(leaving)
+	city.let_go_of(leaving)
 	city.resources["departed_households"] = int(city.resources["departed_households"]) + 1
 	city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	city.update_shelter_counts()

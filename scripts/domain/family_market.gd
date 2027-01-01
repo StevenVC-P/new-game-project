@@ -233,6 +233,18 @@ static func get_making_over(city: City, household: Household, good: String, hori
 # farms' upkeep had none (docs/market/MARKET_MEASURE.md, C1 trace).
 const META_WORTH: String = "market_worth"
 
+# A price that no trade stood behind is forgotten bit by bit: it goes back towards the good's usual worth. Without this one
+# odd market day (a single load of wood in a cold month) set a price for years, and toolmakers stood idle beside full
+# wood stores because wood was still thought dearer than tools (inputs_outworth).
+const PART_FADES: String = "price_fades"
+
+static func fade_prices(city: City, priced: Array[String]) -> void:
+	if not WholeWorld.has_part(city, PART_FADES):
+		return
+	for good: String in city.market_prices:
+		if not good in priced and good != "food" and not ForeignCoin.is_coin(good):
+			city.market_prices[good] = snappedf(lerpf(float(city.market_prices[good]), TownMarket.get_base_price(good), EconomyBalance.PRICE_FADES), 0.01)
+
 static func is_worth_on(city: City) -> bool:
 	return has_part(city, META_WORTH) and is_on(city)
 

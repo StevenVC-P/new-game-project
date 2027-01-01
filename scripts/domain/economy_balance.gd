@@ -819,6 +819,8 @@ const COIN_HUNGRY_DAYS: int = 7
 const COIN_INPUT_DAYS: int = 15
 const COIN_MARKET_ROUNDS: int = 3
 const COIN_STALLS_VISITED: int = 8
+# How far a price that nothing stood behind goes back to the good's usual worth by the next market day (FamilyMarket.fade_prices).
+const PRICE_FADES: float = 0.25
 
 # --- Trade inside a nation (NationTrade, CommunityLevers; docs/COINS_AND_NATIONS.md) ---
 # The nation's nearest towns a town deals with, and how far a loaded cart goes in a day.

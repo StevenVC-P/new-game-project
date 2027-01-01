@@ -18,6 +18,7 @@ func run_all() -> void:
 	test_no_nation_no_coin()
 	test_one_coin_each()
 	test_worth_follows_supply_and_demand()
+	test_an_odd_price_is_forgotten()
 	test_coin_buys_goods()
 	test_goods_buy_goods()
 	test_a_buyer_takes_the_best_deal()
@@ -106,6 +107,24 @@ func test_worth_follows_supply_and_demand() -> void:
 	feed(hungry, 10.0)
 	CoinMarket.read_coin(hungry, {})
 	_check(NationCoin.get_value(hungry) < NationCoin.get_value(usual), "coin buys less food where food is short")
+
+# One odd market day made wood six times its worth, and then no one wanted any. The price stood for years, and toolmakers
+# left the full wood stores alone because the wood was "dearer" than the tools.
+func test_an_odd_price_is_forgotten() -> void:
+	for part: String in ["on", "off"]:
+		var city: City = town()
+		city.set_meta(FamilyMarket.PART_FADES if part == "on" else "no_price_fades", true)
+		feed(city, 60.0)
+		for household: Household in city.households:
+			TownLedger.credit(city, household, "wood", 400, "made")
+		var worth: float = TownMarket.get_base_price("wood")
+		city.market_prices["wood"] = worth * 6.0
+		for _month: int in 12:
+			TownMarket.hold(city)
+		if part == "on":
+			_check(TownMarket.get_price(city, "wood") < worth * 1.3, "with full stores the odd price is forgotten: %.2f" % TownMarket.get_price(city, "wood"))
+		else:
+			_check(is_equal_approx(TownMarket.get_price(city, "wood"), snappedf(worth * 6.0, 0.01)) or is_equal_approx(TownMarket.get_price(city, "wood"), worth * 6.0), "without the rule it stands: %.2f" % TownMarket.get_price(city, "wood"))
 
 # A family with only coin buys wood from one with only wood.
 func test_coin_buys_goods() -> void:

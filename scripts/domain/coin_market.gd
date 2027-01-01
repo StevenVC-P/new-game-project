@@ -200,6 +200,7 @@ static func set_prices(day: Day) -> void:
 	goods.merge(day.demand)
 	if FamilyMarket.is_on(city):
 		FamilyMarket.clear_reading(city)
+	var priced: Array[String] = []
 	for good: String in goods:
 		if good == FOOD or ForeignCoin.is_foreign(good):
 			continue
@@ -207,9 +208,11 @@ static func set_prices(day: Day) -> void:
 		var offered: int = int(day.supply.get(good, 0))
 		day.prices[good] = get_price(TownMarket.get_base_price(good), float(wanted), float(offered), TownMarket.get_price(city, good) * float(day.prices[FOOD]))
 		if wanted > 0 and offered > 0:
+			priced.append(good)
 			city.market_prices[good] = maxf(0.01, snappedf(float(day.prices[good]) / float(day.prices[FOOD]), 0.01))
 		if FamilyMarket.is_on(city):
 			FamilyMarket.note_good(city, good, {"offered": offered, "wanted": wanted, "sellers": count(day.offers, good), "buyers": count(day.wants, good)})
+	FamilyMarket.fade_prices(city, priced)
 
 static func count(by_family: Dictionary, good: String) -> int:
 	return by_family.values().filter(func(goods: Dictionary) -> bool: return int(goods.get(good, 0)) > 0).size()

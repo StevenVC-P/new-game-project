@@ -334,7 +334,7 @@ static func carry_ways(parent: City, from: Household, town: City, settler: House
 
 static func leave(parent: City, household: Household) -> void:
 	HouseholdMigration.release_departing_household_work(parent, household, 0)
-	parent.households.erase(household)
+	parent.let_go_of(household)
 
 # --- For the player --------------------------------------------------------------------------------------------------
 
