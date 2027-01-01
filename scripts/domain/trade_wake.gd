@@ -195,6 +195,7 @@ static func hear(city: City, world: WorldMapData, state: Dictionary, year: int, 
 		else:
 			town["makers"] = (there.get("makers", {}) as Dictionary).duplicate(true)
 			town["ways"] = get_fate(world, there["folk"])
+			PeopleWants.hear(city, world, town, there["folk"])
 	# The year is opened again when a town is founded or falls (TownFront.get_month_parts), and what is told is told once.
 	if int(front.get(HEARD, -1)) == year:
 		return

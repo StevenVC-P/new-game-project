@@ -3316,6 +3316,9 @@ const LIFE_WELL: float = 0.25
 # The part of what families make that they bear as fair, and how heavily more than that weighs.
 const LIFE_FAIR_TAKE: float = 0.3
 const LIFE_TAKE: float = 1.4
+# The part of what the town takes that counts as given back when its store stands open to all, and how far a month moves the habit.
+const LIFE_GIVEN_BACK: float = 0.7
+const LIFE_HABIT: float = 0.15
 # How long a demand refused or granted is remembered, and the food days that count as put by for a bad year.
 const LIFE_REMEMBERS_YEARS: int = 3
 const LIFE_STORED_DAYS: float = 60.0
@@ -3662,3 +3665,23 @@ const CROP_FAIR: float = 0.33
 const CROWN_FAILS: float = 0.5
 const CROWN_KIND: float = 0.7
 const CROWN_KIND_RAIN: float = 0.3
+
+# --- What a far town's people care for (PeopleWants; docs/FAMILY_TO_WORLD.md, FW5) ---
+# How much more a town pays for a good its people like, and less for one they spurn, when all of them hold the value
+# strongly; and the least and most their feelings can make of a price. Below the least worth saying, the page is silent.
+const WANTS_LIKED: float = 0.5
+const WANTS_SPURNED: float = 0.4
+const WANTS_LEAST: float = 0.5
+const WANTS_MOST: float = 1.75
+const WANTS_WORTH_SAYING: int = 10
+# How many of its values and of its goods a town's card names.
+const WANTS_TOLD: int = 2
+const WANTS_GOODS_TOLD: int = 5
+
+# --- What the town sells (TownExports; docs/FAMILY_TO_WORLD.md, FW4) ---
+# The part of a year's sales, by worth, one good must be for two years running before other towns know this one for it;
+# how practised a family must be to count among its makers; and how many goods, and reasons for each, the card gives.
+const EXPORTS_KNOWN_PART: float = 0.3
+const EXPORTS_MAKER_CRAFT: float = 0.1
+const EXPORTS_TOLD: int = 3
+const EXPORTS_REASONS: int = 2

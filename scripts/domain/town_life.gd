@@ -13,7 +13,7 @@ extends RefCounted
 #   after long enough of it goes; what is told of the town elsewhere, and who comes because of it, follow.
 #
 # City.product_lines["life"]: {"homes": {family id: [how hungry it has been of late, how much of that beside a full
-# store, months it has found life hard]}, "feels": {family id: -1 to 1}, "town": {ask: -1 to 1}, "said_no" and "gave_way":
+# store, months it has found life hard]}, "feels": {family id: -1 to 1}, "town": {ask: -1 to 1}, "back": how open the common store has been of late (0 to 1), "said_no" and "gave_way":
 # the day the leaders last refused or granted what the families demanded, "left": the day one last went over it}.
 
 const PART: String = "town_life"
@@ -53,7 +53,7 @@ static func get_state(city: City) -> Dictionary:
 
 # What every family's answers draw on, looked up once for them all.
 static func get_facts(city: City) -> Dictionary:
-	var facts: Dictionary = {"state": get_state(city), "day": city.construction.day, "take": TownMood.get_take(city) if TownCompact.is_set(city) else 0.0, "levies": CommonCall.count_calls(city, CommonCall.LEVY), "speaker": TownRegard.get_speaker(city), "say": CitySay.get_way(city) if CitySay.is_open(city) else "", "food_days": city.get_food_days_stored()}
+	var facts: Dictionary = {"state": get_state(city), "day": city.construction.day, "take": TownMood.get_take(city) if TownCompact.is_set(city) else 0.0, "back": float(get_state(city).get("back", TownRelease.get_release(city))), "levies": CommonCall.count_calls(city, CommonCall.LEVY), "speaker": TownRegard.get_speaker(city), "say": CitySay.get_way(city) if CitySay.is_open(city) else "", "food_days": city.get_food_days_stored()}
 	var work: Dictionary = {}
 	for building: Building in city.buildings:
 		if building.assigned_household_id >= 0 and not work.has(building.assigned_household_id):
@@ -108,9 +108,14 @@ static func add_work(city: City, household: Household, facts: Dictionary, terms:
 			terms.append([-0.55, "they work in another family's shop and pay for it"])
 	elif building == null and household.labor_capacity > 0:
 		terms.append([-0.3, "they have no work of their own"])
+	# What the town takes and gives out again to whoever needs it isn't lost to them: a common store is hard to live by
+	# only as far as it stays shut (TownRelease).
 	var take: float = float(facts["take"])
-	if take > EconomyBalance.LIFE_FAIR_TAKE:
-		terms.append([-(take - EconomyBalance.LIFE_FAIR_TAKE) * EconomyBalance.LIFE_TAKE, "the town takes %d in every hundred they make" % roundi(take * 100.0)])
+	var lost: float = take * (1.0 - EconomyBalance.LIFE_GIVEN_BACK * float(facts["back"]))
+	if lost > EconomyBalance.LIFE_FAIR_TAKE:
+		terms.append([-(lost - EconomyBalance.LIFE_FAIR_TAKE) * EconomyBalance.LIFE_TAKE, "the town takes %d in every hundred they make%s" % [roundi(take * 100.0), "" if float(facts["back"]) > 0.5 else ", and keeps its store shut"]])
+	elif take > EconomyBalance.LIFE_FAIR_TAKE:
+		terms.append([0.05, "what they make goes into one store, and it is open to them"])
 	elif take > 0.0:
 		terms.append([0.15, "they keep most of what they make"])
 	if TownLaws.has_law(city, "masters_only") and (building == null or not TownTenure.is_workshop(building)):
@@ -241,6 +246,8 @@ static func advance_month(city: City) -> void:
 		var hungry: float = minf(1.0, float(household.short_days_this_month) / EconomyBalance.LIFE_HUNGRY_DAYS)
 		homes[str(household.id)] = [snappedf(float(was[0]) * EconomyBalance.LIFE_FADES + hungry * 0.5, 0.001), snappedf(float(was[1]) * EconomyBalance.LIFE_FADES + (hungry * 0.5 if full else 0.0), 0.001), int(was[2])]
 	state["homes"] = homes
+	# A store is shut for a season by any careful town, so it is the year's habit that counts.
+	state["back"] = snappedf(lerpf(float(state.get("back", TownRelease.get_release(city))), TownRelease.get_release(city), EconomyBalance.LIFE_HABIT), 0.001)
 	var facts: Dictionary = get_facts(city)
 	var feels: Dictionary = {}
 	var town: Dictionary = {}

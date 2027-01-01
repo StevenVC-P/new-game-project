@@ -44,6 +44,7 @@ static func meet_towns(city: City, world: WorldMapData, position: Vector2) -> vo
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) < int(b["id"]) if int(a["days"]) == int(b["days"]) else int(a["days"]) < int(b["days"]))
 	city.nation["towns"] = found.slice(0, EconomyBalance.TRADE_TOWNS_KNOWN) + ForeignCoin.meet(city, world, position)
 	TradeLands.mark(city, world)
+	PeopleWants.mark(city, world)
 	city.nation["offers"] = []
 	city.nation["journeys"] = []
 	city.nation["news"] = ""
@@ -192,7 +193,7 @@ static func get_price(city: City, town: Dictionary, good: String, change: float 
 
 # Before how much of it the town has.
 static func get_price_unstocked(city: City, town: Dictionary, good: String) -> float:
-	return get_worth(city, good) * WayOfLife.get_renown(city, good) * CraftWays.get_renown(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good)
+	return get_worth(city, good) * WayOfLife.get_renown(city, good) * CraftWays.get_renown(city, good) * NationPolicy.get_eagerness(get_policy(city, town), good) * PeopleWants.get_factor(city, town, good)
 
 # What some units are worth to the town: each more it takes is worth less, each more it gives costs more.
 static func get_worth_to(city: City, town: Dictionary, good: String, amount: int, taking: bool) -> float:

@@ -2687,6 +2687,7 @@ func record_flow(good: String, cause: String, amount: int) -> void:
 		_flows[good] = {}
 	var by_cause: Dictionary = _flows[good]
 	by_cause[cause] = int(by_cause.get(cause, 0)) + amount
+	TownExports.note(self, good, cause, amount)
 
 func can_afford_cost(cost: Dictionary) -> bool:
 	for resource_name: String in cost.keys():

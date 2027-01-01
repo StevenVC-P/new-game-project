@@ -11,7 +11,7 @@ func _init() -> void:
 	call_deferred("run_all")
 
 func run_all() -> void:
-	for test: String in ["test_same_town_other_rules", "test_one_town_two_lives", "test_hunger_beside_plenty", "test_a_demand_refused", "test_it_moves_people", "test_who_comes", "test_far_towns", "test_the_card", "test_saves_and_off"]:
+	for test: String in ["test_same_town_other_rules", "test_one_store_open_or_shut", "test_one_town_two_lives", "test_hunger_beside_plenty", "test_a_demand_refused", "test_it_moves_people", "test_who_comes", "test_far_towns", "test_the_card", "test_saves_and_off"]:
 		_check(call(test) == true, test + " ran to its end")
 	if failure_count > 0:
 		push_error("Town life validation failed: %d failure(s)" % failure_count)
@@ -74,6 +74,18 @@ func test_same_town_other_rules() -> bool:
 	_check(TownLife.is_harsh(held) and not TownLife.is_harsh(free), "the harsh one can't pass for a good one")
 	_check(str(read(held, held.households[0], TownLife.WORK)["why"]) == "the town keeps them at their work", "the answer names its cause: %s" % read(held, held.households[0], TownLife.WORK)["why"])
 	_check(TownLife.get_name_points(free) > TownLife.get_name_points(held), "and it is told of differently")
+	return true
+
+# A town that holds everything in common isn't hard to work in while its store stands open; shut, it is.
+func test_one_store_open_or_shut() -> bool:
+	var readings: Array[float] = []
+	for release: float in [1.0, 0.0]:
+		var city: City = make_town()
+		TownCompact.set_preset(city, "communal")
+		city.release = release
+		live(city, 12)
+		readings.append(city.households.reduce(func(sum: float, home: Household) -> float: return sum + float(read(city, home, TownLife.WORK)["reading"]), 0.0) / city.households.size())
+	_check(readings[0] > EconomyBalance.LIFE_HARSH and readings[1] < readings[0] - 0.4, "one store for all is hard to work for only when it is shut: %s" % [readings])
 	return true
 
 # A close-knit town: a good place for its own, a hard one for a stranger.

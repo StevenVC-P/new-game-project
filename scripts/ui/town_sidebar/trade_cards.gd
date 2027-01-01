@@ -8,7 +8,8 @@ extends RefCounted
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 
 static func build(context: Dictionary) -> Array:
-	return [SidebarPurpose.get_block(context["city"], "trade")] + get_blocks(context["city"])
+	var sells: Dictionary = TownExports.get_card(context["city"])
+	return [SidebarPurpose.get_block(context["city"], "trade")] + ([] if sells.is_empty() else [sells]) + get_blocks(context["city"])
 
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
@@ -128,6 +129,9 @@ static func get_offer_card(city: City, offer: Dictionary) -> Dictionary:
 		"They ask for %s (the community holds %d)." % [NationTrade.name_amount(city, offer["give"], int(offer["give_amount"])), held],
 		"They give %s." % NationTrade.name_amount(city, offer["get"], int(offer["get_amount"])),
 	]
+	var feeling: String = PeopleWants.describe(city, town, offer["give"])
+	if feeling != "":
+		lines.append(feeling)
 	var wake: String = TradeWake.foretell(city, town, offer["give"], int(offer["give_amount"]))
 	if wake != "":
 		lines.append(wake)
@@ -152,6 +156,9 @@ static func get_draft_card(city: City) -> Dictionary:
 		"%s away. The community holds %s." % [TownPetitions.plural(NationTrade.get_days(city, town), "day", "days"), NationTrade.name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))],
 		"They would take it." if refusal == "" else refusal,
 	]
+	for line: String in [PeopleWants.describe(city, town, draft["give"]), PeopleWants.describe_best(city, draft["give"])]:
+		if line != "":
+			lines.append(line)
 	var wake: String = TradeWake.foretell(city, town, draft["give"], int(draft["give_amount"]))
 	if wake != "":
 		lines.append(wake)
@@ -186,7 +193,7 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 	return {"kind": "card", "title": str(town["name"]), "tag": "%d days" % NationTrade.get_days(city, town), "lines": lines + [
 		"Plenty of: " + (", ".join(by_lean[NationTrade.PLENTY]) if not (by_lean[NationTrade.PLENTY] as Array).is_empty() else "nothing much"),
 		"Short of: " + (", ".join(by_lean[NationTrade.SCARCE]) if not (by_lean[NationTrade.SCARCE] as Array).is_empty() else "nothing much"),
-	] + FarLand.get_lines(town.get("far", {})) + TradeWake.get_lines(city, town)}
+	] + PeopleWants.get_lines(city, town) + FarLand.get_lines(town.get("far", {})) + TradeWake.get_lines(city, town)}
 
 # --- Raising goods ------------------------------------------------------------------------------------
 

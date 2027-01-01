@@ -366,6 +366,7 @@ func live(world_seed: int) -> void:
 	for part: Dictionary in RealmTelling.tell(get_towns()):
 		print("[TELL] %s: %s" % [part["heading"], " ".join(part["lines"])])
 	if not get_towns().is_empty():
+		print("[CAMP] SELLS %s" % JSON.stringify({"seed": world_seed, "company": get_towns()[0].founding_company.get("kind", ""), "lines": TownExports.get_card(get_towns()[0]).get("lines", [])}))
 		print("[CAMP] RECORD %s" % JSON.stringify({"seed": world_seed, "view": view if road != "alone" else "alone", "temper": temper, "company": get_towns()[0].founding_company.get("kind", ""), "chosen": company, "luck": luck, "years": main.world_calendar.get_elapsed_years(), "people": count_people(), "hungry": snappedf(100.0 * (hungry_all + hungry_days) / maxf(1.0, family_all + family_days), 0.01), "town": TownPortrait.read(get_towns())}))
 	for town: City in get_towns():
 		for one: Dictionary in TownMonuments.get_list(town):

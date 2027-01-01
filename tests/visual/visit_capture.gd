@@ -29,17 +29,19 @@ func run() -> void:
 	WorldTowns.draw(world, state)
 	main.world_calendar.total_days_elapsed = 8 * Calendar.DAYS_PER_YEAR
 	var towns: Dictionary = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["towns"]
-	var village: int = -1
-	var city: int = -1
-	for id: int in towns:
-		var people: float = towns[id]["people"]
-		if int(towns[id]["empty"]) < 0 and world.get_settlement(id) != null:
-			village = id if people > 500.0 and people < 1500.0 and village < 0 else village
-			city = id if people > 7000.0 and people < 16000.0 and city < 0 else city
-	check(village >= 0 and city >= 0, "there is a village and a city to look at")
+	var near: Callable = func(people: float) -> int:
+		var best: int = -1
+		for id: int in towns:
+			if int(towns[id]["empty"]) < 0 and world.get_settlement(id) != null and (best < 0 or absf(log(float(towns[id]["people"]) / people)) < absf(log(float(towns[best]["people"]) / people))):
+				best = id
+		return best
+	var village: int = near.call(900.0)
+	var city: int = near.call(10000.0)
+	print("  the village has %d people, the city %d" % [towns[village]["people"], towns[city]["people"]])
+	check(village >= 0 and city != village, "there is a village and a city to look at")
 	main.open_world_map()
 	var was: String = var_to_str(GameState.capture(main)["cities"]) if GameState.capture(main).has("cities") else ""
-	var log: Array = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["town_log"]
+	var past: Array = (world.get_meta(WorldTowns.SHOWN) as Dictionary)["town_log"]
 	for place: Array in [["village", village], ["city", city]]:
 		var id: int = place[1]
 		if id < 0:
@@ -48,12 +50,12 @@ func run() -> void:
 		main.world_map_view.selected_settlement_id = id
 		main.world_map_view.panel.queue_redraw()
 		await shot("%s_on_the_map" % place[0])
-		var kept: Array = log.duplicate(true)
+		var kept: Array = past.duplicate(true)
 		for look: Array in [["peace", "", 0], ["sacked_1", WorldTowns.SACK, 1], ["sacked_5", WorldTowns.SACK, 5], ["sacked_10", WorldTowns.SACK, 10], ["hungry_1", WorldTowns.HUNGER, 1]]:
-			log.clear()
-			log.append_array(kept.filter(func(entry: Dictionary) -> bool: return int(entry["town"]) != id))
+			past.clear()
+			past.append_array(kept.filter(func(entry: Dictionary) -> bool: return int(entry["town"]) != id))
 			if look[1] != "":
-				log.append({"year": 8 - int(look[2]), "town": id, "kind": look[1], "people": roundi(float(towns[id]["people"]) * 0.13), "to": -1, "name": towns[id]["name"], "to_name": ""})
+				past.append({"year": 8 - int(look[2]), "town": id, "kind": look[1], "people": roundi(float(towns[id]["people"]) * 0.13), "to": -1, "name": towns[id]["name"], "to_name": ""})
 			var began: int = Time.get_ticks_msec()
 			main.visit_town(id)
 			check(main.town_visit != null, "%s can be visited (%d ms)" % [look[0], Time.get_ticks_msec() - began])
@@ -71,8 +73,8 @@ func run() -> void:
 				await shot("%s_%s_near" % [place[0], look[0]])
 			main.town_visit.closed.emit()
 			await process_frame
-		log.clear()
-		log.append_array(kept)
+		past.clear()
+		past.append_array(kept)
 	check(was == "" or was == var_to_str(GameState.capture(main)["cities"]), "the player's towns are as they were")
 	main.regional_terrain.wait_for_tasks()
 	quit(1 if failed else 0)

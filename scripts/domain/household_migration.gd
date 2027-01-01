@@ -114,6 +114,7 @@ static func turn_town(city: City) -> Array:
 		# What the month was lived by, before its hungry days are cleared.
 		LivedBy.advance_month.bind(city),
 		TownLife.advance_month.bind(city),
+		TownExports.advance_month.bind(city),
 		LandWays.advance_month.bind(city),
 		LandCompanies.advance_month.bind(city),
 		TownMonuments.advance_month.bind(city),
