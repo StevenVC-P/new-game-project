@@ -212,7 +212,7 @@ static func lay_deposits(city: City) -> void:
 				city.local_map[y][x]["resource"] = "coal"
 				city.local_map[y][x].erase("stone_kind")
 				city.local_map[y][x].erase("deposit_left")
-	MineralDeposits.lay(city.local_map, city.global_site if city.global_site.x >= 0 else Vector2i(city.tile))
+	MineralDeposits.lay(city.local_map, city.global_site if city.global_site.x >= 0 else Vector2i(city.tile), city.site_profile.climate if city.site_profile != null else {})
 	city.logistics.mark_layout_changed()
 
 static func is_offered(city: City, base_type: String) -> bool:

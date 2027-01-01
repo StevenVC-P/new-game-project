@@ -16,7 +16,8 @@ Data, its construction, and its presentation are separate so generated or simula
 
 | Stage | File | Role |
 | --- | --- | --- |
-| Which world | `scripts/world/world_maker.gd` | Builds a planet from a seed and a generation: 2 for new games, 1 for games saved before 2026-12-28. |
+| Which world | `scripts/world/world_maker.gd` | Builds a planet from a seed and a generation: 3 for new games, 2 for those begun from 2026-12-28 to 31, 1 for older ones. |
+| Third generation | `fire_mountains.gd`, `ore_country.gd`, and what `is_living` turns on in `world_geography.gd` | The second's land with its plates' work finished: see The Third Generation. |
 | Second generation | `world_geography.gd`, `world_landmarks.gd`, `atlas_world_generator.gd` | Land, water, climate and rivers; then what the land offers (havens, straits, passes, deltas, peaks); then regions, crowns, towns, roads and names. What new games play on. |
 | First generation | `scripts/world/world_generator.gd`, `world_name_generator.gd` | The planets of older saves, and the planning steps the second generation reuses. **Its output is frozen.** |
 | What a region is like | `scripts/world/region_facts.gd` | Advantages, drawbacks and terms of any region, read from the world; used by the side panel and by `first_country.gd`'s suggestions. |
@@ -66,6 +67,20 @@ A future system changes the world by editing `WorldMapData` and calling `notify_
 | River width | Which rivers carry boats, and how far grain can travel |
 | Deltas and flood plains | Richer fields with a risk of flood |
 | Distance to the sea, size of the landmass | What an isolated town must make for itself, and pays for what it can't |
+
+## The Third Generation (2026-12-31)
+
+The owner asked whether the map works with tectonic plates "and with natural forming features that come with that". Its ranges, arcs and rifts did already; this adds what was missing. Everything else is the second generation's, and **both older generations' output is frozen** (pinned in `tests/world_generator_validation.gd`).
+
+- **Fire mountains** (`FireMountains`). Cones raised in the land before any water runs, so rivers, rain, regions and towns go round them. They stand a way in from a coast the sea floor goes under, along island arcs, in rifts, and over three hot spots, whose drifting plate has carried a line of older, lower, cold cones away. The living ones are named, smoke on the atlas, and are the only ones that can wake (`RestlessGround.get_mountains`).
+- **Black soil.** Round every cone, living or cold, far more of the open ground is good farmland (`RegionalChunkGenerator.place_farmland`, so on the regional map and the town's own). The best land can be beside the worst danger; a cold cone has most of the soil and none of the risk.
+- **Copper and tin where the plates leave them** (`OreCountry`). Copper by fire mountains and along coasts the sea floor goes under; tin where two lands have ground together or one draws apart. On four worlds (61, 62, 63 and 65) 16% of the places a town could stand have copper and 11% have tin, against 17% and 12% before: about as much as there was, but now with a reason for where. How much they lie together goes by the world: in one only 1 of 11 tin sites had copper too, in the other three about half did (40% over all four, 43% before). Every other ore is found as it was. A site carries its sources in its climate (`"ores"`), so the survey, the founded town and a neighbour sharing its land agree.
+- **Sliding edges** leave a long valley with broken ridges beside it.
+- **The region page** says so: black soil, a mountain that may wake, what is in the hills.
+
+**Measured:** 41 to 45% of the open ground at a cone's foot is good farmland, against 7 to 11% far from any. No balance run has been made on these worlds: what the soil does to a town's growth is not known.
+
+Not done: hot springs, and a look of its own for a cone on the regional and town maps, where it is mountain and hill like any other.
 
 ## Decisions And Why
 

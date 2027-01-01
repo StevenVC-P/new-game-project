@@ -97,6 +97,19 @@ func generated_world_shots(world: WorldMapData, world_seed: int) -> Array:
 		if region.owner_kingdom_id < 0 and region.has_river:
 			shots.append({"name": prefix + "05_frontier_selected", "at": to_degrees(world, region.centroid), "zoom": 0.6, "select": region.name})
 			break
+	# A living world's fire mountains: one on a coast or range, and the head of a hot spot's line.
+	for why: String in [RestlessGround.UNDER_LAND, FireMountains.HOT]:
+		for fire: Dictionary in world.fires:
+			if fire["alive"] and fire["why"] == why:
+				shots.append({"name": prefix + "07_fire_%s" % why, "at": to_degrees(world, fire["at"]), "zoom": 0.45})
+				shots.append({"name": prefix + "08_fire_close_%s" % why, "at": to_degrees(world, fire["at"]), "zoom": 1.1})
+				break
+	# Where two lands slide past each other, well inland.
+	var sliding: int = 0
+	for fault: Dictionary in world.faults:
+		if fault["kind"] == RestlessGround.SLIDES and sliding < 2 and range(8).all(func(turn: int) -> bool: return world.is_land_at(world.wrap_position(Vector2(fault["at"]) + Vector2.from_angle(TAU * turn / 8.0) * 110.0))):
+			sliding += 1
+			shots.append({"name": prefix + "09_slides_%d" % sliding, "at": to_degrees(world, fault["at"]), "zoom": 0.8})
 	shots.append({"name": prefix + "06_wrap_seam", "at": Vector2(0, 20), "zoom": 0.3})
 	return shots
 

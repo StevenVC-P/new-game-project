@@ -162,6 +162,7 @@ func test_ash_and_veil() -> void:
 	_check(veiled > 0, "a great eruption comes in some hundreds of years")
 	var bare: WorldMapData = WorldMaker.build(61)
 	bare.faults.clear()
+	bare.fires.clear()
 	var chilled: float = 0.0
 	for at: Vector2 in get_places():
 		chilled += WorldWeather.get_run(world, at, WorldWeather.COLD, veiled) - WorldWeather.get_run(bare, at, WorldWeather.COLD, veiled)

@@ -43,7 +43,7 @@ var straits: PackedInt32Array
 var passes: PackedInt32Array
 var deltas: PackedInt32Array = PackedInt32Array()
 
-func generate(world_seed: int) -> WorldMapData:
+func generate(world_seed: int, generation: int = WorldMaker.CURRENT) -> WorldMapData:
 	rng = RandomNumberGenerator.new()
 	rng.seed = world_seed
 	names = WorldNameGenerator.new(rng)
@@ -57,9 +57,11 @@ func generate(world_seed: int) -> WorldMapData:
 	most_regions = 220
 
 	geography = WorldGeography.new()
+	geography.is_living = generation >= WorldMaker.LIVING
+	geography.cell_units = WORLD_SIZE.x / TERRAIN_SIZE.x
 	geography.build(rng, TERRAIN_SIZE, LATITUDES)
 	definition = {
-		"world_seed": world_seed, "generation": WorldMaker.ATLAS,
+		"world_seed": world_seed, "generation": generation,
 		"world_size": WORLD_SIZE, "terrain_size": TERRAIN_SIZE, "political_size": POLITICAL_SIZE,
 		"latitude_range": LATITUDES, "half_tall": HALF_TALL,
 		"coastline_noise_seed": rng.randi_range(1, 999999),
@@ -78,8 +80,11 @@ func generate(world_seed: int) -> WorldMapData:
 	var world: WorldMapData = builder.finish_world()
 	timings["finish_world"] = (Time.get_ticks_usec() - before) / 1000
 	add_lakes(world)
+	add_fires(world)
 	add_landmarks(world)
 	world.faults = RestlessGround.gather(geography.edges, Vector2i(geography.cw, geography.ch), world.world_size)
+	if geography.is_living:
+		world.ores = OreCountry.find(world)
 	return world
 
 # How long each step took, in ms.
@@ -269,6 +274,15 @@ func read_landmarks() -> void:
 		drawn_to[mouth] = 1.1
 	for cell: int in passes:
 		drawn_to[cell] = 2.4
+	# People have always farmed the feet of fire mountains.
+	for fire: Dictionary in geography.fires:
+		var middle: Vector2 = Vector2(fire["cell"]) * 0.5
+		var foot: float = float(fire["reach"]) * 0.5
+		for turn: int in range(24):
+			var at: Vector2 = middle + Vector2.from_angle(TAU * turn / 24.0) * (foot + 2.0)
+			var cell: int = clampi(int(at.y), 0, ph - 1) * pw + posmod(int(at.x), pw)
+			if land[cell] == 1:
+				drawn_to[cell] = maxf(float(drawn_to.get(cell, 0.0)), 0.9)
 	for cell: int in straits:
 		for by: Vector2i in NEIGHBORS_8:
 			for step: int in range(1, 5):
@@ -425,12 +439,29 @@ func add_lakes(world: WorldMapData) -> void:
 			label.extent = cells.size()
 			world.geo_labels.append(label)
 
+# The geography's cones, as the world knows them. The living are named and marked; the dead are only hills with good soil.
+func add_fires(world: WorldMapData) -> void:
+	for index: int in range(geography.fires.size()):
+		var found: Dictionary = geography.fires[index]
+		var at: Vector2 = Vector2(found["cell"]) * geography.cell_units
+		var fire: Dictionary = {"id": index, "at": at, "reach": float(found["reach"]) * geography.cell_units, "alive": found["alive"], "why": found["why"], "name": ""}
+		var cell: Vector2i = world.political_cell_at(at)
+		if fire["alive"]:
+			add_landmark(world, WorldLandmarks.FIRE, cell.y * pw + cell.x, "Mount %s")
+			world.landmarks[-1].position = at
+			fire["name"] = world.landmarks[-1].name
+		world.fires.append(fire)
+
 func add_landmarks(world: WorldMapData) -> void:
 	for cell: int in passes:
 		add_landmark(world, WorldLandmarks.PASS, cell, "%s Pass")
 	for cell: int in straits:
 		add_landmark(world, WorldLandmarks.STRAIT, cell, "Strait of %s")
-	for cell: int in landmarks.find_peaks(6):
+	# A fire mountain is no ordinary peak.
+	var peaks: Array = Array(landmarks.find_peaks(6 if world.fires.is_empty() else 14))
+	if not world.fires.is_empty():
+		peaks = peaks.filter(func(cell: int) -> bool: return FireMountains.get_near(world, world.political_cell_center(Vector2i(cell % pw, cell / pw)), 0.0).is_empty()).slice(0, 6)
+	for cell: int in peaks:
 		add_landmark(world, WorldLandmarks.PEAK, cell, "Mount %s")
 	for cell: int in deltas:
 		add_landmark(world, WorldLandmarks.DELTA, cell, "%s Delta")

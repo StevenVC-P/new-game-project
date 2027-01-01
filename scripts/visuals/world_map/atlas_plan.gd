@@ -370,6 +370,10 @@ func mark_busy(cell: float, at_zoom: float) -> PackedByteArray:
 		if WorldMapStyle.settlement_visibility(settlement, at_zoom * 1.5) > 0.3:
 			var reach: float = WorldMapStyle.settlement_icon_radius(settlement, at_zoom) * 1.1 / at_zoom
 			mark_round(busy, w, h, settlement.position / cell, Vector2(reach, reach * 0.8) / cell)
+	# The fire mountains are drawn by themselves (WorldArtLayer.draw_fire).
+	for fire: Dictionary in data.fires:
+		var width: float = WorldArtLayer.get_fire_width(fire, at_zoom * 1.4)
+		mark_round(busy, w, h, (Vector2(fire["at"]) + Vector2(0.0, -width * 0.12)) / cell, Vector2(width * 0.5, width * 0.36) / cell)
 	for river: WorldMapData.River in data.rivers:
 		if not river.is_major and at_zoom < 0.3:
 			continue

@@ -1451,8 +1451,8 @@ func set_pending_founding_tile(tile_pos: Vector2i) -> bool:
 func survey_pending_site(tile_pos: Vector2i) -> void:
 	pending_site_profile = analyze_site(tile_pos)
 	pending_local_map = make_town_map(tile_pos, pending_site_profile)
-	pending_site_survey = SiteSurvey.get_lines(MineralDeposits.get_laid(pending_local_map, local_to_global_tile(tile_pos)) if whole_world else pending_local_map, pending_site_profile)
-	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos)))
+	pending_site_survey = SiteSurvey.get_lines(MineralDeposits.get_laid(pending_local_map, local_to_global_tile(tile_pos), pending_site_profile.climate) if whole_world else pending_local_map, pending_site_profile)
+	pending_site_survey.append(MineralDeposits.describe_site(pending_local_map, local_to_global_tile(tile_pos), pending_site_profile.climate))
 	pending_site_survey.append_array(NationCoin.describe_site(world_map_data.world_seed if world_map_data != null else -1, get_kingdom_holding_tile(tile_pos)))
 	pending_founding_seed = int(pending_replay["founding_seed"]) if is_replay_site(tile_pos) else rng.randi()
 	pending_founders = get_settlers() if not pending_settlers.is_empty() else FoundingPreparation.preview_founders(tile_pos, pending_founding_seed, founding_dialog.company)

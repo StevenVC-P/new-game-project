@@ -123,7 +123,12 @@ static func get_mountains(world: WorldMapData) -> Array:
 	if world.has_meta(MOUNTAINS):
 		return world.get_meta(MOUNTAINS)
 	var mountains: Array = []
-	if not world.faults.is_empty():
+	# A living world raised its own (FireMountains), and only those not yet cold can wake.
+	if world.generation >= WorldMaker.LIVING:
+		for fire: Dictionary in world.fires:
+			if fire["alive"]:
+				mountains.append({"id": fire["id"], "at": fire["at"], "name": fire["name"], "span": lerpf(EconomyBalance.FIRE_YEARS.x, EconomyBalance.FIRE_YEARS.y, part(world, ["fires", fire["id"], "span"]))})
+	elif not world.faults.is_empty():
 		for index: int in range(world.faults.size()):
 			var fault: Dictionary = world.faults[index]
 			if part(world, ["fires", index]) < float(EconomyBalance.FIRE_MOUNTAINS.get(fault["kind"], 0.0)):

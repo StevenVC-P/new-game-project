@@ -22,23 +22,25 @@ static func get_origin(local_map: Array, global_site: Vector2i) -> Vector2i:
 	var size: Vector2i = Vector2i((local_map[0] as Array).size(), local_map.size())
 	return global_site * LocalCityMapGenerator.TOWN_TILES_PER_REGIONAL_TILE - size / 2 + Vector2i.ONE * (LocalCityMapGenerator.TOWN_TILES_PER_REGIONAL_TILE / 2)
 
-static func lay(local_map: Array, global_site: Vector2i) -> void:
+# `climate`: the site's; on a living world it says where copper and tin lie (OreCountry).
+static func lay(local_map: Array, global_site: Vector2i, climate: Dictionary = {}) -> void:
 	if local_map.is_empty():
 		return
 	var origin: Vector2i = get_origin(local_map, global_site)
 	for kind: String in EconomyBalance.LINE_DEPOSITS:
-		lay_kind(local_map, origin, kind)
+		lay_kind(local_map, origin, kind, climate.get("ores"))
 	lay_sea_sand(local_map)
 
-static func lay_kind(local_map: Array, origin: Vector2i, kind: String) -> void:
+static func lay_kind(local_map: Array, origin: Vector2i, kind: String, ores: Variant = null) -> void:
 	var rule: Dictionary = EconomyBalance.LINE_DEPOSITS[kind]
 	var cell: int = EconomyBalance.LINE_DEPOSIT_CELL
 	var reach: int = int(rule["radius"][1]) + 1
 	var size: Vector2i = Vector2i((local_map[0] as Array).size(), local_map.size())
+	var by_plates: bool = ores != null and OreCountry.KINDS.has(kind)
 	for cell_y in range(floori(float(origin.y - reach) / cell), floori(float(origin.y + size.y + reach) / cell) + 1):
 		for cell_x in range(floori(float(origin.x - reach) / cell), floori(float(origin.x + size.x + reach) / cell) + 1):
 			var center: Vector2i = Vector2i(cell_x * cell + roll(cell_x, cell_y, kind, 1) % cell, cell_y * cell + roll(cell_x, cell_y, kind, 2) % cell)
-			var chance: float = float(rule["chance"]) * (EconomyBalance.LINE_DEPOSIT_RICH if is_rich_district(kind, center) else EconomyBalance.LINE_DEPOSIT_THIN)
+			var chance: float = float(rule["chance"]) * (EconomyBalance.LINE_DEPOSIT_RICH if (OreCountry.is_rich(ores, kind, center) if by_plates else is_rich_district(kind, center)) else EconomyBalance.LINE_DEPOSIT_THIN)
 			if float(roll(cell_x, cell_y, kind, 3) % 1000) >= chance * 1000.0:
 				continue
 			var radius: float = lerpf(float(rule["radius"][0]), float(rule["radius"][1]), float(roll(cell_x, cell_y, kind, 4) % 1000) / 1000.0)
@@ -94,14 +96,14 @@ static func count(local_map: Array) -> Dictionary:
 	return counts
 
 # The land as the town will find it, its deposits laid. The map given is left alone.
-static func get_laid(local_map: Array, global_site: Vector2i) -> Array:
+static func get_laid(local_map: Array, global_site: Vector2i, climate: Dictionary = {}) -> Array:
 	var map: Array = local_map.duplicate(true)
-	lay(map, global_site)
+	lay(map, global_site, climate)
 	return map
 
 # The site survey's line on what lies in the ground.
-static func describe_site(local_map: Array, global_site: Vector2i) -> String:
-	var counts: Dictionary = count(get_laid(local_map, global_site))
+static func describe_site(local_map: Array, global_site: Vector2i, climate: Dictionary = {}) -> String:
+	var counts: Dictionary = count(get_laid(local_map, global_site, climate))
 	var found: Array[String] = []
 	for kind: String in ["iron", "copper", "tin", "coal", "salt", "stone", "limestone", "clay", "sand"]:
 		if counts.has(kind):

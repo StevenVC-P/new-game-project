@@ -4,6 +4,8 @@ extends SceneTree
 # go where there is most to take for the least risk (Robbery), everything has a cause, it is the same after a load, and nothing in the town
 # feels any of it yet.
 
+const FaultFit = preload("res://tests/sim/fault_fit.gd")
+
 var failures: int = 0
 
 func _init() -> void:
@@ -20,6 +22,7 @@ func run_all() -> void:
 	test_causes_come_first()
 	test_only_watches()
 	test_saved()
+	test_faults_lie_under_their_ranges()
 	if failures > 0:
 		push_error("Perils validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -189,6 +192,12 @@ func test_only_watches() -> void:
 		lived.append(GameState.capture_city(city))
 	_check(lived[0] == lived[1], "the town is the same with it as without")
 	_check(City.new("Bare", Vector2(3, 4), City.ROLE_PLAYER, 1, 7).perils.is_empty(), "and it is off unless it is turned on")
+
+# The plates' edges are found before the sheet is turned to put its seam at sea: turned with it, or quakes come nowhere near the ranges.
+func test_faults_lie_under_their_ranges() -> void:
+	for world_seed: int in [61, 64]:
+		var fit: Dictionary = FaultFit.get_fit(WorldMaker.build(world_seed))
+		_check(float(fit[RestlessGround.COLLIDES]) > 2.5, "where two lands meet the country is mountains, world %d: %s" % [world_seed, fit])
 
 func test_saved() -> void:
 	var city: City = make_town(make_land({"lawless": 0.9}))

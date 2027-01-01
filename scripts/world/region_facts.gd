@@ -141,6 +141,11 @@ static func describe(world: WorldMapData, region: WorldMapData.Region) -> Dictio
 		bad.append("No river: a dry year will be felt at once.")
 	if land.landmarks.has(WorldLandmarks.DELTA):
 		good.append("Low, rich ground at the river's mouth.")
+	var soil: Array[Dictionary] = world.fires.filter(func(fire: Dictionary) -> bool: return world.region_id_at(fire["at"]) == region.id or world.wrapped_distance(region.centroid, fire["at"]) < float(fire["reach"]) + EconomyBalance.FIRE_SOIL_REACH)
+	if not soil.is_empty() and not frozen:
+		good.insert(0, "Black, rich soil round %s." % (land.landmarks[WorldLandmarks.FIRE] if land.landmarks.has(WorldLandmarks.FIRE) else str(soil[0]["name"]) if soil[0]["alive"] else "an old fire mountain, long cold"))
+	if land.landmarks.has(WorldLandmarks.FIRE):
+		bad.insert(0, "%s may wake." % land.landmarks[WorldLandmarks.FIRE])
 	if FirstCountry.get_kindness(region) >= 0.85:
 		good.append("Mild weather and good soil.")
 	if wooded:
@@ -176,6 +181,9 @@ static func describe(world: WorldMapData, region: WorldMapData.Region) -> Dictio
 	var ground: String = RestlessGround.describe(world, region.centroid) if not older else ""
 	if ground != "":
 		conditions.append(["Ground", ground])
+	var ores: String = OreCountry.describe(world, region.centroid)
+	if ores != "":
+		conditions.append(["Ores", ores])
 	var law: Dictionary = TroubledCountry.read(world, region.centroid, {}, Vector2i.ZERO)
 	if not older and float(law["lawless"]) >= EconomyBalance.ROB_LAWLESS and not (law["law"] as Array).is_empty():
 		conditions.append(["Robbers", "Likely: %s" % str(law["law"][0])])

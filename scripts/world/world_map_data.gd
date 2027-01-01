@@ -148,6 +148,10 @@ var geo_labels: Array[GeoLabel] = []
 var landmarks: Array[Landmark] = []
 # The stretches of plate edge that still move (RestlessGround.gather): {"at", "kind", "motion"}. None on worlds made without plates.
 var faults: Array[Dictionary] = []
+# The cones its plates and hot spots raised (FireMountains): {"id", "at", "reach", "alive", "why", "name"}; and where copper and tin lie
+# (OreCountry): {"kind", "at", "reach"}. Only on worlds of the third generation.
+var fires: Array[Dictionary] = []
+var ores: Array[Dictionary] = []
 
 # Problems found while building from a definition (unroutable roads, settlements at sea).
 var build_warnings: PackedStringArray = PackedStringArray()

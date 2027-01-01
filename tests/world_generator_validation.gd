@@ -9,6 +9,10 @@ const MainScript = preload("res://scripts/main.gd")
 const DEFAULT_SEEDS: Array[int] = [1, 2, 3, 4]
 # Worlds of the first generation as they were when the second came: {seed: [fingerprint, hash of the terrain]}.
 const FIRST_WORLDS: Dictionary = {1: [3703056949, 2726234601], 61: [4076019986, 615882940], 290568: [4199030164, 4008149692]}
+# And those of the second, when the third came.
+const SECOND_WORLDS: Dictionary = {11: [499482301, 3918185091], 42: [2447072876, 3038426101], 61: [1952353225, 2750793855]}
+# And of the third, with a hash of its faults, fire mountains and ores, which saves don't hold but play reads.
+const THIRD_WORLDS: Dictionary = {11: [3139755165, 2608193080, 3558182938], 42: [441612397, 447586150, 3540946830], 61: [621559607, 585657677, 4046735677]}
 # Polar land: share of all land beyond these latitudes.
 const POLAR_LATITUDE_NORTH: float = 72.0
 const POLAR_LATITUDE_SOUTH: float = -60.0
@@ -30,7 +34,11 @@ func run_all() -> void:
 		seeds = DEFAULT_SEEDS
 
 	for world_seed: int in FIRST_WORLDS:
-		test_first_generation_is_unchanged(world_seed)
+		test_a_generation_is_unchanged(world_seed, WorldMaker.FIRST, FIRST_WORLDS[world_seed])
+	for world_seed: int in SECOND_WORLDS:
+		test_a_generation_is_unchanged(world_seed, WorldMaker.ATLAS, SECOND_WORLDS[world_seed])
+	for world_seed: int in THIRD_WORLDS:
+		test_a_generation_is_unchanged(world_seed, WorldMaker.LIVING, THIRD_WORLDS[world_seed])
 	for world_seed: int in seeds:
 		var started_usec: int = Time.get_ticks_usec()
 		var world: WorldMapData = WorldMaker.build(world_seed)
@@ -124,6 +132,7 @@ func check_geography(world: WorldMapData, tag: String) -> void:
 	_check(world.lakes.is_empty() or wet > 0, "lakes should cover ground" + tag)
 	for river: WorldMapData.River in world.rivers:
 		_check(river.points.size() == river.widths.size(), "a river should have a width all along" + tag)
+	check_fires(world, tag)
 	var inland: int = 0
 	var coastal: int = 0
 	for region: WorldMapData.Region in world.regions:
@@ -132,6 +141,21 @@ func check_geography(world: WorldMapData, tag: String) -> void:
 	print("[GEN]   landmarks %s, regions on the sea %d, inland %d, longest river %d" % [kinds, coastal, inland, world.rivers.reduce(func(most: int, river: WorldMapData.River) -> int: return maxi(most, river.points.size()), 0)])
 	_check(inland >= 5 and coastal >= 20, "there should be both seaside and inland country" + tag)
 
+# A fire mountain is a hill in the land, of a kind its plates would make, and stands out of the water.
+func check_fires(world: WorldMapData, tag: String) -> void:
+	var awake: int = 0
+	for fire: Dictionary in world.fires:
+		awake += 1 if fire["alive"] else 0
+		_check(world.is_land_at(fire["at"]), "a fire mountain should stand on land: %s" % fire + tag)
+		_check(world.terrain_at(fire["at"]).a > 0.5, "and be a mountain: %s" % fire + tag)
+		_check(fire["alive"] == (fire["name"] != ""), "the living are named" + tag)
+		_check(FireMountains.get_soil(world, fire["at"], world.fires) > 0.5, "on black ground" + tag)
+	_check(awake >= 4 and world.fires.size() > awake, "some should be awake and some cold: %d of %d" % [awake, world.fires.size()] + tag)
+	_check(RestlessGround.get_mountains(world).size() == awake, "only the living can wake" + tag)
+	for kind: String in OreCountry.KINDS:
+		_check(world.ores.any(func(ore: Dictionary) -> bool: return ore["kind"] == kind), "there should be %s somewhere" % kind + tag)
+	print("[GEN]   fire mountains %d awake, %d cold" % [awake, world.fires.size() - awake])
+
 func is_near_sea(world: WorldMapData, at: Vector2) -> bool:
 	for ring: int in range(0, 6):
 		for turn: int in range(16):
@@ -139,11 +163,13 @@ func is_near_sea(world: WorldMapData, at: Vector2) -> bool:
 				return true
 	return false
 
-func test_first_generation_is_unchanged(world_seed: int) -> void:
-	var world: WorldMapData = WorldMaker.build(world_seed, WorldMaker.FIRST)
-	_check(world.generation == WorldMaker.FIRST, "a world should know its generation")
-	_check(GameState.world_fingerprint(world) == FIRST_WORLDS[world_seed][0], "world %d of the first generation has changed: saves on it won't load" % world_seed)
-	_check(hash(world.terrain_image.get_data()) == FIRST_WORLDS[world_seed][1], "the land of world %d of the first generation has changed under its towns" % world_seed)
+func test_a_generation_is_unchanged(world_seed: int, generation: int, was: Array) -> void:
+	var world: WorldMapData = WorldMaker.build(world_seed, generation)
+	_check(world.generation == generation, "a world should know its generation")
+	_check(GameState.world_fingerprint(world) == was[0], "world %d of generation %d has changed: saves on it won't load" % [world_seed, generation])
+	_check(hash(world.terrain_image.get_data()) == was[1], "the land of world %d of generation %d has changed under its towns" % [world_seed, generation])
+	if was.size() > 2:
+		_check(hash([world.faults, world.fires, world.ores]) == was[2], "the faults, fire mountains or ores of world %d of generation %d have moved" % [world_seed, generation])
 
 func test_a_save_keeps_its_generation() -> void:
 	_check(WorldMaker.generation_of({"world_seed": 1}) == WorldMaker.FIRST, "a save from before the second generation is on a world of the first")

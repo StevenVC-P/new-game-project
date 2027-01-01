@@ -582,9 +582,12 @@ func place_landmark_labels() -> void:
 			if count_touched([room] as Array[Rect2]) > 0:
 				continue
 			sign = take(room)
-		for offset: Vector2 in ([Vector2.ZERO] as Array[Vector2] if by_water else [] as Array[Vector2]) + beside(8.0, text_size, 1.0):
+		# A fire mountain is drawn by the art layer while that shows, and named under its foot.
+		var is_drawn: bool = landmark.kind == WorldLandmarks.FIRE and WorldArtLayer.get_visibility(at_zoom) > 0.3
+		var under: Array[Vector2] = [Vector2(0.0, 76.0 * 0.17 + 9.0)]
+		for offset: Vector2 in ([Vector2.ZERO] as Array[Vector2] if by_water else under if is_drawn else [] as Array[Vector2]) + beside(8.0, text_size, 1.0):
 			var label: PlacedLabel = make_label("landmark", font, 11, WorldMapStyle.COLOR_LABEL_SEA if by_water else INK_RANGE, OUTLINE_WATER if by_water else OUTLINE_LIGHT)
-			label.mark = "" if by_water else landmark.kind
+			label.mark = "" if by_water or is_drawn else landmark.kind
 			label.arms_at = landmark.position
 			if add_level(label, landmark.name, landmark.position, offset, 0.0, sign):
 				break
@@ -669,6 +672,9 @@ func draw_mark(mark: String, alpha: float) -> void:
 			draw_arc(Vector2(5.2, 0.0), 3.6, PI - 0.9, PI + 0.9, 8, ink, 1.2, true)
 		WorldLandmarks.PEAK:
 			draw_colored_polygon(PackedVector2Array([Vector2(-3.8, 2.8), Vector2(0.0, -3.8), Vector2(3.8, 2.8)]), ink)
+		WorldLandmarks.FIRE:
+			draw_colored_polygon(PackedVector2Array([Vector2(-4.2, 3.4), Vector2(-1.4, -0.8), Vector2(0.0, 0.2), Vector2(1.4, -0.8), Vector2(4.2, 3.4)]), ink)
+			draw_arc(Vector2(1.0, -2.6), 1.5, PI * 0.6, PI * 1.9, 8, ink, 1.1, true)
 		_:
 			for reach: float in [-2.8, 0.0, 2.8]:
 				draw_line(Vector2(0.0, -3.6), Vector2(reach, 3.6), ink, 1.1, true)
