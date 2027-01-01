@@ -3340,7 +3340,9 @@ const LIFE_GOOD: float = 0.45
 const LIFE_LEAVES_MONTHS: int = 18
 const LIFE_LEAVES_FROM: int = 8
 # What is told of it elsewhere: points to the town's name for a whole step above the usual, and how newcomers lean.
-const LIFE_USUAL: float = 0.2
+# The usual is measured: the mean over 813 months of fairly led towns, young ones lower (worlds 562 to 569). At 0.2 every
+# town was spoken ill of for being new, and had a tenth fewer people for it.
+const LIFE_USUAL: float = 0.15
 const LIFE_NAME: float = 25.0
 const LIFE_LEANS: float = 0.6
 # A town no one should call a good one: this part of its families find life hard, or one question answered so badly.
