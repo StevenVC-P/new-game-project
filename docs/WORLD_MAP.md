@@ -74,9 +74,11 @@ The owner asked whether the map works with tectonic plates "and with natural for
 
 - **Fire mountains** (`FireMountains`). Cones raised in the land before any water runs, so rivers, rain, regions and towns go round them. They stand a way in from a coast the sea floor goes under, along island arcs, in rifts, and over three hot spots, whose drifting plate has carried a line of older, lower, cold cones away. The living ones are named, smoke on the atlas, and are the only ones that can wake (`RestlessGround.get_mountains`).
 - **Black soil.** Round every cone, living or cold, far more of the open ground is good farmland (`RegionalChunkGenerator.place_farmland`, so on the regional map and the town's own). The best land can be beside the worst danger; a cold cone has most of the soil and none of the risk.
-- **Copper and tin where the plates leave them** (`OreCountry`). Copper by fire mountains and along coasts the sea floor goes under; tin where two lands have ground together or one draws apart. They seldom lie together, as they seldom did. Every other ore is as it was. A site carries its sources in its climate (`"ores"`), so the survey, the founded town and a neighbour sharing its land agree.
+- **Copper and tin where the plates leave them** (`OreCountry`). Copper by fire mountains and along coasts the sea floor goes under; tin where two lands have ground together or one draws apart. On four worlds (61, 62, 63 and 65) 16% of the places a town could stand have copper and 11% have tin, against 17% and 12% before: about as much as there was, but now with a reason for where. How much they lie together goes by the world: in one only 1 of 11 tin sites had copper too, in the other three about half did (40% over all four, 43% before). Every other ore is found as it was. A site carries its sources in its climate (`"ores"`), so the survey, the founded town and a neighbour sharing its land agree.
 - **Sliding edges** leave a long valley with broken ridges beside it.
 - **The region page** says so: black soil, a mountain that may wake, what is in the hills.
+
+**Measured:** 41 to 45% of the open ground at a cone's foot is good farmland, against 7 to 11% far from any. No balance run has been made on these worlds: what the soil does to a town's growth is not known.
 
 Not done: hot springs, and a look of its own for a cone on the regional and town maps, where it is mountain and hill like any other.
 

@@ -3525,8 +3525,8 @@ const FIRE_SOIL_REACH: float = 75.0
 const FIRE_SOIL_OLD: float = 0.7
 # How far past a cone's foot copper lies, and how far from each kind of edge copper and tin do; how much farther a site's survey looks, in
 # town tiles, so that neighbours read the same.
-const ORE_BY_FIRE: float = 140.0
-const ORE_BY_EDGE: Dictionary = {"copper": {"under_land": 295.0, "arc": 250.0}, "tin": {"collides": 275.0, "rift": 255.0}}
+const ORE_BY_FIRE: float = 180.0
+const ORE_BY_EDGE: Dictionary = {"copper": {"under_land": 340.0, "arc": 290.0}, "tin": {"collides": 310.0, "rift": 290.0}}
 const ORE_LOOKS_ROUND: float = 400.0
 # How much a great eruption chills the next year everywhere.
 const VEIL: float = 0.45

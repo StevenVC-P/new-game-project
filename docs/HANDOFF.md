@@ -35,6 +35,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | **People, roads and great works, redrawn** (the people to the owner's pick, design 6, a little smaller); the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what?* Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
 | The evening before, and the menus | Play the evening and the first days; four decisions at the end of the doc | `MENU_REVIEW.md` |
 | The opening, after the first playtest | Play it again, and hear the season tunes in play | `OPENING_PLAYTEST.md` |
+| **Worlds their plates have shaped:** fire mountains raised in the land, black soil at their feet, copper and tin where the plates leave them. New games only | Settle below a smoking mountain. *Was the soil worth the danger? Could you tell from the map where trouble would come from?* | `WORLD_MAP.md`, The Third Generation |
 | New worlds and atlas | Look, and send the brief's reference pictures, which never arrived | `WORLD_MAP.md` |
 
 To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/Hearthlines/saves/autosave.save`.
@@ -81,6 +82,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
 - The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes. Worlds 464 to 535 are used; the next fresh ones start at 536.
+- Three generations of worlds now, each pinned in `tests/world_generator_validation.gd`. A change to what a world looks like is a fourth, never an edit to the third. A game begun on the evening of 2026-12-31, between 39778ae and the merge that brought the third, finds its faults moved (`docs/SAVED_GAMES.md`).
 - Saves from before 2026-12-31 have no founding choice, stakes or ground quarrels, and play on as they did.
 - Relative paths land in the main folder. Use absolute ones.
 - `tests/world_map_flow_validation.gd` is flaky (wheel-zoom drift); the gate reruns it once.

@@ -11,6 +11,8 @@ const DEFAULT_SEEDS: Array[int] = [1, 2, 3, 4]
 const FIRST_WORLDS: Dictionary = {1: [3703056949, 2726234601], 61: [4076019986, 615882940], 290568: [4199030164, 4008149692]}
 # And those of the second, when the third came.
 const SECOND_WORLDS: Dictionary = {11: [499482301, 3918185091], 42: [2447072876, 3038426101], 61: [1952353225, 2750793855]}
+# And of the third, with a hash of its faults, fire mountains and ores, which saves don't hold but play reads.
+const THIRD_WORLDS: Dictionary = {11: [3139755165, 2608193080, 3558182938], 42: [441612397, 447586150, 3540946830], 61: [621559607, 585657677, 4046735677]}
 # Polar land: share of all land beyond these latitudes.
 const POLAR_LATITUDE_NORTH: float = 72.0
 const POLAR_LATITUDE_SOUTH: float = -60.0
@@ -35,6 +37,8 @@ func run_all() -> void:
 		test_a_generation_is_unchanged(world_seed, WorldMaker.FIRST, FIRST_WORLDS[world_seed])
 	for world_seed: int in SECOND_WORLDS:
 		test_a_generation_is_unchanged(world_seed, WorldMaker.ATLAS, SECOND_WORLDS[world_seed])
+	for world_seed: int in THIRD_WORLDS:
+		test_a_generation_is_unchanged(world_seed, WorldMaker.LIVING, THIRD_WORLDS[world_seed])
 	for world_seed: int in seeds:
 		var started_usec: int = Time.get_ticks_usec()
 		var world: WorldMapData = WorldMaker.build(world_seed)
@@ -164,6 +168,8 @@ func test_a_generation_is_unchanged(world_seed: int, generation: int, was: Array
 	_check(world.generation == generation, "a world should know its generation")
 	_check(GameState.world_fingerprint(world) == was[0], "world %d of generation %d has changed: saves on it won't load" % [world_seed, generation])
 	_check(hash(world.terrain_image.get_data()) == was[1], "the land of world %d of generation %d has changed under its towns" % [world_seed, generation])
+	if was.size() > 2:
+		_check(hash([world.faults, world.fires, world.ores]) == was[2], "the faults, fire mountains or ores of world %d of generation %d have moved" % [world_seed, generation])
 
 func test_a_save_keeps_its_generation() -> void:
 	_check(WorldMaker.generation_of({"world_seed": 1}) == WorldMaker.FIRST, "a save from before the second generation is on a world of the first")

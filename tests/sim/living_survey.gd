@@ -2,7 +2,8 @@ extends SceneTree
 
 # What the third generation's plates give and threaten (FireMountains, OreCountry; docs/WORLD_MAP.md), against the second's, without playing:
 # the farmland round fire mountains and away from them, how many sites have copper, tin or both, and how near the places offered a first
-# town stand to a living one. About a minute a world. -- [--worlds=61,62]
+# town stand to a living one. Five minutes a world; two with --ores, which looks at the third generation's ores alone.
+# -- [--worlds=61,62] [--ores]
 
 func _init() -> void:
 	var worlds: PackedStringArray = ["61", "62"]
@@ -11,7 +12,7 @@ func _init() -> void:
 			worlds = argument.get_slice("=", 1).split(",", false)
 	var sums: Dictionary = {}
 	for world_seed: String in worlds:
-		for generation: int in [WorldMaker.ATLAS, WorldMaker.LIVING]:
+		for generation: int in ([WorldMaker.LIVING] if OS.get_cmdline_user_args().has("--ores") else [WorldMaker.ATLAS, WorldMaker.LIVING]):
 			var world: WorldMapData = WorldMaker.build(int(world_seed), generation)
 			var terrain: RegionalTerrain = RegionalTerrain.new(world)
 			var found: Dictionary = survey_ores(world, terrain)
@@ -19,7 +20,7 @@ func _init() -> void:
 			for key: String in found:
 				var total: Array = sums.get_or_add(key, [0, 0])
 				total[generation - WorldMaker.ATLAS] += found[key]
-			if generation == WorldMaker.LIVING:
+			if generation == WorldMaker.LIVING and not OS.get_cmdline_user_args().has("--ores"):
 				survey_soil(world_seed, world, terrain)
 				survey_first(world_seed, world)
 			terrain.wait_for_tasks()

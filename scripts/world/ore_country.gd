@@ -3,7 +3,7 @@ extends RefCounted
 
 # Where the plates left copper and tin, on a living world (WorldMaker.LIVING). Copper comes up with the fires: by fire mountains living
 # and dead, and along the edges where a sea floor goes under. Tin comes of old granite: where two lands have ground together, or one is
-# drawing apart. So the two seldom lie together, and a town of bronze must trade for one of them, as the first ones had to.
+# drawing apart. So in some worlds the two lie apart, and a town of bronze must trade for one of them; in others about half the tin has copper by it.
 #
 # Older worlds keep their districts of chance (MineralDeposits.is_rich_district), and so does every other ore.
 #
