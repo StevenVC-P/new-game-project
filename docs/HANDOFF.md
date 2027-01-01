@@ -113,7 +113,7 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 - `pow()` and `exp()` round differently on the main thread than on a worker: anything a town works out in its day must run through `DayRunner.run_abreast`, or a saved game may drift from one played on.
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
-- The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes. Worlds 464 to 535 are used; the next fresh ones start at 536.
+- The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes.
 - **Worlds used up to 577** (2027-01-01), and 421 to 430 kept for the ten-view measure. A fresh measure starts at 578.
 - Three generations of worlds now, each pinned in `tests/world_generator_validation.gd`. A change to what a world looks like is a fourth, never an edit to the third. A game begun on the evening of 2026-12-31, between 39778ae and the merge that brought the third, finds its faults moved (`docs/SAVED_GAMES.md`).
 - Saves from before 2026-12-31 have no founding choice, stakes or ground quarrels, and play on as they did.
