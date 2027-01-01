@@ -125,6 +125,12 @@ func test_household_ids_stay_unique_after_departure() -> void:
 	var new_id: int = city.get_next_household_id()
 	for household: Household in city.households:
 		_check(household.id != new_id, "a new household id should never reuse a living household's id")
+	# Nor one that has gone: what a town remembers of a family is kept by its number.
+	var newest: Household = city.households[-1]
+	city.let_go_of(newest)
+	_check(city.get_next_household_id() == newest.id + 1, "the next to come doesn't take the number of the last to go")
+	city.let_go_of(city.households[-1])
+	_check(city.get_next_household_id() == newest.id + 1, "nor does it when an older one goes after")
 
 func test_births_only_blocked_without_shelter() -> void:
 	var city = _fed_city(1, 2)

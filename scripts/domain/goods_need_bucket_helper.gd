@@ -166,11 +166,8 @@ static func get_goods_for_need_bucket(bucket_id: String) -> Array[String]:
 
 
 static func is_good_in_need_bucket(good_id: String, bucket_id: String) -> bool:
-	if not GOOD_TO_NEED_BUCKETS.has(good_id):
-		return false
-
-	var buckets: Array[String] = _copy_string_array(GOOD_TO_NEED_BUCKETS[good_id])
-	return buckets.has(bucket_id)
+	var buckets: Variant = GOOD_TO_NEED_BUCKETS.get(good_id)
+	return buckets != null and (buckets as Array).has(bucket_id)
 
 
 static func get_current_goods_for_need_bucket(bucket_id: String) -> Array[String]:

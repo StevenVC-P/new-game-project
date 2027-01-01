@@ -1531,9 +1531,16 @@ static func note_blocked(city: City, household: Household, building_type: String
 	household.blocked_work_type = building_type
 	household.blocked_work_day = city.construction.day
 
+const DECISIONS_KEPT: int = 8
+
 static func note(city: City, household: Household, text: String) -> void:
 	household.initiative_note = text
 	household.initiative_day = city.construction.day
+	# The same again, for whatever reasons this time, isn't another decision.
+	if household.decision_log.is_empty() or str(household.decision_log[-1][1]).get_slice(" (", 0) != text.get_slice(" (", 0):
+		household.decision_log.append([city.construction.day, text])
+		while household.decision_log.size() > DECISIONS_KEPT:
+			household.decision_log.pop_front()
 
 static func describe_type(building_type: String, with_article: bool = true) -> String:
 	var name: String = BuildingTiers.get_display_name(building_type).to_lower()

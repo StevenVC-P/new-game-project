@@ -6,7 +6,8 @@ extends RefCounted
 # whose last family has gone. It says what the founders swore and whether it was kept, what happened, which families
 # made the place, and what it cost. It judges nothing and changes nothing.
 #
-# tell() gives [{"heading", "lines": [String]}], the first one the title.
+# tell() gives [{"heading", "lines": [String], "scene" (a picture's name, ScenePictures; may be wanting)}], the first one the
+# title.
 
 const GENERATION: int = 25
 # {the year a chapter ends: its heading}. After the last, a chapter for every thirty years.
@@ -49,7 +50,7 @@ static func tell(towns: Array[City]) -> Array[Dictionary]:
 		return []
 	var seat: City = towns[0]
 	var told: Array[Dictionary] = [{"heading": "The telling of %s" % seat.name, "lines": [describe_span(seat)]}]
-	told.append({"heading": "How it began", "lines": get_beginning(seat)})
+	told.append({"heading": "How it began", "lines": get_beginning(seat), "scene": "company_%s" % seat.founding_company["kind"] if seat.founding_company.has("kind") else ""})
 	told.append_array(get_chapters(seat))
 	for part: Array in [["What they swore", get_charter(seat)], ["The years they speak of", YearNames.get_remembered(seat, YEARS_MOST)], ["The families who made it", get_families(seat)], ["What it cost", get_cost(seat)], ["The other towns", get_others(towns.slice(1))], ["What is left of the founders", get_legacy(seat)]]:
 		if not (part[1] as Array).is_empty():
@@ -110,6 +111,7 @@ static func get_chapters(city: City) -> Array[Dictionary]:
 	var events: Array[Dictionary] = get_events(city)
 	var from: int = 0
 	var index: int = 0
+	var shown: Array[String] = []
 	while from * Calendar.DAYS_PER_YEAR <= today:
 		var until: int = int(CHAPTERS[index][0]) if index < CHAPTERS.size() else from + LATER
 		var heading: String = str(CHAPTERS[index][1]) if index < CHAPTERS.size() else "Years %d to %d" % [from + 1, until]
@@ -120,10 +122,31 @@ static func get_chapters(city: City) -> Array[Dictionary]:
 		if size != "":
 			lines.append(size)
 		if not lines.is_empty():
-			chapters.append({"heading": heading, "lines": lines})
+			var scene: String = choose_scene(city, first, last, shown)
+			shown.append(scene)
+			chapters.append({"heading": heading, "lines": lines, "scene": scene})
 		from = until
 		index += 1
 	return chapters
+
+# The picture of what the town remembers best of those years (YearNames), else of the size it came to in them, else none;
+# no picture comes twice.
+static func choose_scene(city: City, first: int, last: int, shown: Array[String]) -> String:
+	var best: String = ""
+	var most: float = 0.0
+	for entry: Dictionary in city.year_tale.get("past", []):
+		var day: int = (int(entry["year"]) - 1) * Calendar.DAYS_PER_YEAR
+		var called: Dictionary = entry.get("called", {})
+		var scene: String = YearNames.get_scene(called)
+		if day >= first and day < last and scene != "" and not shown.has(scene) and float(called.get("weight", 0.0)) > most:
+			best = scene
+			most = float(called["weight"])
+	if best != "":
+		return best
+	for stage: int in range(city.settlement.stage_days.size() - 1, 0, -1):
+		if city.settlement.stage_days[stage] >= first and city.settlement.stage_days[stage] < last and not shown.has("stage_%d" % stage):
+			return "stage_%d" % stage
+	return ""
 
 # The few that matter most, in the order they happened.
 static func choose(events: Array) -> Array:

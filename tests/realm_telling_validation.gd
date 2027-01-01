@@ -46,12 +46,34 @@ func run() -> void:
 	root.add_child(menu)
 	menu.telling = told
 	menu.show_telling(menu.show_pause)
-	var pages: Array = menu.content.get_children().filter(func(child: Node) -> bool: return child is RichTextLabel)
-	check(pages.size() == 1 and (pages[0] as RichTextLabel).get_parsed_text().contains("What they swore"), "the menu shows it")
+	var books: Array = menu.content.get_children().filter(func(child: Node) -> bool: return child is TellingBook)
+	check(books.size() == 1 and (books[0] as TellingBook).get_text().contains("What they swore"), "the menu shows it")
+	check_book(told)
 	menu.go_back()
 	check(menu.visible and menu.content.get_children().any(func(child: Node) -> bool: return child is Button and (child as Button).text == "Your story so far"), "and goes back to where it was opened")
 	print("realm_telling_validation: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 	quit(1 if failures > 0 else 0)
+
+# Every word of the story is in the book, no page runs over its foot, and no heading stands last on its page.
+func check_book(told: Array[Dictionary]) -> void:
+	check(str(told[1]["scene"]) == "company_levellers", "it opens on who they were")
+	for wanted: Vector2 in [GameMenu.BOOK_SIZE, Vector2(820.0, 400.0)]:
+		var book: TellingBook = TellingBook.new()
+		book.setup(told, wanted)
+		var page: Vector2 = TellingBook.get_page_size(wanted)
+		var squeezed: String = book.get_text().replace(" ", "")
+		for part: Dictionary in told:
+			for line: String in part["lines"]:
+				var said: String = TellingBook.split_year(line)[1].replace(" ", "")
+				check(squeezed.contains(said), "the book says: " + line.left(40))
+		for items: Array in book.pages:
+			check(not items.is_empty() and str(items[-1]["kind"]) != "heading", "no empty page, and no heading alone at a foot")
+			for item: Dictionary in items:
+				check(float(item["y"]) + 20.0 <= page.y + 1.0, "nothing under the foot of a page: %s" % [item])
+		while book.can_turn(1):
+			book.turn(1)
+		check(book.opened >= book.pages.size() - 2 and not book.can_turn(1) and book.can_turn(-1), "it can be read to the end")
+		book.free()
 
 # Forty years in a few lines.
 func make_town() -> City:

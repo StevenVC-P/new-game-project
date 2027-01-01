@@ -82,6 +82,12 @@ $env:GODOT_BIN = (Get-Content .godot-exe).Trim(); .\scripts\validate_project.ps1
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/world_towns_validation.gd
 # The player's trade undoing a far town's makers, their plea, and the one who comes
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/trade_wake_validation.gd
+# What far towns' people will pay for a good (add -- --worlds=556,557 to measure it); what the town sells and why
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/people_wants_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_exports_validation.gd
+# What life is like in a town, and the marks a town keeps of what befell it (pictures: tests/visual/visit_capture.gd)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_life_validation.gd
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_scars_validation.gd
 # Marrying into a ruling house (CrownMarriage): the match, the peace, the ruler's death, an inheritance, saves
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/crown_marriage_validation.gd
 # Taking a town of the world in hand (TakenTown): everyone counted, homes and work, the world's record; then in the real game: near and far, let go, broken away, saves

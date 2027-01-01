@@ -56,12 +56,18 @@ func run(until_usec: int = -1) -> void:
 
 # One after another instead, for a comparison (tests/towns_abreast_validation.gd).
 static var in_turn: bool = false
+# And on the main thread, where Godot's profiler sees them (tests/benchmarks/realm_profile.gd --main). Never in play: see below.
+static var on_main: bool = false
 
 static func run_abreast(runners: Array, until_usec: int) -> void:
 	var busy: Array = runners.filter(func(runner: DayRunner) -> bool: return not runner.is_idle())
 	if busy.is_empty():
 		return
 	fill_tables()
+	if on_main:
+		for runner: DayRunner in busy:
+			runner.run(until_usec)
+		return
 	# On a worker even when it's one town, or one after another: on Windows, Godot's pow() and exp() round the last digit
 	# differently on the main thread (2026-12-28), and a town mustn't depend on which of them happened to live its day.
 	# The first town always gets on; the others don't begin a step once the time is up, or forty towns would each add one.
@@ -79,6 +85,7 @@ static func fill_tables() -> void:
 		return
 	_filled = true
 	Building.sort_types()
+	BuildingTiers.get_hand_work_type("")
 	TownMarket.is_workshop_input("wood")
 	FamilyInitiative.get_rings(Vector2i.ZERO, null)
 	HorseCountry.is_horse_district(Vector2i.ZERO)
@@ -117,6 +124,9 @@ static func watch(named: String, usec: int) -> void:
 
 static func get_part_name(part: Callable) -> String:
 	var of: Object = part.get_object()
+	# A node may not be asked anything off the main thread. The only one with parts of its own is the game.
+	if of is Node:
+		return "main.%s" % part.get_method()
 	var script: Script = of as Script if of is Script else (of.get_script() if of != null else null)
 	return "%s.%s" % [script.resource_path.get_file().get_basename() if script != null else "", part.get_method()]
 

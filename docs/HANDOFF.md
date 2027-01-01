@@ -6,7 +6,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Start here
 
-- **Now** (owner, 2027-01-01): mend the faults and close the gaps below first ("Next"), then work towards fully complete, which is every line of `docs/DEFINITION_OF_DONE.md`. FW2 and later wait for that.
+- **Now** (owner, 2027-01-01): the faults and gaps below ("Next") are closed, bar speed in a large realm. FW2 to FW5 are built and unplayed. What is left towards fully complete needs people (FW6) or long runs (FW7, FW8).
 - **Direction** (owner, 2026-12-29): what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`). The order, FW1 to FW8, is in `docs/MASTER_ROADMAP.md`; a city of a million is the end game, FW7.
 - **The owner now plays more and more** (2026-12-30), and is the fresh eyes a designer who built the thing can't have. What they say after playing outranks any measure. A new game overwhelmed them: prefer mending, joining and cutting to adding (`docs/DECISION_CARDS.md`; the six design questions in the `design-brief` skill).
 - **Where work lands:** a branch from `develop`, in its own worktree. Claude Code sessions merge into `develop` when every test passes, and push; `main` is the owner's.
@@ -20,6 +20,9 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | Built | What to look for in play | Doc |
 |---|---|---|
 | **Trouble with reasons:** weather that moves over the world, restless ground where its plates meet, and robbers who weigh a town's riches against its guard and its law. New games only. Measured on 24 worlds: every mark met, two just; no quake struck a town in them | A **new** game, to the end of year three. *When a band came, could you tell why it chose you? Was keeping a watch a real choice?* | `PERILS.md` |
+| **What life is like here:** five questions about a town, answered for each kind of family with the cause, on the Community page; a family that finds life hard for long enough goes. Checked on 8 worlds: two marks of four held. A grasping ruler loses a third of their people by it, where a fifth was the limit set; kept as it is until someone has played it | Lead a town for three years, then read the card. *Did it say something about your town you hadn't noticed? Did a family's reason for going seem fair?* | `FAMILY_TO_WORLD.md`, As built (FW2) |
+| **Places keep their scars, and you can visit them:** pick a town out on the world map and press "Look round" | Look round a town after a war, and again some years on. *Could you tell what had happened before you read it?* | `FAMILY_TO_WORLD.md`, As built (FW3) |
+| **What the town sells and why, and what far towns will pay:** the first card of the Trade page; each far town's card says what its people care for | *Did you ever choose where to send a cart by what its people believe?* | `FAMILY_TO_WORLD.md`, As built (FW4, FW5) |
 | **Who plans the town,** asked as a first town is founded: you (stakes for homes and work, a slower first year) or its families. Each way has its own quarrels over ground | Found one town each way. *Did planning it yourself take the strangeness away, and did the two ways bring you different troubles?* | `BUILD_THE_TOWN.md` |
 | **Families name their price:** press any "ask" button and the nearest to yes answer by name, with what each wants. A promise you don't keep is remembered for a year. Measured: dealing doesn't cost the town food, once farmers refuse to leave a hungry town | *Did asking someone feel like making a deal? Was any price plainly right or plainly silly?* | `BARGAINS.md` |
 | **Families say why they build there** (towns the families plan): a spot is marked some days first; lend a hand, ask them elsewhere, or let them be | *Did it still feel like watching?* | `BARGAINS.md` |
@@ -60,21 +63,21 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 
 From a look at the running game at a7caf08: the opening, every menu, a village in year 10, a staged great city, the story screen. Not looked at: sound, live play, the realm screens. What was seen is fact; how complete it feels is one reader's judgment.
 
-**A. Faults.** Small, and first.
-1. *The charter cuts off names:* "Against: Eskil Farrow, Clara Langley and", with the rest gone. Drawn as one unwrapped line, `scripts/ui/charter_window.gd`, about line 153.
-2. *Two founders in one charter share a face* (Odette Stark, Petra Fernley): `scripts/ui/family_faces.gd`.
-3. *A family's page contradicts itself:* "it now no longer holds to Solitary", then "Holds to: Mother's Line, Of the Shield, Solitary". The first line comes from `household_memory.gd` (about 275), the second from `families_page.gd` (about 532). Find out which is true before changing the words.
-4. *`tests/visual/realm_capture.gd` doesn't load* (line 123 calls `Realm.describe_town`, which is gone). Mend it, then look at the realm screens. The other 37 capture scripts load.
-5. *Figures that change under the player,* from the blind plays: the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
-6. *A new family can take a departed one's number:* `City.get_next_household_id` is the highest number in town plus one, so when the newest family leaves, the next to come gets its number, and whatever is remembered by number (petitions, trust, memories) may be read as its own. Seen in `founded_town_regression`, where it hid four newcomers who were turned away. A counter that only rises would mend it; the pinned towns may move.
+**A. Faults: mended 2027-01-01** (`opening_validation`, `lived_by_validation`, `town_charter_validation`). Worth knowing:
+- *Faces:* there are only ten engravings. A third founder of an age borrows one from the next age, turned round; in 34 of 40 test charters all six looked different. Twelve more are described in `assets/ui/RECIPES.md` and wait for a PC with 13 GB of memory free.
+- *The family's page:* the family really had let the belief go. Its profile keeps the last of each kind, so a page asks `HouseholdCharacter.still_holds`.
+- *The leap in wood:* during winter the page looked on to the winter after. Only the page was mended; families still plan that far ahead.
+- *The realm screens,* looked at once the script loaded again: sound, bar a charter sworn on the first morning that named no belief, now mended.
+- *A departed family's number* is no longer given to a new one. A town saved before 2027-01-01 may still do it once more.
+- *Still open:* in winter, families plan for the winter after this one as well.
 
 **B. Gaps.**
-1. *Years 2 to 10 are heavy to read.* A hamlet of 33 people in year 3 had 8 things under Needs attention. Proposing a trade is a grid of 12 stepping buttons (`scripts/ui/town_sidebar/trade_cards.gd`, about 161). Join and cut; add nothing.
-2. *A city looks like a very large village:* the same few houses over bare earth, with the same spacing in the middle as at the edge. Wanted: denser centres, real streets, more kinds of building, a skyline a player knows from afar. `quarter_plan.gd` (four house variants), `town_quarters_layer.gd`. Pictures: `tests/visual/quarters_capture.gd`. In the town's widest view, a town of 10,000 still showed only its first ground (`tests/visual/families_capture.gd`, staged): see whether play does the same.
-3. *The realm's story* (`realm_telling.gd`, `game_menu.gd`) is plain text on a flat panel, where the charter has a ceremony.
-4. *Speed in a realm of 45 towns* (line 9).
+1. *Years 2 to 10 are heavy to read:* built 2027-01-01. Plain asks for hands are one card, "Work the town is short of", and a trade proposal is five steppers. Not yet played.
+2. *A city looks like a city:* built 2027-01-01 (`docs/CITY_QUARTERS.md`). Joined rows and paved streets in the middle, looser houses outward, stalls on a square, and a temple, market hall, guildhall, belfry and inn a player knows from afar. Not yet played.
+3. *The realm's story:* built 2027-01-01, a book to leaf through (`telling_book.gd`).
+4. *Speed in a realm of 45 towns* (line 9): **still open.** Cheaper look-ups took under a tenth off a mean day, with both test realms ending exactly the same. A day's work is spread thinly over hundreds of functions, and the main thread waits while the towns live it. Going much further means towns finishing their day across several frames, which touches every rule that reads another town.
 5. *A new Windows build,* once A and B1 are in: the newest found is from 2026-12-28. The owner plays that one.
-6. *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
+6. *Towns with no toolmaker:* mended 2027-01-01. A price for a good nobody had sold stood still for ever; now it fades (`docs/MARKET_MODEL.md`). One town of three families, a daughter town in world 553, still began with no tools, with the rule and without it.
 
 **C. Then fully complete.** FW2 to FW8 in the roadmap's order, until every line of the definition of done holds. None of the 14 is closed today. Three need more than building:
    - *Differences between games* (lines 4 and 13): three marks of six, on rules since changed; the ten-view measure below.
@@ -88,8 +91,8 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 ### Later, and the long measures
 
 1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`).
-2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
-3. **FW6 and FW7:** strangers play, then the great city.
+2. **Hear how FW2 to FW5 play** before widening any of them.
+3. **FW6 and FW7:** strangers play (only the owner can find the five; `docs/STRANGERS_PLAY.md` says how to run each hour), then the great city.
 4. **Kept for FW8,** because the rules will change before then:
    - *The ten-view measure* on unused worlds 421 to 430 (388 to 397 were used by `docs/BARGAINS.md` on 2026-12-31): `python scripts/dev/ten_views.py --trial` in a worktree nobody edits, about eight hours with four games at a time. It decides the four rules on trial (no worse than 10% fewer people; feuds in a quarter to six in ten games; one that measures as nothing is deleted) and lines 4 and 13. It was stopped after 14 games on 2026-12-28. In world 388 the commune's town died at year 8 and strong office's fell to 7 people, out of wood and tools after three years of bad weather, where the other views had 370 to 820: see whether the game had shown them why.
    - *Line 3's last check:* ten years, worlds 101 to 160, four players, marks in `docs/M1_BALANCE.md`, section 14. About seven hours.

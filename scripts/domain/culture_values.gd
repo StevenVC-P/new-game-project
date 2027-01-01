@@ -130,10 +130,8 @@ static func values_conflict(first: String, second: String) -> bool:
 	return false
 
 static func has_value(profile: Dictionary, value_id: String) -> bool:
-	var category: String = get_category_of(value_id)
-	if category == "" or not profile.has(category):
-		return false
-	return (profile[category] as Array).has(value_id)
+	var held: Variant = profile.get(_category_of.get(value_id, ""))
+	return held != null and (held as Array).has(value_id)
 
 static func is_valid_profile(profile: Dictionary) -> bool:
 	for category: String in CATEGORY_ORDER:

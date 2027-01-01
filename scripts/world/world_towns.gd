@@ -603,6 +603,7 @@ static func get_map_lines(world: WorldMapData, settlement: WorldMapData.Settleme
 		lines.append(WorldPeoples.describe(first))
 		if ids.size() > 1 and float(folk[ids[1]]) >= 0.1:
 			lines.append("One in %d is of the %s people." % [roundi(1.0 / float(folk[ids[1]])), WorldPeoples.get_people(world, ids[1])["name"]])
+	lines.append_array(TownLife.describe_far(world, state, settlement.id))
 	lines.append_array(WorldAges.get_town_lines(state, town, settlement.kingdom_id))
 	lines.append_array(FarLand.get_map_lines(world, settlement, town))
 	var log: Array = state.get("town_log", [])

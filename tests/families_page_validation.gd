@@ -31,6 +31,7 @@ func run_all() -> void:
 	await _settle()
 	var city: City = main.cities[main.selected_city_index]
 	test_first_days(city)
+	test_past_decisions(city)
 	main.show_sidebar_tab(TownSidebar.TAB_FAMILIES)
 	await _settle()
 	await test_search(main, city)
@@ -53,6 +54,21 @@ func test_reading_a_decision() -> void:
 	_check(read["did"] == "Found no work it could take up" and (read["reasons"] as Array).is_empty(), "a note without reasons gives none")
 	read = SidebarFamiliesPage.read_note("Took up a farm (no one cuts wood)")
 	_check(read["reasons"] == ["no one cuts wood"], "a reason that stands alone is kept")
+
+# Its last eight decisions, newest first, and the same one twice running counts once.
+func test_past_decisions(city: City) -> void:
+	var family: Household = city.households[0]
+	var was: Array = [family.decision_log.duplicate(true), family.initiative_note, family.initiative_day]
+	family.decision_log.clear()
+	for index: int in 10:
+		FamilyInitiative.note(city, family, "Took up work %d (it is the family's calling; no one cuts wood)" % index)
+	FamilyInitiative.note(city, family, "Took up work 9 (wood is short)")
+	_check(family.decision_log.size() == 8 and str(family.decision_log[0][1]).begins_with("Took up work 2"), "eight are kept: %s" % [family.decision_log])
+	var lines: Array = SidebarFamiliesPage.get_decision_lines(city, family)
+	_check(lines.size() >= 7 and str(lines[-1]).ends_with("Took up work 2, mostly because it is the family's calling."), "and told with the main reason: %s" % [lines])
+	family.decision_log = was[0]
+	family.initiative_note = was[1]
+	family.initiative_day = was[2]
 
 # The card beside a building on the map: whose, what goes on there, and nothing that sends or removes a worker.
 func test_map_cards(city: City) -> void:

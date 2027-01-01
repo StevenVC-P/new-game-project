@@ -44,6 +44,39 @@ func get_buildings(plan: QuarterPlan) -> Array[Vector3]:
 				found.append(Vector3(row[at], row[at + 1], row[at + 2]))
 	return found
 
+# What makes a quarter look like a city (CityPainter): each tall thing for a reason, on ground of its own, round a paved
+# square with town houses next to it and room to spare at the edge.
+func check_city() -> void:
+	check(QuarterPlan.choose_marks(200, {"crafts": 0.2, "tools": 0.2}, true) == QuarterPlan.MARKS, "a large, devout quarter of makers has everything a city is known by")
+	check(",".join(QuarterPlan.choose_marks(200, {"fields": 1.0}, false)) == "belfry,inn", "one of godless farmers has a bell and an inn, and no temple or guildhall")
+	check(QuarterPlan.choose_marks(20, {"crafts": 1.0}, true).is_empty(), "and a hamlet has none of it")
+	var quarter: Dictionary = make_quarter("e", 0, 200)
+	quarter["marks"] = QuarterPlan.MARKS.duplicate()
+	var plan: QuarterPlan = make_plan([quarter])
+	var tall: Array[Vector2] = []
+	var near: Array[float] = []
+	var loose: Array[float] = []
+	for row: PackedFloat32Array in plan.rows:
+		for at: int in range(0, row.size(), 4):
+			var cell: int = int(row[at])
+			if cell >= QuarterPlan.CELL_MARK:
+				tall.append(Vector2(row[at + 1], row[at + 2] + QuarterPlan.SPAN_MARK * QuarterPlan.LIFT_MARK))
+			elif cell >= QuarterPlan.CELL_ROW and cell < QuarterPlan.CELL_GREAT_HOUSE:
+				near.append(plan.centers[0].distance_to(Vector2(row[at + 1], row[at + 2])))
+			elif cell < QuarterPlan.CELL_FARM:
+				loose.append(plan.centers[0].distance_to(Vector2(row[at + 1], row[at + 2])))
+	check(tall.size() == QuarterPlan.MARKS.size(), "all five stand (%d)" % tall.size())
+	var closest: float = INF
+	for first: int in tall.size():
+		for second: int in first:
+			closest = minf(closest, tall[first].distance_to(tall[second]))
+	check(closest > 2.4, "none on another's ground (closest %.1f tiles)" % closest)
+	var mean: Callable = func(all: Array[float]) -> float: return all.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) / maxf(1.0, all.size())
+	check(near.size() > 60 and not loose.is_empty() and mean.call(near) + 2.0 < mean.call(loose), "town houses by the square, others farther out (%d at %.1f tiles, %d at %.1f)" % [near.size(), mean.call(near), loose.size(), mean.call(loose)])
+	var centre: Vector2 = (plan.centers[0] - Vector2(plan.origin)) * 2.0
+	check(plan.paved[roundi(centre.y) * (plan.size.x * 2 + 1) + roundi(centre.x)] == 255, "the square is paved")
+	check(make_plan([make_quarter("e", 0, 20)]).paved.count(0) == make_plan([make_quarter("e", 0, 20)]).paved.size(), "and a hamlet's green isn't")
+
 func run() -> void:
 	var centers: Array[Vector2] = []
 	for side: String in TownQuarters.SIDES:
@@ -76,6 +109,7 @@ func run() -> void:
 
 	check(QuarterPlan.count_roofs(40) == 40 and QuarterPlan.count_roofs(12000) > QuarterPlan.count_roofs(1500) and QuarterPlan.count_roofs(12000) < 1000, "a roof stands for more families in a bigger quarter (12,000 families: %d roofs)" % QuarterPlan.count_roofs(12000))
 	# Great works: a shrine by the green, a bridge over the river, and walls round both quarters with a gate on each road.
+	check_city()
 	var one: Dictionary = make_quarter("e", 0, 200)
 	var two: Dictionary = make_quarter("n", 0, 200)
 	two["id"] = 2

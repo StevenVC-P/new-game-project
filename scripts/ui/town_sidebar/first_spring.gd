@@ -45,9 +45,8 @@ static func count_days(days: int) -> String:
 static func get_promises(city: City) -> Dictionary:
 	var open: Dictionary = {"text": "Open the charter", "primary": not TownCharter.is_sworn(city), "action": {"action": "open_charter"}}
 	if TownCharter.is_sworn(city):
-		var kept: int = TownCharter.get_aims(city).filter(func(aim: Dictionary) -> bool: return bool(TownCharter.read(city, str(aim["id"]))["kept"])).size()
-		var sworn: int = TownCharter.get_aims(city).size()
-		return {"id": "first_promises", "icon": "scroll", "title": "Promises", "when": "judged at the year's end", "line": "%d sworn, %s so far" % [sworn, "all kept" if kept == sworn else "%d kept" % kept], "tone": SP.TONE_GOOD if kept == sworn else SP.TONE_CAUTION, "rank": 400, "more": [TownCharter.describe_standing(city)], "buttons": [open]}
+		var slipping: bool = TownCharter.get_states(city).has(TownCharter.SLIPPING)
+		return {"id": "first_promises", "icon": "scroll", "title": "Promises", "when": "judged at the year's end", "line": UiKit.capital(TownCharter.count_states(city)), "tone": SP.TONE_CAUTION if slipping else SP.TONE_GOOD, "rank": 400, "more": [TownCharter.describe_standing(city)], "buttons": [open]}
 	var left: int = EconomyBalance.CHARTER_WAIT_DAYS - city.construction.day
 	return {"id": "first_promises", "icon": "scroll", "title": "Promises", "when": "before summer, %s" % in_days(left), "line": "Choose two or three to live by", "tone": SP.TONE_CAUTION, "rank": 10,
 		"more": ["Choose two or three promises. Each year's end the families ask whether you lived by them.", "Say nothing by summer and they swear to what they hold dearest."], "buttons": [open]}
@@ -97,7 +96,7 @@ static func get_winter(city: City) -> Dictionary:
 	var more: Array = []
 	if float(ahead["need"]) > 0.0:
 		more.append("Now: %d wood, the families' own among it." % roundi(float(ahead["held"])))
-		more.append("Provisional: hearths, tools and building will take about %d by winter's end, and %s." % [roundi(float(ahead["need"])), "nobody is cutting yet" if float(ahead["coming"]) <= 0.0 else "about %d is coming from those at work" % roundi(float(ahead["coming"]))])
+		more.append("%s %s." % [SidebarOverviewPage.describe_wood_need(ahead), "Nobody is cutting yet" if float(ahead["coming"]) <= 0.0 else "About %d is coming from those at work" % roundi(float(ahead["coming"]))])
 	more.append("Little grows in winter, so its food is what was put by in autumn.")
 	var line: String = "Mild: hearths need little" if is_inf(part) else "Wood on hand and coming: %d%% of the need" % mini(999, floori(part * 100.0))
 	var buttons: Array = []

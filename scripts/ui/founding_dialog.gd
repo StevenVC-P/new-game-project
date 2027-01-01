@@ -310,7 +310,9 @@ func draw_trades_page(canvas: CanvasItem, area: Rect2, about: Dictionary) -> voi
 	# In a short window the cards draw together before anything is lost.
 	var step: float = minf(CARD + CARD_GAP, (rect.end.y - FOOT - y) / maxi(1, founders.size()))
 	for founder: Household in founders:
-		draw_family(canvas, founder, str((about.get("names", {}) as Dictionary).get(founder.id, "")), str(trades.get(founder.id, FoundingPreparation.OWN_CHOICE)), Rect2(x, y, list, step - CARD_GAP))
+		var names: Dictionary = about.get("names", {})
+		var face: String = FamilyFaces.get_face(str(names.get(founder.id, "")), founder, func(id: int) -> String: return str(names.get(id, "")))
+		draw_family(canvas, founder, str(names.get(founder.id, "")), face, str(trades.get(founder.id, FoundingPreparation.OWN_CHOICE)), Rect2(x, y, list, step - CARD_GAP))
 		y += step
 	draw_summary(canvas, about, Rect2(x + list + 28.0, rect.position.y + HEAD + 14.0, SUMMARY, rect.end.y - FOOT - rect.position.y - HEAD - 20.0))
 	var foot: float = rect.end.y - FOOT + 12.0
@@ -318,11 +320,11 @@ func draw_trades_page(canvas: CanvasItem, area: Rect2, about: Dictionary) -> voi
 	button(canvas, "Let every family choose", Rect2(rect.end.x - PADDING - 236.0 - 236.0, foot, 222.0, 42.0), {"action": "reset_founding_trades"}, UiKit.CHOICE, {"centred": true, "enabled": count_prepared(trades) > 0})
 	button(canvas, "Keep these choices", Rect2(rect.end.x - PADDING - 222.0, foot, 222.0, 42.0), {"action": "founding_window", "page": "founding"}, UiKit.PRIMARY, {"size": 17})
 
-func draw_family(canvas: CanvasItem, founder: Household, name: String, chosen: String, card: Rect2) -> void:
+func draw_family(canvas: CanvasItem, founder: Household, name: String, face: String, chosen: String, card: Rect2) -> void:
 	canvas.draw_rect(card, Color(UiKit.PAPER_LIGHT, 0.75))
 	canvas.draw_rect(card, UiKit.RULE, false, 1.0)
 	var face_height: float = card.size.y - 12.0
-	UiKit.draw_face(canvas, FamilyFaces.get_face(name, founder), Rect2(card.position + Vector2(6.0, 6.0), Vector2(face_height * 0.8, face_height)))
+	UiKit.draw_face(canvas, face, Rect2(card.position + Vector2(6.0, 6.0), Vector2(face_height * 0.8, face_height)))
 	var x: float = card.position.x + face_height * 0.8 + 18.0
 	var room: float = card.end.x - x - 8.0
 	var y: float = card.position.y + 18.0

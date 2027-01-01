@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ConstructionTest: GDScript = preload("res://tests/town_construction_validation.gd")
+
 # What the opening's screens say against what the game does (docs/OPENING_PLAYTEST.md): the first morning's store, what a
 # trade is worth, why a town can't stand somewhere, the first year's list, the charter's sheet, river names that stay
 # where they are, and loops that hand over at one loudness.
@@ -20,6 +22,8 @@ func _init() -> void:
 	test_site_reasons()
 	test_first_year()
 	test_faces()
+	test_promises_agree()
+	test_wood_need()
 	test_river_names()
 	test_hand_over()
 	call_deferred("run_sheet")
@@ -88,6 +92,53 @@ func test_faces() -> void:
 		var face: String = FamilyFaces.get_town_face(city, household)
 		_check(face == FamilyFaces.get_town_face(city, household), "a family keeps its face")
 		_check(UiKit.get_art("face_" + face.trim_suffix(FamilyFaces.MIRRORED)) != null, "there is an engraving of " + face)
+	# No two founders look alike in any charter: of an age, never; across ages, a borrowed face may meet its owner only
+	# where five or more of the six are men, or women.
+	var distinct: int = 0
+	for seed_value: int in range(40):
+		city.founding_seed = seed_value
+		var dealt: Dictionary = {}
+		for household: Household in city.households:
+			var woman: bool = FamilyFaces.is_drawn_as_woman(FamilyNames.get_head(city, household))
+			var kind: String = "%s %s" % ["woman" if woman else "man", FamilyFaces.get_age(household)]
+			if not dealt.has(kind):
+				dealt[kind] = []
+			(dealt[kind] as Array).append(FamilyFaces.get_town_face(city, household))
+		var all: Array = dealt.values().reduce(func(sum: Array, some: Array) -> Array: return sum + some, [])
+		if all.size() == 6 and not range(6).any(func(at: int) -> bool: return all.count(all[at]) > 1):
+			distinct += 1
+		for kind: String in dealt:
+			for face: String in dealt[kind]:
+				_check((dealt[kind] as Array).count(face) == 1, "two founders share a face in world %d: %s" % [seed_value, dealt])
+	_check(distinct >= 32, "and in most charters all six look different (%d of 40)" % distinct)
+
+# Every page counts the promises the same way, and none calls one kept before the year is judged.
+func test_promises_agree() -> void:
+	var city: City = make_town()
+	if not TownCharter.is_on(city):
+		TownCharter.turn_on(city)
+	for id: String in ["open_gate", "full_store", "own_roof"]:
+		TownCharter.choose(city, id)
+	city.construction.day = 30
+	TownCharter.swear(city)
+	city.resources["food"] = 0
+	_check(TownCharter.get_states(city) == [TownCharter.HOLDING, TownCharter.WAITING, TownCharter.SLIPPING], "one holds, one waits for spring, one slips: %s" % [TownCharter.get_states(city)])
+	var item: Dictionary = SidebarFirstYear.get_promises(city)
+	_check(str(item["line"]) == "1 of 3 promises holding so far, 1 settled in spring", "the first page says so: %s" % [item["line"]])
+	_check(TownCharter.describe_standing(city).contains(TownCharter.count_states(city)) and not TownCharter.describe_standing(city).contains("kept"), "and so does the charter's line: %s" % TownCharter.describe_standing(city))
+
+# The wood a town needs is counted to this winter's end while it is winter, so it falls by the day and doesn't leap.
+func test_wood_need() -> void:
+	var city: City = ConstructionTest.make_city()
+	WholeWorld.turn_on(city)
+	city.construction.day = Calendar.DAYS_PER_YEAR * 3 / 4 - 2
+	var before: Dictionary = SidebarOverviewPage.get_wood_ahead(city)
+	city.construction.day += 3
+	var after: Dictionary = SidebarOverviewPage.get_wood_ahead(city)
+	_check(not bool(before["here"]) and bool(after["here"]), "winter has come between the two")
+	_check(float(before["need"]) > 0.0 and float(after["need"]) <= float(before["need"]), "and the need has not leapt: %d, then %d" % [before["need"], after["need"]])
+	_check(is_equal_approx(float(after["hearths"]) + float(after["building"]) + float(after["work"]), float(after["need"])), "its parts make the whole")
+	_check(SidebarOverviewPage.describe_wood_need(after).begins_with("Needed to this winter's end: about "), SidebarOverviewPage.describe_wood_need(after))
 
 # A name's place depends on the river alone, and a nearer view keeps the places of a farther one.
 func test_river_names() -> void:

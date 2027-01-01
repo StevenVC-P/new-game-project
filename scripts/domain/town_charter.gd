@@ -115,6 +115,8 @@ static func choose(city: City, id: String) -> void:
 static func swear(city: City, by_leader: bool = true) -> void:
 	if is_sworn(city) or city.households.is_empty():
 		return
+	# Sworn on the first morning, before a day has turned.
+	remember_creed(city)
 	for id: String in get_offers(city):
 		if get_aims(city).size() < EconomyBalance.CHARTER_LEAST:
 			if get_aim(city, id).is_empty():
@@ -135,6 +137,7 @@ static func swear(city: City, by_leader: bool = true) -> void:
 static func hold_already(city: City) -> void:
 	if not is_on(city) or is_sworn(city) or city.households.is_empty():
 		return
+	remember_creed(city)
 	for id: String in get_offers(city, EconomyBalance.CHARTER_LEAST):
 		add_aim(city, id)
 	city.charter["sworn"] = city.construction.day
@@ -182,8 +185,7 @@ static func get_age(city: City) -> int:
 static func advance_day(city: City) -> void:
 	if not is_on(city) or city.households.is_empty():
 		return
-	if str(city.charter["creed"]) == "":
-		city.charter["creed"] = find_creed(city)
+	remember_creed(city)
 	var day: int = city.construction.day
 	if not is_sworn(city):
 		if day >= EconomyBalance.CHARTER_WAIT_DAYS:
@@ -191,6 +193,10 @@ static func advance_day(city: City) -> void:
 		return
 	if day % Calendar.DAYS_PER_YEAR == 0 and day - int(city.charter["start"]["day"]) >= Calendar.DAYS_PER_YEAR / 2:
 		judge(city)
+
+static func remember_creed(city: City) -> void:
+	if str(city.charter["creed"]) == "":
+		city.charter["creed"] = find_creed(city)
 
 static func find_creed(city: City) -> String:
 	var kind: String = str(city.founding_company.get("kind", ""))
@@ -413,12 +419,31 @@ static func is_too_soon(city: City, id: String) -> bool:
 static func describe_standing(city: City) -> String:
 	if not is_on(city) or not is_sworn(city) or get_aims(city).is_empty():
 		return ""
-	var slipping: Array = get_aims(city).filter(func(aim: Dictionary) -> bool: return not is_too_soon(city, str(aim["id"])) and not bool(read(city, str(aim["id"]))["kept"]))
-	if slipping.is_empty():
-		var winter: bool = get_aims(city).any(func(aim: Dictionary) -> bool: return is_too_soon(city, str(aim["id"])))
-		return "The charter: every promise is being kept.%s" % (" The one for winter wants 60 days' food left in spring." if winter else "")
-	var id: String = str(slipping[0]["id"])
-	return "The charter: %d of %d promises kept. Slipping: \"%s\" (%s)" % [get_aims(city).size() - slipping.size(), get_aims(city).size(), AIMS[id]["words"], read(city, id)["now"]]
+	var states: Array = get_states(city)
+	if not states.has(SLIPPING):
+		return "The charter: %s.%s" % [count_states(city), " The one for winter wants 60 days' food left in spring." if states.has(WAITING) else ""]
+	var id: String = str(get_aims(city)[states.find(SLIPPING)]["id"])
+	return "The charter: %s. Slipping: \"%s\" (%s)" % [count_states(city), AIMS[id]["words"], read(city, id)["now"]]
+
+# How each promise stands before the year's end, in the order they were sworn. "Kept" and "broken" are only for what has
+# been judged; every page that counts promises counts them here.
+const HOLDING: String = "holding"
+const SLIPPING: String = "slipping"
+const WAITING: String = "settled in spring"
+
+static func get_state(city: City, id: String) -> String:
+	return HOLDING if bool(read(city, id)["kept"]) else WAITING if is_too_soon(city, id) else SLIPPING
+
+static func get_states(city: City) -> Array:
+	return get_aims(city).map(func(aim: Dictionary) -> String: return get_state(city, str(aim["id"])))
+
+# "all 3 promises holding so far", "2 of 3 promises holding so far, 1 settled in spring".
+static func count_states(city: City) -> String:
+	var states: Array = get_states(city)
+	var holding: int = states.count(HOLDING)
+	if holding == states.size():
+		return "all %d promises holding so far" % holding if holding > 1 else "its promise is holding so far"
+	return "%d of %d promises holding so far%s" % [holding, states.size(), ", %d settled in spring" % states.count(WAITING) if states.has(WAITING) else ""]
 
 static func get_blocks(city: City) -> Array:
 	if not is_on(city) or not is_sworn(city):
@@ -428,5 +453,5 @@ static func get_blocks(city: City) -> Array:
 		var id: String = str(aim["id"])
 		var now: Dictionary = read(city, id)
 		var past: String = "Kept %s running." % TownPetitions.plural(int(aim["kept"]), "year", "years") if int(aim["kept"]) > 0 else ("Broken %s running." % TownPetitions.plural(int(aim["broken"]), "year", "years") if int(aim["broken"]) > 0 else "Not yet a year old.")
-		blocks.append({"kind": "card", "title": str(AIMS[id]["words"]), "tag": "holding" if bool(now["kept"]) else "settled in spring" if is_too_soon(city, id) else "slipping", "lines": ["%s So far this year: %s." % [AIMS[id]["means"], now["now"]], past], "muted": [describe_support(city, id) + "."]})
+		blocks.append({"kind": "card", "title": str(AIMS[id]["words"]), "tag": get_state(city, id), "lines": ["%s So far this year: %s." % [AIMS[id]["means"], now["now"]], past], "muted": [describe_support(city, id) + "."]})
 	return blocks

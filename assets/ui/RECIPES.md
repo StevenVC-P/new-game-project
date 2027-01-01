@@ -14,3 +14,5 @@ What each shows is its name, said plainly: "a stone well with a small shingled r
 ## The atlas's stamps
 
 `atlas_stamps.png` (peaks, hills, trees, dunes, grass) is drawn by code, not by a model: `py -3.14 scripts/dev/make_atlas_stamps.py` makes it again. Its rows are `AtlasPlan.Row`.
+
+Faces still to draw, with the `face_` recipe above (then add them to the pools in `scripts/ui/family_faces.gd`): women `braid` and `hood` (mature), `cap` (young), `shawl` and `wise` (old), `wide` (mature); men `beard`, `bald` and `grey` (mature), `curly` (young), `whitebeard` and `thin` (old).

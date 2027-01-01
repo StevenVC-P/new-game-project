@@ -58,6 +58,7 @@ static func build(context: Dictionary) -> Array:
 		blocks.append(get_policies(city))
 	if WayOfLife.is_on(city):
 		blocks.append({"kind": "heading", "text": "How the town lives"})
+		blocks.append_array(TownLife.get_blocks(city))
 		blocks.append(WayOfLife.get_card(city))
 		blocks.append_array(LivedBy.get_blocks(city))
 		blocks.append_array(TownMonuments.get_blocks(city))

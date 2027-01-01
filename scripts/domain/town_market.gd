@@ -267,6 +267,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 				if not goods.has(good):
 					goods.append(good)
 	goods.sort()
+	var priced: Array[String] = []
 	for good: String in goods:
 		var supply: int = 0
 		var demand: int = 0
@@ -286,7 +287,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 				reading["community_offered"] = int((offers[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 				reading["community_wanted"] = int((wants[TownLedger.COMMUNITY] as Dictionary).get(good, 0))
 			FamilyMarket.note_good(city, good, reading)
-		# With no supply or no demand the last price stands (base worth before there was one). Under
+		# With no supply or no demand nothing is learnt, and the last price fades (FamilyMarket.fade_prices). Under
 		# family_market (C1c, C1d) the price moves only on demand that can pay
 		# (FamilyMarket.get_paying_price): no paying demand leaves the last price, and paying wants with
 		# nothing offered raise it against a nominal supply of one.
@@ -311,6 +312,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 			price = FamilyMarket.get_paying_price(good, priced_supply, buying, budget, ids, price)
 		price = TownLaws.hold_price(city, good, price)
 		city.market_prices[good] = snappedf(price, 0.01)
+		priced.append(good)
 		FamilyMarket.note_priced(city, good)
 		if supply <= 0:
 			continue
@@ -384,6 +386,7 @@ static func barter(city: City, ordered: Array[Household]) -> void:
 				(by_id[id] as Household).market_sales += units
 		city.market_last[good] = {"units": traded, "price": snappedf(price, 0.01), "food": pool}
 		city.market_traded[good] = int(city.market_traded.get(good, 0)) + traded
+	FamilyMarket.fade_prices(city, priced)
 	hold_community_wood(city, ordered)
 
 # The wood each family bought today, for the community's sale after it.

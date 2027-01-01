@@ -36,10 +36,13 @@ static func note_held(city: City, world: WorldMapData, state: Dictionary, lived:
 		var town: Dictionary = state["towns"][id]
 		if state["owners"][int(town["region"])] != own or int(town["empty"]) >= 0 or lived.has(id):
 			continue
-		held.append({"id": id, "name": town["name"], "people": maxi(1, roundi(town["people"])), "food": town["food"], "craft": town["craft"], "folk": (town["folk"] as Dictionary).duplicate(), "counts": WorldPeoples.mix(world, town["folk"]), "port": town["port"], "woods": float(town.get(FarLand.WOODS, -1.0)), "how": get_how(state, int(town["region"]), own)})
+		held.append(describe_place(world, town, id, get_how(state, int(town["region"]), own)))
 	held.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["people"]) > int(b["people"]))
 	city.defense.front[HELD] = held
 	offer_one(city)
+
+static func describe_place(world: WorldMapData, town: Dictionary, id: int, how: String) -> Dictionary:
+	return {"id": id, "name": town["name"], "people": maxi(1, roundi(town["people"])), "food": town["food"], "craft": town["craft"], "folk": (town["folk"] as Dictionary).duplicate(), "counts": WorldPeoples.mix(world, town["folk"]), "port": town["port"], "woods": float(town.get(FarLand.WOODS, -1.0)), "how": how}
 
 # Once a year, the biggest town not yet spoken of is put to the player on the first page. The rest wait on the nation's.
 static func offer_one(city: City) -> void:
@@ -92,21 +95,10 @@ static func get_why_not(seat: City, id: int, lived: int) -> String:
 		return "You already have %d towns under your own eye, and can't watch over another." % lived
 	return ""
 
-# Its people and their town, at this tile. {} of the site leaves it without a map (tests).
+# Its people and their town, at this tile. {} of the site leaves it without a map (tests). place["past"] is what befell it
+# (TownScars), which it goes on showing.
 static func make(seat: City, place: Dictionary, tile: Vector2, seed_value: int, site: Dictionary, year: int) -> City:
-	var town: City = DaughterTown.make_town(seat, place["name"], tile, seed_value)
-	if site.has("map"):
-		town.local_map = site["map"]
-		town.site_profile = site["profile"]
-		town.global_site = site["global"]
-		FarLand.thin(town, float(place.get(FarLand.WOODS, -1.0)))
-	town.regional_value_counts = (place["counts"] as Dictionary).duplicate()
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash([seed_value, place["id"], "taken"])
-	set_stage(town, int(place["people"]))
-	TownQuarters.turn_on(town)
-	settle_quarters(town, place, rng)
-	open_old_town(town, rng)
+	var town: City = raise(seat, place, tile, seed_value, site)
 	town.product_lines[KEY] = {"id": int(place["id"]), "won": place["how"], "people": {year: TownQuarters.get_town_people(town)}}
 	town.settlement.record("taken", "%s, a town of %d people, %s %s" % [town.name, int(place["people"]), "fell to" if place["how"] == WON else "came to", seat.nation.get("name", seat.name)])
 	TownCharter.hold_already(town)
@@ -122,6 +114,25 @@ static func make(seat: City, place: Dictionary, tile: Vector2, seed_value: int, 
 	able.sort_custom(func(a: Household, b: Household) -> bool: return a.id < b.id if is_equal_approx(get_mastery(a), get_mastery(b)) else get_mastery(a) > get_mastery(b))
 	if not able.is_empty():
 		TownSteward.appoint(town, able[0])
+	return town
+
+# The town as it stands, its people in their homes: what the player takes, or only looks round (TownVisit).
+static func raise(seat: City, place: Dictionary, tile: Vector2, seed_value: int, site: Dictionary) -> City:
+	var town: City = DaughterTown.make_town(seat, place["name"], tile, seed_value)
+	if site.has("map"):
+		town.local_map = site["map"]
+		town.site_profile = site["profile"]
+		town.global_site = site["global"]
+		FarLand.thin(town, float(place.get(FarLand.WOODS, -1.0)))
+	town.regional_value_counts = (place["counts"] as Dictionary).duplicate()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, place["id"], "taken"])
+	set_stage(town, int(place["people"]))
+	TownQuarters.turn_on(town)
+	settle_quarters(town, place, rng)
+	open_old_town(town, rng)
+	TownScars.note(town, place.get("past", []))
+	TownScars.mark_old_town(town)
 	return town
 
 static func get_mastery(household: Household) -> float:

@@ -204,6 +204,7 @@ static func open_markets(city: City, world: WorldMapData, position: Vector2) -> 
 		town["market"] = true
 		city.nation["towns"].append(town)
 		TradeLands.mark(city, world)
+		PeopleWants.mark(city, world)
 		tell(city, "%s, the great market of %s, is open to your carts." % [capital.name, kingdom.name])
 
 static func is_open_to(city: City, town: Dictionary) -> bool:

@@ -212,6 +212,7 @@ func quit() -> void:
 # --- Saving --------------------------------------------------------------------------------------
 
 func write_save(slot_name: String) -> Error:
+	game.close_visit()
 	game.finish_day()
 	return store.write(slot_name, GameState.describe(game, slot_name), GameState.capture(game))
 

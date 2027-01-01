@@ -53,7 +53,7 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	var city: City = context["city"]
 	# What the player can act on comes first; how the town stands, after it.
 	var attention: Array[Dictionary] = context["attention"] if context.has("attention") else get_attention(city, context)
-	attention = keep_timely(city, attention)
+	attention = get_shown(city, attention)
 	var listed: bool = SidebarFirstYear.is_shown(city)
 	if listed:
 		# The first year's own list has these already, with more said of each.
@@ -76,6 +76,15 @@ static func add_attention(context: Dictionary, blocks: Array) -> void:
 	blocks.append_array(SidebarDecisions.get_news(attention, told))
 
 const HOMES_TITLE: String = "Permanent housing needed"
+
+# The matters as the page shows and counts them: those whose time has come, each ask in the player's own terms, and the
+# plain asks joined into one.
+static func get_shown(city: City, attention: Array[Dictionary]) -> Array[Dictionary]:
+	var timely: Array[Dictionary] = []
+	timely.assign(keep_timely(city, attention).map(func(card: Dictionary) -> Dictionary: return card.duplicate()))
+	if TownCommissions.retires_placement(city):
+		ask_instead_of_placing(city, timely)
+	return SidebarDecisions.join_asks(timely)
 
 # What a new player's town leaves out of Needs attention while its panel is still opening (GrowingMenus): ideas for a quiet
 # day, wagons to send before there is a page to plan them on, promises before their time, and in the first weeks the food
@@ -350,21 +359,34 @@ static func get_forecast(city: City) -> Array:
 	if not is_inf(coverage):
 		var tone: String = SP.TONE_ALERT if coverage < 1.0 else SP.TONE_CAUTION if coverage < 1.25 else SP.TONE_GOOD
 		blocks.append({"kind": "status", "label": "Food ahead", "value": "%d%% of the next %d months' need" % [floori(coverage * 100.0), months], "tone": tone, "detail": "in store and coming, against what the town will eat"})
-	var need: float = FamilyInitiative.get_wood_need(city)
-	if need > 0.0:
-		var wood: float = get_wood_ahead(city)["part"]
+	var ahead: Dictionary = get_wood_ahead(city)
+	if float(ahead["need"]) > 0.0:
+		var wood: float = ahead["part"]
 		var tone: String = SP.TONE_ALERT if wood < 1.0 else SP.TONE_CAUTION if wood < 1.25 else SP.TONE_GOOD
-		blocks.append({"kind": "status", "label": "Wood ahead", "value": "%d%% of the need to winter's end" % floori(wood * 100.0), "tone": tone, "detail": "in store, in families' sheds and coming, against hearths, upkeep and building"})
+		blocks.append({"kind": "status", "label": "Wood ahead", "value": "%d%% of the need to winter's end" % floori(wood * 100.0), "tone": tone, "detail": describe_wood_need(ahead)})
 	return blocks
 
-# The town's wood to the end of the next winter: {"held", "coming", "need", "part"}, the families' own counted, since it
-# is their hearths that burn the most of it.
+# The town's wood to the end of this winter, or before one, of the next: {"held", "coming", "need", "part"} and what the
+# need is for, the families' own counted, since it is their hearths that burn the most of it. Families begin to look to the
+# following winter as soon as one begins (FamilyInitiative.get_wood_need); shown, that made the need leap on its first day.
 static func get_wood_ahead(city: City) -> Dictionary:
-	var days: int = Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1) + (Calendar.DAYS_PER_YEAR if city.get_season_index() == 3 else 0)
+	var days: int = Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1)
 	var held: float = float(int(city.resources["wood"]))
 	var coming: float = FamilyInitiative.get_working_output(city, TownInfluence.ACTIVITY_WOOD) * days
-	var need: float = FamilyInitiative.get_wood_need(city)
-	return {"held": held, "coming": coming, "need": need, "part": INF if need <= 0.0 else (held + coming) / need}
+	var hearths: float = TownFuel.get_need_over(city, days)
+	var building: float = float(int(city.construction.get_committed_materials().get("wood", 0)))
+	var need: float = FamilyInitiative.get_use(city, TownInfluence.ACTIVITY_WOOD, days) + building
+	return {"held": held, "coming": coming, "need": need, "hearths": hearths, "building": building, "work": maxf(0.0, need - hearths - building), "here": city.get_season_index() == 3, "part": INF if need <= 0.0 else (held + coming) / need}
+
+# What the wood is for, so that a need that grows shows why: "To this winter's end: about 2,100 for hearths, 400 for
+# building under way and 330 for workshops."
+static func describe_wood_need(ahead: Dictionary) -> String:
+	var parts: Array[String] = []
+	for part: Array in [["hearths", "hearths"], ["building", "building under way"], ["work", "workshops"]]:
+		if roundi(float(ahead[part[0]])) > 0:
+			parts.append("%d for %s" % [roundi(float(ahead[part[0]])), part[1]])
+	var what: String = parts[0] if parts.size() == 1 else ", ".join(parts.slice(0, -1)) + " and " + parts[-1] if parts.size() > 1 else "none"
+	return "Needed to %s winter's end: about %s." % ["this" if bool(ahead["here"]) else "next", what]
 
 static func get_work_status(city: City, labor: Dictionary) -> Dictionary:
 	var values: Dictionary = labor["values"]
@@ -1120,7 +1142,7 @@ static func get_wood_card(city: City) -> Dictionary:
 	var ahead: Dictionary = get_wood_ahead(city)
 	if float(ahead["part"]) >= 1.0:
 		return {}
-	var lines: Array = ["The town and its families hold %d wood, and its cutters bring in about %d by winter's end. Hearths, upkeep and building would use %d." % [roundi(ahead["held"]), roundi(ahead["coming"]), roundi(ahead["need"])]]
+	var lines: Array = ["The town and its families hold %d wood, and its cutters bring in about %d by then." % [roundi(ahead["held"]), roundi(ahead["coming"])], describe_wood_need(ahead)]
 	var buttons: Array = []
 	add_appeal_response(city, TownInfluence.ACTIVITY_WOOD, "Ask families for wood", lines, buttons)
 	return make_card(56, SP.TONE_CAUTION, "Wood is short for the winter", lines, buttons)

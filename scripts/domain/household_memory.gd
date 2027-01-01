@@ -273,6 +273,6 @@ static func note_change(city: City, household: Household, value_id: String, stro
 	city.social.value_change_directions[key] = stronger
 	var strength: int = HouseholdCharacter.get_strength(household, value_id)
 	var now: String = HouseholdCharacter.STRENGTH_WORDS[strength] + " " + HouseholdCharacter.get_value_name(value_id) if strength > 0 else "no longer holds to " + HouseholdCharacter.get_value_name(value_id)
-	household.value_change_notes.append("Day %d: after %s, it now %s" % [city.construction.day, because.to_lower(), now])
+	household.value_change_notes.append("Day %d: after %s, it %s" % [city.construction.day, because.to_lower(), "now " + now if strength > 0 else now])
 	while household.value_change_notes.size() > MAX_CHANGE_NOTES:
 		household.value_change_notes.pop_front()

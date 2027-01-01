@@ -98,6 +98,8 @@ var ladder_supplied: Dictionary = {}
 var initiative_note: String = ""
 var initiative_day: int = -1
 var improve_decision_day: int = -1
+# Its last decisions, [day, note], the oldest first (FamilyInitiative.note). Told on its page; nothing decides by it.
+var decision_log: Array = []
 # Why the family chose its home's site, or what kept it from building (HomeSites), and when.
 var home_site_note: String = ""
 var home_site_day: int = -1

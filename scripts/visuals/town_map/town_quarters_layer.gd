@@ -12,7 +12,7 @@ extends TownMapLayer
 const SPRITE_SHADER: Shader = preload("res://shaders/atlas_sprite.gdshader")
 const WALKER_SHADER: Shader = preload("res://shaders/quarter_walker.gdshader")
 const CELL_PX: int = 288
-const ATLAS_SIDE: int = 6
+const ATLAS_SIDE: int = 8
 # Land made in slices of the core map's height; 16 tiles across is 4 regional tiles.
 const SLICE: int = 16
 const SLICES: int = QuarterPlan.CHUNK.x / SLICE
@@ -494,7 +494,37 @@ func list_cells() -> Array[Dictionary]:
 			var batch: RegionMapLayer.TriangleBatch = RegionMapLayer.TriangleBatch.new()
 			TownNaturePainter.add_boulder(batch, Vector2(0.5, 0.62) * span, 2.6, 0.25 + variant * 0.5, false, BuildingLook.STONES.get(LocalMaterials.get_rock(view.city), TownNaturePainter.STONE))
 			batch.flush(canvas)})
+	add_city_cells(cells)
+	# What befell it (TownScars), in the order of QuarterPlan's cells.
+	var plot: Callable = func(span: float) -> Rect2: return Rect2((Vector2.ONE * span - Vector2.ONE * TownMapStyle.TILE) * 0.5, Vector2.ONE * TownMapStyle.TILE)
+	for variant: int in 2:
+		cells.append({"span": QuarterPlan.SPAN_SHELL, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.shell(canvas, plot.call(span), variant)})
+	cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.bare(canvas, plot.call(span))})
+	for variant: int in 2:
+		cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.raw(canvas, plot.call(span), variant)})
+	var left: Dictionary = {"weathered": 1.0, "idle": true}
+	cells.append({"span": QuarterPlan.SPAN_HOUSE, "paint": paint_building.call("house", 1.0, make_state(1, 4).merged(stuff).merged(left, true).merged({"material": cheapest, "rung": 0}, true), null)})
+	cells.append({"span": QuarterPlan.SPAN_FARM, "paint": paint_building.call("farm", 3.0, make_state(1, 3).merged(left, true), null)})
+	cells.append({"span": QuarterPlan.SPAN_GRAVES, "paint": func(canvas: CanvasItem, span: float) -> void: ScarPainter.graves(canvas, plot.call(span).grow(span * 0.12))})
 	return cells
+
+# What only a city has, each on its plot low in the cell (CityPainter).
+func add_city_cells(cells: Array[Dictionary]) -> void:
+	var tile: float = TownMapStyle.TILE
+	var now: int = baking_season
+	for fine: bool in [false, true]:
+		for variant: int in QuarterPlan.ROW_VARIANTS:
+			cells.append({"span": QuarterPlan.SPAN_ROW, "paint": func(canvas: CanvasItem, span: float) -> void:
+				CityPainter.row_house(canvas, Rect2(Vector2(0.5, 0.5 + QuarterPlan.LIFT_ROW) * span - Vector2(0.5, 0.5) * tile, Vector2.ONE * tile), variant, fine, now)})
+	for variant: int in QuarterPlan.GREAT_HOUSES:
+		cells.append({"span": QuarterPlan.SPAN_GREAT_HOUSE, "paint": func(canvas: CanvasItem, span: float) -> void:
+			CityPainter.great_house(canvas, Rect2(Vector2(0.5, 0.5 + QuarterPlan.LIFT_GREAT_HOUSE) * span - Vector2.ONE * tile * 1.1, Vector2.ONE * tile * 2.2), variant, now)})
+	for variant: int in QuarterPlan.GARDENS:
+		cells.append({"span": 1.1, "paint": func(canvas: CanvasItem, span: float) -> void: CityPainter.garden(canvas, Rect2(Vector2.ONE * span * 0.06, Vector2.ONE * span * 0.88), variant, now)})
+	for variant: int in QuarterPlan.STALLS:
+		cells.append({"span": 1.25, "paint": func(canvas: CanvasItem, span: float) -> void: CityPainter.stalls(canvas, Rect2(Vector2.ONE * span * 0.1, Vector2.ONE * span * 0.8), variant, now)})
+	for kind: String in QuarterPlan.MARKS:
+		cells.append({"span": QuarterPlan.SPAN_MARK, "paint": func(canvas: CanvasItem, span: float) -> void: CityPainter.mark(canvas, kind, Vector2(0.5, 0.5 + QuarterPlan.LIFT_MARK) * span, tile, now)})
 
 static func make_state(variant: int, of: int) -> Dictionary:
 	return {"variant": (variant + 0.5) / of, "lod": 2, "weathered": 0.0, "idle": false}

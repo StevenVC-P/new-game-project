@@ -120,11 +120,14 @@ func run() -> void:
 	main.try_return_to_region(Vector2.ZERO)
 	await shot("realm_map")
 	var state: Dictionary = bytes_to_var(var_to_bytes(GameState.capture(main)))
-	var held: Array = main.cities.filter(func(city: City) -> bool: return city.is_player_city()).map(func(city: City) -> String: return Realm.describe_town(city))
+	var held: Array = main.cities.filter(func(city: City) -> bool: return city.is_player_city()).map(tell)
 	check(GameState.restore(main, state) == "", "a realm of two loads")
-	check(held == main.cities.filter(func(city: City) -> bool: return city.is_player_city()).map(func(city: City) -> String: return Realm.describe_town(city)), "as it was saved: %s" % [held])
+	check(held == main.cities.filter(func(city: City) -> bool: return city.is_player_city()).map(tell), "as it was saved: %s" % [held])
 	main.regional_terrain.wait_for_tasks()
 	quit(1 if failed else 0)
+
+func tell(city: City) -> String:
+	return "%s, %d people, %s, %s" % [city.name, city.get_total_population(), Realm.describe_bond(city), Realm.describe_reach(city)]
 
 func page(file_name: String, tab: String) -> void:
 	main.show_sidebar_tab(tab)

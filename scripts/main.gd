@@ -584,6 +584,7 @@ func _ensure_world_map_view() -> void:
 	world_map_view.region_entry_requested.connect(on_world_region_entry_requested)
 	world_map_view.zoom_in_past_max.connect(on_world_zoom_in_past_max)
 	world_map_view.return_requested.connect(close_world_map)
+	world_map_view.visit_requested.connect(visit_town)
 	world_map_view.menu_requested.connect(menu_requested.emit)
 	# Ready the regional terrain in the background, so zooming into the world never waits for it.
 	terrain_being_built = null
@@ -1577,18 +1578,59 @@ func found_daughter_town() -> bool:
 	queue_redraw()
 	return true
 
+# The ground a town of the wide world stands on, for TakenTown.
+func make_far_site(settlement: WorldMapData.Settlement) -> Dictionary:
+	var site: Vector2i = regional_terrain.settlement_tile(settlement)
+	var land: Array = regional_terrain.extract_window(site - Vector2i.ONE * CITY_RESOURCE_RANGE, Vector2i.ONE * (CITY_RESOURCE_RANGE * 2 + 1))
+	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2.ONE * CITY_RESOURCE_RANGE, land, CITY_RESOURCE_RANGE)
+	profile.climate = regional_terrain.climate_at(site)
+	return {"map": make_town_map(global_to_local_tile(site), profile), "profile": profile, "global": site}
+
+func get_far_past(id: int) -> Array:
+	var state: Dictionary = world_map_data.get_meta(WorldTowns.SHOWN, {})
+	var town: Dictionary = (state.get("towns", {}) as Dictionary).get(id, {})
+	return TownScars.from_log(state.get("town_log", []), id, world_calendar.get_elapsed_years(), float(town.get("people", 1.0)))
+
+# Looks round a town the player doesn't rule (TownVisit). Nothing in the game changes by it; time waits meanwhile.
+func visit_town(id: int) -> void:
+	var settlement: WorldMapData.Settlement = world_map_data.get_settlement(id)
+	var state: Dictionary = world_map_data.get_meta(WorldTowns.SHOWN, {})
+	var there: Dictionary = (state.get("towns", {}) as Dictionary).get(id, {})
+	if settlement == null or not has_player_city() or not is_continuous_region_map() or there.is_empty() or int(there.get("empty", -1)) >= 0 or town_visit != null:
+		return
+	var place: Dictionary = TakenTown.describe_place(world_map_data, there, id, TakenTown.PEACEFUL).merged({"past": get_far_past(id)})
+	# The same town each time it is looked at, whatever the year.
+	var town: City = TakenTown.raise(get_player_towns()[0], place, Vector2(global_to_local_tile(regional_terrain.settlement_tile(settlement))), hash([world_map_data.world_seed, id, "visited"]), make_far_site(settlement))
+	town_visit = TownVisit.new()
+	add_child(town_visit)
+	town_visit.open(town, world_map_data, settlement, make_land_beside_town)
+	town_visit.closed.connect(func() -> void:
+		town_visit.queue_free()
+		town_visit = null
+		simulation_clock.is_paused = paused_before_visit
+		world_map_view.set_active(current_view == VIEW_WORLD))
+	paused_before_visit = simulation_clock.is_paused
+	simulation_clock.pause()
+	world_map_view.set_active(false)
+
+# Before a save, so that a game closed while looking round a town isn't saved as one the player had stopped.
+func close_visit() -> void:
+	if town_visit != null:
+		town_visit.closed.emit()
+
+var town_visit: TownVisit = null
+var paused_before_visit: bool = true
+
 # A town on the nation's land becomes one the player lives in (TakenTown), wherever in the world it stands.
 func take_town(id: int) -> void:
 	var seat: City = cities[selected_city_index]
 	var settlement: WorldMapData.Settlement = world_map_data.get_settlement(id)
 	if not is_continuous_region_map() or settlement == null or TakenTown.get_why_not(seat, id, get_town_places().size()) != "":
 		return
-	var site: Vector2i = regional_terrain.settlement_tile(settlement)
-	var tile: Vector2i = global_to_local_tile(site)
-	var land: Array = regional_terrain.extract_window(site - Vector2i.ONE * CITY_RESOURCE_RANGE, Vector2i.ONE * (CITY_RESOURCE_RANGE * 2 + 1))
-	var profile: SettlementSiteProfile = SettlementSiteProfile.analyze(Vector2.ONE * CITY_RESOURCE_RANGE, land, CITY_RESOURCE_RANGE)
-	profile.climate = regional_terrain.climate_at(site)
-	var town: City = TakenTown.make(seat, TakenTown.get_place(seat, id), Vector2(tile), hash([world_map_data.world_seed, id, world_calendar.get_elapsed_years(), "taken"]), {"map": make_town_map(tile, profile), "profile": profile, "global": site}, world_calendar.get_elapsed_years())
+	var ground: Dictionary = make_far_site(settlement)
+	var site: Vector2i = ground["global"]
+	var place: Dictionary = TakenTown.get_place(seat, id).merged({"past": get_far_past(id)})
+	var town: City = TakenTown.make(seat, place, Vector2(global_to_local_tile(site)), hash([world_map_data.world_seed, id, world_calendar.get_elapsed_years(), "taken"]), ground, world_calendar.get_elapsed_years())
 	NationCoin.change_nation(town, world_map_data, world_map_data.get_kingdom(int(seat.nation["id"])), regional_terrain.tile_center_to_world(site))
 	Perils.read_land(town, world_map_data, regional_terrain.tile_center_to_world(site), world_calendar.get_elapsed_years() + 3)
 	town.trade.partner_name = seat.name
@@ -3065,8 +3107,9 @@ func draw_inspector_panel():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", x, y + 4.0, width, {"action": "keep_settlers_home"}, UiKit.QUIET)
 	# What is under the pointer comes last, so that nothing above it moves away from a hand on its way there.
 	if not has_pending_founding_tile():
-		UiKit.draw_rule(self, x, y, width)
-		y += 24.0
+		if is_choosing_site() or not pending_settlers.is_empty():
+			UiKit.draw_rule(self, x, y, width)
+			y += 24.0
 		y = draw_region_section_title(font, "Under the pointer", x, y)
 		if is_known_land(hovered_tile):
 			y = draw_region_hover_summary(font, font_size, x, y, width)

@@ -59,12 +59,12 @@ static func get_voices(city: City, ids: Array) -> Dictionary:
 			spoken[(voices[id] as Household).id] = true
 	return voices
 
-static func get_names(city: City, id: String, against: bool, most: int = 3) -> String:
+static func get_names(city: City, id: String, against: bool, most: int = 3, short: bool = false) -> String:
 	var names: Array[String] = []
 	for household: Household in city.households:
 		var feeling: float = TownCharter.get_feeling(household, id)
 		if (feeling < 0.0) if against else (feeling > 0.0):
-			names.append(FamilyNames.get_full(city, household))
+			names.append("the %ss" % FamilyNames.get_lineage(city, household) if short else FamilyNames.get_full(city, household))
 	var shown: String = ", ".join(names.slice(0, most))
 	return shown if names.size() <= most else "%s and %d more" % [shown, names.size() - most]
 
@@ -128,9 +128,9 @@ func draw_promise(canvas: CanvasItem, city: City, id: String, voice: Household, 
 		var line: Dictionary = TownCharter.get_aim(city, id)
 		var now: Dictionary = TownCharter.read(city, id)
 		y = UiKit.write(canvas, UiKit.body_font(), "So far this year: %s." % now["now"], x, y, room, 13, UiKit.INK, 17.0)
-		var soon: bool = TownCharter.is_too_soon(city, id)
-		var state: String = "holding" if bool(now["kept"]) else "settled in spring" if soon else "slipping"
-		canvas.draw_string(UiKit.title_font(), Vector2(right + 6.0, card.position.y + 24.0), state.capitalize() if state != "settled in spring" else "In spring", HORIZONTAL_ALIGNMENT_LEFT, 116.0, 16, VisualStyle.COLOR_POSITIVE if bool(now["kept"]) else UiKit.INK_SOFT if soon else VisualStyle.COLOR_WARNING)
+		var state: String = TownCharter.get_state(city, id)
+		var soon: bool = state == TownCharter.WAITING
+		canvas.draw_string(UiKit.title_font(), Vector2(right + 6.0, card.position.y + 24.0), state.capitalize() if not soon else "In spring", HORIZONTAL_ALIGNMENT_LEFT, 116.0, 16, VisualStyle.COLOR_POSITIVE if bool(now["kept"]) else UiKit.INK_SOFT if soon else VisualStyle.COLOR_WARNING)
 		var past: String = "kept %d running" % int(line["kept"]) if int(line["kept"]) > 0 else "broken %d running" % int(line["broken"]) if int(line["broken"]) > 0 else "first year"
 		canvas.draw_string(UiKit.body_font(), Vector2(right + 6.0, card.position.y + 42.0), past, HORIZONTAL_ALIGNMENT_LEFT, 116.0, 13, UiKit.INK_SOFT)
 	# A mark for each family: full for it, hollow for those who don't mind, crossed against.
@@ -151,9 +151,15 @@ func draw_promise(canvas: CanvasItem, city: City, id: String, voice: Household, 
 			canvas.draw_arc(at, 4.5, 0.0, TAU, 20, UiKit.INK_SOFT, 1.0, true)
 		mark_x += 15.0
 	var who: String = TownCharter.describe_support(city, id) + "." + (" Against: %s." % get_names(city, id, true, 2) if against > 0 else "")
-	canvas.draw_string(UiKit.body_font(), Vector2(mark_x + 4.0, y + 13.0), who, HORIZONTAL_ALIGNMENT_LEFT, right - mark_x - 4.0, 13, UiKit.INK_SOFT)
-	if y + 34.0 <= card.end.y:
-		canvas.draw_string(UiKit.body_font(), Vector2(x, y + 30.0), asks, HORIZONTAL_ALIGNMENT_LEFT, room, 13, UiKit.INK_SOFT)
+	# Two lines at most: the full names, else the houses' names, else how many.
+	var beside: float = right - mark_x - 4.0
+	for shorter: String in ([" Against: %s." % get_names(city, id, true, 2, true), ""] if against > 0 else []):
+		if UiKit.height_of(UiKit.body_font(), who, beside, 13, 16.0) <= 32.0:
+			break
+		who = TownCharter.describe_support(city, id) + "." + shorter
+	y = UiKit.write(canvas, UiKit.body_font(), who, mark_x + 4.0, y, beside, 13, UiKit.INK_SOFT, 16.0)
+	if y + 18.0 <= card.end.y:
+		canvas.draw_string(UiKit.body_font(), Vector2(x, y + 13.0), asks, HORIZONTAL_ALIGNMENT_LEFT, room, 13, UiKit.INK_SOFT)
 	if not sworn:
 		var box: Rect2 = Rect2(card.end.x - 42.0, card.get_center().y - 14.0, 28.0, 28.0)
 		canvas.draw_rect(box, UiKit.GREEN if chosen else UiKit.PAPER)
@@ -209,7 +215,7 @@ func draw_review(canvas: CanvasItem, city: City, _ids: Array, sheet: Rect2, swor
 	button(canvas, "Seal the charter" if ready else "Choose %d more" % (EconomyBalance.CHARTER_LEAST - aims.size()), Rect2(x, sheet.end.y - 62.0, width, 44.0), {"action": "charter", "do": "swear"}, UiKit.PRIMARY, {"enabled": ready, "size": 18})
 
 # Red wax with the town's house pressed into it.
-func draw_seal(canvas: CanvasItem, at: Vector2, radius: float) -> void:
+static func draw_seal(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 	var edge: PackedVector2Array = []
 	for step: int in range(48):
 		var angle: float = TAU * step / 48.0

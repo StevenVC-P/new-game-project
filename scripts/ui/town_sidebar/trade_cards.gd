@@ -8,7 +8,8 @@ extends RefCounted
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 
 static func build(context: Dictionary) -> Array:
-	return [SidebarPurpose.get_block(context["city"], "trade")] + get_blocks(context["city"])
+	var sells: Dictionary = TownExports.get_card(context["city"])
+	return [SidebarPurpose.get_block(context["city"], "trade")] + ([] if sells.is_empty() else [sells]) + get_blocks(context["city"])
 
 static func get_blocks(city: City) -> Array:
 	if not NationCoin.is_on(city):
@@ -128,6 +129,9 @@ static func get_offer_card(city: City, offer: Dictionary) -> Dictionary:
 		"They ask for %s (the community holds %d)." % [NationTrade.name_amount(city, offer["give"], int(offer["give_amount"])), held],
 		"They give %s." % NationTrade.name_amount(city, offer["get"], int(offer["get_amount"])),
 	]
+	var feeling: String = PeopleWants.describe(city, town, offer["give"])
+	if feeling != "":
+		lines.append(feeling)
 	var wake: String = TradeWake.foretell(city, town, offer["give"], int(offer["give_amount"]))
 	if wake != "":
 		lines.append(wake)
@@ -149,26 +153,29 @@ static func get_draft_card(city: City) -> Dictionary:
 	var town: Dictionary = NationTrade.get_towns(city)[int(draft["town"])]
 	var refusal: String = NationTrade.get_refusal(city)
 	var lines: Array = [
-		"To %s, %d days away." % [town["name"], NationTrade.get_days(city, town)],
-		"Give %s (the community holds %d)." % [NationTrade.name_amount(city, draft["give"], int(draft["give_amount"])), TownLedger.get_community(city, draft["give"])],
-		"Ask %s." % NationTrade.name_amount(city, draft["get"], int(draft["get_amount"])),
+		"%s away. The community holds %s." % [TownPetitions.plural(NationTrade.get_days(city, town), "day", "days"), NationTrade.name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))],
 		"They would take it." if refusal == "" else refusal,
 	]
+	for line: String in [PeopleWants.describe(city, town, draft["give"]), PeopleWants.describe_best(city, draft["give"])]:
+		if line != "":
+			lines.append(line)
 	var wake: String = TradeWake.foretell(city, town, draft["give"], int(draft["give_amount"]))
 	if wake != "":
 		lines.append(wake)
-	return {"kind": "card", "title": "Propose a trade", "tone": SP.TONE_GOOD if refusal == "" else SP.TONE_CAUTION, "lines": lines, "muted": [get_worth_line(city, draft)] + (["No road or river out: every journey takes twice as long."] if city.trade.get_link() == TownTrade.LINK_NONE else []), "columns": 2, "buttons": [
-		step("Last town", "town", -1), step("Next town", "town", 1),
-		step("Give: last good", "give", -1), step("Give: next good", "give", 1),
-		step("Give less", "give_amount", -1), step("Give more", "give_amount", 1),
-		step("Ask: last good", "get", -1), step("Ask: next good", "get", 1),
-		step("Ask less", "get_amount", -1), step("Ask more", "get_amount", 1),
-		step("Ask the most", "fair", 0),
+	return {"kind": "card", "title": "Propose a trade", "tone": SP.TONE_GOOD if refusal == "" else SP.TONE_CAUTION, "lines": lines, "muted": [get_worth_line(city, draft)] + (["No road or river out: every journey takes twice as long."] if city.trade.get_link() == TownTrade.LINK_NONE else []), "columns": 2, "steppers": [
+		stepper("With", str(town["name"]), "town", true),
+		stepper("Give", NationTrade.name_good(city, draft["give"]), "give", true), stepper("How much", str(int(draft["give_amount"])), "give_amount"),
+		stepper("Ask for", NationTrade.name_good(city, draft["get"]), "get", true), stepper("How much", str(int(draft["get_amount"])), "get_amount"),
+	], "buttons": [
+		{"text": "Ask the most they would give", "action": step("fair", 0)},
 		{"text": "Send the cart", "enabled": refusal == "", "action": {"action": "nation_trade", "do": "send"}},
 	]}
 
-static func step(text: String, part: String, steps: int) -> Dictionary:
-	return {"text": text, "action": {"action": "nation_trade", "do": "draft", "part": part, "steps": steps}}
+static func step(part: String, steps: int) -> Dictionary:
+	return {"action": "nation_trade", "do": "draft", "part": part, "steps": steps}
+
+static func stepper(label: String, value: String, part: String, choice: bool = false) -> Dictionary:
+	return {"label": label, "value": value, "choice": choice, "less": step(part, -1), "more": step(part, 1)}
 
 static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 	var by_lean: Dictionary = {NationTrade.PLENTY: [], NationTrade.SCARCE: []}
@@ -186,7 +193,7 @@ static func get_town_card(city: City, town: Dictionary) -> Dictionary:
 	return {"kind": "card", "title": str(town["name"]), "tag": "%d days" % NationTrade.get_days(city, town), "lines": lines + [
 		"Plenty of: " + (", ".join(by_lean[NationTrade.PLENTY]) if not (by_lean[NationTrade.PLENTY] as Array).is_empty() else "nothing much"),
 		"Short of: " + (", ".join(by_lean[NationTrade.SCARCE]) if not (by_lean[NationTrade.SCARCE] as Array).is_empty() else "nothing much"),
-	] + FarLand.get_lines(town.get("far", {})) + TradeWake.get_lines(city, town)}
+	] + PeopleWants.get_lines(city, town) + FarLand.get_lines(town.get("far", {})) + TradeWake.get_lines(city, town)}
 
 # --- Raising goods ------------------------------------------------------------------------------------
 

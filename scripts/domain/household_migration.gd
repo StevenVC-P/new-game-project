@@ -113,6 +113,8 @@ static func turn_town(city: City) -> Array:
 		TownTenure.advance_month.bind(city),
 		# What the month was lived by, before its hungry days are cleared.
 		LivedBy.advance_month.bind(city),
+		TownLife.advance_month.bind(city),
+		TownExports.advance_month.bind(city),
 		LandWays.advance_month.bind(city),
 		LandCompanies.advance_month.bind(city),
 		TownMonuments.advance_month.bind(city),
@@ -171,7 +173,8 @@ static func get_monthly_hardship_points(city, household: Household) -> int:
 		points += CultureEffectsScript.get_crowding_hardship_points(household.values)
 	if household.rough_housing_months > EconomyBalanceScript.ROUGH_HOUSING_GRACE_MONTHS:
 		points += CultureEffectsScript.get_crowding_hardship_points(household.values)
-	return points
+	# What life is like here otherwise makes a hard month harder to bear, or easier (TownLife).
+	return points if points <= 0 else maxi(1, points + TownLife.get_strain(city, household))
 
 # Days this month the family went short: its own with household larders (HouseholdEconomy), else
 # the town's.
@@ -226,13 +229,16 @@ static func resolve_departure(city, city_index: int) -> void:
 	# Or one that has taken what the land had and goes to look for more (LandWays).
 	if leaving == null:
 		leaving = LandWays.get_mover(city)
+	# Or one that has found life here hard for too long, fed or not (TownLife).
+	if leaving == null:
+		leaving = TownLife.get_leaver(city)
 	if leaving == null:
 		return
 
 	city.log_household_lifecycle_event(city_index, leaving.id, "HouseholdDeparted", "hardship=" + str(leaving.hardship_points) + " threshold=" + str(get_departure_threshold(leaving)))
 	Partings.note_departure(city, leaving)
 	release_departing_household_work(city, leaving, city_index)
-	city.households.erase(leaving)
+	city.let_go_of(leaving)
 	city.resources["departed_households"] = int(city.resources["departed_households"]) + 1
 	city.resources["regional_migrant_families"] = min(POOL_MAX_FAMILIES, int(city.resources["regional_migrant_families"]) + 1)
 	city.update_shelter_counts()
@@ -409,7 +415,7 @@ static func resolve_arrival(city, city_index: int, month_index: int, more: int =
 	var undone: Dictionary = TradeWake.take_next(city)
 	var source: Dictionary = WorldTowns.choose_source(city, month_index + more * 1000) if undone.is_empty() else TradeWake.get_source(undone)
 	var caller: Household = WordHome.choose_caller(city, month_index, more) if undone.is_empty() else null
-	household.set_values(CultureValuesScript.inherit_profile([] if caller == null else [caller.values], rng, LivedBy.lean(city, TownHalls.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city)))))))
+	household.set_values(CultureValuesScript.inherit_profile([] if caller == null else [caller.values], rng, LivedBy.lean(city, TownHalls.lean(city, TownLife.lean(city, WayOfLife.get_drawn(city, source.get("counts", get_regional_value_counts(city))))))))
 	WorldTowns.remember_origin(city, household, source)
 	household.family_trade = get_family_trade_for_calling(household.values)
 	household.move_to_house(house_id)

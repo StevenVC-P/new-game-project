@@ -310,7 +310,8 @@ void fragment() {
 	// apart, so the mask is sampled at twice the tile resolution (cell k sits at k / 2 tiles). A
 	// path cell is 1.0 and a trail 0.5, so a trail never reaches the bare-earth band. Feet have worn the
 	// earth a little below the grass: its northwest edge is in shade and its southeast edge catches the light.
-	float trodden = smooth_mask_sized(path_mask, q * 2.0 + 0.5, path_cells).r;
+	vec2 walked = smooth_mask_sized(path_mask, q * 2.0 + 0.5, path_cells).rg;
+	float trodden = walked.r;
 	float ragged = (fbm(p + vec2(57.0, 29.0), 0.55, 3) - 0.5) * 0.16;
 	float gravel = pebbles(p, 0.34, 0.30);
 	float near_by = smoothstep(1.3, 2.4, zoom);
@@ -336,6 +337,19 @@ void fragment() {
 		// The edge the feet have cut, a broken line of the pen.
 		float broken = smoothstep(0.40, 0.52, fbm(p + vec2(23.0, 87.0), 0.9, 2));
 		land = mix(land, INK, pen_line(trodden + ragged, 0.40, 0.07 * zoom) * 0.34 * broken * flattened);
+		// Streets a city has laid with stone (QuarterPlan.pave): setts in courses, each its own grey, seen from close by;
+		// from far off a pale even way.
+		float laid = smoothstep(0.34, 0.50, walked.g + ragged * 0.5);
+		if (laid > 0.0) {
+			vec2 sett = p * vec2(5.0, 6.5) + vec2(0.0, 0.25 * sin(p.x * 2.1));
+			sett.x += 0.5 * mod(floor(sett.y), 2.0);
+			vec2 within = abs(fract(sett) - 0.5);
+			float own = fract(sin(dot(floor(sett), vec2(12.9898, 78.233))) * 43758.5453);
+			vec3 stone = vec3(0.64, 0.61, 0.54) * (0.90 + 0.16 * mix(0.5, own, near_by) + 0.08 * (fine - 0.5));
+			stone *= 1.0 - 0.30 * near_by * smoothstep(0.38, 0.47, max(within.x, within.y));
+			stone = mix(stone, vec3(0.80, 0.81, 0.82), snow * 0.4);
+			land = mix(land, stone, laid);
+		}
 	}
 
 	// Road ground: grass trampled short and patchy, with a cart track down its middle (TownRoadTracks): two ruts

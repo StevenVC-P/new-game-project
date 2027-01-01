@@ -152,10 +152,9 @@ static func get_axis(household: Household, axis: String) -> int:
 
 # 0 not held, 1 mild, 2 strong, 3 defining. A catalog value held without a strength is mild.
 static func get_strength(household: Household, value_id: String) -> int:
-	if value_id == "":
-		return 0
-	if household.value_strengths.has(value_id):
-		return int(household.value_strengths[value_id])
+	var strength: Variant = household.value_strengths.get(value_id) if value_id != "" else 0
+	if strength != null:
+		return int(strength)
 	return 1 if CultureValues.has_value(household.values, value_id) else 0
 
 # The value a household cannot hold alongside this one ("" if none): a conduct opposite, or the other
@@ -167,6 +166,11 @@ static func get_opposite(value_id: String) -> String:
 		if group.size() == 2 and group.has(value_id):
 			return str(group[1] if group[0] == value_id else group[0])
 	return ""
+
+# Whether a family lives by a value today. One that life has worn down to nothing can stay in its profile until another
+# takes its place (settle_profile), and is then neither held nor counted.
+static func still_holds(household: Household, value_id: String) -> bool:
+	return MIGRATED_VALUES.has(value_id) or get_strength(household, value_id) > 0
 
 static func set_strength(household: Household, value_id: String, strength: int) -> void:
 	household.value_strengths[value_id] = clampi(strength, 0, 3)

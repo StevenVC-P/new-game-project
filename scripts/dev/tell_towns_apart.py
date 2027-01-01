@@ -119,13 +119,13 @@ def main():
     if pairs["land and company"] and pairs["view"]:
         print(f"   line 13, the view at least as far as the land: {verdict(middle(pairs['view']) >= middle(pairs['land and company']))}")
 
-    print("\nWhere each view thrives (alive, hunger under 3%, a quarter more people than the same town left alone):")
+    print("\nWhere each view thrives (alive, hunger under 3%, a quarter more people than the same town left alone, and life there not harsh):")
     best, thriving = Counter(), 0
     for seed in {r["seed"] for r in plain}:
         best[max((r for r in plain if r["seed"] == seed), key=lambda r: r["people"])["view"]] += 1
     for view in views:
         mine = [r for r in plain if r["view"] == view]
-        good = [r for r in mine if r["town"]["alive"] and r["hungry"] < 3.0 and r["people"] >= 1.25 * alone.get(r["seed"], {"people": 0})["people"]]
+        good = [r for r in mine if r["town"]["alive"] and r["hungry"] < 3.0 and not r["town"].get("harsh", False) and r["people"] >= 1.25 * alone.get(r["seed"], {"people": 0})["people"]]
         thriving += bool(good)
         print(f"   {view:15} thrives in {len(good):2} of {len(mine)}, dead {sum(not r['town']['alive'] for r in mine)}, people {middle([r['people'] for r in mine])}, hunger {middle([r['hungry'] for r in mine])}%, the biggest in {best[view]}")
     print(f"   {thriving} of {len(views)} thrive somewhere (mark: 7) {verdict(thriving >= 7)}; none is the biggest everywhere {verdict(max(best.values()) < len({r['seed'] for r in plain}))}")

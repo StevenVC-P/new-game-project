@@ -75,6 +75,72 @@ In three trading towns of six years (worlds 201, 242, 286, used before) every on
 
 **Where it is in the code.** `TradeWake`. Other towns' years are worked out again from the world's seed and a record of what the player's towns did (`WorldWars.replay`, `TownFront`'s facts), and never saved, so trade enters as a fact. A save from before has none and keeps its past.
 
+### As built (FW2, 2027-01-01, `feature/what-life-is-like`)
+
+- **Five questions, answered family by family:** is their work their own, can they speak against who leads, what becomes of their children, who looks after them in a bad year, what is it like to be different. An answer adds up what the town's rules, goods and past did to that family, and names the one thing that weighs most. Nothing counts for or against a town because of what its people believe; only what follows from it does, such as whether most keep to their own.
+- **The report** is one card on the Community page: what is hardest and for whom, what is best and for whom, and all five questions behind a button, families grouped by answer. There is no total on it.
+- **Families act on it, each by what it cares for.** One that finds life hard here stands hardship worse, and after a year and a half of it goes, fed or not (one a year at most). It says what it left over. Those who care for what is good here come more often. What is told elsewhere goes into the town's name.
+- **Other towns** are answered on the world map in two lines, one for their own people and one for a stranger, from the record of their years.
+- **A harsh town can't pass as thriving:** `TownLife.is_harsh` holds where a third of the families find life hard, or one question is answered badly for the town as a whole. The town portrait and `tell_towns_apart.py` no longer count such a town as thriving.
+
+**The check, marks written before it ran.** Worlds 536 to 543, none used before, eight years each on the road of culture, three ways: a player of the middle view who leads fairly, the same one ruling graspingly (all work into the common store, little let out, levies, every demand refused), and the grasping one with `town_life` off.
+1. In at least 6 of the 8 worlds the fairly led town reads better than the grasping one on at least three of the five questions.
+2. At least half of the grasping towns are harsh, and at most one of the fairly led.
+3. People move by it: the grasping towns lose more families with `town_life` on than off, over all eight worlds.
+4. It doesn't decide towns by itself: the grasping towns' people, all eight together, stay within a fifth of what they are with it off.
+
+**What came of the first check** (worlds 536 to 543): three of the eight fairly led towns read as harsh, all of them towns that held everything in common and gave all of it out. The report counted what the town took and not what came back. Now what an open store gives back isn't counted as lost, and a shut one is. That change was made after seeing those worlds, so the check was run again on 562 to 569 with the same marks.
+
+**What came of the second** (worlds 562 to 569, 24 games): two marks held and two were missed.
+
+| Mark | Result |
+|---|---|
+| The fair town reads better on three questions of five, in six worlds of eight | Held: in all eight |
+| At least half the grasping towns read harsh, and at most one fair one | **Half missed.** All eight grasping towns do, but so do two fair ones (562 and 564): fed and hopeful, and closed to anyone of other ways |
+| Grasping towns lose more families with the rule on | Held: in all eight |
+| And they still keep their people within a fifth of what they have without it | **Missed:** 195 people against 293 over the eight towns, a third fewer |
+
+Nothing was changed after this. A closed town that reads as hard on outsiders is the report doing its work. The third is the price of ruling graspingly: families give a year and a half's warning by name and with their reason, and then go. Whether that is too dear is for play to say; `LIFE_LEAVES_MONTHS` and `LIFE_LEAVES_FROM` set it. Fairly led towns weren't played with the rule off, so what it costs them isn't known.
+
+**Where it is in the code.** `TownLife`, a part of the whole world (`town_life`), so a town saved before keeps its rules. Its numbers are `LIFE_*` in `EconomyBalance`, set by judgment.
+
+### As built (FW3, 2027-01-01, `feature/places-keep-their-scars`)
+
+- **The player can look round a town they don't rule.** Pick it out on the world map and press "Look round". It stands on its own land with its own people in it, the same each time, and a sheet beside it says what is seen there and what is known of it. Time waits. Nothing is ordered there, and nothing in the game changes by it.
+- **What befell it shows.** After a sack: a swath of black shells in the first years, then hearthstones in the grass and houses in new timber, and after some thirteen years nothing but the burial ground, which shows for thirty. After hungry years: doors nailed shut and fields gone to weed, for six. After fever: fewer doors, and the graves. A town that has grown by half has new houses at its edge for four years.
+- **A town taken into the player's hands keeps its scars** and mends under them at the same pace.
+- How much burns goes by how many died, and what burned lies together on one side.
+
+**Where it is in the code.** `TownScars` reads the world's own log (`WorldTowns`) and works out the look; `QuarterPlan` and `ScarPainter` draw it; `TownVisit` is the screen, opened by `main.visit_town`, which builds the town with `TakenTown.raise`. Scars are for looks only.
+
+**Left out:** the player's own town, when it is raided, shows the fire and not the years after it; and a neighbour the player's trade made rich shows it only once it has grown by half.
+- **Looked at** (one world: two villages of 900 people and two towns of about 10,000): left in peace, sacked one, five and ten years ago, and hungry a year ago each look different, by the judgment of the one who built it. A reader who hasn't seen the game is still to try (the milestone's own test). Five and ten years look alike, bar which side of the town burnt.
+
+### As built (FW4, 2027-01-01, `feature/places-keep-their-scars`)
+
+- **The trade page says what the town sells:** last year's three best goods, each with its part of what was sold, the families that make it and why it is them. The reasons are ones the game already worked by: a way of the craft someone brought, a calling, a trade that suits their beliefs, or something the founders knew before they came.
+- **Other towns come to know it.** A good that leads two years running, with at least three tenths of all that is sold, goes into the town's story with the name of the family best at it.
+
+**Measured first** (2027-01-01, before anything was built): four sites, each settled by each of its world's three founding companies, seven years, the player answering by trade (worlds 302, 305, 308 and 310, used before). In 10 of the 12 pairs the same site ended with a different best-selling good, and two towns on one site had 45% of their sales in common. One Dissenters' town lived by tools where a broken guild's sold potash and timber. So nothing was added to push families apart: what was missing was the page saying why. It isn't shown how much of the difference is the founders' doing and how much is chance: one company settled twice, under two ways of planning, came out just as far apart.
+
+**Where it is in the code.** `TownExports`, a part of the whole world (`town_exports`). It watches what leaves the town (`City.record_flow`) and changes nothing.
+
+### As built (FW5, 2027-01-01, `feature/places-keep-their-scars`)
+
+- **What a town pays depends on what its people believe.** A devout town pays up to half as much again for candles and honey, a peaceable one little for weapons, and mail is worth most to those who wall themselves in. This comes on top of what its land gives it and lacks.
+- **The page gives the reason.** A town's card on the trade page says what its people are like, what they pay more for and what they give little for. An offer, and a trade the player proposes, say it of the good in hand, and the proposal names the known town where that good fetches the most food.
+- **It follows the people.** Each year a town's wants are read again from who lives there, so newcomers change what it asks for, and a mixed town feels less of everything.
+
+**How it is checked** (marks set before the first run, on worlds 556 to 561, five homes each, with the rule and without; `tests/people_wants_validation.gd -- --worlds=…`):
+
+1. The dearest known town pays at least half as much again as the cheapest for the same load, for the middle good, and more than without the rule.
+2. No one good is the best to sell in more than a third of towns.
+3. Nine towns in ten give the player a reason to read.
+
+**What came of it** (270 towns known from 30 homes): 2 and 3 hold, and half of 1. The commonest best-selling good leads in 9% of towns, where it led in 42% without the rule, and every town gives a reason to read. The dearest town pays 1.69 times the cheapest for the middle good, which is over the mark, but it did so without the rule too. So beliefs decide which town is the one to sell to, and the land still decides how much there is to gain. From one home a player trades with towns of three or four peoples.
+
+**Where it is in the code.** `PeopleWants`, a part of the whole world (`people_wants`); its table says what each value asks for. Its numbers are `WANTS_*` in `EconomyBalance`, set by judgment.
+
 ## Risks
 
 - **Old worlds must not change.** Anything a town's year reads that isn't in the seed or the facts breaks saved games. The save checker reads this before it merges.

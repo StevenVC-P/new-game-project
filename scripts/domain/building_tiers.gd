@@ -93,17 +93,24 @@ static func is_tier0(building_type: String) -> bool:
 
 # The tier 1 building a type behaves like (itself for anything that is not tier 0).
 static func get_base_type(building_type: String) -> String:
-	return str(TIER0_TO_TIER1.get(building_type, building_type))
+	return TIER0_TO_TIER1.get(building_type, building_type)
 
 static func get_upgrade_type(building_type: String) -> String:
 	return str(TIER0_TO_TIER1.get(building_type, ""))
 
 # The hand work a tier 1 type starts as ("" when it has none).
 static func get_hand_work_type(building_type: String) -> String:
-	for tier0: String in TIER0_TO_TIER1.keys():
-		if TIER0_TO_TIER1[tier0] == building_type:
-			return tier0
-	return ""
+	return _hand_work_of.get(building_type, "")
+
+# {tier 1 type: the hand work it starts as}, turned round once: a realm's towns ask half a million times a month.
+static var _hand_work_of: Dictionary = turn_round()
+
+static func turn_round() -> Dictionary:
+	var found: Dictionary = {}
+	for tier0: String in TIER0_TO_TIER1:
+		if not found.has(TIER0_TO_TIER1[tier0]):
+			found[TIER0_TO_TIER1[tier0]] = tier0
+	return found
 
 static func get_display_name(building_type: String) -> String:
 	return str(DISPLAY_NAMES.get(building_type, building_type.capitalize()))
