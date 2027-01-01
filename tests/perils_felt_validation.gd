@@ -256,6 +256,19 @@ func test_one_sky() -> void:
 	var late: Dictionary = NationCoin.describe(fresh.world_seed, fresh.kingdoms[0])
 	WorldWeather.give_harvests(fresh, late, 70)
 	_check((late["harvests"] as Array).size() == 120 and (late["harvests"] as Array).slice(0, 60) == nation["harvests"], "and a crown's harvests are the same when its land has changed hands")
+	# A nation the player founds: one sky for all its towns, and read on past the first years told.
+	var own: Dictionary = {"id": world.kingdoms.size(), "name": "Free Testland", "region": world.regions[3].id, "year": 4, "metal": NationCoin.METALS[0]}
+	OwnNation.add_kingdom(world, own)
+	var ruled: Array[City] = [make_town(), make_town()]
+	for index: int in range(2):
+		ruled[index].nation = NationCoin.describe(world.world_seed, world.get_kingdom(own["id"]))
+		ruled[index].resources["migration_month_index"] = 50
+		WorldWeather.follow_crowns({"city": ruled[index], "position": world.regions[5 + index].centroid}, world)
+	var early: Array = ruled[0].nation["harvests"]
+	_check(early.size() == 60 and ruled[1].nation["harvests"] == early, "two towns of one nation have the same harvests")
+	ruled[0].resources["migration_month_index"] = 12 * 70
+	WorldWeather.follow_crowns({"city": ruled[0], "position": world.regions[5].centroid}, world)
+	_check((ruled[0].nation["harvests"] as Array).size() == 120 and (ruled[0].nation["harvests"] as Array).slice(0, 60) == early, "and they go on past sixty years")
 	# A town taken far off lives on its own land, and goes on counting its seasons as before.
 	var taken: City = make_town()
 	pass_days(taken, 500)
@@ -273,3 +286,5 @@ func test_together() -> void:
 	var shock: Dictionary = TownShocks.get_shock(city)
 	var harmed: Array = city.buildings.filter(func(building: Building) -> bool: return building.maintenance_level < 100).map(func(building: Building) -> int: return building.id)
 	_check(not harmed.is_empty() and harmed.all(func(id: int) -> bool: return (shock["works"] as Array).has(id)) and shock["kind"] == RestlessGround.WAVE, "all that both broke is on one card: %s, %s" % [harmed, shock])
+	TownShocks.act(city, {"do": TownShocks.MEND})
+	_check(city.buildings.all(func(building: Building) -> bool: return building.maintenance_level == 100), "and mending makes all of it whole")

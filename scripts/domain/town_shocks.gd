@@ -46,10 +46,15 @@ static func strike(city: City, kind: String, felt: float, why: String) -> void:
 	var rng: RandomNumberGenerator = make_rng(city, kind, felt)
 	var shock: Dictionary = {"day": city.construction.day, "kind": kind, "felt": felt, "why": why, "works": [], "homes": 0, "hurt": 0, "lost": {}, "answer": ""}
 	var breaks: float = float(EconomyBalance.SHOCK_BREAKS.get(kind, 0.0)) * felt
+	# What the quake broke its wave can't break again the same day: mending gives back what was lost, once.
+	var before: Dictionary = get_shock(city)
+	var is_second: bool = not before.is_empty() and int(before["day"]) == city.construction.day and str(before["answer"]) == ""
 	for building: Building in city.buildings:
 		if rng.randf() >= breaks:
 			continue
 		if building.needs_maintenance():
+			if is_second and (before["works"] as Array).has(building.id):
+				continue
 			building.maintenance_level = maxi(0, building.maintenance_level - EconomyBalance.SHOCK_WEAR)
 			shock["works"].append(building.id)
 		elif building.is_house():
@@ -68,8 +73,7 @@ static func strike(city: City, kind: String, felt: float, why: String) -> void:
 	# A wood too small to burn is no news.
 	if kind == WILDFIRE and int(shock["burnt"]) == 0:
 		return
-	var before: Dictionary = get_shock(city)
-	if not before.is_empty() and int(before["day"]) == city.construction.day and str(before["answer"]) == "":
+	if is_second:
 		add_shock(before, shock)
 	elif can_be_mended(shock) or not can_answer(city):
 		city.perils["shock"] = shock
