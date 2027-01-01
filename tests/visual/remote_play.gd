@@ -25,6 +25,9 @@ const WAIT_MOST: float = 120.0
 const LOOKS_MOST: int = 8
 
 var folder: String = ""
+var window_size: Vector2i = Vector2i(1600, 900)
+# The command being carried out, for the judge.
+var doing: String = ""
 var app: Node = null
 var done: int = 0
 # What the player isn't shown, beside their folder rather than in it.
@@ -42,13 +45,12 @@ func _init() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var size: Vector2i = Vector2i(1600, 900)
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--folder="):
 			folder = argument.trim_prefix("--folder=")
 		elif argument.begins_with("--size="):
 			var sides: PackedStringArray = argument.trim_prefix("--size=").split("x")
-			size = Vector2i(int(sides[0]), int(sides[1]))
+			window_size = Vector2i(int(sides[0]), int(sides[1]))
 		elif argument.begins_with("--ask-every="):
 			ask_every = int(argument.trim_prefix("--ask-every="))
 		elif argument.begins_with("--quiz-seed="):
@@ -63,7 +65,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(judge_folder)
 	draw_gap()
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_size(window_size)
 	GameSettings.path = folder.path_join("settings.cfg")
 	app = AppScript.new()
 	app.store = SaveStore.new(folder.path_join("saves"))
@@ -78,6 +80,8 @@ func run() -> void:
 			continue
 		done = int(sent[0])
 		var command: String = sent[1].strip_edges()
+		doing = command
+		await keep_size()
 		if command == "quit":
 			if not question.is_empty():
 				close_question("", "", "left open")
@@ -281,9 +285,17 @@ func run_for(seconds: float) -> void:
 	while Time.get_ticks_msec() < until:
 		await process_frame
 
+# Windows changed the size of a window off screen in the middle of a session (2027-01-01), which changes the page a player
+# is learning to read.
+func keep_size() -> void:
+	if DisplayServer.window_get_size() != window_size:
+		DisplayServer.window_set_size(window_size)
+		await run_for(SETTLES)
+
 # What the game shows, once its answer has settled; then its time stands still until the next command.
 func shoot(number: int, wrong: String = "") -> void:
 	await run_for(SETTLES)
+	await keep_size()
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.part.png" % number))
 	Engine.time_scale = 0.0
@@ -302,7 +314,7 @@ func write_note(name: String, text: String) -> void:
 	note.close()
 
 func judge(note: String) -> void:
-	var line: Dictionary = {"number": done, "note": note}
+	var line: Dictionary = {"number": done, "command": doing, "note": note}
 	var game: Node = app.game if app != null and "game" in app else null
 	if game != null and is_instance_valid(game):
 		line["towns"] = game.cities.map(func(city: City) -> Dictionary: return {"name": city.name, "day": city.construction.day, "families": city.households.size(), "people": city.get_total_population(), "food": int(city.resources["food"]), "hungry": CommonCall.count_hungry(city)})
