@@ -28,6 +28,7 @@ Start with the first table. If two docs disagree, the higher table wins; within 
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where everything lives in the code |
 | [TESTING.md](TESTING.md) | Every test, measure and screenshot script |
 | [PLAYSTYLES.md](PLAYSTYLES.md) | The scripted players the measures use |
+| [STRANGERS_PLAY.md](STRANGERS_PLAY.md) | How to run an hour with someone who has never seen the game (FW6) |
 | [SAVED_GAMES.md](SAVED_GAMES.md) | What a save holds, and how not to break one |
 | [RESEARCH_QUESTIONS.md](RESEARCH_QUESTIONS.md) | Historical numbers the game still guesses |
 | [FAILED_EXPERIMENTS.md](FAILED_EXPERIMENTS.md) | What was tried and didn't work |

@@ -92,7 +92,7 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 
 1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`).
 2. **Hear how FW2 to FW5 play** before widening any of them.
-3. **FW6 and FW7:** strangers play, then the great city.
+3. **FW6 and FW7:** strangers play (only the owner can find the five; `docs/STRANGERS_PLAY.md` says how to run each hour), then the great city.
 4. **Kept for FW8,** because the rules will change before then:
    - *The ten-view measure* on unused worlds 421 to 430 (388 to 397 were used by `docs/BARGAINS.md` on 2026-12-31): `python scripts/dev/ten_views.py --trial` in a worktree nobody edits, about eight hours with four games at a time. It decides the four rules on trial (no worse than 10% fewer people; feuds in a quarter to six in ten games; one that measures as nothing is deleted) and lines 4 and 13. It was stopped after 14 games on 2026-12-28. In world 388 the commune's town died at year 8 and strong office's fell to 7 people, out of wood and tools after three years of bad weather, where the other views had 370 to 820: see whether the game had shown them why.
    - *Line 3's last check:* ten years, worlds 101 to 160, four players, marks in `docs/M1_BALANCE.md`, section 14. About seven hours.
