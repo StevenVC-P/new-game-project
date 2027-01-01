@@ -168,6 +168,11 @@ static func get_opposite(value_id: String) -> String:
 			return str(group[1] if group[0] == value_id else group[0])
 	return ""
 
+# Whether a family lives by a value today. One that life has worn down to nothing can stay in its profile until another
+# takes its place (settle_profile), and is then neither held nor counted.
+static func still_holds(household: Household, value_id: String) -> bool:
+	return MIGRATED_VALUES.has(value_id) or get_strength(household, value_id) > 0
+
 static func set_strength(household: Household, value_id: String, strength: int) -> void:
 	household.value_strengths[value_id] = clampi(strength, 0, 3)
 

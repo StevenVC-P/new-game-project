@@ -523,11 +523,16 @@ static func get_skill_lines(city: City, household: Household) -> Array:
 			lines.append("Its time (%s): %s" % [SidebarOverviewPage.days_ago(today - household.economy_note_day), household.economy_note])
 	return lines
 
+const BELIEFS_SHOWN: int = 3
+# More than are shown, since some may be ones the family has let go of.
+const BELIEFS_READ: int = 12
+
 static func get_belief_lines(city: City, household: Household) -> Array:
 	var lines: Array = []
 	var defining: Array[String] = []
-	for value_id: String in city.get_household_defining_values(household):
-		defining.append(CultureValues.get_display_name(value_id))
+	for value_id: String in city.get_household_defining_values(household, BELIEFS_READ):
+		if defining.size() < BELIEFS_SHOWN and HouseholdCharacter.still_holds(household, value_id):
+			defining.append(CultureValues.get_display_name(value_id))
 	if not defining.is_empty():
 		lines.append("Holds to: " + ", ".join(defining))
 	if city.influence.enabled:

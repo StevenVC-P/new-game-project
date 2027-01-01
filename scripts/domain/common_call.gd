@@ -327,5 +327,5 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		else:
 			lines.append(forecast)
 	buttons.append({"text": "Leave it to the families", "detail": "Costs nothing. Not raised again for %d days." % EconomyBalance.CALL_LEAVE_DAYS, "action": {"action": "common_call", "good": good, "how": LEAVE}})
-	cards.append({"title": {"wood": "The common store is out of wood; the families are not", "tools": "The common store is short of tools; the families are not", "food": "Some go hungry while others have food put by"}[good], "lines": lines, "buttons": buttons, "alert": good == "food"})
+	cards.append({"title": {"wood": "The common store is %s; the families are not" % ("out of wood" if TownLedger.get_community(city, "wood") <= 0 else "short of wood"), "tools": "The common store is short of tools; the families are not", "food": "Some go hungry while others have food put by"}[good], "lines": lines, "buttons": buttons, "alert": good == "food"})
 	return cards

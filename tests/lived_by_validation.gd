@@ -71,6 +71,7 @@ func test_good_years() -> bool:
 	_check(strength(city, "sharing") == 0, "two years teach no one yet")
 	live(city, 60)
 	_check(strength(city, "sharing") > 0, "seven good years do")
+	_check_page_agrees(city)
 	_check(str(city.households[0].value_change_notes).contains("good years under the law"), "and the family knows why: %s" % [city.households[0].value_change_notes])
 	return true
 
@@ -168,3 +169,15 @@ func test_saves_and_off() -> bool:
 	live(bare, 120)
 	_check(strength(bare, "sharing") == 0 and LivedBy.lean(bare, {"sharing": 1}) == {"sharing": 1}, "without the part nothing is taught")
 	return true
+
+# What a family has let go of is not among what its page says it holds to, though its profile keeps the last of a kind.
+func _check_page_agrees(city: City) -> void:
+	var family: Household = city.households[0]
+	var held: Dictionary = family.value_strengths.duplicate()
+	for value_id: String in city.get_household_defining_values(family, 12):
+		if HouseholdCharacter.MIGRATED_VALUES.has(value_id):
+			continue
+		HouseholdCharacter.set_strength(family, value_id, 0)
+		for line: String in SidebarFamiliesPage.get_belief_lines(city, family):
+			_check(not (line.begins_with("Holds to: ") and line.contains(CultureValues.get_display_name(value_id))), "%s is let go of, yet: %s" % [value_id, line])
+	family.value_strengths = held

@@ -20,20 +20,32 @@ const DRAWN_AS_WOMEN: Array[String] = [
 	"Clemence", "Rosamund", "Sunniva", "Beatrix", "Hester", "Edda", "Ysolt", "Orla", "Petra", "Elspeth", "Philippa", "Clara", "Matilda", "Agnes", "Nell", "Nesta",
 ]
 
+# Families are counted in groups this large, so that a city's ten-thousandth costs no more than its tenth.
+const COUNTED_TOGETHER: int = 24
+
 static func get_age(household: Household) -> String:
 	match household.lifecycle_stage:
 		"newlywed", "young_family": return YOUNG
 		"old_couple": return OLD
 	return MATURE
 
-static func get_face(head: String, household: Household) -> String:
-	var faces: Array = (WOMEN if DRAWN_AS_WOMEN.has(head.get_slice(" ", 0)) else MEN)[get_age(household)]
-	# Founders of the same age are usually numbered one or two apart; this keeps those apart.
-	var pick: int = posmod(household.id + household.id / 2, faces.size() * 2)
-	return faces[pick % faces.size()] + (MIRRORED if pick >= faces.size() else "")
+static func is_drawn_as_woman(head: String) -> bool:
+	return DRAWN_AS_WOMEN.has(head.get_slice(" ", 0))
+
+# head_of names the head of any home by its number (FamilyNames), so that this one's place among the women or the men can
+# be counted: neighbours in that count are dealt one engraving after the other, so founders of an age don't share one
+# while there are others. Counted from names alone, no family's face changes when another comes, ages or goes.
+static func get_face(head: String, household: Household, head_of: Callable) -> String:
+	var woman: bool = is_drawn_as_woman(head)
+	var faces: Array = (WOMEN if woman else MEN)[get_age(household)]
+	var place: int = 0
+	for id: int in range(household.id - posmod(household.id, COUNTED_TOGETHER), household.id):
+		if is_drawn_as_woman(head_of.call(id)) == woman:
+			place += 1
+	return faces[place % faces.size()] + (MIRRORED if (place / faces.size()) % 2 == 1 else "")
 
 static func get_town_face(city: City, household: Household) -> String:
-	return get_face(FamilyNames.get_head(city, household), household)
+	return get_face(FamilyNames.get_head(city, household), household, func(id: int) -> String: return FamilyNames.pick(FamilyNames.HEADS, city, id, "head"))
 
 # "Young family, 4 people".
 static func describe_home(household: Household) -> String:

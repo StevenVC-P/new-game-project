@@ -326,7 +326,7 @@ func lay_page(city: City, page_context: Dictionary, blocks: Array) -> void:
 	var laid: Dictionary = painter.layout(blocks, PADDING, HEADER_HEIGHT + 6.0, get_content_width(), expanded)
 	prims = laid["prims"]
 	content_height = float(laid["height"]) + 24.0
-	attention_count = SidebarDecisions.count(SidebarOverviewPage.keep_timely(city, page_context["attention"]))
+	attention_count = SidebarDecisions.count(SidebarOverviewPage.get_shown(city, page_context["attention"]))
 	dirty = false
 	built_day = city.construction.day
 	built_msec = Time.get_ticks_msec()

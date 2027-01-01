@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_the_card_says_so_and_says_it_louder()
 	test_every_answer_says_its_price()
 	test_questions_and_news_part_ways()
+	test_plain_asks_are_one_card()
 	test_cards_are_short()
 	print("decision_cards_validation: %s" % ("ok" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -124,6 +125,18 @@ func test_questions_and_news_part_ways() -> void:
 	_check(titles.call(SidebarDecisions.get_blocks(cards)) == ["A question", "Danger"], "what can be answered, and a danger to act on: %s" % str(titles.call(SidebarDecisions.get_blocks(cards))))
 	_check(titles.call(SidebarDecisions.get_news(cards)) == ["What happened", "Word", "Look"], "the rest is told apart: %s" % str(titles.call(SidebarDecisions.get_news(cards))))
 	_check(SidebarDecisions.get_news([ask_card] as Array[Dictionary]).is_empty(), "and nothing is said when nothing happened")
+
+func test_plain_asks_are_one_card() -> void:
+	var ask_for: Callable = func(title: String, good: String, priority: int) -> Dictionary: return {"kind": "card", "priority": priority, "tone": SP.TONE_CAUTION, "title": title, "lines": ["Few make it.", "More of why."], "buttons": [{"text": "Ask families for " + good, "detail": "Costs nothing.", "action": {"action": "make_appeal", "good": good}}]}
+	var choice: Dictionary = {"kind": "card", "priority": 70, "tone": SP.TONE_INFO, "title": "A real choice", "lines": [], "buttons": [{"text": "Yes", "action": {"action": "petition"}}]}
+	var hunger: Dictionary = ask_for.call("Hunger", "food", 100)
+	var cards: Array[Dictionary] = [hunger, ask_for.call("Tools are low", "tools", 75), choice, ask_for.call("No clothing", "clothing", 55), ask_for.call("Tools again", "tools", 52)]
+	var joined: Array[Dictionary] = SidebarDecisions.join_asks(cards)
+	_check(joined.map(func(card: Dictionary) -> String: return card["title"]) == ["Hunger", SidebarDecisions.ASKS_TITLE, "A real choice"], "three asks are one card where the first stood, and hunger stands alone: %s" % [joined])
+	_check((joined[1]["buttons"] as Array).size() == 2, "each good is asked for once")
+	_check(SidebarDecisions.count_words(SidebarDecisions.shape(joined[1])) <= SidebarDecisions.OPEN_WORDS, "and it can be read at a glance")
+	var one: Array[Dictionary] = [hunger, choice, ask_for.call("Tools are low", "tools", 75)]
+	_check(SidebarDecisions.join_asks(one) == one, "a single ask is left as it is")
 
 func test_cards_are_short() -> void:
 	var long: Dictionary = {"title": "A long matter", "lines": ["One two three four five six seven eight nine ten. " + "More words here. ".repeat(40), "Yes: it costs ten wood."], "buttons": [{"text": "Yes", "action": {"action": "petition"}}]}

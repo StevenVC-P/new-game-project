@@ -36,6 +36,40 @@ static func is_news(card: Dictionary) -> bool:
 static func count(cards: Array) -> int:
 	return cards.filter(func(card: Dictionary) -> bool: return not is_news(card) and int(card.get("priority", 0)) >= PRESSING).size()
 
+# A matter with one free answer, asking the families for some work, is a reminder and not a choice (docs/DECISION_CARDS.md,
+# fix 7). Two or more of them make one card that names each and asks for any; hunger and the like still stand alone.
+const ASKS: Array[String] = ["make_appeal", "ask_more"]
+const ASKS_TITLE: String = "Work the town is short of"
+
+static func is_plain_ask(card: Dictionary) -> bool:
+	var buttons: Array = card.get("buttons", [])
+	return is_question(card) and int(card.get("priority", 0)) < ALWAYS_OPEN and not card.has("household") and buttons.all(func(button: Dictionary) -> bool: return ASKS.has(str((button.get("action", {}) as Dictionary).get("action", ""))))
+
+static func join_asks(cards: Array[Dictionary]) -> Array[Dictionary]:
+	var asks: Array = cards.filter(is_plain_ask)
+	if asks.size() < 2:
+		return cards
+	# The first is the most pressing, and the card stands where it stood.
+	var joined: Dictionary = {"kind": "card", "priority": asks[0]["priority"], "tone": asks[0]["tone"], "title": ASKS_TITLE, "lines": [], "buttons": [], "columns": 2, "muted": ["Asking costs nothing. Each family decides for itself."]}
+	var asked: Array = []
+	var rest: Array = []
+	for card: Dictionary in asks:
+		joined["lines"].append(str(card["title"]) + ".")
+		for line: Variant in card.get("lines", []):
+			rest.append("%s: %s" % [card["title"], line] if line == card["lines"][0] else line)
+		for button: Dictionary in card["buttons"]:
+			if not asked.has(button["action"]["good"]):
+				asked.append(button["action"]["good"])
+				joined["buttons"].append({"text": button["text"], "action": button["action"]})
+	joined["lines"].append_array(rest)
+	var kept: Array[Dictionary] = []
+	for card: Dictionary in cards:
+		if card == asks[0]:
+			kept.append(joined)
+		elif not asks.has(card):
+			kept.append(card)
+	return kept
+
 static func get_blocks(cards: Array[Dictionary]) -> Array:
 	var blocks: Array = []
 	var waiting: Array = []
