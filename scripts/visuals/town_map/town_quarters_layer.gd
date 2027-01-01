@@ -19,7 +19,7 @@ const SLICES: int = QuarterPlan.CHUNK.x / SLICE
 # How long one frame may spend making land.
 const FRAME_MSEC: int = 5
 const NAME_SIZE: int = 15
-const WALKER_UNITS: Vector2 = Vector2(5.0, 6.6)
+const WALKER_UNITS: Vector2 = Vector2(5.4, 7.2)
 const COLOR_SOOT: Color = Color(0.13, 0.10, 0.08)
 const COLOR_ASH: Color = Color(0.34, 0.31, 0.28)
 const COLOR_SMOKE: Color = Color(0.42, 0.40, 0.38)
@@ -418,6 +418,7 @@ func bake_atlas() -> bool:
 		return true
 	if atlas_viewport == null:
 		atlas_viewport = SubViewport.new()
+		atlas_viewport.msaa_2d = Viewport.MSAA_4X
 		atlas_viewport.size = Vector2i(CELL_PX, CELL_PX) * ATLAS_SIDE
 		atlas_viewport.transparent_bg = true
 		atlas_viewport.disable_3d = true

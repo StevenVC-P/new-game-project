@@ -3,14 +3,20 @@ extends RefCounted
 
 # The people of the town map, drawn as its buildings are (TownInk): standing, seen from the south, lit from the northwest,
 # in an ink line with a shadow to the east. Who someone is shows in the figure: men, women, children and the old, the way they
-# are going, what they carry, the tool of their work, and a cloak in winter. The tunic keeps to the family's colour.
+# are going, what they carry, the tool of their work, and a fleece in winter. The tunic keeps to the family's colour. They are
+# stout, with large heads, hands and tools, to be read from far off: the owner's choice of six (docs/media/town/people_designs.png).
 #
 # A figure is a list of rounds and boxes, each with SIDES corners, all of them in one mesh.
 # Every look is worked out once and kept (`meshes`); drawing one again only moves it to its place.
 
 const SIDES: int = 8
 # A figure is laid out with its feet at 0 and its crown about 10 above them, then drawn at this size in map units.
-const SIZE: float = 0.47
+const SIZE: float = 0.50
+# How far the ink reaches round it, in the same measure.
+const PEN: float = 0.5
+# How much larger than the figure its head and its tools are laid out.
+const HEAD: float = 1.32
+const TOOL: float = 1.2
 
 const MAN: int = 0
 const WOMAN: int = 1
@@ -80,8 +86,6 @@ const SACKING: Color = Color(0.80, 0.72, 0.52)
 const INK: Color = Color(0.17, 0.12, 0.09, 1.0)
 const SHADE: float = 0.20
 
-# On trial: 0 for the figures in the game, 1 to 6 for the designs the owner is choosing from (TownFolkDesigns).
-static var design: int = 0
 static var meshes: Dictionary = {}
 static var corners: PackedInt32Array = PackedInt32Array()
 
@@ -90,6 +94,8 @@ var points: PackedVector2Array = PackedVector2Array()
 var colors: PackedColorArray = PackedColorArray()
 var inked: Array[PackedVector2Array] = []
 var lean: float = 0.0
+# Where the parts being added are put: a head or a tool is laid out at its own size (HEAD, TOOL).
+var place: Transform2D = Transform2D.IDENTITY
 
 # One number for everything about a look but the tunic.
 static func get_look(who: int, facing: int, step: int, gear: int, luck: int, winter: bool, working: bool, near: bool) -> int:
@@ -97,7 +103,7 @@ static func get_look(who: int, facing: int, step: int, gear: int, luck: int, win
 
 # The look's [points, colours], standing at the origin.
 static func get_figure(look: int, tunic: Color) -> Array:
-	return (TownFolkPainter.new() if design == 0 else load("res://scripts/visuals/town_map/town_folk_designs.gd").new()).make(look, tunic)
+	return TownFolkPainter.new().make(look, tunic)
 
 # The same as a mesh, made once and kept, so a walker costs a frame one short command: building the crowd's shape anew for every frame took
 # 1.2 ms for ninety people.
@@ -147,95 +153,92 @@ func make(look: int, tunic: Color) -> Array:
 	var side_on: bool = facing >= EAST
 	# Standing, one foot forward, standing, the other foot.
 	var swing: float = [0.0, 1.0, 0.0, -1.0][step]
-	var rise: float = 0.0 if step % 2 == 1 else -0.25
-	lean = 0.34 + 0.16 * absf(swing) if working else (0.10 if who >= OLD_MAN else 0.0)
+	var rise: float = 0.0 if step % 2 == 1 else -0.3
 	var is_cart: bool = gear >= CART_LOGS
-	if is_cart:
-		lean = 0.14
-	if not side_on:
-		lean = 0.0
+	if side_on and working:
+		lean = 0.25 + 0.12 * absf(swing)
+	elif side_on and (is_cart or who >= OLD_MAN):
+		lean = 0.10
 	var skin: Color = SKINS[luck % 4]
 	var hair: Color = GREY if who >= OLD_MAN else HAIRS[(luck / 4) % 4]
 	var cloth: Color = CLOTHS[(luck / 16) % 4]
 	var in_skirt: bool = who == WOMAN or who == OLD_WOMAN or (who == CHILD and luck % 2 == 1)
+	var dye: Color = get_dye(tunic)
 
 	if is_cart and (side_on or facing == SOUTH):
 		cart(facing, gear, near)
 	if side_on or facing == SOUTH:
 		load_on_back(gear, side_on, near)
 	# Legs, then the clothes over them.
+	for side: float in [-1.0, 1.0]:
+		var foot: Vector2 = Vector2(side * swing * 1.5, 0.0) if side_on else Vector2(side * 1.15, -maxf(0.0, side * swing) * 0.9)
+		var top: float = 0.0 if side_on else side * 0.95
+		box([top - 0.85, -3.0, top + 0.85, -3.0, foot.x + 0.75, foot.y - 0.5, foot.x - 0.75, foot.y - 0.5], cloth.darkened(0.15), true)
+		oval(foot + Vector2(0.3 if side_on else side * 0.1, -0.5), Vector2(1.15, 0.65), LEATHER, true)
+	var hands: Array[Vector2] = get_hands(gear, side_on, swing, working)
 	if side_on:
-		leg(Vector2(-0.1, -3.6), Vector2(-swing * 1.5 - 0.1, 0.0), cloth.darkened(0.25))
-		leg(Vector2(0.1, -3.6), Vector2(swing * 1.5 + 0.1, 0.0), cloth)
-	else:
-		leg(Vector2(-0.75, -3.6), Vector2(-0.8, -maxf(0.0, swing) * 0.9), cloth)
-		leg(Vector2(0.75, -3.6), Vector2(0.8, -maxf(0.0, -swing) * 0.9), cloth.darkened(0.15))
-	var broad: float = 1.25 if side_on else 1.7
-	var far_hand: Vector2 = Vector2(swing * 1.5 + 0.3, -4.0 + rise) if side_on else Vector2(-2.15, -4.1 + swing * 0.35)
-	var near_hand: Vector2 = Vector2(-swing * 1.5 + 0.3, -4.0 + rise) if side_on else Vector2(2.15, -4.1 - swing * 0.35)
-	var holds: bool = gear in [HOE, AXE, PICK, CROOK, BOW, ROD, HAMMER, PLANK]
-	if working:
-		far_hand = Vector2(2.2, -5.2 - swing * 0.8)
-		near_hand = Vector2(2.6, -4.6 - swing * 0.8)
-	elif is_cart and side_on:
-		far_hand = Vector2(-1.7, -3.6)
-		near_hand = Vector2(-1.9, -3.5)
-	elif holds and side_on:
-		near_hand = Vector2(1.5, -5.4)
-	elif holds:
-		near_hand = Vector2(1.9, -5.3)
-	elif gear == SACK or gear == FIREWOOD:
-		near_hand = Vector2(1.2, -7.2) if side_on else Vector2(1.9, -7.0)
-	var sleeve: Color = tunic if not winter else cloth.darkened(0.1)
-	if side_on:
-		arm(Vector2(0.0, -6.9 + rise), far_hand, sleeve.darkened(SHADE), skin)
-	var top: Color = sleeve
-	if in_skirt:
-		var hem: float = 2.1 if side_on else 2.35
-		box([-broad * 0.72, -5.2 + rise, broad * 0.72, -5.2 + rise, hem + swing * 0.15, -0.7, -hem + swing * 0.15, -0.7], cloth.lerp(tunic, 0.35), true)
-		box([0.2, -5.2 + rise, broad * 0.72, -5.2 + rise, hem + swing * 0.15, -0.7, hem * 0.35, -0.7], cloth.lerp(tunic, 0.35).darkened(SHADE), false)
-		if near and facing != NORTH:
-			var front: float = 0.9 if side_on else 0.0
-			box([front - 0.7, -5.0 + rise, front + 0.6, -5.0 + rise, front + 0.95, -1.5, front - 1.0, -1.5], LINEN, false)
-		box([-broad, -7.4 + rise, broad, -7.4 + rise, broad * 0.75, -5.0 + rise, -broad * 0.75, -5.0 + rise], top, true)
-		box([broad * 0.3, -7.4 + rise, broad, -7.4 + rise, broad * 0.75, -5.0 + rise, broad * 0.3, -5.0 + rise], top.darkened(SHADE), false)
-	else:
-		box([-broad, -7.5 + rise, broad, -7.5 + rise, broad * 1.08, -2.9 + rise, -broad * 1.08, -2.9 + rise], top, true)
-		box([broad * 0.25, -7.5 + rise, broad, -7.5 + rise, broad * 1.08, -2.9 + rise, broad * 0.35, -2.9 + rise], top.darkened(SHADE), false)
-		if near:
-			box([-broad * 1.02, -4.9 + rise, broad * 1.02, -4.9 + rise, broad * 1.04, -4.35 + rise, -broad * 1.04, -4.35 + rise], LEATHER, false)
+		arm(Vector2(0.0, -5.8 + rise), hands[0], dye.darkened(0.25), skin)
+	# A barrel of a body, its east side in shade and a lit edge to the west.
+	var wide: float = (1.9 if side_on else 2.6) * (0.9 if in_skirt else 1.0)
+	var low: float = -1.0 if in_skirt else -2.3
+	var hem: float = (2.9 if in_skirt else 2.35) * (0.85 if side_on else 1.0)
+	box([-wide * 0.7, -7.0 + rise, wide * 0.7, -7.0 + rise, wide, -6.1 + rise, wide * 0.9, -4.0 + rise, hem, low, -hem, low, -wide * 0.9, -4.0 + rise, -wide, -6.1 + rise], dye, true)
+	box([wide * 0.35, -6.9 + rise, wide * 0.7, -7.0 + rise, wide, -6.1 + rise, wide * 0.9, -4.0 + rise, hem, low, hem * 0.45, low, wide * 0.4, -4.0 + rise], dye.darkened(SHADE), false)
+	if near:
+		stick(Vector2(-wide * 0.78, -6.1 + rise), Vector2(-wide * 0.72, -4.3 + rise), dye.lightened(0.3), 0.2, false)
+	if in_skirt and facing != NORTH:
+		var at: float = 0.9 if side_on else 0.0
+		box([at - 1.0, -4.0 + rise, at + 1.0, -4.0 + rise, at + 1.4, low - 0.1, at - 1.4, low - 0.1], LINEN, false)
+	elif near:
+		box([-wide * 0.94, -4.1 + rise, wide * 0.94, -4.1 + rise, wide * 0.97, -3.3 + rise, -wide * 0.97, -3.3 + rise], LEATHER, false)
+		if facing == SOUTH:
+			box([-0.45, -4.05 + rise, 0.45, -4.05 + rise, 0.45, -3.35 + rise, -0.45, -3.35 + rise], STRAW, false)
 	if winter:
-		# A wool cloak from the shoulders, open in front.
-		var wool: Color = tunic.darkened(0.12)
-		var back: float = -1.1 if side_on else 0.0
-		if side_on or facing == NORTH:
-			box([back - broad * 0.9, -7.7 + rise, back + broad * 1.3, -7.7 + rise, back + broad * 1.25, -2.0, back - broad * 1.35, -2.0], wool, true)
-		else:
-			for turned: float in [-1.0, 1.0]:
-				box([turned * 0.5, -7.7 + rise, turned * broad * 1.15, -7.5 + rise, turned * broad * 1.5, -2.0, turned * broad * 0.95, -2.0], wool.darkened(SHADE if turned > 0.0 else 0.0), true)
+		# A fleece over the shoulders.
+		box([-wide * 0.8, -7.2 + rise, wide * 0.8, -7.2 + rise, wide * 1.15, -5.6 + rise, wide * 0.5, -5.0 + rise, -wide * 0.5, -5.0 + rise, -wide * 1.15, -5.6 + rise], LINEN.darkened(0.08), true)
 	if not side_on:
-		arm(Vector2(-broad * 0.95, -6.9 + rise), far_hand, sleeve, skin)
-	arm(Vector2(0.0 if side_on else broad * 0.95, -6.9 + rise), near_hand, sleeve.darkened(0.0 if side_on else SHADE), skin)
-	head(who, facing, side_on, rise, skin, hair, cloth, in_skirt, winter, luck, near)
-	in_front(gear, facing, side_on, swing, near_hand, working, near)
+		arm(Vector2(-wide * 0.9, -5.9 + rise), hands[0], dye, skin)
+	arm(Vector2(0.0 if side_on else wide * 0.9, -5.9 + rise), hands[1], dye.darkened(0.08), skin)
+	place = Transform2D(0.0, Vector2.ONE * HEAD, 0.0, Vector2(0.4 if side_on else 0.0, -8.5 + rise))
+	head(who, facing, side_on, skin, hair, cloth, in_skirt, winter, luck, near)
+	# Loads hang from the shoulders; tools are made large, to be told apart.
+	var size: float = 1.0 if gear in [PAILS, SACK, FIREWOOD] else TOOL
+	place = Transform2D(0.0, Vector2.ONE * size, 0.0, Vector2.ZERO)
+	in_front(gear, facing, side_on, swing, hands[1] / size, working, near)
 	if who >= OLD_MAN and gear == NOTHING:
-		stick(near_hand + Vector2(0.3, -0.8), Vector2(near_hand.x + 0.9, 0.0), WOOD.darkened(0.2), 0.28)
+		stick(hands[1] / size + Vector2(0.3, -0.8), Vector2(hands[1].x / size + 0.9, 0.0), WOOD.darkened(0.2), 0.3)
+	place = Transform2D.IDENTITY
 	if is_cart and facing == NORTH:
 		cart(facing, gear, near)
 	return finish(who, facing, is_cart)
 
-func leg(hip: Vector2, foot: Vector2, color: Color) -> void:
-	box([hip.x - 0.6, hip.y, hip.x + 0.6, hip.y, foot.x + 0.5, foot.y - 0.5, foot.x - 0.5, foot.y - 0.5], color, true)
-	oval(foot + Vector2(0.1, -0.35), Vector2(0.72, 0.42), LEATHER, false)
+# The family's colour as cloth: deeper where it is pale, and never brighter than a dye could be.
+static func get_dye(tunic: Color) -> Color:
+	return Color.from_hsv(tunic.h, clampf(tunic.s * 1.5, 0.22, 0.62), clampf(tunic.v, 0.5, 0.68))
+
+# The far hand and the near one.
+func get_hands(gear: int, side_on: bool, swing: float, working: bool) -> Array[Vector2]:
+	if working:
+		return [Vector2(2.0, -4.2 - swing * 0.8), Vector2(2.4, -3.7 - swing * 0.8)]
+	if gear >= CART_LOGS and side_on:
+		return [Vector2(-1.7, -3.6), Vector2(-1.9, -3.5)]
+	var far: Vector2 = Vector2(swing * 1.35 + 0.2, -3.3) if side_on else Vector2(-3.1, -3.3 + swing * 0.3)
+	var near: Vector2 = Vector2(-swing * 1.35 + 0.2, -3.3) if side_on else Vector2(3.1, -3.3 - swing * 0.3)
+	if gear in [HOE, AXE, PICK, CROOK, BOW, ROD, HAMMER, PLANK]:
+		near = Vector2(1.5 if side_on else 2.95, -4.65)
+	elif gear == SACK or gear == FIREWOOD:
+		near = Vector2(1.1 if side_on else 2.8, -5.8)
+	return [far, near]
 
 func arm(shoulder: Vector2, hand: Vector2, color: Color, skin: Color) -> void:
-	stick(shoulder, hand, color, 0.55)
-	oval(hand, Vector2(0.48, 0.48), skin, false)
+	stick(shoulder, hand, color, 0.8)
+	oval(hand, Vector2(0.85, 0.85), skin, true)
 
-func head(who: int, facing: int, side_on: bool, rise: float, skin: Color, hair: Color, cloth: Color, in_skirt: bool, winter: bool, luck: int, near: bool) -> void:
+# Laid out round its middle; make puts it on the shoulders.
+func head(who: int, facing: int, side_on: bool, skin: Color, hair: Color, cloth: Color, in_skirt: bool, winter: bool, luck: int, near: bool) -> void:
 	# A child's head is large for its body.
 	var size: float = 1.5 if who == CHILD else 1.28
-	var at: Vector2 = Vector2(0.35 if side_on else 0.0, -8.75 + rise)
+	var at: Vector2 = Vector2.ZERO
 	oval(at, Vector2(size, size * 1.08), skin, true)
 	var cover: Color = hair
 	if winter:
@@ -389,9 +392,9 @@ func cart_load(at: Vector2, wide: float, gear: int, near: bool) -> void:
 
 # --- Drawing parts ------------------------------------------------------------------------------------------------
 
-func stick(from: Vector2, to: Vector2, color: Color, half: float) -> void:
+func stick(from: Vector2, to: Vector2, color: Color, half: float, is_inked: bool = true) -> void:
 	var side: Vector2 = (to - from).normalized().orthogonal() * half
-	box([from.x - side.x, from.y - side.y, to.x - side.x, to.y - side.y, to.x + side.x, to.y + side.y, from.x + side.x, from.y + side.y], color, half > 0.2)
+	box([from.x - side.x, from.y - side.y, to.x - side.x, to.y - side.y, to.x + side.x, to.y + side.y, from.x + side.x, from.y + side.y], color, is_inked and half > 0.2)
 
 func oval(at: Vector2, radius: Vector2, color: Color, is_inked: bool) -> void:
 	var ring: PackedVector2Array = PackedVector2Array()
@@ -407,12 +410,13 @@ func box(flat: Array, color: Color, is_inked: bool) -> void:
 		ring.append(Vector2(flat[i], flat[i + 1]))
 	add(ring, color, is_inked)
 
-func add(ring: PackedVector2Array, color: Color, is_inked: bool) -> void:
+func add(laid: PackedVector2Array, color: Color, is_inked: bool) -> void:
+	var ring: PackedVector2Array = place * laid
 	if not is_zero_approx(lean):
 		for i: int in SIDES:
 			# Above the hips, whoever bends or is old leans forward.
 			if ring[i].x > -4.0:
-				ring[i].x += maxf(0.0, -ring[i].y - 3.5) * lean
+				ring[i].x += maxf(0.0, -ring[i].y - 2.5) * lean
 	points.append_array(ring)
 	for _corner: int in SIDES:
 		colors.append(color)
@@ -421,12 +425,12 @@ func add(ring: PackedVector2Array, color: Color, is_inked: bool) -> void:
 
 # The ink line is every inked part a little larger and dark, all of them under all the colours: one outline round the whole.
 func finish(who: int, facing: int, is_cart: bool) -> Array:
-	var size: float = SIZE * ([1.0, 0.95, 0.62, 0.95, 0.90][who] as float)
+	var size: float = SIZE * ([1.0, 0.96, 0.64, 0.96, 0.92][who] as float)
 	var whole: PackedVector2Array = PackedVector2Array()
 	var tints: PackedColorArray = PackedColorArray()
 	var turned: Vector2 = Vector2(-1.0, 1.0) if facing == WEST else Vector2.ONE
 	# Shadows fall east whichever way anyone faces.
-	var shadows: Array = [[Vector2(1.5, -0.1), Vector2(2.8, 0.85)]]
+	var shadows: Array = [[Vector2(1.7, -0.1), Vector2(3.4, 1.1)]]
 	if is_cart:
 		shadows.append([Vector2(-7.0 * turned.x + 1.2, -0.1), Vector2(4.2, 1.0)] if facing >= EAST else [Vector2(1.2, -5.0 if facing == SOUTH else 6.4), Vector2(3.8, 1.1)])
 	for shadow: Array in shadows:
@@ -439,7 +443,7 @@ func finish(who: int, facing: int, is_cart: bool) -> Array:
 			middle += point / SIDES
 		for point: Vector2 in ring:
 			var out: Vector2 = point - middle
-			whole.append((point + out.normalized() * 0.42) * turned * size)
+			whole.append((point + out.normalized() * PEN) * turned * size)
 			tints.append(INK)
 	for i: int in points.size():
 		whole.append(points[i] * turned * size)
