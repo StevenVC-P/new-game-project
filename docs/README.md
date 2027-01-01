@@ -38,6 +38,7 @@ Start with the first table. If two docs disagree, the higher table wins; within 
 |---|---|
 | [DECISION_CARDS.md](DECISION_CARDS.md) | Every question the game puts to the player, and which are real choices |
 | [PERILS.md](PERILS.md) | The world's weather, its plates, and robbers by risk and reward: when trouble comes to a town, and why |
+| [LOCAL_MATERIALS.md](LOCAL_MATERIALS.md) | The woods, rock and earth of each land, and what building with each is like |
 | [TOWN_UI.md](TOWN_UI.md) | The town's pages and panels |
 | [MENU_REVIEW.md](MENU_REVIEW.md) | The menus, and the evening before |
 | [OPENING_PLAYTEST.md](OPENING_PLAYTEST.md) | The owner's first playtest, and what was built from it |

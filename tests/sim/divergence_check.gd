@@ -13,7 +13,7 @@ extends SceneTree
 # then filter for [DIV]. Options:
 #   --survey                 classify the site pool and stop (no play)
 #   --environments=a,b       fertile_valley, forested, rocky_highland, balanced, marginal (default all); and the
-#                            harness-only "ore" (the fixed list tests/sim/ore_sites.json) and "iron" groups
+#                            harness-only "ore" (the fixed list tests/sim/ore_sites.json), "iron" and "bare" (fewest woods) groups
 #   --starts=N               starts per environment (12); --from=K skips the first K
 #   --years=N                years (6), with a year-3 snapshot
 #   --conditions=a,b         ordinary (default), stressed (the stand-in's hard first winter)
@@ -118,6 +118,8 @@ const FOOD_TRADES: Array[String] = ["farm", "fisher", "hunter"]
 # C3's harness-only ore group (classify, is_ore_site).
 const ORE_GROUP: String = "ore"
 const IRON_GROUP: String = "iron"
+# And for local materials (docs/LOCAL_MATERIALS.md): the whole pool, the fewest woods first.
+const BARE_GROUP: String = "bare"
 const ORE_MIN_IRON_TILES: int = 8
 const ORE_MIN_WOODS: int = 40
 const ORE_WOODS_REACH: int = 6
@@ -377,6 +379,12 @@ static func classify(pool: Array, with_ore: bool = false) -> Dictionary:
 		var woods_b: int = int(count_iron_and_woods(b["map"])[1])
 		return woods_a > woods_b or (woods_a == woods_b and int(a["seed"]) < int(b["seed"])))
 	groups[IRON_GROUP] = iron
+	var bare: Array = pool.duplicate()
+	bare.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var woods_a: float = float(a["land"]["woods"])
+		var woods_b: float = float(b["land"]["woods"])
+		return woods_a < woods_b or (woods_a == woods_b and int(a["seed"]) < int(b["seed"])))
+	groups[BARE_GROUP] = bare
 	return groups
 
 # The C3 measure's ore town: at least ORE_MIN_IRON_TILES iron tiles, and ORE_MIN_WOODS woods tiles
@@ -2083,6 +2091,7 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 		holders += 1
 		outside_food += 0 if FOOD_TRADES.has(trade) else 1
 	m["trades"] = trades
+	m["homes_of"] = count_homes_of(city)
 	m["outside_food_share"] = snappedf(float(outside_food) / float(maxi(1, holders)), 0.01)
 	var diversity: float = 1.0
 	for count in trades.values():
@@ -2143,6 +2152,18 @@ func measure(city: City, state: Dictionary, off_the_ground: bool) -> Dictionary:
 
 # --- Reporting -------------------------------------------------------------------------------------
 
+# What the town's homes stand of: huts, and houses by wall and wood.
+static func count_homes_of(city: City) -> Dictionary:
+	var homes: Dictionary = {}
+	for building: Building in city.buildings:
+		var kind: String = str(building.type)
+		if kind == Building.BUILDING_HOUSE:
+			kind = "%s %s" % [building.material, building.wood_kind if building.material == EconomyBalance.MATERIAL_TIMBER else building.stone_kind]
+		elif kind != "hut":
+			continue
+		homes[kind] = int(homes.get(kind, 0)) + 1
+	return homes
+
 func summarize(environment: String, condition: String, policy: String, year: int, rows: Array) -> void:
 	if rows.is_empty():
 		return
@@ -2151,7 +2172,10 @@ func summarize(environment: String, condition: String, policy: String, year: int
 	var off: int = rows.filter(func(r: Dictionary) -> bool: return bool(r.get("success", r["off_the_ground"]))).size()
 	var trades: Dictionary = {}
 	var made: Dictionary = {}
+	var homes: Dictionary = {}
 	for row: Dictionary in rows:
+		for kind: String in (row["homes_of"] as Dictionary).keys():
+			homes[kind] = int(homes.get(kind, 0)) + int(row["homes_of"][kind])
 		for trade: String in (row["trades"] as Dictionary).keys():
 			trades[trade] = int(trades.get(trade, 0)) + int(row["trades"][trade])
 		for good: String in (row["flows"] as Dictionary).keys():
@@ -2169,6 +2193,7 @@ func summarize(environment: String, condition: String, policy: String, year: int
 		spread(rows, "outside_food_share"), spread(rows, "trade_diversity"), spread_ratio(rows, "woods_now", "woods_start"), spread(rows, "day_ms_mean")])
 	_report("SUM %-15s %-8s %-8s y%d | holdings per town: %s" % [environment, condition, policy, year, ", ".join(trade_text)])
 	_report("SUM %-15s %-8s %-8s y%d | made per town: %s" % [environment, condition, policy, year, ", ".join(made_text)])
+	_report("SUM %-15s %-8s %-8s y%d | homes per town: %s" % [environment, condition, policy, year, ", ".join(homes.keys().map(func(kind: String) -> String: return "%s %.1f" % [kind.strip_edges(), homes[kind] / n]))])
 
 # "median [min-max]" of a measure over the towns.
 static func spread(rows: Array, key: String) -> String:

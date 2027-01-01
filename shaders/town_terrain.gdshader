@@ -35,6 +35,7 @@ uniform float zoom = 1.5;
 uniform float site_temperature = 0.55;
 uniform float site_moisture = 0.6;
 // Ground under the drawn trees; matches the climate's tree style (RegionMapStyle.forest_floor_color).
+uniform vec3 rock_color = vec3(0.595, 0.58, 0.545);
 uniform vec3 forest_floor = vec3(0.18, 0.29, 0.16);
 // Shifts the noise per site, so neighbouring towns do not share their ground texture.
 uniform vec2 noise_offset = vec2(0.0);
@@ -277,8 +278,8 @@ void fragment() {
 		// The colour of the ledge above goes down its face.
 		vec4 above_b = smooth_mask(masks_b, p - vec2(0.0, 0.1));
 		float grain = fbm(p + vec2(29.0, 71.0), 0.45, 3);
-		vec3 stone = mix(vec3(0.55, 0.54, 0.51), vec3(0.64, 0.62, 0.58), grain);
-		stone = mix(stone, mix(vec3(0.70, 0.68, 0.61), vec3(0.79, 0.77, 0.71), grain), smoothstep(0.3, 0.5, above_b.r));
+		vec3 stone = rock_color * mix(0.90, 1.06, grain);
+		stone = mix(stone, mix(rock_color, vec3(0.80, 0.77, 0.69), 0.42) * mix(0.97, 1.10, grain), smoothstep(0.3, 0.5, above_b.r));
 		stone = mix(stone, mix(vec3(0.60, 0.40, 0.27), vec3(0.42, 0.32, 0.27), smoothstep(0.45, 0.6, fbm(p + vec2(19.0, 63.0), 1.2, 3))), smoothstep(0.3, 0.5, above_b.g));
 		stone = mix(stone, vec3(0.93, 0.95, 0.97), snow * 0.8);
 		vec3 face = mix(stone, vec3(0.58, 0.57, 0.55), snow) * mix(vec3(0.50, 0.49, 0.50), vec3(0.66, 0.64, 0.62), vnoise(vec2(p.x * 7.0, p.y * 1.3) + 40.0, 1.0e6));

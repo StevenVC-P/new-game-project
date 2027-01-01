@@ -132,6 +132,9 @@ static func set_land(to: ShaderMaterial, map_view: TownMapView) -> void:
 	to.set_shader_parameter("site_temperature", float(climate.get("temperature", 0.55)))
 	to.set_shader_parameter("site_moisture", float(climate.get("moisture", 0.6)))
 	var floor_color: Color = RegionMapStyle.forest_floor_color(float(climate.get("tree_temperature", 0.55)), str(climate.get("family", RegionalTerrain.CLIMATE_TEMPERATE)))
+	# The country's own rock in its ledges (LocalMaterials).
+	var rock: Color = BuildingLook.STONES.get(LocalMaterials.get_rock(map_view.city) if map_view.city != null else "", Color(0.595, 0.58, 0.545))
+	to.set_shader_parameter("rock_color", Vector3(rock.r, rock.g, rock.b))
 	to.set_shader_parameter("forest_floor", Vector3(floor_color.r, floor_color.g, floor_color.b))
 	var season: int = map_view.get_land_season()
 	to.set_shader_parameter("autumn", 1.0 if season == TownBuildingPainter.AUTUMN else 0.0)

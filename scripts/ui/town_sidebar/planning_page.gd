@@ -162,17 +162,20 @@ static func get_commission_blocks(city: City) -> Array:
 
 # What the buildings the player plans are built of (sprint S4; owner D6: the player chooses for
 # communal construction, families for their own). Fields and hand work are timber whatever is chosen.
-const MATERIAL_NAMES: Dictionary = {"timber": "Timber", "stone": "Stone", "dressed_stone": "Dressed stone", "brick": "Brick"}
+const MATERIAL_NAMES: Dictionary = {"timber": "Timber", "stone": "Stone", "dressed_stone": "Dressed stone", "brick": "Brick", "earth": "Earth"}
 
 static func get_material_card(city: City) -> Dictionary:
 	var chosen: String = city.influence.build_material
 	var house: Array[String] = []
-	for material: String in EconomyBalance.MATERIALS:
+	for material: String in LocalMaterials.get_materials(city):
 		house.append("%s %s" % [MATERIAL_NAMES[material], cost_text(EconomyBalance.get_build_cost(Building.BUILDING_HOUSE, material))])
 	var lines: Array = ["What the buildings you plan are built of. Stone takes longer to raise but needs fewer tools to keep up, and a stone home less firewood. Families choose for their own homes and work."]
 	var muted: Array = ["A house: " + "; ".join(house), "In store: %d stone blocks, %d masonry, %d bricks" % [int(city.resources.get("stone_blocks", 0)), int(city.resources.get("masonry", 0)), int(city.resources.get("bricks", 0))]]
+	if LocalMaterials.is_on(city):
+		lines.append("Earth takes the least wood and the most work, and a quake brings it down.")
+		muted.append("About %d%% of the wood in store is hardwood (%s), the rest %s; the stone is %s. Hard kinds are slow to raise and last, soft ones quick and sooner worn." % [roundi(LocalMaterials.get_hard_share(city) * 100.0), LocalMaterials.get_hardwood(LocalMaterials.get_climate(city)), LocalMaterials.get_softwood(LocalMaterials.get_climate(city)), LocalMaterials.get_stone(city)])
 	var buttons: Array = []
-	for material: String in EconomyBalance.MATERIALS:
+	for material: String in LocalMaterials.get_materials(city):
 		buttons.append({"text": MATERIAL_NAMES[material], "toggle": true, "active": chosen == material, "action": {"action": "set_build_material", "material": material}})
 	return {"kind": "card", "title": "Building material", "lines": lines, "muted": muted, "buttons": buttons, "columns": 2}
 

@@ -79,6 +79,9 @@ func run() -> void:
 			view.focus_on(homes + Vector2(0, -60), 5.0)
 			await wait(60)
 			await shot("climate_%s" % TownFolkDress.CLIMES[index])
+			view.reset_camera()
+			await wait(40)
+			await shot("whole_%s" % TownFolkDress.CLIMES[index])
 		quit()
 		return
 	for zoom: float in [1.5, 2.4, 3.4, 6.0]:

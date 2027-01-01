@@ -41,6 +41,9 @@ static func get_lines(local_map: Array, profile: SettlementSiteProfile) -> Array
 	var lines: Array[String] = []
 	lines.append("Farmland: " + _level(fertile, FARMLAND_RICH_TILES, FARMLAND_FAIR_TILES, "rich", "fair", "limited"))
 	lines.append("Forest: " + _level(trees, FOREST_DENSE_TILES, FOREST_SOME_TILES, "dense", "some", "light"))
+	# What homes here would be of, so a country can be chosen for it (LocalMaterials).
+	if profile != null and profile.climate.has("rock"):
+		lines.append(LocalMaterials.describe_land(profile.climate))
 	lines.append("Water: " + _water_text(water_kinds))
 	lines.append("Rough ground: " + ("some" if rough > 0 else "none"))
 	if deposits.has(TownDeposits.STONE) or deposits.has("iron"):
@@ -304,9 +307,9 @@ static func get_meaning_entries(assessment: Dictionary, previous: Dictionary = {
 	else:
 		lacks.append("Little pasture: little wool")
 	if not stone and not clay:
-		lacks.push_front("No stone or clay: homes of timber")
+		lacks.push_front("No stone or clay: homes of timber or earth")
 	elif not stone:
-		lacks.push_front("No stone: homes of timber or brick")
+		lacks.push_front("No stone: homes of timber, earth or brick")
 	elif not clay:
 		lacks.push_front("No clay: no bricks")
 	if not invites.is_empty():

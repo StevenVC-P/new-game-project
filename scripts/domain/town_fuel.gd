@@ -35,9 +35,9 @@ static func get_need_in(city: City, household: Household, coldness: float) -> fl
 		return 0.0
 	if household.housing_status != Household.RESIDENCE_HOUSED or city.is_household_in_rough_housing(household):
 		need *= EconomyBalance.ROUGH_SHELTER_FUEL_FACTOR
-	elif household.residence_building_id >= 0 and household.residence_building_id < city.buildings.size() and city.buildings[household.residence_building_id].is_stone():
-		# A stone home holds its warmth (sprint S4).
-		need *= EconomyBalance.STONE_HOME_FUEL_FACTOR
+	elif household.residence_building_id >= 0 and household.residence_building_id < city.buildings.size():
+		# A stone home holds its warmth (sprint S4), and so, less, do walls of earth or of whole logs.
+		need *= LocalMaterials.get_warmth(city.buildings[household.residence_building_id])
 	return need
 
 static func get_daily_need(city: City, season: int = -1) -> float:

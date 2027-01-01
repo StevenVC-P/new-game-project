@@ -9,12 +9,11 @@ extends RefCounted
 #
 # state: "variant" (0..1, fixed per building), "lod" (TownMapStyle.lod_level), "weathered" (0..1, from missing upkeep: roofs
 # grey), "idle" (no family works it: fields lie fallow, fires are out, yards look unused), "material" its walls are of,
-# "season" (0 spring to 3 winter), and for a home "rung" (HomeLadder) and "lit" (a family lives there).
+# the "wood" and "stone" it is of and the "clime" it stands in (BuildingLook), "season" (0 spring to 3 winter), and for a home "rung" (HomeLadder) and "lit" (a family lives there).
 
 const SHADOW: Color = RegionMapStyle.COLOR_SHADOW
 const WEATHER_COLOR: Color = Color(0.46, 0.43, 0.39)
-# Walls of a building built of stone (state "material", sprint S4): rough grey fieldstone, or the
-# paler, even grey of dressed stone. Timber keeps its profile's wall.
+# Walls of stone of no known kind (state "material", sprint S4): rough grey fieldstone, or the paler, even grey of dressed stone.
 const STONE_WALL: Color = Color(0.56, 0.55, 0.52)
 const DRESSED_WALL: Color = Color(0.72, 0.70, 0.66)
 const BRICK_WALL: Color = Color(0.62, 0.34, 0.26)
@@ -31,20 +30,10 @@ const HIDE: Color = Color(0.72, 0.54, 0.36)
 
 static func draw(c: CanvasItem, rect: Rect2, profile: Dictionary, given: Dictionary) -> void:
 	var state: Dictionary = given.duplicate()
-	state["roofing"] = TownInk.get_roofing(profile["roof"])
-	# A drawing says itself what it is walled with where the building's own record doesn't.
-	if str(state.get("material", "timber")) == "timber" and (profile["wall"] as Color).is_equal_approx(BuildingVisuals.WALL_STONE):
-		state["material"] = "stone"
-	var roof: Color = tint(profile["roof"], state, true)
-	var wall_color: Color = profile["wall"]
-	match str(given.get("material", "timber")):
-		"stone":
-			wall_color = STONE_WALL
-		"dressed_stone":
-			wall_color = DRESSED_WALL
-		"brick":
-			wall_color = BRICK_WALL
-	var wall: Color = tint(wall_color, state, false)
+	# What it is made of says how its walls stand and what it is roofed with.
+	var made: Array[Color] = BuildingLook.dress(state, profile)
+	var roof: Color = tint(made[0], state, true)
+	var wall: Color = tint(made[1], state, false)
 	match str(profile["drawing"]):
 		"hut":
 			draw_hut(c, rect, state, roof, wall)
@@ -264,7 +253,9 @@ static func bedroll(c: CanvasItem, center: Vector2, s: float) -> void:
 static func draw_house(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, wall: Color) -> void:
 	var variant: float = float(state.get("variant", 0.5))
 	var west: bool = variant < 0.5
-	var rung: int = int(state.get("rung", 2 if state["roofing"] in [TownInk.TILE, TownInk.SLATE] else 1 if variant > 0.3 else 0))
+	var rung: int = int(state["rung"])
+	var flat: bool = state["roofing"] == TownInk.FLAT
+	var lift: float = 1.9 * unit(r) if BuildingLook.is_raised(state) else 0.0
 	var lit: bool = bool(state.get("lit", false))
 	var w: float = TownInk.get_width(state)
 	var u: float = unit(r)
@@ -274,26 +265,38 @@ static func draw_house(c: CanvasItem, r: Rect2, state: Dictionary, roof: Color, 
 	var pane: Color = Color(0.96, 0.78, 0.42) if lit and get_season(state) == WINTER else TownMapStyle.COLOR_WINDOW
 	match clampi(rung, 0, 2):
 		0:
-			TownInk.raise(c, plan(r, 4.0, 10.0, 15.0, 7.5), roof, wall.darkened(0.1), state, {"height": 4.2 * u, "rise": 3.0 * u, "over": 1.2 * u, "door": 0.35 if west else 0.65, "door_width": 2.8 * u, "light": pane})
+			TownInk.raise(c, plan(r, 4.0, 10.0, 15.0, 7.5), roof, wall.darkened(0.1), state, {"height": 4.2 * u, "rise": 3.0 * u, "over": 1.2 * u, "door": 0.35 if west else 0.65, "door_width": 2.8 * u, "light": pane, "lift": lift})
 			woodpile(c, spot(r, 19.5, 18.0), u, w)
 			if lit:
 				smoke(c, spot(r, 11.5, 5.6), 1.0 * u, 0)
 		1:
-			var shingled: bool = state["roofing"] == TownInk.THATCH and variant > 0.7
+			var shingled: bool = state["roofing"] == TownInk.THATCH and variant > 0.7 and not state.has("clime")
 			var laid: Color = tint(BuildingVisuals.ROOF_TIMBER, state, true) if shingled else roof
-			var options: Dictionary = {"height": 5.0 * u, "rise": 3.4 * u, "over": 1.2 * u, "door": 0.5, "door_width": 2.8 * u, "windows": [0.2, 0.8], "light": pane}
+			var options: Dictionary = {"height": 5.0 * u, "rise": 3.4 * u, "over": 1.2 * u, "door": 0.5, "door_width": 2.8 * u, "windows": [0.2, 0.8], "light": pane, "lift": lift}
 			if shingled:
 				options["roofing"] = TownInk.SHINGLE
 			TownInk.raise(c, plan(r, 2.5, 9.5, 19.0, 8.5), laid, wall, state, options)
-			TownInk.chimney(c, spot(r, 18.0 if west else 6.5, 6.5), 2.4 * u, 4.4 * u, false, lit, state)
+			if flat or lift > 0.0:
+				hearth_smoke(c, spot(r, 17.0 if west else 7.0, 6.0), u, lit)
+			else:
+				TownInk.chimney(c, spot(r, 18.0 if west else 6.5, 6.5), 2.4 * u, 4.4 * u, false, lit, state)
 		_:
-			var long: Dictionary = {"height": 6.6 * u, "rise": 3.4 * u, "over": 1.1 * u, "door": 0.72 if west else 0.28, "door_width": 2.8 * u, "door_color": DYES[int(variant * 97.0) % 3], "windows": [0.5, 0.92] if west else [0.08, 0.5], "light": pane}
+			var long: Dictionary = {"height": 6.6 * u, "rise": 3.4 * u, "over": 1.1 * u, "door": 0.72 if west else 0.28, "door_width": 2.8 * u, "door_color": DYES[int(variant * 97.0) % 3], "windows": [0.5, 0.92] if west else [0.08, 0.5], "light": pane, "lift": lift}
 			TownInk.raise(c, plan(r, 2.0, 9.5, 20.0, 8.0), roof, wall.lightened(0.05), state, long)
-			TownInk.chimney(c, spot(r, 17.5 if west else 6.5, 4.8), 2.4 * u, 4.6 * u, true, lit, state)
-			TownInk.raise(c, plan(r, 2.0 if west else 13.5, 11.0, 8.5, 9.5), roof.darkened(0.04), wall.lightened(0.05), state, {"height": 6.6 * u, "rise": 4.4 * u, "over": 1.0 * u, "front": true, "windows": [0.5], "light": pane})
+			if flat or lift > 0.0:
+				hearth_smoke(c, spot(r, 16.5 if west else 7.5, 4.4), u, lit)
+			else:
+				TownInk.chimney(c, spot(r, 17.5 if west else 6.5, 4.8), 2.4 * u, 4.6 * u, true, lit, state)
+			# A flat-roofed house grows a room upward, not a gable.
+			TownInk.raise(c, plan(r, 2.0 if west else 13.5, 11.0, 8.5, 8.0 if flat else 9.5), roof.darkened(0.04), wall.lightened(0.05), state, {"height": (9.4 if flat else 6.6) * u, "lift": lift, "rise": 4.4 * u, "over": 1.0 * u, "front": true, "windows": [0.5], "light": pane})
 			TownInk.bush(c, spot(r, 21.5 if west else 2.5, 19.5), 2.2 * u, LEAF[get_season(state)], state)
 	if str(state.get("sign", "")) != "" and int(state.get("lod", 2)) >= 1:
 		TownSignPainter.board(c, state["sign"], spot(r, [7.5 if west else 15.5, 12.0, 17.0 if west else 7.0][clampi(rung, 0, 2)], [8.6, 8.2, 6.6][clampi(rung, 0, 2)]), 2.5 * u, w)
+
+# Smoke finding its own way out, where a house has no chimney.
+static func hearth_smoke(c: CanvasItem, at_point: Vector2, u: float, lit: bool) -> void:
+	if lit:
+		smoke(c, at_point, 0.9 * u, 0)
 
 static func garden_beds(c: CanvasItem, r: Rect2, state: Dictionary) -> void:
 	RegionMapLayer.draw_convex(c, TownInk.quad(r), Color(0.38, 0.29, 0.19))
@@ -733,7 +736,7 @@ static func draw_post_mill(c: CanvasItem, r: Rect2, state: Dictionary, roof: Col
 	yard(c, r, state)
 	RegionMapLayer.draw_convex(c, PackedVector2Array([spot(r, 6.0, 20.0), spot(r, 15.0, 17.6), spot(r, 21.0, 19.0), spot(r, 20.6, 21.4), spot(r, 11.0, 22.0)]), SHADOW)
 	TownInk.strokes(c, PackedVector2Array([spot(r, 5.6, 20.6), spot(r, 10.6, 14.0), spot(r, 16.4, 20.6), spot(r, 11.4, 14.0), spot(r, 11.0, 20.0), spot(r, 11.0, 13.0), spot(r, 5.2, 20.2), spot(r, 16.8, 20.2)]), TownMapStyle.COLOR_TIMBER_DARK, 0.9)
-	TownInk.raise(c, plan(r, 7.4, 11.0, 7.2, 5.0), roof, TownMapStyle.COLOR_LOG_END.darkened(0.1), state.merged({"material": "timber"}, true), {"height": 7.0 * u, "rise": 2.8 * u, "over": 0.6 * u, "front": true, "windows": [0.5]})
+	TownInk.raise(c, plan(r, 7.4, 11.0, 7.2, 5.0), roof, TownMapStyle.COLOR_LOG_END.darkened(0.1), state.merged({"material": "timber", "build": BuildingLook.get_build("timber", str(state.get("wood", "")))}, true), {"height": 7.0 * u, "rise": 2.8 * u, "over": 0.6 * u, "front": true, "windows": [0.5]})
 	TownInk.strokes(c, PackedVector2Array([spot(r, 14.4, 15.6), spot(r, 19.6, 20.8)]), TownMapStyle.COLOR_TIMBER, 0.6)
 	sails(c, spot(r, 11.0, 8.4), u, 7.4, state)
 	sacks(c, spot(r, 18.6, 21.4), u, w)
