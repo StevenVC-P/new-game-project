@@ -3282,6 +3282,40 @@ const NAME_MIDDLING: float = 62.0
 const NAME_FACTOR_LEAST: float = 0.1
 const NAME_FACTOR_MOST: float = 1.6
 
+# --- What life is like (TownLife; docs/FAMILY_TO_WORLD.md) ---------------------------------------------------------
+# Set by judgment. Answers run from -1 to 1, and count as well or hard for a family from LIFE_WELL either way.
+const LIFE_WELL: float = 0.25
+# The part of what families make that they bear as fair, and how heavily more than that weighs.
+const LIFE_FAIR_TAKE: float = 0.3
+const LIFE_TAKE: float = 1.4
+# How long a demand refused or granted is remembered, and the food days that count as put by for a bad year.
+const LIFE_REMEMBERS_YEARS: int = 3
+const LIFE_STORED_DAYS: float = 60.0
+# A month of LIFE_HUNGRY_DAYS counts whole; what is left of it a month on; the days of eating that make a store full.
+const LIFE_HUNGRY_DAYS: float = 10.0
+const LIFE_FADES: float = 0.93
+const LIFE_FULL_STORE_DAYS: float = 20.0
+# The part of the town that must hold a belief for its opposite to be out of place, and how many more must keep to their
+# own than take anyone for that to be hard.
+const LIFE_MOST_HOLD: float = 0.35
+const LIFE_CLOSED: float = 0.1
+# What a family cares for each question it holds nothing on, beside 1 for each belief it does.
+const LIFE_CARES_LEAST: float = 0.5
+# Where a family finds life hard or good; hard for LIFE_LEAVES_MONTHS, it goes, from a town of LIFE_LEAVES_FROM families.
+const LIFE_HARD: float = -0.25
+const LIFE_GOOD: float = 0.45
+const LIFE_LEAVES_MONTHS: int = 18
+const LIFE_LEAVES_FROM: int = 8
+# What is told of it elsewhere: points to the town's name for a whole step above the usual, and how newcomers lean.
+const LIFE_USUAL: float = 0.2
+const LIFE_NAME: float = 25.0
+const LIFE_LEANS: float = 0.6
+# A town no one should call a good one: this part of its families find life hard, or one question answered so badly.
+const LIFE_HARSH_PART: float = 0.33
+const LIFE_HARSH: float = -0.3
+const LIFE_GROUPS_SHOWN: int = 3
+const LIFE_FAR_YEARS: int = 5
+
 # --- Those who follow (WordHome) ---------------------------------------------------------------------------------
 # Of the families who come to a town where everyone is glad to be, the part who come after someone they know.
 const WORD_FOLLOWED: float = 0.6
