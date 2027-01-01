@@ -4,7 +4,8 @@ extends RefCounted
 # What the strip under the map tells a player who plans the town (BuildStrip): what the town is short of and why, whether one
 # more would help, who there is to take it, and what it costs beside what the store holds. Owner, 2027-01-01, after three
 # months of planning a town: "I didn't really understand what I needed, how much, or if I had the resources to build it."
-# It reads the same figures as the side panel (FamilyInitiative, SidebarOverviewPage), and decides nothing.
+# The strip shows it by signs (owner, the same day: "less is more"): a bar for "part", a number for "count"; the words are for
+# a player who points at a button. It reads the same figures as the side panel (FamilyInitiative, SidebarOverviewPage), and decides nothing.
 
 const FOOD_KINDS: Array[String] = ["farm", "fisher", "hunter"]
 # Said of wood and food that will last, as the side panel's winter row does.
@@ -16,8 +17,10 @@ const MOST: int = 3
 const LACKING: String = "lacking"
 const ENOUGH: String = "enough"
 const QUIET: String = ""
+const NO_PART: float = -1.0
 
-# {"state", "note" (two words, for the button), "why" (a sentence or two)} for a kind of FoundingStakes.get_kinds.
+# {"state", "part" (how far the need is met, 0 to 1; NO_PART where there is no telling), "count" (how many more would meet
+# it, 0 for none), "why" (a sentence or two)} for a kind of FoundingStakes.get_kinds.
 static func read(city: City, kind: String) -> Dictionary:
 	if kind == FoundingStakes.HOME:
 		return read_homes(city)
@@ -32,8 +35,8 @@ static func read(city: City, kind: String) -> Dictionary:
 			return read_tools(city)
 		"herder":
 			var lacks: bool = FamilyInitiative.get_unmet_need(city, "wool") != ""
-			return {"state": QUIET, "note": "wool low" if lacks else "", "why": "A fold gives wool for clothes. The town has too little, but can do without." if lacks else "A fold gives wool for clothes, which a town can do without."}
-	return {"state": QUIET, "note": "", "why": ""}
+			return {"state": QUIET, "part": NO_PART, "count": 0, "why": "A fold gives wool for clothes. The town has too little, but can do without." if lacks else "A fold gives wool for clothes, which a town can do without."}
+	return {"state": QUIET, "part": NO_PART, "count": 0, "why": ""}
 
 static func count_stakes(city: City, kind: String) -> int:
 	if kind == FoundingStakes.HOME:
@@ -59,52 +62,57 @@ static func read_homes(city: City) -> Dictionary:
 			who.append("%s no home" % count_families(without, "has", "have"))
 		if grown > 0:
 			who.append("%s a grown child ready to set up house" % count_families(grown, "has", "have"))
-		return {"state": LACKING, "note": "%d needed" % wanted, "why": "%s%s." % [UiKit.capital(" and ".join(who)), ", with %s staked" % count_of(staked, "home") if staked > 0 else ""]}
+		return {"state": LACKING, "part": 1.0 - minf(1.0, float(wanted) / city.households.size()), "count": wanted, "why": "%s%s." % [UiKit.capital(" and ".join(who)), ", with %s staked" % count_of(staked, "home") if staked > 0 else ""]}
 	# A stake is ground, not a house: newcomers want one standing.
 	if standing == 0 and city.petitions.any(func(record: Dictionary) -> bool: return str(record["kind"]) == TownPetitions.SETTLER):
-		return {"state": LACKING, "note": "wanted", "why": "Every family here has a home, but another would settle if a house stood empty. %s Its card, on the right, has one built%s." % ["A stake only marks the ground." if staked > 0 else "", " on your stake" if staked > 0 else ""]}
+		return {"state": LACKING, "part": float(city.households.size()) / (city.households.size() + 1), "count": 1, "why": "Every family here has a home, but another would settle if a house stood empty. %s Its card, on the right, has one built%s." % ["A stake only marks the ground." if staked > 0 else "", " on your stake" if staked > 0 else ""]}
 	if without > 0 or grown > 0 and standing == 0:
-		return {"state": ENOUGH, "note": "%d spare" % spare if spare > 0 else "enough", "why": "A place is staked for every family that needs one%s." % (", and %d more" % spare if spare > 0 else "")}
-	return {"state": ENOUGH, "note": "%d spare" % spare if spare > 0 else "enough", "why": "Every family has a home.%s" % (" Your %s for the next family." % ("spare stake waits" if spare == 1 else "%d spare stakes wait" % spare) if spare > 0 else "")}
+		return {"state": ENOUGH, "part": 1.0, "count": 0, "why": "A place is staked for every family that needs one%s." % (", and %d more" % spare if spare > 0 else "")}
+	return {"state": ENOUGH, "part": 1.0, "count": 0, "why": "Every family has a home.%s" % (" Your %s for the next family." % ("spare stake waits" if spare == 1 else "%d spare stakes wait" % spare) if spare > 0 else "")}
 
 static func read_food(city: City, kind: String) -> Dictionary:
 	var coverage: float = FamilyInitiative.get_food_coverage(city)
 	var months: int = FamilyInitiative.SURVIVAL_HORIZON_DAYS / Calendar.DAYS_PER_MONTH
 	if is_inf(coverage) or coverage >= FOOD_ENOUGH:
-		return {"state": ENOUGH, "note": "enough", "why": "The store and the work under way will feed the town for the next %d months." % months}
+		return {"state": ENOUGH, "part": 1.0, "count": 0, "why": "The store and the work under way will feed the town for the next %d months." % months}
 	# What is missing, against what one more place would bring by hand in that time.
 	var eats: float = float(city.get_food_consumption_for_population(city.get_total_population())) * FamilyInitiative.SURVIVAL_HORIZON_DAYS
 	var hand: String = FoundingStakes.get_built_type(kind)
 	var brings: float = float(city.get_base_building_output_amount(hand)) * FamilyInitiative.get_season_days(city, hand)
-	return {"state": LACKING, "note": "food low", "why": "The store and the work under way cover %d%% of what the town will eat in the next %d months. %s" % [floori(coverage * 100.0), months, say_more((FOOD_ENOUGH - coverage) * eats, brings, FoundingStakes.name_kind(kind))]}
+	var more: int = count_more((FOOD_ENOUGH - coverage) * eats, brings)
+	return {"state": LACKING, "part": coverage / FOOD_ENOUGH, "count": more, "why": "The store and the work under way cover %d%% of what the town will eat in the next %d months. %s" % [floori(coverage * 100.0), months, say_more(more)]}
 
 static func read_wood(city: City) -> Dictionary:
 	var ahead: Dictionary = SidebarOverviewPage.get_wood_ahead(city)
 	var part: float = float(ahead["part"])
 	if part >= WOOD_ENOUGH:
-		return {"state": ENOUGH, "note": "enough", "why": "There is wood enough, in store and coming, to last the winter." if not is_inf(part) else "The town has little use for more wood now."}
+		return {"state": ENOUGH, "part": 1.0, "count": 0, "why": "There is wood enough, in store and coming, to last the winter." if not is_inf(part) else "The town has little use for more wood now."}
 	var days: int = Calendar.DAYS_PER_YEAR - (city.get_day_of_year() - 1)
 	var brings: float = float(city.get_base_building_output_amount(FoundingStakes.get_built_type("woodcutter"))) * days
-	return {"state": LACKING, "note": "wood low", "why": "Wood in store and coming is %d%% of what the town needs to winter's end. %s" % [floori(part * 100.0), say_more(float(ahead["need"]) * WOOD_ENOUGH - float(ahead["held"]) - float(ahead["coming"]), brings, FoundingStakes.name_kind("woodcutter"))]}
+	var more: int = count_more(float(ahead["need"]) * WOOD_ENOUGH - float(ahead["held"]) - float(ahead["coming"]), brings)
+	return {"state": LACKING, "part": part / WOOD_ENOUGH, "count": more, "why": "Wood in store and coming is %d%% of what the town needs to winter's end. %s" % [floori(part * 100.0), say_more(more)]}
 
 static func read_tools(city: City) -> Dictionary:
 	var held: int = int(city.resources["tools"])
 	if FamilyInitiative.count_producers(city, TownInfluence.ACTIVITY_TOOLS) > 0:
-		return {"state": ENOUGH, "note": "enough", "why": "%s in store, and a family makes more." % count_of(held, "tool")}
+		return {"state": ENOUGH, "part": 1.0, "count": 0, "why": "%s in store, and a family makes more." % count_of(held, "tool")}
 	if FamilyInitiative.get_shortage(city, TownInfluence.ACTIVITY_TOOLS) > 0.0:
-		return {"state": LACKING, "note": "no maker", "why": "No one makes tools, and the %d in store won't last the season. One toolmaker is enough." % held}
-	return {"state": QUIET, "note": "no maker", "why": "No one makes tools. The %d in store will last the season, but proper workplaces wear them out." % held}
+		return {"state": LACKING, "part": 0.0, "count": 1, "why": "No one makes tools, and the %d in store won't last the season. One toolmaker is enough." % held}
+	return {"state": QUIET, "part": NO_PART, "count": 0, "why": "No one makes tools. The %d in store will last the season, but proper workplaces wear them out." % held}
 
 static func read_common(city: City, kind: String) -> Dictionary:
 	if TownCommissions.is_commissioned(city, kind):
-		return {"state": ENOUGH, "note": "under way", "why": "One is already on the way."}
+		return {"state": ENOUGH, "part": NO_PART, "count": 0, "why": "One is already on the way."}
 	for need: Dictionary in TownCommissions.get_needs(city):
 		if str(need["work"]) == kind:
-			return {"state": LACKING, "note": "asked for", "why": "%s asks for one: %s" % [city.get_household_label(int(need["household"])), lower_first(str(need["why"]))]}
-	return {"state": QUIET, "note": "", "why": "No one has asked for one."}
+			return {"state": LACKING, "part": NO_PART, "count": 1, "why": "%s asks for one: %s" % [city.get_household_label(int(need["household"])), lower_first(str(need["why"]))]}
+	return {"state": QUIET, "part": NO_PART, "count": 0, "why": "No one has asked for one."}
 
-static func say_more(missing: float, brings: float, what: String) -> String:
-	var more: int = clampi(ceili(missing / maxf(brings, 1.0)), 1, MOST + 1)
+# How many more at such work would cover what is missing; one over MOST stands for any more than that.
+static func count_more(missing: float, brings: float) -> int:
+	return clampi(ceili(missing / maxf(brings, 1.0)), 1, MOST + 1)
+
+static func say_more(more: int) -> String:
 	if more == 1:
 		return "One more family at it would cover that, here or at other such work."
 	return "It would take %s more families at such work." % ("two" if more == 2 else "three" if more == 3 else "more than three")
@@ -113,13 +121,6 @@ static func say_more(missing: float, brings: float, what: String) -> String:
 
 static func count_free(city: City) -> int:
 	return city.households.filter(func(household: Household) -> bool: return household.labor_capacity > 0 and FamilyInitiative.get_holding(city, household) == null and not city.construction.is_promised_to_workplace(household.id)).size()
-
-# Who would take work staked now. A stake nobody is free for waits, and a planner has to know that.
-static func say_hands(city: City) -> String:
-	var free: int = count_free(city)
-	if free > 0:
-		return "%s without work and may take it." % count_families(free, "is", "are")
-	return "But every family has work already: a new place waits for a newcomer, a grown child, or a family that changes its trade."
 
 # --- What it costs ------------------------------------------------------------------------------------------------
 
@@ -134,29 +135,31 @@ static func say_goods(goods: Dictionary) -> String:
 			parts.append(count_of(int(goods[good]), "tool") if good == "tools" else "%d %s" % [int(goods[good]), good.replace("_", " ")])
 	return " and ".join(parts)
 
-# {"text", "is_short"}: what it takes, beside what the town's store has free.
+# {"text", "is_short", "goods" [{"good", "takes", "free"}]}: what it takes, beside what the town's store has free.
 static func read_cost(city: City, kind: String) -> Dictionary:
 	var material: String = city.construction.resolve_material(kind, ConstructionProject.REQUESTED_BY_PLAYER, "") if FoundingStakes.is_common(kind) else EconomyBalance.MATERIAL_TIMBER
 	var cost: Dictionary = EconomyBalance.get_build_cost(kind, material)
 	var held: Array[String] = []
+	var goods: Array[Dictionary] = []
 	var is_short: bool = false
 	for good: String in cost:
 		if int(cost[good]) > 0:
 			var free: int = get_free(city, good)
+			goods.append({"good": good, "takes": int(cost[good]), "free": free})
 			held.append(count_of(free, "tool") if good == "tools" else "%d %s" % [free, good.replace("_", " ")])
 			is_short = is_short or free < int(cost[good])
 	if held.is_empty():
-		return {"text": "It takes nothing from the store.", "is_short": false}
+		return {"text": "It takes nothing from the store.", "is_short": false, "goods": goods}
 	var beside: String = "%s; the store has %s free" % [say_goods(cost), " and ".join(held)]
 	if kind == FoundingStakes.HOME:
-		return {"text": "A house takes %s.%s" % [beside, " Until it can spare that, a family puts up a hut, which costs nothing." if is_short else ""], "is_short": is_short}
+		return {"text": "A house takes %s.%s" % [beside, " Until it can spare that, a family puts up a hut, which costs nothing." if is_short else ""], "is_short": is_short, "goods": goods}
 	if FoundingStakes.is_common(kind):
-		return {"text": "It takes %s.%s" % [beside, " It will wait for the rest." if is_short else ""], "is_short": is_short}
-	return {"text": "It starts as hand work, which costs nothing. The family may build it up later for %s." % beside, "is_short": is_short}
+		return {"text": "It takes %s.%s" % [beside, " It will wait for the rest." if is_short else ""], "is_short": is_short, "goods": goods}
+	return {"text": "It starts as hand work, which costs nothing. The family may build it up later for %s." % beside, "is_short": false, "goods": [] as Array[Dictionary]}
 
 # --- In a line ---------------------------------------------------------------------------------------------------
 
-# With a kind in the player's hand: why, who and how much.
+# For a player who points at a kind's button: why, who and how much.
 static func tell(city: City, kind: String) -> String:
 	var advice: Dictionary = read(city, kind)
 	var parts: Array[String] = [str(advice["why"])]
@@ -164,31 +167,28 @@ static func tell(city: City, kind: String) -> String:
 		var waiting: int = count_stakes(city, kind)
 		if waiting > 0:
 			parts.append("%s no one has taken." % ("You have a stake for it that" if waiting == 1 else "You have %d stakes for it that" % waiting))
-		if advice["state"] == LACKING or count_free(city) == 0:
-			parts.append(say_hands(city).trim_prefix("" if advice["state"] == LACKING else "But "))
+		# A stake nobody is free for waits, and a planner has to know that.
+		if count_free(city) == 0:
+			parts.append("Every family has work already, so a new place waits for a newcomer, a grown child, or a change of trade.")
 	parts.append(str(read_cost(city, kind)["text"]))
 	return " ".join(parts.filter(func(part: String) -> bool: return part != "").map(UiKit.capital))
 
-# With nothing in hand: what the town lacks most, in the order a town can least do without. {"kind", "title", "text"}
+# What the town lacks most, in the order a town can least do without. {"kind", "title"}
 static func find_most_needed(city: City) -> Dictionary:
 	var kinds: Array[String] = FoundingStakes.get_kinds(city)
-	for kind: String in ["farm", FoundingStakes.HOME, "woodcutter", "toolmaker"] + TownCommissions.WORKS:
-		# Where no field can be had, whatever else feeds the town stands for it.
-		var offered: String = kind
-		if kind == "farm" and not kinds.has(kind):
-			for other: String in FOOD_KINDS:
-				if kinds.has(other):
-					offered = other
-					break
-		if not kinds.has(offered):
-			continue
-		var advice: Dictionary = read(city, offered)
-		if advice["state"] != LACKING:
-			continue
-		var what: String = {"farm": "food", FoundingStakes.HOME: "homes", "woodcutter": "wood", "toolmaker": "tools"}.get(kind, "")
-		var hands: String = say_hands(city) if kind in ["farm", "woodcutter", "toolmaker"] else ""
-		return {"kind": offered, "title": "Most needed now: %s" % (what if what != "" else FoundingStakes.name_kind(kind)), "text": ("%s %s" % [advice["why"], hands]).strip_edges()}
-	return {"kind": "", "title": "The town lacks nothing you can stake", "text": "Food, wood, tools and homes will do for now. Stakes put down ahead wait for the next family to come."}
+	var eaten: String = get_food_kind(kinds)
+	for kind: String in [eaten, FoundingStakes.HOME, "woodcutter", "toolmaker"] + TownCommissions.WORKS:
+		if kinds.has(kind) and read(city, kind)["state"] == LACKING:
+			var what: String = "food" if kind == eaten else str({FoundingStakes.HOME: "homes", "woodcutter": "wood", "toolmaker": "tools"}.get(kind, FoundingStakes.name_kind(kind)))
+			return {"kind": kind, "title": "Most needed: %s" % what}
+	return {"kind": "", "title": "Nothing is lacking"}
+
+# The one that speaks for all that feeds a town: a field, or where none can be had whatever else there is.
+static func get_food_kind(kinds: Array[String]) -> String:
+	for kind: String in FOOD_KINDS:
+		if kinds.has(kind):
+			return kind
+	return ""
 
 static func count_families(count: int, one: String, more: String) -> String:
 	return "1 family %s" % one if count == 1 else "%d families %s" % [count, more]

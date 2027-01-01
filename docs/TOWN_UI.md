@@ -27,6 +27,17 @@ The town view's interface after the redesign of 2026-10-30 (owner brief: make th
 - **Overview, in every town with a map:** after the settlement summary, **How families live** (`HomeLadder`): homes on each rung, then up to four needs homes lack, slipping homes first, each with what answers it and a button to plan that building. Each family's card on **Families** says its rung and what it lacks; gold pips on each home on the map show its rung (amber while it slips).
 - **Community:** **Guiding wisdom** (the leader's title and slots; each wisdom held with its meaning, how many families support it or have reservations, what families did about it, and the qualities and counter-qualities appearing; how each family takes it, with reasons; the wisdoms still to choose, which stay once chosen; docs/GUIDING_WISDOM.md), **Community priority** (one of no priority, food security, permanent housing, productive investment, cooperation, with what it asks; how many times the community changed its mind lately; the warnings for it under the current stores rule; how the town takes it: backing, who supports, does not mind or opposes, and the decisions it has tipped; each family's stance with its reasons; how the town would take each of the others; asks left from a town saved under the four work asks), **Shared resources** (the stores rule as two choices, what is always kept back, how often it held a family back), **Customs forming** (each expectation as families keep to it, and the wisdom that asks it; read-only), **Recognition and incentives** (reward helping; honour the selected family in four kinds), **The gathering** (respected voices, trust, how often the community changed its mind). Where petitions are on, a collapsed **Policies** line sits under the page's first sentence; its first card is the **Standing policies** switch (On / Off, the town's saved choice, off by default; `set_policies`), and while policies are off it is the only thing there ("Policies (off)"). With policies on, the line reads ("Policies (2 active, 1 to review)"): settings the player comes back to, not something always on screen. Opened, it holds a heed reading (families' mean receptiveness to the community's asks, and the share of their values the founders held), rules up for review first, then rows by tier: each Hamlet rule (newcomers, homes for settlers, relief) as a card with its rule in one line, its state (active, not set, suspended, paused for want of the gathering or a compact, locked) and last season's tally (yes, no, passed to you, misfires), and under it a **Change the rule** expander (fewer or more days, suspend or resume, remove, keep it when under review, the last two seasons' answers with the reading then and now); Village by-laws and Town offices as locked cards saying what they will hold and what unlocks them. Once the Village tier unlocks (POL1b), its by-laws are rows under their own heading (backing work, callings), after a line saying whether the town has the meeting hall that keeps them; a Hamlet rule using a by-law's settings is tagged "by-law"; and a rule's expander adds, from Village, steppers for each condition, adding or dropping readings (up to three), the newcomer quota or relief budget, and **Else ask me** or **Else turn them away** (the kind's other answer). The Planning page's shared works offer the meeting hall only with policies on. The council card adds one line ("Policies: 3 active, 1 to review", and a tier's unlock once, and each rule paused for want of its institution) and a **Review policies** button only when a rule is up for review; it, a passed-up petition's **Open the rule**, and a misfire notice's **Open this rule** all send `show_policies`, which opens the section at those rules. A rule's answers and misfires show on the Overview as notices just below Needs attention, not in it: they never pause and aren't decisions. A town under the retired builder rules has no Community page (owner, 2026-11-16, `docs/archive/BUILDER_DIRECTION.md`); `TownSidebar.get_tabs` leaves it out unless families lead.
 
+## Signs Before Words
+
+Owner, 2027-01-01: "less is more, we should look where we can reduce text and use other means for highlighing important information." For any screen, in this order:
+
+1. Can a bar, a number, an icon, a colour or a light on the map say it? Then no sentence.
+2. At rest, one short line at most. The reasons wait for a click or the pointer.
+3. One thing stands out at a time. Six marked buttons mark nothing.
+4. Each fact stands in one place on the screen.
+
+Done so far: the Build strip, the first year's list, the stage card. Still wordy: see Remaining Work.
+
 ## Information Levels
 
 1. **Immediate:** top bar chips, the Overview's status rows and attention cards.
@@ -64,7 +75,7 @@ All in `scripts/ui/town_sidebar/`:
 | Standing answers; regard and leadership; orders and masters; halls and workshops; coin | village | 390 to 510 |
 
 - **Only the panel waits.** Every system runs from the first day, and the town lives the same with or without it (tested). Hunger, danger and families' own asks always show, and a button that leads to a closed part opens it. Until *How the town lives* opens, ideas below the pressing mark (50) stay off Needs attention, and the settlement's rows show only what is going badly.
-- **The player is told:** the stage card says what opens next, a "new" card and a pointer under the tab say what just has, and *What opens as the town grows*, at the foot of the Overview, lists the rest with **Open everything now**.
+- **The player is told:** a "new" card and a pointer under the tab say what just has, and *What opens as the town grows*, at the foot of the Overview, lists the rest with **Open everything now**.
 - **Who has it:** a player's first town in a new world. Later towns and older saved games have every page (`City.menus` is empty).
 - **A new section** on a page needs a line in `GrowingMenus.HEADINGS`, or it shows from the first day.
 
@@ -72,7 +83,7 @@ All in `scripts/ui/town_sidebar/`:
 
 **The first year's list** (`SidebarFirstYear`, `first_spring.gd`): promises, food, homes and winter, nearest first, from the first morning to the year's end; what it lists isn't repeated under Needs attention. **The charter** opens on its own sheet (`scripts/ui/charter_window.gd`). **Faces** (`FamilyFaces`) come from a family's name, age and number, and nothing is saved.
 
-**The Build strip** (`BuildStrip`, under the map; only where the player plans the town, `docs/BUILD_THE_TOWN.md`): a short row of what can be staked, each with how the town stands for it and the one most needed outlined (`BuildAdvice`), and above it a few lines: what is most needed, what the kind in hand is for, costs and who would take it, who walks the path pointed at (`WhoWalks`), or one asking family at a time, with *Here is fine*. That family's spot is lit on the map and the others' outlined. Pointing at a stake says who means to take it, or why no one will. It never pauses the game. **A quarrel over ground** is a card under Needs attention, and its ground is red on the map.
+**The Build strip** (`BuildStrip`, under the map; only where the player plans the town, `docs/BUILD_THE_TOWN.md`): a short row of what can be staked, each with a bar for how far that need is met and a red number for how many more would meet it, the one most needed outlined (`BuildAdvice`; the reasons show when the pointer rests on a button). Above it stands one line: what is most needed, or the kind in hand with its cost beside the store's, or whose path is pointed at, its ways lit on the map (`WhoWalks`), or one asking family at a time, with *Here is fine*. That family's spot is lit on the map and the others' outlined. Pointing at a stake says who means to take it, or why no one will. It never pauses the game. **A quarrel over ground** is a card under Needs attention, and its ground is red on the map.
 
 **Every press is answered** (`SidebarAnswerNote`): what it did, in green at the foot of the panel, until the next press or ten days pass. The first stranger to play pressed "Ask families for wool", saw the button go and never knew whether anyone had been asked. A new action that needs more than "You chose ..." gets its own sentence there.
 
@@ -111,6 +122,8 @@ What the interface would show if the simulation recorded it:
 - **A food forecast.** Days of food is today's stock over today's consumption; the season's harvest to come is not projected.
 
 ## Remaining Work
+
+- **Fewer words** (Signs Before Words): the founder's cards of the first year, petition cards, *What came of it*, the status rows after the first year, and the Families, Community and Trade pages.
 
 1. Owner playtest of the layout and wording, especially Needs attention's choices and the Families page's length.
 2. Hover tooltips inside the sidebar (status rows explaining their figures without opening Stores and figures).

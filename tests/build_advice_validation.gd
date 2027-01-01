@@ -40,7 +40,7 @@ func test_homes() -> void:
 	var city: City = make_town()
 	var families: int = city.households.size()
 	var advice: Dictionary = BuildAdvice.read(city, FoundingStakes.HOME)
-	_check(advice["state"] == BuildAdvice.LACKING and advice["note"] == "%d needed" % families, "a new camp is told how many homes it needs: %s" % advice)
+	_check(advice["state"] == BuildAdvice.LACKING and int(advice["count"]) == families and is_zero_approx(advice["part"]), "a new camp is told how many homes it needs: %s" % advice)
 	# Two rows of stakes by hand, so that no family takes one meanwhile.
 	for i: int in families:
 		city.construction.designate_plot(Vector2i(14 + i * 2, 20))
@@ -50,7 +50,7 @@ func test_homes() -> void:
 	# A founding family may have a grown child, who needs one of them.
 	var grown: int = city.households.filter(func(household: Household) -> bool: return household.can_form_new_family()).size()
 	advice = BuildAdvice.read(city, FoundingStakes.HOME)
-	_check(advice["state"] == BuildAdvice.ENOUGH and advice["note"] == "%d spare" % (families - grown), "with every family housed, the stakes are spare: %s" % advice)
+	_check(advice["state"] == BuildAdvice.ENOUGH and int(advice["count"]) == 0 and is_equal_approx(advice["part"], 1.0) and (str(advice["why"]).contains("spare") or str(advice["why"]).contains("%d more" % (families - grown))), "with every family housed, the stakes are spare: %s" % advice)
 	city.petitions.append({"kind": TownPetitions.SETTLER, "household": -1, "id": 900, "day": city.construction.day})
 	for household: Household in city.households:
 		household.adult_children = 0
@@ -64,7 +64,8 @@ func test_stores() -> void:
 	city.resources["wood"] = 400
 	cost = BuildAdvice.read_cost(city, FoundingStakes.HOME)
 	_check(not cost["is_short"] and str(cost["text"]).contains("%d wood free" % BuildAdvice.get_free(city, "wood")), "one it can says how much there is: %s" % cost)
-	_check(str(BuildAdvice.read_cost(city, "farm")["text"]).contains("costs nothing"), "hand work is free")
+	_check(str(BuildAdvice.read_cost(city, "farm")["text"]).contains("costs nothing") and (BuildAdvice.read_cost(city, "farm")["goods"] as Array).is_empty(), "hand work is free")
+	_check(cost["goods"] == [{"good": "wood", "takes": 6, "free": BuildAdvice.get_free(city, "wood")}], "and the strip can show a house's cost by signs: %s" % [cost["goods"]])
 	# The same figures as the side panel's.
 	city.resources["wood"] = 0
 	var part: float = float(SidebarOverviewPage.get_wood_ahead(city)["part"])
@@ -79,7 +80,19 @@ func test_most_needed() -> void:
 	_check(most["kind"] in BuildAdvice.FOOD_KINDS, "food comes first: %s" % most)
 	for kind: String in FoundingStakes.get_kinds(city):
 		_check(BuildAdvice.tell(city, kind).length() > 20, "each kind has something to say: %s" % kind)
-	_check(BuildAdvice.say_hands(city).contains("without work"), "and who is free to take it")
+	_check(BuildAdvice.count_free(city) == city.households.size(), "and who is free to take it")
+	test_strip(city)
+
+# What the strip says at rest and with a kind in hand stays short: the signs say the rest (owner, 2027-01-01).
+func test_strip(city: City) -> void:
+	var strip: BuildStrip = BuildStrip.new()
+	_check(strip.speak(city, FoundingStakes.NOWHERE)["title"] == "Most needed: food", "one thing is named")
+	for kind: String in FoundingStakes.get_kinds(city):
+		strip.kind = kind
+		var said: Dictionary = strip.speak(city, FoundingStakes.NOWHERE)
+		_check(str(said["text"]).length() < 60 and not (said["chips"] as Array).is_empty(), "%s is shown by its cost, not told: %s" % [kind, said])
+	strip.kind = "farm"
+	_check(strip.get_chips(city)[0]["text"] == "%d free" % city.households.size(), "with who is free for it")
 
 func test_ground_for_homes() -> void:
 	var city: City = make_town("")
@@ -145,7 +158,7 @@ func test_who_walks() -> void:
 	for cell: Vector2i in city.logistics.cell_levels:
 		var said: Dictionary = WhoWalks.tell(city, TownLogistics.cell_tile(cell))
 		_check(not said.is_empty(), "a worn cell has words")
-		told += 1 if str(said.get("text", "")).begins_with("Walked by") else 0
+		told += 1 if str(said.get("text", "")).contains(", ") and not (said["routes"] as Array).is_empty() else 0
 	_check(told > 0, "and some say who walks there: %d of %d" % [told, city.logistics.cell_levels.size()])
 	for kind: String in FoundingStakes.get_kinds(city):
 		BuildAdvice.tell(city, kind)

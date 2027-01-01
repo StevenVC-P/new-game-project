@@ -653,6 +653,8 @@ func draw_marked_tile(tile: Vector2i, done: float, color: Color) -> void:
 
 # The selected workplace's routes: its goods to the nearest store, its family from home.
 func draw_routes(city: City) -> void:
+	for route: Array in view.walked_routes:
+		draw_route(route, COLOR_COMMUTE_ROUTE)
 	var index: int = view.inspected_index
 	if index < 0 or index >= city.buildings.size() or not city.buildings[index].is_production_building():
 		return
@@ -670,10 +672,23 @@ func draw_routes(city: City) -> void:
 	draw_route(routes[0], COLOR_HAUL_ROUTE)
 	draw_route(routes[1], COLOR_COMMUTE_ROUTE)
 
+# Corners cut twice over, so that a way lit on the map runs as softly as the paths under it.
+static func ease_corners(points: PackedVector2Array) -> PackedVector2Array:
+	for _pass: int in 2:
+		if points.size() < 3:
+			return points
+		var eased: PackedVector2Array = [points[0]]
+		for i: int in range(points.size() - 1):
+			eased.append(points[i].lerp(points[i + 1], 0.25))
+			eased.append(points[i].lerp(points[i + 1], 0.75))
+		eased.append(points[points.size() - 1])
+		points = eased
+	return points
+
 func draw_route(route: Array, color: Color) -> void:
 	if route.size() < 2:
 		return
-	var points: PackedVector2Array = get_way(route)
+	var points: PackedVector2Array = ease_corners(get_way(route))
 	draw_polyline(points, Color(0.05, 0.05, 0.05, 0.55), px(4.0), true)
 	draw_polyline(points, color, px(2.0), true)
 	draw_circle(points[points.size() - 1], px(3.5), color)

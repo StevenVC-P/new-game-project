@@ -576,8 +576,9 @@ static func describe_ground(city: City, kind: String, tile: Vector2i, favourites
 	var parts: Array[String] = []
 	if not glad.is_empty():
 		parts.append("%s would live here gladly." % (glad[0] if glad.size() == 1 else "%s and %s" % [glad[0], glad[1]] if glad.size() == 2 else "%s and %d others" % [glad[0], glad.size() - 1]))
-	if not against.is_empty():
-		parts.append("; ".join(against.slice(0, 2)) + ".")
+	# What stands against a place matters where no one wants it.
+	elif not against.is_empty():
+		parts.append(against[0] + ".")
 	return " ".join(parts)
 
 const GOOD_LAND: float = 0.9
