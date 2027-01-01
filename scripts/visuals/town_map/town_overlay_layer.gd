@@ -32,11 +32,11 @@ const COLOR_WORK_GROUND: Color = Color(0.48, 0.66, 0.92)
 const COLOR_RESIDENTIAL: Color = Color(0.93, 0.82, 0.55)
 const COLOR_PREFERRED: Color = Color(0.98, 0.62, 0.36)
 const RESIDENTIAL_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
-# What an errand brings home: water, firewood, goods.
-const ERRAND_LOADS: Dictionary = {
-	"water": Color(0.42, 0.62, 0.78),
-	"firewood": Color(0.50, 0.36, 0.22),
-	"store": Color(0.80, 0.72, 0.52),
+# What is carried on an errand: on the way there, and home again.
+const ERRAND_GEAR: Dictionary = {
+	"water": [TownFolkPainter.PAILS, TownFolkPainter.PAILS],
+	"firewood": [TownFolkPainter.NOTHING, TownFolkPainter.FIREWOOD],
+	"store": [TownFolkPainter.BASKET, TownFolkPainter.SACK],
 }
 
 # Routes shown for the selected workplace, kept until the selection or the layout changes.
@@ -131,9 +131,11 @@ func _draw() -> void:
 				if index >= 0 and index < city.buildings.size() and city.buildings[index].is_house():
 					draw_pennant(city, city.buildings[index], household)
 		WALKERS:
+			meet_families(city)
 			draw_walkers(city)
 			draw_errand_walkers(city)
 			draw_builders(city)
+			draw_children(city)
 			show_crowd()
 		MARKS:
 			# A grown town's work is in its quarters, and many an old workshop stands empty for good: no cause for alarm.
@@ -191,27 +193,60 @@ func draw_walkers(city: City) -> void:
 	refresh_walker_paths(city)
 	for index in range(city.buildings.size()):
 		var workplace: Building = city.buildings[index]
-		if not workplace.is_production_building() or workplace.assigned_workers <= 0 or workplace.assigned_household_id < 0:
+		if not workplace.is_production_building() or workplace.assigned_workers <= 0:
 			continue
-		var color: Color = TownMapStyle.preference_color(city.get_household_preference_for_worker_modifier(workplace))
-		var key: int = workplace.assigned_household_id * 10 + index
+		var household: Household = families.get(workplace.assigned_household_id)
+		if household == null:
+			continue
+		var base_type: String = BuildingTiers.get_base_type(workplace.type)
+		var tool: int = TownFolkPainter.TOOLS.get(base_type, TownFolkPainter.NOTHING)
+		var in_the_open: bool = open_work.has(workplace.id)
 		# The family walks its route from home and back; one of it carries goods to the store and
 		# back along the store route, half a day out of step.
 		var commute: Dictionary = walker_path(city, "commute", workplace)
+		var offset: float = get_luck(household.id, 3) * 0.14
 		for walker_index in range(workplace.assigned_workers):
-			draw_walker(position_on(commute, out_and_back(0.0), walker_index, key), color)
+			if in_the_open and is_there(offset):
+				work_ground(workplace, household, walker_index, tool, offset)
+			elif find_on(commute, offset, walker_index, household.id, not in_the_open):
+				stand_figure(found_at, found_way, household, walker_index, tool)
 		if TownLogistics.get_daily_units(city, workplace) > 0.0:
 			var haul: Dictionary = walker_path(city, "haul", workplace)
-			var phase: float = out_and_back(0.5)
-			draw_walker(position_on(haul, phase, 0, key + 5), color, TownConstructionPainter.SACK if phase_outbound(0.5) else NO_LOAD)
+			if find_on(haul, offset + 0.5, 0, household.id + 5, true):
+				var load: int = TownFolkPainter.SACK
+				if not BuildingTiers.is_tier0(workplace.type) and TownFolkPainter.CARTS.has(base_type):
+					load = TownFolkPainter.CARTS[base_type]
+				elif base_type == "woodcutter":
+					load = TownFolkPainter.FIREWOOD
+				var empty: int = TownFolkPainter.CART_EMPTY if load >= TownFolkPainter.CART_LOGS else TownFolkPainter.NOTHING
+				stand_figure(found_at, found_way, household, workplace.assigned_workers, load if is_outbound(offset + 0.5) else empty)
 
-# Where along its route a walker is: out for the first half of the cycle, back for the second.
+# A turn of the walkers' clock: out, a while there, and back.
+const THERE: float = 0.16
+const OUT: float = (1.0 - THERE) * 0.5
+
+func get_cycle(offset: float) -> float:
+	return fposmod(view.walker_time / maxf(view.walker_cycle_seconds, 0.01) + offset, 1.0)
+
+# Where along its route a walker is, 0 at the start and 1 at the far end.
 func out_and_back(offset: float) -> float:
-	var cycle: float = fposmod(view.walker_time / maxf(view.walker_cycle_seconds, 0.01) + offset, 1.0)
-	return cycle * 2.0 if cycle < 0.5 else 1.0 - (cycle - 0.5) * 2.0
+	var cycle: float = get_cycle(offset)
+	return minf(1.0, cycle / OUT) if cycle < OUT + THERE else (1.0 - cycle) / OUT
 
-func phase_outbound(offset: float) -> bool:
-	return fposmod(view.walker_time / maxf(view.walker_cycle_seconds, 0.01) + offset, 1.0) < 0.5
+func is_outbound(offset: float) -> bool:
+	return get_cycle(offset) < OUT
+
+func is_there(offset: float) -> bool:
+	var cycle: float = get_cycle(offset)
+	return cycle >= OUT and cycle < OUT + THERE
+
+# At work on open ground: each on a stretch of its own, turning to the other side halfway.
+func work_ground(workplace: Building, household: Household, walker_index: int, tool: int, offset: float) -> void:
+	var rect: Rect2 = TownMapStyle.tile_rect(workplace.tile, workplace.size)
+	var part: float = (get_cycle(offset) - OUT) / THERE
+	var key: int = household.id * 5 + walker_index
+	var spot: Vector2 = rect.position + rect.size * Vector2(0.2 + 0.5 * get_luck(key, 11) + part * 0.1, 0.35 + 0.5 * get_luck(key, 12))
+	stand_figure(spot, Vector2.RIGHT if get_luck(key, 13) < 0.5 else Vector2.LEFT, household, walker_index, tool, true)
 
 # Routes in map units, kept until routes change. Walkers follow the routes the town's travel is
 # reckoned on (TownLogistics), so what the player sees walked is what wears the paths.
@@ -269,32 +304,34 @@ static func segment_side(from: Vector2, to: Vector2) -> Vector2:
 
 # How near the end of a walk its walker has gone in at the door.
 const INDOORS: float = TownMapStyle.TILE * 0.6
-const WALKER_SIZE: float = 0.72
+# They keep to one side going and the other coming back, and go one behind another.
+const KEEP_TO_SIDE: float = 1.5
+const FOLLOWING: float = 4.2
 
-# A point a share of the way along a path, walkers side by side across it; INF while they are indoors.
-func position_on(path: Dictionary, share: float, walker_index: int, key: int) -> Vector2:
+# Where the walker find_on last looked for is, and the way they are going.
+var found_at: Vector2 = Vector2.ZERO
+var found_way: Vector2 = Vector2.ZERO
+
+# Finds a walker on a path at this moment; false while they are indoors, at home or (enters) at the far end.
+func find_on(path: Dictionary, offset: float, walker_index: int, key: int, enters: bool) -> bool:
 	var points: PackedVector2Array = path["points"]
-	if points.is_empty():
-		return Vector2.ZERO
+	if points.size() < 2:
+		return false
 	var lengths: PackedFloat32Array = path["lengths"]
 	var total: float = path["total"]
-	var distance: float = clampf(share, 0.0, 1.0) * total
-	# At either end of the walk they are indoors.
-	if minf(distance, total - distance) < minf(INDOORS, total * 0.2):
-		return Vector2.INF
-	var i: int = 1
-	while i < points.size() - 1 and lengths[i] < distance:
-		i += 1
-	if points.size() == 1:
-		return points[0]
-	var span: float = maxf(lengths[i] - lengths[i - 1], 0.0001)
-	var along: float = clampf((distance - lengths[i - 1]) / span, 0.0, 1.0)
-	var position: Vector2 = points[i - 1].lerp(points[i], along)
-	var sides: PackedVector2Array = path.get("sides", PackedVector2Array())
-	var side: Vector2 = sides[i - 1].lerp(sides[i], along) if sides.size() == points.size() else segment_side(points[i - 1], points[i])
-	var lane: float = (float(walker_index) - 0.5) * 1.6
-	var bob: float = sin(view.walker_time * 5.0 + float(key + walker_index)) * 0.3
-	return position + side * (lane + bob)
+	var cycle: float = get_cycle(offset)
+	var is_out: bool = cycle < OUT + THERE * 0.5
+	var distance: float = out_and_back(offset) * total - walker_index * FOLLOWING * (1.0 if is_out else -1.0)
+	var inside: float = minf(INDOORS, total * 0.2)
+	if distance < inside or (enters and distance > total - inside):
+		return false
+	distance = minf(distance, total)
+	var i: int = clampi(lengths.bsearch(distance), 1, points.size() - 1)
+	var along: float = clampf((distance - lengths[i - 1]) / maxf(lengths[i] - lengths[i - 1], 0.0001), 0.0, 1.0)
+	var sides: PackedVector2Array = path["sides"]
+	found_way = (points[i] - points[i - 1]) * (1.0 if is_out else -1.0)
+	found_at = points[i - 1].lerp(points[i], along) + sides[i - 1].lerp(sides[i], along) * (KEEP_TO_SIDE * (1.0 if is_out else -1.0) + get_luck(key, 7) - 0.5)
+	return true
 
 # Home is the family's house, or its tent at the camp.
 func household_home(city: City, household_id: int, house_index: int) -> Vector2:
@@ -306,53 +343,107 @@ func household_home(city: City, household_id: int, house_index: int) -> Vector2:
 		return Vector2(view.map_size) * TownMapStyle.TILE * 0.5
 	return (Vector2(spots[posmod(household_id, spots.size())]) + Vector2(0.5, 0.5)) * TownMapStyle.TILE
 
-# A small figure seen from above: shadow, an inked edge, tunic in the family's color, head, and a sack of goods on its back
-# when it carries one. They are drawn again every frame, so all of them go to the card as one shape: each is the same
-# outline moved to its place.
-const NO_LOAD: Color = Color(0.0, 0.0, 0.0, 0.0)
-# The figure's rounds: where, how large, and their colour (the tunic's and the load's are given).
-const FIGURE_SIDES: int = 8
-const FIGURE: Array = [[Vector2(0.9, 1.1), Vector2(1.5, 1.0)], [Vector2.ZERO, Vector2(1.6, 1.8)], [Vector2.ZERO, Vector2(1.3, 1.5)], [Vector2(0.0, -1.3), Vector2(0.85, 0.85)], [Vector2(1.1, 0.2), Vector2(0.9, 1.0)]]
-static var figure: PackedVector2Array = PackedVector2Array()
-static var figure_corners: PackedInt32Array = PackedInt32Array()
-# {[tunic, load]: the figure's colours}.
-static var figure_colors: Dictionary = {}
-var crowd: PackedVector2Array = PackedVector2Array()
-var crowd_colors: PackedColorArray = PackedColorArray()
+# --- The people out of doors ------------------------------------------------------------------------------------
 
-func draw_walker(position: Vector2, tunic: Color, load_color: Color = NO_LOAD) -> void:
-	if not position.is_finite():
+# This moment's families by id, and whether it is winter.
+var families: Dictionary = {}
+var is_winter: bool = false
+# The part of the map on screen. Whoever is beyond it isn't drawn.
+var in_sight: Rect2 = Rect2()
+# How far on they are in their step. It keeps its own time, so that nobody's feet blur at ten times the speed.
+var stride: float = 0.0
+var stride_msec: int = 0
+var tunics: Dictionary = {}
+# Figures waiting to be drawn: [mesh, place], and the order to draw them in, the farthest north first.
+var figures: Array = []
+var shown_figures: Array = []
+var order: Array[Vector2i] = []
+
+func meet_families(city: City) -> void:
+	in_sight = (get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).grow(TownMapStyle.TILE)
+	families.clear()
+	for household: Household in city.households:
+		families[household.id] = household
+	is_winter = view.get_land_season() == TownNaturePainter.WINTER
+	var now_for: Array = [city.get_instance_id(), city.logistics.layout_version, city.buildings.size(), city.construction.day]
+	if roofs_for != now_for:
+		roofs_for = now_for
+		roofs.clear()
+		open_work.clear()
+		for building: Building in city.buildings:
+			if TownFolkPainter.is_in_the_open(city, building):
+				open_work[building.id] = true
+				continue
+			var plot: Rect2 = TownMapStyle.tile_rect(building.tile, building.size)
+			for tile: Vector2i in TownLogistics.footprint(building.tile, building.size):
+				roofs[tile] = plot.position.y + plot.size.y * YARD_FROM
+	var now: int = Time.get_ticks_msec()
+	stride += minf((now - stride_msec) / 1000.0, 0.1)
+	stride_msec = now
+
+# Under each tile of a roofed building, where its yard begins: north of that they are indoors or behind it.
+const YARD_FROM: float = 0.74
+var roofs: Dictionary = {}
+var roofs_for: Array = []
+# The workplaces whose work is done on open ground, by id.
+var open_work: Dictionary = {}
+
+# Out of sight: under a roof, or among trees with one standing in front.
+func is_hidden(at: Vector2) -> bool:
+	var tile: Vector2i = Vector2i((at / TownMapStyle.TILE).floor())
+	if at.y < float(roofs.get(tile, -INF)):
+		return true
+	var map: Array = view.city.local_map
+	return tile.y >= 0 and tile.x >= 0 and tile.y < map.size() - 1 and tile.x < (map[tile.y] as Array).size() and bool(map[tile.y][tile.x]["has_trees"]) and bool(map[tile.y + 1][tile.x]["has_trees"])
+
+static func get_luck(key: int, salt: int) -> float:
+	return float(posmod(hash(key * 7919 + salt * 104729), 1000)) / 1000.0
+
+# Who of a family someone is: its couple first, then its grown children.
+static func get_person(household: Household, index: int) -> int:
+	var first_is_man: bool = household.id % 2 == 0
+	if household.lifecycle_stage == Household.LIFECYCLE_OLD_COUPLE and index < 2:
+		return TownFolkPainter.OLD_MAN if first_is_man == (index == 0) else TownFolkPainter.OLD_WOMAN
+	return TownFolkPainter.MAN if first_is_man == (index % 2 == 0) else TownFolkPainter.WOMAN
+
+# The family's colour (what work it would rather do), dyed a little differently in each home.
+func get_tunic(household: Household) -> Color:
+	var key: Array = [household.id, household.preference]
+	if not tunics.has(key):
+		var dyed: Color = TownMapStyle.preference_color(household.preference)
+		var cloth: Color = TownFolkPainter.CLOTHS[posmod(household.id, TownFolkPainter.CLOTHS.size())]
+		dyed = dyed.lerp(cloth, 0.22 + 0.25 * get_luck(household.id, 21))
+		tunics[key] = dyed.lightened(0.14 * get_luck(household.id, 22))
+	return tunics[key]
+
+func stand_figure(at: Vector2, way: Vector2, household: Household, index: int, gear: int, working: bool = false, who: int = -1, is_still: bool = false) -> void:
+	if not in_sight.has_point(at) or is_hidden(at):
 		return
-	if figure.is_empty():
-		for part: Array in FIGURE:
-			for side: int in FIGURE_SIDES:
-				figure.append((part[0] + Vector2.from_angle(TAU * side / FIGURE_SIDES) * part[1]) * WALKER_SIZE)
-	var key: Array = [tunic, load_color]
-	if not figure_colors.has(key):
-		var colors: PackedColorArray = PackedColorArray()
-		for color: Color in [RegionMapStyle.COLOR_SHADOW, TownInk.INK, tunic, TownMapStyle.COLOR_SKIN, load_color]:
-			for _side: int in FIGURE_SIDES:
-				colors.append(color)
-		figure_colors[key] = colors
-	crowd.append_array(Transform2D(0.0, position) * figure)
-	crowd_colors.append_array(figure_colors[key])
+	var luck: int = posmod(hash(household.id * 31 + index), 64)
+	var step: int = 0 if is_still else posmod(int(stride * (3.0 if working else 6.0)) + luck, TownFolkPainter.STEPS)
+	var person: int = who if who >= 0 else get_person(household, index)
+	var look: int = TownFolkPainter.get_look(person, TownFolkPainter.get_facing(way), step, gear, luck, is_winter, working, zoom >= TownMapStyle.DETAIL_ZOOM)
+	order.append(Vector2i(int(at.y * 16.0), figures.size()))
+	figures.append([TownFolkPainter.get_mesh(look, get_tunic(household)), at])
 
+# Whoever stands farther south is drawn in front.
 func show_crowd() -> void:
-	if crowd.is_empty():
-		return
-	var rounds: int = crowd.size() / FIGURE_SIDES
-	var wanted: int = rounds * (FIGURE_SIDES - 2) * 3
-	while figure_corners.size() < wanted:
-		var base: int = figure_corners.size() / ((FIGURE_SIDES - 2) * 3) * FIGURE_SIDES
-		for side: int in range(1, FIGURE_SIDES - 1):
-			figure_corners.append_array([base, base + side, base + side + 1])
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), figure_corners.slice(0, wanted), crowd, crowd_colors)
-	crowd.clear()
-	crowd_colors.clear()
+	order.sort()
+	for next: Vector2i in order:
+		var one: Array = figures[next.y]
+		# Moved by the canvas, not by draw_mesh: the engine leaves draw_mesh's own transform out of a layer's bounds, and
+		# would take the whole crowd for off screen.
+		draw_set_transform(one[1])
+		draw_mesh(one[0], null)
+	draw_set_transform(Vector2.ZERO)
+	# The meshes drawn stay held until the next crowd is, whatever the painter lets go of.
+	shown_figures = figures
+	figures = []
+	order.clear()
 
 # One of each family out on an errand (TownErrands), a different one each walk: water from the
-# bank, firewood from the woods, goods from the store, or a visit to kin, bringing back what the
-# errand is for.
+# bank, firewood from the woods, goods from the store, or a visit to kin with a child along.
+# The older children run errands as their parents do.
 func draw_errand_walkers(city: City) -> void:
 	if not city.logistics.has_map():
 		return
@@ -367,14 +458,24 @@ func draw_errand_walkers(city: City) -> void:
 		var key: Array = ["errand", household.id, kind]
 		if not walker_paths.has(key):
 			walker_paths[key] = make_path(errand["route"])
-		var position: Vector2 = position_on(walker_paths[key], out_and_back(offset), 0, household.id * 13)
-		draw_walker(position, TownMapStyle.preference_color(household.preference), NO_LOAD if phase_outbound(offset) else ERRAND_LOADS.get(kind, NO_LOAD))
+		var enters: bool = kind == TownErrands.KIN or kind == TownErrands.STORE
+		if not find_on(walker_paths[key], offset, 0, household.id * 13, enters):
+			continue
+		var gear: int = TownFolkPainter.NOTHING
+		if ERRAND_GEAR.has(kind):
+			gear = ERRAND_GEAR[kind][0 if is_outbound(offset) else 1]
+		var helps: bool = household.older_children > 0 and kind != TownErrands.KIN and get_luck(household.id, 31) < 0.5
+		# Bent over the water or the fallen branches while they are there.
+		var stoops: bool = is_there(offset)
+		stand_figure(found_at, found_way, household, 7 if helps else 1, TownFolkPainter.NOTHING if stoops else gear, stoops, TownFolkPainter.CHILD if helps else -1)
+		if kind == TownErrands.KIN and household.young_children + household.older_children > 0 and find_on(walker_paths[key], offset, 1, household.id * 13, true):
+			stand_figure(found_at, found_way, household, 8, TownFolkPainter.NOTHING, false, TownFolkPainter.CHILD)
 
 # Builders carry materials from the store along the site's delivery route while a site waits
 # for them, then work on the site.
 func draw_builders(city: City) -> void:
 	for project: ConstructionProject in city.construction.projects:
-		var site: Vector2 = TownMapStyle.tile_rect(project.get_site_tile()).get_center()
+		var ground: Rect2 = TownMapStyle.tile_rect(project.get_site_tile()) if project.kind == ConstructionProject.KIND_ROAD else TownMapStyle.tile_rect(project.tile, project.size)
 		var supplying: bool = project.get_stage() == ConstructionProject.STAGE_SUPPLYING and city.logistics.has_map()
 		var delivery: Dictionary = {}
 		if supplying:
@@ -383,19 +484,56 @@ func draw_builders(city: City) -> void:
 				var route: Array = city.logistics.get_site_store_route(project.get_site_tile())["route"]
 				walker_paths[key] = make_path(route)
 			delivery = walker_paths[key]
-		for i in range(project.crew_household_ids.size()):
-			var household: Household = city.get_household_by_id(project.crew_household_ids[i])
+		var crew: int = project.crew_household_ids.size()
+		for i in range(crew):
+			var household: Household = families.get(project.crew_household_ids[i])
 			if household == null:
 				continue
-			var color: Color = TownMapStyle.preference_color(household.preference)
 			if supplying and (delivery["points"] as PackedVector2Array).size() >= 2:
 				# Routes run from the site to the store: loaded on the way back.
 				var offset: float = float(i) * 0.3
-				var position: Vector2 = position_on(delivery, out_and_back(offset), i, project.id * 7 + household.id)
-				draw_walker(position, color, NO_LOAD if phase_outbound(offset) else TownConstructionPainter.SACK)
+				if find_on(delivery, offset, 0, project.id * 7 + household.id, true):
+					stand_figure(found_at, found_way, household, 0, TownFolkPainter.NOTHING if is_outbound(offset) else TownFolkPainter.PLANK)
 			else:
-				var jitter: Vector2 = Vector2(sin(view.walker_time * 2.0 + float(i) * 2.1), cos(view.walker_time * 1.7 + float(i))) * TownMapStyle.TILE * 0.3
-				draw_walker(site + jitter + Vector2((float(i) - 1.0) * TownMapStyle.TILE * 0.4, 0.0), color)
+				# Along the front of the work, half of them turned each way.
+				var at: Vector2 = Vector2(ground.position.x + ground.size.x * (i + 0.5) / crew, ground.end.y - 0.5 - 2.5 * get_luck(household.id, 41))
+				var tool: int = TownFolkPainter.HOE if project.kind == ConstructionProject.KIND_ROAD else TownFolkPainter.HAMMER
+				stand_figure(at, Vector2.RIGHT if i % 2 == 0 else Vector2.LEFT, household, 0, tool, true)
+
+# Where each home's children play: open ground beside it, looked for again when the town's layout changes.
+var playgrounds: Dictionary = {}
+var playgrounds_version: int = -1
+
+# A family's children run about beside their home, two to a home at most, and stay in when it is winter.
+func draw_children(city: City) -> void:
+	if is_winter or not city.logistics.has_map():
+		return
+	if playgrounds_version != city.logistics.layout_version:
+		playgrounds_version = city.logistics.layout_version
+		playgrounds.clear()
+	for household: Household in city.households:
+		var children: int = mini(2, household.young_children + household.older_children)
+		if children <= 0:
+			continue
+		if not playgrounds.has(household.id):
+			playgrounds[household.id] = find_playground(city, household)
+		var ground: Vector2 = playgrounds[household.id]
+		if not ground.is_finite():
+			continue
+		for child: int in children:
+			# Once round in a turn of the clock, one after the other, so the game never jumps.
+			var angle: float = TAU * (get_cycle(get_luck(household.id, 51)) * (1.0 if household.id % 2 == 0 else -1.0) * 2.0 + child * 0.3)
+			var at: Vector2 = ground + Vector2(cos(angle) * 3.8, sin(angle) * 2.2)
+			var way: Vector2 = Vector2(-sin(angle), cos(angle)) * (1.0 if household.id % 2 == 0 else -1.0)
+			stand_figure(at, way, household, 9 + child, TownFolkPainter.NOTHING, false, TownFolkPainter.CHILD)
+
+func find_playground(city: City, household: Household) -> Vector2:
+	var home: Vector2i = Vector2i(household_home(city, household.id, household.residence_building_id) / TownMapStyle.TILE)
+	for step: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+		var tile: Vector2i = home + step
+		if city.construction.is_inside(tile) and city.logistics.is_open_footprint(tile, Vector2i.ONE) and not (city.local_map[tile.y][tile.x] as Dictionary)["has_trees"]:
+			return TownMapStyle.tile_rect(tile).get_center()
+	return Vector2.INF
 
 # --- Building sites ------------------------------------------------------------------------------
 

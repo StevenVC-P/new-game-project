@@ -19,7 +19,7 @@ const SLICES: int = QuarterPlan.CHUNK.x / SLICE
 # How long one frame may spend making land.
 const FRAME_MSEC: int = 5
 const NAME_SIZE: int = 15
-const WALKER_UNITS: float = 2.2
+const WALKER_UNITS: Vector2 = Vector2(5.0, 6.6)
 const COLOR_SOOT: Color = Color(0.13, 0.10, 0.08)
 const COLOR_ASH: Color = Color(0.34, 0.31, 0.28)
 const COLOR_SMOKE: Color = Color(0.42, 0.40, 0.38)
@@ -231,6 +231,7 @@ func show_plan(next: QuarterPlan) -> void:
 	shown_plan = next
 	visible = next != null
 	above.visible = next != null
+	view.ground_layer.set_entries(next.entries if next != null else PackedVector2Array())
 	if next == null:
 		sprites.multimesh = null
 		people.multimesh = null
@@ -241,6 +242,7 @@ func show_plan(next: QuarterPlan) -> void:
 		var mask_size: Vector2i = next.size * 2 + Vector2i.ONE if mask == "path_mask" else next.size
 		ground_material.set_shader_parameter(mask, ImageTexture.create_from_image(Image.create_from_data(mask_size.x, mask_size.y, false, Image.FORMAT_RGBA8, next.masks[mask])))
 	next.masks = {}
+	ground_material.set_shader_parameter("track_mask", TownGroundLayer.make_track_mask(next.tracks, next.size))
 	ground_material.set_shader_parameter("map_tiles", Vector2(next.size))
 	ground_material.set_shader_parameter("path_cells", Vector2(next.size * 2 + Vector2i.ONE))
 	TownGroundLayer.set_land(ground_material, view)
@@ -253,9 +255,9 @@ func show_plan(next: QuarterPlan) -> void:
 	var buffer: PackedFloat32Array = PackedFloat32Array()
 	buffer.resize(count * 12)
 	for walker: int in count:
-		buffer[walker * 12] = WALKER_UNITS
+		buffer[walker * 12] = WALKER_UNITS.x
 		buffer[walker * 12 + 3] = next.walkers[walker * 6] * unit
-		buffer[walker * 12 + 5] = WALKER_UNITS
+		buffer[walker * 12 + 5] = WALKER_UNITS.y
 		buffer[walker * 12 + 7] = next.walkers[walker * 6 + 1] * unit
 		buffer[walker * 12 + 8] = next.walkers[walker * 6 + 2] * unit
 		buffer[walker * 12 + 9] = next.walkers[walker * 6 + 3] * unit

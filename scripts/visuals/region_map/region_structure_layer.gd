@@ -5,6 +5,8 @@ extends RegionMapLayer
 # miniature buildings. One early-to-late medieval building style throughout.
 
 const YARD_COLOR: Color = Color(0.62, 0.56, 0.38, 0.22)
+# How long a stroke of a road's edge is, in map units.
+const ROAD_PIECE: float = 3.2
 
 func on_lod_changed() -> void:
 	queue_redraw()
@@ -23,38 +25,73 @@ func _draw() -> void:
 
 # --- Roads -------------------------------------------------------------------------
 
+# A road is trodden ground with a broken ink edge, and up close the ruts its carts have worn, as on the town's own map.
 func draw_road(road: RegionMapGeometry.RoadShape) -> void:
 	var half_width: float = RegionMapGeometry.ROAD_HALF_WIDTHS[road.road_class]
-	match road.road_class:
-		RegionMapGeometry.ROAD_MAJOR:
-			draw_polyline(road.points, RegionMapStyle.COLOR_ROAD_EDGE, half_width * 2.0 + 0.9, true)
-			draw_polyline(road.points, RegionMapStyle.COLOR_ROAD_MAJOR, half_width * 2.0, true)
-			if lod >= 1:
-				draw_polyline(road.points, RegionMapStyle.COLOR_ROAD_MAJOR.lightened(0.15), 0.5, true)
-		RegionMapGeometry.ROAD_ROAD:
-			draw_polyline(road.points, RegionMapStyle.COLOR_ROAD_EDGE, half_width * 2.0 + 0.7, true)
-			draw_polyline(road.points, RegionMapStyle.COLOR_ROAD, half_width * 2.0, true)
-		_:
-			draw_polyline(road.points, RegionMapStyle.COLOR_PATH, half_width * 2.0, true)
+	var color: Color = [RegionMapStyle.COLOR_PATH, RegionMapStyle.COLOR_ROAD, RegionMapStyle.COLOR_ROAD_MAJOR][road.road_class]
+	# From afar broken strokes would only flicker, so there its edge is one line.
+	draw_polyline(road.points, RegionMapStyle.COLOR_ROAD_VERGE if lod >= 1 else RegionMapStyle.COLOR_ROAD_EDGE, half_width * 2.0 + 1.5, true)
+	draw_polyline(road.points, color, half_width * 2.0, true)
 	for end_point: Vector2 in [road.points[0], road.points[road.points.size() - 1]]:
-		draw_circle(end_point, half_width, RegionMapStyle.COLOR_PATH if road.road_class == RegionMapGeometry.ROAD_PATH else RegionMapStyle.COLOR_ROAD)
+		draw_circle(end_point, half_width, color)
+	if lod < 1:
+		return
+	var edges: PackedVector2Array = PackedVector2Array()
+	var ruts: PackedVector2Array = PackedVector2Array()
+	var crown: PackedVector2Array = PackedVector2Array()
+	var stones: PackedVector2Array = PackedVector2Array()
+	var travelled: float = 0.0
+	var mark: int = 0
+	for index: int in road.points.size() - 1:
+		var from: Vector2 = road.points[index]
+		var along: Vector2 = road.points[index + 1] - from
+		var length: float = along.length()
+		if length < 0.01:
+			continue
+		along /= length
+		var across: Vector2 = along.orthogonal()
+		# In short pieces, each there or not by its place along the road, so the lines break as a pen's do.
+		while travelled < length:
+			var piece: float = minf(ROAD_PIECE, length - travelled)
+			var at: Vector2 = from + along * travelled
+			var end: Vector2 = at + along * piece
+			for side: float in [-1.0, 1.0]:
+				var luck: float = LandscapePainter.hash01(mark, int(side), 71)
+				if luck > 0.16:
+					edges.append_array([at + across * side * half_width, end + across * side * half_width])
+				if luck < 0.9:
+					ruts.append_array([at + across * side * half_width * 0.46, end + across * side * half_width * 0.46])
+				if luck > 0.72 and piece >= ROAD_PIECE:
+					var stone: Vector2 = at + across * side * half_width * (0.7 + luck * 0.6)
+					stones.append_array([stone, stone + along * 0.35])
+			if LandscapePainter.hash01(mark, 3, 71) > 0.35:
+				crown.append_array([at, end])
+			mark += 1
+			travelled += piece
+		travelled = 0.0
+	if edges.size() < 2:
+		return
+	draw_multiline(edges, RegionMapStyle.COLOR_ROAD_EDGE, 0.34)
+	if road.road_class != RegionMapGeometry.ROAD_PATH:
+		if not crown.is_empty():
+			draw_multiline(crown, Color(color.lightened(0.14), 0.8), half_width * 0.36)
+		if not ruts.is_empty():
+			draw_multiline(ruts, RegionMapStyle.COLOR_ROAD_RUT, half_width * 0.3)
+	if not stones.is_empty():
+		draw_multiline(stones, RegionMapStyle.COLOR_STONE_LIGHT, 0.3)
 
+# The bridges of the town's map (GreatWorkPainter), at this map's size: stone arches on the great roads, planks on
+# trestles elsewhere.
 func draw_bridge(bridge: RegionMapGeometry.BridgeShape) -> void:
-	var half: Vector2 = Vector2(bridge.length * 0.5, bridge.width * 0.5)
-	draw_convex(self, rotated_rect(bridge.center + Vector2(0.9, 1.1), half, bridge.angle), Color(0.03, 0.08, 0.10, 0.35))
-	var deck: Color = RegionMapStyle.COLOR_BRIDGE_STONE if bridge.is_stone else RegionMapStyle.COLOR_BRIDGE_DECK
-	draw_convex(self, rotated_rect(bridge.center, half, bridge.angle), deck)
-	var axis: Vector2 = Vector2(cos(bridge.angle), sin(bridge.angle))
-	var across: Vector2 = Vector2(-axis.y, axis.x)
-	var rail: Color = deck.darkened(0.45) if bridge.is_stone else RegionMapStyle.COLOR_BRIDGE_RAIL
-	for side: float in [-1.0, 1.0]:
-		var offset: Vector2 = across * half.y * side
-		draw_line(bridge.center - axis * half.x + offset, bridge.center + axis * half.x + offset, rail, 0.55, true)
-	if lod >= 1 and not bridge.is_stone:
-		var planks: int = int(bridge.length / 0.8)
-		for i in range(1, planks):
-			var along: Vector2 = axis * (-half.x + bridge.length * i / planks)
-			draw_line(bridge.center + along - across * half.y, bridge.center + along + across * half.y, Color(0.36, 0.25, 0.15, 0.6), 0.2)
+	var half: Vector2 = Vector2.from_angle(bridge.angle) * bridge.length * 0.5
+	var drawn_width: float = TownMapStyle.TILE * (1.12 if bridge.is_stone else 0.76)
+	var share: float = bridge.width * 1.2 / drawn_width
+	draw_set_transform(bridge.center, 0.0, Vector2.ONE * share)
+	if bridge.is_stone:
+		GreatWorkPainter.bridge(self, -half / share, half / share, 1.0)
+	else:
+		GreatWorkPainter.timber_bridge(self, -half / share, half / share)
+	draw_set_transform(Vector2.ZERO)
 
 # --- Settlements ------------------------------------------------------------------
 
