@@ -276,6 +276,8 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
+# What someone playing by pictures alone is asked about the screen, and how it is marked (docs/SCREEN_QUESTIONS.md)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/screen_quiz_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd
 # (-Windowed; size=1366x768, days=5, grown=720, only=evening)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/town_sound_validation.gd

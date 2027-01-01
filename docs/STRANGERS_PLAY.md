@@ -24,6 +24,10 @@ Don't explain, point or answer. If they ask, say "what would you try?". If they'
 | When they speed the clock up, and when they stop it | Where it drags, and where it grips |
 | Anything that makes them laugh, swear or lean in | What to keep |
 
+## Twice in the hour
+
+At about 20 and 45 minutes, when nothing is pressing, pause the game and ask three of the questions in `docs/SCREEN_QUESTIONS.md`, as written there. Give them a minute for each, and write down the answer and where they found it. Don't say whether it was right.
+
 ## After an hour
 
 Close the game first, then ask in this order and write down the words they use:

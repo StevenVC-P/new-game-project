@@ -3,13 +3,19 @@
     python scripts/dev/play.py <session folder> click 800 450
     python scripts/dev/play.py <session folder> wait 20
 
-Prints the picture's path. The commands are listed at the top of tests/visual/remote_play.gd.
+Prints the picture's path, and a question when one is waiting for its answer. The commands are listed at the top of tests/visual/remote_play.gd.
 """
 import pathlib
 import sys
 import time
 
 WAITS = 240.0
+
+
+def tell_question(folder: pathlib.Path, number: int) -> None:
+    waiting = folder / f"{number:04d}.question.txt"
+    if waiting.exists():
+        print("QUESTION:", waiting.read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -24,6 +30,7 @@ def main() -> int:
     latest = max(taken)
     if len(sys.argv) == 2:
         print(folder / f"{latest:04d}.png")
+        tell_question(folder, latest)
         return 0
     number = latest + 1
     command = " ".join(sys.argv[2:])
@@ -38,6 +45,7 @@ def main() -> int:
             if note.exists():
                 print("not understood:", note.read_text(encoding="utf-8"))
             print(picture)
+            tell_question(folder, number)
             return 0
         time.sleep(0.05)
     print("the game did not answer")
