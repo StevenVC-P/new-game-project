@@ -6,7 +6,7 @@ A household-rooted civilization sandbox: founding families on a frontier grow in
 
 The binding working rules, shared with other agents, are imported here: @AGENTS.md
 
-Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. Read it at the start of a session.
+Current status, unmerged branches and open owner decisions: `docs/HANDOFF.md`. Read it at the start of a session. What to work on next, and every known fault: `docs/BACKLOG.md`.
 
 ## Design Sources
 

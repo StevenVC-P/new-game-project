@@ -6,7 +6,7 @@ What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE
 
 ## Start here
 
-- **Now** (owner, 2027-01-01): mend the faults and close the gaps below first ("Next"), then work towards fully complete, which is every line of `docs/DEFINITION_OF_DONE.md`. FW2 and later wait for that.
+- **Now** (owner, 2027-01-01): mend the faults and close the gaps first (**`docs/BACKLOG.md`**, from the top), then work towards fully complete, which is every line of `docs/DEFINITION_OF_DONE.md`. FW2 and later wait for that.
 - **Direction** (owner, 2026-12-29): what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`). The order, FW1 to FW8, is in `docs/MASTER_ROADMAP.md`; a city of a million is the end game, FW7.
 - **The owner now plays more and more** (2026-12-30), and is the fresh eyes a designer who built the thing can't have. What they say after playing outranks any measure. A new game overwhelmed them: prefer mending, joining and cutting to adding (`docs/DECISION_CARDS.md`; the six design questions in the `design-brief` skill).
 - **Where work lands:** a branch from `develop`, in its own worktree. Claude Code sessions merge into `develop` when every test passes, and push; `main` is the owner's.
@@ -47,37 +47,21 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - **M0, one game:** built, bar the last dead switches (line 1).
 - **M1, a town worth leading:** built. On 24 used worlds of ordinary land, eight years: careful 354 people, careless 303, a grasping ruler 48, a town left alone 104. Left: line 3's last check (`docs/M1_BALANCE.md`, section 14). Those measures were made on the old planets and haven't been repeated.
 - **M2, the first hour:** built. Blind plays (line 2): three of three have reached year 2, and four of five must. Nobody has listened to the sound.
-- **M3 and M4, quarters and cities:** built (`docs/CITY_QUARTERS.md`, `docs/LAWS.md`). Open: the quarters send no one to the militia.
+- **M3 and M4, quarters and cities:** built (`docs/CITY_QUARTERS.md`, `docs/LAWS.md`).
 - **M5, a living world:** built (`docs/LIVING_WORLD.md`). The hundred-year check holds on four marks of five; trade between other towns is too small.
 - **M6, the long climb:** built, not proven (`docs/REALM.md`). The one long climb, on rules since replaced, reached 407,000 people at year 60.
 - **M7, release:** begun: settings, crash records, credits, a save kept for each version (`tests/old_saves`, never replace one), a draft store page (`release/`). **Before the game is sold, the owner has to register for Stability AI's community licence.**
 - **On trial, on in every game:** `LivedBy`, `GreatQuarrels`, `word_home` and `pol1f_cohesion`. On six used worlds the first two cost 10% of people, which is the limit.
 - **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
-- **Open in a founding camp:** a general ask for food does almost nothing (`docs/FIRST_YEAR.md`), since families go for food anyway; the answers now say so (`docs/BARGAINS.md`).
-- **Open in free towns' coin:** it gathers in the community's chest, striking takes none of the smith's time, and there are no merchants' loans.
 
 ## Next (owner, 2027-01-01: "those gaps and faults first, and then work towards fully complete")
 
 From a look at the running game at a7caf08: the opening, every menu, a village in year 10, a staged great city, the story screen. Not looked at: sound, live play, the realm screens. What was seen is fact; how complete it feels is one reader's judgment.
 
-**A. Faults.** Small, and first.
-1. *The charter cuts off names:* "Against: Eskil Farrow, Clara Langley and", with the rest gone. Drawn as one unwrapped line, `scripts/ui/charter_window.gd`, about line 153.
-2. *Two founders in one charter share a face* (Odette Stark, Petra Fernley): `scripts/ui/family_faces.gd`.
-3. *A family's page contradicts itself:* "it now no longer holds to Solitary", then "Holds to: Mother's Line, Of the Shield, Solitary". The first line comes from `household_memory.gd` (about 275), the second from `families_page.gd` (about 532). Find out which is true before changing the words.
-4. *`tests/visual/realm_capture.gd` doesn't load* (line 123 calls `Realm.describe_town`, which is gone). Mend it, then look at the realm screens. The other 37 capture scripts load.
-5. *Figures that change under the player,* from the blind plays: the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
-6. *A new family can take a departed one's number:* `City.get_next_household_id` is the highest number in town plus one, so when the newest family leaves, the next to come gets its number, and whatever is remembered by number (petitions, trust, memories) may be read as its own. Seen in `founded_town_regression`, where it hid four newcomers who were turned away. A counter that only rises would mend it; the pinned towns may move.
-
-**B. Gaps.**
-1. *Years 2 to 10 are heavy to read.* A hamlet of 33 people in year 3 had 8 things under Needs attention. Proposing a trade is a grid of 12 stepping buttons (`scripts/ui/town_sidebar/trade_cards.gd`, about 161). Join and cut; add nothing.
-2. *A city looks like a very large village:* the same few houses over bare earth, with the same spacing in the middle as at the edge. Wanted: denser centres, real streets, more kinds of building, a skyline a player knows from afar. `quarter_plan.gd` (four house variants), `town_quarters_layer.gd`. Pictures: `tests/visual/quarters_capture.gd`. In the town's widest view, a town of 10,000 still showed only its first ground (`tests/visual/families_capture.gd`, staged): see whether play does the same.
-3. *The realm's story* (`realm_telling.gd`, `game_menu.gd`) is plain text on a flat panel, where the charter has a ceremony.
-4. *Speed in a realm of 45 towns* (line 9).
-5. *A new Windows build,* once A and B1 are in: the newest found is from 2026-12-28. The owner plays that one.
-6. *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
+**A and B. Faults, then gaps:** `docs/BACKLOG.md`, from the top. Every known fault, gap, missing measure and unbuilt idea is a row there and nowhere else: add what you find, delete what you finish.
 
 **C. Then fully complete.** FW2 to FW8 in the roadmap's order, until every line of the definition of done holds. None of the 14 is closed today. Three need more than building:
-   - *Differences between games* (lines 4 and 13): three marks of six, on rules since changed; the ten-view measure below.
+   - *Differences between games* (lines 4 and 13): three marks of six, on rules since changed; the ten-view measure (`docs/BACKLOG.md`, M6).
    - *The great city* (line 14): 159,000 people at most in a campaign, on old rules; the mark is a million.
    - *Play:* the table above is still waiting. Only people can say if it is fun.
 
@@ -85,17 +69,11 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
 
 Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_capture.gd -Windowed -ScriptArgs "<folder>"` (off screen and muted): `opening`, `menus` (add `grown=720`), `town_looks` (`save=<file>`), `quarters`, `families`, `telling`. In `town_looks`, autumn and winter stop at a straight line because the script turns the season without letting a day pass. That is the picture, not the game.
 
-### Later, and the long measures
+### Later
 
 1. **The owner plays the opening both ways** (`docs/BUILD_THE_TOWN.md`; the night's report is at the top of `docs/sprint/briefs/BUILD1_overnight.md`).
 2. **FW2 to FW5** in the roadmap's order. FW4 is the owner's note of 2026-12-28: a town's exports should come "from the talents and wants of the dwarves", within what the land allows. Look first at what `TownMasters`, `CraftWays` and `WayOfLife` already do towards it.
-3. **FW6 and FW7:** strangers play, then the great city.
-4. **Kept for FW8,** because the rules will change before then:
-   - *The ten-view measure* on unused worlds 421 to 430 (388 to 397 were used by `docs/BARGAINS.md` on 2026-12-31): `python scripts/dev/ten_views.py --trial` in a worktree nobody edits, about eight hours with four games at a time. It decides the four rules on trial (no worse than 10% fewer people; feuds in a quarter to six in ten games; one that measures as nothing is deleted) and lines 4 and 13. It was stopped after 14 games on 2026-12-28. In world 388 the commune's town died at year 8 and strong office's fell to 7 people, out of wood and tools after three years of bad weather, where the other views had 370 to 820: see whether the game had shown them why.
-   - *Line 3's last check:* ten years, worlds 101 to 160, four players, marks in `docs/M1_BALANCE.md`, section 14. About seven hours.
-   - *Nine long campaigns* on worlds 379 to 387, by three roads, for the new line 6, and the clean timing of line 9.
-   - *Two more blind plays* (line 2 needs four of five; three of three so far). The game draws no pictures while its window is minimised.
-   - *Release* (lines 10 to 12): pictures at 4K, store screenshots, measured requirements, a clean-folder install, ten campaigns without script errors.
+3. **FW6 and FW7:** strangers play, then the great city. The long measures wait for FW8, because the rules will change before then (`docs/BACKLOG.md`, Measures).
 
 ## Decisions that stand (don't reopen without the owner)
 
@@ -106,7 +84,6 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 
 ## Risks and gotchas
 
-- Still to do with a window: `tests/benchmarks/great_city_bench.gd` (never run).
 - `pow()` and `exp()` round differently on the main thread than on a worker: anything a town works out in its day must run through `DayRunner.run_abreast`, or a saved game may drift from one played on.
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
