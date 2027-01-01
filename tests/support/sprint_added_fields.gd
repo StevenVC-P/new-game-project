@@ -45,7 +45,9 @@ const PROJECT: Array[String] = ["commission_id", "site_note", "wood_kind", "ston
 const BUILDING: Array[String] = ["wood_kind", "stone_kind", "wear_factor"]
 const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days", "warmth_own_month", "warmth_store_month", "inputs_food_owed", "wounds", "military_proficiency", "grant_days",
 	# Where a family came from (TownOrigins).
-	"came_from"]
+	"came_from",
+	# Its last decisions, told on its page (FamilyInitiative.note).
+	"decision_log"]
 # The battles trial (TownBattle), on the town's defense.
 const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids", "pays", "raid_kind", "tribute_day", "tradition", "camp", "march", "quiet_until", "front"]
 
@@ -60,6 +62,8 @@ static func strip(data: Dictionary) -> Dictionary:
 	var stripped: Dictionary = data.duplicate(true)
 	for key: String in CITY:
 		(stripped["fields"] as Dictionary).erase(key)
+	# The number of the newest family to leave, so that it isn't given again (City.let_go_of).
+	((stripped["fields"] as Dictionary).get("resources", {}) as Dictionary).erase(City.LAST_NUMBER)
 	for key: String in DEFENSE:
 		(stripped.get("defense", {}) as Dictionary).erase(key)
 	for key: String in TRADE:

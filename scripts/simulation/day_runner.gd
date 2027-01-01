@@ -85,6 +85,7 @@ static func fill_tables() -> void:
 		return
 	_filled = true
 	Building.sort_types()
+	BuildingTiers.get_hand_work_type("")
 	TownMarket.is_workshop_input("wood")
 	FamilyInitiative.get_rings(Vector2i.ZERO, null)
 	HorseCountry.is_horse_district(Vector2i.ZERO)
