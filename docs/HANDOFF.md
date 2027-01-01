@@ -79,7 +79,7 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
    - *The great city* (line 14): 159,000 people at most in a campaign, on old rules; the mark is a million.
    - *Play:* the table above is still waiting. Only people can say if it is fun.
 
-**Not to be merged without the owner:** `feature/founder-builds` (worktree `ngg-build`, its `docs/FOUNDER_BUILDS.md`), where the player places the buildings. They want to play it first. Whether building is a core mechanic is theirs to say, so leave the founding choice as it is meanwhile.
+**Not to be merged without the owner:** `feature/founder-builds` (worktree `ngg-build`, its doc `FOUNDER_BUILDS.md` there), where the player places the buildings. They want to play it first. Whether building is a core mechanic is theirs to say, so leave the founding choice as it is meanwhile.
 
 Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_capture.gd -Windowed -ScriptArgs "<folder>"` (off screen and muted): `opening`, `menus` (add `grown=720`), `town_looks` (`save=<file>`), `quarters`, `families`, `telling`. In `town_looks`, autumn and winter stop at a straight line because the script turns the season without letting a day pass. That is the picture, not the game.
 
