@@ -554,5 +554,6 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 - `tests/sim/vital_rates.gd`: births, deaths, weddings and moves a year in a lived town.
 - `tests/visual/families_capture.gd`: the Families page of the largest town in an old save, and of the same town with quarters settled round it.
 - `tests/quarter_plan_validation.gd`, `tests/visual/quarters_capture.gd`: where quarters stand, and pictures of them.
+- `tests/town_folk_and_roads_validation.gd`: every look a person can have is whole, a road's track runs along its ground, joins and fades, and a great bridge has a road. `tests/visual/people_capture.gd`: people and roads near and far and in winter, a sheet of every look, and what walkers cost a frame (`save=<file>`). Look at the pictures after any change to how people are drawn: no test can see that they are missing.
 - `tests/trade_looks_validation.gd`: every hand workplace, workshop and specialised building has a drawing, and no two of a trade look alike.
 - `tests/visual/town_looks_capture.gd`: a saved town near and far and in each season, sheets of every building and of each trade's three steps, and what drawing them costs (`save=<file>`, one that `tests/sim/campaign.gd --keep` made).

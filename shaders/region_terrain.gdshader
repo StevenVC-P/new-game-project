@@ -326,7 +326,9 @@ void fragment() {
 	land = mix(land, mix(bank, sand, sea), shore * (0.55 + 0.35 * sea) * (1.0 - mountain));
 
 	land *= 0.94 + 0.1 * tone;
-	land *= shade;
+	// A river's bank is a low one: it takes a little shade, not a cliff's.
+	float low_bank = smoothstep(0.02, 0.3, a.b) * (1.0 - mountain);
+	land *= mix(shade, clamp(shade, 0.78, 1.12), low_bank);
 
 	// --- Water ---
 	float depth = clamp(c.b, 0.0, 1.0);
@@ -349,6 +351,11 @@ void fragment() {
 	// A thin pale line where water meets land, like the edge of poured resin.
 	float waterline = 1.0 - smoothstep(0.0, edge * 2.5, abs(a.b - 0.5));
 	col = mix(col, vec3(0.86, 0.92, 0.90), waterline * 0.35 * (0.4 + 0.6 * still_water));
+	// And the ink of the bank, just ashore of it, as on the town's map.
+	float from_water = (0.5 - a.b) / max(fwidth(a.b), 0.0001);
+	float pen = clamp(zoom * 0.55, 0.9, 2.4);
+	float inked = smoothstep(-0.6, 0.4, from_water) * (1.0 - smoothstep(pen, pen + 1.0, from_water));
+	col = mix(col, vec3(0.17, 0.13, 0.09), inked * 0.72 * smoothstep(0.25, 1.1, zoom));
 
 	if (planet_tiles > 0.0) {
 		col = political_overlay(col, p, 1.0 - still_water);

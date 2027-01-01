@@ -12,6 +12,10 @@ const LIGHT_DIRECTION: Vector2 = Vector2(-0.63, -0.77)
 static func draw_gabled(canvas: CanvasItem, center: Vector2, size: Vector2, angle: float, roof: Color, wall: Color, shadow_offset: Vector2, wall_drop: float, ridge_width: float) -> void:
 	var half: Vector2 = size * 0.5
 	RegionMapLayer.draw_convex(canvas, RegionMapLayer.rotated_rect(center + shadow_offset, half, angle), RegionMapStyle.COLOR_SHADOW)
+	# Inked round the edge, both where its walls stand and where its eaves are.
+	var ink: Vector2 = half + Vector2.ONE * 0.2
+	for drop: float in [wall_drop, 0.0]:
+		RegionMapLayer.draw_convex(canvas, RegionMapLayer.rotated_rect(center + Vector2(0.0, drop), ink, angle), LandscapePainter.INK)
 	RegionMapLayer.draw_convex(canvas, RegionMapLayer.rotated_rect(center + Vector2(0.0, wall_drop), half, angle), wall.darkened(0.12))
 	var axis: Vector2 = Vector2(cos(angle), sin(angle))
 	var across: Vector2 = Vector2(-axis.y, axis.x)

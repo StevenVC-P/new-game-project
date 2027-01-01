@@ -993,7 +993,8 @@ func _process(_delta: float):
 			queue_redraw()
 
 	if not simulation_clock.is_paused:
-		city_walker_time += _delta * max(1.0, simulation_clock.get_speed_multiplier())
+		# At ten times the speed people hurry, but can still be followed by eye.
+		city_walker_time += _delta * sqrt(maxf(1.0, simulation_clock.get_speed_multiplier()))
 		if city_walker_time >= CITY_WALKER_CYCLE_SECONDS:
 			city_walker_time = fmod(city_walker_time, CITY_WALKER_CYCLE_SECONDS)
 
