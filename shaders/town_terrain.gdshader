@@ -25,6 +25,8 @@ uniform sampler2D masks_c : filter_linear;
 // R trodden ground (0 none, 0.5 trail, 1 path) per route cell: tile middles, the lines between
 // tiles, and corners, at half-tile spacing (TownLogistics), so (2W+1) x (2H+1) texels.
 uniform sampler2D path_mask : filter_linear;
+// R the distance to the middle of the nearest cart track, 1.0 for two tiles or more, G how plain it is there (TownRoadTracks).
+uniform sampler2D track_mask : filter_linear, hint_default_white;
 uniform vec2 map_tiles = vec2(64.0, 44.0);
 uniform vec2 path_cells = vec2(129.0, 89.0);
 uniform float tile_units = 12.0;
@@ -136,6 +138,19 @@ float grass_strokes(vec2 p, float cell, float chance, float tall) {
 		ink = max(ink, (1.0 - smoothstep(thick * 0.6, thick * 1.5, off)) * step(-local.y, 1.0 - 0.25 * abs(float(blade) - 1.0)) * step(0.0, -local.y));
 	}
 	return ink;
+}
+
+// Small stones, one to a cell for a part of the cells: above 0 on a stone's lit top, below 0 in the shade at its foot.
+float pebbles(vec2 p, float cell, float chance) {
+	vec2 id = floor(p / cell);
+	if (hash12(id + 211.0) > chance) {
+		return 0.0;
+	}
+	vec2 local = (fract(p / cell) - 0.3 - vec2(hash12(id + 17.0), hash12(id + 43.0)) * 0.4) * cell;
+	float size = mix(0.028, 0.06, hash12(id + 71.0));
+	float stone = 1.0 - smoothstep(size * 0.75, size, length(local * vec2(0.85, 1.15)));
+	float under = 1.0 - smoothstep(size * 0.75, size * 1.15, length((local - vec2(0.022, 0.026)) * vec2(0.85, 1.15)));
+	return stone > 0.0 ? stone : -under;
 }
 
 // A small wave, one to a cell for a part of the cells.
@@ -292,27 +307,66 @@ void fragment() {
 	// Trodden ground (TownLogistics): a trail is a thin line of flattened, paler grass; a path is
 	// bare packed earth up to about a tile wide with a trampled verge. Route cells are half a tile
 	// apart, so the mask is sampled at twice the tile resolution (cell k sits at k / 2 tiles). A
-	// path cell is 1.0 and a trail 0.5, so a trail never reaches the bare-earth band.
+	// path cell is 1.0 and a trail 0.5, so a trail never reaches the bare-earth band. Feet have worn the
+	// earth a little below the grass: its northwest edge is in shade and its southeast edge catches the light.
 	float trodden = smooth_mask_sized(path_mask, q * 2.0 + 0.5, path_cells).r;
+	float ragged = (fbm(p + vec2(57.0, 29.0), 0.55, 3) - 0.5) * 0.16;
+	float gravel = pebbles(p, 0.34, 0.30);
+	float near_by = smoothstep(1.3, 2.4, zoom);
+	vec3 packed = vec3(0.60, 0.49, 0.34) * (0.88 + 0.20 * fine);
+	packed = mix(packed, vec3(0.74, 0.73, 0.70), snow * 0.35);
 	if (trodden > 0.02) {
 		float flattened = smoothstep(0.15, 0.24, trodden);
-		float bare = smoothstep(0.3, 0.42, trodden + (fbm(p + vec2(57.0, 29.0), 0.5, 2) - 0.5) * 0.1);
+		float bare = smoothstep(0.37, 0.43, trodden + ragged);
 		vec3 trampled = mix(land, vec3(0.50, 0.46, 0.31), 0.35);
 		land = mix(land, trampled, flattened * 0.55);
-		vec3 earth = vec3(0.54, 0.44, 0.31) * (0.9 + 0.16 * fine);
-		land = mix(land, earth, bare * 0.85);
-		// The edge the feet have cut.
-		land *= 1.0 - 0.20 * smoothstep(0.1, 0.5, bare) * (1.0 - smoothstep(0.5, 0.95, bare));
+		// Where most feet go it is paler and harder; toward the sides damp earth and grass come through.
+		float worn = smoothstep(0.45, 0.85, trodden + ragged * 1.5);
+		vec3 earth = mix(packed * vec3(0.80, 0.78, 0.76), packed, worn);
+		float scuffed = smoothstep(0.50, 0.58, fbm(vec2(p.x + 9.0, p.y * 1.7 + 31.0), 0.8, 3));
+		earth *= 1.0 - 0.08 * scuffed;
+		earth = mix(earth, land, 0.55 * smoothstep(0.56, 0.62, fbm(p + vec2(133.0, 71.0), 0.7, 3)) * (1.0 - worn));
+		float upper = smooth_mask_sized(path_mask, (q - vec2(0.07, 0.09)) * 2.0 + 0.5, path_cells).r;
+		float lower = smooth_mask_sized(path_mask, (q + vec2(0.07, 0.09)) * 2.0 + 0.5, path_cells).r;
+		earth *= 1.0 - 0.30 * (1.0 - smoothstep(0.37, 0.43, upper + ragged));
+		earth *= 1.0 + 0.10 * (1.0 - smoothstep(0.37, 0.43, lower + ragged));
+		earth = mix(earth, earth * (gravel > 0.0 ? 1.28 : 0.62), abs(gravel) * near_by * (1.0 - 0.6 * worn));
+		land = mix(land, earth, bare * 0.95);
+		// The edge the feet have cut, a broken line of the pen.
+		float broken = smoothstep(0.40, 0.52, fbm(p + vec2(23.0, 87.0), 0.9, 2));
+		land = mix(land, INK, pen_line(trodden + ragged, 0.40, 0.07 * zoom) * 0.34 * broken * flattened);
 	}
 
-	// Tracks: packed earth with wheel ruts along their length.
-	float road = smoothstep(0.38, 0.55, b.b);
+	// Road ground: grass trampled short and patchy, with a cart track down its middle (TownRoadTracks): two ruts
+	// the wheels have cut, a crown of grass between them, and stones thrown to the sides.
+	float road = smoothstep(0.34, 0.56, b.b + ragged * 0.6);
 	if (road > 0.0) {
-		vec3 track = vec3(0.66, 0.56, 0.39) * (0.92 + 0.14 * fine);
-		float ruts = smoothstep(0.62, 0.72, b.b) * (1.0 - smoothstep(0.0, 0.08, abs(fbm(p + vec2(3.0, 3.0), 0.9, 1) - 0.5)));
-		track *= 1.0 - ruts * 0.15;
-		land = mix(land, track, road * 0.9);
-		land = mix(land, INK, pen_line(b.b, 0.45, 0.05 * zoom) * 0.35);
+		float patchy = smoothstep(0.44, 0.60, fbm(p + vec2(3.0, 213.0), 1.3, 4));
+		vec3 verge = mix(land, vec3(0.62, 0.58, 0.38) * (0.92 + 0.14 * fine), 0.34);
+		verge = mix(verge, packed * 0.97, patchy * 0.34);
+		land = mix(land, verge, road);
+	}
+	vec2 track_here = texture(track_mask, (p + warp * 0.35) / map_tiles).rg;
+	float off = track_here.r * 2.0;
+	if (off < 1.2 && track_here.g > 0.02) {
+		// It gives out in patches, the edges first.
+		float plain = smoothstep(0.0, 0.5, track_here.g - 0.45 * fbm(p + vec2(77.0, 139.0), 0.9, 3));
+		float half_wide = (0.56 + ragged * 1.8) * mix(0.6, 1.0, plain);
+		float track = (1.0 - smoothstep(half_wide - 0.07, half_wide + 0.07, off)) * plain;
+		vec3 bed = packed * (0.95 + 0.07 * smoothstep(0.5, 0.0, off));
+		// The crown the wheels straddle, where the grass holds on.
+		float crown = (1.0 - smoothstep(0.07, 0.15, off + ragged * 0.4)) * smoothstep(0.42, 0.54, fbm(p + vec2(171.0, 15.0), 0.9, 3));
+		bed = mix(bed, mix(land, meadow, 0.5) * 0.96, crown * 0.75);
+		// A rut: dark where the wheel has sunk, a lip of turned earth on its far side.
+		float rut = 1.0 - smoothstep(0.035, max(0.085, 1.2 * pixel), abs(off - 0.29));
+		float lip = 1.0 - smoothstep(0.02, max(0.06, pixel), abs(off - 0.40));
+		float deep = mix(0.45, 1.0, smoothstep(0.8, 2.0, zoom)) * (0.25 + 0.75 * smoothstep(0.40, 0.60, fbm(p + vec2(61.0, 5.0), 1.5, 2)));
+		bed *= 1.0 - 0.30 * rut * deep;
+		bed *= 1.0 + 0.09 * lip * deep;
+		bed = mix(bed, bed * (gravel > 0.0 ? 1.28 : 0.62), abs(gravel) * near_by * smoothstep(0.34, 0.5, off));
+		land = mix(land, bed, track * 0.95);
+		float broken = smoothstep(0.36, 0.50, fbm(p + vec2(23.0, 87.0), 1.1, 2));
+		land = mix(land, INK, pen_line(off, half_wide, 0.06 * zoom) * 0.34 * broken * plain);
 	}
 
 	// Shore: sand along the sea, wet earth along rivers and lakes.
@@ -365,5 +419,7 @@ void fragment() {
 	float border = min(min(p.x, p.y), min(map_tiles.x - p.x, map_tiles.y - p.y));
 	col *= mix(1.0, mix(0.82, 1.0, smoothstep(0.0, 1.2, border)), rim_shade);
 
-	COLOR = vec4(col, 1.0);
+	// Where the quarters' land carries on past this map, this ground gives way to theirs over the last tile and a half:
+	// each knows only its own trees and shores, and at a sharp edge the two didn't meet.
+	COLOR = vec4(col, mix(smoothstep(0.0, 1.5, border), 1.0, rim_shade));
 }

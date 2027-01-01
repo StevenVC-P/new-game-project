@@ -107,6 +107,9 @@ func raise_works(town: City, label: String) -> void:
 	view.quarters_layer.finish_now()
 	view.focus_on(view.quarters_layer.shown_plan.centers[1] * TownMapStyle.TILE, 1.5)
 	await shot("%s_works_half" % label)
+	for site: Dictionary in view.quarters_layer.shown_plan.works:
+		view.focus_on(site["at"] * TownMapStyle.TILE, 3.4)
+		await shot("%s_half_%s" % [label, site["id"]])
 	town.quarters["list"][0]["fever"] = 0
 	town.works["list"] = []
 

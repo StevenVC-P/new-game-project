@@ -31,6 +31,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | Coin in a town of no nation (40 matched games) | Such towns grow about 15% larger with it: too easy? | `COINS_AND_NATIONS.md` |
 | Families in large towns, houses of influence (40 matched games) | The Families page in a large town; do the houses move enough to notice? | `CITY_QUARTERS.md` |
 | The town map and the land, redrawn | Look at them, winter above all | `TOWN_MAP.md` |
+| **People, roads and great works, redrawn;** the regional map's roads, bridges and trees too | Zoom in on a working day: *can you tell who is doing what?* Follow one person at 10x: too fast, too small? | `TOWN_MAP.md` |
 | The evening before, and the menus | Play the evening and the first days; four decisions at the end of the doc | `MENU_REVIEW.md` |
 | The opening, after the first playtest | Play it again, and hear the season tunes in play | `OPENING_PLAYTEST.md` |
 | New worlds and atlas | Look, and send the brief's reference pictures, which never arrived | `WORLD_MAP.md` |

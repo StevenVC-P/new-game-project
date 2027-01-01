@@ -17,6 +17,35 @@ func setup(map_view: TownMapView) -> void:
 	material = shader_material
 	shader_material.set_shader_parameter("tile_units", TownMapStyle.TILE)
 
+# The road ground the tracks were last worked out for: paths wear every few days, roads seldom change.
+var tracks_for: Array = []
+# Where the roads from the town's quarters come onto this map, in tiles (TownQuartersLayer).
+var entries: PackedVector2Array = PackedVector2Array()
+
+func set_entries(points: PackedVector2Array) -> void:
+	if points != entries:
+		entries = points
+		view.redraw_soon(rebuild)
+
+# The way their people and carts go on from there, as the town's own routes run, to the first street feet have worn.
+func find_ways_in(size: Vector2i) -> Array[PackedVector2Array]:
+	var ways: Array[PackedVector2Array] = []
+	var logistics: TownLogistics = view.city.logistics
+	var heart: Vector2i = logistics.stockpile_tile if logistics.stockpile_tile.x >= 0 else size / 2
+	for entry: Vector2 in entries:
+		# It comes in over the edge, so that it meets the piece drawn on the quarters' own ground.
+		var line: PackedVector2Array = PackedVector2Array([entry + (entry - entry.clamp(Vector2.ONE, Vector2(size) - Vector2.ONE)) * 3.0, entry])
+		for cell: Vector2i in logistics.find_route(Vector2i(entry.floor()).clamp(Vector2i.ZERO, size - Vector2i.ONE), heart):
+			line.append(TownLogistics.cell_position(cell))
+			if line.size() > 5 and logistics.get_cell_path_level(cell) == TownLogistics.PATH_WORN:
+				break
+		if line.size() > 3:
+			ways.append(TownRoadTracks.smooth(line, 8))
+	return ways
+
+static func make_track_mask(field: PackedByteArray, size: Vector2i) -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(size.x * TownRoadTracks.FINE, size.y * TownRoadTracks.FINE, false, Image.FORMAT_RG8, field))
+
 # The model's darkened edge, left out where a quarter's land carries on past the core map.
 func set_rim(shown: bool) -> void:
 	shader_material.set_shader_parameter("rim_shade", 1.0 if shown else 0.0)
@@ -67,6 +96,14 @@ func rebuild() -> void:
 		masks_c[i * 4 + 2] = int(clampf(height[i], 0.0, 1.0) * 255.0)
 		masks_c[i * 4 + 3] = 255 if tiles[i / size.x][i % size.x]["type"] == "rough" else 0
 
+	var is_road: PackedByteArray = PackedByteArray()
+	is_road.resize(count)
+	for i: int in count:
+		is_road[i] = TownRoadTracks.WATER if is_water[i] != 0 else (TownRoadTracks.ROAD if masks_b[i * 4 + 2] != 0 else 0)
+	var drawn_for: Array = [is_road, entries, view.city.logistics.layout_version if not entries.is_empty() else 0]
+	if drawn_for != tracks_for:
+		tracks_for = drawn_for
+		shader_material.set_shader_parameter("track_mask", make_track_mask(TownRoadTracks.bake(is_road, size, find_ways_in(size)), size))
 	set_mask("masks_a", masks_a, size)
 	set_mask("masks_b", masks_b, size)
 	set_mask("masks_c", masks_c, size)

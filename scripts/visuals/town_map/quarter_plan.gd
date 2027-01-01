@@ -80,6 +80,14 @@ var resources: PackedByteArray = PackedByteArray()
 var taken: PackedByteArray = PackedByteArray()
 var taken_size: Vector2i = Vector2i.ZERO
 var trodden: PackedByteArray = PackedByteArray()
+# Where the wheels run on its roads (TownRoadTracks).
+var tracks: PackedByteArray = PackedByteArray()
+# Its roads, each from a quarter to the one it was opened beyond or to the core.
+var ways: Array[PackedVector2Array] = []
+# The roads to the great bridges, each from the bridge's end to where it gives out (GreatWorkSites).
+var spurs: Array[PackedVector2Array] = []
+# Where they come to the core map's edge.
+var entries: PackedVector2Array = PackedVector2Array()
 var roads: PackedByteArray = PackedByteArray()
 var centers: PackedVector2Array = PackedVector2Array()
 var edges: PackedFloat32Array = PackedFloat32Array()
@@ -203,7 +211,6 @@ func build() -> void:
 	edges.resize(quarters.size())
 	homes_placed.resize(quarters.size())
 	# Every road before any home, or an early quarter would build across the way to a later one.
-	var ways: Array[PackedVector2Array] = []
 	for index: int in quarters.size():
 		ways.append(lay_road(index))
 	GreatWorkSites.place(self, ways)
@@ -342,9 +349,13 @@ const CROSSING_LONGEST: float = 14.0
 func lay_road(index: int) -> PackedVector2Array:
 	var from: Vector2 = centers[index]
 	var target: Vector2 = from.clamp(Vector2(0.5, 0.5), Vector2(CHUNK) - Vector2(0.5, 0.5))
+	var is_to_core: bool = true
 	for other: int in index:
 		if centers[other].distance_to(from) < target.distance_to(from):
 			target = centers[other]
+			is_to_core = false
+	if is_to_core and not entries.has(target):
+		entries.append(target)
 	var line: PackedVector2Array = PackedVector2Array()
 	var length: float = from.distance_to(target)
 	var across: Vector2 = (target - from).normalized().orthogonal()
@@ -354,13 +365,16 @@ func lay_road(index: int) -> PackedVector2Array:
 		var part: float = float(step) / steps
 		var point: Vector2 = from.lerp(target, part) + across * bend * sin(part * PI)
 		line.append(point)
-		take(point, 0, STREET)
-		var x: int = floori(point.x) - origin.x
-		var y: int = floori(point.y) - origin.y
-		if x >= 0 and y >= 0 and x < size.x and y < size.y and not is_in_core(point, 0.0) and flag_at(point) & WATER == 0:
-			roads[y * size.x + x] = 1
+		lay_way(point)
 	find_crossings(line)
 	return line
+
+func lay_way(point: Vector2) -> void:
+	take(point, 0, STREET)
+	var x: int = floori(point.x) - origin.x
+	var y: int = floori(point.y) - origin.y
+	if x >= 0 and y >= 0 and x < size.x and y < size.y and not is_in_core(point, 0.0) and flag_at(point) & WATER == 0:
+		roads[y * size.x + x] = 1
 
 func find_crossings(line: PackedVector2Array) -> void:
 	var bank: int = -1
@@ -446,7 +460,7 @@ func settle(index: int, way: PackedVector2Array) -> void:
 	for line: PackedVector2Array in streets:
 		for point: Vector2 in line:
 			if point.distance_to(center) <= edge and not is_in_core(point, 0.0):
-				tread(point, (255 if spokes.has(line) else 190) if int(quarter["roofs"]) > 0 else 150)
+				tread(point, (255 if spokes.has(line) else 228) if int(quarter["roofs"]) > 0 else 150)
 	for step: int in 25:
 		tread(center + Vector2(step % 5 - 2, step / 5 - 2) * 0.5, 255)
 	if int(quarter["roofs"]) >= 8:
@@ -642,6 +656,24 @@ func make_masks() -> void:
 		if trodden[i] > 0:
 			path[i * 4] = trodden[i]
 			path[i * 4 + 3] = 255
+	var is_road: PackedByteArray = PackedByteArray()
+	is_road.resize(count)
+	# The region's roads as far as their tiles tell, and the quarters' own along the line they were laid on.
+	for i: int in count:
+		is_road[i] = TownRoadTracks.WATER if is_water[i] != 0 else (TownRoadTracks.ROAD if flags[i] & ROAD != 0 else 0)
+	var laid: Array[PackedVector2Array] = []
+	for way: PackedVector2Array in ways:
+		var line: PackedVector2Array = PackedVector2Array()
+		for point: Vector2 in way:
+			line.append(point - Vector2(origin))
+		# On over the core map's edge, where its ground gives way to this one.
+		if entries.has(way[-1]):
+			line.append(line[-1] + (way[-1].clamp(Vector2(3.0, 3.0), Vector2(CHUNK) - Vector2(3.0, 3.0)) - way[-1]))
+		line.reverse()
+		laid.append(line)
+	for spur: PackedVector2Array in spurs:
+		laid.append(Transform2D(0.0, -Vector2(origin)) * spur)
+	tracks = TownRoadTracks.bake(is_road, size, laid)
 	masks = {"masks_a": a, "masks_b": b, "masks_c": c, "path_mask": path}
 
 # The picture list as a MultiMesh buffer, farther rows first, so nearer roofs overlap farther ones.

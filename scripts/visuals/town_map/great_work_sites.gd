@@ -34,7 +34,7 @@ static func place(plan: QuarterPlan, ways: Array[PackedVector2Array]) -> void:
 			if not site.is_empty():
 				site.merge({"id": id, "quarter": index})
 				plan.works.append(site)
-	raise_walls(plan, ways)
+	raise_walls(plan, ways + plan.spurs)
 
 # Beside the green, on the side with the most open ground, clear of the road in.
 static func find_hall(plan: QuarterPlan, index: int) -> Dictionary:
@@ -103,7 +103,36 @@ static func find_bridge(plan: QuarterPlan, center: Vector2) -> Dictionary:
 		var line: Vector2 = best["to"] - best["at"]
 		for step: int in int(line.length() * 2.0) + 1:
 			plan.take(best["at"] + line.normalized() * step * 0.5, 1, QuarterPlan.STREET)
+		lead_to(plan, best, center)
 	return best
+
+# A road from the quarter's green to its bridge, bent round water and the other works, and a little way on beyond it.
+static func lead_to(plan: QuarterPlan, site: Dictionary, center: Vector2) -> void:
+	var from: Vector2 = site["at"]
+	var ahead: Vector2 = (site["to"] - from).normalized()
+	var across: Vector2 = (center - from).orthogonal().normalized()
+	var steps: int = maxi(2, int(from.distance_to(center) * 2.0))
+	for bend: float in [2.0, -2.0, 5.0, -5.0, 9.0, -9.0, 14.0, -14.0]:
+		var line: PackedVector2Array = PackedVector2Array()
+		for step: int in steps + 1:
+			var part: float = float(step) / steps
+			line.append(from.lerp(center, part) + across * bend * sin(part * PI))
+		if Array(line).any(func(point: Vector2) -> bool: return is_water(plan, point) or plan.is_in_core(point) or plan.taken_at(point) == QuarterPlan.BUILT):
+			continue
+		for point: Vector2 in line:
+			plan.lay_way(point)
+		plan.spurs.append(line)
+		break
+	var beyond: PackedVector2Array = PackedVector2Array()
+	for step: int in 15:
+		var point: Vector2 = site["to"] + ahead.rotated(sin(step * 0.3) * 0.3) * step * 0.5
+		if is_water(plan, point) or not plan.is_on_land_shown(point) or plan.taken_at(point) == QuarterPlan.BUILT:
+			break
+		beyond.append(point)
+	if beyond.size() > 4:
+		for point: Vector2 in beyond:
+			plan.lay_way(point)
+		plan.spurs.append(beyond)
 
 static func find_quay(plan: QuarterPlan, center: Vector2) -> Dictionary:
 	for bank: Dictionary in find_banks(plan, center):
@@ -129,6 +158,13 @@ static func find_conduit(plan: QuarterPlan, index: int) -> Dictionary:
 	from = from.clamp(Vector2(plan.origin) + Vector2.ONE, Vector2(plan.origin + plan.size) - Vector2.ONE)
 	var at: Vector2 = center + (from - center).normalized() * 3.0
 	plan.take(at, 1, QuarterPlan.BUILT)
+	# Lanes run under its arches, but no home stands there.
+	var steps: int = int(from.distance_to(at) * 2.0)
+	for step: int in steps:
+		var point: Vector2 = at.lerp(from, float(step) / steps)
+		for beside: Vector2 in [Vector2.ZERO, Vector2(0.0, 0.5), Vector2(0.0, -0.5), Vector2(0.5, 0.0), Vector2(-0.5, 0.0)]:
+			if plan.taken_at(point + beside) == QuarterPlan.FREE:
+				plan.take(point + beside, 0, QuarterPlan.WALL)
 	return {"at": at, "to": from}
 
 # Round the core and the quarters that stood when they were begun, in one line, with a gate at every road through it and
