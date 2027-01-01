@@ -102,6 +102,7 @@ func test_swearing() -> void:
 	TownCharter.act(city, {"do": "swear"})
 	_check(TownCharter.is_sworn(city) and TownCharter.get_cards(city).is_empty() and TownCharter.get_blocks(city).size() == 4, "two are enough, and sworn, it is on the Community page")
 	_check(city.social.trust_by_source.has("what the town swore to"), "those who hold to it take heart")
+	_check(str(city.charter["creed"]) == TownCharter.find_creed(city), "sworn on the first morning, it already names the founders' belief")
 
 func test_silence() -> void:
 	var city: City = make_town("evicted_tenants")

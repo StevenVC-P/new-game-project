@@ -11,8 +11,9 @@ const YOUNG: String = "young"
 const MATURE: String = "mature"
 const OLD: String = "old"
 
-const MEN: Dictionary = {YOUNG: ["man_young", "man_broad"], MATURE: ["man_mature", "man_lean"], OLD: ["man_old"]}
-const WOMEN: Dictionary = {YOUNG: ["woman_young", "woman_curly"], MATURE: ["woman_mature", "woman_strong"], OLD: ["woman_old"]}
+# The third of an age borrows from the next age, turned the other way: there are only five engravings of each.
+const MEN: Dictionary = {YOUNG: ["man_young", "man_broad", "man_lean~"], MATURE: ["man_mature", "man_lean", "man_broad~"], OLD: ["man_old", "man_mature~", "man_lean~"]}
+const WOMEN: Dictionary = {YOUNG: ["woman_young", "woman_curly", "woman_strong~"], MATURE: ["woman_mature", "woman_strong", "woman_curly~"], OLD: ["woman_old", "woman_mature~", "woman_strong~"]}
 # Those of FamilyNames.HEADS drawn as women; the rest are drawn as men.
 const DRAWN_AS_WOMEN: Array[String] = [
 	"Freya", "Odette", "Annis", "Sabine", "Ruth", "Marget", "Bess", "Cecily", "Rowena", "Hilda", "Lettice", "Greta", "Maud", "Ingrid", "Edith", "Dorothy",
@@ -42,7 +43,10 @@ static func get_face(head: String, household: Household, head_of: Callable) -> S
 	for id: int in range(household.id - posmod(household.id, COUNTED_TOGETHER), household.id):
 		if is_drawn_as_woman(head_of.call(id)) == woman:
 			place += 1
-	return faces[place % faces.size()] + (MIRRORED if (place / faces.size()) % 2 == 1 else "")
+	var face: String = faces[place % faces.size()]
+	if (place / faces.size()) % 2 == 0:
+		return face
+	return face.trim_suffix(MIRRORED) if face.ends_with(MIRRORED) else face + MIRRORED
 
 static func get_town_face(city: City, household: Household) -> String:
 	return get_face(FamilyNames.get_head(city, household), household, func(id: int) -> String: return FamilyNames.pick(FamilyNames.HEADS, city, id, "head"))
