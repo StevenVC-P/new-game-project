@@ -3065,8 +3065,9 @@ func draw_inspector_panel():
 		y = draw_region_action_option(font, font_size, "Keep the settlers home", x, y + 4.0, width, {"action": "keep_settlers_home"}, UiKit.QUIET)
 	# What is under the pointer comes last, so that nothing above it moves away from a hand on its way there.
 	if not has_pending_founding_tile():
-		UiKit.draw_rule(self, x, y, width)
-		y += 24.0
+		if is_choosing_site() or not pending_settlers.is_empty():
+			UiKit.draw_rule(self, x, y, width)
+			y += 24.0
 		y = draw_region_section_title(font, "Under the pointer", x, y)
 		if is_known_land(hovered_tile):
 			y = draw_region_hover_summary(font, font_size, x, y, width)

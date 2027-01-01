@@ -92,7 +92,9 @@ func test_faces() -> void:
 		var face: String = FamilyFaces.get_town_face(city, household)
 		_check(face == FamilyFaces.get_town_face(city, household), "a family keeps its face")
 		_check(UiKit.get_art("face_" + face.trim_suffix(FamilyFaces.MIRRORED)) != null, "there is an engraving of " + face)
-	# Founders of an age and kind are dealt every engraving there is before one comes round again.
+	# No two founders look alike in any charter: of an age, never; across ages, a borrowed face may meet its owner only
+	# where five or more of the six are men, or women.
+	var distinct: int = 0
 	for seed_value: int in range(40):
 		city.founding_seed = seed_value
 		var dealt: Dictionary = {}
@@ -102,9 +104,13 @@ func test_faces() -> void:
 			if not dealt.has(kind):
 				dealt[kind] = []
 			(dealt[kind] as Array).append(FamilyFaces.get_town_face(city, household))
+		var all: Array = dealt.values().reduce(func(sum: Array, some: Array) -> Array: return sum + some, [])
+		if all.size() == 6 and not range(6).any(func(at: int) -> bool: return all.count(all[at]) > 1):
+			distinct += 1
 		for kind: String in dealt:
 			for face: String in dealt[kind]:
 				_check((dealt[kind] as Array).count(face) == 1, "two founders share a face in world %d: %s" % [seed_value, dealt])
+	_check(distinct >= 32, "and in most charters all six look different (%d of 40)" % distinct)
 
 # Every page counts the promises the same way, and none calls one kept before the year is judged.
 func test_promises_agree() -> void:

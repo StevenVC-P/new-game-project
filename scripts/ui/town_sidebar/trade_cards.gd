@@ -149,7 +149,7 @@ static func get_draft_card(city: City) -> Dictionary:
 	var town: Dictionary = NationTrade.get_towns(city)[int(draft["town"])]
 	var refusal: String = NationTrade.get_refusal(city)
 	var lines: Array = [
-		"%d days away. The community holds %s." % [NationTrade.get_days(city, town), NationTrade.name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))],
+		"%s away. The community holds %s." % [TownPetitions.plural(NationTrade.get_days(city, town), "day", "days"), NationTrade.name_amount(city, draft["give"], TownLedger.get_community(city, draft["give"]))],
 		"They would take it." if refusal == "" else refusal,
 	]
 	var wake: String = TradeWake.foretell(city, town, draft["give"], int(draft["give_amount"]))

@@ -60,18 +60,17 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 
 From a look at the running game at a7caf08: the opening, every menu, a village in year 10, a staged great city, the story screen. Not looked at: sound, live play, the realm screens. What was seen is fact; how complete it feels is one reader's judgment.
 
-**A. Faults.** Small, and first.
-1. *The charter cuts off names:* "Against: Eskil Farrow, Clara Langley and", with the rest gone. Drawn as one unwrapped line, `scripts/ui/charter_window.gd`, about line 153.
-2. *Two founders in one charter share a face* (Odette Stark, Petra Fernley): `scripts/ui/family_faces.gd`.
-3. *A family's page contradicts itself:* "it now no longer holds to Solitary", then "Holds to: Mother's Line, Of the Shield, Solitary". The first line comes from `household_memory.gd` (about 275), the second from `families_page.gd` (about 532). Find out which is true before changing the words.
-4. *`tests/visual/realm_capture.gd` doesn't load* (line 123 calls `Realm.describe_town`, which is gone). Mend it, then look at the realm screens. The other 37 capture scripts load.
-5. *Figures that change under the player,* from the blind plays: the wood a town needs went from 482 to 2,833 with no reason shown; the charter said one promise of three and "kept" at once; "the common store is out of wood" while it held 14.
-6. *A new family can take a departed one's number:* `City.get_next_household_id` is the highest number in town plus one, so when the newest family leaves, the next to come gets its number, and whatever is remembered by number (petitions, trust, memories) may be read as its own. Seen in `founded_town_regression`, where it hid four newcomers who were turned away. A counter that only rises would mend it; the pinned towns may move.
+**A. Faults: mended 2027-01-01** (`opening_validation`, `lived_by_validation`, `town_charter_validation`). Worth knowing:
+- *Faces:* there are only ten engravings. A third founder of an age borrows one from the next age, turned round; in 34 of 40 test charters all six looked different. Twelve more are described in `assets/ui/RECIPES.md` and wait for a PC with 13 GB of memory free.
+- *The family's page:* the family really had let the belief go. Its profile keeps the last of each kind, so a page asks `HouseholdCharacter.still_holds`.
+- *The leap in wood:* during winter the page looked on to the winter after. Only the page was mended; families still plan that far ahead.
+- *The realm screens,* looked at once the script loaded again: sound, bar a charter sworn on the first morning that named no belief, now mended.
+- *Still open:* a new family can take a departed one's number (`City.get_next_household_id` is the highest in town plus one), so what is remembered by number may be read as its own.
 
 **B. Gaps.**
-1. *Years 2 to 10 are heavy to read.* A hamlet of 33 people in year 3 had 8 things under Needs attention. Proposing a trade is a grid of 12 stepping buttons (`scripts/ui/town_sidebar/trade_cards.gd`, about 161). Join and cut; add nothing.
-2. *A city looks like a very large village:* the same few houses over bare earth, with the same spacing in the middle as at the edge. Wanted: denser centres, real streets, more kinds of building, a skyline a player knows from afar. `quarter_plan.gd` (four house variants), `town_quarters_layer.gd`. Pictures: `tests/visual/quarters_capture.gd`. In the town's widest view, a town of 10,000 still showed only its first ground (`tests/visual/families_capture.gd`, staged): see whether play does the same.
-3. *The realm's story* (`realm_telling.gd`, `game_menu.gd`) is plain text on a flat panel, where the charter has a ceremony.
+1. *Years 2 to 10 are heavy to read:* built 2027-01-01. Plain asks for hands are one card, "Work the town is short of", and a trade proposal is five steppers. Not yet played.
+2. *A city looks like a city:* built 2027-01-01 (`docs/CITY_QUARTERS.md`). Joined rows and paved streets in the middle, looser houses outward, stalls on a square, and a temple, market hall, guildhall, belfry and inn a player knows from afar. Not yet played.
+3. *The realm's story:* built 2027-01-01, a book to leaf through (`telling_book.gd`).
 4. *Speed in a realm of 45 towns* (line 9).
 5. *A new Windows build,* once A and B1 are in: the newest found is from 2026-12-28. The owner plays that one.
 6. *Towns with no toolmaker.* Two of the weakest towns in the night's runs ran out of tools, one under each way of planning.
