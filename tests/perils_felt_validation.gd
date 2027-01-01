@@ -80,6 +80,8 @@ func test_a_band_comes() -> void:
 		city.resources["food"] = 20000
 		warned[0] += 1 if city.defense.is_band_coming() else 0)
 	_check(city.defense.raids > 0 and city.defense.raids == get_all(city, "comes").size(), "the bands that come are those of the log: %d, %d" % [city.defense.raids, get_all(city, "comes").size()])
+	var days: Array = get_all(city, "comes").map(func(entry: Dictionary) -> int: return int(entry["day"]))
+	_check(range(1, days.size()).all(func(index: int) -> bool: return days[index] - days[index - 1] >= EconomyBalance.PERIL_RESTS), "with half a year between them: %s" % [days])
 	_check(warned[0] >= city.defense.raids * (EconomyBalance.BANDIT_WARNING_DAYS - 1), "each seen on the road first")
 	_check(get_all(city, "comes").all(func(entry: Dictionary) -> bool: return int(entry["day"]) >= EconomyBalance.BANDITS_FROM_DAY), "and none in the first year")
 	var poor: City = make_town()

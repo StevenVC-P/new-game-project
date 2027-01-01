@@ -3520,6 +3520,8 @@ const PERIL_SHOCKS: Dictionary = {"tremor": 0.0, "quake": 0.25, "wave": 0.3, "er
 const PERIL_YEARS: int = 60
 # In 100, that a band which lives off a town comes for its stores in a month.
 const PERIL_COMES: int = 30
+# The days after a raid before another comes.
+const PERIL_RESTS: int = 180
 
 # --- Robbery as a trade (Robbery). Pay is in honest livings: 1 is what a fair year gives ---
 # How much grain, got at each year by one robber, is a living (about what one eats); the most livings one can carry off; what a beating costs, and the law

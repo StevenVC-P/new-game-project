@@ -27,7 +27,7 @@ One weather drifts round the whole world and one set of plates shakes it; the la
    - More will rob the better it pays over an honest living. Hunger, towns near by whose harvests failed, and war cut down the honest living.
    - The going rate settles the two over every town within a walk. So riches draw robbers, guard and law turn them away, guarding one town sends its robbers to the next, and nobody robs a guarded town alone: it holds a band large enough to get past its guard, or none.
    - Robbers come and go gradually. Three or more living off a town are a band: hungry folk, deserters or outlaws, by what made them.
-7. **The raid.** A band is heard of for a month, then comes one month or another, never in winter or the first year, and is seen on the road ten days before. `TownDefense` and `TownBattle` fight it as they always have.
+7. **The raid.** A band is heard of for a month, then comes one month or another, never in winter, in the first year or within half a year of the last, and is seen on the road ten days before. `TownDefense` and `TownBattle` fight it as they always have.
 
 The first growing year is kind, as before.
 

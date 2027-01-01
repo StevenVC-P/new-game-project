@@ -17,7 +17,7 @@ extends RefCounted
 # On City.perils, {} when off, plain values: "felt", "seed", "land" (TroubledCountry.read), "season" (count since the start), "now" and
 # "next" ({"kind", "why"}), "want" (the country's hunger), "blame" [{"season", "kind"}] (what made it), "about" (the robbers
 # living off this town), "draws" (as many as it would come to hold), "rate" (what robbing pays, in honest livings), "best" (the place
-# near by that holds the most), "needs" (the guard that would put a band off; -1 none near would),
+# near by that holds the most), "needs" (the guard that would put a band off; -1 none near would), "came" (the day one last came),
 # "band" {} or {"men", "kind", "day", "hides", "made" [why], "strikes" (the day it comes, -1 while it hasn't chosen), "drawn" [why]},
 # "log" [{"day", "what" ("season", "shock", "heard", "gathers", "chooses", "comes", "scatters"), "kind", "why", ...}].
 
@@ -37,7 +37,7 @@ static func is_on(city: City) -> bool:
 static func turn_on(city: City, world_seed: int, land: Dictionary, felt: bool = false) -> void:
 	if not is_on(city):
 		city.perils = {"felt": felt, "seed": world_seed, "land": land.duplicate(true), "season": NOT_BEGUN, "now": {"kind": TroubledCountry.FAIR, "why": []}, "next": {"kind": TroubledCountry.FAIR, "why": []},
-			"want": 0.0, "blame": [], "about": 0.0, "draws": 0.0, "rate": 0.0, "best": "", "needs": 0, "band": {}, "log": []}
+			"want": 0.0, "blame": [], "about": 0.0, "draws": 0.0, "rate": 0.0, "best": "", "needs": 0, "came": -EconomyBalance.PERIL_RESTS, "band": {}, "log": []}
 
 static func is_felt(city: City) -> bool:
 	return bool(city.perils.get("felt", false))
@@ -46,7 +46,7 @@ static func is_felt(city: City) -> bool:
 static func carry_on(parent: City, town: City) -> void:
 	if is_on(parent):
 		town.perils = parent.perils.duplicate(true)
-		town.perils.merge({"about": 0.0, "draws": 0.0, "best": "", "band": {}, "log": [], "shock": {}}, true)
+		town.perils.merge({"about": 0.0, "draws": 0.0, "best": "", "band": {}, "log": [], "shock": {}, "came": -EconomyBalance.PERIL_RESTS}, true)
 
 # The land a town really stands on, for one founded or taken far from the first; and read on, when the years told of it run short.
 # Its seasons go on being counted as before. `least`: how many years it must cover.
@@ -278,6 +278,9 @@ static func choose_day(city: City) -> void:
 	var band: Dictionary = city.perils["band"]
 	if posmod(hash([int(city.perils["seed"]), city.founding_seed, city.construction.day, "prey"]), 1000) >= EconomyBalance.PERIL_COMES * 10:
 		return
+	# Those who robbed it last live on what they took for a while, and keep others off.
+	if city.construction.day - int(city.perils["came"]) < EconomyBalance.PERIL_RESTS:
+		return
 	if city.construction.day < EconomyBalance.BANDITS_FROM_DAY or (is_felt(city) and not city.defense.send_band(int(band["men"]), band["kind"])):
 		return
 	var link: String = city.trade.get_link()
@@ -294,6 +297,7 @@ static func strike(city: City) -> void:
 		city.perils["about"] = 0.0
 		return
 	note(city, "comes", band["kind"], (band["made"] as Array) + (band["drawn"] as Array), {"men": band["men"], "worth": roundi(get_worth(city)), "guard": get_guard(city)})
+	city.perils["came"] = city.construction.day
 	city.perils["band"] = {}
 	city.perils["about"] = 0.0
 
