@@ -55,7 +55,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 - **M6, the long climb:** built, not proven (`docs/REALM.md`). The one long climb, on rules since replaced, reached 407,000 people at year 60.
 - **M7, release:** begun: settings, crash records, credits, a save kept for each version (`tests/old_saves`, never replace one), a draft store page (`release/`). **Before the game is sold, the owner has to register for Stability AI's community licence.**
 - **On trial, on in every game:** `LivedBy`, `GreatQuarrels`, `word_home` and `pol1f_cohesion`. On six used worlds the first two cost 10% of people, which is the limit.
-- **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
+- **Line 9, smoothness: not met.** In the Windows build a realm of 45 towns lives 79 of 100 days at 10x, a month's end taking 1.5 s. The build of 2027-01-01 on another late save (34 towns by its count, so not to be compared): 43 of 45 days at 3x, 107 of 150 at 10x, 110 of 450 at 30x, the worst day 2.1 s. An ordinary town keeps up at every speed. Measure with `Hearthlines.exe -- --self-check=<folder> --speed-from=<save>`, with nothing else running.
 - **Open in a founding camp:** a general ask for food does almost nothing (`docs/FIRST_YEAR.md`), since families go for food anyway; the answers now say so (`docs/BARGAINS.md`).
 - **Open in free towns' coin:** it gathers in the community's chest, striking takes none of the smith's time, and there are no merchants' loans.
 
@@ -113,7 +113,7 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 - `pow()` and `exp()` round differently on the main thread than on a worker: anything a town works out in its day must run through `DayRunner.run_abreast`, or a saved game may drift from one played on.
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
-- The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes. Worlds 464 to 535 are used; the next fresh ones start at 536.
+- The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes.
 - **Worlds used up to 577** (2027-01-01), and 421 to 430 kept for the ten-view measure. A fresh measure starts at 578.
 - Three generations of worlds now, each pinned in `tests/world_generator_validation.gd`. A change to what a world looks like is a fourth, never an edit to the third. A game begun on the evening of 2026-12-31, between 39778ae and the merge that brought the third, finds its faults moved (`docs/SAVED_GAMES.md`).
 - Saves from before 2026-12-31 have no founding choice, stakes or ground quarrels, and play on as they did.
