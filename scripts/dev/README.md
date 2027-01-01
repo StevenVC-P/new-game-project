@@ -8,7 +8,9 @@ Deterministic helpers, so agents run a script instead of reasoning through logs.
 | `export_build.ps1 [-Days 360]` | exports the Windows release build and has it play itself: found, play, save, load, pictures of each screen | `EXPORT ok`, `CHECK ok`; `build/check/report.json` and PNGs; exit 0 or 1 |
 | `godot_run.ps1 <script> [-ScriptArgs ".."] [-Filter re]` | one test, sim or benchmark script, headless (`-Windowed` for captures: off screen and silent, `-Shown` to see it) | `RUN ... ok/FAILED/SCRIPT ERRORS` plus a digest; `test-logs/run/<time>-<name>/` |
 | `profile.ps1 <script> [-ScriptArgs ".."] [-By total] [-Match text]` | which functions a script that ends by itself spends its time in, by Godot's own profiler | a table; the whole output in `test-logs/profile.txt` |
-| `play.py <session folder> <command>` | one mouse or key command to a game started with `tests/visual/remote_play.gd`, so that someone who has seen only the screen can play it | the path of the next picture |
+| `play.py <session folder> <command>` | one mouse or key command to a game started with `tests/visual/remote_play.gd`, so that someone who has seen only the screen can play it (`docs/SCREEN_QUESTIONS.md`) | the path of the next picture, and a question when one is waiting |
+| `screen_report.py <session folder>... [--json]` | what that player could and couldn't tell from the screen, against the save | `SCREEN ...`, then a line a question, worst first |
+| `blind_player_guard.py [--test]` | the `blind-player` agent's hook: only `play.py` and its pictures | a refusal, or `16 of 16 cases pass` |
 | `check_gd.ps1 [-Changed] [files]` | `--check-only` parse and compile check, about a second per file | `ok`/`FAIL` per file with its errors |
 | `log_digest.py <logs> [--filter re] [--json]` | errors and warnings deduplicated with their script lines, matched lines, tail | a screenful, or JSON |
 | `sim_digest.py <batches> [--by env]` / `--base B --new N` | divergence batches: towns ok, people, deaths, invariants, repeats; paired change with a sign test | a few lines, or JSON |
