@@ -1,7 +1,7 @@
 ---
 name: implement-feature
 description: Implement and validate one scoped feature or fix in this Godot 4.6 project, from an assignment or a brief to a committed, gate-passing change with its own test and an off switch. Use for any change to scripts/domain, scripts/world, scripts/ui, main.gd or tests.
-argument-hint: "<assignment id or brief path>"
+argument-hint: "<assignment id, docs/BACKLOG.md row or brief path>"
 ---
 
 # Implement a feature

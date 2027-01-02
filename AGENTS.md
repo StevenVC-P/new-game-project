@@ -1,6 +1,6 @@
 # Agent Working Rules
 
-Binding rules for any agent working in this Godot 4.6 project. Current status and open decisions are in `docs/HANDOFF.md`; design authority is `docs/GAME_VISION.md`.
+Binding rules for any agent working in this Godot 4.6 project. Current status and open decisions are in `docs/HANDOFF.md`; known faults and work to take are in `docs/BACKLOG.md`; design authority is `docs/GAME_VISION.md`.
 
 ## Godot
 
@@ -53,6 +53,8 @@ The owner doesn't read code. They review reports and playtest. Each milestone go
 2. **Build exactly the approved scope** on a named branch. Approval with adjustments means build without asking again.
 3. **Validate** with the tests and one smoke run while a behavior change is off by default. Matched simulations (same seeds, on against off, weights fixed first) run before it is proposed as the default, several milestones batched together (owner, 2026-12-13; `.claude/rules/tokens.md`).
 4. **Report honestly,** costs included, and list the decisions waiting for the owner. Close the milestone in the docs (`docs/HANDOFF.md`).
+
+**The backlog** (owner, 2027-01-01) is `docs/BACKLOG.md`, and there is no other. In a long session, or when told to carry on without a named task, take the top open row. A fault you find and don't fix gets a row there in the same commit, and a finished row is deleted.
 
 "Don't run simulations yet" means exactly that. For an investigation ("before changing anything, investigate why"), trace real decisions on reproducible seeds and change nothing.
 

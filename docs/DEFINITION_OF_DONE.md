@@ -71,7 +71,7 @@ Owner's suggestion, 2026-12-26 (not an order): bring every system in early and s
 
 ## Milestones
 
-Each ends with a full gate and a playable Windows build. M0 to M6 are built, bar what `docs/HANDOFF.md` lists. **What comes next is FW1 to FW8 in `docs/MASTER_ROADMAP.md`;** M7's release work is FW8.
+Each ends with a full gate and a playable Windows build. M0 to M6 are built, bar what `docs/BACKLOG.md` lists. **What comes next is FW1 to FW8 in `docs/MASTER_ROADMAP.md`;** M7's release work is FW8.
 
 - **M0. One game, and the risky questions answered.** Whole world for every town; title and save folder; first build; the campaign player; two checks before relying on scale: the grouping "snap" test (`docs/archive/GROUPED_FAMILIES_BRIEF.md`, Risks) and the million-person city drawn in the real town view.
 - **M1. A town worth leading.** Founding companies, weather and the wider test players come first, since balance measured without them would have to be redone. Balance the full game by cause (food, wood, tools); towns live off their land and trade for the rest; workshop owners and merchants' advances; stores put by for settlers; resentful families work worse, then grow restless.
@@ -84,11 +84,7 @@ Each ends with a full gate and a playable Windows build. M0 to M6 are built, bar
 
 ## Seen and not yet fixed
 
-- *Line 1, one part on probation:* `pol1f_cohesion` (families of the town's ways help more and quarrel less) is on in every town since 2026-12-27. It did no harm and no measurable good (`M1_BALANCE.md`, 14); if the ten-view measure can't see it either, it is deleted.
-- *M1, speed:* the worst day of a town's second year still took 137 ms when a ten-times day has to fit in 200 ms with everything else (was 1,351 ms in year 1; the search for new work sites, fixed 2026-12-26).
-- *Line 10, sound:* the tunes, the countryside and five of the ten effects were made again with local music and sound models on 2026-12-27, but nobody has listened to them. Tests show they load, loop and don't clip, and a listening model finds they fit their descriptions better than the old ones; none of that shows they are pleasant. In the spring tune one ten-second passage, at 42 s, may have a voice in it.
-- *M4, the city drawing:* looking at one street of a million-person city takes 26 ms a frame, and opening the city takes 18.6 s.
-- *Line 8, trade between other towns:* missed for good unless the world is laid out anew. Three changes to the model on 2026-12-27 left it at 4 to 5% of towns; most of a world's people live in cities that must feed themselves (`docs/LIVING_WORLD.md`).
+In `docs/BACKLOG.md`, with the line each one holds up.
 
 ## Evidence
 
