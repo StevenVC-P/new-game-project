@@ -229,7 +229,7 @@ func test_paths_show_on_the_ground(main: Node2D, view: TownMapView) -> void:
 	var trodden: int = city.logistics.cell_levels.size()
 	print("[TOWN] trodden route cells after 60 days: %d" % trodden)
 	_check(trodden > 0 and city.logistics.paths_version > 0, "two months of working a garden should wear a trail to it")
-	_check(view.ground_paths_version == city.logistics.paths_version, "the view should redraw the ground when paths change")
+	_check(view.ground_ways_version == TownFootWays.read_version(city) and view.ground_layer.ways.is_current(city), "the view should redraw the worn ways when paths change")
 
 # Trees only on tree tiles; ground details never on occupied, wooded, rough, road, path, or
 # water tiles.
