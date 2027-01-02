@@ -4,15 +4,14 @@ extends RefCounted
 const SP = preload("res://scripts/ui/town_sidebar/sidebar_painter.gd")
 
 # How what needs the player is shown (docs/TOWN_UI.md, One decision at a glance). Systems say all they know about a
-# matter, line by line; a player first needs what it is and what can be done. So a card shows its first words, each
+# matter, line by line; a player first needs what it is and what can be done. So a card shows its first sentence, each
 # answer carries its price, and the rest opens on a click. Only the most pressing matters stand open; the others wait
 # behind one line. What asks for nothing is told apart, under What happened. Nothing is dropped, and nothing here changes
 # a card's own content.
 
-# Cards that stand open, and how much of a card's text does.
+# Cards that stand open.
 const OPEN_CARDS: int = 3
-const OPEN_TEXT: int = 130
-# What there is to read on a card before answering, its title and answers with their prices among it.
+# The most there should be to read on a card before answering, its title and answers with their prices among it.
 const OPEN_WORDS: int = 60
 # News told in full; the rest waits behind a line.
 const OPEN_NEWS: int = 2
@@ -119,28 +118,27 @@ static func shape(card: Dictionary, why: String = WHY) -> Dictionary:
 		buttons.append(shown)
 	if not buttons.is_empty():
 		shaped["buttons"] = buttons
-	# The title, the answers and what stands under the lines are always read; the lines get what is left.
-	var read: int = count_words(shaped.merged({"lines": []}, true))
-	var open: Array = []
-	var length: int = 0
-	while not lines.is_empty():
-		var words: int = str(lines[0]).split(" ", false).size()
-		if read + words > OPEN_WORDS or (not open.is_empty() and length + str(lines[0]).length() > OPEN_TEXT):
-			break
-		read += words
-		length += str(lines[0]).length()
-		open.append(lines.pop_front())
-	if open.is_empty() and not lines.is_empty():
-		# Its first sentence at least, so that no card is only a title.
-		var line: String = str(lines.pop_front())
-		var ends: int = line.find(". ")
-		open.append(line if ends < 0 else line.left(ends + 1))
-		if ends >= 0:
-			lines.push_front(line.substr(ends + 2))
-	shaped["lines"] = open
+	# One sentence stands open, whatever room there is (owner, 2027-01-01: "less is more").
+	if not lines.is_empty():
+		var parts: Array = split_sentence(str(lines.pop_front()))
+		shaped["lines"] = [parts[0]]
+		if parts[1] != "":
+			lines.push_front(parts[1])
 	if not lines.is_empty():
 		shaped["more"] = {"id": "why:" + str(card.get("title", "")), "title": why, "lines": lines}
 	return shaped
+
+# [the first sentence, the rest]; what is spoken stays in its quotes on both sides of the cut.
+static func split_sentence(line: String) -> Array:
+	var ends: int = -1
+	for stop: String in [". ", "? ", "! "]:
+		var at: int = line.find(stop)
+		if at >= 0 and (ends < 0 or at < ends):
+			ends = at
+	if ends < 0:
+		return [line, ""]
+	var is_spoken: bool = line.begins_with("\"") and line.ends_with("\"")
+	return [line.left(ends + 1) + ("\"" if is_spoken else ""), ("\"" if is_spoken else "") + line.substr(ends + 2)]
 
 # All there is to read on a card as it stands, without what is behind "more".
 static func count_words(card: Dictionary) -> int:

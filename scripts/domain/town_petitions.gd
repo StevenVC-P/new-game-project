@@ -930,17 +930,18 @@ static func get_cards(city: City) -> Array[Dictionary]:
 		var costly: bool = silence_costs(city, record)
 		var loud: bool = costly and days_left <= EconomyBalance.SILENCE_LOUD_DAYS
 		var silence: String = get_lapse_line(days_left, str(record["kind"]), costly)
-		if loud:
-			(card["lines"] as Array).push_front(silence)
 		# Passed up by its standing rule (TownPolicies): why the rule didn't decide it.
 		if record.has("policy_note"):
 			(card["lines"] as Array).append("Your %s didn't decide it: %s." % [TownPolicies.RULE_NAMES.get(str(record["kind"]), "rule"), record["policy_note"]])
 			buttons.append({"text": "Open the rule", "action": {"action": "show_policies", "kind": str(record["kind"])}})
 		var shown: Dictionary = {"title": card["title"], "lines": card["lines"], "buttons": buttons, "household": int(record["household"])}
-		if loud:
+		# Where silence has a price the days left always show; what it costs is said outright only as they run out.
+		if costly:
 			shown["tag"] = plural(maxi(1, days_left), "day left", "days left")
-		else:
+		if loud:
 			shown["muted"] = [silence]
+		else:
+			(shown["lines"] as Array).append(silence)
 		cards.append(shown)
 	return cards
 

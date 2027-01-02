@@ -42,7 +42,7 @@ static func add_the_year(city: City, blocks: Array) -> void:
 	blocks.append_array(SidebarFirstYear.get_blocks(city))
 	var echoes: Dictionary = ChoiceEchoes.get_card(city)
 	if not echoes.is_empty():
-		blocks.append(echoes)
+		blocks.append(SidebarDecisions.shape(echoes, "More"))
 	var tale: Dictionary = YearTale.get_card(city)
 	if not tale.is_empty():
 		if not (tale["called"] as Dictionary).is_empty():

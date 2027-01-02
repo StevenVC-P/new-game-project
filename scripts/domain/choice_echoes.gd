@@ -106,8 +106,8 @@ static func tell(city: City, echo: Dictionary) -> String:
 					names.append(city.get_household_label(id))
 			var good: String = GoodsNeedBucketHelper.get_good_display_name(str(echo["good"])).to_lower()
 			if names.is_empty():
-				return " ".join(["You asked for %s %s. No family took it up." % [good, when]] + FocusedAppeal.get_held_back(city, str(echo["good"])))
-			return "You asked for %s %s. %s took it up." % [good, when, name_all(names)]
+				return " ".join(["You asked for %s %s, and no family took it up." % [good, when]] + FocusedAppeal.get_held_back(city, str(echo["good"])))
+			return "You asked for %s %s, and %s took it up." % [good, when, name_all(names)]
 		WELCOMED:
 			if household == null:
 				return "%s, whom you welcomed %s, moved on again." % [echo["name"], when]
@@ -123,11 +123,11 @@ static func tell(city: City, echo: Dictionary) -> String:
 			return "%s, whom you refused food %s, %s." % [echo["name"], when, "found its own way and eats" if household.short_days_this_month == 0 else "has gone short on %s this month" % TownPetitions.plural(household.short_days_this_month, "day", "days")]
 		BACKED:
 			var took_up: bool = household != null and get_makers(city, str(echo["good"])).has(household.id)
-			return "You backed %s %s to make %s. %s" % [echo["name"], when, GoodsNeedBucketHelper.get_good_display_name(str(echo["good"])).to_lower(), "It does." if took_up else "It has not taken it up."]
+			return "You backed %s %s to make %s, %s" % [echo["name"], when, GoodsNeedBucketHelper.get_good_display_name(str(echo["good"])).to_lower(), "and it does." if took_up else "but it has not taken it up."]
 		SHARE:
 			var category: String = str(echo["category"])
-			return "You set %s at %d%% for the community %s. It held %d %s then, and holds %d now." % [str(TownCompact.CATEGORY_NAMES[category]).to_lower(), roundi(TownCompact.get_category_rate(city, category) * 100.0), when, int(echo["held"]), SHARE_GOODS[category], TownLedger.get_community(city, SHARE_GOODS[category])]
-	return "You changed what families may draw %s. %s went short in the month before, %s in this one." % [when, TownPetitions.plural(int(echo["short"]), "family", "families"), count_short(city)]
+			return "The community held %d %s when you set %s at %d%% %s, and holds %d now." % [int(echo["held"]), SHARE_GOODS[category], str(TownCompact.CATEGORY_NAMES[category]).to_lower(), roundi(TownCompact.get_category_rate(city, category) * 100.0), when, TownLedger.get_community(city, SHARE_GOODS[category])]
+	return "%s went short in the month before you changed what families may draw %s, and %d in this one." % [TownPetitions.plural(int(echo["short"]), "family", "families"), when, count_short(city)]
 
 static func name_all(names: Array[String]) -> String:
 	return names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]

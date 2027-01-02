@@ -36,7 +36,7 @@ Owner, 2027-01-01: "less is more, we should look where we can reduce text and us
 3. One thing stands out at a time. Six marked buttons mark nothing.
 4. Each fact stands in one place on the screen.
 
-Done so far: the Build strip, the first year's list, the stage card. Still wordy: see Remaining Work.
+Done so far: the Build strip, the first year's list, the stage card, every decision card (one sentence open, and a tag for the days a family will wait), the founder's words, *What came of it*. Still wordy: see Remaining Work.
 
 ## Information Levels
 
@@ -53,7 +53,7 @@ All in `scripts/ui/town_sidebar/`:
 - `town_sidebar.gd` (`TownSidebar`, a clipped `Control` under `main.gd`, drawn below main.gd's own drawing so tooltips and popups stay on top): tabs, scroll, open sections, the family in focus, the footer. `main.gd` calls `update(context, footer)` each frame, forwards mouse buttons and motion, and carries out the action a click returns (`apply_city_action`). The panel handles its own actions (page, sections, focus).
 - `*_page.gd` (`SidebarOverviewPage`, `SidebarFamiliesPage`, `SidebarPlanningPage`, `SidebarCommunityPage`): `static func build(context) -> Array` of plain blocks. Pages read the town and never change it (tested), caches included: the Community page works the backing out afresh rather than through `get_town_backing`, whose weekly cache families act on.
 - `sidebar_painter.gd` (`SidebarPainter`): lays blocks out into drawing primitives once and draws them each frame; block kinds are listed at the top of the file.
-- `decision_cards.gd` (`SidebarDecisions`): **one decision at a glance.** A card shows its first words and its answers, and each answer carries what follows from it (a button's `detail`, or a line that starts with the button's own words). The rest opens under "Why, and what follows". The three most pressing matters stand open, plus anything at priority 95 or above; the others wait behind one line. Cards with no answer are "Word about town". The number on the tab counts only matters that want an answer and have a priority of 50 or more. Pausing and the tests still read the whole list from `get_attention`.
+- `decision_cards.gd` (`SidebarDecisions`): **one decision at a glance.** A card shows its first sentence and its answers, and each answer carries what follows from it (a button's `detail`, or a line that starts with the button's own words). The rest opens under "Why, and what follows". The three most pressing matters stand open, plus anything at priority 95 or above; the others wait behind one line. Cards with no answer are "Word about town". The number on the tab counts only matters that want an answer and have a priority of 50 or more. Pausing and the tests still read the whole list from `get_attention`.
 
 **Who decides** (`SidebarPurpose`): Families, Planning, Community and Trade open with one sentence on what the page is for and, through the first year, what is the player's to decide and what is the families'. A new page needs a line there.
 
@@ -123,7 +123,7 @@ What the interface would show if the simulation recorded it:
 
 ## Remaining Work
 
-- **Fewer words** (Signs Before Words): the founder's cards of the first year, petition cards, *What came of it*, the status rows after the first year, and the Families, Community and Trade pages.
+- **Fewer words** (Signs Before Words): the status rows after the first year, the small print under cards on the Community and Trade pages, and a family's own page.
 
 1. Owner playtest of the layout and wording, especially Needs attention's choices and the Families page's length.
 2. Hover tooltips inside the sidebar (status rows explaining their figures without opening Stores and figures).
