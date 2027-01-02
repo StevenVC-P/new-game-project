@@ -696,7 +696,7 @@ func draw_bonds(city: City) -> void:
 		if to == null or (from == null and not bond.has("tile")):
 			continue
 		var start: Vector2 = household_home(city, from.id, from.residence_building_id) if from != null else TownMapStyle.tile_rect(bond["tile"]).get_center()
-		var end: Vector2 = household_home(city, to.id, to.residence_building_id)
+		var end: Vector2 = TownMapStyle.tile_rect(bond["to_tile"]).get_center() if bond.has("to_tile") else household_home(city, to.id, to.residence_building_id)
 		if start.distance_to(end) < px(4.0):
 			continue
 		var color: Color = TownMapStyle.COLOR_VALID if bond["good"] else TownMapStyle.COLOR_INVALID

@@ -249,6 +249,18 @@ func test_next_door() -> void:
 	_check(NextDoor.judge(city, a, b)["side"] == NextDoor.GOOD and str(NextDoor.judge(city, a, b)["why"]).begins_with("both hold to"), "those of one mind would get on: %s" % [NextDoor.judge(city, a, b)])
 	_check(NextDoor.judge(city, a, c)["side"] == NextDoor.BAD and str(NextDoor.judge(city, a, c)["why"]).contains("against"), "those whose ways clash would not: %s" % [NextDoor.judge(city, a, c)])
 	var tile: Vector2i = find_ground(city, FounderBuilds.HOME)
+	# A new town orders its houses in one week: one going up is a neighbour for whoever builds next, though nothing comes of it yet.
+	var early: City = make_town()
+	var first: Household = early.households[0]
+	var next: Household = early.households[1]
+	believe(first, {group[0]: 3, shared[0]: 3})
+	believe(next, {group[1]: 3, shared[1]: 3})
+	early.social._held_cache.clear()
+	_check(NextDoor.get_sides(early, next).is_empty() and NextDoor.get_place(early, first) == NextDoor.NOWHERE, "nobody lives beside a tent")
+	_check(FamilyFavours.put_house(early, first, HomeSites.choose(early, first, FounderBuilds.HOME)["tile"]) != null, "the first house is ordered")
+	var going_up: Vector2i = NextDoor.get_place(early, first)
+	_check(NextDoor.get_sides(early, next).size() == 1 and NextDoor.describe(early, next, going_up + Vector2i(3, 0)).contains(early.get_household_label(first.id)), "and the next family says what it thinks of living beside it: %s" % NextDoor.describe(early, next, going_up + Vector2i(3, 0)))
+	_check(FamilyBonds.get_beside_lines(early, next, going_up + Vector2i(3, 0))[0]["to_tile"] == going_up, "with a line to the site")
 	settle(city, a, tile)
 	settle(city, b, tile + Vector2i(3, 0))
 	settle(city, c, tile + Vector2i(0, 3))

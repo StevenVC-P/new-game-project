@@ -175,5 +175,5 @@ static func get_beside_lines(city: City, household: Household, tile: Vector2i) -
 	for other: Household in NextDoor.get_beside(city, household, tile):
 		var side: int = int(NextDoor.judge(city, household, other)["side"])
 		if side != 0:
-			lines.append({"from": -1, "tile": tile, "to": other.id, "good": side == NextDoor.GOOD})
+			lines.append({"from": -1, "tile": tile, "to": other.id, "to_tile": NextDoor.get_place(city, other), "good": side == NextDoor.GOOD})
 	return lines

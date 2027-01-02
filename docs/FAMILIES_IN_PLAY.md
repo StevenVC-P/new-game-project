@@ -61,7 +61,7 @@ Recommended, for the owner to overturn after playing. Assigning families outrigh
 
 1. **Who they are, and what they think of you:** their firmest beliefs and marked temper in a word each, then a bar from distrust to trust and what moved it most this year.
 2. **Close to / at odds with:** up to four families by face, with what happened between them; one click goes to them. On the map, lines run from their home to those homes.
-3. **Ask them:** each kind of work the town can use, with this family's answer standing there before you press: *gladly*, *for 12 food*, *no: it holds the woods sacred*. The same rules and prices as `BARGAINS.md`, begun from the family.
+3. **Ask them:** each kind of work the town can use, with this family's answer standing there before you press: *gladly*, *for 12 food*, *no: it holds the woods sacred*. The same rules and prices as `BARGAINS.md`, begun from the family. A family that can't be asked says why. Two refusals were wrong and are mended: a cold family wouldn't cut wood because it was "in want", and a town's only toolmaker wouldn't leave its work though there was no wood to work with.
 4. **Honour them:** one family a season, for what it has done most of. Before you press: who would call it deserved, and who would mind and why.
 5. **Give them their workplace,** once they have come to hope for it (below).
 6. **Build them a house** (where you build): the ground under the pointer is judged by *that* family, whom it would live beside included.

@@ -2,11 +2,12 @@
 
 What is true right now. The plan and the finish line: **`docs/DEFINITION_OF_DONE.md`**. Every other doc, and which to believe: `docs/README.md`. Everything before 26 December: `docs/archive/HANDOFF_2026-12-26.md`.
 
-*Updated 2027-01-01.*
+*Updated 2027-01-02.*
 
 ## Start here
 
-- **Now** (owner, 2027-01-01): the faults and gaps listed that day are closed, bar speed in a large realm. Every one known now is a row in **`docs/BACKLOG.md`**, and a long session takes its work from the top of it. FW2 to FW5 are built and unplayed. What is left towards fully complete needs people (FW6) or long runs (FW7, FW8).
+- **Now** (owner, 2027-01-01): the player builds, families are to be understood and moved, and land is marked out early. Built on `feature/know-the-families` (worktree `ngg-kin`), **which the owner plays before anything of it joins `develop`** (their word): `docs/FAMILIES_IN_PLAY.md`.
+- **Besides that,** every known fault and gap is a row in **`docs/BACKLOG.md`**, and a long session takes its work from the top of it. FW2 to FW5 are built and unplayed. What is left towards fully complete needs people (FW6) or long runs (FW7, FW8).
 - **Direction** (owner, 2026-12-29): what a family does reaches the world and comes back (`docs/FAMILY_TO_WORLD.md`). The order, FW1 to FW8, is in `docs/MASTER_ROADMAP.md`; a city of a million is the end game, FW7.
 - **The owner now plays more and more** (2026-12-30), and is the fresh eyes a designer who built the thing can't have. What they say after playing outranks any measure. A new game overwhelmed them: prefer mending, joining and cutting to adding (`docs/DECISION_CARDS.md`; the six design questions in the `design-brief` skill).
 - **Where work lands:** a branch from `develop`, in its own worktree. Claude Code sessions merge into `develop` when every test passes, and push; `main` is the owner's.
@@ -24,7 +25,7 @@ New since 28 December, all in every new game and all merged. None of the rules h
 | **Places keep their scars, and you can visit them:** pick a town out on the world map and press "Look round" | Look round a town after a war, and again some years on. *Could you tell what had happened before you read it?* | `FAMILY_TO_WORLD.md`, As built (FW3) |
 | **What the town sells and why, and what far towns will pay:** the first card of the Trade page; each far town's card says what its people care for | *Did you ever choose where to send a cart by what its people believe?* | `FAMILY_TO_WORLD.md`, As built (FW4, FW5) |
 | **Who plans the town,** asked as a first town is founded: you (stakes for homes and work, a slower first year) or its families. The owner played the first three months planning it (2027-01-01) and didn't know what was needed, how much, or what it cost. Bars, numbers and costs on the strip now show all three, the first year's panel says each thing once ("less is more"), the unasked-for block of land for homes is gone, and worn paths are curves whose walkers' ways light up | A **new** game, planning it yourself. *Did you know what to stake next, and why? Did the paths make sense? Is anything still too wordy, or now too bare?* Then one the families plan | `BUILD_THE_TOWN.md` |
-| **You build the town, on trial** (branch `feature/founder-builds`, worktree `ngg-build`, not merged): place workplaces and houses; families take them up on your terms. Measured over 24 worlds: acting weekly makes a town half as large again as doing nothing, and doing nothing doesn't kill it | A first year, building. *Did it feel like your town, and what did you do after spring?* Then: go on, change it, or drop it. Known gaps: where you build hardly matters, and year two is too easy | `FOUNDER_BUILDS.md` (on the branch) |
+| **You build the town, and the families are people you can know and move** (branch `feature/know-the-families`, not merged; it holds the founder-builds trial, which is now the main way to start). A family's page says what it thinks of you and why, who it is close to, and what it would do if asked. Honours, a house by name and a workplace of its own can be given, friends and rivals notice, neighbours come to matter, and woods are marked from the strip | A **new** game, building it yourself, for two years. *Did you ever not help a family because of who would mind? Could you tell why a family said no? Does asking feel like persuading, or like pleading?* If it is pleading, ordering at a price is the next step | `FAMILIES_IN_PLAY.md`, `FOUNDER_BUILDS.md` |
 | **Families name their price:** press any "ask" button and the nearest to yes answer by name, with what each wants. A promise you don't keep is remembered for a year. Measured: dealing doesn't cost the town food, once farmers refuse to leave a hungry town | *Did asking someone feel like making a deal? Was any price plainly right or plainly silly?* | `BARGAINS.md` |
 | **Families say why they build there** (towns the families plan): a spot is marked some days first; lend a hand, ask them elsewhere, or let them be | *Did it still feel like watching?* | `BARGAINS.md` |
 | **The cards mended:** saying nothing costs what "Not now" costs, every answer says its price, and news stands apart from questions | *Did you ever feel a card had only one sensible answer?* | `DECISION_CARDS.md` |
@@ -84,7 +85,7 @@ From a look at the running game at a7caf08: the opening, every menu, a village i
    - *The great city* (line 14): 159,000 people at most in a campaign, on old rules; the mark is a million.
    - *Play:* the table above is still waiting. Only people can say if it is fun.
 
-**Not to be merged without the owner:** `feature/founder-builds` (worktree `ngg-build`, its doc `FOUNDER_BUILDS.md` there), where the player places the buildings. They want to play it first. Whether building is a core mechanic is theirs to say, so leave the founding choice as it is meanwhile.
+**Not to be merged without the owner:** `feature/know-the-families` (worktree `ngg-kin`). The owner said on 2027-01-01 that nothing of it joins `develop` until they have played it. It contains `feature/founder-builds` (worktree `ngg-build`), which needs no work of its own any more.
 
 Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_capture.gd -Windowed -ScriptArgs "<folder>"` (off screen and muted): `opening`, `menus` (add `grown=720`), `town_looks` (`save=<file>`), `quarters`, `families`, `telling`. In `town_looks`, autumn and winter stop at a straight line because the script turns the season without letting a day pass. That is the picture, not the game.
 
@@ -108,7 +109,8 @@ Look at the game again with `scripts/dev/godot_run.ps1 tests/visual/<name>_captu
 - D: is a spinning disk: run `scripts/dev/fast_logs.ps1` in a new worktree, and import once.
 - A save whose second town was founded after its first year may show different borders on the regional map: a nation's age is now counted from the day its town was founded. Saves from before 2026-12-28 keep their old planets.
 - The perils are in games begun from 2026-12-31 on: an older save keeps the old dice for weather and raids, in every town it founds or takes.
-- **Worlds used up to 595** (2027-01-01), and 421 to 430 kept for the ten-view measure. A fresh measure starts at 596.
+- **Worlds used up to 610** (2027-01-02), and 421 to 430 kept for the ten-view measure. A fresh measure starts at 611.
+- **A new saved field on a town or a family** goes on the list in `tests/support/sprint_added_fields.gd` (and by hand in `iron_line_validation.gd`), or every pinned town fails though nothing about it changed. If a pinned number doesn't come back once it is listed, the rule has leaked into bare towns.
 - Three generations of worlds now, each pinned in `tests/world_generator_validation.gd`. A change to what a world looks like is a fourth, never an edit to the third. A game begun on the evening of 2026-12-31, between 39778ae and the merge that brought the third, finds its faults moved (`docs/SAVED_GAMES.md`).
 - Saves from before 2026-12-31 have no founding choice, stakes or ground quarrels, and play on as they did.
 - Relative paths land in the main folder. Use absolute ones.

@@ -8,7 +8,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 - **Before starting a row,** check nobody else has it: its status here, and `git worktree list` for a branch of that name. Then check it still happens; some rows are older than the rules they describe. Name your branch after the row (`fix/f3-lodges`) and set its status to `in work: <branch>`.
 - **Found something you aren't fixing now?** Add a row in the same commit as the work that showed it: what happens, where it was seen, and the file or test to start from. Don't leave it only in a report, a design doc or the conversation.
 - **Finished:** delete the row in the commit that finishes it. Git and the system's own doc keep the story. If it turned out not to be a fault, say so in that doc.
-- **Numbers are never used again.** Take the next one in its letter: F14, G25, M11, I14, O3. Change this line when you do.
+- **Numbers are never used again.** Take the next one in its letter: F14, G26, M12, I15, O3. Change this line when you do.
 - **Statuses:** `open`; `in work: <branch>`; `built: <branch>`, which waits for its merge; `waits: <for what>`.
 
 `scripts/dev/status.ps1` prints the counts and the first open rows at every session start, and `scripts/dev/check_docs.py` checks the rows' form.
@@ -54,10 +54,11 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | G22 | open | **A suggested site's food and its survey differ:** food for 328 people on the one, 208 from farms and 64 from fish on the other; 223 against 104 and 63 in the other game. Not traced further | `first_sites.gd`, about line 118 (`people_fed_near`); `site_survey.gd` |
 | G23 | open | **The stakes' buttons move when new ones appear,** so a player pressed Field for Home | `build_strip.gd` |
 | G24 | open | **"See the town's guard" opens the top of the Community page,** with Watch and Militia folded far below, and how a bandits' threat ended was never seen. One blind player | `perils.gd`, the band's card; `town_sidebar.gd`, `reveal` |
+| G25 | waits: owner | **Where you build, year two asks nothing of you:** nobody goes hungry, and the store holds over 5,000 food for 75 people with nothing to spend it on. Empty workplaces now cost their keep, which hardly shows. Wait for the owner's play of the branch | `docs/FAMILIES_IN_PLAY.md`, Results; `docs/FOUNDER_BUILDS.md`, Results |
 
 ## Measures: nobody knows yet
 
-Write the marks first, and use worlds not used for tuning (the next fresh ones start at 578). One long measure at a time: the machine runs four games at once.
+Write the marks first, and use worlds not used for tuning (the next fresh ones start at 611). One long measure at a time: the machine runs four games at once.
 
 | Id | Status | The question | How |
 |---|---|---|---|
@@ -70,6 +71,7 @@ Write the marks first, and use worlds not used for tuning (the next fresh ones s
 | M8 | waits: FW8 | **Nine long campaigns** by three roads, for line 6, with the clean timing of line 9 | Worlds 379 to 387 |
 | M9 | waits: FW8 | **The great city** (line 14): 159,000 people at most in a judged campaign, on old rules; the mark is a million | `docs/REALM.md`, `docs/DEFINITION_OF_DONE.md` |
 | M10 | waits: FW8 | **Release** (lines 10 to 12): pictures at 4K, store screenshots, measured requirements, a clean-folder install, ten campaigns without script errors | `docs/DEFINITION_OF_DONE.md` |
+| M11 | waits: owner | **The families' new numbers:** how much trust a favour, an honour or a marked wood moves, how fast neighbours' ties move, and what empty places cost. Judgment, apart from the three marks in the doc | `docs/FAMILIES_IN_PLAY.md`; `economy_balance.gd`, `FAVOUR_`, `NEXT_DOOR_`, `MARKED_LAND_`, `BUILDER_EMPTY_` |
 
 ## Ideas: wanted, not promised
 
@@ -87,6 +89,7 @@ Write the marks first, and use worlds not used for tuning (the next fresh ones s
 | I11 | open | A theme for the title screen, and the seal of the charter | `docs/OPENING_PLAYTEST.md` |
 | I12 | open | Fouled water and sickness where wells stand near middens | `docs/sprint/BOARD.md`, URB1b |
 | I13 | open | Fire in close timber towns, with stone, spacing, wells and the watch as answers. Walls now know what they are made of | `docs/sprint/BOARD.md`, URB1c |
+| I14 | waits: owner | **Wants from a family's own history:** to live beside kin, to marry into a house, to have an old slight put right | `docs/FAMILIES_IN_PLAY.md`, Not done |
 
 ## Only the owner can
 

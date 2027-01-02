@@ -10,6 +10,7 @@ extends RefCounted
 const PART: String = "next_door"
 const GOOD: int = 1
 const BAD: int = -1
+const NOWHERE: Vector2i = Vector2i(-1, -1)
 
 static func is_on(city: City) -> bool:
 	return WholeWorld.has_part(city, PART) and city.social.enabled
@@ -38,13 +39,22 @@ static func name_shared(city: City, household: Household, other: Household) -> S
 			best = value_id
 	return CultureValues.get_display_name(best) if best != "" else "the same ways"
 
-# The families whose houses stand nearest to `tile`, the nearest first: [Household].
+# Where a family lives, or will once its house is up; NOWHERE for one in a tent. A new town orders most of its houses in one week,
+# and with only finished ones counted nobody had neighbours while the player chose the ground.
+static func get_place(city: City, household: Household) -> Vector2i:
+	if household.housing_status == Household.RESIDENCE_HOUSED and household.residence_building_id >= 0:
+		return city.logistics.get_home_tile(household)
+	var site: ConstructionProject = city.construction.get_home_project_for(household.id)
+	return TownLogistics.center_tile(site.tile, site.size) if site != null else NOWHERE
+
+# The families whose houses stand, or go up, nearest to `tile`, the nearest first: [Household].
 static func get_beside(city: City, household: Household, tile: Vector2i) -> Array:
 	var near: Array = []
 	for other: Household in city.households:
-		if other == household or other.housing_status != Household.RESIDENCE_HOUSED or other.residence_building_id < 0:
+		var at: Vector2i = get_place(city, other) if other != household else NOWHERE
+		if at == NOWHERE:
 			continue
-		var off: Vector2i = (city.logistics.get_home_tile(other) - tile).abs()
+		var off: Vector2i = (at - tile).abs()
 		if maxi(off.x, off.y) <= EconomyBalance.NEXT_DOOR_TILES:
 			near.append([off.x + off.y, other])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]) or (int(a[0]) == int(b[0]) and a[1].id < b[1].id))
@@ -55,10 +65,11 @@ static func get_sides(city: City, household: Household) -> Array:
 	var sides: Array = []
 	if is_on(city):
 		for other: Household in city.households:
-			if other != household and other.housing_status == Household.RESIDENCE_HOUSED and other.residence_building_id >= 0:
+			var at: Vector2i = get_place(city, other) if other != household else NOWHERE
+			if at != NOWHERE:
 				var side: int = int(judge(city, household, other)["side"])
 				if side != 0:
-					sides.append([city.logistics.get_home_tile(other), side])
+					sides.append([at, side])
 	return sides
 
 # HomeSites.get_terms.
@@ -79,6 +90,8 @@ static func advance_month(city: City) -> void:
 		if household.housing_status != Household.RESIDENCE_HOUSED or household.residence_building_id < 0:
 			continue
 		for other: Household in get_beside(city, household, city.logistics.get_home_tile(household)):
+			if other.housing_status != Household.RESIDENCE_HOUSED:
+				continue
 			var judged: Dictionary = judge(city, household, other)
 			var now: int = HouseholdMemory.get_disposition(household, other.id)
 			if int(judged["side"]) == GOOD and now < EconomyBalance.NEXT_DOOR_CLOSEST:
