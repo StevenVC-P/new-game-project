@@ -20,7 +20,7 @@ extends RefCounted
 #              would get on with, or beside those it would not, on ground it will still take (docs/FAMILIES_IN_PLAY.md)
 # Everything goes through the calls the strip under the map makes.
 
-const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_bold", "build_bold_month", "build_friends", "build_foes", "build_free", "build_heavy", "build_buy"]
+const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_bold", "build_bold_month", "build_friends", "build_foes", "build_sends", "build_free", "build_heavy", "build_buy"]
 const EVERY: Dictionary = {"build_month": 30, "build_bold_month": 30, "build_season": 90}
 const BESIDE: Dictionary = {"build_friends": 1, "build_foes": -1}
 # What the builder leaves in the store when it isn't answering a pressing want, and the houses it keeps empty for newcomers.
@@ -105,6 +105,23 @@ static func build(city: City, how: String, note: Callable) -> void:
 		tell.call("build_house")
 	if BOLD.has(how):
 		build_ahead(city, tell)
+	if how == "build_sends" and send_for_best(city):
+		tell.call("build_send_for")
+
+# Sends for the one of those offered whom most here would get on with, when the store can spare twice the price.
+static func send_for_best(city: City) -> bool:
+	var offers: Array = SentFor.get_offers(city)
+	if offers.is_empty() or TownLedger.get_community(city, "food") < 2 * SentFor.get_price(city):
+		return false
+	var best: int = 0
+	var most: int = -1000
+	for place: int in range(offers.size()):
+		var fits: Dictionary = SentFor.get_fits(city, offers[place])
+		var sum: int = fits["good"].size() - fits["bad"].size()
+		if sum > most:
+			most = sum
+			best = place
+	return SentFor.send(city, best)
 
 # A house and a field for settlers who are not here yet, up to READY of each, from what the store can spare.
 static func build_ahead(city: City, tell: Callable) -> void:
@@ -219,6 +236,8 @@ static func report(city: City) -> Dictionary:
 	# Who is close to whom, and at odds with whom; what they gave each other.
 	for feeling: Array in [["close", 1], ["odds", -1]]:
 		built[feeling[0]] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.ties.filter(func(tie: Dictionary) -> bool: return int(tie["disposition"]) * int(feeling[1]) > 0).size(), 0)
+	for side: Array in [["beside_good", NextDoor.GOOD], ["beside_bad", NextDoor.BAD]]:
+		built[side[0]] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + (NextDoor.get_beside(city, h, city.logistics.get_home_tile(h)).filter(func(other: Household) -> bool: return int(NextDoor.judge(city, h, other)["side"]) == int(side[1])).size() if h.housing_status == Household.RESIDENCE_HOUSED else 0), 0)
 	built["helped"] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.help_given, 0)
 	return built.merged({"way": snappedf(WhoPlans.get_way(city), 0.01), "sites": founding.get("sites", {}), "asked": founding.get("asked", 0), "struck": Bargains.get_struck(city).map(func(one: Dictionary) -> String: return "%s:%s" % [one["good"], one["says"]]), "deals": city.get_meta("deals_struck", []), "broken": int(city.bargains.has("broken")), "settled": founding.get("settled", []), "poor": (founding.get("grounds", []) as Array).size(),
 		"open": GroundQuarrels.get_open(city).get("kind", ""), "view": view, "beliefs": beliefs, "homes": city.buildings.filter(func(b: Building) -> bool: return b.is_house()).size(),

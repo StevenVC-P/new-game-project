@@ -38,6 +38,13 @@ static func get_bonds(city: City, household: Household) -> Array:
 		var reasons: Array = tie["reasons"]
 		var why: String = str(reasons.back()) if not reasons.is_empty() and str(reasons.back()) != "kin" else ""
 		bonds.append({"household": other.id, "good": feels >= 0, "strength": absi(feels), "word": "uneasy" if feels < 0 and not str(tie["kind"]) in ["rival", "feud"] else str(WORDS.get(tie["kind"], "knows them")), "why": why})
+	# A feeling can run one way: who likes this family, or holds something against it, that it has no feeling for itself.
+	for other: Household in city.households:
+		if other == household or bonds.any(func(bond: Dictionary) -> bool: return int(bond["household"]) == other.id):
+			continue
+		for tie: Dictionary in other.ties:
+			if int(tie["with"]) == household.id and int(tie["disposition"]) != 0:
+				bonds.append({"household": other.id, "good": int(tie["disposition"]) > 0, "strength": absi(int(tie["disposition"])), "word": "likes them" if int(tie["disposition"]) > 0 else "has it in for them", "why": ""})
 	bonds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["strength"]) > int(b["strength"]) or (int(a["strength"]) == int(b["strength"]) and int(a["household"]) < int(b["household"])))
 	var shown: Array = bonds.slice(0, SHOWN)
 	if bonds.size() > SHOWN and shown.all(func(bond: Dictionary) -> bool: return bond["good"]):

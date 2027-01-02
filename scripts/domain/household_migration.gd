@@ -384,6 +384,8 @@ static func get_maintenance_output_factor(maintenance_level: int) -> float:
 
 # `more`: which of the month's families after the first.
 static func resolve_arrival(city, city_index: int, month_index: int, more: int = 0) -> void:
+	if SentFor.keeps_the_house(city):
+		return
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([city.founding_seed, int(city.tile.x), int(city.tile.y), month_index, "arrival"] + ([] if more == 0 else [more]))
 	var newlywed: bool = rng.randi_range(0, 99) < NEWLYWED_ARRIVAL_CHANCE

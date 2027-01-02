@@ -19,6 +19,7 @@ func run_all() -> void:
 	test_moving_from_hand_work()
 	test_asking()
 	test_left_alone()
+	test_roof_first()
 	test_draw()
 	test_hands()
 	test_strip()
@@ -176,11 +177,28 @@ func test_left_alone() -> void:
 	var order: ConstructionProject = put(city, "farm")
 	_check(not FounderBuilds.is_left_alone(city), "until something is built")
 	city.construction.day += EconomyBalance.BUILDER_LEFT_DAYS
+	for household: Household in city.households:
+		household.housing_status = Household.RESIDENCE_HOUSED
 	_check(FounderBuilds.get_ordered(city, "wood") == int(order.materials_needed["wood"]) and not FounderBuilds.is_left_alone(city), "or while what was ordered still waits for its materials")
 	var wood: int = TownLedger.get_community(city, "wood")
 	city.remove_resource("wood", wood, "used")
 	TownLedger.charge(null, "wood", wood)
 	_check(FounderBuilds.describe_wants(city).contains("waits for"), "and the strip says so: %s" % FounderBuilds.describe_wants(city))
+
+func test_roof_first() -> void:
+	var city: City = make_town()
+	for household: Household in city.households:
+		household.housing_status = Household.RESIDENCE_HOUSED
+	city.resources["tools"] = EconomyBalance.BUILDER_TOOLS_ENOUGH
+	_check(FounderBuilds.get_ordered(city, "wood") == 0, "with everyone housed the workshops have their wood")
+	city.households[0].housing_status = Household.RESIDENCE_TEMPORARY
+	var house: int = int(EconomyBalance.get_build_cost("house")["wood"])
+	_check(FounderBuilds.get_ordered(city, "wood") == house, "a family in a tent comes before more tools")
+	city.add_building(Building.new(-1, "woodcutter", find_ground(city, "woodcutter"), Vector2i(2, 2)), city.households[1])
+	city.resources["wood"] = 3
+	_check(FounderBuilds.describe_now(city).contains("%d wood and the store has 3" % house), "and the strip says what it waits for: %s" % FounderBuilds.describe_now(city))
+	city.resources["tools"] = EconomyBalance.BUILDER_TOOLS_ENOUGH - 1
+	_check(FounderBuilds.get_ordered(city, "wood") == 0, "but a town short of tools makes them first")
 
 func test_draw() -> void:
 	var city: City = make_town()

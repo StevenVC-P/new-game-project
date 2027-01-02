@@ -121,7 +121,7 @@ static func get_truth(id: String, saved: Dictionary, family: int = -1) -> Dictio
 			var dear: Array = FamilyBonds.get_ways_block(household)["items"].map(func(item: Dictionary) -> String: return str(item["text"]).to_lower()) if household != null and FamilyFavours.is_on(city) else []
 			return {} if dear.is_empty() else {"is": dear[0], "also": dear.slice(1)}
 		"family_trust":
-			return {} if household == null or not FamilyFavours.is_on(city) else {"is": str(FamilyBonds.get_regard_block(city, household)["word"]).to_lower()}
+			return {} if household == null or not FamilyFavours.is_on(city) else {"is": str(FamilyBonds.get_regard_block(city, household)["word"]).to_lower(), "also": [str(FamilyBonds.get_regard_block(city, household)["word"]).to_lower().trim_suffix(" you").trim_suffix(" about")]}
 	return {}
 
 static func yes(so: bool) -> String:

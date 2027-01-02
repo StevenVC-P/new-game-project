@@ -1199,6 +1199,10 @@ func _input(event: InputEvent):
 		elif current_view == VIEW_CITY:
 			if build_strip.click(cities[selected_city_index], local_mouse_pos):
 				is_placing_building = false
+				if build_strip.wants_families:
+					build_strip.wants_families = false
+					show_sidebar_tab(TownSidebar.TAB_FAMILIES)
+					town_sidebar.focus_household(-1)
 				if build_strip.wants_road:
 					build_strip.wants_road = false
 					select_building_type(TownConstruction.ROAD)
@@ -1991,6 +1995,8 @@ func apply_city_action(option_data: Dictionary) -> void:
 		Bargains.act(city, option_data)
 	elif action == FamilyFavours.ACTION:
 		FamilyFavours.act(city, option_data)
+	elif action == SentFor.ACTION:
+		SentFor.send(city, int(option_data["place"]))
 	elif action == "house_for":
 		# The house is in the player's hand, for the map.
 		var housed: Household = city.get_household_by_id(int(option_data["household"]))

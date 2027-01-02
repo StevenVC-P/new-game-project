@@ -295,7 +295,12 @@ static func get_ordered(city: City, good: String) -> int:
 	var ordered: int = 0
 	for project: ConstructionProject in get_waiting(city):
 		ordered += int(project.get_remaining_materials().get(good, 0))
-	return ordered
+	return ordered + (int(get_cost(city, HOME).get("wood", 0)) if good == "wood" and owes_a_roof(city) else 0)
+
+# A family has no house, nor one going up, and the town has tools to spare: the next wood is for theirs. Found 2027-01-02: a town
+# on the plains made 61 tools of its last wood while half its families lived in tents, and was empty by winter.
+static func owes_a_roof(city: City) -> bool:
+	return TownLedger.get_community(city, "tools") >= EconomyBalance.BUILDER_TOOLS_ENOUGH and city.households.any(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED and city.construction.get_home_project_for(household.id) == null)
 
 # --- Hands -------------------------------------------------------------------------------------------------------
 
@@ -461,7 +466,8 @@ static func describe_takers(city: City, kind: String) -> String:
 	if kind == HOME:
 		var without: int = city.households.filter(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED and city.construction.get_home_project_for(household.id) == null).size()
 		var empty: int = count_empty_houses(city)
-		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "Everyone has a home. An empty house lets a newcomer in, and with a workplace standing empty too, it draws them%s." % (", and %d %s for whoever comes" % [empty, "stands or is going up" if empty == 1 else "stand or are going up"] if empty > 0 else "")
+		var housed: bool = city.households.all(func(household: Household) -> bool: return household.housing_status == Household.RESIDENCE_HOUSED)
+		return "%d famil%s still need%s one." % [without, "y" if without == 1 else "ies", "s" if without == 1 else ""] if without > 0 else "%s An empty house lets a newcomer in, and with a workplace standing empty too, it draws them%s." % ["Everyone has a home." if housed else "Everyone has a home or one going up.", ", and %d %s for whoever comes" % [empty, "stands or is going up" if empty == 1 else "stand or are going up"] if empty > 0 else ""]
 	var willing: Array[String] = []
 	var against: String = ""
 	for household: Household in get_idle(city):
@@ -528,6 +534,9 @@ static func describe_now(city: City) -> String:
 	var kept: String = describe_waiting(city)
 	if kept != "":
 		return kept.left(1).to_upper() + kept.substr(1) + "."
+	var house: int = int(get_cost(city, HOME).get("wood", 0))
+	if TownLedger.get_community(city, "wood") < house and owes_a_roof(city):
+		return "A house takes %d wood and the store has %d. The workshops leave it what is cut." % [house, TownLedger.get_community(city, "wood")]
 	var empty: int = get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building")).size()
 	if empty > 0:
 		return "%d workplace%s empty. Point at one to see who would take it." % [empty, " stands" if empty == 1 else "s stand"]

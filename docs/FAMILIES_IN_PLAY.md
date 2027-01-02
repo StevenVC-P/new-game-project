@@ -83,13 +83,27 @@ Recommended, for the owner to overturn after playing. Assigning families outrigh
 5. **Says is good:** knowing people before helping them. It doesn't say whom to help.
 6. **Look for in play:** *did you ever not help a family because of who would mind?* If never, the noticing is too weak or too hidden, and should be strengthened or cut.
 
-## What the measure has to show
+## Measured
 
-Written before running, 2027-01-02. Twelve fresh worlds (599 to 610), two years each, a scripted builder who looks at the town once a week, the same worlds on both sides.
+A scripted builder looks at the town once a week for two years; twelve worlds a side, the same worlds on both sides, the marks written before each run.
 
-1. **Neighbours do no harm:** with the new rules and without, people at the end of year two within 10% of each other, and hungry days no more than 1 in 100 higher.
-2. **Where a house goes matters:** a builder who houses families beside those they'd get on with ends year two with at least a quarter fewer ties gone sour than one who houses them beside those they wouldn't, and with trust at least 0.2 higher (of a scale from -3 to 3).
-3. **Building too much costs something:** a bold builder, who keeps three houses and fields ready, ends year two with fewer people or less wood than without the upkeep, and no more hunger.
+**First run, 2027-01-02, worlds 599 to 610.**
+
+1. *Neighbours, favours and marked land do no harm* (people within 10%, hunger no more than 1 in 100 higher): **met**. 75 people with and without, nobody hungry in year two.
+2. *Where a house goes matters* (beside friends against beside foes: a quarter fewer ties gone sour, trust 0.2 higher): **not a fair run**. The towns came out the same in 11 worlds of 12, because only finished houses counted as neighbours, and a new town orders its houses in one week. A house going up counts now.
+3. *Building too much costs something* (2 wood a month for each empty place past one): **missed**. 99.5 people with the upkeep, 100.4 without. The rule is out of the game.
+
+**Second run, 2027-01-02, worlds 611 to 622.**
+
+1. Met again: 75 people with the rules, 76 without.
+2. **Missed.** Beside friends or foes, ties gone sour and trust came out alike. Families help each other about 370 times in two years, and one step a season from living side by side drowns in that. So a family the player housed now holds its neighbours to the player's credit, or against them, for its first four seasons there.
+
+**Third run, worlds 623 to 634.** Marks, written before running:
+
+1. *The two builders really differ:* beside friends, at least ten more neighbours of their own ways (less those they can't abide) in a town than beside foes.
+2. *Where a house goes matters:* trust at least 0.2 higher (of a scale from -3 to 3) beside friends than beside foes.
+3. *Sending for a family gives the food a use and does no harm:* the store at least a tenth smaller than without, people no fewer, hunger no more than 1 in 100 higher.
+4. *A roof before more tools:* no town without a house for everyone at the end of year one.
 
 ## Not done
 

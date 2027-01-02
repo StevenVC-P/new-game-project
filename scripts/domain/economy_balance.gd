@@ -3523,6 +3523,9 @@ const NEXT_DOOR_CLASH: float = 0.5
 const NEXT_DOOR_MONTHS: int = 3
 const NEXT_DOOR_CLOSEST: int = 2
 const NEXT_DOOR_SITE: float = 1.5
+# What a family the player housed thinks of them each season for the neighbours it was given, and for how many seasons.
+const NEXT_DOOR_TRUST: float = 0.15
+const NEXT_DOOR_SEASONS: int = 4
 # The player builds (FounderBuilds, docs/FOUNDER_BUILDS.md): what a proper place is worth to a family over hand work, and how much more
 # where it does the same work by hand already; how much of
 # its first wish it gives up for one that stands ready; what a tile of walk weighs; how it takes each of the terms, and which
@@ -3555,6 +3558,8 @@ const BUILDER_ASK_DAYS: int = 30
 const BUILDER_LEFT_DAYS: int = 40
 # Pay for hands (FounderBuilds.pays): what the town gives a family for a day's spare hours on its sites, and the days of food
 # below which the store stops paying.
+# With this many tools in store, workshops leave a house's wood for a family that has no roof.
+const BUILDER_TOOLS_ENOUGH: int = 10
 const BUILDER_PAY: int = 1
 const BUILDER_PAY_KEEPS: float = 10.0
 const BUILDER_DRAWS: float = 3.0
@@ -3762,3 +3767,12 @@ const EXPORTS_REASONS: int = 2
 const MARKED_LAND_FEWEST: int = 9
 const MARKED_LAND_REACH: int = 12
 const MARKED_LAND_DAYS: int = 90
+
+# --- Sending for a family (SentFor) ---
+# The price in days of the whole town's food, and the least it can be; the days on the road; how long the same three are known, which
+# is also how often one may be sent for; and the trust it comes with. Judgment, not measured.
+const SENT_FOR_DAYS: float = 12.0
+const SENT_FOR_LEAST: int = 80
+const SENT_FOR_ROAD: int = 20
+const SENT_FOR_ROUND: int = 90
+const SENT_FOR_TRUST: float = 1.0

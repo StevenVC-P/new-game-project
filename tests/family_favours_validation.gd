@@ -20,6 +20,7 @@ func run_all() -> void:
 	test_own_place()
 	test_next_door()
 	test_marked_land()
+	test_sent_for()
 	test_page()
 	test_off()
 	test_saved()
@@ -272,6 +273,21 @@ func test_next_door() -> void:
 			_check(HouseholdMemory.get_disposition(a, b.id) == 1 and HouseholdMemory.get_disposition(a, c.id) == -1, "a season moves them one step")
 	_check(HouseholdMemory.get_disposition(a, b.id) == EconomyBalance.NEXT_DOOR_CLOSEST and HouseholdMemory.get_disposition(a, c.id) == -EconomyBalance.NEXT_DOOR_CLOSEST, "and living side by side goes only so far")
 	_check(a.ties.size() == 2, "no one else is touched")
+	# A family the player housed thanks or blames them for its neighbours, for a few seasons.
+	_check(not a.trust_log.any(func(entry: Dictionary) -> bool: return str(entry["why"]).begins_with("neighbours")), "who chose its own ground has no one to blame")
+	settle(city, c, tile + Vector2i(12, 3))
+	NextDoor.remember(city, a, city.logistics.get_home_tile(a))
+	var before: float = a.trust + a.trust_progress
+	for season: int in range(EconomyBalance.NEXT_DOOR_SEASONS + 3):
+		NextDoor.advance_month(city)
+	_check(is_equal_approx(a.trust + a.trust_progress, before + EconomyBalance.NEXT_DOOR_TRUST * EconomyBalance.NEXT_DOOR_SEASONS) and (city.favours["housed"] as Array).is_empty(), "housed beside a friend, it thinks better of you, and that ends: %.2f to %.2f" % [before, a.trust + a.trust_progress])
+	_check(FamilyFavours.get_trust_reasons(city, a).any(func(reason: Dictionary) -> bool: return str(reason["text"]).contains("families of its ways")), "and its page says why")
+	settle(city, b, tile + Vector2i(12, 6))
+	settle(city, c, tile + Vector2i(0, 3))
+	NextDoor.remember(city, a, city.logistics.get_home_tile(a))
+	before = a.trust + a.trust_progress
+	NextDoor.advance_month(city)
+	_check(a.trust + a.trust_progress < before, "beside one it can't abide, worse")
 	var terms: Array = []
 	NextDoor.add_term(terms, tile + Vector2i(3, 1), [[tile + Vector2i(3, 0), NextDoor.GOOD]])
 	_check(terms.size() == 1 and float(terms[0]["weight"]) > 0.0, "a family's own choice of ground weighs its neighbours")
@@ -313,6 +329,47 @@ func test_marked_land() -> void:
 	_check(strip.click_map(city, to) and strip.land_from == FoundingStakes.NOWHERE and not wooded.any(city.woodland.is_marked), "the second marks it")
 	city.set_meta("no_" + MarkedLand.PART, true)
 	_check(not MarkedLand.is_on(city) and MarkedLand.mark(city, TownWoodland.CLEAR, from, to)["tiles"] == 16 and not wooded.any(city.woodland.is_marked), "switched off, it marks nothing")
+
+func test_sent_for() -> void:
+	var city: City = make_town()
+	city.households[0].personality = {}
+	_check(SentFor.get_offers(city).is_empty() and NewcomerCards.get_blocks(city).is_empty(), "with no empty house nobody is offered")
+	for household: Household in city.households:
+		household.housing_status = Household.RESIDENCE_TEMPORARY
+		household.residence_building_id = -1
+	var house: Building = Building.new(-1, "house", find_ground(city, FounderBuilds.HOME), Vector2i(2, 2))
+	city.add_building(house)
+	for household: Household in city.households:
+		if household.residence_building_id == house.id:
+			household.residence_building_id = -1
+			household.house_building_id = -1
+			household.housing_status = Household.RESIDENCE_TEMPORARY
+	SentFor.advance_day(city)
+	var offers: Array = SentFor.get_offers(city)
+	_check(offers.size() == SentFor.OFFERED and offers[0]["values"] != offers[1]["values"], "three are heard of, no two alike")
+	var blocks: Array = NewcomerCards.get_blocks(city)
+	_check(blocks.size() == 5 and str(blocks[2]["buttons"][0]["text"]).contains("%d food" % SentFor.get_price(city)) and str(blocks[2]["muted"][0]) != "" and str(blocks[2]["lines"][0]).length() > 5, "each with its ways, its fits and its price: %s" % [blocks[2]])
+	SentFor.advance_day(city)
+	_check(SentFor.get_offers(city) == offers, "the same three stay for a season")
+	city.resources["food"] = 10
+	_check(not SentFor.send(city, 0) and NewcomerCards.get_blocks(city)[2]["buttons"][0]["enabled"] == false, "without the food nobody is sent for")
+	city.resources["food"] = 2000
+	var held: int = TownLedger.get_community(city, "food")
+	var price: int = SentFor.get_price(city)
+	_check(SentFor.send(city, 1) and TownLedger.get_community(city, "food") == held - price, "it is paid from the store")
+	_check(SentFor.get_offers(city).is_empty() and SentFor.keeps_the_house(city) and NewcomerCards.get_blocks(city).size() == 1, "one at a time, and the house is kept for it")
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(loaded.favours == city.favours, "who is on the road is kept with the game")
+	var families: int = city.households.size()
+	city.construction.day += EconomyBalance.SENT_FOR_ROAD
+	SentFor.advance_day(city)
+	var came: Household = city.households.back()
+	_check(city.households.size() == families + 1 and came.values == offers[1]["values"] and came.value_strengths == offers[1]["strengths"] and came.residence_building_id == house.id, "it comes as it was shown, and has the house")
+	_check(came.trust + came.trust_progress >= 1.0 and FamilyFavours.get_trust_reasons(city, came)[0]["text"] == "You sent for it", "thinking well of whoever sent for it: %s" % [FamilyFavours.get_trust_reasons(city, came)])
+	HouseholdCharacter.ensure(city, came)
+	_check(came.personality == offers[1]["personality"], "and nothing redraws its character")
+	city.set_meta("no_" + SentFor.PART, true)
+	_check(NewcomerCards.get_blocks(city).is_empty(), "switched off, nobody is offered")
 
 func test_page() -> void:
 	var city: City = make_town()

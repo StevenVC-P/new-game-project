@@ -7,11 +7,11 @@ extends RefCounted
 # is met, its number how many more would meet it, and one alone is outlined; the reasons wait for the pointer. main.gd draws it and hands on its clicks; the rules are FoundingStakes'.
 
 const WIDTH: float = 900.0
-const HEIGHT: float = 104.0
-const HEAD: float = 48.0
+const HEIGHT: float = 120.0
 const BUTTON_HEIGHT: float = 42.0
 # Lines of words under the title, as many as fit over the buttons.
-const ROWS: int = 2
+const ROWS: int = 3
+const ROWS_LISTENING: int = 2
 # Where the families plan there is nothing to stake, only what they say.
 const HEIGHT_LISTENING: float = 58.0
 const PAD: float = 10.0
@@ -24,6 +24,9 @@ const GOOD_ICONS: Dictionary = {"wood": "logs", "tools": "hammer", "stone": "sto
 # A kind's button: as wide as this where there is room, and without its picture where there is much less.
 const BUTTON: float = 104.0
 const BUTTON_WITH_ICON: float = 78.0
+# Room is kept for this many kinds from the first, and each keeps the place it was first shown in: a button that moved when a
+# new one came was clicked for its neighbour (blind play, 2027-01-02).
+const PLACES: int = 10
 # Where the player builds (FounderBuilds): the button that says on what terms, and lays the others beside it.
 const TERMS_BUTTON: float = 188.0
 
@@ -50,6 +53,11 @@ var way_told: Dictionary = {}
 var last_city: int = 0
 # The road tool was asked for: main.gd takes it up.
 var wants_road: bool = false
+# The kinds shown so far in the town looked at, in their places.
+var places: Array[String] = []
+var places_of: int = 0
+# The families who would come to an empty house were asked for: main.gd opens their page.
+var wants_families: bool = false
 # Who would take what is in hand, worked out once a day.
 var takers: Dictionary = {}
 var wants: Dictionary = {}
@@ -143,6 +151,8 @@ func click(city: City, point: Vector2) -> bool:
 			elif str(option["do"]).begins_with("mark_"):
 				GroundMarks.act(city, option)
 				marks_said = {}
+			elif option["do"] == "who_comes":
+				wants_families = true
 			elif option["do"] == "choose_terms":
 				is_choosing_terms = not is_choosing_terms
 				note = {}
@@ -237,14 +247,10 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 		kind = ""
 		draw_listening(canvas, area, city, mouse, is_at_rest)
 		return
-	var kinds: Array[String] = FoundingStakes.get_kinds(city)
-	if is_building:
-		kinds.append(FounderBuilds.ROAD)
-		# Once something stands: a first morning has enough to choose from.
-		if MarkedLand.is_on(city) and FoundingStakes.has_begun(city):
-			kinds.append(MarkedLand.TOOL)
+	var kinds: Array[String] = place_kinds(city)
 	var tall: float = get_height(city)
-	var wide: float = minf(maxf(WIDTH, kinds.size() * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
+	var count: int = maxi(PLACES, kinds.size())
+	var wide: float = minf(maxf(WIDTH, count * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
 	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - tall - 10.0, wide, tall)
 	UiKit.draw_panel(canvas, rect)
 	is_over_terms = is_building and Rect2(rect.end.x - PAD - TERMS_BUTTON, rect.end.y - BUTTON_HEIGHT - 10.0, TERMS_BUTTON, BUTTON_HEIGHT).has_point(mouse)
@@ -256,7 +262,7 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	var said: Dictionary = last_said
 	draw_said(canvas, said, mouse)
 	var room: float = wide - PAD * 2.0 - (TERMS_BUTTON + GAP if is_building else 0.0)
-	var each: float = minf(128.0, (room - GAP * (kinds.size() - 1)) / kinds.size())
+	var each: float = minf(128.0, (room - GAP * (count - 1)) / count)
 	if is_building:
 		var terms: Rect2 = Rect2(rect.end.x - PAD - TERMS_BUTTON, rect.end.y - BUTTON_HEIGHT - 10.0, TERMS_BUTTON, BUTTON_HEIGHT)
 		options.append({"rect": terms, "do": "choose_terms"})
@@ -276,6 +282,22 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	for option: Dictionary in options:
 		if option["rect"].has_point(mouse) and option.has("kind") and not option.has("text") and (is_at_rest or advice.get("told", {}).has(option["kind"])):
 			UiKit.draw_note(canvas, "Mark out land" if option["kind"] == MarkedLand.TOOL else UiKit.capital(FoundingStakes.name_kind(option["kind"])), tell_kind(city, option["kind"]), mouse, Rect2(area.position, Vector2(area.size.x, rect.position.y - area.position.y)))
+
+# What can be taken up, each in the place it was first shown; what can't be any more leaves, and what is new comes last.
+func place_kinds(city: City) -> Array[String]:
+	var kinds: Array[String] = FoundingStakes.get_kinds(city)
+	if is_building:
+		# Ahead of what a family may ask for later, which comes and goes.
+		kinds.insert(1, FounderBuilds.ROAD)
+		# Once something stands: a first morning has enough to choose from.
+		if MarkedLand.is_on(city) and FoundingStakes.has_begun(city):
+			kinds.insert(2, MarkedLand.TOOL)
+	if places_of != city.get_instance_id():
+		places_of = city.get_instance_id()
+		places.clear()
+	places.assign(places.filter(func(each: String) -> bool: return kinds.has(each)))
+	places.append_array(kinds.filter(func(each: String) -> bool: return not places.has(each)))
+	return places
 
 # How many more are wanted, on the corner of a button.
 func draw_count(canvas: CanvasItem, box: Rect2, count: int) -> void:
@@ -298,7 +320,7 @@ func draw_listening(canvas: CanvasItem, area: Rect2, city: City, mouse: Vector2,
 	var wide: float = minf(WIDTH, area.size.x - 24.0)
 	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - HEIGHT_LISTENING - 10.0, wide, HEIGHT_LISTENING)
 	UiKit.draw_panel(canvas, rect)
-	draw_said(canvas, marks_said["said"], mouse)
+	draw_said(canvas, marks_said["said"], mouse, ROWS_LISTENING)
 
 func keep_advice(city: City) -> void:
 	var key: Array = [city.get_instance_id(), city.construction.day, FoundingStakes.get_list(city, "stakes").size(), FoundingStakes.get_list(city, "asks").size(), city.construction.plots.size(), city.construction.get_open_plots().size(), city.construction.projects.size(), city.households.size(), TownCommissions.count_open(city)]
@@ -413,7 +435,8 @@ func speak_building(city: City, tile: Vector2i) -> Dictionary:
 	var now: Array = [city.get_instance_id(), city.construction.day, city.construction.projects.size(), TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
 	if wants.get("key", []) != now:
 		wants = {"key": now, "text": FounderBuilds.describe_now(city)}
-	return {"title": advice["most"]["title"], "text": wants["text"]}
+	var who: Array = [{"text": "Who would come?", "do": "who_comes", "chosen": false}] if not SentFor.get_offers(city).is_empty() else []
+	return {"title": advice["most"]["title"], "text": wants["text"], "buttons": who}
 
 func speak_for_place(city: City, ask: Dictionary) -> Dictionary:
 	var base: String = BuildingTiers.get_base_type(ask["type"])
@@ -479,7 +502,7 @@ func tell(city: City, stake: Dictionary) -> String:
 		told = {"key": key, "text": FoundingStakes.describe(city, stake)}
 	return told["text"]
 
-func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2) -> void:
+func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2, most_rows: int = ROWS) -> void:
 	var x: float = rect.position.x + PAD + 2.0
 	var end: float = rect.end.x - PAD
 	var buttons: Array = said.get("buttons", [])
@@ -505,5 +528,7 @@ func draw_said(canvas: CanvasItem, said: Dictionary, mouse: Vector2) -> void:
 	canvas.draw_string(UiKit.title_font(), Vector2(x, rect.position.y + 22.0), title, HORIZONTAL_ALIGNMENT_LEFT, room, UiKit.fit_size(UiKit.title_font(), title, room, 16), UiKit.INK)
 	var ink: Color = VisualStyle.COLOR_WARNING if said.get("bad", false) else UiKit.INK
 	var rows: PackedStringArray = UiKit.wrapped(UiKit.body_font(), str(said["text"]), room, 13)
-	for i: int in range(mini(ROWS, rows.size())):
+	if rows.size() > most_rows:
+		rows[most_rows - 1] = rows[most_rows - 1].rstrip(".,;: ") + "…"
+	for i: int in range(mini(most_rows, rows.size())):
 		canvas.draw_string(UiKit.body_font(), Vector2(x, rect.position.y + 37.0 + i * 14.0), rows[i], HORIZONTAL_ALIGNMENT_LEFT, room, 13, ink)

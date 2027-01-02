@@ -43,6 +43,8 @@ static func get_trust_reasons(city: City, household: Household, most: int = 3) -
 # The causes the simulation names in few words, as the family would put them to the player.
 const WHYS: Dictionary = {
 	"petition answered": "You gave it what it asked for",
+	"neighbours of its ways": "You housed it beside families of its ways",
+	"neighbours it can't abide": "You housed it beside families it can't abide",
 	"petition refused": "You refused what it asked for",
 	"petition unheard": "You never answered what it asked",
 	"honoured": "You honoured it",
@@ -256,6 +258,8 @@ static func put_house(city: City, household: Household, tile: Vector2i) -> Const
 		return null
 	project.claimant_household_id = household.id
 	city.founding["built_day"] = city.construction.day
+	if NextDoor.is_on(city):
+		NextDoor.remember(city, household, TownLogistics.center_tile(project.tile, project.size))
 	var asked: Dictionary = FoundingStakes.get_ask(city, household.id, true)
 	if not asked.is_empty():
 		FoundingStakes.get_list(city, "asks").erase(asked)

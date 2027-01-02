@@ -515,7 +515,7 @@ static func hear_works(city: City) -> void:
 static func get_parts(city: City) -> Array:
 	if not WhoPlans.is_planned(city):
 		return []
-	var parts: Array = [hear_works.bind(city), FounderBuilds.look.bind(city), hear_asks.bind(city), func() -> void:
+	var parts: Array = [hear_works.bind(city), FounderBuilds.look.bind(city), SentFor.advance_day.bind(city), hear_asks.bind(city), func() -> void:
 		for asked: Dictionary in get_list(city, "asks").duplicate():
 			if get_days_left(city, asked) <= 0:
 				build_own(city, asked, false)]

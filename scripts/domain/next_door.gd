@@ -89,15 +89,37 @@ static func advance_month(city: City) -> void:
 	for household: Household in city.households:
 		if household.housing_status != Household.RESIDENCE_HOUSED or household.residence_building_id < 0:
 			continue
+		var sum: int = 0
 		for other: Household in get_beside(city, household, city.logistics.get_home_tile(household)):
 			if other.housing_status != Household.RESIDENCE_HOUSED:
 				continue
 			var judged: Dictionary = judge(city, household, other)
+			sum += int(judged["side"])
 			var now: int = HouseholdMemory.get_disposition(household, other.id)
 			if int(judged["side"]) == GOOD and now < EconomyBalance.NEXT_DOOR_CLOSEST:
 				HouseholdMemory.touch_tie(city, household, other, 1, "good neighbours: " + str(judged["why"]))
 			elif int(judged["side"]) == BAD and now > -EconomyBalance.NEXT_DOOR_CLOSEST:
 				HouseholdMemory.touch_tie(city, household, other, -1, "uneasy neighbours: " + str(judged["why"]))
+		thank(city, household, sum)
+
+# A family the player chose the ground for (FamilyFavours.put_house) holds its neighbours to their credit, or against them, for its
+# first seasons there: [{"household", "tile", "seasons"}] in City.favours. Ties alone hid it: families help each other so often
+# that homes put beside friends and beside foes ended two years alike (measured 2027-01-02).
+static func remember(city: City, household: Household, tile: Vector2i) -> void:
+	var housed: Array = city.favours.get_or_add("housed", [])
+	housed.assign(housed.filter(func(one: Dictionary) -> bool: return int(one["household"]) != household.id))
+	housed.append({"household": household.id, "tile": tile, "seasons": 0})
+
+static func thank(city: City, household: Household, sum: int) -> void:
+	for one: Dictionary in city.favours.get("housed", []):
+		if int(one["household"]) != household.id:
+			continue
+		one["seasons"] = int(one["seasons"]) + 1
+		if int(one["seasons"]) > EconomyBalance.NEXT_DOOR_SEASONS or city.logistics.get_home_tile(household) != one["tile"]:
+			city.favours["housed"].erase(one)
+		elif sum != 0:
+			city.social.adjust_trust(household, EconomyBalance.NEXT_DOOR_TRUST * signi(sum), "neighbours of its ways" if sum > 0 else "neighbours it can't abide")
+		return
 
 # For the strip: "Next door: gets on with Tom Ash, not with Ewan Reed."
 static func describe(city: City, household: Household, tile: Vector2i) -> String:

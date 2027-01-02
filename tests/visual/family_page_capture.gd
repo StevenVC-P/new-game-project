@@ -55,6 +55,7 @@ func run() -> void:
 		tell(city)
 		await show_families(city, "day%d" % stop)
 		await show_land(city, "day%d" % stop)
+		await show_newcomers(city, "day%d" % stop)
 	quit()
 
 func tell(city: City) -> void:
@@ -75,6 +76,9 @@ func tell(city: City) -> void:
 				counts["beside_good"] += 1 if side == NextDoor.GOOD else 0
 				counts["beside_bad"] += 1 if side == NextDoor.BAD else 0
 	print("[PAGE] day %d, %d families, %s" % [city.construction.day, city.households.size(), counts])
+	print("[PAGE]  the builder %s acted %d times; %d buildings, %d going up, %d projects; food %d, wood %d, tools %d, stone %d" % ["on" if FounderBuilds.is_on(city) else "off", int(city.get_meta("builder_acts", 0)), city.buildings.size(), FounderBuilds.get_places(city).size(), city.construction.projects.size(), TownLedger.get_community(city, "food"), TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools"), TownLedger.get_community(city, "stone")])
+	print("[PAGE]  places %s; woods near %d" % [city.buildings.map(func(building: Building) -> String: return "%s:%s" % [building.type, city.get_household_label(building.assigned_household_id) if building.assigned_household_id >= 0 else "nobody"]), city.woodland.get_wooded_in_block(Vector2i.ZERO, city.map_size).size() if "map_size" in city else -1])
+	print("[PAGE]  most needed %s; says %s" % [BuildAdvice.find_most_needed(city), FounderBuilds.describe_now(city)])
 	for household: Household in city.households:
 		var from: int = Time.get_ticks_usec()
 		var asks: Array = FamilyFavours.get_asks(city, household)
@@ -128,6 +132,17 @@ func show_land(city: City, label: String) -> void:
 		await shot("%s_%s" % [label, kind])
 		main.build_strip.land_from = FoundingStakes.NOWHERE
 	main.build_strip.put_down()
+
+# Who would come to an empty house, where the town has one; what the strip says with nothing in hand, and the terms compared.
+func show_newcomers(city: City, label: String) -> void:
+	await shot(label + "_strip")
+	main.build_strip.is_choosing_terms = true
+	await shot(label + "_terms")
+	main.build_strip.is_choosing_terms = false
+	print("[PAGE]  empty houses %d, offers %s, coming '%s'" % [SentFor.count_free_houses(city), SentFor.get_offers(city).map(func(offer: Dictionary) -> String: return SentFor.describe_fits(city, offer)), SentFor.describe_coming(city)])
+	main.show_sidebar_tab(TownSidebar.TAB_FAMILIES)
+	main.town_sidebar.scroll_by_tab[main.town_sidebar.get_scroll_key()] = 0.0
+	await shot(label + "_newcomers")
 
 func wait(frames: int) -> void:
 	for i: int in frames:

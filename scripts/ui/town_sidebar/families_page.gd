@@ -57,6 +57,7 @@ static func get_roster_blocks(city: City, roster: Dictionary, typing: bool = fal
 	var everyone: Dictionary = TownDemographics.get_card(city)
 	if not everyone.is_empty():
 		blocks.append(everyone)
+	blocks.append_array(NewcomerCards.get_blocks(city))
 	var listed: Array[Household] = get_listed(city, roster)
 	var note: String = "%d families" % city.households.size() if listed.size() == city.households.size() else "%d of %d" % [listed.size(), city.households.size()]
 	blocks.append({"kind": "heading", "text": "Families", "note": note})
@@ -105,6 +106,7 @@ static func get_grouped_blocks(city: City, roster: Dictionary, typing: bool) -> 
 	if needs.size() > NEEDS_SHOWN:
 		blocks.append({"kind": "expander", "id": "families_needs", "title": "%d more" % (needs.size() - NEEDS_SHOWN), "blocks": needs.slice(NEEDS_SHOWN).map(func(household: Household) -> Dictionary: return get_need_row(city, household))})
 	blocks.append_array(HouseInfluence.get_blocks(city))
+	blocks.append_array(NewcomerCards.get_blocks(city))
 	blocks.append({"kind": "heading", "text": "Who lives here", "note": "%s families, %s people" % [TownLenses.thousands(TownQuarters.get_town_families(city)), TownLenses.thousands(TownQuarters.get_town_people(city))]})
 	for table: Dictionary in TownDemographics.get_tables(city):
 		blocks.append({"kind": "expander", "id": table["id"], "title": table["title"], "blocks": table["blocks"]})
