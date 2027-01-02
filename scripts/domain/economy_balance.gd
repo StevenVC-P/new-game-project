@@ -3445,6 +3445,8 @@ const PLAN_DAY_SECONDS_FIRST_YEAR: float = 3.0
 # A stake: what a place marked for a trade adds to taking it up; how much worse than its own choice, in tiles of walk, a
 # family feels, and won't take; what its beliefs do to that; and how long it waits for an answer.
 const STAKE_PULL: float = 1.5
+# How far from the stockpile, in tiles, a family looks for a spot for its home to ask the planning player about.
+const PLANNED_HOMES_REACH: float = 10.0
 const STAKE_POOR: float = 6.0
 const STAKE_REFUSED: float = 14.0
 const STAKE_PATIENCE: float = 0.2

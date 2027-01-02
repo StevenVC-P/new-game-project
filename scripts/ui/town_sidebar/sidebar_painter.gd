@@ -420,9 +420,18 @@ func layout_concerns(prims: Array, items: Array, x: float, y: float, width: floa
 		prims.append({"p": "text", "pos": Vector2(x + 54.0, y + 20.0), "text": str(item["title"]), "size": TITLE_SIZE, "font": TITLED, "color": COLOR_TITLE, "width": width - 54.0 - when_width - 30.0})
 		prims.append({"p": "text", "pos": Vector2(x + width - when_width - 24.0, y + 19.0), "text": str(item["when"]), "size": SMALL_SIZE, "color": tone_color(item["tone"]), "width": when_width + 2.0})
 		prims.append({"p": "chevron", "center": Vector2(x + width - 12.0, y + 15.0), "open": open, "color": COLOR_MUTED})
-		prims.append({"p": "text", "pos": Vector2(x + 54.0, y + 38.0), "text": str(item["line"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": width - 62.0})
+		# A gauge says it at a glance; its words open with the rest.
+		if item.has("part"):
+			var bar: Rect2 = Rect2(x + 54.0, y + 29.0, width - 78.0, 8.0)
+			prims.append({"p": "rect", "rect": bar, "color": COLOR_BUTTON_HOVER})
+			prims.append({"p": "rect", "rect": Rect2(bar.position, Vector2(bar.size.x * clampf(float(item["part"]), 0.0, 1.0), bar.size.y)), "color": tone_color(TONE_GOOD if float(item["part"]) >= 1.0 else item["tone"])})
+			prims.append({"p": "frame", "rect": bar, "color": COLOR_BUTTON_BORDER})
+		else:
+			prims.append({"p": "text", "pos": Vector2(x + 54.0, y + 38.0), "text": str(item["line"]), "size": BODY_SIZE - 1, "color": COLOR_TEXT, "width": width - 62.0})
 		y += row.size.y
 		if open:
+			if item.has("part"):
+				y = add_wrapped(prims, str(item["line"]) + ".", x + 14.0, y, width - 26.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
 			for line: String in item["more"]:
 				y = add_wrapped(prims, line, x + 14.0, y, width - 26.0, BODY_SIZE - 1, COLOR_TEXT) + 3.0
 			if not (item["buttons"] as Array).is_empty():

@@ -27,7 +27,7 @@ var development_signature: int = 0
 # with: finished roads and worn paths redraw it. TownWoodland.land_version the trees were last
 # drawn with: felled and spread woods redraw the ground and the trees.
 var ground_roads_version: int = -1
-var ground_paths_version: int = -1
+var ground_ways_version: Array = []
 var land_version: int = -1
 var tilled_version: int = -1
 var camp_spot_cache: Array[Vector2i] = []
@@ -68,6 +68,8 @@ var legend_lift: float = 0.0
 var preview_size: Vector2i = Vector2i.ONE
 var preview_valid: bool = false
 var inspected_index: int = -1
+# The ways of the family that walks most on the path pointed at (WhoWalks), lit.
+var walked_routes: Array = []
 var selected_house_index: int = -1
 var inspected_project_id: int = -1
 var inspected_plot_id: int = -1
@@ -145,7 +147,7 @@ func set_city(town: City) -> void:
 		noise_offset = Vector2(posmod(hash_origin.x, 97), posmod(hash_origin.y, 89))
 	development_signature = 0
 	ground_roads_version = town.construction.roads_version if town != null else -1
-	ground_paths_version = town.logistics.paths_version if town != null else -1
+	ground_ways_version = TownFootWays.read_version(town) if town != null else []
 	land_version = town.woodland.land_version if town != null else -1
 	tilled_version = town.farmland.land_version if town != null else -1
 	land_season = get_land_season()
@@ -238,13 +240,17 @@ func refresh_development() -> void:
 	var turned: bool = get_land_season() != land_season
 	land_season = get_land_season()
 	var trees_changed: bool = turned or city.woodland.land_version != land_version
-	var ground_changed: bool = trees_changed or city.construction.roads_version != ground_roads_version or city.logistics.paths_version != ground_paths_version or city.farmland.land_version != tilled_version
+	var ground_changed: bool = trees_changed or city.construction.roads_version != ground_roads_version or city.farmland.land_version != tilled_version
 	if ground_changed:
 		ground_roads_version = city.construction.roads_version
-		ground_paths_version = city.logistics.paths_version
 		land_version = city.woodland.land_version
 		tilled_version = city.farmland.land_version
 		redraw_soon(ground_layer.rebuild)
+	var ways_version: Array = TownFootWays.read_version(city)
+	if ways_version != ground_ways_version:
+		ground_ways_version = ways_version
+		if not ground_changed:
+			redraw_soon(ground_layer.rebuild_ways)
 	if trees_changed:
 		redraw_soon(feature_layer.refresh_woods)
 	var signature: int = compute_development_signature()

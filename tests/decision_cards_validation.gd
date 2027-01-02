@@ -98,10 +98,11 @@ func test_the_card_says_so_and_says_it_louder() -> void:
 	var city: City = make_town()
 	ask(city, TownPetitions.RELIEF, city.households[0], {"amount": 10})
 	var card: Dictionary = get_card(city)
-	_check(str(card["muted"][0]).contains("counts as a no"), "from the first day: %s" % str(card.get("muted", [])))
+	_check(str(card["lines"][-1]).contains("counts as a no") and str(card.get("tag", "")).contains("days left"), "from the first day, the days on the card and the rest behind it: %s" % card)
 	pass_days(city, EconomyBalance.PETITION_EXPIRY_DAYS - EconomyBalance.SILENCE_LOUD_DAYS)
 	card = get_card(city)
-	_check(str(card["lines"][0]).contains("counts as a no") and str(card.get("tag", "")).contains("5 days left"), "and first of all in the last days: %s %s" % [card["lines"][0], card.get("tag", "")])
+	_check(str(card["muted"][0]).contains("counts as a no") and str(card.get("tag", "")).contains("5 days left"), "and outright in the last days: %s" % card)
+	_check(SidebarDecisions.shape(card)["muted"] == card["muted"], "where it is not folded away")
 
 func test_every_answer_says_its_price() -> void:
 	var city: City = make_town()
@@ -144,3 +145,5 @@ func test_cards_are_short() -> void:
 	_check(SidebarDecisions.count_words(shaped) <= SidebarDecisions.OPEN_WORDS, "at most %d words: %d" % [SidebarDecisions.OPEN_WORDS, SidebarDecisions.count_words(shaped)])
 	_check(str(shaped["buttons"][0]["detail"]).contains("ten wood"), "a price is never behind more")
 	_check(str(shaped["lines"][0]).begins_with("One two") and not (shaped["more"]["lines"] as Array).is_empty(), "its first sentence stands, the rest is kept")
+	_check(shaped["lines"] == ["One two three four five six seven eight nine ten."], "and only its first: %s" % [shaped["lines"]])
+	_check(SidebarDecisions.split_sentence("\"We are cold. Help us.\"") == ["\"We are cold.\"", "\"Help us.\""], "what is spoken stays in its quotes")

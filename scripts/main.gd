@@ -432,6 +432,7 @@ func sync_town_map_view() -> void:
 		town_map_view.preview_type = build_strip.get_preview_type() if FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
 		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
 		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, city_hovered_tile)["is_valid"] == true
+	town_map_view.walked_routes = build_strip.get_walked(city, city_hovered_tile, day_runner.is_idle())
 	town_map_view.legend_lift = build_strip.get_height(city) + 10.0 if build_strip.is_shown(city) or build_strip.is_listening(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
 	town_map_view.road_preview = get_road_preview(city)
@@ -1887,7 +1888,7 @@ func apply_region_action(option_data: Dictionary):
 		if pending_founding_compact == "":
 			pending_founding_compact = EconomyBalance.DEFAULT_COMPACT_PRESET
 		if found_player_city_at_pending_site() and option_data.has("planner"):
-			WhoPlans.begin(cities[selected_city_index], str(option_data["planner"]))
+			WhoPlans.found(cities[selected_city_index], str(option_data["planner"]))
 	else:
 		apply_time_control_action(action)
 

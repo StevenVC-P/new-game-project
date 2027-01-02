@@ -52,7 +52,7 @@ func test_an_ask() -> void:
 	_check(told(city) == "", "nothing is told while the asking stands: %s" % told(city))
 	city.influence.appeals.erase("wood")
 	pass_days(city, 1)
-	_check(told(city).contains("You asked for wood in spring") and told(city).contains("No family"), "unanswered, it says so: %s" % told(city))
+	_check(told(city).contains("You asked for wood in spring") and told(city).contains("no family"), "unanswered, it says so: %s" % told(city))
 	_check(city.households.any(func(one: Household) -> bool: return told(city).contains(city.get_household_label(one.id))), "and what kept a family from it")
 	pass_days(city, ChoiceEchoes.SHOWN_DAYS + 1)
 	_check(told(city) == "", "and is not told for ever")
