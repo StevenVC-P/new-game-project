@@ -296,7 +296,11 @@ func keep_size() -> void:
 func shoot(number: int, wrong: String = "") -> void:
 	await run_for(SETTLES)
 	await keep_size()
-	await RenderingServer.frame_post_draw
+	# Drawn by order, not waited for: Godot draws no frame of its own for a minimised window, and two sessions hung for
+	# good when the owner cleared the desktop (2027-01-01). Twice, since what the first lays out the second shows.
+	for _time: int in 2:
+		await process_frame
+		RenderingServer.force_draw(false)
 	root.get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.part.png" % number))
 	Engine.time_scale = 0.0
 	judge(wrong)
