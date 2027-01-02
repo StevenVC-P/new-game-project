@@ -47,7 +47,7 @@ func run() -> void:
 	main.selected_city_index = main.cities.find(city)
 	for stop: int in stops:
 		while city.construction.day < stop:
-			StandInPlanner.plan(city, "build", func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void: pass)
+			StandInPlanner.plan(city, "build_friends", func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void: pass)
 			main.begin_day()
 			main.finish_day()
 			if city.construction.day % 30 == 0:

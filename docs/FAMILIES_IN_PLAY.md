@@ -68,9 +68,13 @@ Recommended, for the owner to overturn after playing. Assigning families outrigh
 
 **Everyone notices.** A bargain struck with one family, a house built for it or its workplace given to it warms its friends to you and cools those at odds with it, by a little. The page names them first. (Goods given and honours are judged by every neighbour already.)
 
-**Who lives next door comes to matter.** Nothing between two families came of living side by side, which is much of why it hardly mattered where a house went. Now each season a family draws one step closer to, or away from, its nearest three neighbours, by how far their beliefs agree. It stops short of a feud or the closest friendship: those need something to happen. Hold a house over the ground and it says whom its family would get on with there. What friends and rivals then do (help with building, food in a shortage, quarrels) was in the game already.
+**Who lives next door comes to matter.** Nothing between two families came of living side by side, which is much of why it hardly mattered where a house went. Now each season a family draws one step closer to, or away from, its nearest three neighbours, by how far their beliefs agree. It stops short of a feud or the closest friendship: those need something to happen. A family you housed yourself also thinks better or worse of you for the neighbours you gave it, for its first four seasons there. Hold a house over the ground and it says whom its family would get on with there. What friends and rivals then do (help with building, food in a shortage, quarrels) was in the game already.
 
 **You mark out land from the strip under the map** (where you build): woods to clear, woods nobody may fell, ground to till. Two clicks make a block. The tools existed, on a page that opens only as the town grows. What is new is that families answer: one that holds the land holy or hunts there is glad to see woods kept, one that fells there or takes what the land gives minds, and the other way round for clearing. The strip names them before the second click. Nine tiles or more near the town, and each family once a season either way, so it can't be farmed for goodwill.
+
+**You can choose who comes** (where you build). While a house stands empty, three families are known each season, with what they are like and whom in town they would get on with. Send for one and the store pays twelve days of the town's food, at least 80; they come in twenty days, and come trusting you a little. Or leave the house to whoever turns up. It gives the large store of year two a use, and makes an empty house a question about people.
+
+**A roof before more tools** (where you build): while a family has no house and ten tools lie in store, the workshops leave the wood for a house.
 
 **A new hope: a workplace of its own.** A family that prizes its own holdings, working a place the town owns, comes to want it. Give it up and you lose the town's part of what is made there; hold it and the wish goes unmet.
 
@@ -107,6 +111,10 @@ A scripted builder looks at the town once a week for two years; twelve worlds a 
 
 ## Not done
 
-- **Year two where you build** (`FOUNDER_BUILDS.md`, Results). One answer is in: past one house and one workplace kept ready, what stands empty costs 2 wood a month each, and unpaid, settlers come for one place at most. The large store of food nobody needs is untouched.
+- **Year two where you build** (`FOUNDER_BUILDS.md`, Results) is still easy: nobody goes hungry. Choosing who comes gives the food one use; nothing yet makes the year hard.
 - Wants drawn from a family's history, such as living beside kin or marrying into a house.
-- None of the new numbers has been measured over many worlds; they are judgment.
+- Most of the new numbers (what a favour, an honour or a marked wood is worth) are judgment.
+
+## A blind play
+
+2027-01-02, a player told nothing, a new world, to the summer of year two (`SCREEN_QUESTIONS.md`, session 6). It read the families' page without help: it asked one to grow food because the page said *gladly*, honoured another after seeing who would be glad, and weighed what the rest would make of it. It lost its place three times: the strip's buttons moved when *Land* appeared, words ran under the buttons, and a friendship showed on one family's page and not on the other's. All three are mended. What isn't is in `BACKLOG.md`.

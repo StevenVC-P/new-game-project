@@ -382,6 +382,12 @@ func test_page() -> void:
 	var bonds: Array = FamilyBonds.get_bonds(city, household)
 	_check(bonds.any(func(bond: Dictionary) -> bool: return not bond["good"]) and bonds.any(func(bond: Dictionary) -> bool: return bond["good"]), "those close to it and at odds with it are shown")
 	_check(FamilyBonds.get_lines(city, household).size() == bonds.size(), "and a line runs to each on the map")
+	HouseholdMemory.touch_tie(city, household, city.households[2], 0, "we helped them build")
+	var uneasy: Dictionary = FamilyBonds.get_bonds(city, household).filter(func(bond: Dictionary) -> bool: return not bond["good"])[0]
+	_check(uneasy["why"] == "tramples our field", "a kindness is never given for a grudge: %s" % uneasy["why"])
+	city.households[1].ties.clear()
+	city.households[2].ties.clear()
+	_check(FamilyBonds.get_bonds(city, city.households[1])[0]["word"] == "likes them" and not FamilyBonds.get_bonds(city, city.households[2])[0]["good"], "a feeling that runs one way shows on both pages")
 	for id: int in range(3, city.households.size()):
 		HouseholdMemory.touch_tie(city, household, city.households[id], 3, "")
 	_check(FamilyBonds.get_bonds(city, household).size() <= FamilyBonds.SHOWN, "a handful, no more")

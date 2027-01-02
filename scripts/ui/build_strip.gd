@@ -429,13 +429,13 @@ func speak_building(city: City, tile: Vector2i) -> Dictionary:
 		return {"title": title, "text": takers["text"] + " " + (tell_ground(city, corner) if tile.x >= 0 else "Point at the ground. Esc puts it down."), "chips": get_chips(city)}
 	if not ask.is_empty():
 		return speak_for_place(city, ask) if not ask["home"] and not ask.has("work") else speak_for(city, ask)
+	var who: Array = [{"text": "Who would come?", "do": "who_comes", "chosen": false}] if not SentFor.get_offers(city).is_empty() else []
 	var hands: Dictionary = FounderBuilds.describe_hands(city)
 	if not hands.is_empty():
-		return hands
+		return hands.merged({"buttons": hands.get("buttons", []) + who}, true)
 	var now: Array = [city.get_instance_id(), city.construction.day, city.construction.projects.size(), TownLedger.get_community(city, "wood"), TownLedger.get_community(city, "tools")]
 	if wants.get("key", []) != now:
 		wants = {"key": now, "text": FounderBuilds.describe_now(city)}
-	var who: Array = [{"text": "Who would come?", "do": "who_comes", "chosen": false}] if not SentFor.get_offers(city).is_empty() else []
 	return {"title": advice["most"]["title"], "text": wants["text"], "buttons": who}
 
 func speak_for_place(city: City, ask: Dictionary) -> Dictionary:

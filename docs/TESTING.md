@@ -277,7 +277,7 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
 # The player builds the town (docs/FOUNDER_BUILDS.md). Its stand-ins: tests/sim/campaign.gd --planner=build, build_month, build_season,
 # build_answers, build_silent, build_bold, and build_free, build_heavy or build_buy for the terms; build_friends and build_foes house
-# each family beside those it gets on with best, or worst (docs/FAMILIES_IN_PLAY.md)
+# each family beside those it gets on with best, or worst, and build_sends sends for who comes (docs/FAMILIES_IN_PLAY.md)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founder_builds_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd

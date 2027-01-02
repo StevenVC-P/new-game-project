@@ -45,8 +45,9 @@ One miss is one reader's slip. Two players missing the same question is the scre
 | 3 | The `blind-player` agent, told nothing, with looking counted from when the question is seen | The same town, 38 commands, to autumn of year 3 | 9: none misread, none not found, 1 slow (families with no house), 8 clear |
 | 4 | The `blind-player` agent, told nothing | A new world, 120 commands, to summer of year 3 | 10: none misread, none not found, 3 slow, 7 clear |
 | 5 | The `blind-player` agent, told nothing | A new world, 128 commands, to the first day of year 2 | 10: none misread, none not found, 4 slow, 6 clear |
+| 6 | The `blind-player` agent, told nothing | A new world where the player builds, 119 commands, to summer of year 2 | 10: none misread (one marked so, "undecided", was right; the marking is mended), none not found, 1 slow (families leaving), 9 clear |
 
-All five kept to the screen, and all but the two not found were answered right, from a picture opened after the question was asked. What they found hard to read is in `docs/BACKLOG.md` (F8 to F13, G12 to G24). Five players are few, and all are agents, so those rows are leads.
+All six kept to the screen, and all but the two not found were answered right, from a picture opened after the question was asked. What they found hard to read is in `docs/BACKLOG.md` (F8 to F15, G12 to G24). Six players are few, and all are agents, so those rows are leads.
 
 **Some of the first two sessions' "slow" marks are too harsh.** Players send commands in batches, and those already on their way when a question came were counted as looking. Wood, families with no house, food eaten and newcomers were slowed by that; tools, robbers and families leaving were not, or hardly. Since then nothing a blind player sends is carried out until it has opened a picture with the question on it, so compare later sessions with each other, not with these.
 

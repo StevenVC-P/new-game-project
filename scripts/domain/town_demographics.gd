@@ -147,7 +147,11 @@ static func get_card(city: City) -> Dictionary:
 	if int(count["idle"]) > 0:
 		work.append("no workplace of their own %s" % tell(int(count["idle"]), families))
 	var lines: Array = ["Work: %s." % ", ".join(work)]
-	lines.append("Ages: %d heads of a home, %d small children, %d older, %d grown and still at home." % [count["ages"][0], count["ages"][1], count["ages"][2], count["ages"][3]])
+	var ages: Array = []
+	for age: int in range(4):
+		if int(count["ages"][age]) > 0:
+			ages.append("%d %s" % [count["ages"][age], [["head of a home", "heads of a home"], ["small child", "small children"], ["older child", "older children"], ["grown and still at home", "grown and still at home"]][age][0 if int(count["ages"][age]) == 1 else 1]])
+	lines.append("Ages: %s." % ", ".join(ages))
 	if HomeLadder.is_on(city):
 		var stands: Array = []
 		for rung: int in 3:

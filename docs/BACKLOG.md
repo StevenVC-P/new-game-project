@@ -8,7 +8,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 - **Before starting a row,** check nobody else has it: its status here, and `git worktree list` for a branch of that name. Then check it still happens; some rows are older than the rules they describe. Name your branch after the row (`fix/f3-lodges`) and set its status to `in work: <branch>`.
 - **Found something you aren't fixing now?** Add a row in the same commit as the work that showed it: what happens, where it was seen, and the file or test to start from. Don't leave it only in a report, a design doc or the conversation.
 - **Finished:** delete the row in the commit that finishes it. Git and the system's own doc keep the story. If it turned out not to be a fault, say so in that doc.
-- **Numbers are never used again.** Take the next one in its letter: F14, G26, M12, I15, O3. Change this line when you do.
+- **Numbers are never used again.** Take the next one in its letter: F16, G26, M12, I16, O3. Change this line when you do.
 - **Statuses:** `open`; `in work: <branch>`; `built: <branch>`, which waits for its merge; `waits: <for what>`.
 
 `scripts/dev/status.ps1` prints the counts and the first open rows at every session start, and `scripts/dev/check_docs.py` checks the rows' form.
@@ -27,6 +27,8 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | F10 | open | **Tools read "Running low" with 108 in store,** enough for 324 days: falling by a quarter of a tool a day is enough for the warning, however many there are | `City.get_tool_pressure` |
 | F11 | open | **One thing is counted as many:** "1 workplaces stand empty", "1 carts", "1 ploughs", "1 production buildings unstaffed". Also "a orchard" | `overview_page.gd`, `get_work_status`; `city.gd`, the labor pressure; the trade page |
 | F12 | open | **In a warm country the first winter's warning makes no sense:** "We will burn about 0 wood before spring", and then that cold families leave. Both fresh blind players, in warm countries | `first_year_guide.gd`, about line 224 |
+| F14 | open | **A promise and the terms can contradict each other.** "What a family makes is its own" is kept while the town takes no more than 4 parts in 10, but what you build pays the town 60 to 75 in 100 and isn't judged by it | `town_charter.gd`, `light_hand`; `founder_builds.gd`, `get_rate_on` |
+| F15 | open | **Small faults on the strip, the page and the bar, from blind session 6:** "1275 days le" cut off; "The first year" still a heading in year two; the food bar is green beside "lasts 5 days"; the top bar counts 559 food where the strip says the town has 406 of its own; a building's card stays open until Escape | `town_sidebar.gd`, `first_spring.gd`, `build_strip.gd` |
 | F13 | open | **A home is offered that the town hasn't the wood for:** "Takes 6 of the town's 4 wood". It doesn't say that the home would wait for timber | `town_petitions.gd`, `BUILD_HOME`, about line 979 |
 
 ## Gaps: it works, but not well enough for 1.0
@@ -52,13 +54,12 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | G20 | open | **A refused stake says only "Blocked terrain" or "Occupied tiles",** not what is in the way or where it could go. One blind player tried to fish on the water and cut wood inside the forest, and learned nothing from either | `building_placement.gd`, about lines 52 to 64; the strip under the map |
 | G21 | open | **The start called "Easier: a river and neighbours" was claimed by two crowns, with robbers likely,** in both fresh blind plays. The score looks at water and nearness to neighbours, not at claims | `first_country.gd`, `score_gentle` |
 | G22 | open | **A suggested site's food and its survey differ:** food for 328 people on the one, 208 from farms and 64 from fish on the other; 223 against 104 and 63 in the other game. Not traced further | `first_sites.gd`, about line 118 (`people_fed_near`); `site_survey.gd` |
-| G23 | open | **The stakes' buttons move when new ones appear,** so a player pressed Field for Home | `build_strip.gd` |
 | G24 | open | **"See the town's guard" opens the top of the Community page,** with Watch and Militia folded far below, and how a bandits' threat ended was never seen. One blind player | `perils.gd`, the band's card; `town_sidebar.gd`, `reveal` |
 | G25 | waits: owner | **Where you build, year two asks nothing of you:** nobody goes hungry, and the store holds over 5,000 food for 75 people with nothing to spend it on. Upkeep on empty workplaces was tried and did nothing. Wait for the owner's play of the branch | `docs/FAMILIES_IN_PLAY.md`, Results; `docs/FOUNDER_BUILDS.md`, Results |
 
 ## Measures: nobody knows yet
 
-Write the marks first, and use worlds not used for tuning (the next fresh ones start at 611). One long measure at a time: the machine runs four games at once.
+Write the marks first, and use worlds not used for tuning (the next fresh ones start at 635). One long measure at a time: the machine runs four games at once.
 
 | Id | Status | The question | How |
 |---|---|---|---|
@@ -89,6 +90,7 @@ Write the marks first, and use worlds not used for tuning (the next fresh ones s
 | I11 | open | A theme for the title screen, and the seal of the charter | `docs/OPENING_PLAYTEST.md` |
 | I12 | open | Fouled water and sickness where wells stand near middens | `docs/sprint/BOARD.md`, URB1b |
 | I13 | open | Fire in close timber towns, with stone, spacing, wells and the watch as answers. Walls now know what they are made of | `docs/sprint/BOARD.md`, URB1c |
+| I15 | open | **More to do while waiting.** The blind player's longest stretches, autumn to spring of the first year, had "little to do" but speed up | `docs/SCREEN_QUESTIONS.md`, session 6 |
 | I14 | waits: owner | **Wants from a family's own history:** to live beside kin, to marry into a house, to have an old slight put right | `docs/FAMILIES_IN_PLAY.md`, Not done |
 
 ## Only the owner can

@@ -14,6 +14,12 @@ const REFUSALS_SHOWN: int = 2
 const REGARD: Array[String] = ["Will not hear you", "Distrusts you", "Wary of you", "Undecided about you", "Leans your way", "Trusts you", "Would follow you"]
 const WORDS: Dictionary = {"kin": "kin", "friend": "friend", "cooperation": "friendly", "obligation": "friendly", "acquaintance": "knows them", "rival": "at odds", "feud": "a feud"}
 
+# A tie keeps the last things that touched it, kind and unkind together: an uneasy one was put down to "we helped them build".
+const COLD: Array[String] = ["never paid", "took ", "The feud", "The quarrel", "makes a quarrel", "was given the ground", "made to feel it", "above us", "over us", "kept its larder", "would not", "does not return", "tramples", "wanted the land", "uneasy neighbours", "ended our trade", "plays favourites", "put us out", "They ate from", "what "]
+
+static func is_cold(reason: String) -> bool:
+	return COLD.any(func(words: String) -> bool: return reason.contains(words))
+
 static func get_regard_block(city: City, household: Household) -> Dictionary:
 	return {"kind": "regard", "level": clampf(household.trust + household.trust_progress, -3.0, 3.0), "word": REGARD[clampi(household.trust, -3, 3) + 3], "items": FamilyFavours.get_trust_reasons(city, household)}
 
@@ -35,8 +41,8 @@ static func get_bonds(city: City, household: Household) -> Array:
 		var feels: int = int(tie["disposition"])
 		if other == null or (feels == 0 and str(tie["kind"]) != "kin"):
 			continue
-		var reasons: Array = tie["reasons"]
-		var why: String = str(reasons.back()) if not reasons.is_empty() and str(reasons.back()) != "kin" else ""
+		var reasons: Array = (tie["reasons"] as Array).filter(func(reason: String) -> bool: return reason != "kin" and is_cold(reason) == (feels < 0))
+		var why: String = str(reasons.back()) if not reasons.is_empty() else ""
 		bonds.append({"household": other.id, "good": feels >= 0, "strength": absi(feels), "word": "uneasy" if feels < 0 and not str(tie["kind"]) in ["rival", "feud"] else str(WORDS.get(tie["kind"], "knows them")), "why": why})
 	# A feeling can run one way: who likes this family, or holds something against it, that it has no feeling for itself.
 	for other: Household in city.households:
