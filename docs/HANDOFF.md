@@ -49,7 +49,7 @@ To read the owner's game: the `playtest-analyst` agent on a copy of `%APPDATA%/H
 
 - **M0, one game:** built, bar the last dead switches (line 1).
 - **M1, a town worth leading:** built. On 24 used worlds of ordinary land, eight years: careful 354 people, careless 303, a grasping ruler 48, a town left alone 104. Left: line 3's last check (`docs/M1_BALANCE.md`, section 14). Those measures were made on the old planets and haven't been repeated.
-- **M2, the first hour:** built. Blind plays (line 2): three of three have reached year 2, and four of five must. They are now asked at random what the screen shows (`docs/SCREEN_QUESTIONS.md`). Nobody has listened to the sound.
+- **M2, the first hour:** built. Blind plays (line 2): **met,** five of five reached year 2. They are now asked at random what the screen shows (`docs/SCREEN_QUESTIONS.md`). Nobody has listened to the sound.
 - **M3 and M4, quarters and cities:** built (`docs/CITY_QUARTERS.md`, `docs/LAWS.md`).
 - **M5, a living world:** built (`docs/LIVING_WORLD.md`). The hundred-year check holds on four marks of five; trade between other towns is too small.
 - **M6, the long climb:** built, not proven (`docs/REALM.md`). The one long climb, on rules since replaced, reached 407,000 people at year 60.
