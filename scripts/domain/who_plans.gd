@@ -37,6 +37,14 @@ static func begin(city: City, planner: String) -> void:
 	city.founding = {"planner": planner, "began": city.construction.day, "handed": -1,
 		"way": EconomyBalance.PLAN_WAY_FROM * (1.0 if planner == PLAYER else -1.0), "sites": {"planned": 0, "own": 0}}
 
+# A town just founded, asked who plans it. One its player plans keeps no land set aside for homes (HomeSites.is_open_ground).
+static func found(city: City, planner: String) -> void:
+	begin(city, planner)
+	if planner == PLAYER:
+		var size: Vector2i = city.logistics.map_size()
+		if size != Vector2i.ZERO:
+			HomeSites.mark(city, Vector2i.ZERO, size - Vector2i.ONE, HomeSites.LAND_NONE)
+
 static func is_on(city: City) -> bool:
 	return not city.founding.is_empty()
 
@@ -96,6 +104,9 @@ static func hand_over(city: City) -> bool:
 	if to == FAMILIES:
 		FoundingStakes.clear(city)
 	city.founding["planner"] = to
+	# Families that plan for themselves build on land set aside for it, as where they planned from the first.
+	if to == FAMILIES and city.construction.has_map() and HomeSites.count_land(city) == 0:
+		HomeSites.set_aside_starting_land(city)
 	city.founding["handed"] = city.construction.day
 	move(city, EconomyBalance.PLAN_HANDOVER * toward)
 	for household: Household in city.households:

@@ -205,13 +205,6 @@ static func get_card(city: City) -> Dictionary:
 	var part: Dictionary = fresh[0]
 	return {"kind": "card", "title": part["title"], "tag": "new", "lines": [part["line"]], "buttons": [{"text": "Take a look", "primary": true, "action": {"action": "show_tab", "tab": part["tab"], "to": part["to"]}}]}
 
-# What opens next, in a line ("" when nothing waits).
-static func describe_next(city: City) -> String:
-	for part: Dictionary in PARTS:
-		if part["name"] != "" and not is_open(city, part["id"]):
-			return "Next for you to decide: %s, %s." % [part["name"], part["when"]]
-	return ""
-
 # What is still to come, folded away, and the way to have it all now ([] when nothing waits).
 static func get_blocks(city: City) -> Array:
 	var waiting: Array = PARTS.filter(func(part: Dictionary) -> bool: return part["name"] != "" and not is_open(city, part["id"]))

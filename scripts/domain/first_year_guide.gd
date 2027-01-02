@@ -175,8 +175,8 @@ static func get_card(city: City) -> Dictionary:
 		buttons.append({"text": step["ask"], "action": {"action": "show_tab", "tab": step["tab"], "to": step.get("to", "")} if step.has("tab") else {"action": "guide", "do": "next", "step": id}})
 	if id == "arrive":
 		buttons = [
-			{"text": "Food first", "detail": "More of us take up fields and fishing. Fewer hungry weeks; roofs take longer.", "action": {"action": "set_priority", "priority": CommunityPriority.FOOD}},
-			{"text": "Homes first", "detail": "We build with every spare hour. A hamlet in half the time; food runs closer.", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}},
+			{"text": "Food first", "detail": "Fewer hungry weeks; roofs take longer.", "action": {"action": "set_priority", "priority": CommunityPriority.FOOD}},
+			{"text": "Homes first", "detail": "A hamlet in half the time; food runs closer.", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}},
 		] + buttons
 	if id == "charter":
 		buttons.append({"text": "Read the charter", "action": {"action": "open_charter"}})
@@ -192,47 +192,38 @@ static func tell(city: City, id: String) -> Dictionary:
 	match id:
 		"arrive":
 			return {"title": "%s would like a word" % get_voice(city), "lines": [
-				"\"We are %d families. We choose our own work and build our own homes; what we lack is someone to speak for all of us.\"" % city.households.size(),
-				"\"There is food for %d days, and we sleep in tents. We can't put both first. Which is it?\"" % food]}
+				"\"Food for %d days, and we sleep in tents. Which comes first?\"" % food]}
 		"stake":
 			return {"title": "Then where do we build?", "lines": [
-				"\"Mark the ground for our homes and our work: the marks are under the map. We build on them when we are ready, if the ground suits us.\"",
-				"\"Mark nothing, and each of us will come and ask you.\""]}
+				"\"Mark the ground for us, and we build there. Mark nothing, and each of us will ask you.\""]}
 		"charter":
 			return {"title": "Now, what are we here for?", "lines": [
-				"\"We have written down what each of us would have you promise, who is for it and who is not. Choose two or three before summer.\""]}
+				"\"Choose two or three promises for us to live by, before summer.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
-				"\"Space starts and stops the days. 1x, 3x, 10x and 30x, at the top, are how fast they go.\"",
-				"\"They stop by themselves when one of us needs an answer. Nothing else is wanted of you yet.\"" if not WhoPlans.is_planned(city) else "\"Whoever is ready to build and has no mark to suit them asks you under the map. The days go on meanwhile.\""]}
+				"\"Space starts and stops them. They stop by themselves when one of us needs you.\"" if not WhoPlans.is_planned(city) else "\"Space starts and stops them. Whoever needs a place to build asks you under the map.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [
-				"\"No two of us believe the same things, and what we believe decides what we work at, what we share and whether we stay.\"",
-				"\"Click a home on the map, or any of our names.\""]}
+				"\"What each of us believes decides our work, what we share, and whether we stay.\""]}
 		"food":
 			return {"title": "%s has been counting" % get_voice(city, VOICES["food"]), "lines": [
-				"\"There is food for %d days. The sheaf at the top of the screen keeps that count.\"" % food,
-				"\"Some of it is ours and some is the town's. When the town's runs low you can ask us, buy from us or take it. We will remember which.\""]}
+				"\"Food for %d days. When the town's runs low you can ask us, buy from us or take it, and we will remember which.\"" % food]}
 		"planning":
 			return {"title": "Where may we work?", "lines": [
-				"\"We build what is our own. You say which land is opened, and what we build together: a storehouse, a well, a road.\""]}
+				"\"You say which land is opened, and what we build together.\""]}
 		"council":
 			return {"title": "The council is sitting" if TownPetitions.is_council_open(city) else "Are we still on the right course?", "lines": [
-				"\"We are a %s now. What came first for a few tents needn't come first any more. See who agrees, and ask for what we lack.\"" % SettlementStage.NAMES[city.settlement.stage].to_lower() if not TownPetitions.is_council_open(city) else "\"Each season we meet and set the town's course: what we would like more of, and what we ask of each other. It holds until the next.\""]}
+				"\"We are a %s now. What came first for a few tents needn't come first any more.\"" % SettlementStage.NAMES[city.settlement.stage].to_lower() if not TownPetitions.is_council_open(city) else "\"Each season we set the town's course together.\""]}
 		"market":
 			return {"title": "Market day has a voice too", "lines": [
-				"\"Nobody sets our prices. What few have and many want grows dear, and then somebody takes up the work.\"",
-				"\"If you want more of a thing made here, that is one way to get it.\""]}
+				"\"Nobody sets our prices. What grows dear, somebody takes up making.\""]}
 		"wood":
 			var need: int = int(ceil(TownFuel.get_need_over(city, Calendar.DAYS_PER_YEAR - city.get_day_of_year() + 1)))
 			var held: int = int(city.resources.get("wood", 0))
 			return {"title": "%s looks at the sky" % get_voice(city, VOICES["wood"]), "lines": [
-				"\"From now to spring we will burn about %d wood. Between us and the common store we have %d%s.\"" % [need, held, "" if held >= need else ", so somebody had better start cutting"],
-				"\"A cold family works badly, and then it leaves.\""]}
+				"\"We will burn about %d wood before spring, and we have %d.\"" % [need, held]]}
 		"winter":
 			return {"title": "Now we live on what we put by", "lines": [
-				"\"Little grows until spring. There is food for %d days, and %d days of winter left.\"" % [food, Calendar.DAYS_PER_YEAR - city.get_day_of_year()],
-				"\"If some of us go hungry while others have plenty, everyone will look at you.\""]}
+				"\"Food for %d days, and %d days of winter left.\"" % [food, Calendar.DAYS_PER_YEAR - city.get_day_of_year()]]}
 	return {"title": "That was a year", "lines": [
-		"\"%d of us families are still here. You will find what the year came to on this page, and the years after it.\"" % city.households.size(),
-		"\"We'll come to you when we need you. You know where we live.\""]}
+		"\"%d of us families are still here. You will find what the year came to on this page.\"" % city.households.size()]}

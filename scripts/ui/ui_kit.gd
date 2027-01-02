@@ -167,7 +167,7 @@ static func draw_note(canvas: CanvasItem, title: String, body: String, at: Vecto
 # --- Buttons --------------------------------------------------------------------------------------------------
 
 # {"icon", "chosen", "enabled", "note" (a second, smaller line), "mark" (small, at the right), "tight" (a small button),
-# "centred", "size", "mouse", "arrow"}: all may be left out.
+# "bar" ({"part", "color"}, a gauge under the name), "centred", "size", "mouse", "arrow"}: all may be left out.
 static func draw_button(canvas: CanvasItem, rect: Rect2, text: String, kind: String = CHOICE, options: Dictionary = {}) -> void:
 	var enabled: bool = options.get("enabled", true)
 	var chosen: bool = options.get("chosen", false)
@@ -218,11 +218,25 @@ static func draw_button(canvas: CanvasItem, rect: Rect2, text: String, kind: Str
 	size = fit_size(font, text, room, size)
 	var note: String = str(options.get("note", ""))
 	var middle: float = rect.get_center().y + size * 0.36
+	var bar: Dictionary = options.get("bar", {})
+	if not bar.is_empty():
+		canvas.draw_string(font, Vector2(x, middle - 6.0), text, HORIZONTAL_ALIGNMENT_LEFT, room, size, ink)
+		draw_bar(canvas, Rect2(x, rect.get_center().y + 7.0, room, 7.0), float(bar["part"]), bar["color"])
+		return
 	if note != "":
 		canvas.draw_string(font, Vector2(x, middle - 8.0), text, HORIZONTAL_ALIGNMENT_LEFT, room, size, ink)
 		canvas.draw_string(body_font(), Vector2(x, middle + 9.0), note, HORIZONTAL_ALIGNMENT_LEFT, room, fit_size(body_font(), note, room, 12, 10), Color(ink, 0.8))
 		return
 	canvas.draw_string(font, Vector2(x, middle), text, HORIZONTAL_ALIGNMENT_LEFT if icon != "" or kind == CHOICE and not options.get("centred", false) else HORIZONTAL_ALIGNMENT_CENTER, room, size, ink)
+
+# How far something is met, 0 to 1. What is met in part never looks empty or full.
+static func draw_bar(canvas: CanvasItem, rect: Rect2, part: float, color: Color) -> void:
+	canvas.draw_rect(rect, PAPER_DEEP)
+	var wide: float = rect.size.x * clampf(part, 0.0, 1.0)
+	if part > 0.0 and part < 1.0:
+		wide = clampf(wide, 3.0, rect.size.x - 3.0)
+	canvas.draw_rect(Rect2(rect.position, Vector2(wide, rect.size.y)), color)
+	canvas.draw_rect(rect, INK_SOFT, false, 1.0)
 
 # A labelled row in a table of facts: an icon, what it is, and what it comes to, lined up with the rows around it.
 static func draw_fact(canvas: CanvasItem, icon: String, label: String, value: String, x: float, y: float, width: float, label_width: float = 128.0, tone: Color = INK) -> float:

@@ -108,23 +108,29 @@ func rebuild() -> void:
 	set_mask("masks_b", masks_b, size)
 	set_mask("masks_c", masks_c, size)
 	shader_material.set_shader_parameter("map_tiles", Vector2(size))
-	# Trodden ground at route-cell resolution (half a tile), so paths along the lines between
-	# tiles show where they run: a trail at half strength, a path at full.
-	var cells: Vector2i = size * 2 + Vector2i.ONE
-	var trodden: PackedByteArray = PackedByteArray()
-	trodden.resize(cells.x * cells.y * 4)
-	var logistics: TownLogistics = view.city.logistics
-	var levels: Dictionary = logistics.cell_levels.duplicate()
-	extend_paths_to_roads(levels, size, cells)
-	for cell: Vector2i in levels.keys():
-		var j: int = (cell.y * cells.x + cell.x) * 4
-		trodden[j] = int(levels[cell]) * 255 / TownLogistics.PATH_WORN
-		trodden[j + 3] = 255
-	set_mask("path_mask", trodden, cells)
-	shader_material.set_shader_parameter("path_cells", Vector2(cells))
+	rebuild_ways()
 	set_land(shader_material, view)
 	shader_material.set_shader_parameter("noise_offset", view.noise_offset)
 	queue_redraw()
+
+# The worn ways as they are drawn, for this layer and for whoever walks on them (TownOverlayLayer).
+var ways: TownFootWays = TownFootWays.new()
+
+# Trodden ground alone, along the curves the worn ways are drawn on: feet wear it weekly, and what is built bends it.
+func rebuild_ways() -> void:
+	if view.map_size == Vector2i.ZERO:
+		return
+	update_ways()
+	set_mask("path_mask", ways.bake(), ways.get_mask_size())
+	shader_material.set_shader_parameter("path_cells", Vector2(ways.get_mask_size()))
+	shader_material.set_shader_parameter("path_fine", float(TownFootWays.FINE))
+
+func update_ways() -> void:
+	if ways.is_current(view.city):
+		return
+	var levels: Dictionary = view.city.logistics.cell_levels.duplicate()
+	extend_paths_to_roads(levels, view.map_size, view.map_size * 2 + Vector2i.ONE)
+	ways.update(view.city, levels)
 
 # The colours of the site's climate and season, for the town's own ground and its quarters'.
 static func set_land(to: ShaderMaterial, map_view: TownMapView) -> void:

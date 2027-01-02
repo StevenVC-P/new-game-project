@@ -17,7 +17,7 @@ const FARTHEST: float = 14.0
 const INSISTS_DAYS: int = 3
 
 static func begin(city: City, how: String) -> void:
-	WhoPlans.begin(city, WhoPlans.FAMILIES if how in ["families", "deals"] else WhoPlans.PLAYER)
+	WhoPlans.found(city, WhoPlans.FAMILIES if how in ["families", "deals"] else WhoPlans.PLAYER)
 
 static func plan(city: City, how: String, note: Callable) -> void:
 	if how == "deals":

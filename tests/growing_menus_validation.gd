@@ -67,7 +67,7 @@ func test_all_open_unless_asked() -> void:
 	for part: Dictionary in GrowingMenus.PARTS:
 		_check(GrowingMenus.is_open(city, part["id"]), "a town not asked to wait has everything: " + part["id"])
 	var blocks: Array = [{"kind": "heading", "text": "Guiding wisdom"}, {"kind": "text", "text": "x"}]
-	_check(GrowingMenus.keep_open(city, blocks) == blocks and GrowingMenus.get_blocks(city).is_empty() and GrowingMenus.describe_next(city) == "", "and its pages as they were")
+	_check(GrowingMenus.keep_open(city, blocks) == blocks and GrowingMenus.get_blocks(city).is_empty(), "and its pages as they were")
 	GrowingMenus.advance_day(city)
 	GrowingMenus.go_to(city, "trade")
 	_check(city.menus.is_empty(), "and nothing starts it waiting")
@@ -78,7 +78,7 @@ func test_first_morning() -> void:
 	var sidebar: TownSidebar = make_panel(city)
 	_check(get_ids(sidebar) == ["overview", "families"], "two pages on the first morning: %s" % str(get_ids(sidebar)))
 	_check(not reads(sidebar, "Food supply not yet established") and not reads(sidebar, "No clothing to be had"), "food is asked of the player once")
-	_check(not reads(sidebar, "What is this town for?") and reads(sidebar, "Later:"), "the promises are named and wait")
+	_check(not reads(sidebar, "What is this town for?") and not reads(sidebar, "Promises"), "the promises wait")
 	var items: Array = SidebarFirstYear.get_blocks(city)[1]["items"]
 	_check(items.map(func(item: Dictionary) -> String: return item["id"]).has("first_food") and items.size() <= 3, "food leads the year's list")
 	var asked: Array = (FirstYearGuide.get_card(city)["buttons"] as Array).slice(0, 2).map(func(button: Dictionary) -> Dictionary: return button["action"])

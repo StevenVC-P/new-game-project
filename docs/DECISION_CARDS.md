@@ -58,7 +58,7 @@ Some of these never came up in the three games: feuds, debts, fever and the city
 - **Silence counts.** A request left to lapse costs what "Not now" costs, relief included, at most once a season for each family. The card says so from its first day. A newcomer left waiting goes away. Switch: `silence_counts`.
 - **Every answer says its price,** read from the number the rule itself uses.
 - **Questions and news part ways:** "Needs attention" holds only what can be answered, and the rest is under "What happened".
-- **At most 60 words before answering,** the rest behind "more", and never a price behind it. Still over: a trader's list (128), "A drowned summer" and the stone to it (72), workshops let out (69).
+- **At most 60 words before answering,** the rest behind "more", and never a price behind it. Since 2027-01-01 only the first sentence stands open, however short the card (`docs/TOWN_UI.md`, Signs Before Words). Still over: a trader's list (128), "A drowned summer" and the stone to it (72), workshops let out (69).
 - The hunting ground's card has a real "no", *Let the felling go on*, for half a year.
 
 **1 January 2027, half of fix 7:** two or more cards whose only answer is to ask families for some work are one card, *Work the town is short of*, with a button for each good (`SidebarDecisions.join_asks`). Hunger still stands alone. Asking is still free. The number on the Overview tab counts the joined card once.

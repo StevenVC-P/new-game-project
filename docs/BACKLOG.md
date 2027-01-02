@@ -8,7 +8,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 - **Before starting a row,** check nobody else has it: its status here, and `git worktree list` for a branch of that name. Then check it still happens; some rows are older than the rules they describe. Name your branch after the row (`fix/f3-lodges`) and set its status to `in work: <branch>`.
 - **Found something you aren't fixing now?** Add a row in the same commit as the work that showed it: what happens, where it was seen, and the file or test to start from. Don't leave it only in a report, a design doc or the conversation.
 - **Finished:** delete the row in the commit that finishes it. Git and the system's own doc keep the story. If it turned out not to be a fault, say so in that doc.
-- **Numbers are never used again.** Take the next one in its letter: F12, G19, M11, I14, O3. Change this line when you do.
+- **Numbers are never used again.** Take the next one in its letter: F12, G20, M11, I14, O3. Change this line when you do.
 - **Statuses:** `open`; `in work: <branch>`; `built: <branch>`, which waits for its merge; `waits: <for what>`.
 
 `scripts/dev/status.ps1` prints the counts and the first open rows at every session start, and `scripts/dev/check_docs.py` checks the rows' form.
@@ -46,6 +46,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | G16 | open | **Figures that seem to disagree,** as three blind players read them; not traced. The food figure's tooltip says "surplus" while a red card says "too little food"; "Food in store" counts what families hold and "the common store" doesn't; food "lasts 47 days" and carries the town "about 259" (without and with what its work brings in); clothing "1 in store, 1 wanted" beside "6 homes lack clothing"; a hut that takes "6 of the town's 0 wood"; "Maud Stead keeps a woodcutter: no one cuts wood" | `first_spring.gd`, `get_stores`; `overview_page.gd`; `town_petitions.gd`; `family_initiative.gd` |
 | G17 | open | **The Families page keeps its filter when the player comes back,** so the list looks empty | `town_sidebar.gd`, `roster` |
 | G18 | open | **The card of a house picked on the map stays over the middle of the town** through other pages and months of play, until "All families" is pressed. One blind player; not traced | `city_building_overlay.gd`; `town_sidebar.gd`, `close_household` |
+| G19 | open | **Three places still say in words what a sign could:** the status rows after the first year, the small print under cards on the Community and Trade pages, and a family's own page. Wait for the owner's word on the first cut, which may be too bare | `docs/TOWN_UI.md`, Signs Before Words |
 
 ## Measures: nobody knows yet
 

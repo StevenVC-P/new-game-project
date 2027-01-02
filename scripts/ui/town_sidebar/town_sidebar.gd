@@ -545,11 +545,11 @@ static func describe_ground(city: City, tile: Vector2i) -> String:
 	if data.get("has_road", false):
 		parts.append("road")
 	elif city.logistics != null and city.logistics.has_map():
-		match city.logistics.get_tile_path_level(tile):
-			TownLogistics.PATH_TRAIL:
-				parts.append("trail")
-			TownLogistics.PATH_WORN:
-				parts.append("worn path")
+		var level: int = WhoWalks.get_level(city, tile)
+		if level != TownLogistics.PATH_NONE and not data.get("occupied", false):
+			# Where the player plans, the strip under the map says who walks it.
+			var path: String = "worn path" if level == TownLogistics.PATH_WORN else "trail"
+			parts.append(path if WhoPlans.is_planned(city) else "%s: %s" % [path, str(WhoWalks.tell(city, tile)["text"]).trim_suffix(".")])
 	if TownMonuments.describe_at(city, tile) != "":
 		parts.append(TownMonuments.describe_at(city, tile))
 	if city.woodland.marked.has(tile):

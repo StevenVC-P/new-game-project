@@ -42,7 +42,7 @@ static func add_the_year(city: City, blocks: Array) -> void:
 	blocks.append_array(SidebarFirstYear.get_blocks(city))
 	var echoes: Dictionary = ChoiceEchoes.get_card(city)
 	if not echoes.is_empty():
-		blocks.append(echoes)
+		blocks.append(SidebarDecisions.shape(echoes, "More"))
 	var tale: Dictionary = YearTale.get_card(city)
 	if not tale.is_empty():
 		if not (tale["called"] as Dictionary).is_empty():
@@ -114,6 +114,9 @@ static func add_the_town(city: City, blocks: Array) -> void:
 		# While the panel is still opening, only what is going badly: the rest is under Stores and figures.
 		if not GrowingMenus.is_open(city, GrowingMenus.LIFE):
 			rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("tone", "")) in [SP.TONE_ALERT, SP.TONE_CAUTION])
+		# What the first year's list above already shows.
+		if SidebarFirstYear.is_shown(city):
+			rows = rows.filter(func(row: Dictionary) -> bool: return not str(row.get("label", "")) in ["Food", "Food ahead", "Wood ahead", "Shelter", "Homes"])
 		blocks.append_array(rows)
 
 static func add_homes_and_effort(city: City, blocks: Array) -> void:
@@ -234,45 +237,42 @@ static func get_effort_card(city: City) -> Dictionary:
 
 # --- Stage ----------------------------------------------------------------------------------------
 
+# What a hamlet must do to be a village (SettlementStage.get_village_conditions).
+const HAMLET_STEPS: int = 4
+
 static func get_stage_card(city: City) -> Dictionary:
 	var settlement: SettlementStage = city.settlement
 	var lines: Array = []
-	var muted: Array = []
 	var progress: Dictionary = {}
 	match settlement.stage:
 		SettlementStage.CAMP:
 			var housed: int = 0
 			for household: Household in city.households:
 				housed += 1 if household.housing_status == Household.RESIDENCE_HOUSED else 0
-			lines.append("Becomes a hamlet when every family has a home.")
-			progress = {"done": housed, "of": city.households.size(), "text": "%d of %d families housed" % [housed, city.households.size()]}
+			progress = {"done": housed, "of": city.households.size(), "text": "%d of %d housed; then a hamlet" % [housed, city.households.size()]}
 		SettlementStage.HAMLET:
 			var met: Dictionary = settlement.get_village_conditions()
-			var done: Array[String] = []
 			var needed: Array[String] = []
-			(done if met["winter"] else needed).append("a winter survived")
-			(done if met["households"] else needed).append("%d households (%d now)" % [SettlementStage.VILLAGE_HOUSEHOLDS, city.households.size()])
-			(done if met["new_family"] else needed).append("a family formed here")
-			(done if met["stable_season"] else needed).append("a season without hunger or departures")
-			lines.append("Toward a village, still needed: " + ", ".join(needed) + "." if not needed.is_empty() else "Ready to become a village.")
-			if not done.is_empty():
-				muted.append("Done: " + ", ".join(done))
+			if not met["winter"]:
+				needed.append("a winter survived")
+			if not met["households"]:
+				needed.append("%d of %d households" % [city.households.size(), SettlementStage.VILLAGE_HOUSEHOLDS])
+			if not met["new_family"]:
+				needed.append("a family formed here")
+			if not met["stable_season"]:
+				needed.append("a season without hunger or departures")
+			progress = {"done": HAMLET_STEPS - needed.size(), "of": HAMLET_STEPS, "text": "For a village: %s" % ", ".join(needed) if not needed.is_empty() else "Ready to become a village"}
 		_:
 			var next: int = settlement.stage + 1
 			if next > SettlementStage.GREAT_CITY:
 				lines.append("One of the great cities of the world.")
 			else:
 				lines.append("Next, a %s: %s people, and ground opened beyond the first." % [SettlementStage.NAMES[next].to_lower(), TakenTown.format_people(int(SettlementStage.SIZES[next]))])
-	var charter: String = TownCharter.describe_standing(city)
+	# In the first year the promises have a row of their own.
+	var charter: String = TownCharter.describe_standing(city) if not SidebarFirstYear.is_shown(city) else ""
 	if charter != "":
 		lines.append(charter)
-	var latest: Array[String] = settlement.get_chronicle_lines()
-	if not latest.is_empty():
-		muted.append("Latest: " + latest.back())
-	var next_part: String = GrowingMenus.describe_next(city)
-	if next_part != "":
-		muted.append(next_part)
-	return {"kind": "card", "title": settlement.get_title(), "tag": "%s families · %s people" % [TakenTown.format_people(TownQuarters.get_town_families(city)), TakenTown.format_people(TownQuarters.get_town_people(city))], "lines": lines, "muted": muted, "progress": progress}
+	return {"kind": "card", "title": settlement.get_title(), "tag": "%s families · %s people" % [TakenTown.format_people(TownQuarters.get_town_families(city)), TakenTown.format_people(TownQuarters.get_town_people(city))], "lines": lines, "progress": progress}
 
 # --- Summary --------------------------------------------------------------------------------------
 
@@ -582,7 +582,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 		elif homes_building > 0:
 			lines.append("%d home%s being built." % [homes_building, " is" if homes_building == 1 else "s are"])
 		elif families_lead and HomeSites.count_room(city) > 0:
-			lines.append("Families choose their own sites on the land set aside for homes, and build when they can.")
+			lines.append("Each family builds its own, on a place you stake for a home; one with none to suit it asks you where." if WhoPlans.is_planned(city) else "Families choose their own sites on the land set aside for homes, and build when they can.")
 		elif families_lead:
 			lines.append("Suggested: set aside residential land; families choose their own sites on it.")
 			buttons.append(LAND_BUTTON)
@@ -599,7 +599,7 @@ static func add_homes_wanted(city: City, cards: Array[Dictionary]) -> void:
 	if waiting > 0 and families_lead and unsheltered == 0:
 		var room: int = HomeSites.count_room(city)
 		var lines: Array = ["%d grown %s ready to start a family, but no home stands empty for %s." % [waiting, "child is" if waiting == 1 else "children are", "it" if waiting == 1 else "them"]]
-		lines.append("Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
+		lines.append("Stake a home for them, or their parents will ask you where." if WhoPlans.is_planned(city) else "Families build new homes only on land set aside for them, and %s." % ("there is room for %d more there" % room if room > 0 else "that land is full"))
 		cards.append(make_card(52, SP.TONE_CAUTION, "Young families have no home to start in", lines, [LAND_BUTTON] if room < 3 else []))
 	elif want_plot > 0 and not families_lead:
 		cards.append(make_card(55, SP.TONE_CAUTION, "Families want home plots", ["%d famil%s ready to build a home but no plot is free." % [want_plot, "y is" if want_plot == 1 else "ies are"]], [{"text": "Designate home plots (P)", "action": {"action": "select_tool", "tool": TownConstruction.PLOT}}]))

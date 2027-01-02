@@ -19,22 +19,16 @@ static func get_blocks(city: City) -> Array:
 	if not is_shown(city):
 		return []
 	var items: Array = [get_promises(city), get_food(city), get_homes(city), get_winter(city)]
-	var later: PackedStringArray = []
 	if GrowingMenus.is_on(city):
-		# On the first morning food and homes are enough to think of; the rest is named, and joins the list in its time.
+		# On the first morning food and homes are enough to think of; the rest joins the list in its time.
 		if not GrowingMenus.is_open(city, GrowingMenus.CHARTER) and not TownCharter.is_sworn(city):
 			items[0] = {}
-			later.append("promises to choose before summer")
 		if city.construction.day < FIRST_WORD_OF_WINTER and items[3]["tone"] != SP.TONE_ALERT:
-			later.append("winter %s" % items[3]["when"])
 			items[3] = {}
 	items = items.filter(func(item: Dictionary) -> bool: return not item.is_empty())
 	# The nearest first; what is already wrong before what is only coming.
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["rank"]) < int(b["rank"]))
-	var blocks: Array = [{"kind": "heading", "text": "The first year"}, {"kind": "concerns", "items": items}]
-	if not later.is_empty():
-		blocks.append({"kind": "text", "text": "Later: %s." % ", and ".join(later), "muted": true})
-	return blocks
+	return [{"kind": "heading", "text": "The first year"}, {"kind": "concerns", "items": items}]
 
 static func in_days(days: int) -> String:
 	return "today" if days <= 0 else "tomorrow" if days == 1 else "in %d days" % days
@@ -74,7 +68,7 @@ static func get_food(city: City) -> Dictionary:
 	elif FocusedAppeal.get_askable(city).has("food"):
 		buttons.append({"text": "Ask families for food", "action": {"action": "make_appeal", "good": "food"}})
 	buttons.append({"text": "Open land", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}})
-	return {"id": "first_food", "icon": "wheat", "title": "Food", "when": "none left" if stored <= 0 else "lasts %s" % count_days(stored), "line": line, "tone": SP.TONE_ALERT if short or stored < 15 else SP.TONE_CAUTION if stored < 60 or growers == 0 else SP.TONE_GOOD, "rank": 0 if short else stored, "more": more, "buttons": buttons, "columns": 2}
+	return {"id": "first_food", "icon": "wheat", "title": "Food", "when": "none left" if stored <= 0 else "lasts %s" % count_days(stored), "line": line, "tone": SP.TONE_ALERT if short or stored < 15 else SP.TONE_CAUTION if stored < 60 or growers == 0 else SP.TONE_GOOD, "rank": 0 if short else stored, "more": more, "buttons": buttons, "columns": 2}.merged({} if is_inf(coverage) else {"part": coverage})
 
 static func count_unhoused(city: City) -> int:
 	return city.households.filter(func(household: Household) -> bool: return household.housing_status != Household.RESIDENCE_HOUSED).size()
@@ -84,9 +78,9 @@ static func get_homes(city: City) -> Dictionary:
 	var empty: int = city.get_empty_house_building_ids().size()
 	if out == 0:
 		return {}
-	return {"id": "first_homes", "icon": "house", "title": "Homes", "when": "before winter", "line": "%d of %d families housed" % [city.households.size() - out, city.households.size()], "tone": SP.TONE_CAUTION, "rank": 200,
-		"more": ["%s no house of %s own, and %s empty." % ["%d families have" % out if out != 1 else "1 family has", "their" if out != 1 else "its", "no house stands" if empty == 0 else "1 house stands" if empty == 1 else "%d houses stand" % empty], "Families build their own homes on the land set aside for them, once they have timber. You choose that land.", "When the last family is housed, this camp becomes a hamlet."],
-		"buttons": ([{"text": "Put homes first", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}}] if city.influence.priority != CommunityPriority.HOUSING else []) + [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}], "columns": 2}
+	return {"id": "first_homes", "icon": "house", "title": "Homes", "when": "before winter", "line": "%d of %d families housed" % [city.households.size() - out, city.households.size()], "tone": SP.TONE_CAUTION, "rank": 200, "part": 1.0 - float(out) / city.households.size(),
+		"more": ["%s no house of %s own, and %s empty." % ["%d families have" % out if out != 1 else "1 family has", "their" if out != 1 else "its", "no house stands" if empty == 0 else "1 house stands" if empty == 1 else "%d houses stand" % empty], "Each builds its own, on a place you stake for a home; one with none to suit it asks you where." if WhoPlans.is_planned(city) else "Families build their own homes on the land set aside for them, once they have timber. You choose that land.", "When the last family is housed, this camp becomes a hamlet."],
+		"buttons": ([{"text": "Put homes first", "action": {"action": "set_priority", "priority": CommunityPriority.HOUSING}}] if city.influence.priority != CommunityPriority.HOUSING else []) + ([] if WhoPlans.is_planned(city) else [{"text": "Land for homes", "action": {"action": "show_tab", "tab": "planning", "to": "Open land"}}]), "columns": 2}
 
 static func get_winter(city: City) -> Dictionary:
 	var left: int = WINTER_FIRST_DAY - city.get_day_of_year()
@@ -102,7 +96,7 @@ static func get_winter(city: City) -> Dictionary:
 	var buttons: Array = []
 	if not is_inf(part) and part < 1.25 and not FocusedAppeal.is_active(city, "wood") and FocusedAppeal.get_askable(city).has("wood"):
 		buttons.append({"text": "Ask families for wood", "action": {"action": "make_appeal", "good": "wood"}})
-	return {"id": "first_winter", "icon": "snow", "title": "Winter", "when": "it is here" if here else in_days(left), "line": line, "tone": SP.TONE_GOOD if part >= 1.25 else SP.TONE_CAUTION if part >= 0.5 or left > 90 else SP.TONE_ALERT, "rank": 5 if here else left, "more": more, "buttons": buttons}
+	return {"id": "first_winter", "icon": "snow", "title": "Winter", "when": "it is here" if here else in_days(left), "line": line, "tone": SP.TONE_GOOD if part >= 1.25 else SP.TONE_CAUTION if part >= 0.5 or left > 90 else SP.TONE_ALERT, "rank": 5 if here else left, "more": more, "buttons": buttons}.merged({} if is_inf(part) else {"part": part / 1.25})
 
 # The stores in rows: how much there is, what goes in a day, and how long it lasts.
 static func get_stores(city: City) -> Dictionary:
