@@ -3559,6 +3559,10 @@ const BUILDER_PAY: int = 1
 const BUILDER_PAY_KEEPS: float = 10.0
 const BUILDER_DRAWS: float = 3.0
 const BUILDER_DRAWS_MOST: int = 3
+# What stands empty (FounderBuilds.keep_empties): the houses, and the workplaces, that cost nothing, one of each, so that a place
+# can be kept ready for settlers; and the wood a month each one past them takes, or the rain gets in.
+const BUILDER_EMPTY_FREE: int = 1
+const BUILDER_EMPTY_WOOD: int = 2
 const BUILDER_TERMS_DRAW: Dictionary = {"free": 1.6, "share": 1.0, "heavy": 0.5, "buy": 1.0}
 # Marks before building where families plan (GroundMarks): how long one stands, the most at once, the first day; the food
 # that has neighbours raise it and the part of the work left; how many tiles nearer a move must bring it to be worth asking,
@@ -3755,3 +3759,10 @@ const EXPORTS_KNOWN_PART: float = 0.3
 const EXPORTS_MAKER_CRAFT: float = 0.1
 const EXPORTS_TOLD: int = 3
 const EXPORTS_REASONS: int = 2
+
+# --- Ground the player marks out (MarkedLand) ---
+# The fewest tiles of woods anyone notices, how near a building of the town they must be (and for those who work in them, their own
+# workplace), and the days before a family answers the same way again. Judgment, not measured.
+const MARKED_LAND_FEWEST: int = 9
+const MARKED_LAND_REACH: int = 12
+const MARKED_LAND_DAYS: int = 90

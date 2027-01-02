@@ -2,7 +2,7 @@
 
 Owner, 2026-12-31: "I think we actually might need to go back to traditional building as a core mechanic? We can let the families work from them, maybe there's an economic model here we could emulate?" and, to the proposal below, "lets try this, build, test with the various agent game play and see if we get different results, how active a player gets to be, and/or needs to be".
 
-**A trial of the first year, on `feature/founder-builds`, unmerged until the owner has played it.** Built and measured 2026-12-31: four of five marks met, the terms missed (Results, below). If it holds, it replaces "You plan it" (stakes, `BUILD_THE_TOWN.md`) at the founding. "The families plan it" stays as the hands-off choice.
+**The main way to start** (owner, 2027-01-01), in place of "You plan it" (stakes, `BUILD_THE_TOWN.md`). "The families plan it" stays as the hands-off choice. On `feature/know-the-families`, not in `develop` until the owner has played it. Built and measured as a trial 2026-12-31: four of five marks met, the terms missed (Results, below). Its two weak spots, that where you build hardly matters and that building too much costs nothing, are taken up in `FAMILIES_IN_PLAY.md`.
 
 ## In one line
 

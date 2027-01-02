@@ -444,7 +444,7 @@ func sync_town_map_view() -> void:
 		town_map_view.preview_type = build_strip.get_preview_type() if FounderBuilds.is_on(city) or FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
 		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
 		town_map_view.hovered_tile = build_strip.get_corner(city, city_hovered_tile)
-		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, town_map_view.hovered_tile)["is_valid"] == true
+		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and (build_strip.is_marking_land() or FoundingStakes.check(city, build_strip.kind, town_map_view.hovered_tile)["is_valid"] == true)
 	town_map_view.walked_routes = build_strip.get_walked(city, city_hovered_tile, day_runner.is_idle())
 	if day_runner.is_idle():
 		town_map_view.bonds = get_bonds_to_draw(city)
@@ -2462,6 +2462,8 @@ static func describe_block(tiles: int, what: String, is_marked: bool) -> String:
 
 # The block the clearing or tilling tool would mark from its first click to the hovered tile.
 func get_block_preview(city: City) -> Rect2i:
+	if not is_placing_building and build_strip.is_marking_land():
+		return build_strip.get_block(city, city_hovered_tile) if is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) else Rect2i()
 	if not is_placing_building or not is_block_tool(selected_building_type) or block_start_tile.x < 0:
 		return Rect2i()
 	if not is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y):

@@ -207,7 +207,7 @@ static func tell(city: City, id: String) -> Dictionary:
 				"\"Space starts and stops them. They stop by themselves when one of us needs you.\"" if not WhoPlans.is_planned(city) else "\"Space starts and stops them. Whoever needs a place asks you under the map.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [
-				"\"What each of us believes decides our work, what we share, and whether we stay.\""]}
+				"\"Choose one of us. Each of us says what we think of you, who we get on with, and what we would do if you asked.\"" if FamilyFavours.is_on(city) else "\"What each of us believes decides our work, what we share, and whether we stay.\""]}
 		"food":
 			return {"title": "%s has been counting" % get_voice(city, VOICES["food"]), "lines": [
 				"\"Food for %d days. When the town's runs low you can ask us, buy from us or take it, and we will remember which.\"" % food]}

@@ -16,10 +16,13 @@ extends RefCounted
 #   build_bold      as build, and keeps houses and fields standing ready for settlers while the town can feed them
 #   build_bold_month   the same, once a month
 #   build_free, build_heavy, build_buy   as build_bold, on those terms instead of the usual part
+#   build_friends, build_foes   as build, and each family without a house is built one by name (FamilyFavours), beside those it
+#              would get on with, or beside those it would not, on ground it will still take (docs/FAMILIES_IN_PLAY.md)
 # Everything goes through the calls the strip under the map makes.
 
-const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_bold", "build_bold_month", "build_free", "build_heavy", "build_buy"]
+const HOWS: Array[String] = ["families", "deals", "close", "each", "silent", "build", "build_month", "build_season", "build_answers", "build_silent", "build_bold", "build_bold_month", "build_friends", "build_foes", "build_free", "build_heavy", "build_buy"]
 const EVERY: Dictionary = {"build_month": 30, "build_bold_month": 30, "build_season": 90}
+const BESIDE: Dictionary = {"build_friends": 1, "build_foes": -1}
 # What the builder leaves in the store when it isn't answering a pressing want, and the houses it keeps empty for newcomers.
 const WOOD_KEPT: int = 10
 # What a bold builder keeps standing ready for settlers, and the days of food it wants in hand first.
@@ -27,6 +30,7 @@ const READY: int = 3
 const FED_DAYS: float = 20.0
 const BOLD: Array[String] = ["build_bold", "build_bold_month", "build_free", "build_heavy", "build_buy"]
 const NEAREST: float = 3.0
+const SPOTS_TRIED: int = 20
 const FARTHEST: float = 14.0
 # A stake the asker still won't take after this many days is given up for the spot it asked for.
 const INSISTS_DAYS: int = 3
@@ -69,7 +73,9 @@ static func build(city: City, how: String, note: Callable) -> void:
 	for asked: Dictionary in FoundingStakes.get_list(city, "asks").duplicate():
 		if not FoundingStakes.get_list(city, "asks").has(asked):
 			continue
-		if asked["home"]:
+		if asked["home"] and BESIDE.has(how) and house_beside(city, city.get_household_by_id(int(asked["household"])), BESIDE[how]):
+			tell.call("build_house_for")
+		elif asked["home"]:
 			FoundingStakes.agree(city, int(asked["household"]), true)
 			tell.call("build_agree_home")
 		elif FounderBuilds.build_for(city, asked):
@@ -86,6 +92,10 @@ static func build(city: City, how: String, note: Callable) -> void:
 		tell.call("build_pay")
 	if how == "build_answers":
 		return
+	if BESIDE.has(how):
+		for household: Household in city.households:
+			if house_beside(city, household, BESIDE[how]):
+				tell.call("build_house_for")
 	# One place at a time for no one in particular: more would stand empty.
 	if FounderBuilds.get_open(city).filter(func(open: Dictionary) -> bool: return not BuildingTiers.is_tier0(open["type"])).is_empty():
 		var want: String = find_want(city)
@@ -105,6 +115,31 @@ static func build_ahead(city: City, tell: Callable) -> void:
 		tell.call("build_house")
 	if open < FounderBuilds.count_empty_houses(city) and city.construction.can_supply(EconomyBalance.get_build_cost("farm"), {"wood": WOOD_KEPT}) and place(city, "farm"):
 		tell.call("build_farm_ahead")
+
+# A house for this family where most of its neighbours would be to its liking (`side` 1), or fewest (-1), close in by choice.
+static func house_beside(city: City, household: Household, side: int) -> bool:
+	if household == null or not FamilyFavours.can_house(city, household) or not city.construction.can_supply(EconomyBalance.get_build_cost("house"), {"wood": WOOD_KEPT}):
+		return false
+	var sides: Array = NextDoor.get_sides(city, household)
+	var middle: Vector2i = TownLogistics.center_tile(city.logistics.stockpile_tile, TownLogistics.STOCKPILE_SIZE)
+	var spots: Array = []
+	for y in range(middle.y - int(FARTHEST), middle.y + int(FARTHEST) + 1):
+		for x in range(middle.x - int(FARTHEST), middle.x + int(FARTHEST) + 1):
+			var tile: Vector2i = Vector2i(x, y)
+			var far: float = Vector2(tile).distance_to(Vector2(middle))
+			if posmod(y, 3) == 0 or far < NEAREST or far > FARTHEST or FoundingStakes.check(city, FoundingStakes.HOME, tile)["is_valid"] != true:
+				continue
+			var beside: int = 0
+			for one: Array in sides:
+				var off: Vector2i = ((one[0] as Vector2i) - tile).abs()
+				beside += int(one[1]) if maxi(off.x, off.y) <= EconomyBalance.NEXT_DOOR_TILES else 0
+			spots.append([side * beside - 0.1 * far, tile])
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and a[1] < b[1]))
+	var favourite: Dictionary = HomeSites.choose(city, household, FounderBuilds.HOME)
+	for spot: Array in spots.slice(0, SPOTS_TRIED):
+		if FoundingStakes.suits(household, FamilyFavours.judge_ground(city, household, spot[1], favourite)):
+			return FamilyFavours.put_house(city, household, spot[1]) != null
+	return false
 
 # The proper place the town misses most, "" for none: it has none of the kind, or grows less than it eats.
 static func find_want(city: City) -> String:
@@ -181,6 +216,11 @@ static func report(city: City) -> Dictionary:
 		"proper": works.filter(func(b: Building) -> bool: return not b.is_tier0() and b.assigned_workers > 0).size(), "by_hand": works.filter(func(b: Building) -> bool: return b.is_tier0() and b.assigned_workers > 0).size(),
 		"vacant": works.filter(func(b: Building) -> bool: return b.assigned_workers <= 0).size(), "idle": FounderBuilds.get_idle(city).size(), "wood": TownLedger.get_community(city, "wood"), "tools": int(city.resources["tools"]),
 		"store_food": TownLedger.get_community(city, "food"), "trust": snappedf(city.households.reduce(func(sum: float, h: Household) -> float: return sum + float(h.trust), 0.0) / maxi(1, city.households.size()), 0.01)}
+	# Who is close to whom, and at odds with whom; what they gave each other.
+	for feeling: Array in [["close", 1], ["odds", -1]]:
+		built[feeling[0]] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.ties.filter(func(tie: Dictionary) -> bool: return int(tie["disposition"]) * int(feeling[1]) > 0).size(), 0)
+	built["helped"] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.help_given, 0)
+	built["empties_wood"] = FounderBuilds.get_empties_wood(city)
 	return built.merged({"way": snappedf(WhoPlans.get_way(city), 0.01), "sites": founding.get("sites", {}), "asked": founding.get("asked", 0), "struck": Bargains.get_struck(city).map(func(one: Dictionary) -> String: return "%s:%s" % [one["good"], one["says"]]), "deals": city.get_meta("deals_struck", []), "broken": int(city.bargains.has("broken")), "settled": founding.get("settled", []), "poor": (founding.get("grounds", []) as Array).size(),
 		"open": GroundQuarrels.get_open(city).get("kind", ""), "view": view, "beliefs": beliefs, "homes": city.buildings.filter(func(b: Building) -> bool: return b.is_house()).size(),
 		"unhoused": city.households.filter(func(h: Household) -> bool: return h.housing_status != Household.RESIDENCE_HOUSED).size(), "food": int(city.resources["food"]), "people": city.get_total_population()})

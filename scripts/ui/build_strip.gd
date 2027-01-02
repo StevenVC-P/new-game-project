@@ -18,8 +18,8 @@ const PAD: float = 10.0
 const CHIP: float = 20.0
 const COLOR_MET: Color = Color(0.36, 0.52, 0.27)
 const GAP: float = 6.0
-const ICONS: Dictionary = {"house": "house", "farm": "wheat", "woodcutter": "logs", "fisher": "fish", "hunter": "deer", "herder": "sheep", "toolmaker": "hammer", "storehouse": "sack", "well": "well", "meeting_hall": "meeting", "watch_post": "bell", "road": "field"}
-const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd", "toolmaker": "Tools", "storehouse": "Store", "well": "Well", "meeting_hall": "Hall", "watch_post": "Watch", "road": "Road"}
+const ICONS: Dictionary = {"house": "house", "farm": "wheat", "woodcutter": "logs", "fisher": "fish", "hunter": "deer", "herder": "sheep", "toolmaker": "hammer", "storehouse": "sack", "well": "well", "meeting_hall": "meeting", "watch_post": "bell", "road": "field", MarkedLand.TOOL: "axe"}
+const NAMES: Dictionary = {"house": "Home", "farm": "Field", "woodcutter": "Wood", "fisher": "Fish", "hunter": "Hunt", "herder": "Herd", "toolmaker": "Tools", "storehouse": "Store", "well": "Well", "meeting_hall": "Hall", "watch_post": "Watch", "road": "Road", MarkedLand.TOOL: "Land"}
 const GOOD_ICONS: Dictionary = {"wood": "logs", "tools": "hammer", "stone": "stone", "stone_blocks": "stone", "clay": "clay", "bricks": "clay", "iron": "iron", "food": "wheat"}
 # A kind's button: as wide as this where there is room, and without its picture where there is much less.
 const BUTTON: float = 104.0
@@ -55,6 +55,10 @@ var takers: Dictionary = {}
 var wants: Dictionary = {}
 var is_over_terms: bool = false
 var is_choosing_terms: bool = false
+# Marking ground (MarkedLand): choosing what for, and the first corner clicked.
+var is_choosing_land: bool = false
+var land_from: Vector2i = FoundingStakes.NOWHERE
+var land_told: Dictionary = {}
 # What the marks say, worked out once while nothing changes.
 var marks_said: Dictionary = {}
 
@@ -83,12 +87,23 @@ func put_down() -> void:
 	kind = ""
 	meant_for = -1
 	is_choosing_terms = false
+	is_choosing_land = false
+	land_from = FoundingStakes.NOWHERE
+
+func is_marking_land() -> bool:
+	return MarkedLand.KINDS.has(kind)
+
+# The block being marked, from its first corner to the pointer; empty before the first.
+func get_block(city: City, tile: Vector2i) -> Rect2i:
+	if not is_marking_land() or tile.x < 0 or city == null or not is_shown(city):
+		return Rect2i()
+	return city.woodland.block_rect(land_from if land_from.x >= 0 else tile, tile)
 
 func has_point(point: Vector2) -> bool:
 	return rect.has_point(point)
 
 # What the map lights while a kind is held (TownLenses): where the ground is good for it.
-const LENSES: Dictionary = {"farm": TownLenses.SOIL, "woodcutter": TownLenses.WOODS, "hunter": TownLenses.WOODS, "fisher": TownLenses.WATER, "herder": TownLenses.PASTURE, "well": TownLenses.WATER}
+const LENSES: Dictionary = {"farm": TownLenses.SOIL, "woodcutter": TownLenses.WOODS, "hunter": TownLenses.WOODS, "fisher": TownLenses.WATER, "herder": TownLenses.PASTURE, "well": TownLenses.WATER, TownWoodland.CLEAR: TownLenses.WOODS, TownWoodland.PROTECT: TownLenses.WOODS, TownFarmland.TILL: TownLenses.SOIL}
 
 func get_lens() -> String:
 	return str(LENSES.get(kind, ""))
@@ -101,7 +116,7 @@ func get_preview_type() -> String:
 
 # Where what is in hand would stand: a building the player places is held by its middle.
 func get_corner(city: City, tile: Vector2i) -> Vector2i:
-	return tile if tile.x < 0 or kind == "" or not FounderBuilds.is_on(city) else tile - (city.construction.get_size(kind) - Vector2i.ONE) / 2
+	return tile if tile.x < 0 or kind == "" or is_marking_land() or not FounderBuilds.is_on(city) else tile - (city.construction.get_size(kind) - Vector2i.ONE) / 2
 
 # A click on the strip. True when it was the strip's.
 func click(city: City, point: Vector2) -> bool:
@@ -112,7 +127,15 @@ func click(city: City, point: Vector2) -> bool:
 			if str(option.get("kind", "")) == FounderBuilds.ROAD:
 				kind = ""
 				wants_road = true
+			elif str(option.get("kind", "")) == MarkedLand.TOOL:
+				var opens: bool = not is_choosing_land and not is_marking_land()
+				put_down()
+				is_choosing_land = opens
+				note = {}
 			elif option.has("kind"):
+				is_choosing_land = false
+				land_from = FoundingStakes.NOWHERE
+				note = {}
 				# Picked again it stays in hand where the player builds: blind players clicked twice, and then built nothing.
 				kind = "" if kind == option["kind"] and not is_building else str(option["kind"])
 				meant_for = -1
@@ -132,6 +155,8 @@ func click(city: City, point: Vector2) -> bool:
 
 # A click on the map. True when it staked or pulled something up.
 func click_map(city: City, pointed: Vector2i) -> bool:
+	if is_marking_land():
+		return click_land(city, pointed)
 	var tile: Vector2i = get_corner(city, pointed)
 	# With a building in hand a second click on what was just placed would call it off.
 	if FounderBuilds.is_on(city) and kind == "":
@@ -177,6 +202,33 @@ func click_map(city: City, pointed: Vector2i) -> bool:
 			kind = ""
 	return true
 
+# Two corners make a block. It stays in hand afterwards: a wood is seldom one square.
+func click_land(city: City, pointed: Vector2i) -> bool:
+	if pointed.x < 0:
+		return false
+	if land_from.x < 0:
+		land_from = pointed
+		note = {}
+		return true
+	var from: Vector2i = land_from
+	land_from = FoundingStakes.NOWHERE
+	var said: Dictionary = MarkedLand.mark(city, kind, from, pointed)
+	land_told = {}
+	var title: String = "Nothing to mark" if int(said["tiles"]) == 0 else "Marks taken off" if said["lifts"] else {TownWoodland.CLEAR: "To be cleared", TownWoodland.PROTECT: "Kept standing", TownFarmland.TILL: "To be tilled"}[kind]
+	note = {"title": title, "text": MarkedLand.describe(city, kind, from, pointed, said), "bad": int(said["tiles"]) == 0, "until": Time.get_ticks_msec() + NOTE_MSEC}
+	return true
+
+# What the block drawn so far would do, and who would be glad or mind, before the second corner is clicked.
+func speak_land(city: City, tile: Vector2i) -> Dictionary:
+	var title: String = MarkedLand.NAMES[kind]
+	if land_from.x < 0 or tile.x < 0:
+		return {"title": title, "text": "%s %s" % ["Click one corner." if land_from.x < 0 else "Click the far corner.", MarkedLand.DOES[kind]]}
+	var key: Array = [city.get_instance_id(), city.construction.day, kind, land_from, tile, city.woodland.protected.size(), city.woodland.marked.size(), city.farmland.marked.size()]
+	if land_told.get("key", []) != key:
+		var said: Dictionary = MarkedLand.judge(city, kind, land_from, tile)
+		land_told = {"key": key, "text": MarkedLand.describe(city, kind, land_from, tile, said), "bad": int(said["tiles"]) == 0, "minds": not (said["minds"] as Array).is_empty()}
+	return {"title": title, "text": land_told["text"], "bad": land_told["bad"]}
+
 func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Vector2, is_at_rest: bool = true) -> void:
 	options.clear()
 	rect = Rect2()
@@ -188,6 +240,9 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 	var kinds: Array[String] = FoundingStakes.get_kinds(city)
 	if is_building:
 		kinds.append(FounderBuilds.ROAD)
+		# Once something stands: a first morning has enough to choose from.
+		if MarkedLand.is_on(city) and FoundingStakes.has_begun(city):
+			kinds.append(MarkedLand.TOOL)
 	var tall: float = get_height(city)
 	var wide: float = minf(maxf(WIDTH, kinds.size() * (BUTTON + GAP) + PAD * 2.0), area.size.x - 24.0)
 	rect = Rect2(roundf(area.position.x + (area.size.x - wide) * 0.5), area.end.y - tall - 10.0, wide, tall)
@@ -211,7 +266,7 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 		options.append({"rect": box, "kind": kinds[i]})
 		var need: Dictionary = advice.get("needs", {}).get(kinds[i], {})
 		var is_lacking: bool = str(need.get("state", "")) == BuildAdvice.LACKING
-		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i], "size": 14, "tight": true, "mouse": mouse, "bar": {"part": need["part"], "color": VisualStyle.COLOR_WARNING if is_lacking else COLOR_MET} if float(need.get("part", BuildAdvice.NO_PART)) >= 0.0 else {}})
+		UiKit.draw_button(canvas, box, str(NAMES.get(kinds[i], BuildingTiers.get_display_name(kinds[i]))), UiKit.CHOICE, {"icon": ICONS.get(kinds[i], "") if each >= BUTTON_WITH_ICON else "", "chosen": kind == kinds[i] or (kinds[i] == MarkedLand.TOOL and (is_choosing_land or is_marking_land())), "size": 14, "tight": true, "mouse": mouse, "bar": {"part": need["part"], "color": VisualStyle.COLOR_WARNING if is_lacking else COLOR_MET} if float(need.get("part", BuildAdvice.NO_PART)) >= 0.0 else {}})
 		# Only what the town lacks most stands out: a new town lacks nearly everything, and six buttons marked say nothing.
 		if kinds[i] == str(advice.get("most", {}).get("kind", "")) and kind != kinds[i]:
 			canvas.draw_rect(box.grow(-1.0), VisualStyle.COLOR_WARNING, false, 2.0)
@@ -220,7 +275,7 @@ func draw(canvas: CanvasItem, area: Rect2, city: City, tile: Vector2i, mouse: Ve
 			draw_count(canvas, box, int(need["count"]))
 	for option: Dictionary in options:
 		if option["rect"].has_point(mouse) and option.has("kind") and not option.has("text") and (is_at_rest or advice.get("told", {}).has(option["kind"])):
-			UiKit.draw_note(canvas, UiKit.capital(FoundingStakes.name_kind(option["kind"])), tell_kind(city, option["kind"]), mouse, Rect2(area.position, Vector2(area.size.x, rect.position.y - area.position.y)))
+			UiKit.draw_note(canvas, "Mark out land" if option["kind"] == MarkedLand.TOOL else UiKit.capital(FoundingStakes.name_kind(option["kind"])), tell_kind(city, option["kind"]), mouse, Rect2(area.position, Vector2(area.size.x, rect.position.y - area.position.y)))
 
 # How many more are wanted, on the corner of a button.
 func draw_count(canvas: CanvasItem, box: Rect2, count: int) -> void:
@@ -254,6 +309,8 @@ func keep_advice(city: City) -> void:
 		advice["needs"][each] = BuildAdvice.read(city, each)
 
 func tell_kind(city: City, which: String) -> String:
+	if which == MarkedLand.TOOL:
+		return "Woods to clear, woods nobody may fell, and ground to till."
 	if not advice["told"].has(which):
 		advice["told"][which] = BuildAdvice.tell(city, which)
 	return advice["told"][which]
@@ -314,6 +371,10 @@ func get_walked(city: City, tile: Vector2i, is_at_rest: bool) -> Array:
 # Where the player builds: the terms under the pointer, the site under it, what is in hand and who would take it, who asks,
 # and with none of these what the town is short of.
 func speak_building(city: City, tile: Vector2i) -> Dictionary:
+	if is_marking_land():
+		return speak_land(city, tile)
+	if is_choosing_land:
+		return {"title": "Mark out land for what?", "text": "Families have their own views on the woods.", "buttons": MarkedLand.KINDS.map(func(each: String) -> Dictionary: return {"text": MarkedLand.NAMES[each], "kind": each})}
 	if is_choosing_terms:
 		return {"title": "On what terms?", "text": FounderBuilds.compare_terms(city), "buttons": FounderBuilds.OFFERED.map(func(each: String) -> Dictionary: return {"text": FounderBuilds.TERMS_NAMES[each], "do": "terms", "terms": each, "chosen": each == FounderBuilds.get_terms(city)})}
 	if is_over_terms:

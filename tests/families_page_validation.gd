@@ -192,8 +192,12 @@ func test_ways_to_the_map(main: Node2D, city: City) -> void:
 
 func test_actions(main: Node2D, city: City) -> void:
 	var family: Household = city.households[0]
+	var date: int = city.day_of_year
+	city.day_of_year = 150
+	_check(_find_button(city, family, "Give firewood").is_empty(), "in summer no firewood is offered, since nobody needs any")
+	city.day_of_year = 330
 	var give: Dictionary = _find_button(city, family, "Give firewood")
-	_check(not give.is_empty(), "a family can be given firewood")
+	_check(not give.is_empty(), "in winter a family can be given firewood")
 	var wood: int = TownLedger.get_community(city, "wood")
 	_check(int(str(give["text"])) <= wood or str(give["text"]) == "Give firewood (0)", "the button never offers more than the store has: %s of %d" % [give["text"], wood])
 	city.resources["wood"] = 0
@@ -206,6 +210,7 @@ func test_actions(main: Node2D, city: City) -> void:
 		main.apply_city_action(give["action"])
 		_check(TownLedger.get_share(family, "wood") - share == int(str(give["text"]).get_slice("(", 1)), "it gives what it says")
 		_check(SidebarAnswerNote.describe(city, give["action"], "").contains(city.get_household_label(family.id)), "and the panel says who has it")
+	city.day_of_year = date
 
 # What a family's work is said to be is what the work makes.
 func test_work_is_told_as_it_is(city: City) -> void:

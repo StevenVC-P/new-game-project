@@ -58,6 +58,9 @@ const WHYS: Dictionary = {
 	"decisions keep changing": "You keep changing what you decide",
 	"shared work finished": "The town finished a work together",
 	"poor ground": "It was given poor ground",
+	"what it may do abroad": "How you answered its venture abroad",
+	"who plans the town": "Who plans the town",
+	"the woods": "What you had done with the woods",
 }
 
 # --- Its friends are glad, and its rivals mind ------------------------------------------------------------------------

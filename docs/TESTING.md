@@ -276,10 +276,14 @@ python tests/sim/summarize_play.py --div=test-logs/div/FLP1 --att=<dir> --year=5
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/build_advice_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/ground_quarrels_validation.gd
 # The player builds the town (docs/FOUNDER_BUILDS.md). Its stand-ins: tests/sim/campaign.gd --planner=build, build_month, build_season,
-# build_answers, build_silent, build_bold, and build_free, build_heavy or build_buy for the terms
+# build_answers, build_silent, build_bold, and build_free, build_heavy or build_buy for the terms; build_friends and build_foes house
+# each family beside those it gets on with best, or worst (docs/FAMILIES_IN_PLAY.md)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/founder_builds_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/bargains_validation.gd
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/families_page_validation.gd
+# Knowing a family and moving it: trust with its reasons, asks, honours, a house by name, neighbours, empty workplaces' keep. Pictures of
+# a family's page, the map's lines and the strip: tests/visual/family_page_capture.gd (-Windowed; <out_dir> region=Tarrow_Plain days=6,400,720)
+& (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/family_favours_validation.gd
 # What someone playing by pictures alone is asked about the screen, and how it is marked (docs/SCREEN_QUESTIONS.md)
 & (Get-Content .godot-exe).Trim() --headless --path . --script res://tests/screen_quiz_validation.gd
 # Every page of the town panel, new and grown, and the evening before: tests/visual/menus_capture.gd

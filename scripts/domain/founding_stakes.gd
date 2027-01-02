@@ -586,6 +586,8 @@ static func describe_ground(city: City, kind: String, tile: Vector2i, favourites
 		return land + (", but far from the stores." if is_far else ", close to the stores.")
 	var glad: Array[String] = []
 	var against: Array[String] = []
+	var gladdest: Household = null
+	var least: float = INF
 	for household: Household in city.households:
 		if household.housing_status == Household.RESIDENCE_HOUSED or city.construction.get_home_project_for(household.id) != null:
 			continue
@@ -597,12 +599,21 @@ static func describe_ground(city: City, kind: String, tile: Vector2i, favourites
 			continue
 		var name: String = city.get_household_label(household.id)
 		if FamilyInitiative.sum(favourite["terms"]) - FamilyInitiative.sum(terms) < EconomyBalance.STAKE_POOR * get_patience(household):
-			glad.append(name)
+			var loss: float = FamilyInitiative.sum(favourite["terms"]) - FamilyInitiative.sum(terms)
+			if loss < least:
+				least = loss
+				gladdest = household
+				glad.push_front(name)
+			else:
+				glad.append(name)
 		else:
 			against.append("%s: %s" % [name, find_worst(favourite["terms"], terms)])
 	var parts: Array[String] = []
 	if not glad.is_empty():
 		parts.append("%s would live here gladly." % (glad[0] if glad.size() == 1 else "%s and %s" % [glad[0], glad[1]] if glad.size() == 2 else "%s and %d others" % [glad[0], glad.size() - 1]))
+		# The first of them is the one it would go to (FounderBuilds.find_resident).
+		if FounderBuilds.is_on(city) and NextDoor.describe(city, gladdest, tile) != "":
+			parts.append(NextDoor.describe(city, gladdest, tile))
 	# What stands against a place matters where no one wants it.
 	elif not against.is_empty():
 		parts.append(against[0] + ".")

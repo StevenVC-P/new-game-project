@@ -18,7 +18,8 @@ Start with the first table. If two docs disagree, the higher table wins; within 
 | [BACKLOG.md](BACKLOG.md) | Every known fault, gap, missing measure and unbuilt idea; where a long session takes its work |
 | [CITIES_DIRECTION.md](CITIES_DIRECTION.md) | Who builds and who decides |
 | [BARGAINS.md](BARGAINS.md) | What families want for doing what you ask, and the spots they mark and explain before they build |
-| [FOUNDER_BUILDS.md](FOUNDER_BUILDS.md) | A trial, unmerged: the player builds workplaces and houses, families take them up on the terms offered. Rules, results, blind plays |
+| [FOUNDER_BUILDS.md](FOUNDER_BUILDS.md) | The player builds workplaces and houses, families take them up on the terms offered. The main way to start since 2027-01-01, on `feature/know-the-families` until the owner has played it. Rules, results, blind plays |
+| [FAMILIES_IN_PLAY.md](FAMILIES_IN_PLAY.md) | Knowing a family and moving it: what other games do and what players said, a family's page, asking, honours, a house by name, neighbours |
 | [BUILD_THE_TOWN.md](BUILD_THE_TOWN.md) | Who plans the town, chosen at the founding: what each way does to its culture, and the quarrels it brings |
 | [FAMILIES_LEAD_PLAY.md](FAMILIES_LEAD_PLAY.md) | The rhythm of play: petitions, councils, policies |
 | [household_simulation_philosophy.md](household_simulation_philosophy.md) | Why families, not workers |

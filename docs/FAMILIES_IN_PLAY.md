@@ -59,29 +59,40 @@ Recommended, for the owner to overturn after playing. Assigning families outrigh
 
 **On a family's page, in this order:**
 
-1. **What they think of you:** a bar from distrust to trust, and the last things that moved it.
+1. **Who they are, and what they think of you:** their firmest beliefs and marked temper in a word each, then a bar from distrust to trust and what moved it most this year.
 2. **Close to / at odds with:** up to four families by face, with what happened between them; one click goes to them. On the map, lines run from their home to those homes.
 3. **Ask them:** each kind of work the town can use, with this family's answer standing there before you press: *gladly*, *for 12 food*, *no: it holds the woods sacred*. The same rules and prices as `BARGAINS.md`, begun from the family.
 4. **Honour them:** one family a season, for what it has done most of. Before you press: who would call it deserved, and who would mind and why.
-5. **Build them a house** (where you build): the ground under the pointer is judged by *that* family, whom it would live beside included.
+5. **Give them their workplace,** once they have come to hope for it (below).
+6. **Build them a house** (where you build): the ground under the pointer is judged by *that* family, whom it would live beside included.
 
 **Everyone notices.** A bargain struck with one family, a house built for it or its workplace given to it warms its friends to you and cools those at odds with it, by a little. The page names them first. (Goods given and honours are judged by every neighbour already.)
 
 **Who lives next door comes to matter.** Nothing between two families came of living side by side, which is much of why it hardly mattered where a house went. Now each season a family draws one step closer to, or away from, its nearest three neighbours, by how far their beliefs agree. It stops short of a feud or the closest friendship: those need something to happen. Hold a house over the ground and it says whom its family would get on with there. What friends and rivals then do (help with building, food in a shortage, quarrels) was in the game already.
+
+**You mark out land from the strip under the map** (where you build): woods to clear, woods nobody may fell, ground to till. Two clicks make a block. The tools existed, on a page that opens only as the town grows. What is new is that families answer: one that holds the land holy or hunts there is glad to see woods kept, one that fells there or takes what the land gives minds, and the other way round for clearing. The strip names them before the second click. Nine tiles or more near the town, and each family once a season either way, so it can't be farmed for goodwill.
 
 **A new hope: a workplace of its own.** A family that prizes its own holdings, working a place the town owns, comes to want it. Give it up and you lose the town's part of what is made there; hold it and the wish goes unmet.
 
 ## The design questions (`design-brief`)
 
 1. **Deepens** trust, ties, bargains, honours and where a house stands, which exist. **Goes:** the folded "Among neighbours" lines shown above; the trial's wordy strip.
-2. **Given up:** goods, one honour a season, the town's part of a workplace, and the goodwill of whoever is at odds with the family helped. Where nobody has a rival yet, the cost is only the goods.
+2. **Given up:** goods, timber left standing or a hunting ground felled, one honour a season, the town's part of a workplace, and the goodwill of whoever is at odds with the family helped. Where nobody has a rival yet, the cost is only the goods.
 3. **Met** on the first day a family is opened; honours wait for the first hamlet, when there is something to honour.
 4. **Can't know:** how far a friendship or a grudge will go later. Every cost is on the button.
 5. **Says is good:** knowing people before helping them. It doesn't say whom to help.
 6. **Look for in play:** *did you ever not help a family because of who would mind?* If never, the noticing is too weak or too hidden, and should be strengthened or cut.
 
+## What the measure has to show
+
+Written before running, 2027-01-02. Twelve fresh worlds (599 to 610), two years each, a scripted builder who looks at the town once a week, the same worlds on both sides.
+
+1. **Neighbours do no harm:** with the new rules and without, people at the end of year two within 10% of each other, and hungry days no more than 1 in 100 higher.
+2. **Where a house goes matters:** a builder who houses families beside those they'd get on with ends year two with at least a quarter fewer ties gone sour than one who houses them beside those they wouldn't, and with trust at least 0.2 higher (of a scale from -3 to 3).
+3. **Building too much costs something:** a bold builder, who keeps three houses and fields ready, ends year two with fewer people or less wood than without the upkeep, and no more hunger.
+
 ## Not done
 
-- **Year two is still too easy where you build** (`FOUNDER_BUILDS.md`, Results). It needs its own measure.
+- **Year two where you build** (`FOUNDER_BUILDS.md`, Results). One answer is in: past one house and one workplace kept ready, what stands empty costs 2 wood a month each, and unpaid, settlers come for one place at most. The large store of food nobody needs is untouched.
 - Wants drawn from a family's history, such as living beside kin or marrying into a house.
 - None of the new numbers has been measured over many worlds; they are judgment.

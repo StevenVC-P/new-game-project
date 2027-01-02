@@ -36,6 +36,10 @@ const QUESTIONS: Array[Dictionary] = [
 	{"id": "family_size", "looks": 3, "form": NUMBER, "ask": "How many people are there in the family of {family}?"},
 	{"id": "family_home", "looks": 3, "form": WORD, "ask": "What does the family of {family} live in: a house, a hut, a tent, or nothing at all?"},
 	{"id": "family_work", "looks": 3, "form": YES_NO, "ask": "Does the family of {family} have a workplace of its own?"},
+	{"id": "family_friend", "looks": 3, "form": NAME, "ask": "Name a family that the family of {family} is close to."},
+	{"id": "family_rival", "looks": 3, "form": NAME, "ask": "Name a family that the family of {family} is at odds with."},
+	{"id": "family_belief", "looks": 3, "form": WORD, "ask": "Name one thing the family of {family} holds dear."},
+	{"id": "family_trust", "looks": 3, "form": WORD, "ask": "What does the family of {family} think of you?"},
 ]
 
 const UNKNOWN: String = "unknown"
@@ -108,6 +112,16 @@ static func get_truth(id: String, saved: Dictionary, family: int = -1) -> Dictio
 			return {} if household == null else {"is": get_home(city, household)}
 		"family_work":
 			return {} if household == null else {"is": yes(FamilyInitiative.get_holding(city, household) != null)}
+		"family_friend", "family_rival":
+			if household == null or not FamilyFavours.is_on(city):
+				return {}
+			var tied: Array = FamilyBonds.get_bonds(city, household).filter(func(bond: Dictionary) -> bool: return bond["good"] == (id == "family_friend")).map(func(bond: Dictionary) -> String: return city.get_household_label(int(bond["household"])))
+			return {} if tied.is_empty() else {"is": tied[0], "also": tied.slice(1)}
+		"family_belief":
+			var dear: Array = FamilyBonds.get_ways_block(household)["items"].map(func(item: Dictionary) -> String: return str(item["text"]).to_lower()) if household != null and FamilyFavours.is_on(city) else []
+			return {} if dear.is_empty() else {"is": dear[0], "also": dear.slice(1)}
+		"family_trust":
+			return {} if household == null or not FamilyFavours.is_on(city) else {"is": str(FamilyBonds.get_regard_block(city, household)["word"]).to_lower()}
 	return {}
 
 static func yes(so: bool) -> String:

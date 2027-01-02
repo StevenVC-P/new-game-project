@@ -38,6 +38,8 @@ const CITY: Array[String] = [
 	"perils",
 	# The kinds of wood and stone in its store (LocalMaterials).
 	"hardwood_share", "quarried_stone",
+	# When a family was last honoured, and how each answered the marking of the woods (FamilyFavours, MarkedLand).
+	"favours",
 ]
 # Construction projects' fields (C2a commissions).
 const PROJECT: Array[String] = ["commission_id", "site_note", "wood_kind", "stone_kind"]
@@ -47,7 +49,9 @@ const HOUSEHOLD: Array[String] = ["spun_cloth", "water_share", "water_short_days
 	# Where a family came from (TownOrigins).
 	"came_from",
 	# Its last decisions, told on its page (FamilyInitiative.note).
-	"decision_log"]
+	"decision_log",
+	# What moved its trust, and why (FamilyFavours).
+	"trust_log"]
 # The battles trial (TownBattle), on the town's defense.
 const DEFENSE: Array[String] = ["battles", "battle_reports", "wounded", "killed", "drill", "musters", "mustered_household_ids", "drilling_household_ids", "pays", "raid_kind", "tribute_day", "tradition", "camp", "march", "quiet_until", "front"]
 
