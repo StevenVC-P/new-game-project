@@ -111,7 +111,12 @@ A scripted builder looks at the town once a week for two years; twelve worlds a 
 
 So a family sent for now takes the empty house whose neighbours suit it best, its card says who they would be, and it holds them to the player's credit as the founders do.
 
-**Fourth run, worlds 635 to 646.** Beside friends against beside foes again, both builders now sending for families too. The same two marks, written before running: ten more good neighbours a town, and trust 0.2 higher.
+**Fourth run, 2027-01-02, worlds 635 to 646.** Beside friends against beside foes again, both builders now sending for families too. The same two marks, written before running.
+
+1. *The two builders really differ:* **met**, 20 more good neighbours a town.
+2. *Trust 0.2 higher beside friends:* **missed**. 1.52 against 1.58, no difference. The 0.19 of the third run was probably chance.
+
+What did differ: ties gone sour, 8.5 a town against 17.5, fewer beside friends in 11 worlds of 12. People, food and hunger came out alike. So where a house goes now decides **who quarrels with whom**, not how the town as a whole regards the player. Each family's page still shows when its neighbours moved its trust; over a town that is too little to see.
 
 ## Not done
 
