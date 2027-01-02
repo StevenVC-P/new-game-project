@@ -123,7 +123,7 @@ What the interface would show if the simulation recorded it:
 
 ## Remaining Work
 
-- **Fewer words** (Signs Before Words): the status rows after the first year, the small print under cards on the Community and Trade pages, and a family's own page.
+- **Fewer words** (Signs Before Words): `docs/BACKLOG.md`, G19.
 
 1. Owner playtest of the layout and wording, especially Needs attention's choices and the Families page's length.
 2. Hover tooltips inside the sidebar (status rows explaining their figures without opening Stores and figures).
