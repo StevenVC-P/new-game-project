@@ -417,6 +417,18 @@ func on_town_map_clicked(mouse_pos: Vector2, shift_pressed: bool) -> void:
 func get_town_shown() -> City:
 	return cities[selected_city_index] if current_view == VIEW_CITY and selected_city_index >= 0 and selected_city_index < cities.size() else null
 
+# The ties of the family whose page is open, or of the one a house is held for with those it would live beside.
+func get_bonds_to_draw(city: City) -> Array:
+	if not FamilyFavours.is_on(city):
+		return []
+	var resident: Household = build_strip.get_meant_for(city)
+	if resident != null:
+		return FamilyBonds.get_beside_lines(city, resident, build_strip.get_corner(city, city_hovered_tile)) if city_hovered_tile.x >= 0 else []
+	if town_sidebar == null or not town_sidebar.visible or town_sidebar.tab != TownSidebar.TAB_FAMILIES:
+		return []
+	var opened: Household = city.get_household_by_id(town_sidebar.focused_household_id)
+	return FamilyBonds.get_lines(city, opened) if opened != null else []
+
 # Keeps the town map's overlays in step with the town view's state.
 func sync_town_map_view() -> void:
 	if town_map_view == null or selected_city_index < 0 or selected_city_index >= cities.size():
@@ -434,6 +446,8 @@ func sync_town_map_view() -> void:
 		town_map_view.hovered_tile = build_strip.get_corner(city, city_hovered_tile)
 		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, town_map_view.hovered_tile)["is_valid"] == true
 	town_map_view.walked_routes = build_strip.get_walked(city, city_hovered_tile, day_runner.is_idle())
+	if day_runner.is_idle():
+		town_map_view.bonds = get_bonds_to_draw(city)
 	town_map_view.legend_lift = build_strip.get_height(city) + 10.0 if build_strip.is_shown(city) or build_strip.is_listening(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
 	town_map_view.road_preview = get_road_preview(city)
@@ -1975,6 +1989,13 @@ func apply_city_action(option_data: Dictionary) -> void:
 		WhoPlans.act(city, option_data)
 	elif action == Bargains.ACTION:
 		Bargains.act(city, option_data)
+	elif action == FamilyFavours.ACTION:
+		FamilyFavours.act(city, option_data)
+	elif action == "house_for":
+		# The house is in the player's hand, for the map.
+		var housed: Household = city.get_household_by_id(int(option_data["household"]))
+		if housed != null:
+			build_strip.hold_house_for(city, housed)
 	elif action == GroundQuarrels.ACTION:
 		GroundQuarrels.act(city, option_data)
 	elif action == "settlers_chest":

@@ -3496,6 +3496,33 @@ const BARGAIN_WEIGHT: float = 20.0
 const BARGAIN_KEPT_TRUST: float = 0.25
 const BARGAIN_BROKEN_TRUST: float = 1.5
 const BARGAIN_BROKEN_TRUST_OTHERS: float = 0.2
+# What is done for one family (FamilyFavours, docs/FAMILIES_IN_PLAY.md): how long, how many and how small the causes of its
+# trust are kept and shown; the feeling from which a family is glad of a favour to another, or minds it, and the trust that
+# moves; days between honours; trust for a house or a workplace given; and how long a family works a place of the town's
+# before it wants it for its own, the beliefs that make it want to, and how strongly held in all. Judgment, not measured.
+const TRUST_LOG_DAYS: int = 360
+const TRUST_LOG_KEPT: int = 10
+const TRUST_LOG_SHOWN: float = 0.1
+const FAVOUR_FRIEND_AT: int = 2
+const FAVOUR_RIVAL_AT: int = 2
+const FAVOUR_GLAD: float = 0.2
+const FAVOUR_MINDED: float = 0.3
+const HONOUR_EVERY_DAYS: int = 90
+const FAVOUR_HOUSE_TRUST: float = 0.5
+const FAVOUR_PLACE_TRUST: float = 1.0
+const OWN_PLACE_DAYS: int = 180
+const OWN_PLACE_VALUES: Array[String] = ["private_holdings", "landholding", "self_reliant", "acquisitive"]
+const OWN_PLACE_PRIZED: int = 2
+# Who lives beside whom (NextDoor): how near, in tiles, and how many of the nearest count; how far two families' ways must
+# agree, or not, to matter (likeness runs from -1 to 1), and what a clash of firm beliefs takes from it; the months between
+# steps, and how far living side by side alone takes a tie; and what a neighbour weighs in the choice of ground, in tiles.
+const NEXT_DOOR_TILES: int = 4
+const NEXT_DOOR_MOST: int = 3
+const NEXT_DOOR_AGREE: float = 0.6
+const NEXT_DOOR_CLASH: float = 0.5
+const NEXT_DOOR_MONTHS: int = 3
+const NEXT_DOOR_CLOSEST: int = 2
+const NEXT_DOOR_SITE: float = 1.5
 # The player builds (FounderBuilds, docs/FOUNDER_BUILDS.md): what a proper place is worth to a family over hand work, and how much more
 # where it does the same work by hand already; how much of
 # its first wish it gives up for one that stands ready; what a tile of walk weighs; how it takes each of the terms, and which

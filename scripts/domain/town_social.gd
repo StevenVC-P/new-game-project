@@ -979,42 +979,11 @@ func recognize(target: Household, category: String = RECOGNITION_SERVICE) -> voi
 # prizes this kind of work wants to match it; undeserved, it trusts the gathering less, and may
 # resent the honoured family.
 func judge_recognition(observer: Household, target: Household, category: String, middle: float, prosperous: bool, serves: bool, text: String) -> Dictionary:
-	var terms: Array = []
-	var s: Callable = func(value_id: String) -> int: return HouseholdCharacter.get_strength(observer, value_id)
-	var merit: float = get_merit(target, category)
-	var deserved: bool = merit >= maxf(1.0, middle)
-	FamilyInitiative.add(terms, 1.0 if deserved else -1.0, "they did much of it" if deserved else "they did little to earn it")
-	if not deserved and s.call("egalitarian") > 0:
-		FamilyInitiative.add(terms, -0.25 * s.call("egalitarian"), "honour should follow what families do")
-	# What a household prizes, honoured where it was earned, pleases it; honoured where it was not,
-	# it is cheapened.
-	var esteem: float = get_esteem(observer, category)
-	if deserved and absf(esteem) >= 0.5:
-		FamilyInitiative.add(terms, 0.5 * esteem, ("it prizes " if esteem > 0.0 else "it thinks little of ") + str(RECOGNITION_NAMES[category]))
-	elif not deserved and esteem >= 0.5:
-		FamilyInitiative.add(terms, -0.25 * esteem, "an unearned honour cheapens " + str(RECOGNITION_NAMES[category]))
-	if target.recognized + get_grants_held(target) > 2:
-		FamilyInitiative.add(terms, -1.5, "the same family is favoured again and again")
-	var prized: String = get_prized(observer)
-	var overlooked: float = get_merit(observer, prized) - (merit if prized == category else 1.0)
-	if overlooked >= 2.0:
-		FamilyInitiative.add(terms, -1.0 - 0.25 * maxi(0, HouseholdCharacter.get_axis(observer, HouseholdCharacter.AMBITION)), "its own %s went unrecognised" % RECOGNITION_NAMES[prized])
-	if category == RECOGNITION_ACHIEVEMENT and prosperous:
-		var levelling: float = s.call("egalitarian") + 0.5 * s.call("communal_labor") + 0.5 * s.call("sharing")
-		if levelling >= 1.0:
-			FamilyInitiative.add(terms, -minf(1.5, 0.5 * levelling), "they were already prosperous")
-	if category in [RECOGNITION_ACHIEVEMENT, RECOGNITION_CRAFT] and get_esteem(observer, RECOGNITION_SERVICE) >= 1.0:
-		FamilyInitiative.add(terms, 0.5 if serves else -0.75, "their work serves the town" if serves else "their success serves only themselves")
-	if deserved and s.call("hierarchical") > 0:
-		FamilyInitiative.add(terms, 0.25 * s.call("hierarchical"), "honour belongs to the accomplished")
-	if s.call("egalitarian") > 0 and target.standing >= VOICE_STANDING:
-		FamilyInitiative.add(terms, -0.25 * s.call("egalitarian"), "honours pile on the already regarded")
-	if HouseholdMemory.is_kin(observer, target):
-		FamilyInitiative.add(terms, 0.5, "they are kin")
-	var disposition: int = HouseholdMemory.get_disposition(observer, target.id) - (HouseholdMemory.KIN_START_DISPOSITION if HouseholdMemory.is_kin(observer, target) else 0)
-	if disposition != 0:
-		FamilyInitiative.add(terms, 0.3 * disposition, "they are on good terms" if disposition > 0 else "they are on bad terms")
-	var score: float = FamilyInitiative.sum(terms)
+	var weighed: Dictionary = weigh_recognition(observer, target, category, middle, prosperous, serves)
+	var terms: Array = weighed["terms"]
+	var esteem: float = weighed["esteem"]
+	var overlooked: float = weighed["overlooked"]
+	var score: float = weighed["score"]
 	var label: String = city.get_household_label(target.id)
 	if score >= HONOUR_FAIR_AT:
 		adjust_trust(observer, 0.25, "deserved recognition")
@@ -1037,6 +1006,46 @@ func judge_recognition(observer: Household, target: Household, category: String,
 	var verdict: String = "deserved" if score >= HONOUR_FAIR_AT else "undeserved" if score <= HONOUR_UNFAIR_AT else "indifferent"
 	var why: Array[String] = FamilyInitiative.get_reasons(terms, score >= 0.0, 1)
 	return {"score": score, "terms": terms, "reading": verdict + (": " + why[0] if verdict != "indifferent" and not why.is_empty() else "")}
+
+# How it would judge it, with nothing following: {"score", "terms", "esteem", "overlooked"}. `more`: 1 for an honour not given
+# yet (FamilyFavours.weigh_honour), which will stand with the family's others and raise its standing.
+func weigh_recognition(observer: Household, target: Household, category: String, middle: float, prosperous: bool, serves: bool, more: int = 0) -> Dictionary:
+	var terms: Array = []
+	var s: Callable = func(value_id: String) -> int: return HouseholdCharacter.get_strength(observer, value_id)
+	var merit: float = get_merit(target, category)
+	var deserved: bool = merit >= maxf(1.0, middle)
+	FamilyInitiative.add(terms, 1.0 if deserved else -1.0, "they did much of it" if deserved else "they did little to earn it")
+	if not deserved and s.call("egalitarian") > 0:
+		FamilyInitiative.add(terms, -0.25 * s.call("egalitarian"), "honour should follow what families do")
+	# What a household prizes, honoured where it was earned, pleases it; honoured where it was not,
+	# it is cheapened.
+	var esteem: float = get_esteem(observer, category)
+	if deserved and absf(esteem) >= 0.5:
+		FamilyInitiative.add(terms, 0.5 * esteem, ("it prizes " if esteem > 0.0 else "it thinks little of ") + str(RECOGNITION_NAMES[category]))
+	elif not deserved and esteem >= 0.5:
+		FamilyInitiative.add(terms, -0.25 * esteem, "an unearned honour cheapens " + str(RECOGNITION_NAMES[category]))
+	if target.recognized + more + get_grants_held(target) > 2:
+		FamilyInitiative.add(terms, -1.5, "the same family is favoured again and again")
+	var prized: String = get_prized(observer)
+	var overlooked: float = get_merit(observer, prized) - (merit if prized == category else 1.0)
+	if overlooked >= 2.0:
+		FamilyInitiative.add(terms, -1.0 - 0.25 * maxi(0, HouseholdCharacter.get_axis(observer, HouseholdCharacter.AMBITION)), "its own %s went unrecognised" % RECOGNITION_NAMES[prized])
+	if category == RECOGNITION_ACHIEVEMENT and prosperous:
+		var levelling: float = s.call("egalitarian") + 0.5 * s.call("communal_labor") + 0.5 * s.call("sharing")
+		if levelling >= 1.0:
+			FamilyInitiative.add(terms, -minf(1.5, 0.5 * levelling), "they were already prosperous")
+	if category in [RECOGNITION_ACHIEVEMENT, RECOGNITION_CRAFT] and get_esteem(observer, RECOGNITION_SERVICE) >= 1.0:
+		FamilyInitiative.add(terms, 0.5 if serves else -0.75, "their work serves the town" if serves else "their success serves only themselves")
+	if deserved and s.call("hierarchical") > 0:
+		FamilyInitiative.add(terms, 0.25 * s.call("hierarchical"), "honour belongs to the accomplished")
+	if s.call("egalitarian") > 0 and target.standing + (more if target.standing_progress >= 0.0 else 0) >= VOICE_STANDING:
+		FamilyInitiative.add(terms, -0.25 * s.call("egalitarian"), "honours pile on the already regarded")
+	if HouseholdMemory.is_kin(observer, target):
+		FamilyInitiative.add(terms, 0.5, "they are kin")
+	var disposition: int = HouseholdMemory.get_disposition(observer, target.id) - (HouseholdMemory.KIN_START_DISPOSITION if HouseholdMemory.is_kin(observer, target) else 0)
+	if disposition != 0:
+		FamilyInitiative.add(terms, 0.3 * disposition, "they are on good terms" if disposition > 0 else "they are on bad terms")
+	return {"score": FamilyInitiative.sum(terms), "terms": terms, "esteem": esteem, "overlooked": overlooked}
 
 # What a household did of one kind of contribution, for judging an honour.
 # Service: weeks it helped others build and times it shared food. Achievement: a proper holding,
@@ -1361,9 +1370,11 @@ func record_regard(target: Household, kind: String, admirers: int, resenters: in
 	if regard_log.size() > 12:
 		regard_log.pop_front()
 
-func adjust_trust(household: Household, amount: float, source: String = "") -> void:
+# `source` is what the town's tally goes by; `told`, where given, is how this family puts it.
+func adjust_trust(household: Household, amount: float, source: String = "", told: String = "") -> void:
 	if source != "":
 		trust_by_source[source] = float(trust_by_source.get(source, 0.0)) + amount
+		FamilyFavours.record(city, household, amount, told if told != "" else source)
 	household.trust_progress += amount
 	while household.trust_progress >= 1.0 and household.trust < 3:
 		household.trust += 1

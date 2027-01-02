@@ -75,13 +75,14 @@ static func get_offers(city: City, good: String) -> Array:
 	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["gap"]) < float(b["gap"]) or (float(a["gap"]) == float(b["gap"]) and int(a["household"]) < int(b["household"])))
 	return offers.slice(0, EconomyBalance.BARGAIN_ANSWERS)
 
-static func get_offer(city: City, household: Household, occupations: Array) -> Dictionary:
-	var asked: Dictionary = get_best(city, household, occupations)
+# `known`: each trade's desire, once weighed, for one family asked about several goods (FamilyFavours.get_asks).
+static func get_offer(city: City, household: Household, occupations: Array, known: Dictionary = {}) -> Dictionary:
+	var asked: Dictionary = get_best(city, household, occupations, known)
 	if asked.is_empty():
 		return {}
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	var others: Array = FamilyInitiative.get_occupations(city).filter(func(occupation: String) -> bool: return not occupations.has(occupation))
-	var instead: Dictionary = get_best(city, household, others) if holding == null else OccupationReview.get_stay_desire(city, household, holding)
+	var instead: Dictionary = get_best(city, household, others, known) if holding == null else OccupationReview.get_stay_desire(city, household, holding)
 	var needed: String = get_needed(city, holding, str(instead.get("occupation", "")), FamilyInitiative.get_activity(asked["occupation"]))
 	if needed != "":
 		return {"household": household.id, "gap": NEEDED_GAP, "occupation": asked["occupation"], "amount": 0, "says": NEVER, "why": needed}
@@ -116,12 +117,14 @@ static func get_needed(city: City, holding: Building, instead: String, good: Str
 		return "the town would grow less than it eats" if without < eats else ""
 	return "the town is short of what it makes" if GuidingWisdom.is_short_of(city, own) else ""
 
-static func get_best(city: City, household: Household, occupations: Array) -> Dictionary:
+static func get_best(city: City, household: Household, occupations: Array, known: Dictionary = {}) -> Dictionary:
 	var best: Dictionary = {}
 	for occupation: String in occupations:
 		if FamilyInitiative.is_vetoed(city, household, occupation):
 			continue
-		var desire: Dictionary = FamilyInitiative.get_work_desire(city, household, occupation)
+		if not known.has(occupation):
+			known[occupation] = FamilyInitiative.get_work_desire(city, household, occupation)
+		var desire: Dictionary = known[occupation]
 		if bool(desire["available"]) and (best.is_empty() or float(desire["score"]) > float(best["score"])):
 			best = desire
 			best["occupation"] = occupation
@@ -182,6 +185,8 @@ static func strike(city: City, household_id: int) -> bool:
 		else:
 			bargain["due"] = day + EconomyBalance.BARGAIN_PROMISE_DAYS
 		city.bargains.erase("table")
+		if str(offer["says"]) in [FOOD, WOOD, SHARE]:
+			FamilyFavours.feel(city, household)
 		return true
 	return false
 
@@ -380,4 +385,5 @@ static func get_button(city: City, household: Household, offer: Dictionary) -> D
 		var pays: bool = can_pay(city, offer)
 		text = "%s %s %s" % ["Pay" if pays else "Promise", name, describe_goods(offer)]
 		detail = "For %s. Against it: %s. In store: %d%s." % [work, offer["why"], TownLedger.get_community(city, offer["says"]), "" if pays else ", so you have %d days to find the rest" % EconomyBalance.BARGAIN_PROMISE_DAYS]
-	return {"text": text, "detail": detail + leaves, "action": {"action": ACTION, "do": "strike", "household": household.id}}
+	var watchers: String = FamilyFavours.describe_watchers(city, household) if offer["says"] != FREE else ""
+	return {"text": text, "detail": detail + leaves + (" " + watchers if watchers != "" else ""), "action": {"action": ACTION, "do": "strike", "household": household.id}}

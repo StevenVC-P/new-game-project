@@ -1,0 +1,282 @@
+extends SceneTree
+
+# What the player does for one family, and who lives beside whom (FamilyFavours, NextDoor), docs/FAMILIES_IN_PLAY.md.
+
+const StakesTest = preload("res://tests/founding_stakes_validation.gd")
+
+var failures: int = 0
+
+func _init() -> void:
+	call_deferred("run_all")
+
+func run_all() -> void:
+	test_trust_is_explained()
+	test_who_minds()
+	test_asks()
+	test_honour()
+	test_house()
+	test_own_place()
+	test_next_door()
+	test_page()
+	test_off()
+	test_saved()
+	if failures > 0:
+		push_error("Family favours validation failed: %d failure(s)" % failures)
+		quit(1)
+		return
+	print("Family favours validation passed")
+	quit()
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(what)
+
+func make_town() -> City:
+	return StakesTest.make_town(WhoPlans.BUILDER)
+
+func find_ground(city: City, kind: String) -> Vector2i:
+	for y in range(9, 28):
+		for x in range(13, 34):
+			if FounderBuilds.check(city, kind, Vector2i(x, y))["is_valid"] == true:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+func make_place(city: City, terms: String, household: Household) -> Building:
+	FounderBuilds.set_terms(city, terms)
+	var building: Building = Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3))
+	city.add_building(building, null)
+	(city.founding.get_or_add("places", []) as Array).append({"project": -1, "building": building.id, "day": city.construction.day, "household": -1, "terms": "", "since": -1})
+	FounderBuilds.take(city, household, {"building": building, "type": building.type, "tile": building.tile, "size": building.size})
+	return building
+
+# A house standing at `tile` with this family in it.
+func settle(city: City, household: Household, tile: Vector2i) -> void:
+	var house: Building = Building.new(-1, "house", tile, city.construction.get_size("house"))
+	city.add_building(house, null)
+	# A family without a home moves in by itself: here it is this one.
+	for other: Household in city.households:
+		if other.residence_building_id == house.id:
+			other.residence_building_id = -1
+			other.housing_status = Household.RESIDENCE_TEMPORARY
+	household.residence_building_id = house.id
+	household.housing_status = Household.RESIDENCE_HOUSED
+	city.logistics.ensure_ready()
+
+func believe(household: Household, values: Dictionary) -> void:
+	household.value_strengths = values.duplicate()
+	household.values = {}
+
+func test_trust_is_explained() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	household.trust_log.clear()
+	city.social.adjust_trust(household, 0.5, "petition answered")
+	city.social.adjust_trust(household, 0.5, "petition answered")
+	city.social.adjust_trust(household, -0.3, "a rival favoured", "you favoured Tom Ash")
+	city.social.adjust_trust(household, 0.01, "steady decisions")
+	city.social.adjust_trust(household, 0.4)
+	var reasons: Array = FamilyFavours.get_trust_reasons(city, household)
+	_check(household.trust_log.size() == 3 and reasons.size() == 2, "the same cause is one entry, one too small to matter isn't shown, one without a name isn't kept: %s" % [household.trust_log])
+	_check(reasons[0] == {"text": "You gave it what it asked for", "good": true} and reasons[1] == {"text": "You favoured Tom Ash", "good": false}, "the weightiest first, in plain words: %s" % [reasons])
+	city.construction.day += EconomyBalance.TRUST_LOG_DAYS
+	_check(FamilyFavours.get_trust_reasons(city, household).is_empty(), "what is over a year old is no longer given as a reason")
+	for i: int in range(20):
+		city.social.adjust_trust(household, 0.01, "cause %d" % i)
+	_check(household.trust_log.size() == EconomyBalance.TRUST_LOG_KEPT, "only so many are kept")
+
+func test_who_minds() -> void:
+	var city: City = make_town()
+	var helped: Household = city.households[0]
+	var friend: Household = city.households[1]
+	var rival: Household = city.households[2]
+	for household: Household in city.households:
+		household.ties.clear()
+	HouseholdMemory.touch_tie(city, friend, helped, 2, "helped us build")
+	HouseholdMemory.touch_tie(city, rival, helped, -2, "tramples our field")
+	var watchers: Dictionary = FamilyFavours.get_watchers(city, helped)
+	_check(watchers["glad"] == [friend] and watchers["mind"] == [rival], "a friend is glad and a rival minds")
+	var said: String = FamilyFavours.describe_watchers(city, helped)
+	_check(said.contains(city.get_household_label(friend.id)) and said.contains(city.get_household_label(rival.id)), "both are named before it is done: %s" % said)
+	var before: Array = [friend.trust + friend.trust_progress, rival.trust + rival.trust_progress, city.households[3].trust + city.households[3].trust_progress]
+	FamilyFavours.feel(city, helped)
+	_check(friend.trust + friend.trust_progress > before[0] and rival.trust + rival.trust_progress < before[1] and is_equal_approx(city.households[3].trust + city.households[3].trust_progress, before[2]), "the friend trusts you more, the rival less, and the rest don't care")
+	_check(str(rival.trust_log.back()["why"]).contains(city.get_household_label(helped.id)), "the rival knows why")
+
+func test_asks() -> void:
+	var city: City = make_town()
+	city.bargains = {}
+	var household: Household = city.households[0]
+	household.assigned_workers = 0
+	var asks: Array = FamilyFavours.get_asks(city, household)
+	_check(not asks.is_empty() and FamilyFavours.get_why_not_asked(city, household) == "", "a family without work can be asked from its own page")
+	for offer: Dictionary in asks:
+		var alone: Dictionary = Bargains.get_offer(city, household, FamilyInitiative.get_occupations(city).filter(func(occupation: String) -> bool: return FamilyInitiative.get_activity(occupation) == offer["good"]))
+		_check(alone["says"] == offer["says"] and alone["occupation"] == offer["occupation"] and is_equal_approx(float(alone["gap"]), float(offer["gap"])), "its answer for %s is the one a town-wide ask gets" % offer["good"])
+	var table: Dictionary = {"good": "tools", "day": city.construction.day, "offers": []}
+	city.bargains["table"] = table
+	var took: String = ""
+	city.resources["food"] = int(city.resources["food"]) + 500
+	city.resources["wood"] = int(city.resources["wood"]) + 500
+	for offer: Dictionary in asks:
+		if not str(offer["says"]) in [Bargains.ANYWAY, Bargains.NEVER]:
+			if FamilyFavours.ask(city, household, offer["good"]):
+				took = offer["good"]
+			break
+	_check(city.bargains.get("table", {}) == table, "the answers to a town-wide ask are left standing")
+	if took != "":
+		_check(str(Bargains.get_bound(city, household).get("good", "")) == took and FamilyFavours.get_why_not_asked(city, household) != "", "it has given its word, and says so when asked again")
+		_check(FamilyFavours.get_asks(city, household).is_empty(), "and isn't asked while it holds")
+	else:
+		print("no bargain to strike in this town")
+
+func test_honour() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	city.settlement.stage = SettlementStage.CAMP
+	household.help_given = 6
+	_check(not FamilyFavours.can_honour(city) and not FamilyFavours.honour(city, household), "a camp has no one to honour yet")
+	city.settlement.stage = SettlementStage.HAMLET
+	for other: Household in city.households:
+		other.help_given = 6 if other == household else 0
+	var weighed: Dictionary = FamilyFavours.weigh_honour(city, household)
+	_check(weighed["category"] == TownSocial.RECOGNITION_SERVICE, "it is honoured for what it did most of: %s" % [weighed["category"]])
+	var trust: Dictionary = {}
+	for other: Household in city.households:
+		trust[other.id] = other.trust + other.trust_progress
+	_check(city.households.all(func(other: Household) -> bool: return is_equal_approx(other.trust + other.trust_progress, trust[other.id])), "weighing it changes nothing")
+	_check(FamilyFavours.honour(city, household) and household.recognized == 1, "it is honoured")
+	for other: Household in weighed["glad"]:
+		_check(other.trust + other.trust_progress > trust[other.id], "%s was said to call it deserved, and does" % city.get_household_label(other.id))
+	for one: Array in weighed["mind"]:
+		_check((one[0] as Household).trust + (one[0] as Household).trust_progress < trust[one[0].id], "%s was said to mind, and does" % city.get_household_label(one[0].id))
+	_check(not FamilyFavours.honour(city, city.households[1]) and FamilyFavours.get_days_to_honour(city) == EconomyBalance.HONOUR_EVERY_DAYS, "one family a season")
+	city.construction.day += EconomyBalance.HONOUR_EVERY_DAYS
+	_check(FamilyFavours.get_days_to_honour(city) == 0, "and the next may be honoured then")
+	var idle: Household = city.households[2]
+	idle.help_given = 0
+	idle.civic_acts = 0
+	if FamilyInitiative.get_holding(city, idle) == null:
+		_check(FamilyFavours.weigh_honour(city, idle).is_empty() and not FamilyFavours.honour(city, idle), "one that has done nothing isn't honoured")
+
+func test_house() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[3]
+	_check(FamilyFavours.can_house(city, household), "a family without a house can be built one")
+	var liked: Dictionary = HomeSites.choose(city, household, FounderBuilds.HOME)
+	var tile: Vector2i = liked["tile"]
+	if FounderBuilds.check(city, FounderBuilds.HOME, tile)["is_valid"] != true:
+		tile = find_ground(city, FounderBuilds.HOME)
+	var told: Dictionary = FamilyFavours.describe_ground(city, household, tile, liked)
+	_check(told["text"] != "", "it says what it thinks of the ground")
+	var trust: float = household.trust + household.trust_progress
+	var project: ConstructionProject = FamilyFavours.put_house(city, household, tile)
+	_check(project != null and project.claimant_household_id == household.id and project.is_home(), "the house is for the family it was built for, whoever else would like it")
+	_check(household.trust + household.trust_progress > trust, "and it trusts you more")
+	_check(not FamilyFavours.can_house(city, household) and FamilyFavours.put_house(city, household, find_ground(city, FounderBuilds.HOME)) == null, "one house is enough")
+	city.construction.assign_claimants()
+	_check(project.claimant_household_id == household.id, "and it stays theirs")
+
+func test_own_place() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	var building: Building = make_place(city, FounderBuilds.SHARE, household)
+	for value: String in EconomyBalance.OWN_PLACE_VALUES:
+		household.value_strengths[value] = 0
+	city.construction.day += EconomyBalance.OWN_PLACE_DAYS
+	_check(not FamilyFavours.wants_own(city, household), "one that doesn't prize its own holdings is content with the town's")
+	household.value_strengths[EconomyBalance.OWN_PLACE_VALUES[0]] = EconomyBalance.OWN_PLACE_PRIZED
+	_check(FamilyFavours.wants_own(city, household), "one that does comes to want it")
+	household.ambition = FamilyAmbitions.OWN
+	_check(FamilyAmbitions.still_wanted(city, household, FamilyAmbitions.OWN) and not FamilyAmbitions.is_fulfilled(city, household, FamilyAmbitions.OWN) and FamilyAmbitions.describe(city, household) != "", "it is a hope like the others")
+	var rate: float = FounderBuilds.get_rate(city, building, 0.15)
+	var trust: float = household.trust + household.trust_progress
+	_check(FamilyFavours.give_place(city, household), "you can give it")
+	_check(FounderBuilds.get_rate(city, building, 0.15) < rate and FamilyFavours.get_lent_place(city, household).is_empty(), "the town's part goes with it")
+	_check(FamilyAmbitions.is_fulfilled(city, household, FamilyAmbitions.OWN) and household.trust + household.trust_progress > trust, "its hope is met and it trusts you more")
+	_check(not FamilyFavours.give_place(city, household), "and it can't be given twice")
+	var buyer: Household = city.households[1]
+	make_place(city, FounderBuilds.BUY, buyer)
+	buyer.value_strengths[EconomyBalance.OWN_PLACE_VALUES[0]] = EconomyBalance.OWN_PLACE_PRIZED
+	city.construction.day += EconomyBalance.OWN_PLACE_DAYS
+	_check(not FamilyFavours.wants_own(city, buyer), "one that may buy its place has no need to wish")
+
+func test_next_door() -> void:
+	var city: City = make_town()
+	for household: Household in city.households:
+		household.ties.clear()
+		household.housing_status = Household.RESIDENCE_TEMPORARY
+		household.residence_building_id = -1
+	var a: Household = city.households[0]
+	var b: Household = city.households[1]
+	var c: Household = city.households[2]
+	var group: Array = CultureValues.EXCLUSIVE_GROUPS[0]
+	var shared: Array = CultureValues.EXCLUSIVE_GROUPS[1]
+	believe(a, {group[0]: 3, shared[0]: 3})
+	believe(b, {group[0]: 3, shared[0]: 3})
+	believe(c, {group[1]: 3, shared[1]: 3})
+	city.social._held_cache.clear()
+	_check(NextDoor.judge(city, a, b)["side"] == NextDoor.GOOD and str(NextDoor.judge(city, a, b)["why"]).begins_with("both hold to"), "those of one mind would get on: %s" % [NextDoor.judge(city, a, b)])
+	_check(NextDoor.judge(city, a, c)["side"] == NextDoor.BAD and str(NextDoor.judge(city, a, c)["why"]).contains("against"), "those whose ways clash would not: %s" % [NextDoor.judge(city, a, c)])
+	var tile: Vector2i = find_ground(city, FounderBuilds.HOME)
+	settle(city, a, tile)
+	settle(city, b, tile + Vector2i(3, 0))
+	settle(city, c, tile + Vector2i(0, 3))
+	_check(NextDoor.get_beside(city, a, city.logistics.get_home_tile(a)).size() == 2, "both are next door")
+	_check(NextDoor.describe(city, a, tile).contains(city.get_household_label(b.id)) and NextDoor.describe(city, a, tile).contains(", not with"), "the ground says whom it would get on with: %s" % NextDoor.describe(city, a, tile))
+	for season: int in range(6):
+		city.construction.day = (season + 1) * Calendar.DAYS_PER_MONTH * EconomyBalance.NEXT_DOOR_MONTHS
+		NextDoor.advance_month(city)
+		if season == 0:
+			_check(HouseholdMemory.get_disposition(a, b.id) == 1 and HouseholdMemory.get_disposition(a, c.id) == -1, "a season moves them one step")
+	_check(HouseholdMemory.get_disposition(a, b.id) == EconomyBalance.NEXT_DOOR_CLOSEST and HouseholdMemory.get_disposition(a, c.id) == -EconomyBalance.NEXT_DOOR_CLOSEST, "and living side by side goes only so far")
+	_check(a.ties.size() == 2, "no one else is touched")
+	var terms: Array = []
+	NextDoor.add_term(terms, tile + Vector2i(3, 1), [[tile + Vector2i(3, 0), NextDoor.GOOD]])
+	_check(terms.size() == 1 and float(terms[0]["weight"]) > 0.0, "a family's own choice of ground weighs its neighbours")
+
+func test_page() -> void:
+	var city: City = make_town()
+	var household: Household = city.households[0]
+	household.assigned_workers = 0
+	var kinds: Array = SidebarFamiliesPage.get_household_blocks(city, household).map(func(block: Dictionary) -> String: return str(block["kind"]))
+	_check(kinds.has("regard") and kinds.has("facts"), "the page opens with what they think of you: %s" % [kinds])
+	HouseholdMemory.touch_tie(city, household, city.households[1], 2, "helped us build")
+	HouseholdMemory.touch_tie(city, household, city.households[2], -2, "tramples our field")
+	var bonds: Array = FamilyBonds.get_bonds(city, household)
+	_check(bonds.any(func(bond: Dictionary) -> bool: return not bond["good"]) and bonds.any(func(bond: Dictionary) -> bool: return bond["good"]), "those close to it and at odds with it are shown")
+	_check(FamilyBonds.get_lines(city, household).size() == bonds.size(), "and a line runs to each on the map")
+	for id: int in range(3, city.households.size()):
+		HouseholdMemory.touch_tie(city, household, city.households[id], 3, "")
+	_check(FamilyBonds.get_bonds(city, household).size() <= FamilyBonds.SHOWN, "a handful, no more")
+	if city.households.size() > 6:
+		_check(FamilyBonds.get_bonds(city, household).any(func(bond: Dictionary) -> bool: return not bond["good"]), "with the one it can't abide among them")
+	var painter: SidebarPainter = SidebarPainter.new()
+	var laid: Dictionary = painter.layout(SidebarFamiliesPage.get_household_blocks(city, household), 0.0, 0.0, 360.0, {})
+	_check(float(laid["height"]) > 200.0, "and it can be drawn")
+	var strip: BuildStrip = BuildStrip.new()
+	strip.hold_house_for(city, city.households[3])
+	_check(strip.kind == FounderBuilds.HOME and strip.meant_for == city.households[3].id, "the house for a family is in the player's hand")
+	strip.put_down()
+	_check(strip.meant_for < 0, "and is put down with it")
+
+func test_off() -> void:
+	var city: City = make_town()
+	city.set_meta("no_" + FamilyFavours.PART, true)
+	city.set_meta("no_" + NextDoor.PART, true)
+	var household: Household = city.households[0]
+	household.trust_log.clear()
+	city.social.adjust_trust(household, 0.5, "petition answered")
+	_check(household.trust_log.is_empty() and not FamilyFavours.can_house(city, household) and FamilyFavours.get_asks(city, household).is_empty() and not FamilyFavours.honour(city, household), "switched off, nothing of it is there")
+	_check(NextDoor.get_sides(city, household).is_empty() and NextDoor.describe(city, household, Vector2i(15, 15)) == "", "nor of the neighbours")
+	_check(not SidebarFamiliesPage.get_household_blocks(city, household).any(func(block: Dictionary) -> bool: return str(block["kind"]) in ["regard", "bonds"]), "and the page is as it was")
+
+func test_saved() -> void:
+	var city: City = make_town()
+	city.settlement.stage = SettlementStage.HAMLET
+	var household: Household = city.households[0]
+	household.help_given = 6
+	FamilyFavours.honour(city, household)
+	city.social.adjust_trust(household, 0.5, "petition answered")
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	_check(loaded.favours == city.favours and loaded.households[0].trust_log == household.trust_log, "honours and reasons are kept with the game")

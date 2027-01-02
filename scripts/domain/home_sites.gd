@@ -321,6 +321,7 @@ static func get_context(city: City, household: Household) -> Dictionary:
 		"friends": friends,
 		"rivals": rivals,
 		"homes": homes,
+		"sides": NextDoor.get_sides(city, household),
 		"kin_weight": clampf(kin_weight, -0.5, 1.5),
 		"company": company,
 		"room": room,
@@ -387,6 +388,7 @@ static func get_terms(city: City, household: Household, tile: Vector2i, context:
 		rival_weight += maxf(0.0, RIVAL_RADIUS - here.distance_to(Vector2(rival)))
 	if not (context["rivals"] as Array).is_empty():
 		add(terms, "rivals", -0.5 * rival_weight, "away from families it is at odds with", "close to families it is at odds with")
+	NextDoor.add_term(terms, tile, context["sides"])
 	var company: float = context["company"]
 	if absf(company) > 0.0:
 		var around: int = 0

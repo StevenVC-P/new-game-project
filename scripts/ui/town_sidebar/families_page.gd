@@ -352,14 +352,21 @@ static func get_household_blocks(city: City, household: Household) -> Array:
 	var pressing: Dictionary = get_pressing(city, household)
 	if str(pressing["tone"]) == SP.TONE_ALERT:
 		blocks.append({"kind": "text", "text": "Its hardship is near what it will endure, and then it goes." if get_trouble(city, household) == 2 else str(pressing["text"]) + ".", "tone": SP.TONE_ALERT})
+	var knows_you: bool = FamilyFavours.is_on(city)
+	if knows_you:
+		blocks.append(FamilyBonds.get_ways_block(household))
+		blocks.append(FamilyBonds.get_regard_block(city, household))
 	blocks.append({"kind": "facts", "items": get_facts(city, household)})
-	blocks.append_array(get_reason_blocks(city, household))
-	if HomeLadder.is_on(city):
-		blocks.append(get_settling_card(city, household))
-	var buttons: Array = get_detail_buttons(city, household)
+	if knows_you:
+		blocks.append_array(FamilyBonds.get_bond_blocks(city, household))
+		blocks.append_array(FamilyBonds.get_ask_blocks(city, household))
+	var buttons: Array = FamilyBonds.get_favour_buttons(city, household) + get_detail_buttons(city, household)
 	if not buttons.is_empty():
 		blocks.append({"kind": "heading", "text": "What you can do for them"})
 		blocks.append({"kind": "buttons", "items": buttons})
+	blocks.append_array(get_reason_blocks(city, household))
+	if HomeLadder.is_on(city):
+		blocks.append(get_settling_card(city, household))
 	blocks.append({"kind": "heading", "text": "More about them"})
 	for section: Dictionary in get_sections(city, household):
 		blocks.append({"kind": "section", "id": "family_" + str(section["id"]), "title": section["title"], "blocks": (section["lines"] as Array).map(func(line: String) -> Dictionary: return {"kind": "text", "text": line})})
@@ -386,7 +393,7 @@ static func get_facts(city: City, household: Household) -> Array:
 	if FamilyDevelopment.is_home_site_blocked(city, household):
 		home["detail"] = "Cannot build: " + household.home_site_obstacle
 	elif household.housing_status != Household.RESIDENCE_HOUSED:
-		home["detail"] = "It builds a house itself, on land you open for homes, once it has timber."
+		home["detail"] = "Build them one, or they ask you where to build their own." if FounderBuilds.is_on(city) else "It builds a house itself, on land you open for homes, once it has timber."
 	var facts: Array = [work, home]
 	var wants: String = FamilyAmbitions.describe(city, household)
 	if wants != "":
@@ -466,12 +473,14 @@ static func get_settling_card(city: City, household: Household) -> Dictionary:
 static func get_detail_buttons(city: City, household: Household) -> Array:
 	var buttons: Array = []
 	if city.influence.enabled and FamilyInitiative.get_holding(city, household) != null:
-		buttons.append({"text": "Keep at its work", "toggle": true, "active": household.kept_at_work, "detail": "When food runs short the store feeds it before the others, so hunger is less likely to drive it to other work. The others eat after it. You can take this back at any time.", "action": {"action": "set_kept_at_work", "household": household.id, "on": not household.kept_at_work}})
+		buttons.append({"text": "Keep at its work", "toggle": true, "active": household.kept_at_work, "detail": "In a shortage the store feeds them first, and everyone else after." if FamilyFavours.is_on(city) else "When food runs short the store feeds it before the others, so hunger is less likely to drive it to other work. The others eat after it. You can take this back at any time.", "action": {"action": "set_kept_at_work", "household": household.id, "on": not household.kept_at_work}})
 	if TownCompact.is_set(city) and TownFuel.is_on(city):
 		var wanted: int = WinterOptions.get_gift_amount(city, household)
 		var held: int = TownLedger.get_community(city, "wood")
 		var gift: int = mini(wanted, held)
 		var detail: String = "It needs no firewood at this time of year."
+		if wanted <= 0 and FamilyFavours.is_on(city):
+			return buttons
 		if wanted > 0:
 			detail = "The community's store has no wood to give." if held <= 0 else "From the community's %d wood into its own: %s. The other families will have their view of it." % [held, "%d days of its hearth" % EconomyBalance.WINTER_GIFT_DAYS if gift == wanted else "all there is, of the %d it would burn in %d days" % [wanted, EconomyBalance.WINTER_GIFT_DAYS]]
 		buttons.append({"text": "Give firewood (%d)" % gift, "detail": detail, "enabled": gift > 0, "action": {"action": "give_wood", "household": household.id}})
@@ -484,7 +493,7 @@ static func get_sections(city: City, household: Household) -> Array:
 	var sections: Array = [
 		{"id": "skills", "title": "Skills and working days", "lines": get_skill_lines(city, household) + pick(social, ["Hours: "])},
 		{"id": "beliefs", "title": "Beliefs and temper", "lines": pick(social, ["Temperament: ", "Convictions: ", "Way of life: ", "Changed: "]) + get_belief_lines(city, household)},
-		{"id": "neighbours", "title": "Among neighbours", "lines": pick(social, ["Among neighbours: ", "Ties: ", "Lately: ", "Inspired "]) + get_fight_lines(city, household)},
+		{"id": "neighbours", "title": "Among neighbours", "lines": pick(social, ["Among neighbours: ", "Lately: ", "Inspired "] + ([] if FamilyFavours.is_on(city) else ["Ties: "])) + get_fight_lines(city, household)},
 		{"id": "stores", "title": "What it holds and shares", "lines": get_store_lines(city, household)},
 		{"id": "decisions", "title": "What it decided before", "lines": get_decision_lines(city, household)},
 		{"id": "history", "title": "Family and history", "lines": get_history_lines(city, household) + pick(social, ["Remembers: "])},

@@ -151,6 +151,7 @@ func _draw() -> void:
 		CHOSEN:
 			draw_asked_spots(city)
 			draw_routes(city)
+			draw_bonds(city)
 			draw_selection(city)
 			draw_site_selection(city)
 			draw_road_preview()
@@ -686,6 +687,25 @@ func draw_routes(city: City) -> void:
 		]
 	draw_route(routes[0], COLOR_HAUL_ROUTE)
 	draw_route(routes[1], COLOR_COMMUTE_ROUTE)
+
+# Who is close to whom, and who is at odds: a green line home to home, or a broken red one.
+func draw_bonds(city: City) -> void:
+	for bond: Dictionary in view.bonds:
+		var to: Household = city.get_household_by_id(int(bond["to"]))
+		var from: Household = city.get_household_by_id(int(bond["from"]))
+		if to == null or (from == null and not bond.has("tile")):
+			continue
+		var start: Vector2 = household_home(city, from.id, from.residence_building_id) if from != null else TownMapStyle.tile_rect(bond["tile"]).get_center()
+		var end: Vector2 = household_home(city, to.id, to.residence_building_id)
+		if start.distance_to(end) < px(4.0):
+			continue
+		var color: Color = TownMapStyle.COLOR_VALID if bond["good"] else TownMapStyle.COLOR_INVALID
+		draw_line(start, end, Color(0.05, 0.05, 0.05, 0.45), px(5.0), true)
+		if bond["good"]:
+			draw_line(start, end, color, px(2.5), true)
+		else:
+			draw_dashed_line(start, end, color, px(2.5), px(8.0))
+		draw_circle(end, px(5.0), color)
 
 # Corners cut twice over, so that a way lit on the map runs as softly as the paths under it.
 static func ease_corners(points: PackedVector2Array) -> PackedVector2Array:

@@ -422,13 +422,17 @@ static func sell(city: City, place: Dictionary, building: Building, household: H
 	if TownTenure.get_spare_food(city, household) < price:
 		return
 	TownLedger.set_share(household, "food", TownLedger.get_share(household, "food") - price)
+	hand_over(city, place, building, household)
+	city.founding["bought"] = int(city.founding.get("bought", 0)) + 1
+	city.social.adjust_trust(household, EconomyBalance.BUILDER_BOUGHT_TRUST, "a workshop of its own")
+	city.social.note(household, "Bought its %s from the town for %d food" % [FamilyInitiative.describe_type(building.type, false), price])
+
+# It is the family's from now on, and owes what any family's own place does.
+static func hand_over(city: City, place: Dictionary, building: Building, household: Household) -> void:
 	var hold: Dictionary = TownTenure.get_hold(city, building)
 	if not hold.is_empty():
 		hold["owners"] = [household.id]
 	get_places(city).erase(place)
-	city.founding["bought"] = int(city.founding.get("bought", 0)) + 1
-	city.social.adjust_trust(household, EconomyBalance.BUILDER_BOUGHT_TRUST, "a workshop of its own")
-	city.social.note(household, "Bought its %s from the town for %d food" % [FamilyInitiative.describe_type(building.type, false), price])
 
 # --- For the player ----------------------------------------------------------------------------------------------
 

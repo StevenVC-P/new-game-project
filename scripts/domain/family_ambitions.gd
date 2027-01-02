@@ -8,7 +8,9 @@ extends RefCounted
 # - its field fenced: it works a field people walk through;
 # - work that fits its calling: it works a holding its calling is not drawn to, and the town's land
 #   allows work that is (a fisher's hut for a family of the water, a lodge or woodcutter for a
-#   family of the forest, ...).
+#   family of the forest, ...);
+# - its workplace for its own: it prizes its own holdings and has worked one the player built for a while
+#   (FamilyFavours.wants_own), which only the player can give.
 #
 # A fulfilled ambition makes a family content (Household.contentment): content families endure
 # hard times longer before leaving, and draw newcomers. An ambition left waiting past its patience
@@ -24,6 +26,7 @@ extends RefCounted
 const HOME: String = "home"
 const CALLING: String = "calling"
 const FENCE: String = "fence"
+const OWN: String = "own"
 
 # The month's pass, before hardship is counted (HouseholdMigration.advance_month).
 static func advance_month(city: City) -> void:
@@ -61,6 +64,8 @@ static func choose(city: City, household: Household) -> String:
 		return FENCE
 	if wants_calling(city, household):
 		return CALLING
+	if FamilyFavours.wants_own(city, household):
+		return OWN
 	return ""
 
 static func still_wanted(city: City, household: Household, ambition: String) -> bool:
@@ -71,6 +76,8 @@ static func still_wanted(city: City, household: Household, ambition: String) -> 
 			return wants_calling(city, household)
 		FENCE:
 			return get_own_field(city, household) != null
+		OWN:
+			return FamilyFavours.wants_own(city, household)
 	return false
 
 static func is_fulfilled(city: City, household: Household, ambition: String) -> bool:
@@ -82,6 +89,8 @@ static func is_fulfilled(city: City, household: Household, ambition: String) -> 
 		FENCE:
 			var field: Building = get_own_field(city, household)
 			return field != null and field.fenced
+		OWN:
+			return FamilyFavours.has_own(city, household)
 	return false
 
 static func wants_home(city: City, household: Household) -> bool:
@@ -242,4 +251,6 @@ static func describe(city: City, household: Household) -> String:
 			return "work for its calling (" + ", ".join(names.slice(0, 3)) + ")"
 		FENCE:
 			return "its field fenced"
+		OWN:
+			return "its %s for its own" % FamilyInitiative.describe_type(FamilyInitiative.get_holding(city, household).type, false) if FamilyInitiative.get_holding(city, household) != null else "a place of its own"
 	return ""

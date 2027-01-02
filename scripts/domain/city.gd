@@ -147,6 +147,8 @@ var menus: Dictionary = {}
 var founding: Dictionary = {}
 # What families want for taking up work the player asks for, and what was promised (Bargains): empty where none was struck.
 var bargains: Dictionary = {}
+# When a family was last honoured, and how it was taken (FamilyFavours).
+var favours: Dictionary = {}
 # The town's figures season by season, for its charts (TownRecord): empty while it is off. Nothing in the town reads it.
 var record: Dictionary = {}
 # Stores put by for a town not founded yet (SettlersChest): empty until the player asks for it.

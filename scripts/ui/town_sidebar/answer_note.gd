@@ -5,7 +5,7 @@ extends RefCounted
 # wool", saw the button go, and never knew whether anyone had been asked. Read after the town has changed, so it tells
 # what is true now. Views and tools answer for themselves and get "".
 
-const SILENT: Array[String] = ["", "select_household", "focus_household", "select_tool", "stop_placing", "open_build_menu", "show_policies", "show_winter_stores", "hear_telling", "show_tab", "toggle_expand", "look_at_family"]
+const SILENT: Array[String] = ["", "house_for", "select_household", "focus_household", "select_tool", "stop_placing", "open_build_menu", "show_policies", "show_winter_stores", "hear_telling", "show_tab", "toggle_expand", "look_at_family"]
 
 static func describe(city: City, action: Dictionary, pressed: String) -> String:
 	var name: String = str(action.get("action", ""))
@@ -35,6 +35,8 @@ static func describe(city: City, action: Dictionary, pressed: String) -> String:
 		"set_kept_at_work":
 			var kept: Household = city.get_household_by_id(int(action["household"]))
 			return "" if kept == null else ("%s is kept at its work: when food runs short, it eats first." if kept.kept_at_work else "%s eats with everyone else again.") % city.get_household_label(kept.id)
+		FamilyFavours.ACTION:
+			return describe_favour(city, action)
 		"give_wood":
 			var warmed: Household = city.get_household_by_id(int(action["household"]))
 			return "" if warmed == null else "Given: %s now has %d wood of its own, and the community's store %d." % [city.get_household_label(warmed.id), TownLedger.get_share(warmed, "wood"), TownLedger.get_community(city, "wood")]
@@ -56,6 +58,23 @@ static func describe_bargain(city: City, action: Dictionary) -> String:
 		"pay":
 			return "Paid: %s has what you promised." % name
 	return "The town has been asked, and no one in particular."
+
+static func describe_favour(city: City, action: Dictionary) -> String:
+	var household: Household = city.get_household_by_id(int(action["household"]))
+	if household == null:
+		return ""
+	var name: String = city.get_household_label(household.id)
+	match str(action["do"]):
+		"ask":
+			return describe_bargain(city, {"do": "strike", "household": household.id})
+		"honour":
+			var honoured: Dictionary = city.favours.get("honoured", {})
+			if int(honoured.get("household", -1)) != household.id:
+				return "They can't be honoured now."
+			return "%s is honoured for %s. %d famil%s call%s it deserved%s." % [name, FamilyFavours.HONOURED_FOR[honoured["category"]], int(honoured["glad"]), "y" if int(honoured["glad"]) == 1 else "ies", "s" if int(honoured["glad"]) == 1 else "", ", and %d mind%s" % [int(honoured["mind"]), "s" if int(honoured["mind"]) == 1 else ""] if int(honoured["mind"]) > 0 else ""]
+		"give_place":
+			return "It is theirs now, and the town asks no more of it than of any family's own." if FamilyFavours.has_own(city, household) else "It can't be given now."
+	return ""
 
 static func describe_asking(city: City, good: String) -> String:
 	if not Bargains.get_table(city).is_empty():

@@ -29,6 +29,8 @@ const TERMS_BUTTON: float = 188.0
 
 # What the player holds, a kind of FoundingStakes.get_kinds; "" for nothing.
 var kind: String = ""
+# The family the house in hand is for (FamilyFavours.put_house), from its own page; -1 for whoever would have it.
+var meant_for: int = -1
 # Whether the town looked at last is one the player builds.
 var is_building: bool = false
 var rect: Rect2 = Rect2()
@@ -66,8 +68,20 @@ func is_listening(city: City) -> bool:
 func get_height(city: City) -> float:
 	return HEIGHT_LISTENING if not is_shown(city) else HEIGHT
 
+# A house for one family, taken up from its page.
+func hold_house_for(city: City, household: Household) -> void:
+	if FamilyFavours.can_house(city, household):
+		kind = FounderBuilds.HOME
+		meant_for = household.id
+		is_choosing_terms = false
+		note = {}
+
+func get_meant_for(city: City) -> Household:
+	return city.get_household_by_id(meant_for) if kind == FounderBuilds.HOME and meant_for >= 0 else null
+
 func put_down() -> void:
 	kind = ""
+	meant_for = -1
 	is_choosing_terms = false
 
 func has_point(point: Vector2) -> bool:
@@ -101,6 +115,7 @@ func click(city: City, point: Vector2) -> bool:
 			elif option.has("kind"):
 				# Picked again it stays in hand where the player builds: blind players clicked twice, and then built nothing.
 				kind = "" if kind == option["kind"] and not is_building else str(option["kind"])
+				meant_for = -1
 				is_choosing_terms = false
 			elif str(option["do"]).begins_with("mark_"):
 				GroundMarks.act(city, option)
@@ -130,6 +145,15 @@ func click_map(city: City, pointed: Vector2i) -> bool:
 		return true
 	if kind == "":
 		return false
+	var resident: Household = get_meant_for(city)
+	if resident != null and FounderBuilds.check(city, kind, tile)["is_valid"] == true:
+		var name: String = city.get_household_label(resident.id)
+		if FamilyFavours.put_house(city, resident, tile) != null:
+			put_down()
+			note = {"title": "A house for %s" % name, "text": "It goes up as soon as there are hands and timber. Nobody else will be given it.", "until": Time.get_ticks_msec() + NOTE_MSEC}
+		else:
+			note = {"title": "%s won't live there" % name, "text": str(FamilyFavours.describe_ground(city, resident, tile, {})["text"]), "bad": true, "until": Time.get_ticks_msec() + NOTE_MSEC}
+		return true
 	var asked: Dictionary = get_ask(city)
 	if not FoundingStakes.put(city, kind, tile):
 		if not FounderBuilds.is_on(city) or pointed.x < 0:
@@ -310,6 +334,10 @@ func speak_building(city: City, tile: Vector2i) -> Dictionary:
 		var checked: Dictionary = FoundingStakes.check(city, kind, corner) if tile.x >= 0 else {}
 		if not checked.is_empty() and checked["is_valid"] != true:
 			return {"title": title, "text": str(checked["message"]) + ".", "bad": true}
+		var resident: Household = get_meant_for(city)
+		if resident != null:
+			var told_for: Dictionary = tell_ground_for(city, resident, corner) if tile.x >= 0 else {"text": "Point at the ground, and they say what they think of it. Esc puts it down.", "bad": false}
+			return {"title": "A house for %s" % city.get_household_label(resident.id), "text": told_for["text"], "bad": told_for["bad"], "chips": get_chips(city), "household": resident.id}
 		if FoundingStakes.is_common(kind):
 			return {"title": title, "text": "Click the ground. The town builds it from the common store.", "chips": get_chips(city)}
 		var key: Array = [city.get_instance_id(), city.construction.day, kind, FounderBuilds.get_terms(city), city.construction.projects.size()]
@@ -374,6 +402,15 @@ func tell_ground(city: City, tile: Vector2i) -> String:
 	if not grounds["said"].has(at):
 		grounds["said"][at] = FoundingStakes.describe_ground(city, kind, tile, grounds["favourites"])
 	return grounds["said"][at]
+
+# The same for one family, in its own words (FamilyFavours.describe_ground).
+func tell_ground_for(city: City, household: Household, tile: Vector2i) -> Dictionary:
+	var key: Array = [city.get_instance_id(), city.construction.day, household.id, city.construction.projects.size()]
+	if grounds.get("key", []) != key:
+		grounds = {"key": key, "favourite": HomeSites.choose(city, household, FounderBuilds.HOME), "said": {}}
+	if not grounds["said"].has(tile):
+		grounds["said"][tile] = FamilyFavours.describe_ground(city, household, tile, grounds["favourite"])
+	return grounds["said"][tile]
 
 func tell(city: City, stake: Dictionary) -> String:
 	var key: Array = [city.get_instance_id(), city.construction.day, stake["kind"], stake["tile"], FoundingStakes.get_list(city, "stakes").size(), city.construction.plots.size(), city.construction.projects.size()]

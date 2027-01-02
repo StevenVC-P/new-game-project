@@ -70,6 +70,8 @@ var preview_valid: bool = false
 var inspected_index: int = -1
 # The ways of the family that walks most on the path pointed at (WhoWalks), lit.
 var walked_routes: Array = []
+# The feelings between families to draw, home to home (FamilyBonds.get_lines, get_beside_lines).
+var bonds: Array = []
 var selected_house_index: int = -1
 var inspected_project_id: int = -1
 var inspected_plot_id: int = -1

@@ -206,6 +206,8 @@ var trust: int = 0
 var standing: int = 0
 var trust_progress: float = 0.0
 var standing_progress: float = 0.0
+# What moved its trust lately, and by how much (FamilyFavours.record).
+var trust_log: Array = []
 # Sparse ties to other households (HouseholdMemory): {"with", "disposition", "kind", "reasons",
 # "owed", "grievance", "since"}; and bounded memories of significant experiences.
 var ties: Array = []

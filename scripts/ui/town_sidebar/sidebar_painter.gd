@@ -145,6 +145,12 @@ func layout_block(prims: Array, block: Dictionary, x: float, y: float, width: fl
 			return layout_portrait(prims, block, x, y, width)
 		"facts":
 			return layout_facts(prims, block["items"], x, y, width)
+		"regard":
+			return layout_regard(prims, block, x, y, width)
+		"chips":
+			return layout_chips(prims, block["items"], x, y, width)
+		"bonds":
+			return layout_bonds(prims, block["items"], x, y, width)
 		"shares":
 			return layout_shares(prims, block["items"], x, y, width) + BLOCK_GAP * 0.5
 		"gap":
@@ -243,6 +249,59 @@ func layout_facts(prims: Array, items: Array, x: float, y: float, width: float) 
 		prims.append({"p": "rect", "rect": Rect2(x, y, width, 1.0), "color": COLOR_CARD_BORDER})
 		y += 1.0
 	return y + BLOCK_GAP
+
+# How far a family trusts the player: a bar filled from its middle, toward distrust or toward trust, and what moved it.
+func layout_regard(prims: Array, block: Dictionary, x: float, y: float, width: float) -> float:
+	var level: float = float(block["level"])
+	var ink: Color = tone_color(TONE_GOOD) if level > 0.05 else tone_color(TONE_ALERT) if level < -0.05 else COLOR_MUTED
+	prims.append({"p": "text", "pos": Vector2(x, y + 15.0), "text": str(block["word"]), "size": TITLE_SIZE, "font": TITLED, "color": ink, "width": width})
+	var bar: Rect2 = Rect2(x, y + 23.0, width, 9.0)
+	var middle: float = bar.get_center().x
+	var reach: float = level / 3.0 * bar.size.x * 0.5
+	prims.append({"p": "rect", "rect": bar, "color": COLOR_CARD})
+	prims.append({"p": "rect", "rect": Rect2(minf(middle, middle + reach), bar.position.y, absf(reach), bar.size.y), "color": ink})
+	prims.append({"p": "frame", "rect": bar, "color": COLOR_CARD_BORDER})
+	prims.append({"p": "rect", "rect": Rect2(middle - 1.0, bar.position.y - 2.0, 2.0, bar.size.y + 4.0), "color": COLOR_TITLE})
+	y = bar.end.y + 5.0
+	for item: Dictionary in block["items"]:
+		prims.append({"p": "arrow", "center": Vector2(x + 6.0, y + 9.0), "up": bool(item["good"]), "color": tone_color(TONE_GOOD if item["good"] else TONE_ALERT)})
+		y = add_wrapped(prims, str(item["text"]), x + INDENT, y, width - INDENT, BODY_SIZE - 1, COLOR_TEXT)
+	return y + BLOCK_GAP
+
+# Words in small frames, as many to a row as fit; the strongest are darker.
+func layout_chips(prims: Array, items: Array, x: float, y: float, width: float) -> float:
+	if items.is_empty():
+		return y
+	var at: float = x
+	for item: Dictionary in items:
+		var wide: float = text_width(str(item["text"]), SMALL_SIZE) + 14.0
+		if at + wide > x + width and at > x:
+			at = x
+			y += 24.0
+		var rect: Rect2 = Rect2(at, y, wide, 20.0)
+		prims.append({"p": "rect", "rect": rect, "color": COLOR_CARD_SELECTED if item.get("strong", false) else COLOR_CARD})
+		prims.append({"p": "frame", "rect": rect, "color": COLOR_BUTTON_BORDER if item.get("strong", false) else COLOR_CARD_BORDER})
+		prims.append({"p": "text", "pos": Vector2(at + 7.0, y + 14.0), "text": str(item["text"]), "size": SMALL_SIZE, "color": COLOR_TITLE, "width": wide})
+		at += wide + 5.0
+	return y + 20.0 + BLOCK_GAP
+
+# The families it is close to or at odds with, a face each in the colour of the feeling; a click opens that family.
+const BONDS_ACROSS: int = 4
+func layout_bonds(prims: Array, items: Array, x: float, y: float, width: float) -> float:
+	var each: float = (width - BUTTON_GAP * (BONDS_ACROSS - 1)) / BONDS_ACROSS
+	var tall: float = FACE_SMALL.y + 42.0
+	for i: int in range(items.size()):
+		var item: Dictionary = items[i]
+		var ink: Color = tone_color(TONE_GOOD if item["good"] else TONE_ALERT)
+		var rect: Rect2 = Rect2(x + i * (each + BUTTON_GAP), y, each, tall)
+		prims.append({"p": "rect", "rect": rect, "color": COLOR_CARD})
+		prims.append({"p": "rect", "rect": Rect2(rect.position.x, rect.end.y - 3.0, each, 3.0), "color": ink})
+		prims.append({"p": "frame", "rect": rect, "color": COLOR_CARD_BORDER})
+		prims.append({"p": "hit", "rect": rect, "action": item["action"], "style": "row"})
+		prims.append({"p": "face", "rect": Rect2(Vector2(rect.get_center().x - FACE_SMALL.x * 0.5, y + 4.0), FACE_SMALL), "face": str(item["face"])})
+		prims.append({"p": "text", "pos": Vector2(rect.position.x + 2.0, y + FACE_SMALL.y + 18.0), "text": shorten(str(item["name"]), each - 4.0, SMALL_SIZE), "size": SMALL_SIZE, "color": COLOR_TITLE, "width": each - 4.0, "align": HORIZONTAL_ALIGNMENT_CENTER})
+		prims.append({"p": "text", "pos": Vector2(rect.position.x + 2.0, y + FACE_SMALL.y + 32.0), "text": str(item["word"]), "size": SMALL_SIZE, "color": ink, "width": each - 4.0, "align": HORIZONTAL_ALIGNMENT_CENTER})
+	return y + tall + BLOCK_GAP
 
 # Text cut to its room, with a mark that it was.
 func shorten(text: String, room: float, size: int, letters: String = PLAIN) -> String:
