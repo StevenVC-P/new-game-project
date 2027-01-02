@@ -72,7 +72,7 @@ Recommended, for the owner to overturn after playing. Assigning families outrigh
 
 **You mark out land from the strip under the map** (where you build): woods to clear, woods nobody may fell, ground to till. Two clicks make a block. The tools existed, on a page that opens only as the town grows. What is new is that families answer: one that holds the land holy or hunts there is glad to see woods kept, one that fells there or takes what the land gives minds, and the other way round for clearing. The strip names them before the second click. Nine tiles or more near the town, and each family once a season either way, so it can't be farmed for goodwill.
 
-**You can choose who comes** (where you build). While a house stands empty, three families are known each season, with what they are like and whom in town they would get on with. Send for one and the store pays twelve days of the town's food, at least 80; they come in twenty days, and come trusting you a little. Or leave the house to whoever turns up. It gives the large store of year two a use, and makes an empty house a question about people.
+**You can choose who comes** (where you build). While a house stands empty, three families are known each season, with what they are like and who would live next door to them. Send for one and the store pays twelve days of the town's food, at least 80; they come in twenty days, trusting you a little, and take the empty house that suits them best. They hold you to its neighbours, like a family you housed. Or leave the house to whoever turns up. It gives the large store of year two a use, and makes an empty house a question about people.
 
 **A roof before more tools** (where you build): while a family has no house and ten tools lie in store, the workshops leave the wood for a house.
 
@@ -102,12 +102,16 @@ A scripted builder looks at the town once a week for two years; twelve worlds a 
 1. Met again: 75 people with the rules, 76 without.
 2. **Missed.** Beside friends or foes, ties gone sour and trust came out alike. Families help each other about 370 times in two years, and one step a season from living side by side drowns in that. So a family the player housed now holds its neighbours to the player's credit, or against them, for its first four seasons there.
 
-**Third run, worlds 623 to 634.** Marks, written before running:
+**Third run, 2027-01-02, worlds 623 to 634.**
 
-1. *The two builders really differ:* beside friends, at least ten more neighbours of their own ways (less those they can't abide) in a town than beside foes.
-2. *Where a house goes matters:* trust at least 0.2 higher (of a scale from -3 to 3) beside friends than beside foes.
-3. *Sending for a family gives the food a use and does no harm:* the store at least a tenth smaller than without, people no fewer, hunger no more than 1 in 100 higher.
-4. *A roof before more tools:* no town without a house for everyone at the end of year one.
+1. *The two builders really differ* (beside friends, ten more neighbours of their own ways in a town, less those they can't abide, than beside foes): **missed**, 4 more. Only the six founders were ever housed by name, and everyone after them took whatever house stood empty.
+2. *Where a house goes matters* (trust 0.2 higher beside friends): **just missed**, 0.19 higher, in 9 worlds of 12. Ties gone sour 10 against 14, which is within chance.
+3. *Sending for a family gives the food a use and does no harm* (a store at least a tenth smaller, people no fewer, no more hunger): **met**. 92 people against 79, nobody hungry in year two, and a store 14% smaller. The store's figure is uncertain: it was smaller in only 7 worlds of 12.
+4. *A roof before more tools* (everyone housed at the end of year one): held in every town, but it did in the earlier runs too, so this says nothing for the rule. It was found in one town on the plains, in the real game.
+
+So a family sent for now takes the empty house whose neighbours suit it best, its card says who they would be, and it holds them to the player's credit as the founders do.
+
+**Fourth run, worlds 635 to 646.** Beside friends against beside foes again, both builders now sending for families too. The same two marks, written before running: ten more good neighbours a town, and trust 0.2 higher.
 
 ## Not done
 

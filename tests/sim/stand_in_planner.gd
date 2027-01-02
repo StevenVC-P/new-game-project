@@ -105,19 +105,22 @@ static func build(city: City, how: String, note: Callable) -> void:
 		tell.call("build_house")
 	if BOLD.has(how):
 		build_ahead(city, tell)
-	if how == "build_sends" and send_for_best(city):
+	if (how == "build_sends" or BESIDE.has(how)) and send_for_one(city, int(BESIDE.get(how, 1))):
 		tell.call("build_send_for")
 
-# Sends for the one of those offered whom most here would get on with, when the store can spare twice the price.
-static func send_for_best(city: City) -> bool:
+# Sends for the one of those offered who would get on best (`side` 1) or worst (-1) with its neighbours, then with the town, when
+# the store can spare twice the price.
+static func send_for_one(city: City, side: int) -> bool:
 	var offers: Array = SentFor.get_offers(city)
 	if offers.is_empty() or TownLedger.get_community(city, "food") < 2 * SentFor.get_price(city):
 		return false
 	var best: int = 0
-	var most: int = -1000
+	var most: int = -100000
 	for place: int in range(offers.size()):
 		var fits: Dictionary = SentFor.get_fits(city, offers[place])
-		var sum: int = fits["good"].size() - fits["bad"].size()
+		var family: Household = SentFor.make(offers[place], -1)
+		var house: int = SentFor.choose_house(city, family)
+		var sum: int = side * (fits["good"].size() - fits["bad"].size() + (0 if house < 0 else 100 * NextDoor.sum_sides(city, family, TownLogistics.center_tile(city.buildings[house].tile, city.buildings[house].size))))
 		if sum > most:
 			most = sum
 			best = place

@@ -288,6 +288,21 @@ func test_next_door() -> void:
 	before = a.trust + a.trust_progress
 	NextDoor.advance_month(city)
 	_check(a.trust + a.trust_progress < before, "beside one it can't abide, worse")
+	# Of two empty houses, a family sent for takes the one beside those of its own ways.
+	var empties: Array = [tile + Vector2i(3, 3), tile + Vector2i(15, 6)].map(func(at: Vector2i) -> Building: return Building.new(-1, "house", at, Vector2i(2, 2)))
+	for house: Building in empties:
+		city.add_building(house)
+		for household: Household in city.households:
+			if household.residence_building_id == house.id:
+				household.residence_building_id = -1
+				household.house_building_id = -1
+				household.housing_status = Household.RESIDENCE_TEMPORARY
+	var comer: Household = Household.new(-1, -1, Household.WORK_PREF_NEUTRAL, 2)
+	for like: Array in [[c, 0], [b, 1]]:
+		comer.set_values((like[0] as Household).values.duplicate(true))
+		comer.value_strengths = (like[0] as Household).value_strengths.duplicate()
+		city.social._held_cache.clear()
+		_check(SentFor.choose_house(city, comer) == (empties[like[1]] as Building).id, "it takes the house beside %s" % city.get_household_label((like[0] as Household).id))
 	var terms: Array = []
 	NextDoor.add_term(terms, tile + Vector2i(3, 1), [[tile + Vector2i(3, 0), NextDoor.GOOD]])
 	_check(terms.size() == 1 and float(terms[0]["weight"]) > 0.0, "a family's own choice of ground weighs its neighbours")
@@ -368,6 +383,7 @@ func test_sent_for() -> void:
 	_check(came.trust + came.trust_progress >= 1.0 and FamilyFavours.get_trust_reasons(city, came)[0]["text"] == "You sent for it", "thinking well of whoever sent for it: %s" % [FamilyFavours.get_trust_reasons(city, came)])
 	HouseholdCharacter.ensure(city, came)
 	_check(came.personality == offers[1]["personality"], "and nothing redraws its character")
+	_check((city.favours["housed"] as Array).any(func(one: Dictionary) -> bool: return int(one["household"]) == came.id), "and it will hold them to the neighbours it was given")
 	city.set_meta("no_" + SentFor.PART, true)
 	_check(NewcomerCards.get_blocks(city).is_empty(), "switched off, nobody is offered")
 

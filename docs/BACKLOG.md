@@ -59,7 +59,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 
 ## Measures: nobody knows yet
 
-Write the marks first, and use worlds not used for tuning (the next fresh ones start at 635). One long measure at a time: the machine runs four games at once.
+Write the marks first, and use worlds not used for tuning (the next fresh ones start at 647). One long measure at a time: the machine runs four games at once.
 
 | Id | Status | The question | How |
 |---|---|---|---|

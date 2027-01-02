@@ -94,10 +94,12 @@ static func send(city: City, place: int) -> bool:
 # It moves into an empty house, or into a tent if the last was taken meanwhile by a couple of the town's own.
 static func arrive(city: City, offer: Dictionary) -> Household:
 	var household: Household = make(offer, city.get_next_household_id())
-	var houses: Array[int] = city.get_empty_house_building_ids()
-	if not houses.is_empty():
-		household.move_to_house(houses[0])
+	var house: int = choose_house(city, household)
+	if house >= 0:
+		household.move_to_house(house)
 	city.households.append(household)
+	if house >= 0 and NextDoor.is_on(city):
+		NextDoor.remember(city, household, city.logistics.get_home_tile(household))
 	WorldTowns.remember_origin(city, household, offer["source"])
 	NationCoin.give_purse(city, household)
 	city.resources["arrived_households"] = int(city.resources["arrived_households"]) + 1
@@ -108,6 +110,19 @@ static func arrive(city: City, offer: Dictionary) -> Household:
 	city.social.adjust_trust(household, EconomyBalance.SENT_FOR_TRUST, "sent for", "you sent for it")
 	city.settlement.record("sent_for_%d" % household.id, "%s came%s, sent for" % [FamilyNames.get_full(city, household), " from " + household.came_from if not (offer["source"] as Dictionary).is_empty() else ""])
 	return household
+
+# Of the empty houses, the one whose neighbours suit it best; -1 with none. The player chose who comes, so it holds them to its
+# neighbours (NextDoor.remember): only the founders are ever housed by name, and no choice of neighbours was left after them.
+static func choose_house(city: City, household: Household) -> int:
+	var best: int = -1
+	var most: int = -1000
+	for id: int in city.get_empty_house_building_ids():
+		var house: Building = city.buildings[id]
+		var sum: int = NextDoor.sum_sides(city, household, TownLogistics.center_tile(house.tile, house.size))
+		if sum > most:
+			most = sum
+			best = id
+	return best
 
 # --- For the player -----------------------------------------------------------------------------------------------------
 
@@ -124,11 +139,13 @@ static func get_fits(city: City, offer: Dictionary) -> Dictionary:
 static func describe_fits(city: City, offer: Dictionary) -> String:
 	var fits: Dictionary = get_fits(city, offer)
 	var parts: Array[String] = []
-	if not fits["good"].is_empty():
-		parts.append("Would get on with %s." % FamilyFavours.name_some(city, fits["good"]))
-	if not fits["bad"].is_empty():
-		parts.append("Would not get on with %s." % FamilyFavours.name_some(city, fits["bad"]))
-	return " ".join(parts) if not parts.is_empty() else "Neither close to anyone here in its ways, nor against them."
+	var family: Household = make(offer, -1)
+	var id: int = choose_house(city, family)
+	if id >= 0:
+		parts.append(NextDoor.describe(city, family, TownLogistics.center_tile(city.buildings[id].tile, city.buildings[id].size)))
+	if not fits["good"].is_empty() or not fits["bad"].is_empty():
+		parts.append("In all the town, %d it would get on with and %d it would not." % [fits["good"].size(), fits["bad"].size()])
+	return " ".join(parts).strip_edges() if not fits["good"].is_empty() or not fits["bad"].is_empty() else "Neither close to anyone here in its ways, nor against them."
 
 static func describe_coming(city: City) -> String:
 	var coming: Dictionary = get_coming(city)

@@ -121,6 +121,10 @@ static func thank(city: City, household: Household, sum: int) -> void:
 			city.social.adjust_trust(household, EconomyBalance.NEXT_DOOR_TRUST * signi(sum), "neighbours of its ways" if sum > 0 else "neighbours it can't abide")
 		return
 
+# How many of those who would be its neighbours at `tile` it gets on with, less those it can't abide.
+static func sum_sides(city: City, household: Household, tile: Vector2i) -> int:
+	return get_beside(city, household, tile).reduce(func(sum: int, other: Household) -> int: return sum + int(judge(city, household, other)["side"]), 0)
+
 # For the strip: "Next door: gets on with Tom Ash, not with Ewan Reed."
 static func describe(city: City, household: Household, tile: Vector2i) -> String:
 	if not is_on(city):
