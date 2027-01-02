@@ -429,9 +429,10 @@ func sync_town_map_view() -> void:
 	town_map_view.preview_valid = is_placing_building and is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and is_valid_building_placement(selected_city_index, selected_building_type, city_hovered_tile)
 	if not is_placing_building and build_strip.kind != "" and build_strip.is_shown(city):
 		# Over a stake of the player's own the click pulls it up, so nothing is offered there.
-		town_map_view.preview_type = build_strip.get_preview_type() if FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
+		town_map_view.preview_type = build_strip.get_preview_type() if FounderBuilds.is_on(city) or FoundingStakes.get_at(city, city_hovered_tile).is_empty() else ""
 		town_map_view.preview_size = city.construction.get_size(town_map_view.preview_type)
-		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, city_hovered_tile)["is_valid"] == true
+		town_map_view.hovered_tile = build_strip.get_corner(city, city_hovered_tile)
+		town_map_view.preview_valid = is_inside_city_map(city_hovered_tile.x, city_hovered_tile.y) and FoundingStakes.check(city, build_strip.kind, town_map_view.hovered_tile)["is_valid"] == true
 	town_map_view.walked_routes = build_strip.get_walked(city, city_hovered_tile, day_runner.is_idle())
 	town_map_view.legend_lift = build_strip.get_height(city) + 10.0 if build_strip.is_shown(city) or build_strip.is_listening(city) else 0.0
 	town_map_view.block_preview = get_block_preview(city)
@@ -1184,6 +1185,9 @@ func _input(event: InputEvent):
 		elif current_view == VIEW_CITY:
 			if build_strip.click(cities[selected_city_index], local_mouse_pos):
 				is_placing_building = false
+				if build_strip.wants_road:
+					build_strip.wants_road = false
+					select_building_type(TownConstruction.ROAD)
 				queue_redraw()
 			elif try_handle_build_menu_click(local_mouse_pos):
 				queue_redraw()

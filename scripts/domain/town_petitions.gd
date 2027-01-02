@@ -167,6 +167,9 @@ static func on_settler_blocked(city: City) -> void:
 	var today: int = city.construction.day
 	if not is_on(city):
 		return
+	# A house for them is already going up: asking for another would only add to what stands unbuilt.
+	if FounderBuilds.is_on(city) and FounderBuilds.count_empty_houses(city) > 0:
+		return
 	# A homes rule builds now, rather than at the council, if it can; a record it passes up keeps why.
 	var record: Dictionary = {}
 	if TownPolicies.answers(city, SETTLER):

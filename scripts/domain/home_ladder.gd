@@ -158,6 +158,10 @@ static func get_answer(city: City, need: String) -> String:
 		return CLOTH_ANSWER
 	if need == GOODS and Industries.is_pottery_on(city):
 		return GOODS_POTTERY_ANSWER
+	if need == HOUSED and FounderBuilds.is_on(city):
+		return "Build a house, or answer the family when it asks where to build its own."
+	if need == TOOLS and FounderBuilds.is_on(city):
+		return "A proper workshop in place of hand work. Build one of its trade and it may move there; tools keep it up."
 	return str(ANSWERS[need])
 
 # Works a proper workplace (not hand work) that is kept up.

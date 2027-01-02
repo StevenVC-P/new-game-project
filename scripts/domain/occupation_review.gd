@@ -127,7 +127,7 @@ static func get_month_parts(city: City) -> Array:
 # The month's strain on a family's work, and whether it has cause to look again.
 static func take_stock(city: City, household: Household, candidates: Array[Household]) -> void:
 	# A plan to change that no longer has a site to build on is dropped.
-	if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household):
+	if household.work_change_from >= 0 and not FamilyInitiative.has_own_project(city, household) and not (FounderBuilds.is_on(city) and city.construction.is_promised_to_workplace(household.id)):
 		household.work_change_from = -1
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if holding == null or FamilyInitiative.get_activity(holding.type) == "":
@@ -398,6 +398,13 @@ static func change_work(city: City, household: Household, holding: Building, dec
 	var occupation: String = decision["activity"]
 	var activity: String = FamilyInitiative.get_activity(occupation)
 	var building_type: String = BuildingTiers.get_hand_work_type(occupation)
+	# Where the player builds, a place standing open for the work is where it goes.
+	var open: Dictionary = FounderBuilds.find_best(city, household, occupation) if FounderBuilds.is_on(city) else {}
+	if not open.is_empty():
+		FounderBuilds.take(city, household, open["open"], holding)
+		city.influence.work_changes += 1
+		set_review_note(city, household, "It is leaving its %s for the %s you built" % [FamilyInitiative.describe_type(holding.type, false), FamilyInitiative.describe_type(open["open"]["type"], false)])
+		return true
 	var site: Vector2i = decision["site"] if decision.has("site") else FamilyInitiative.choose_site(city, household, building_type)
 	# Where the player plans, a stake for the work that suits it is where it goes; it doesn't leave its old work to ask.
 	var staked: Dictionary = FoundingStakes.find_work_stake(city, household, building_type, site) if WhoPlans.is_planned(city) else {}

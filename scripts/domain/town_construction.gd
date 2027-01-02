@@ -414,6 +414,9 @@ func is_promised_to_workplace(household_id: int) -> bool:
 	return false
 
 func find_family_for_workplace(project: ConstructionProject) -> int:
+	# Where the player builds, a family takes it up if it wants it (FounderBuilds).
+	if project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER and WhoPlans.is_built(city):
+		return -1
 	var best: Household = null
 	var best_score: int = -9999
 	var probe: Building = Building.new(-1, project.building_type, project.tile, project.size)
@@ -427,6 +430,8 @@ func find_family_for_workplace(project: ConstructionProject) -> int:
 	return best.id if best != null else -1
 
 func find_family_needing_home(project: ConstructionProject) -> int:
+	if project.requested_by == ConstructionProject.REQUESTED_BY_PLAYER and WhoPlans.is_built(city):
+		return FounderBuilds.find_resident(city, project)
 	var in_hut: int = -1
 	for household: Household in city.households:
 		if get_home_project_for(household.id) != null:
@@ -479,6 +484,8 @@ func get_status_text(project: ConstructionProject) -> String:
 	if project.get_stage() == ConstructionProject.STAGE_SUPPLYING:
 		var parts: Array[String] = []
 		for material: String in project.materials_needed.keys():
+			if int(project.materials_needed[material]) <= 0:
+				continue
 			parts.append("%d/%d %s" % [int(project.materials_delivered.get(material, 0)), int(project.materials_needed[material]), material])
 		return "carrying " + ", ".join(parts)
 	return "building %d%%" % int(round(project.get_progress() * 100.0))
@@ -563,7 +570,7 @@ func advance_day() -> void:
 		if project.get_stage() == ConstructionProject.STAGE_DONE:
 			finished.append(project)
 		elif project.crew_household_ids.is_empty() and project.blocked_reason == "" and workable.has(project):
-			project.blocked_reason = "no builders free"
+			project.blocked_reason = NO_HANDS
 	if commissions_first:
 		TownCommissions.note_builders(city, workable)
 	for project: ConstructionProject in finished:
@@ -582,6 +589,9 @@ func give_up_stalled() -> void:
 func is_out_of_reach(tile: Vector2i) -> bool:
 	return is_inf(logistics().get_site_haul_days_per_unit(tile))
 
+# Why a site stands still when there is all it needs but someone to build it.
+const NO_HANDS: String = "no builders free"
+
 func project_add_spare(project: ConstructionProject, household: Household) -> void:
 	city.social.record_help_day(household, project)
 	project.crew_household_ids.append(household.id)
@@ -589,6 +599,7 @@ func project_add_spare(project: ConstructionProject, household: Household) -> vo
 	spare_time_today[household.id] = 0.0 if household.long_days else EconomyBalance.SPARE_TIME_SHARE
 	apply_labor(project, get_builder_labor(household) * EconomyBalance.SPARE_TIME_SHARE)
 	TownCommons.pay_relief(city, household, project)
+	FounderBuilds.pay(city, household, project)
 
 # A family at work on a holding gives spare time to its own project first (its home, or its
 # workplace's upgrade), else to the first site in the queue whose crew has room.
@@ -605,7 +616,8 @@ func get_spare_time_project(household: Household, workable: Array[ConstructionPr
 			return project
 		if TownWater.is_well_type(project.building_type) and TownWater.will_draw_from(city, household, project.tile):
 			return project
-		if city.social.enabled and project.id != household.helping_project_id:
+		# Paid by the town, whoever isn't helping a neighbour comes (FounderBuilds).
+		if city.social.enabled and project.id != household.helping_project_id and (household.helping_project_id >= 0 or not FounderBuilds.is_paid_for(city, project)):
 			continue
 		if fallback == null:
 			fallback = project
@@ -737,6 +749,7 @@ func complete(project: ConstructionProject) -> void:
 			if claimant != null and building.is_production_building() and claimant.assigned_workers > 0 and claimant.work_change_from < 0:
 				claimant = null
 			city.add_building(building, claimant)
+			FounderBuilds.on_built(city, project, building)
 	if project.requested_by == ConstructionProject.REQUESTED_BY_HOUSEHOLD:
 		completed_by_households += 1
 	# A commissioned common work closes its commission (TownCommissions), before the builders' list

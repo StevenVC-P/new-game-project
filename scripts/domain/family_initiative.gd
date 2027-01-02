@@ -179,6 +179,8 @@ static func look_at_work(city: City, household: Household, started: Array[Constr
 				return null
 			return think_over(city, household, func() -> void: begin_project(city, take_up_work(city, household), started))
 	elif holding.is_tier0() and get_activity(holding.type) != "":
+		if FounderBuilds.consider_moving(city, household, holding):
+			return null
 		project = consider_improving(city, household, holding)
 	elif ProductLines.is_on(city):
 		project = ProductLines.consider_specialising(city, household, holding)
@@ -243,6 +245,9 @@ static func take_up_work(city: City, household: Household) -> ConstructionProjec
 	if city.has_meta("trace_choices"):
 		record_choices(city, household, choices)
 	var is_planned: bool = WhoPlans.is_planned(city)
+	# Where the player builds, a place that stands open comes before ground of its own.
+	if FounderBuilds.is_on(city) and FounderBuilds.take_up(city, household, -INF if choices.is_empty() else float(choices[0]["score"])):
+		return null
 	if city.social.enabled and not choices.is_empty() and not is_planned and contest_for_land(city, household, choices):
 		return null
 	# Every workplace starts as hand work; improving it is a decision of its own, later.
@@ -889,6 +894,9 @@ static func consider_improving(city: City, household: Household, holding: Buildi
 	var material_choice: Dictionary = MaterialChoice.choose(city, household, proper)
 	var material: String = str(material_choice["material"])
 	var cost: Dictionary = EconomyBalance.get_build_cost(proper, material)
+	if FounderBuilds.is_on(city) and not FounderBuilds.is_left_alone(city) and not FounderBuilds.can_pay_itself(household, cost):
+		note(city, household, "Would improve its %s, but hasn't the goods for it" % name)
+		return null
 	var serves: Array[String] = [get_activity(proper), TownInfluence.ACTIVITY_IMPROVE]
 	var block: String = city.influence.get_funding_block(cost, serves, household)
 	if block != "":

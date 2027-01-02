@@ -193,6 +193,9 @@ static func tell(city: City, id: String) -> Dictionary:
 		"arrive":
 			return {"title": "%s would like a word" % get_voice(city), "lines": [
 				"\"Food for %d days, and we sleep in tents. Which comes first?\"" % food]}
+		"stake" when WhoPlans.is_built(city):
+			return {"title": "Then what will you build?", "lines": [
+				"\"Houses and fields, under the map. Pick one, click the ground, and one of us takes it on. Build nothing, and we will ask you.\""]}
 		"stake":
 			return {"title": "Then where do we build?", "lines": [
 				"\"Mark the ground for us, and we build there. Mark nothing, and each of us will ask you.\""]}
@@ -201,7 +204,7 @@ static func tell(city: City, id: String) -> Dictionary:
 				"\"Choose two or three promises for us to live by, before summer.\""]}
 		"time":
 			return {"title": "Then let the days run", "lines": [
-				"\"Space starts and stops them. They stop by themselves when one of us needs you.\"" if not WhoPlans.is_planned(city) else "\"Space starts and stops them. Whoever needs a place to build asks you under the map.\""]}
+				"\"Space starts and stops them. They stop by themselves when one of us needs you.\"" if not WhoPlans.is_planned(city) else "\"Space starts and stops them. Whoever needs a place asks you under the map.\""]}
 		"families":
 			return {"title": "Come and meet us", "lines": [
 				"\"What each of us believes decides our work, what we share, and whether we stay.\""]}

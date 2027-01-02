@@ -481,12 +481,13 @@ func fell_woods() -> bool:
 	return felled
 
 # The wooded tile nearest a woodcutter that a route reaches: ring by ring outward, nearest first
-# within a ring. Kept until the woods change.
+# within a ring. Kept until the woods change, but not for a site only being weighed: those all have the number -1, so one
+# would be judged by the trees of another, and otherwise after a load.
 func nearest_trees(building: Building) -> Vector2i:
 	if _cut_targets_version != land_version:
 		_cut_targets_version = land_version
 		_cut_targets.clear()
-	if _cut_targets.has(building.id) and is_fellable(_cut_targets[building.id]):
+	if building.id >= 0 and _cut_targets.has(building.id) and is_fellable(_cut_targets[building.id]):
 		return _cut_targets[building.id]
 	var origin: Vector2i = TownLogistics.center_tile(building.tile, building.size)
 	var size: Vector2i = city.logistics.map_size()
@@ -507,7 +508,8 @@ func nearest_trees(building: Building) -> Vector2i:
 				break
 		if found.x >= 0:
 			break
-	_cut_targets[building.id] = found
+	if building.id >= 0:
+		_cut_targets[building.id] = found
 	return found
 
 func nearest_marked(building: Building) -> Vector2i:

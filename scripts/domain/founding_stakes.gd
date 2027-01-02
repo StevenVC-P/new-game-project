@@ -35,6 +35,12 @@ static func get_kinds(city: City) -> Array[String]:
 	for work: String in FIRST_WORK:
 		if offered.has(work):
 			kinds.append(work)
+	# Where the player builds, whatever else a family has asked for.
+	if FounderBuilds.is_on(city):
+		for asked: Dictionary in get_list(city, "asks"):
+			var base: String = BuildingTiers.get_base_type(asked["type"])
+			if not asked["home"] and not kinds.has(base):
+				kinds.append(base)
 	if TownCommissions.is_on(city) and GrowingMenus.is_open(city, GrowingMenus.WORKS):
 		kinds.append_array(TownCommissions.get_works(city))
 	return kinds
@@ -50,6 +56,8 @@ static func get_built_type(kind: String) -> String:
 	return kind if hand == "" else hand
 
 static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
+	if FounderBuilds.is_on(city) and not is_common(kind):
+		return FounderBuilds.check(city, kind, tile)
 	if kind == HOME:
 		return city.construction.validate(TownConstruction.PLOT, tile)
 	if is_common(kind):
@@ -62,6 +70,8 @@ static func check(city: City, kind: String, tile: Vector2i) -> Dictionary:
 static func put(city: City, kind: String, tile: Vector2i) -> bool:
 	if not WhoPlans.is_planned(city) or check(city, kind, tile)["is_valid"] != true:
 		return false
+	if FounderBuilds.is_on(city) and not is_common(kind):
+		return FounderBuilds.put(city, kind, tile) != null
 	if kind == HOME:
 		if city.construction.designate_plot(tile) < 0:
 			return false
@@ -96,6 +106,10 @@ static func has_begun(city: City) -> bool:
 static func get_at(city: City, tile: Vector2i) -> Dictionary:
 	if not WhoPlans.is_planned(city):
 		return {}
+	if FounderBuilds.is_on(city):
+		var project: ConstructionProject = FounderBuilds.get_unbegun(city, tile)
+		if project != null:
+			return {"kind": BuildingTiers.get_base_type(project.building_type), "tile": project.tile, "size": project.size, "id": project.id, "project": project}
 	var plot: Variant = city.construction.get_plot_at(tile)
 	if plot != null and int(plot["project_id"]) < 0:
 		return {"kind": HOME, "tile": plot["tile"], "size": plot["size"], "id": int(plot["id"])}
@@ -114,6 +128,9 @@ static func pull_up(city: City, tile: Vector2i) -> bool:
 	var found: Dictionary = get_at(city, tile)
 	if found.is_empty():
 		return false
+	if found.has("project"):
+		FounderBuilds.call_off(city, found["project"])
+		return true
 	if found["kind"] == HOME:
 		return city.construction.remove_plot(int(found["id"]))
 	for stake: Dictionary in get_list(city, "stakes"):
@@ -338,8 +355,10 @@ static func get_days_left(city: City, asked: Dictionary) -> int:
 	if asked.has("work"):
 		return int(asked["day"]) + EconomyBalance.STAKE_ASK_DAYS - city.construction.day
 	if is_pressing(asked):
-		return int(asked["day"]) + EconomyBalance.STAKE_ASK_DAYS_FOOD - city.construction.day
+		return int(asked["day"]) + (EconomyBalance.BUILDER_ASK_DAYS_FOOD if FounderBuilds.is_on(city) else EconomyBalance.STAKE_ASK_DAYS_FOOD) - city.construction.day
 	var household: Household = city.get_household_by_id(int(asked["household"]))
+	if FounderBuilds.is_on(city):
+		return int(asked["day"]) + (EconomyBalance.BUILDER_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) else EconomyBalance.BUILDER_ASK_DAYS) - city.construction.day
 	var wait: int = EconomyBalance.STAKE_ASK_DAYS_HEADSTRONG if household != null and is_headstrong(household) and not GroundQuarrels.was_told(city, household) else EconomyBalance.STAKE_ASK_DAYS
 	return int(asked["day"]) + maxi(2, wait - GroundQuarrels.get_haste(city)) - city.construction.day
 
@@ -496,7 +515,7 @@ static func hear_works(city: City) -> void:
 static func get_parts(city: City) -> Array:
 	if not WhoPlans.is_planned(city):
 		return []
-	var parts: Array = [hear_works.bind(city), hear_asks.bind(city), func() -> void:
+	var parts: Array = [hear_works.bind(city), FounderBuilds.look.bind(city), hear_asks.bind(city), func() -> void:
 		for asked: Dictionary in get_list(city, "asks").duplicate():
 			if get_days_left(city, asked) <= 0:
 				build_own(city, asked, false)]
@@ -516,6 +535,14 @@ static func act(city: City, option: Dictionary) -> void:
 				agree_work(city, int(option["work"]))
 			else:
 				agree(city, int(option["household"]), bool(option["home"]))
+		"build":
+			var asked: Dictionary = get_ask(city, int(option["household"]), false)
+			if not asked.is_empty():
+				FounderBuilds.build_for(city, asked)
+		"pay":
+			FounderBuilds.set_paid(city, not bool(city.founding.get("paid", false)))
+		"terms":
+			FounderBuilds.set_terms(city, str(option["terms"]))
 		"agree_all":
 			for asked: Dictionary in get_list(city, "asks").duplicate():
 				agree(city, int(asked["household"]), asked["home"])

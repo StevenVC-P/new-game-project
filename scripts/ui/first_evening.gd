@@ -68,11 +68,13 @@ const YOURS: Array[Dictionary] = [
 # Where the player plans the town, the ground is theirs too.
 const YOURS_PLANNED: Dictionary = {"icon": "field", "title": "Where homes and work go", "text": "You mark the ground, under the map. A family with no mark to suit it asks you where.", "page": "The map"}
 
+const YOURS_BUILT: Dictionary = {"icon": "field", "title": "What is built, and where", "text": "You place workshops and houses, under the map, from the common store. Families choose which to take on.", "page": "The map"}
+
 static func get_yours(city: City) -> Array[Dictionary]:
 	if not WhoPlans.is_planned(city):
 		return YOURS
 	var lines: Array[Dictionary] = YOURS.duplicate()
-	lines[1] = YOURS_PLANNED
+	lines[1] = YOURS_BUILT if WhoPlans.is_built(city) else YOURS_PLANNED
 	return lines
 
 const THEIRS: Array[String] = ["choose their work", "build their homes and workshops", "marry, and raise children", "help a neighbour, or fall out with one", "stay, or pack up and leave"]
@@ -110,6 +112,7 @@ static func answer_sending(household: Household, work: String) -> Dictionary:
 
 # Where the player plans the town there is ground to mark, and still no one to send.
 const AFTER_SENDING_PLANNED: String = "Nobody moved. There are no workers to place here. You mark the ground, as you said you would; each family still picks its own work and builds with its own hands, by what it believes, what it is good at and what the town is short of."
+const AFTER_SENDING_BUILT: String = "Nobody moved. There are no workers to place here. You build the workshops and houses, from the common store; each family still picks its own work, by what it believes, what it is good at and what the town is short of, and may leave what you built standing empty."
 const AFTER_SENDING: String = "Nobody moved. There are no workers to place here, and no buildings to put down. Each family picks its own work and builds its own home, by what it believes, what it is good at and what the town is short of."
 
 # --- Saying what comes first --------------------------------------------------------------------------

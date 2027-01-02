@@ -16,8 +16,11 @@ extends RefCounted
 
 const ACTION: String = "who_plans"
 const PLAYER: String = "player"
+# The player builds it, and owns the workplaces (FounderBuilds). What planning by stakes rules for homes and common works holds here.
+const BUILDER: String = "builder"
 const FAMILIES: String = "families"
-const ORDER: Array[String] = [PLAYER, FAMILIES]
+# What a founding offers. PLAYER, stakes alone, is what it offered until 2026-12-31, and older saves go on with it.
+const ORDER: Array[String] = [BUILDER, FAMILIES]
 const HEART: String = "heart"
 const WORK: String = "work"
 
@@ -27,6 +30,10 @@ const CARDS: Dictionary = {
 		"does": "You mark where homes and work go. Families build on your marks, or say why they won't.",
 		"raises": "They grow used to a plan, and to someone answering for it.",
 		"trouble": "Who got the poor ground, and who builds without leave."},
+	BUILDER: {"title": "You build it", "icon": "hammer",
+		"does": "You place workshops and houses, paid from the store. Families choose which to take on, on your terms.",
+		"raises": "They grow used to a plan, and to someone answering for it.",
+		"trouble": "Workshops no one wants, and what you take of what they make."},
 	FAMILIES: {"title": "The families plan it", "icon": "family",
 		"does": "Families mark their own ground and say why. You lend a hand, ask them elsewhere, or let them be.",
 		"raises": "They grow used to a family's ground being its own business.",
@@ -35,12 +42,12 @@ const CARDS: Dictionary = {
 
 static func begin(city: City, planner: String) -> void:
 	city.founding = {"planner": planner, "began": city.construction.day, "handed": -1,
-		"way": EconomyBalance.PLAN_WAY_FROM * (1.0 if planner == PLAYER else -1.0), "sites": {"planned": 0, "own": 0}}
+		"way": EconomyBalance.PLAN_WAY_FROM * (-1.0 if planner == FAMILIES else 1.0), "sites": {"planned": 0, "own": 0}}
 
-# A town just founded, asked who plans it. One its player plans keeps no land set aside for homes (HomeSites.is_open_ground).
+# A town just founded, asked who plans it. One its player plans or builds keeps no land set aside for homes (HomeSites.is_open_ground).
 static func found(city: City, planner: String) -> void:
 	begin(city, planner)
-	if planner == PLAYER:
+	if planner != FAMILIES:
 		var size: Vector2i = city.logistics.map_size()
 		if size != Vector2i.ZERO:
 			HomeSites.mark(city, Vector2i.ZERO, size - Vector2i.ONE, HomeSites.LAND_NONE)
@@ -50,7 +57,10 @@ static func is_on(city: City) -> bool:
 
 # At Market Town, single homes and workplaces are no longer anyone's to place one by one.
 static func is_planned(city: City) -> bool:
-	return is_on(city) and str(city.founding["planner"]) == PLAYER and city.settlement.stage < SettlementStage.TOWN
+	return is_on(city) and str(city.founding["planner"]) != FAMILIES and city.settlement.stage < SettlementStage.TOWN
+
+static func is_built(city: City) -> bool:
+	return is_planned(city) and str(city.founding["planner"]) == BUILDER
 
 static func get_way(city: City) -> float:
 	return float(city.founding.get("way", 0.0))
@@ -86,6 +96,9 @@ static func forget(city: City, household: Household) -> void:
 		if city.founding.has(key):
 			city.founding[key] = (city.founding[key] as Array).filter(func(record: Dictionary) -> bool: return int(record["household"]) != household.id)
 	(city.founding.get("owed", {}) as Dictionary).erase(household.id)
+	for place: Dictionary in FounderBuilds.get_places(city):
+		if int(place["household"]) == household.id:
+			place.merge({"household": -1, "terms": "", "since": -1}, true)
 
 # --- Handing it over ---------------------------------------------------------------------------------------------
 
@@ -99,8 +112,8 @@ static func get_view(household: Household) -> int:
 static func hand_over(city: City) -> bool:
 	if not can_hand_over(city):
 		return false
-	var to: String = FAMILIES if str(city.founding["planner"]) == PLAYER else PLAYER
-	var toward: float = 1.0 if to == PLAYER else -1.0
+	var to: String = BUILDER if str(city.founding["planner"]) == FAMILIES else FAMILIES
+	var toward: float = 1.0 if to == BUILDER else -1.0
 	if to == FAMILIES:
 		FoundingStakes.clear(city)
 	city.founding["planner"] = to
@@ -108,6 +121,8 @@ static func hand_over(city: City) -> bool:
 	if to == FAMILIES and city.construction.has_map() and HomeSites.count_land(city) == 0:
 		HomeSites.set_aside_starting_land(city)
 	city.founding["handed"] = city.construction.day
+	if to == BUILDER:
+		city.founding["built_day"] = city.construction.day
 	move(city, EconomyBalance.PLAN_HANDOVER * toward)
 	for household: Household in city.households:
 		var view: int = signi(get_view(household)) * int(toward)
@@ -204,16 +219,16 @@ static func describe_way(city: City) -> String:
 static func get_cards(city: City) -> Array:
 	if not is_on(city) or int(city.founding.get("village", -1)) < 0 or not can_hand_over(city):
 		return []
-	var yours: bool = str(city.founding["planner"]) == PLAYER
+	var yours: bool = str(city.founding["planner"]) != FAMILIES
 	var left: int = int(city.founding["village"]) + EconomyBalance.PLAN_VILLAGE_DAYS - city.construction.day
-	return [{"title": "A village now: who plans it?", "lines": ["%s until now. More will come than can be asked one by one." % ("You marked the ground" if yours else "Each family chose its own ground")],
+	return [{"title": "A village now: who plans it?", "lines": ["%s until now. More will come than can be asked one by one." % ("You built it" if str(city.founding["planner"]) == BUILDER else "You marked the ground" if yours else "Each family chose its own ground")],
 		"buttons": [
 			{"text": "I do, as before" if yours else "Each family, as before", "detail": "Nothing changes.", "action": {"action": ACTION, "do": "go_on"}},
 			{"text": "Hand it to the families" if yours else "I will, from now on", "detail": describe_handover(city), "action": {"action": ACTION, "do": "hand_over"}}],
 		"muted": ["No answer in %d day%s: as before." % [left, "" if left == 1 else "s"]]}]
 
 static func describe_handover(city: City) -> String:
-	var toward: int = -1 if str(city.founding["planner"]) == PLAYER else 1
+	var toward: int = 1 if str(city.founding["planner"]) == FAMILIES else -1
 	var glad: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward > 0).size()
 	var sorry: int = city.households.filter(func(h: Household) -> bool: return get_view(h) * toward < 0).size()
 	return "Can be done once. %d famil%s would trust you more for it, %d less." % [glad, "y" if glad == 1 else "ies", sorry]
@@ -225,9 +240,12 @@ static func get_blocks(city: City) -> Array:
 	var planner: String = str(city.founding["planner"])
 	var sites: Dictionary = city.founding["sites"]
 	var lines: Array = ["%d built where you staked, %d where a family asked to or chose. The town's way is %s." % [int(sites["planned"]), int(sites["own"]), describe_way(city)]]
+	if not FounderBuilds.get_places(city).is_empty() or planner == BUILDER:
+		var count: Dictionary = FounderBuilds.count(city)
+		lines.append("The town owns %d workplaces: %d worked, %d standing empty. Families have bought %d. What is taken up now is on these terms: %s. %s" % [count["built"], count["worked"], count["empty"], count["bought"], FounderBuilds.TERMS_NAMES[FounderBuilds.get_terms(city)].to_lower(), FounderBuilds.describe_terms(city, FounderBuilds.get_terms(city))])
 	if get_shape(city) != "":
 		lines.append("It grew up as %s, and couples still look for ground that way." % SHAPES[get_shape(city)]["name"])
 	var buttons: Array = []
 	if can_hand_over(city):
-		buttons.append({"text": "Hand the planning to the families" if planner == PLAYER else "Take the planning into your hands", "detail": describe_handover(city), "action": {"action": ACTION, "do": "hand_over"}})
-	return [{"kind": "card", "title": "You plan this town" if planner == PLAYER else "The families plan this town", "lines": lines, "buttons": buttons, "columns": 1}]
+		buttons.append({"text": "Hand the planning to the families" if planner != FAMILIES else "Take the planning into your hands", "detail": describe_handover(city), "action": {"action": ACTION, "do": "hand_over"}})
+	return [{"kind": "card", "title": "You build this town" if planner == BUILDER else "You plan this town" if planner == PLAYER else "The families plan this town", "lines": lines, "buttons": buttons, "columns": 1}]

@@ -18,6 +18,7 @@ Start with the first table. If two docs disagree, the higher table wins; within 
 | [BACKLOG.md](BACKLOG.md) | Every known fault, gap, missing measure and unbuilt idea; where a long session takes its work |
 | [CITIES_DIRECTION.md](CITIES_DIRECTION.md) | Who builds and who decides |
 | [BARGAINS.md](BARGAINS.md) | What families want for doing what you ask, and the spots they mark and explain before they build |
+| [FOUNDER_BUILDS.md](FOUNDER_BUILDS.md) | A trial, unmerged: the player builds workplaces and houses, families take them up on the terms offered. Rules, results, blind plays |
 | [BUILD_THE_TOWN.md](BUILD_THE_TOWN.md) | Who plans the town, chosen at the founding: what each way does to its culture, and the quarrels it brings |
 | [FAMILIES_LEAD_PLAY.md](FAMILIES_LEAD_PLAY.md) | The rhythm of play: petitions, councils, policies |
 | [household_simulation_philosophy.md](household_simulation_philosophy.md) | Why families, not workers |
