@@ -23,6 +23,8 @@ Owner's mission prompt, 2026-11-27 ("Autonomous Civilization Development — Ope
 - **Deliverables:** working experiments, local commits, tests, findings, decisions and assumptions, defects, rejected approaches, performance findings, new opportunities, how to evaluate each feature; a prioritized handoff (recommended for integration / needs more experiment / rejected / architectural concerns / owner decisions).
 
 ## Backlog
+*The closed sprint's, kept as a record. The project's backlog is `docs/BACKLOG.md`.*
+
 | id | opportunity | value | cost | risk | depends on | status |
 |---|---|---|---|---|---|---|
 | MKT2 | (done: by design) Why food never trades at market (even under private, families holding 93% of food): trace keeps, offers and wants for food; fix behind a meta if a defect | H - the market can't feed specialists; ties to callings and growth | S | town_market | MKT1 | next |

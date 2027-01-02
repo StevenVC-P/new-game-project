@@ -9,6 +9,7 @@ Can a player tell what is going on in their town? Owner, 2027-01-01: someone tes
 - **The clock stands** until they answer. They have 8 commands to look with: open a page, scroll, rest the pointer on something.
 - **They answer with what they read and where:** `answer 165 @ the Stores card`, or `answer unknown`. They aren't told whether it was right.
 - **The truth comes from a save** written as the question is asked, loaded again and read by the rules, never by the panels. So a page that shows a wrong figure is caught too. If the player changed something while looking, what is true by then counts as well.
+- **Looking starts when the question is seen.** `play.py` holds back a blind player's commands until it has opened a picture that came with the question; its guard notes what it opens. Another player, without that guard, isn't held back.
 - **Nothing gives the answer away.** The truth, the saves and the log are in `<session folder>-judge`. The `blind-player` agent isn't shown the project's instructions, and its guard (`scripts/dev/blind_player_guard.py`) refuses everything but `play.py` and the pictures.
 
 ## Running one
@@ -33,7 +34,7 @@ To start in a town already grown, put a copy of a save in `<session folder>/save
 | slow | Right, but with more looking than it should take | Worth moving if several are slow |
 | clear | Right, and quickly | Nothing |
 
-One miss is one reader's slip. Two players missing the same question is the screen's fault. An agent reads small print better than most people and knows other games, so a question it misses is likely missed by people too, but one it answers isn't proven clear: people still have to play (`docs/STRANGERS_PLAY.md`).
+One miss is one reader's slip. Two players missing the same question is the screen's fault. What is wrong with the screen or the game goes in `docs/BACKLOG.md`; what is wrong with the questions is mended here. An agent reads small print better than most people and knows other games, so a question it misses is likely missed by people too, but one it answers isn't proven clear: people still have to play (`docs/STRANGERS_PLAY.md`).
 
 ## The first two sessions (2027-01-01)
 
@@ -42,19 +43,11 @@ One miss is one reader's slip. Two players missing the same question is the scre
 | 1 | A general agent given the blind player's rules. It had been shown the project's instructions | A new world, 113 commands, to autumn of year 2 | 9: none misread, 1 not found, 4 slow, 4 clear |
 | 2 | The `blind-player` agent, told nothing | The same town, 59 commands, to spring of year 3 | 8: none misread, 1 not found, 2 slow, 5 clear |
 
-Both kept to the screen. Two players are few, and both are agents, so these are leads, not findings:
+Both kept to the screen, and all but the two not found were answered right, from a picture opened after the question was asked. What they found hard to read is in `docs/BACKLOG.md` (F8 to F11, G12 to G17). Two players are few, and both are agents, so those rows are leads.
 
-| Lead | Seen by |
-|---|---|
-| **Stores are far down a long Overview.** Wood took 4 looks, tools 3, food eaten a day 3, and whether newcomers could come 4. The first player expected wood and tools in the top bar | both |
-| **Nothing says plainly that no robbers are coming,** or that nobody is leaving: 3 looks and 6 for robbers, and two answers of "unknown". Partly the test's fault: both had been told not to work anything out. Since then they may answer "none shown" | both |
-| **A hut is and isn't a house.** "2 families live in a tent or a hut" stands beside "Every family has a house", and the bar says "0 empty homes", which is another matter. Whether anyone had no house took 4 looks | both |
-| "1 workplaces stand empty", "1 carts" | both |
-| The player can't tell why the clock has stopped at the start of a month | 2 |
-| Clothing "1 in store, 1 wanted" beside "6 homes lack clothing"; tools "Running low" with 108 in store and "324 days left" | 2 |
-| "No family would set out for it" beside "A family would settle here"; food "lasts 47 days" and carries the town "about 259 days" | 1 |
+**Some of these "slow" marks are too harsh.** Players send commands in batches, and those already on their way when a question came were counted as looking. Wood, families with no house, food eaten and newcomers were slowed by that; tools, robbers and families leaving were not, or hardly. Since then nothing a blind player sends is carried out until it has opened a picture with the question on it, so compare later sessions with each other, not with these.
 
-The last three rows are the players' words, not checked against the pictures or the rules.
+Both players had also been told never to work an answer out, which left no way to say "none shown". They may now.
 
 ## The questions
 

@@ -5,8 +5,14 @@ docs, the saves and the judge's folder are all out of reach.
     python scripts/dev/blind_player_guard.py --test
 """
 import json
+import pathlib
 import re
 import sys
+import tempfile
+
+# Before play.py is read, so that it leaves no __pycache__ in the repository.
+sys.dont_write_bytecode = True
+import play  # noqa: E402
 
 # One command for play.py, with nothing joined to it.
 PLAY = re.compile(r"""^\s*(python|python3|py)\s+["']?([^\s"']*[\\/])?scripts[\\/]dev[\\/]play\.py["']?(\s[^;|&<>`$\r\n]*)?$""")
@@ -33,17 +39,43 @@ def why_not(tool: str, given: dict) -> str:
     return "You have only the screen: play.py and its pictures."
 
 
+def note_opened(path: str) -> None:
+    """For play.py, which holds a question's answer back until one of its pictures has been opened."""
+    picture = pathlib.Path(path)
+    judge = picture.parent.with_name(picture.parent.name + "-judge")
+    if judge.is_dir():
+        with open(judge / "opened.txt", "a", encoding="utf-8", newline="\n") as opened:
+            opened.write(picture.stem + "\n")
+
+
+def test_opening() -> list[str]:
+    """A question is asked at picture 3 and still waits at 4."""
+    failed = []
+    with tempfile.TemporaryDirectory() as root:
+        folder = pathlib.Path(root) / "one"
+        (pathlib.Path(root) / "one-judge").mkdir()
+        folder.mkdir()
+        for number in (3, 4):
+            (folder / f"{number:04d}.question.txt").write_text("How many?", encoding="utf-8")
+        for picture, latest, unopened in ((None, 4, False), (2, 4, True), (2, 2, False), (3, 4, False)):
+            if picture is not None:
+                note_opened(str(folder / f"{picture:04d}.png"))
+            if play.is_unopened(folder, latest) != unopened:
+                failed.append(f"opened {picture}, at {latest}: unopened should be {unopened}")
+    return failed
+
+
 def test() -> int:
-    play = "python scripts/dev/play.py C:/s/one "
+    send = "python scripts/dev/play.py C:/s/one "
     cases = [
-        ("Bash", {"command": play + "click 800 450"}, True),
-        ("Bash", {"command": play.strip()}, True),
-        ("Bash", {"command": play + "answer 12 @ the top bar"}, True),
+        ("Bash", {"command": send + "click 800 450"}, True),
+        ("Bash", {"command": send.strip()}, True),
+        ("Bash", {"command": send + "answer 12 @ the top bar"}, True),
         ("Bash", {"command": "python D:/games/ngg/scripts/dev/play.py C:/s/one wait 5"}, True),
-        ("Bash", {"command": play + "wait 5; ls"}, False),
-        ("Bash", {"command": play + "wait 5 && ls"}, False),
-        ("Bash", {"command": play + "wait 5\nls"}, False),
-        ("Bash", {"command": play + "type $(ls)"}, False),
+        ("Bash", {"command": send + "wait 5; ls"}, False),
+        ("Bash", {"command": send + "wait 5 && ls"}, False),
+        ("Bash", {"command": send + "wait 5\nls"}, False),
+        ("Bash", {"command": send + "type $(ls)"}, False),
         ("Bash", {"command": "python scripts/dev/play.py C:/s/one-judge"}, False),
         ("Bash", {"command": "python scripts/dev/screen_report.py C:/s/one"}, False),
         ("Bash", {"command": "ls docs"}, False),
@@ -55,10 +87,11 @@ def test() -> int:
         ("SubagentHandback", {"message": "I led a town"}, True),
     ]
     failed = [(tool, given) for tool, given, may in cases if (why_not(tool, given) == "") != may]
-    for case in failed:
+    unopened = test_opening()
+    for case in failed + unopened:
         print("FAILED", case)
-    print(f"blind player guard: {len(cases) - len(failed)} of {len(cases)} cases pass")
-    return 1 if failed else 0
+    print(f"blind player guard: {len(cases) + 4 - len(failed) - len(unopened)} of {len(cases) + 4} cases pass")
+    return 1 if failed or unopened else 0
 
 
 def main() -> int:
@@ -67,6 +100,8 @@ def main() -> int:
     try:
         call = json.load(sys.stdin)
         reason = why_not(str(call.get("tool_name", "")), call.get("tool_input") or {})
+        if reason == "" and call.get("tool_name") == "Read":
+            note_opened(call["tool_input"]["file_path"])
     except Exception as error:  # A guard that breaks must refuse, and only exit code 2 does.
         reason = f"the blind player's guard failed: {error}"
     if reason:
