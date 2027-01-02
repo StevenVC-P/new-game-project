@@ -36,18 +36,19 @@ To start in a town already grown, put a copy of a save in `<session folder>/save
 
 One miss is one reader's slip. Two players missing the same question is the screen's fault. What is wrong with the screen or the game goes in `docs/BACKLOG.md`; what is wrong with the questions is mended here. An agent reads small print better than most people and knows other games, so a question it misses is likely missed by people too, but one it answers isn't proven clear: people still have to play (`docs/STRANGERS_PLAY.md`).
 
-## The first two sessions (2027-01-01)
+## The first three sessions (2027-01-01)
 
 | Session | Player | Played | Questions |
 |---|---|---|---|
 | 1 | A general agent given the blind player's rules. It had been shown the project's instructions | A new world, 113 commands, to autumn of year 2 | 9: none misread, 1 not found, 4 slow, 4 clear |
 | 2 | The `blind-player` agent, told nothing | The same town, 59 commands, to spring of year 3 | 8: none misread, 1 not found, 2 slow, 5 clear |
+| 3 | The `blind-player` agent, told nothing, with looking counted from when the question is seen | The same town, 38 commands, to autumn of year 3 | 9: none misread, none not found, 1 slow (families with no house), 8 clear |
 
-Both kept to the screen, and all but the two not found were answered right, from a picture opened after the question was asked. What they found hard to read is in `docs/BACKLOG.md` (F8 to F11, G12 to G17). Two players are few, and both are agents, so those rows are leads.
+All three kept to the screen, and all but the two not found were answered right, from a picture opened after the question was asked. What they found hard to read is in `docs/BACKLOG.md` (F8 to F11, G12 to G18). Three players are few, and all are agents, so those rows are leads.
 
-**Some of these "slow" marks are too harsh.** Players send commands in batches, and those already on their way when a question came were counted as looking. Wood, families with no house, food eaten and newcomers were slowed by that; tools, robbers and families leaving were not, or hardly. Since then nothing a blind player sends is carried out until it has opened a picture with the question on it, so compare later sessions with each other, not with these.
+**Some of the first two sessions' "slow" marks are too harsh.** Players send commands in batches, and those already on their way when a question came were counted as looking. Wood, families with no house, food eaten and newcomers were slowed by that; tools, robbers and families leaving were not, or hardly. Since then nothing a blind player sends is carried out until it has opened a picture with the question on it, so compare later sessions with each other, not with these.
 
-Both players had also been told never to work an answer out, which left no way to say "none shown". They may now.
+The first two players had also been told never to work an answer out, which left no way to say "none shown". They may now.
 
 ## The questions
 

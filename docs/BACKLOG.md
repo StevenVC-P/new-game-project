@@ -8,7 +8,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 - **Before starting a row,** check nobody else has it: its status here, and `git worktree list` for a branch of that name. Then check it still happens; some rows are older than the rules they describe. Name your branch after the row (`fix/f3-lodges`) and set its status to `in work: <branch>`.
 - **Found something you aren't fixing now?** Add a row in the same commit as the work that showed it: what happens, where it was seen, and the file or test to start from. Don't leave it only in a report, a design doc or the conversation.
 - **Finished:** delete the row in the commit that finishes it. Git and the system's own doc keep the story. If it turned out not to be a fault, say so in that doc.
-- **Numbers are never used again.** Take the next one in its letter: F12, G18, M11, I14, O3. Change this line when you do.
+- **Numbers are never used again.** Take the next one in its letter: F12, G19, M11, I14, O3. Change this line when you do.
 - **Statuses:** `open`; `in work: <branch>`; `built: <branch>`, which waits for its merge; `waits: <for what>`.
 
 `scripts/dev/status.ps1` prints the counts and the first open rows at every session start, and `scripts/dev/check_docs.py` checks the rows' form.
@@ -25,7 +25,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | F8 | open | **The Overview and the Families page disagree on who has a house.** "2 families live in a tent or a hut" on one, "Every family has a house" on the other: the filter "No house" counts a hut as a house. Both blind players stumbled on it | `overview_page.gd`, `get_need_title`; `families_page.gd`, `describe_none` |
 | F9 | open | **"People are warned off this town: no family would set out for it" can stand beside "A family would settle here, if there were a home".** The petition doesn't ask what the town's name is | `good_name.gd`, `get_warnings`; `town_petitions.gd`, the settler's petition |
 | F10 | open | **Tools read "Running low" with 108 in store,** enough for 324 days: falling by a quarter of a tool a day is enough for the warning, however many there are | `City.get_tool_pressure` |
-| F11 | open | **One thing is counted as many:** "1 workplaces stand empty", "1 carts" | `overview_page.gd`, `get_work_status`; the trade page |
+| F11 | open | **One thing is counted as many:** "1 workplaces stand empty", "1 carts", "1 ploughs", "1 production buildings unstaffed". Also "a orchard" | `overview_page.gd`, `get_work_status`; `city.gd`, the labor pressure; the trade page |
 
 ## Gaps: it works, but not well enough for 1.0
 
@@ -41,10 +41,11 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | G11 | open | **The third founder of an age borrows a face from the next,** since there are only ten engravings. Twelve more are described and wait for 13 GB of free memory on this PC | `assets/ui/RECIPES.md` |
 | G12 | open | **Wood, tools and food eaten a day are far down a long Overview.** Tools took a blind player 3 looks, and they expected wood and tools in the bar at the top. Both called the page very long; its cards also change places | `town_status_bar.gd`, `overview_page.gd`. `feature/plan-it-clearly` is shortening these pages: look at it first |
 | G13 | open | **Nothing says plainly that no robbers are coming, or that nobody is leaving.** The town's safety is one small line at the foot of the Overview. Asked about robbers, one blind player took 3 looks and the other gave up after 6 | `overview_page.gd`, Around the town; `docs/PERILS.md` |
-| G14 | open | **With every family housed, the bar says "0 empty homes" or "0 free",** which answers a different question. In a narrower window the bar's short forms ("47d", "6/7", "7 · 24") have to be guessed | `town_status_bar.gd`, `get_chips` |
+| G14 | open | **With every family housed, the bar says "0 empty homes" or "0 free",** which answers a different question. Whether anyone has no house took two blind players 4 looks each, one of them counted fairly. In a narrower window the bar's short forms ("47d", "6/7", "7 · 24") have to be guessed | `town_status_bar.gd`, `get_chips` |
 | G15 | open | **The clock stops for a new decision without saying that is why.** A blind player saw only that it kept stopping on the first of a month | `main.gd`, `pause_for_new_decision` |
-| G16 | open | **Figures that seem to disagree,** as two blind players read them; not traced. Food "lasts 47 days" and carries the town "about 259" (without and with what its work brings in); clothing "1 in store, 1 wanted" beside "6 homes lack clothing"; a hut that takes "6 of the town's 0 wood"; "Maud Stead keeps a woodcutter: no one cuts wood" | `first_spring.gd`, `get_stores`; `overview_page.gd`; `town_petitions.gd`; `family_initiative.gd` |
+| G16 | open | **Figures that seem to disagree,** as three blind players read them; not traced. The food figure's tooltip says "surplus" while a red card says "too little food"; "Food in store" counts what families hold and "the common store" doesn't; food "lasts 47 days" and carries the town "about 259" (without and with what its work brings in); clothing "1 in store, 1 wanted" beside "6 homes lack clothing"; a hut that takes "6 of the town's 0 wood"; "Maud Stead keeps a woodcutter: no one cuts wood" | `first_spring.gd`, `get_stores`; `overview_page.gd`; `town_petitions.gd`; `family_initiative.gd` |
 | G17 | open | **The Families page keeps its filter when the player comes back,** so the list looks empty | `town_sidebar.gd`, `roster` |
+| G18 | open | **The card of a house picked on the map stays over the middle of the town** through other pages and months of play, until "All families" is pressed. One blind player; not traced | `city_building_overlay.gd`; `town_sidebar.gd`, `close_household` |
 
 ## Measures: nobody knows yet
 
