@@ -368,31 +368,7 @@ static func find_resident(city: City, project: ConstructionProject) -> int:
 
 # What draws settlers to a town being laid out: a house to live in and a proper place to work, both standing ready.
 static func count_ready(city: City) -> int:
-	var ready: int = mini(city.get_empty_house_building_ids().size(), count_empty_work(city))
-	return mini(ready, EconomyBalance.BUILDER_EMPTY_FREE) if bool(city.founding.get("unkept", false)) else ready
-
-static func count_empty_work(city: City) -> int:
-	return get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building") and not BuildingTiers.is_tier0(open["type"])).size()
-
-# --- What stands empty -------------------------------------------------------------------------------------------
-
-# The wood a month it takes to keep the rain out of what stands empty, past one house and one workplace kept ready for
-# settlers. Until 2027-01-02 building too much cost only its timber.
-static func get_empties_wood(city: City) -> int:
-	if not is_on(city) or not WholeWorld.has_part(city, "empties_cost"):
-		return 0
-	return EconomyBalance.BUILDER_EMPTY_WOOD * (maxi(0, city.get_empty_house_building_ids().size() - EconomyBalance.BUILDER_EMPTY_FREE) + maxi(0, count_empty_work(city) - EconomyBalance.BUILDER_EMPTY_FREE))
-
-# Once a month. Without the wood they stand, but settlers come for no more than the one.
-static func keep_empties(city: City) -> void:
-	var wood: int = get_empties_wood(city)
-	var held: int = TownLedger.get_community(city, "wood")
-	if wood > 0 and held > 0:
-		city.remove_resource("wood", mini(wood, held), "empty_places")
-	if wood > held:
-		city.founding["unkept"] = true
-	else:
-		city.founding.erase("unkept")
+	return mini(city.get_empty_house_building_ids().size(), get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building") and not BuildingTiers.is_tier0(open["type"])).size())
 
 # The families a year who set out for them on the terms offered, over those who would come anyway (GoodName.get_a_year).
 static func get_draw(city: City) -> float:
@@ -427,7 +403,6 @@ static func get_rate_on(rate: float, terms: String, days: int) -> float:
 static func advance_day(city: City) -> void:
 	if city.founding.is_empty() or city.construction.day % Calendar.DAYS_PER_MONTH != 0:
 		return
-	keep_empties(city)
 	for place: Dictionary in get_places(city).duplicate():
 		if int(place["building"]) < 0:
 			if int(place["project"]) >= 0 and city.construction.get_project(int(place["project"])) == null:
@@ -553,13 +528,9 @@ static func describe_now(city: City) -> String:
 	var kept: String = describe_waiting(city)
 	if kept != "":
 		return kept.left(1).to_upper() + kept.substr(1) + "."
-	var upkeep: int = get_empties_wood(city)
-	var costs: String = "" if upkeep <= 0 else " It takes %d wood a month to keep up what stands empty%s." % [upkeep, ", and unpaid, settlers come for one place at most" if bool(city.founding.get("unkept", false)) else ""]
 	var empty: int = get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building")).size()
 	if empty > 0:
-		return "%d workplace%s empty. Point at one to see who would take it.%s" % [empty, " stands" if empty == 1 else "s stand", costs]
-	if costs != "":
-		return costs.strip_edges()
+		return "%d workplace%s empty. Point at one to see who would take it." % [empty, " stands" if empty == 1 else "s stand"]
 	if get_idle(city).is_empty() and count_ready(city) == 0:
 		return "Every family has work. A house and a workplace standing ready draw settlers."
 	return "" if int(city.founding.get("built_day", 0)) > int(city.founding["began"]) else "Pick one below, then click the ground. A family takes it on."

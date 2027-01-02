@@ -220,7 +220,6 @@ static func report(city: City) -> Dictionary:
 	for feeling: Array in [["close", 1], ["odds", -1]]:
 		built[feeling[0]] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.ties.filter(func(tie: Dictionary) -> bool: return int(tie["disposition"]) * int(feeling[1]) > 0).size(), 0)
 	built["helped"] = city.households.reduce(func(sum: int, h: Household) -> int: return sum + h.help_given, 0)
-	built["empties_wood"] = FounderBuilds.get_empties_wood(city)
 	return built.merged({"way": snappedf(WhoPlans.get_way(city), 0.01), "sites": founding.get("sites", {}), "asked": founding.get("asked", 0), "struck": Bargains.get_struck(city).map(func(one: Dictionary) -> String: return "%s:%s" % [one["good"], one["says"]]), "deals": city.get_meta("deals_struck", []), "broken": int(city.bargains.has("broken")), "settled": founding.get("settled", []), "poor": (founding.get("grounds", []) as Array).size(),
 		"open": GroundQuarrels.get_open(city).get("kind", ""), "view": view, "beliefs": beliefs, "homes": city.buildings.filter(func(b: Building) -> bool: return b.is_house()).size(),
 		"unhoused": city.households.filter(func(h: Household) -> bool: return h.housing_status != Household.RESIDENCE_HOUSED).size(), "food": int(city.resources["food"]), "people": city.get_total_population()})

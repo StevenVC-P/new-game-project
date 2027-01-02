@@ -54,7 +54,7 @@ Every known fault, gap, missing measure and unbuilt idea, in one place. **A long
 | G22 | open | **A suggested site's food and its survey differ:** food for 328 people on the one, 208 from farms and 64 from fish on the other; 223 against 104 and 63 in the other game. Not traced further | `first_sites.gd`, about line 118 (`people_fed_near`); `site_survey.gd` |
 | G23 | open | **The stakes' buttons move when new ones appear,** so a player pressed Field for Home | `build_strip.gd` |
 | G24 | open | **"See the town's guard" opens the top of the Community page,** with Watch and Militia folded far below, and how a bandits' threat ended was never seen. One blind player | `perils.gd`, the band's card; `town_sidebar.gd`, `reveal` |
-| G25 | waits: owner | **Where you build, year two asks nothing of you:** nobody goes hungry, and the store holds over 5,000 food for 75 people with nothing to spend it on. Empty workplaces now cost their keep, which hardly shows. Wait for the owner's play of the branch | `docs/FAMILIES_IN_PLAY.md`, Results; `docs/FOUNDER_BUILDS.md`, Results |
+| G25 | waits: owner | **Where you build, year two asks nothing of you:** nobody goes hungry, and the store holds over 5,000 food for 75 people with nothing to spend it on. Upkeep on empty workplaces was tried and did nothing. Wait for the owner's play of the branch | `docs/FAMILIES_IN_PLAY.md`, Results; `docs/FOUNDER_BUILDS.md`, Results |
 
 ## Measures: nobody knows yet
 
@@ -71,7 +71,7 @@ Write the marks first, and use worlds not used for tuning (the next fresh ones s
 | M8 | waits: FW8 | **Nine long campaigns** by three roads, for line 6, with the clean timing of line 9 | Worlds 379 to 387 |
 | M9 | waits: FW8 | **The great city** (line 14): 159,000 people at most in a judged campaign, on old rules; the mark is a million | `docs/REALM.md`, `docs/DEFINITION_OF_DONE.md` |
 | M10 | waits: FW8 | **Release** (lines 10 to 12): pictures at 4K, store screenshots, measured requirements, a clean-folder install, ten campaigns without script errors | `docs/DEFINITION_OF_DONE.md` |
-| M11 | waits: owner | **The families' new numbers:** how much trust a favour, an honour or a marked wood moves, how fast neighbours' ties move, and what empty places cost. Judgment, apart from the three marks in the doc | `docs/FAMILIES_IN_PLAY.md`; `economy_balance.gd`, `FAVOUR_`, `NEXT_DOOR_`, `MARKED_LAND_`, `BUILDER_EMPTY_` |
+| M11 | waits: owner | **The families' new numbers:** how much trust a favour, an honour or a marked wood moves, how fast neighbours' ties move. Judgment, apart from the three marks in the doc | `docs/FAMILIES_IN_PLAY.md`; `economy_balance.gd`, `FAVOUR_`, `NEXT_DOOR_`, `MARKED_LAND_` |
 
 ## Ideas: wanted, not promised
 

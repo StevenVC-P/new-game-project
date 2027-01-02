@@ -19,7 +19,6 @@ func run_all() -> void:
 	test_house()
 	test_own_place()
 	test_next_door()
-	test_empties()
 	test_marked_land()
 	test_page()
 	test_off()
@@ -276,28 +275,6 @@ func test_next_door() -> void:
 	var terms: Array = []
 	NextDoor.add_term(terms, tile + Vector2i(3, 1), [[tile + Vector2i(3, 0), NextDoor.GOOD]])
 	_check(terms.size() == 1 and float(terms[0]["weight"]) > 0.0, "a family's own choice of ground weighs its neighbours")
-
-func test_empties() -> void:
-	var city: City = make_town()
-	var house: int = 0
-	for household: Household in city.households:
-		household.housing_status = Household.RESIDENCE_TEMPORARY
-	_check(FounderBuilds.get_empties_wood(city) == 0, "nothing stands empty, and nothing is owed for it")
-	for i: int in range(3):
-		var farm: Building = Building.new(-1, "farm", find_ground(city, "farm"), Vector2i(3, 3))
-		city.add_building(farm, null)
-		farm.unassign_worker(false)
-		(city.founding.get_or_add("places", []) as Array).append({"project": -1, "building": farm.id, "day": city.construction.day, "household": -1, "terms": "", "since": -1})
-		house += 1
-	_check(FounderBuilds.count_empty_work(city) == house and FounderBuilds.get_empties_wood(city) == (house - EconomyBalance.BUILDER_EMPTY_FREE) * EconomyBalance.BUILDER_EMPTY_WOOD, "one may stand ready for nothing, and each past it takes wood: %d, %d" % [FounderBuilds.count_empty_work(city), FounderBuilds.get_empties_wood(city)])
-	var wood: int = TownLedger.get_community(city, "wood")
-	FounderBuilds.keep_empties(city)
-	_check(TownLedger.get_community(city, "wood") == wood - FounderBuilds.get_empties_wood(city) and not city.founding.has("unkept"), "it is paid from the community's store")
-	city.resources["wood"] = 0
-	FounderBuilds.keep_empties(city)
-	_check(bool(city.founding.get("unkept", false)) and FounderBuilds.count_ready(city) <= EconomyBalance.BUILDER_EMPTY_FREE and FounderBuilds.describe_now(city) != "", "without it settlers come for one at most, and the strip says so")
-	city.set_meta("no_empties_cost", true)
-	_check(FounderBuilds.get_empties_wood(city) == 0, "switched off, it costs nothing")
 
 func test_marked_land() -> void:
 	var city: City = make_town()
