@@ -20,8 +20,7 @@ const DOES: Dictionary = {
 	TownFarmland.TILL: "Those who work the fields turn it to farmland, a little at a time.",
 }
 const AT_WORK: Dictionary = {"hunter": [1, "hunts there"], "woodcutter": [-1, "fells there"], "collier": [-1, "burns its charcoal there"]}
-const BY_WAY: Dictionary = {LandWays.HOLY: [1, "holds the land holy"], LandWays.KEEP: [1, "keeps it for those to come"], LandWays.TAKE: [-1, "takes what the land gives"]}
-const NAMED: int = 1
+const BY_WAY: Dictionary = {LandWays.HOLY: [1, "holds the land holy"], LandWays.KEEP: [1, "would keep the land for those to come"], LandWays.TAKE: [-1, "takes what the land gives"]}
 
 static func is_on(city: City) -> bool:
 	return FounderBuilds.is_on(city) and WholeWorld.has_part(city, PART)
@@ -92,16 +91,16 @@ static func mark(city: City, kind: String, from: Vector2i, to: Vector2i) -> Dict
 			(city.favours.get_or_add("land", {}) as Dictionary)[household.id] = {"side": said["side"], "day": city.construction.day}
 	return said
 
-# "Ewan Reed is glad: it holds the land holy. Tom Ash and 2 more mind: it fells there.", "" where nobody cares.
+# "Ewan Reed, who holds the land holy, is glad. Tom Ash, who fells there, and 2 more mind.", "" where nobody cares.
 static func describe_feelings(city: City, said: Dictionary) -> String:
 	var parts: Array[String] = []
 	for feeling: String in ["glad", "minds"]:
 		var answers: Array = said[feeling]
 		if answers.is_empty():
 			continue
-		var others: int = answers.size() - NAMED
+		var others: int = answers.size() - 1
 		var verb: String = ("is glad" if others == 0 else "are glad") if feeling == "glad" else ("minds" if others == 0 else "mind")
-		parts.append("%s%s %s: %s %s." % [city.get_household_label(answers[0][0].id), "" if others == 0 else " and %d more" % others, verb, "it" if others == 0 else "the first", answers[0][1]])
+		parts.append("%s, who %s,%s %s." % [city.get_household_label(answers[0][0].id), answers[0][1], "" if others == 0 else " and %d more" % others, verb])
 	return " ".join(parts)
 
 # For the strip, while the block is drawn or once it is marked.

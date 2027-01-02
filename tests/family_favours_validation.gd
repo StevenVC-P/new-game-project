@@ -3,6 +3,7 @@ extends SceneTree
 # What the player does for one family, and who lives beside whom (FamilyFavours, NextDoor), docs/FAMILIES_IN_PLAY.md.
 
 const StakesTest = preload("res://tests/founding_stakes_validation.gd")
+const StandInPlanner = preload("res://tests/sim/stand_in_planner.gd")
 
 var failures: int = 0
 
@@ -13,6 +14,7 @@ func run_all() -> void:
 	test_trust_is_explained()
 	test_who_minds()
 	test_asks()
+	test_out_of_wood()
 	test_honour()
 	test_house()
 	test_own_place()
@@ -22,6 +24,7 @@ func run_all() -> void:
 	test_page()
 	test_off()
 	test_saved()
+	test_plays_on_from_a_save()
 	if failures > 0:
 		push_error("Family favours validation failed: %d failure(s)" % failures)
 		quit(1)
@@ -104,6 +107,31 @@ func test_who_minds() -> void:
 	FamilyFavours.feel(city, helped)
 	_check(friend.trust + friend.trust_progress > before[0] and rival.trust + rival.trust_progress < before[1] and is_equal_approx(city.households[3].trust + city.households[3].trust_progress, before[2]), "the friend trusts you more, the rival less, and the rest don't care")
 	_check(str(rival.trust_log.back()["why"]).contains(city.get_household_label(helped.id)), "the rival knows why")
+
+# A town whose woodcutter has gone: its toolmaker stands idle for want of wood, and may be asked to cut it.
+func test_out_of_wood() -> void:
+	var city: City = make_town()
+	city.bargains = {}
+	for building: Building in city.buildings:
+		building.assigned_household_id = -1
+	var maker: Household = city.households[0]
+	var place: Building = Building.new(-1, "toolmaker", find_ground(city, "toolmaker"), city.construction.get_size("toolmaker"))
+	city.add_building(place, maker)
+	place.assigned_household_id = maker.id
+	city.resources["wood"] = 60
+	_check(Bargains.get_idle_for(city, place) == "" and not Bargains.can_be_asked(city, maker, "wood") and FamilyFavours.get_why_not_asked(city, maker) != "", "the only toolmaker stays at its work while it has wood")
+	_check(not FounderBuilds.is_out_of_wood(city), "and the town isn't out of it")
+	city.resources["wood"] = 0
+	for household: Household in city.households:
+		household.severe_cold_months = 1
+	_check(Bargains.get_idle_for(city, place) == "wood" and Bargains.can_be_asked(city, maker, "wood") and not Bargains.can_be_asked(city, maker, "clothing"), "idle for want of wood, it may be asked to cut some, cold as it is, and nothing else")
+	_check(FounderBuilds.is_out_of_wood(city) and BuildAdvice.find_most_needed(city)["kind"] == "woodcutter" and FounderBuilds.describe_now(city).begins_with("Nobody cuts any"), "the strip puts wood before the homes that wait for it: %s" % [BuildAdvice.find_most_needed(city)])
+	_check(FamilyFavours.get_why_not_asked(city, maker) == "", "and its page no longer says it must stay")
+	maker.severe_hunger_months = 1
+	_check(not Bargains.can_be_asked(city, maker, "wood"), "a hungry one sees to its table")
+	for household: Household in city.households:
+		var blocks: Array = FamilyBonds.get_ask_blocks(city, household)
+		_check(blocks.size() == 2 and (str(blocks[1].get("text", "")) != "" or not (blocks[1].get("items", []) as Array).is_empty()), "every family has an answer or a reason: %s" % [blocks])
 
 func test_asks() -> void:
 	var city: City = make_town()
@@ -342,3 +370,46 @@ func test_saved() -> void:
 	city.social.adjust_trust(household, 0.5, "petition answered")
 	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
 	_check(loaded.favours == city.favours and loaded.households[0].trust_log == household.trust_log, "honours and reasons are kept with the game")
+
+# Nine months of a builder's town with every rule here at work, saved part of the way and played on beside itself.
+func test_plays_on_from_a_save() -> void:
+	var city: City = make_town()
+	var quiet: Callable = func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void: pass
+	play(city, 150, quiet)
+	city.settlement.stage = maxi(city.settlement.stage, SettlementStage.HAMLET)
+	for household: Household in city.households:
+		if not FamilyFavours.weigh_honour(city, household).is_empty() and FamilyFavours.honour(city, household):
+			break
+	MarkedLand.mark(city, TownWoodland.PROTECT, Vector2i(2, 2), Vector2i(9, 9))
+	var loaded: City = GameState.restore_city(bytes_to_var(var_to_bytes(GameState.capture_city(city))))
+	WholeWorld.turn_on(loaded)
+	play(city, 120, quiet)
+	play(loaded, 120, quiet)
+	var touched: int = city.households.filter(func(household: Household) -> bool: return not household.trust_log.is_empty()).size()
+	_check(touched > 0 and not city.favours.is_empty(), "the rules were at work: %d families with reasons, favours %s" % [touched, city.favours])
+	var apart: Array = compare(GameState.capture_city(city), GameState.capture_city(loaded), "")
+	_check(apart.is_empty(), "a town loaded plays on as the one never saved: %s" % [apart.slice(0, 6)])
+
+func play(city: City, days: int, quiet: Callable) -> void:
+	for day: int in range(days):
+		StandInPlanner.plan(city, "build_friends", quiet)
+		city.tick()
+
+# Where two saves differ: the paths, a few at most.
+func compare(one: Variant, other: Variant, at: String) -> Array:
+	if typeof(one) != typeof(other):
+		return [at + " (type)"]
+	var apart: Array = []
+	if one is Dictionary:
+		for key: Variant in one:
+			apart.append_array(compare(one[key], other[key], "%s/%s" % [at, key]) if other.has(key) else ["%s/%s (missing)" % [at, key]])
+		if one.size() != other.size():
+			apart.append(at + " (keys)")
+	elif one is Array:
+		if one.size() != other.size():
+			return ["%s (%d, %d)" % [at, one.size(), other.size()]]
+		for index: int in range(one.size()):
+			apart.append_array(compare(one[index], other[index], "%s/%d" % [at, index]))
+	elif one != other:
+		apart.append("%s (%s, %s)" % [at, str(one).left(40), str(other).left(40)])
+	return apart

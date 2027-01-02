@@ -103,7 +103,7 @@ func has_point(point: Vector2) -> bool:
 	return rect.has_point(point)
 
 # What the map lights while a kind is held (TownLenses): where the ground is good for it.
-const LENSES: Dictionary = {"farm": TownLenses.SOIL, "woodcutter": TownLenses.WOODS, "hunter": TownLenses.WOODS, "fisher": TownLenses.WATER, "herder": TownLenses.PASTURE, "well": TownLenses.WATER, TownWoodland.CLEAR: TownLenses.WOODS, TownWoodland.PROTECT: TownLenses.WOODS, TownFarmland.TILL: TownLenses.SOIL}
+const LENSES: Dictionary = {"farm": TownLenses.SOIL, "woodcutter": TownLenses.WOODS, "hunter": TownLenses.WOODS, "fisher": TownLenses.WATER, "herder": TownLenses.PASTURE, "well": TownLenses.WATER, TownFarmland.TILL: TownLenses.SOIL}
 
 func get_lens() -> String:
 	return str(LENSES.get(kind, ""))
@@ -374,7 +374,7 @@ func speak_building(city: City, tile: Vector2i) -> Dictionary:
 	if is_marking_land():
 		return speak_land(city, tile)
 	if is_choosing_land:
-		return {"title": "Mark out land for what?", "text": "Families have their own views on the woods.", "buttons": MarkedLand.KINDS.map(func(each: String) -> Dictionary: return {"text": MarkedLand.NAMES[each], "kind": each})}
+		return {"title": "Mark out land for what?", "text": "Families have their own views on the woods.", "buttons": MarkedLand.KINDS.map(func(each: String) -> Dictionary: return {"text": MarkedLand.NAMES[each], "kind": each, "chosen": false})}
 	if is_choosing_terms:
 		return {"title": "On what terms?", "text": FounderBuilds.compare_terms(city), "buttons": FounderBuilds.OFFERED.map(func(each: String) -> Dictionary: return {"text": FounderBuilds.TERMS_NAMES[each], "do": "terms", "terms": each, "chosen": each == FounderBuilds.get_terms(city)})}
 	if is_over_terms:

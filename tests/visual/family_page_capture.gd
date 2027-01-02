@@ -54,6 +54,7 @@ func run() -> void:
 				await process_frame
 		tell(city)
 		await show_families(city, "day%d" % stop)
+		await show_land(city, "day%d" % stop)
 	quit()
 
 func tell(city: City) -> void:
@@ -103,6 +104,30 @@ func show_families(city: City, label: String) -> void:
 			await shot(label + "_house_for")
 			main.build_strip.put_down()
 			break
+
+# The strip offering land to mark, then a block of woods by the town half drawn, and kept.
+func show_land(city: City, label: String) -> void:
+	main.town_sidebar.focus_household(-1)
+	main.build_strip.is_choosing_land = true
+	await shot(label + "_land")
+	var heart: Vector2i = city.logistics.get_home_tile(city.households[0])
+	var best: Vector2i = heart
+	var most: int = -1
+	for y: int in range(heart.y - 9, heart.y + 10):
+		for x: int in range(heart.x - 9, heart.x + 10):
+			var woods: int = city.woodland.get_wooded_in_block(Vector2i(x - 3, y - 2), Vector2i(x + 3, y + 2)).size()
+			if woods > most:
+				most = woods
+				best = Vector2i(x, y)
+	main.build_strip.put_down()
+	for kind: String in [TownWoodland.PROTECT, TownWoodland.CLEAR]:
+		main.build_strip.kind = kind
+		main.build_strip.click_map(city, best + Vector2i(-3, -2))
+		main.city_hovered_tile = best + Vector2i(3, 2)
+		print("[PAGE]  %s: %s" % [kind, main.build_strip.speak(city, main.city_hovered_tile)])
+		await shot("%s_%s" % [label, kind])
+		main.build_strip.land_from = FoundingStakes.NOWHERE
+	main.build_strip.put_down()
 
 func wait(frames: int) -> void:
 	for i: int in frames:

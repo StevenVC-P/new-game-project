@@ -38,11 +38,16 @@ static func get_table(city: City) -> Dictionary:
 	var table: Dictionary = city.bargains.get("table", {})
 	return table if not table.is_empty() and city.construction.day - int(table["day"]) < EconomyBalance.BARGAIN_TABLE_DAYS else {}
 
+# One in want sees to its food first, whatever it is offered. Cold is no reason to refuse to cut wood.
+static func is_in_want(household: Household, good: String) -> bool:
+	if good == TownInfluence.ACTIVITY_WOOD and household.short_days_this_month < EconomyBalance.DANGER_SHORT_DAYS and household.severe_hunger_months <= 0:
+		return false
+	return good != TownInfluence.ACTIVITY_FOOD and TownCommons.is_in_danger(household)
+
 static func can_be_asked(city: City, household: Household, good: String) -> bool:
 	if household.labor_capacity <= 0 or household.kept_at_work or household.work_change_from >= 0 or not get_bound(city, household).is_empty():
 		return false
-	# One in want sees to its food first, whatever it is offered.
-	if good != TownInfluence.ACTIVITY_FOOD and TownCommons.is_in_danger(household):
+	if is_in_want(household, good):
 		return false
 	if FamilyInitiative.has_own_project(city, household) or city.construction.is_promised_to_workplace(household.id) or FoundingStakes.is_asking(city, household, false) or GroundMarks.is_waiting(city, household, false):
 		return false
@@ -50,7 +55,7 @@ static func can_be_asked(city: City, household: Household, good: String) -> bool
 	if holding == null:
 		return household.assigned_workers <= 0
 	var own: String = FamilyInitiative.get_activity(holding.type)
-	if own == "" or own == good or FamilyInitiative.is_last_maker(city, own):
+	if own == "" or own == good or (FamilyInitiative.is_last_maker(city, own) and get_idle_for(city, holding) != good):
 		return false
 	return not (TownMasters.is_bound(city, household) and TownMasters.opens(city, BuildingTiers.get_base_type(holding.type)))
 
@@ -102,11 +107,21 @@ static func get_offer(city: City, household: Household, occupations: Array, know
 		offer["why"] = get_why_not(city, holding, asked, instead)
 	return offer
 
+# What a maker's work stands still for, "" for nothing: none in the store, and nobody bringing it in. Nobody needs it at its
+# work then. Found 2027-01-02: a town's one woodcutter left, and its toolmaker wouldn't be asked to cut the wood it waited for.
+static func get_idle_for(city: City, holding: Building) -> String:
+	if holding == null:
+		return ""
+	for good: String in (EconomyBalance.PRODUCTION.get(BuildingTiers.get_base_type(holding.type), {}) as Dictionary).get("inputs", {}):
+		if TownLedger.get_community(city, good) <= 0 and not city.buildings.any(func(building: Building) -> bool: return building.assigned_household_id >= 0 and FamilyInitiative.get_activity(building.type) == good):
+			return good
+	return ""
+
 # Why the town can't spare it: nobody leaves the food, or turns from taking it up, while the town without them grows less
 # than it eats, nor leaves anything else the town is waiting on, except to grow food. "" when it can. Measured 2026-12-31:
 # with food's hands leaving for the woods at a price, towns went hungry five times as often (docs/BARGAINS.md).
 static func get_needed(city: City, holding: Building, instead: String, good: String) -> String:
-	if good == TownInfluence.ACTIVITY_FOOD:
+	if good == TownInfluence.ACTIVITY_FOOD or get_idle_for(city, holding) == good:
 		return ""
 	if holding == null:
 		return "it means to grow food, and the town grows less than it eats" if FamilyInitiative.get_activity(instead) == TownInfluence.ACTIVITY_FOOD and FamilyInitiative.get_food_ratio(city) < 1.0 else ""

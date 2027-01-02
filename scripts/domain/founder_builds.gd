@@ -236,7 +236,7 @@ static func consider_moving(city: City, household: Household, holding: Building)
 	var good: String = FamilyInitiative.get_activity(best["occupation"])
 	var margin: float = -EconomyBalance.BUILDER_SAME_TRADE
 	if good != own:
-		if FamilyInitiative.is_last_maker(city, own) or Bargains.get_needed(city, holding, "", good) != "":
+		if (FamilyInitiative.is_last_maker(city, own) and Bargains.get_idle_for(city, holding) != good) or Bargains.get_needed(city, holding, "", good) != "":
 			return false
 		margin = OccupationReview.CHANGE_MARGIN
 	if float(best["score"]) < float(OccupationReview.get_stay_desire(city, household, holding)["score"]) + margin:
@@ -516,6 +516,12 @@ static func describe_waiting(city: City) -> String:
 				return "%s waits for %d %s" % [FoundingStakes.name_kind(BuildingTiers.get_base_type(project.building_type)), int(remaining[good]), good.replace("_", " ")]
 	return ""
 
+# Too little wood for one house, and nobody bringing any in: everything else waits for that.
+static func is_out_of_wood(city: City) -> bool:
+	if not is_on(city) or TownLedger.get_community(city, "wood") >= int(get_cost(city, HOME).get("wood", 0)):
+		return false
+	return not city.buildings.any(func(building: Building) -> bool: return building.assigned_household_id >= 0 and FamilyInitiative.get_activity(building.type) == TownInfluence.ACTIVITY_WOOD)
+
 # What the town is short of, for one who has nothing in hand: at most three things, the worst first.
 static func describe_wants(city: City) -> String:
 	var wants: Array[String] = []
@@ -542,17 +548,18 @@ static func describe_wants(city: City) -> String:
 
 # For the strip, whose buttons show the needs already: the one thing they can't, or "" (owner, 2027-01-01: "less is more").
 static func describe_now(city: City) -> String:
+	if is_out_of_wood(city):
+		return "Nobody cuts any, and nothing goes up without it. Open a family to see whether it would."
 	var kept: String = describe_waiting(city)
 	if kept != "":
 		return kept.left(1).to_upper() + kept.substr(1) + "."
 	var upkeep: int = get_empties_wood(city)
-	if bool(city.founding.get("unkept", false)) and upkeep > 0:
-		return "Rain gets into what stands empty. Keeping it up takes %d wood a month, and settlers come for no more than one place till then." % upkeep
-	if upkeep > 0:
-		return "More stands empty than settlers need: it costs %d wood a month to keep up." % upkeep
+	var costs: String = "" if upkeep <= 0 else " It takes %d wood a month to keep up what stands empty%s." % [upkeep, ", and unpaid, settlers come for one place at most" if bool(city.founding.get("unkept", false)) else ""]
 	var empty: int = get_open(city).filter(func(open: Dictionary) -> bool: return open.has("building")).size()
 	if empty > 0:
-		return "%d workplace%s empty. Point at one to see who would take it." % [empty, " stands" if empty == 1 else "s stand"]
+		return "%d workplace%s empty. Point at one to see who would take it.%s" % [empty, " stands" if empty == 1 else "s stand", costs]
+	if costs != "":
+		return costs.strip_edges()
 	if get_idle(city).is_empty() and count_ready(city) == 0:
 		return "Every family has work. A house and a workplace standing ready draw settlers."
 	return "" if int(city.founding.get("built_day", 0)) > int(city.founding["began"]) else "Pick one below, then click the ground. A family takes it on."

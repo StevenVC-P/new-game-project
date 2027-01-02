@@ -50,6 +50,8 @@ func test_reading_a_decision() -> void:
 	var read: Dictionary = SidebarFamiliesPage.read_note("Took up a gatherer's camp (no one cuts wood; the gathering asks someone to cut wood, and it shares the town's ways; the town will run out of wood within the season, and no one here makes any)")
 	_check(read["did"] == "Took up a gatherer's camp", "what it did: %s" % read["did"])
 	_check(read["reasons"] == ["the gathering asks someone to cut wood, and it shares the town's ways", "the town will run out of wood within the season, and no one here makes any"], "each reason once: %s" % [read["reasons"]])
+	read = SidebarFamiliesPage.read_note("Thought of a snare line (the town grows less food than it eats), but keeps its farm (it has built up its farm; it is settled)")
+	_check(read["did"] == "Thought of a snare line, but keeps its farm" and read["reasons"] == ["it has built up its farm", "it is settled", "what drew it: the town grows less food than it eats"], "a change thought better of is told whole: %s" % [read])
 	read = SidebarFamiliesPage.read_note("Found no work it could take up")
 	_check(read["did"] == "Found no work it could take up" and (read["reasons"] as Array).is_empty(), "a note without reasons gives none")
 	read = SidebarFamiliesPage.read_note("Took up a farm (no one cuts wood)")

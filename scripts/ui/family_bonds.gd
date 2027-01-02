@@ -86,8 +86,9 @@ static func get_ask_blocks(city: City, household: Household) -> Array:
 	if would.is_empty() and wont.size() > 1 and whys.size() == 1:
 		return [{"kind": "heading", "text": "Ask them to work at"}, {"kind": "text", "text": "They stay at what they do: %s." % whys.keys()[0], "muted": true}]
 	var facts: Array = would.slice(0, ASKS_SHOWN) + wont.slice(0, REFUSALS_SHOWN)
+	# A no has its reason, or it reads as being ignored.
 	if facts.is_empty():
-		return []
+		return [{"kind": "heading", "text": "Ask them to work at"}, {"kind": "text", "text": FamilyFavours.get_why_none(city, household), "muted": true}]
 	return [{"kind": "heading", "text": "Ask them to work at"}, {"kind": "facts", "items": facts}]
 
 # The family's answer, standing there before it is asked.

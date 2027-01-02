@@ -123,11 +123,19 @@ static func get_why_not_asked(city: City, household: Household) -> String:
 	var holding: Building = FamilyInitiative.get_holding(city, household)
 	if household.work_change_from >= 0 or FamilyInitiative.has_own_project(city, household) or city.construction.is_promised_to_workplace(household.id):
 		return "It is building, and can be asked when that is done."
-	if holding != null and FamilyInitiative.is_last_maker(city, FamilyInitiative.get_activity(holding.type)):
+	if holding != null and FamilyInitiative.is_last_maker(city, FamilyInitiative.get_activity(holding.type)) and Bargains.get_idle_for(city, holding) == "":
 		return "No one else here does its work, so it stays."
 	if Bargains.count_lately(city) >= EconomyBalance.BARGAINS_A_SEASON:
 		return "You have struck %d bargains this season. Families will hear no more for now." % EconomyBalance.BARGAINS_A_SEASON
 	return ""
+
+# Why none of the kinds of work the town could use may be asked of it, where nothing above stands in the way.
+static func get_why_none(city: City, household: Household) -> String:
+	if TownCommons.is_in_danger(household):
+		return "It is in want, and sees to its own table first."
+	if FoundingStakes.is_asking(city, household, false) or GroundMarks.is_waiting(city, household, false):
+		return "It is waiting to begin a place of its own."
+	return "It does already what the town is short of."
 
 # What is worth asking for: what every town lives on, and what this one goes without.
 static func get_wanted(city: City) -> Array:

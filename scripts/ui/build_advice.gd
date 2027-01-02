@@ -185,6 +185,8 @@ static func tell(city: City, kind: String) -> String:
 static func find_most_needed(city: City) -> Dictionary:
 	var kinds: Array[String] = FoundingStakes.get_kinds(city)
 	var eaten: String = get_food_kind(kinds)
+	if kinds.has("woodcutter") and FounderBuilds.is_out_of_wood(city):
+		return {"kind": "woodcutter", "title": "Most needed: wood"}
 	for kind: String in [eaten, FoundingStakes.HOME, "woodcutter", "toolmaker"] + TownCommissions.WORKS:
 		if kinds.has(kind) and read(city, kind)["state"] == LACKING:
 			var what: String = "food" if kind == eaten else str({FoundingStakes.HOME: "homes", "woodcutter": "wood", "toolmaker": "tools"}.get(kind, FoundingStakes.name_kind(kind)))

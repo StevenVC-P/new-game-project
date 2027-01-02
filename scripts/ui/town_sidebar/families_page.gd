@@ -403,6 +403,13 @@ static func get_facts(city: City, household: Household) -> Array:
 # A decision as the simulation wrote it down, "Took up a farm (reason; reason)", taken apart. Two of its rules can both
 # notice that nobody cuts wood; that is one reason, said once.
 static func read_note(note: String) -> Dictionary:
+	# "Thought of a snare line (what drew it), but keeps its farm (why)": what it did is both halves, and the reasons are for staying.
+	var turns: int = note.find("), but ")
+	if turns >= 0:
+		var drawn: int = note.find(" (")
+		var stays: Dictionary = read_note(note.left(drawn) + note.substr(turns + 1))
+		stays["reasons"].append_array(Array(note.substr(drawn + 2, turns - drawn - 2).split("; ", false)).map(func(reason: String) -> String: return "what drew it: " + reason))
+		return stays
 	var opens: int = note.find(" (")
 	if opens < 0 or not note.ends_with(")"):
 		return {"did": note, "reasons": []}
